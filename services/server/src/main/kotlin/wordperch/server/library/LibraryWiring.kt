@@ -21,6 +21,15 @@ internal object LibraryWiring {
     /** The library's base URL, checked: HTTPS, or HTTP only where the owner allows a private address. */
     fun origin(value: String, allowPrivateHttp: Boolean): URI = Kavita.parse(value, allowPrivateHttp)
 
+    /**
+     * A provider for a library beside the first, reached through the owner's link, or null when [provider] can't be one.
+     * A library with accounts of its own isn't shared through one person's account: everyone's progress and grants
+     * there would become theirs (docs/v2.0/platform/credential-vault.md). So Kavita isn't offered here; #133's folders
+     * are the first library that is.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun shared(provider: String, base: URI): LibraryProvider? = null
+
     /** Trust for a library served with the owner's own certificate authority. */
     fun trust(caPath: Path?): SSLContext? = kavitaTrust(caPath)
 }

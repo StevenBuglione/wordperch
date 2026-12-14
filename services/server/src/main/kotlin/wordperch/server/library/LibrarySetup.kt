@@ -29,6 +29,7 @@ internal class LibrarySetup(
     private val clock: Clock = Clock.systemUTC(),
     private val comparisons: Boolean = false,
 ) {
+    private val log = org.slf4j.LoggerFactory.getLogger(LibrarySetup::class.java)
     private val lock = Mutex()
     @Volatile var active: Library? = null
         private set(value) {
@@ -51,7 +52,7 @@ internal class LibrarySetup(
         val source = existing ?: store.transaction { db ->
             activeSource(db) ?: installSource(db, 1, base.toASCIIString(), null)
         }
-        active = Library(store, source, base, key, admitReaders, assets, pageSize, clock, trust, comparisons)
+        active = Library(store, source, base, key, admitReaders, assets, pageSize, clock, trust, comparisons, members = members(key))
     }
 
     suspend fun configure(origin: String, key: String): LibraryConfigured = lock.withLock {
@@ -78,7 +79,7 @@ internal class LibrarySetup(
                 current.copy(installId = installId)
             }
         }
-        if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons)
+        if (active == null) active = Library(store, saved, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons, members = members(cipher))
         LibraryConfigured(version, true)
     }
 
@@ -123,12 +124,27 @@ internal class LibrarySetup(
                 if (review.activated == current.id) current else finishReplacement(db, current, review, clock.instant().epochSecond)
             }
             val previous = active
-            active = Library(store, switched, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons)
+            active = Library(store, switched, upstream, cipher, admitReaders, assets, pageSize, clock, trust, comparisons, members = members(cipher))
             previous?.close()
             switched
         }
         SourceReplacementResult(source.generation)
     }
+
+    /**
+     * The libraries beside the first that this server can reach, in the owner's order. One whose provider isn't built in
+     * here, or whose link no longer opens, is left out with a warning, and the others still serve readers.
+     */
+    private fun members(cipher: com.google.crypto.tink.Aead): List<MemberLibrary> =
+        store.dataSource.connection.use(::memberRows).mapNotNull { row ->
+            val provider = try { LibraryWiring.shared(row.provider, URI(row.origin)) } catch (_: Exception) { null }
+            val link = try { cipher.decrypt(row.sealedLink, row.context).decodeToString() } catch (_: java.security.GeneralSecurityException) { null }
+            if (provider == null || link == null) {
+                provider?.close()
+                log.warn("Library {} isn't served: {}", row.key, if (provider == null) "its provider isn't available" else "its link doesn't open")
+                null
+            } else MemberLibrary(row.connection, row.key, row.name, provider, ReaderLink(link))
+        }
 
     /** The library's installation ID and version, read with an administrator's credential. */
     private suspend fun administratorInstallation(library: LibraryProvider, key: String): Pair<String, String> {

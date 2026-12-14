@@ -154,6 +154,11 @@ internal object ReaderHistory {
             "INSERT INTO agent_token VALUES('agent-1', 'alice', 'Desk assistant', 'Q2xk', X'0C0C', 1, 1700001500, NULL, NULL)",
             "INSERT INTO agent_activity(principal_id, token_id, tool, book_id, summary, chars, at) VALUES('alice', 'agent-1', 'create_note', 'harbor', 'Added a note in Harbor', 0, 1700001501)",
         ),
+        // The owner's other library (#186), reached through the owner's sealed link.
+        62 to listOf(
+            "INSERT INTO library_connection(id, generation, base_url) VALUES('shelf', NULL, 'folder:/srv/books')",
+            "INSERT INTO library_member VALUES('shelf', 'shelf', 'Shelf', 'folder', 1, 1, X'5E5E', 1700001600)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -194,6 +199,7 @@ internal object ReaderHistory {
         Fact("installation audit", 1, "SELECT * FROM installation_audit ORDER BY id"),
         Fact("library connection", 2, "SELECT id, base_url FROM library_connection ORDER BY id"),
         Fact("active library", 8, "SELECT * FROM library_active_source"),
+        Fact("other libraries", 62, "SELECT connection_id, key, name, provider, position, enabled, hex(owner_link), added_at FROM library_member ORDER BY position"),
         Fact("invitations", 6, "SELECT hex(token_verifier), connection_id, upstream_name, expires_at FROM reader_invitation ORDER BY 3"),
         Fact("book metadata", 16, "SELECT * FROM edition_metadata ORDER BY 1"),
         Fact("imported bookmark receipts", 19, "SELECT operation, hex(review) FROM legacy_bookmark_receipt ORDER BY 1"),

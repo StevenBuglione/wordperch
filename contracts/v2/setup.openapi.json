@@ -841,13 +841,13 @@
             "name": "author",
             "in": "query",
             "description": "Only this writer's books: an author ID from the authors list.",
-            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 275}
           },
           {
             "name": "series",
             "in": "query",
             "description": "Only this series' books, in series order: a series ID from the series list.",
-            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 275}
           },
           {
             "name": "status",
@@ -1917,13 +1917,13 @@
             "name": "author",
             "in": "query",
             "description": "Only this writer's books: an author ID from the authors list.",
-            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 275}
           },
           {
             "name": "series",
             "in": "query",
             "description": "Only this series' books, in series order: a series ID from the series list.",
-            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 275}
           },
           {
             "name": "status",
@@ -2151,7 +2151,7 @@
     "/api/v2/series/{id}": {
       "get": {
         "operationId": "readerSeriesDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A series and its books in order",
@@ -2169,7 +2169,7 @@
     "/api/v2/authors/{id}": {
       "get": {
         "operationId": "readerAuthorDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A writer's books, series first",
@@ -2205,7 +2205,7 @@
     "/api/v2/display/series/{id}": {
       "get": {
         "operationId": "displaySeriesDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A series and its books in order",
@@ -2223,7 +2223,7 @@
     "/api/v2/display/authors/{id}": {
       "get": {
         "operationId": "displayAuthorDetail",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A writer's books, series first",
@@ -5407,7 +5407,7 @@
     "/api/v2/me/lists/{list}": {
       "get": {
         "operationId": "readerReadingList",
-        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A reading list's books the reader may see",
@@ -5451,7 +5451,7 @@
     "/api/v2/display/me/lists/{list}": {
       "get": {
         "operationId": "displayReadingList",
-        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 256}}],
+        "parameters": [{"name": "list", "in": "path", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 275}}],
         "responses": {
           "200": {
             "description": "A reading list's books the reader may see",
@@ -5510,7 +5510,7 @@
             "name": "list",
             "in": "path",
             "required": true,
-            "schema": {"type": "string", "minLength": 1, "maxLength": 256}
+            "schema": {"type": "string", "minLength": 1, "maxLength": 275}
           }
         ],
         "responses": {
@@ -7102,10 +7102,10 @@
   "components": {
     "schemas": {
       "ProviderId": {
-        "description": "A library's own ID for a series, writer, reading list or section. Treat it as opaque text. A server sends an ID that is a plain number as a JSON number, so apps from before #90 keep working; send either form back.",
+        "description": "A library's own ID for a series, writer, reading list or section. Treat it as opaque text. A server sends an ID that is a plain number as a JSON number, so apps from before #90 keep working; send either form back. With several libraries (#186), another library's IDs are written @<key>/<id>, and a first library's ID that starts with @ is written @/<id>.",
         "type": ["string", "integer"],
         "minLength": 1,
-        "maxLength": 256
+        "maxLength": 275
       },
       "ClaimRequest": {
         "type": "object",

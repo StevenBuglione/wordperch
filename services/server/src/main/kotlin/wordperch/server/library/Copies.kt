@@ -11,15 +11,18 @@ import java.util.UUID
  * has the same ID.
  */
 
-/** One library's item for a work: [series] and [chapter] as the provider names them, "0" for a series' only book. */
-internal data class LibraryCopy(val id: String, val work: String, val series: String, val chapter: String)
+/**
+ * One library's item for a work: [series] and [chapter] as the provider names them, "0" for a series' only book, in the
+ * library [connection].
+ */
+internal data class LibraryCopy(val id: String, val work: String, val series: String, val chapter: String, val connection: String = "")
 
 internal object Copies {
-    private const val COLUMNS = "id, work_id, upstream_series, upstream_chapter"
+    private const val COLUMNS = "id, work_id, upstream_series, upstream_chapter, connection_id"
 
     private fun Connection.one(sql: String, vararg args: String): LibraryCopy? = prepareStatement(sql).use {
         args.forEachIndexed { i, a -> it.setString(i + 1, a) }
-        it.executeQuery().use { r -> if (r.next()) LibraryCopy(r.getString(1), r.getString(2), r.getString(3), r.getString(4)) else null }
+        it.executeQuery().use { r -> if (r.next()) LibraryCopy(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5)) else null }
     }
 
     /** The copy at this place in a library. */
@@ -42,7 +45,7 @@ internal object Copies {
     fun all(db: Connection, connection: String): List<LibraryCopy> =
         db.prepareStatement("SELECT $COLUMNS FROM library_copy WHERE connection_id=?").use {
             it.setString(1, connection)
-            it.executeQuery().use { r -> buildList { while (r.next()) add(LibraryCopy(r.getString(1), r.getString(2), r.getString(3), r.getString(4))) } }
+            it.executeQuery().use { r -> buildList { while (r.next()) add(LibraryCopy(r.getString(1), r.getString(2), r.getString(3), r.getString(4), r.getString(5))) } }
         }
 
     /** The copy at this place, creating it as a new work's only copy, under one ID, when the library has none there. */

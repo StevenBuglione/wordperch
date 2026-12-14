@@ -109,8 +109,12 @@ internal class Library(
     private val comparisons: Boolean = false,
     /** The library this source connects to; every upstream call goes through it. */
     private val provider: LibraryProvider = LibraryWiring.connect(base, trust),
+    /** The libraries beside this one, in the owner's order (#186). Each is reached through the owner's link. */
+    private val members: List<MemberLibrary> = emptyList(),
 ) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
+    /** How every library's IDs read in the API: this one's as they are, another's qualified by its key. */
+    private val ids = LibraryIds(connection, members.associate { it.key to it.connection })
 
     /** Each reader's Kavita key lives in their vault; `library_reader.key_ciphertext` holds only a link generation. */
     private val vault = CredentialVault(store, { cipher }, clock)
@@ -198,7 +202,11 @@ internal class Library(
     override fun seal(token: String, context: String): ByteArray = cipher.encrypt(token.encodeToByteArray(), context.encodeToByteArray())
     override fun open(sealed: ByteArray, context: String): String = cipher.decrypt(sealed, context.encodeToByteArray()).decodeToString()
     /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
-    private val catalog = Catalog(store, provider, connection, clock)
+    private val catalog = Catalog(store, provider, connection, clock, ids)
+    /** Each other library's catalog. Its rows are shared with [catalog]'s queries; only its syncs are its own. */
+    private val memberCatalogs = members.associate { it.connection to Catalog(store, it.provider, it.connection, clock, ids, ownProgress = false) }
+    /** The sections of each other library, briefly remembered so a request doesn't ask every library for them. */
+    private val memberSections = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
     /** Covers readers have opened, for the sign-in wall. */
     val showcase = Showcase(staging.resolve("showcase").resolve(connection))
     private val sharedBoot = UUID.randomUUID().toString()
@@ -362,12 +370,21 @@ internal class Library(
     /** The reader a session belongs to, for linking an identity-provider account; null when signed out. */
     suspend fun principalOf(token: String?): String? = try { grant(token).id } catch (_: ReaderFailure) { null }
 
-    /** For the owner's permission page: every library the reader's Kavita account lists, before WordPerch narrows it. */
+    /**
+     * For the owner's permission page: every section the reader's Kavita account lists, then the other libraries' sections,
+     * before WordPerch narrows them.
+     */
     suspend fun kavitaLibrariesOf(principal: String): List<ReaderLibrary> {
         val grant = grantForSchedule(principal)
         val link = ReaderLink(keyOf(grant))
         if (upstreamId(provider.account(link).id) != grant.upstreamId) throw ReaderFailure("upstream_identity_changed")
-        return provider.libraries(link).map { ReaderLibrary(upstreamId(it.id), it.name) }.sortedBy { it.name.lowercase() }
+        val own = provider.libraries(link).map { ReaderLibrary(ids.qualify(connection, upstreamId(it.id)), it.name) }.sortedBy { it.name.lowercase() }
+        // Then each other library's sections, in the owner's order, named with their library.
+        val shared = sharedSections()
+        return own + members.flatMap { member ->
+            shared.filterKeys { ids.parse(it)?.first == member.connection }.map { (id, name) -> ReaderLibrary(id, "${member.name}: $name") }
+                .sortedBy { it.name.lowercase() }
+        }
     }
 
     suspend fun readerCapabilities(token: String?): ReaderCapabilities {
@@ -779,22 +796,22 @@ internal class Library(
         return book.copy(author = book.author ?: facts?.author, progressPercent = state?.percent ?: 0, status = state?.status ?: "unread")
     }
 
-    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { key, row, _, _ -> coverOf(key, row) }.also { showOnWall(id, it) }
+    suspend fun cover(token: String?, id: String): Cover = withBook(token, id) { source, row, _, _ -> coverOf(source, row) }.also { showOnWall(id, it) }
 
     /** A book's own cover when it is one of several in its series, otherwise the series' cover. */
-    private suspend fun coverOf(key: String, row: UpstreamSeries): Cover =
-        provider.cover(ReaderLink(key), row.id, row.chapter.takeIf { it != WHOLE_SERIES })
+    private suspend fun coverOf(source: BookSource, row: UpstreamSeries): Cover =
+        source.provider.cover(source.link, row.id, row.chapter.takeIf { it != WHOLE_SERIES })
 
     /**
      * Streams one book from the library into [path], at most [MAX_EPUB_BYTES], and returns its SHA-256 in lowercase
      * hex. Core hashes what it wrote itself and refuses a copy whose length or hash differs from the provider's receipt.
      */
-    private suspend fun acquire(link: ReaderLink, book: String, path: Path): String = try {
+    private suspend fun acquire(source: BookSource, book: String, path: Path): String = try {
         withContext(Dispatchers.IO) {
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L
             val receipt = Files.newOutputStream(path).use { out ->
-                provider.content(link, book, MAX_EPUB_BYTES) { bytes, offset, length ->
+                source.provider.content(source.link, book, MAX_EPUB_BYTES) { bytes, offset, length ->
                     out.write(bytes, offset, length)
                     digest.update(bytes, offset, length)
                     written += length
@@ -824,9 +841,9 @@ internal class Library(
     suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
 
     private suspend fun prepareForGrant(grant: Grant, id: String): ReadingCopy {
-        val staged = withBook(grant, id) { key, row, _, account ->
+        val staged = withBook(grant, id) { source, row, _, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
-            val files = provider.readingOrder(ReaderLink(key), row.id).map { upstreamId(it.id) }
+            val files = source.provider.readingOrder(source.link, row.id).map { upstreamId(it.id) }
             // A book is one Kavita chapter. Chapter "0" is a series' only book; an ID from before the catalog that names
             // a series with several books reads its first until the catalog gives each book its own ID.
             val pick = when {
@@ -839,7 +856,7 @@ internal class Library(
                 val path = Files.createTempFile(staging, "epub-", ".part")
                 try {
                     val digest = try {
-                        acquire(ReaderLink(key), pick, path)
+                        acquire(source, pick, path)
                     } catch (e: LibraryFailure) {
                         // A failure about this one file reaches the reader as it is; one about the library stays a library failure.
                         throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
@@ -1161,7 +1178,7 @@ internal class Library(
         }
             // A book the catalog knows but the reader hasn't prepared has its Kavita chapter there.
             ?: withContext(Dispatchers.IO) { catalog.book(book)?.upstreamChapter?.takeIf { it != WHOLE_SERIES } }
-        chapter?.let { c -> withBook(grant, book) { key, _, _, _ -> provider.progress(ReaderLink(key), c) } }
+        chapter?.let { c -> withBook(grant, book) { source, _, _, _ -> if (source.own) source.provider.progress(source.link, c) else null } }
     } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
 
     /** Kavita's place in an edition: the synced page, brought up to date and to the paragraph by [live]. */
@@ -1482,7 +1499,7 @@ internal class Library(
 
     suspend fun displayCover(token: String?, id: String): Cover {
         val (_, grant) = displayGrant(token)
-        return withBook(grant, id) { key, row, _, _ -> coverOf(key, row) }.also { showOnWall(id, it) }
+        return withBook(grant, id) { source, row, _, _ -> coverOf(source, row) }.also { showOnWall(id, it) }
     }
 
     /** The reader a paired display acts for. */
@@ -1797,10 +1814,10 @@ internal class Library(
 
     private suspend fun bookDetail(grant: Grant, id: String, device: DisplayDevice?): DisplayBookDetail {
         val facts = catalogFacts(grant, id)
-        val (book, about) = withBook(grant, id) { key, row, label, account ->
+        val (book, about) = withBook(grant, id) { source, row, label, account ->
             // The catalog has what Kavita read from this book's own file; a series' metadata describes the whole series,
             // so it is asked for only for a book the catalog hasn't read yet. Either is a nicety: the book shows without.
-            val meta = if (facts != null) null else try { provider.seriesMetadata(ReaderLink(key), row.id.toString()) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            val meta = if (facts != null) null else try { source.provider.seriesMetadata(source.link, row.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             Triple(row.name, label, account.canDownload) to (facts?.first?.let(::aboutOf) ?: meta?.let(::aboutOf))
         }
         val (title, libraryLabel, canRead) = book
@@ -3803,18 +3820,25 @@ internal class Library(
         }
     }
 
-    private suspend fun <T> withBook(token: String?, id: String, action: suspend (String, UpstreamSeries, String, LinkedAccount) -> T): T =
+    private suspend fun <T> withBook(token: String?, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T =
         withBook(grant(token), id, action)
 
-    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (String, UpstreamSeries, String, LinkedAccount) -> T): T {
-        val (upstreamId, chapter) = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db -> Copies.of(db, connection, id)?.let { it.series to it.chapter } }
+    /**
+     * Runs [action] with the library that holds the book: this one with the reader's own link, or another library with
+     * the owner's. The reader must be allowed that library's section and the book's age rating.
+     */
+    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+        val copy = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> Copies.of(db, connection, id) ?: members.firstNotNullOfOrNull { Copies.of(db, it.connection, id) } }
         } ?: throw ReaderFailure("book_not_found")
+        val (upstreamId, chapter) = copy.series to copy.chapter
+        val member = members.firstOrNull { it.connection == copy.connection }
         val listed = withContext(Dispatchers.IO) { catalog.book(id) }
         val result = try {
             withUpstream(grant) { key, libraries, account ->
+                val source = member?.let { BookSource(it.provider, it.link, own = false) } ?: BookSource(provider, ReaderLink(key), own = true)
                 val row = try {
-                    provider.seriesDetail(ReaderLink(key), upstreamId.toString()).upstream()
+                    source.provider.seriesDetail(source.link, upstreamId).upstream()
                 } catch (error: LibraryFailure) {
                     // Some item-level access checks return 401 even for a valid current key.
                     if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) {
@@ -3822,11 +3846,11 @@ internal class Library(
                     }
                     throw error
                 }
-                val label = libraries[row.libraryId] ?: throw ReaderFailure("book_not_found")
+                val label = libraries[ids.qualify(copy.connection, row.libraryId)] ?: throw ReaderFailure("book_not_found")
                 // The catalog knows each book's own title and age rating; Kavita's series name is the whole series'.
                 if (listed != null && !catalog.allows(listed, libraries.keys, account.ageLimit)) throw ReaderFailure("book_not_found")
                 val book = if (chapter != WHOLE_SERIES) row.copy(name = listed?.title ?: row.name, chapter = chapter) else row.copy(name = listed?.title ?: row.name)
-                action(key, book, label, account)
+                action(source, book, label, account)
             }
         } catch (error: LibraryFailure) {
             if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
@@ -3861,10 +3885,14 @@ internal class Library(
             }
             // The owner can narrow what the Kavita account allows: fewer libraries, or no downloads.
             val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
-            val libraries = permissions.narrow(provider.libraries(link).associate { upstreamId(it.id) to it.name })
+            val own = provider.libraries(link).associate { ids.qualify(connection, upstreamId(it.id)) to it.name }
+            // The other libraries have no accounts here: the owner's permissions alone decide which sections a reader sees.
+            val libraries = permissions.narrow(own + sharedSections())
             val allowed = if (permissions.download) account else account.copy(canDownload = false)
-            // Every signed-in request keeps the reader's catalog fresh; the sync itself runs in the background.
-            if (libraries.isNotEmpty()) catalog.refresh(grant.id, key, libraries.keys, (account.ageLimit?.rating ?: 0) > 0)
+            // Every signed-in request keeps the reader's catalogs fresh; the syncs themselves run in the background.
+            val scopes = ids.byConnection(libraries.keys)
+            scopes[connection]?.let { catalog.refresh(grant.id, key, it, (account.ageLimit?.rating ?: 0) > 0) }
+            for (member in members) scopes[member.connection]?.let { memberCatalogs.getValue(member.connection).refresh(grant.id, member.link.secret, it, false) }
             return action(key, libraries, allowed)
         } catch (reason: LibraryFailure) {
             if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
@@ -4238,7 +4266,35 @@ internal class Library(
     override fun close() {
         studyOperations.close()
         catalog.close()
+        memberCatalogs.values.forEach(Catalog::close)
         provider.close()
+        members.forEach { it.provider.close() }
+    }
+
+    /** Waits for this reader's running syncs of every library, for tests. */
+    internal suspend fun awaitCatalogs(principal: String) {
+        catalog.awaitSync(principal)
+        memberCatalogs.values.forEach { it.awaitSync(principal) }
+    }
+
+    /**
+     * The sections of the other libraries as the API writes them, with their names. A library that can't be reached
+     * shows none of its sections until it answers again; the others still do.
+     */
+    private suspend fun sharedSections(): Map<String, String> = buildMap {
+        val now = clock.millis()
+        for (member in members) {
+            val cached = memberSections[member.connection]?.takeIf { now - it.first < 60_000 }?.second
+            val sections = cached ?: try {
+                member.provider.libraries(member.link).associate { ids.qualify(member.connection, upstreamId(it.id)) to it.name }
+                    .also { memberSections[member.connection] = now to it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                memberSections[member.connection]?.second.orEmpty()
+            }
+            putAll(sections)
+        }
     }
 }
 
@@ -4413,3 +4469,6 @@ internal fun renewReaderSession(db: Connection, verifier: ByteArray, now: Long):
         it.setLong(4, now + Store.READER_SESSION_SECONDS - 86_400)
         it.executeUpdate() == 1
     }
+
+/** The library holding a book and the link to reach it with. Only the reader's [own] link has their progress. */
+internal class BookSource(val provider: LibraryProvider, val link: ReaderLink, val own: Boolean)

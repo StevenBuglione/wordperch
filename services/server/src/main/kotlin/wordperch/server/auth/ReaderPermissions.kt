@@ -80,7 +80,7 @@ internal object ReaderPermissionStore {
 
     fun write(db: Connection, principal: String, permissions: ReaderPermissions, now: Long) {
         val libraries = permissions.libraries?.distinct()?.sorted()
-        require(libraries == null || (libraries.size <= 1000 && libraries.all { it.isNotEmpty() && it.length <= 256 && it.none(Char::isISOControl) })) { "invalid_permissions" }
+        require(libraries == null || (libraries.size <= 1000 && libraries.all { it.isNotEmpty() && it.length <= wordperch.server.library.LibraryIds.MAX && it.none(Char::isISOControl) })) { "invalid_permissions" }
         require(permissions.limitsValid()) { "invalid_permissions" }
         db.prepareStatement("""
             INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at,daily_requests,monthly_requests)
