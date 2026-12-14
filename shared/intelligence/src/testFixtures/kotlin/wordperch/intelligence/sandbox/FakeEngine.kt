@@ -98,6 +98,17 @@ class FakeEngine(
         val json = body?.takeIf { contentType == EngineTransport.JSON }?.let { Json.parseToJsonElement(it.decodeToString()) }
         calls += Call(method, path, json)
         if (method == "POST" && path.substringBefore('?').endsWith("/build")) return build(path, body ?: ByteArray(0))
+        if (method == "GET" && path.substringBefore('?').removePrefix("/v1.41") == "/images/json") {
+            val filter = java.net.URLDecoder.decode(path.substringAfter("filters=", ""), Charsets.UTF_8)
+            val wanted = Regex("\"label\":\\[\"([^\"=]+)=([^\"]+)\"").find(filter)?.destructured
+            return reply(200, buildJsonArray {
+                for (id in images.values.toSortedSet()) {
+                    val labels = imageLabels[id].orEmpty()
+                    if (wanted != null && labels[wanted.component1()] != wanted.component2()) continue
+                    add(buildJsonObject { put("Id", id); putJsonObject("Labels") { labels.forEach { (k, v) -> put(k, v) } } })
+                }
+            })
+        }
         if (method == "DELETE" && path.substringBefore('?').removePrefix("/v1.41").startsWith("/images/")) {
             val reference = java.net.URLDecoder.decode(path.substringBefore('?').removePrefix("/v1.41").removePrefix("/images/"), Charsets.UTF_8)
             val id = imageId(reference) ?: return reply(404)

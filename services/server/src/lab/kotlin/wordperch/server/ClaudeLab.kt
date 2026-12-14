@@ -15,6 +15,13 @@ import kotlinx.serialization.json.jsonPrimitive
 import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
 import wordperch.intelligence.sandbox.AgentRuntime
+import wordperch.intelligence.sandbox.SmokeTest
+import wordperch.intelligence.sandbox.RuntimeStatus
+import wordperch.intelligence.sandbox.RecipeImages
+import wordperch.intelligence.sandbox.LocalProgram
+import wordperch.intelligence.sandbox.ImageUpdate
+import wordperch.intelligence.sandbox.ImageRecipe
+import wordperch.intelligence.sandbox.FileImageLedger
 import wordperch.intelligence.sandbox.EgressProxy
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineKind
@@ -82,7 +89,7 @@ internal object ClaudeLab {
             "image ${image.take(19)}…, Anthropic-only egress proxy")
         val code = try {
             val containers = ClaudeContainers(runtime, image, prepare) { egress.url }
-            run(mode, args, install, runtime, containers, state, prepare, glibc, trust)
+            run(mode, args, install, runtime, containers, state, prepare, glibc, trust, egress.url)
         } finally {
             egress.close()
             report(egress)
@@ -91,8 +98,9 @@ internal object ClaudeLab {
     }
 
     private fun run(mode: String, args: Array<String>, install: ClaudeInstall, runtime: AgentRuntime, containers: ClaudeContainers,
-                    state: Path, prepare: String, glibc: Path, trust: Path): Int {
+                    state: Path, prepare: String, glibc: Path, trust: Path, proxy: String): Int {
         if (mode == "check") return noAccountCheck(install, runtime, containers, Path.of(args[5]), glibc, trust, state)
+        if (mode == "images") return recipeImages(install, runtime, prepare, glibc, trust) { proxy }
         if (mode != "sign-in") moveKeptSignIn(runtime, containers, state, prepare)
         var raw = ""
         val readers = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(managed = install.binary), containers), transcript = { raw = it })
@@ -241,6 +249,73 @@ internal object ClaudeLab {
         } finally {
             runCatching { containers.removeVolume(reader) }
         }
+    }
+
+    /**
+     * No account (#177): Claude's recipe image through [RecipeImages], from the installed, verified program on this
+     * engine. The lab's smoke test is the part that needs no plan: Claude's own version and status in an empty volume.
+     * A candidate that fails it, and a program that does not match the recipe, must leave the working image in place;
+     * rollback must return to the image before. The lab's ledger is temporary, and its images are removed afterwards.
+     */
+    private fun recipeImages(install: ClaudeInstall, runtime: AgentRuntime, prepare: String, glibc: Path, trust: Path, proxy: () -> String): Int {
+        val folder = Files.createTempDirectory("wordperch-claude-images")
+        val images = RecipeImages(runtime, FileImageLedger(folder.resolve("images.json")))
+        val layout = ClaudeImage.layout(glibc, trust)
+        val source = LocalProgram(install.binary)
+        fun recipe(revision: String, sha256: String = install.sha256) = ImageRecipe("claude", install.version, sha256, revision)
+        val smoke = SmokeTest { image ->
+            val containers = ClaudeContainers(runtime, image, prepare, proxy)
+            val reader = "lab-images-" + java.util.UUID.randomUUID()
+            try {
+                val volume = containers.volume(reader)
+                val process = runtime.start(containers.sandboxRun(volume, listOf("--version")).copy(image = image))
+                process.outputStream.close()
+                val version = process.inputStream.readAllBytes().decodeToString()
+                process.waitFor(60, TimeUnit.SECONDS)
+                val account = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(managed = install.binary), containers)).status(reader)
+                buildList {
+                    if (install.version !in version) add("Claude reported another version")
+                    if (account != ClaudeAccount.SIGNED_OUT) add("Claude did not report signed out in an empty volume")
+                }
+            } finally {
+                runCatching { containers.removeVolume(reader) }
+            }
+        }
+        val failures = mutableListOf<String>()
+        fun expect(condition: Boolean, what: String) { println((if (condition) "  ok   " else "  FAIL ") + what); if (!condition) failures += what }
+        try {
+            val first = images.update(recipe("lab1"), source, layout, smoke)
+            expect(first is ImageUpdate.Updated, "built, verified and smoke-tested ${recipe("lab1").tag}")
+            val working = images.current("claude")
+            val labels = working?.let { runtime.labels(it) }.orEmpty()
+            expect(labels[RuntimeStatus.VERSION_LABEL] == install.version && labels[ClaudeImage.LABEL] == install.sha256,
+                "the image names its harness, version and the program's digest")
+            // A broken release: the lab adds a failing check to the real smoke test.
+            val broken = images.update(recipe("lab2"), source, layout) { image -> smoke.failures(image) + "lab: a deliberately failed check" }
+            expect(broken is ImageUpdate.Failed && broken.kept == working && images.current("claude") == working,
+                "a candidate that fails the smoke test leaves the working image in place")
+            expect(runCatching { runtime.image(recipe("lab2").tag) }.isFailure, "the failed candidate is removed")
+            val mismatch = images.update(recipe("lab3", "0".repeat(64)), source, layout, smoke)
+            expect(mismatch is ImageUpdate.Failed && images.current("claude") == working, "a program that does not match the recipe is never built")
+            val second = images.update(recipe("lab4"), source, layout, smoke)
+            expect(second is ImageUpdate.Updated && second.previous == working, "a passing update keeps the image before for rollback")
+            expect(images.rollback("claude") == working && images.current("claude") == working, "rollback returns to the image before")
+            val after = ClaudeContainers(runtime, images.current("claude")!!, prepare, proxy)
+            val reader = "lab-images-" + java.util.UUID.randomUUID()
+            try {
+                after.volume(reader)
+                expect(ClaudeReaders(ClaudeVolumes(ClaudeBinaries(managed = install.binary), after)).status(reader) == ClaudeAccount.SIGNED_OUT,
+                    "Claude runs from the rolled-back image")
+            } finally {
+                runCatching { after.removeVolume(reader) }
+            }
+        } finally {
+            for (image in runtime.images(RecipeImages.REVISION_LABEL, "lab1") + runtime.images(RecipeImages.REVISION_LABEL, "lab4"))
+                runCatching { runtime.removeImage(image) }
+            folder.toFile().deleteRecursively()
+        }
+        println(if (failures.isEmpty()) "Recipe images passed." else "Recipe images FAILED: $failures")
+        return if (failures.isEmpty()) 0 else 3
     }
 
     /** Runs the probe with Claude's exact container settings. Fails if anything outside is reachable. */

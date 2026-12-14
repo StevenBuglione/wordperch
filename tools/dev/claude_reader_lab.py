@@ -12,6 +12,7 @@ the verified binary, the glibc loader and libraries in the local Nix store and t
 from tools/dev/opencode/egress, compiled with the local Go. Nothing is pulled or downloaded.
 
     tools/dev/claude_reader_lab.py --check       # no account: sandbox probe, then Claude's status in an empty volume
+    tools/dev/claude_reader_lab.py --images      # no account: recipe image build, failed update and rollback (#177)
     tools/dev/claude_reader_lab.py --sign-in     # Claude's own `claude auth login`: open its page, paste its code
     tools/dev/claude_reader_lab.py --status      # signed out, plan or another account type
     tools/dev/claude_reader_lab.py --explain     # one Explain of the synthetic fixture sentence
@@ -215,15 +216,17 @@ def main(argv):
     require(len(argv) == 1, __doc__)
     mode = argv[0]
     os.umask(0o077)
-    if mode not in ("--check", "--sign-in", "--status", "--explain", "--cancel", "--canary", "--sign-out"):
+    if mode not in ("--check", "--images", "--sign-in", "--status", "--explain", "--cancel", "--canary", "--sign-out"):
         raise SystemExit(__doc__)
     if mode == "--sign-in":
         require(sys.stdin.isatty() and sys.stdout.isatty(), "Run --sign-in yourself in a terminal")
-    elif mode != "--check":
+    elif mode not in ("--check", "--images"):
         require(kept_profile(create=False).exists(), "No kept lab profile. Run --sign-in first")
     with Sandbox() as box:
         if mode == "--check":
             return lab("check", box)
+        if mode == "--images":
+            return lab("images", box)
         if mode == "--sign-in":
             print("Use your own Claude plan. WordPerch passes Claude's one-time code to Claude once and never keeps it.")
             kept_profile()

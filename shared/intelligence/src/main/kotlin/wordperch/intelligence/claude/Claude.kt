@@ -17,6 +17,7 @@ import kotlinx.serialization.json.*
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EgressPolicy
 import wordperch.intelligence.sandbox.EngineFailure
+import wordperch.intelligence.sandbox.ImageLayout
 import wordperch.intelligence.sandbox.SandboxNetwork
 import wordperch.intelligence.sandbox.SandboxRefused
 import wordperch.intelligence.sandbox.SandboxRole
@@ -320,11 +321,20 @@ object ClaudeImage {
     fun build(runtime: AgentRuntime, install: ClaudeInstall, glibc: Path, trustStore: Path, binary: ByteArray = Files.readAllBytes(install.binary)): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(binary).joinToString("") { "%02x".format(it) }
         if (digest != install.sha256) throw ClaudeFailure(ClaudeProblem.BINARY, "The program changed after it was verified")
-        val files = runtimeFiles(glibc, trustStore) + TarEntry(BINARY.removePrefix("/"), binary, 0x1ed)
+        val plan = layout(glibc, trustStore)(binary)
         val tag = "localhost/wordperch-claude:${install.version}-${digest.take(16)}"
         // The harness labels let the owner's runtime status (#178) see Claude's installed version.
-        return runtime.buildImage(tag, files, SandboxRun.AGENT_USER, listOf(BINARY), mapOf(LABEL to digest,
-            RuntimeStatus.PROGRAM_LABEL to ClaudeContainers.PROVIDER, RuntimeStatus.VERSION_LABEL to install.version))
+        return runtime.buildImage(tag, plan.files, plan.user, plan.entrypoint, plan.labels +
+            mapOf(RuntimeStatus.PROGRAM_LABEL to ClaudeContainers.PROVIDER, RuntimeStatus.VERSION_LABEL to install.version))
+    }
+
+    /**
+     * Claude's image around the unmodified program, for [RecipeImages] as well: [runtimeFiles], the program at
+     * [BINARY], and its digest as [LABEL], which every run checks.
+     */
+    fun layout(glibc: Path, trustStore: Path): (ByteArray) -> ImageLayout = { binary ->
+        val digest = MessageDigest.getInstance("SHA-256").digest(binary).joinToString("") { "%02x".format(it) }
+        ImageLayout(runtimeFiles(glibc, trustStore) + TarEntry(BINARY.removePrefix("/"), binary, 0x1ed), listOf(BINARY), mapOf(LABEL to digest))
     }
 
     /** Everything but the program: folders, the loader and libraries, the trust store and the user entry. */

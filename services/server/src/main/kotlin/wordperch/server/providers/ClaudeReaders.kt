@@ -161,7 +161,7 @@ internal class ClaudeProvider(
             account = AccountModel.READER_SIGN_IN,
             tasks = ClaudeRoute.tasks.map { TaskCapability(it) },
             disclosure = Disclosure(ClaudeRoute.cost, ClaudeRoute.dataHandling, ClaudeRoute.licensing, ClaudeRoute.signIn),
-            // ClaudeImage builds the interim image from scratch around the verified binary. #177 builds it from this.
+            // RecipeImages builds Claude's image from this recipe (imageRecipe(), ClaudeImage.layout); #155 wires it in.
             recipe = AnthropicBuilds.linuxX64.entries.last().let { (version, sha256) ->
                 HarnessRecipe(
                     program = "claude",

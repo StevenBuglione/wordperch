@@ -121,11 +121,17 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
      * Builds a local image from [files] alone (`FROM scratch`), so nothing is downloaded. Files keep their modes and
      * belong to root; the image runs as [user]. Returns the image id.
      */
-    fun buildImage(tag: String, files: List<TarEntry>, user: String, entrypoint: List<String>, labels: Map<String, String> = emptyMap()): String {
+    fun buildImage(tag: String, files: List<TarEntry>, user: String, entrypoint: List<String>, labels: Map<String, String> = emptyMap(),
+                   from: String = "scratch"): String {
         if (!IMAGE_REFERENCE.matches(tag) || ".." in tag || ':' !in tag.substringAfterLast('/')) throw SandboxRefused("sandbox: not an image tag")
+        // A base other than scratch must be pinned by digest and already on this engine: the build never pulls.
+        if (from != "scratch") {
+            if (!PINNED.matches(from)) throw SandboxRefused("sandbox: a base image must be pinned by digest")
+            image(from)
+        }
         fun quote(text: String) = kotlinx.serialization.json.JsonPrimitive(text).toString()
         val containerfile = buildString {
-            append("FROM scratch\nCOPY rootfs/ /\nUSER $user\n")
+            append("FROM $from\nCOPY rootfs/ /\nUSER $user\n")
             (labels + (Sandbox.LABEL to "image")).toSortedMap().forEach { (k, v) -> append("LABEL ${quote(k)}=${quote(v)}\n") }
             append("ENTRYPOINT [${entrypoint.joinToString(",") { quote(it) }}]\n")
         }
@@ -138,6 +144,24 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
             event["error"]?.let { throw EngineFailure("The image build failed: ${it.toString().take(300)}") }
         }
         return image(tag)
+    }
+
+    /** Local images carrying [label] with [value], as their ids. */
+    fun images(label: String, value: String): List<String> {
+        if (!Regex("[a-z0-9.-]{1,80}").matches(label) || !Regex("[A-Za-z0-9._-]{1,80}").matches(value)) throw SandboxRefused("sandbox: not a label")
+        val filter = URLEncoder.encode("""{"label":["$label=$value"]}""", Charsets.UTF_8)
+        return api.json("GET", "/images/json?filters=$filter").jsonArray.mapNotNull { image ->
+            val labels = image.jsonObject["Labels"] as? JsonObject
+            if (labels?.get(label)?.jsonPrimitive?.contentOrNull != value) return@mapNotNull null
+            image.jsonObject["Id"]?.jsonPrimitive?.contentOrNull?.let { if (it.startsWith("sha256:")) it else "sha256:$it" }
+        }
+    }
+
+    /** Removes a local image WordPerch built. False when a container still uses it. Never forced. */
+    fun removeImage(image: String): Boolean {
+        if (!IMAGE_REFERENCE.matches(image) || ".." in image) throw SandboxRefused("sandbox: not an image reference")
+        if (labels(image)[Sandbox.LABEL] != "image") throw SandboxRefused("sandbox: WordPerch did not build $image")
+        return api.call("DELETE", "/images/$image", ok = setOf(200, 404, 409)).status != 409
     }
 
     /** Joins a running container to [network]. */
@@ -266,6 +290,7 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
     }
 
     companion object {
+        private val PINNED = Regex("[a-z0-9][a-z0-9._/-]{0,200}@sha256:[0-9a-f]{64}")
         private val IMAGE_REFERENCE = Regex("[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,128})?(@sha256:[0-9a-f]{64})?|sha256:[0-9a-f]{64}")
         private val PROVIDER = Regex("[a-z][a-z0-9]{0,23}")
         private val random = SecureRandom()

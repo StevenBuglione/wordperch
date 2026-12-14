@@ -73,6 +73,19 @@ Claude runs only through `ClaudeContainers` ([#175](https://github.com/StevenBug
 
 The developer [Claude lab](../../../tools/dev/claude_reader_lab.py) runs the same code. It builds the Claude image, the proxy image and a probe image from local files, and compiles the proxy and probe with the local Go. Its first run moves a copy of the kept lab sign-in from the old host folder into the lab reader's volume. It leaves the folder as it was.
 
+## Recipe images
+
+`RecipeImages` builds, verifies, updates and rolls back each agent program's image ([#177](https://github.com/StevenBuglione/wordperch/issues/177)).
+
+- **Recipe.** The server turns a provider's `HarnessRecipe` into an `ImageRecipe` (`imageRecipe()`): the program, its version, the vendor's published SHA-256 and a revision. The revision is a digest of the whole recipe, so any change to it gives a new tag, `localhost/wordperch-<program>:<version>-<revision>`. A recipe that publishes only a signature is refused until WordPerch can check signatures.
+- **Source.** A `ProgramSource` supplies the program's bytes. `LocalProgram` reads a program already installed on the server, such as the one Anthropic's installer placed. The vendor download is another source. None ships yet, because it needs the owner's approval. Whatever the source, the bytes must match the recipe's SHA-256, or nothing is built. The program is never modified.
+- **Build.** The image is built locally `FROM scratch`, or from a base pinned by digest that is already on the engine. Nothing is pulled. The program's layout supplies the files around it: `ClaudeImage.layout` for Claude. Every image carries `dev.wordperch.harness`, `dev.wordperch.harness.version`, the recipe revision and the program's SHA-256, so the owner's status (#178) sees it.
+- **Update.** A candidate replaces the working image only after it passes the qualification smoke test that the caller supplies: a synthetic Explain, the canary files, a refused tool and the sign-in status. If it fails, the candidate is removed, the working image stays, and the reasons are returned for the owner. After a passing update, the image before is kept for rollback, and older images of the program are removed.
+- **Ledger.** `FileImageLedger` records each program's current and previous image in one private file, replaced atomically.
+- **Rollback.** It swaps the current and previous images, provided the previous one is still on the engine.
+
+Whether updates run on the owner's command or on a schedule is a server setting. It arrives with the server wiring in #155.
+
 ## Verified on this workstation
 
 On December 14, 2026 the live checks ran on rootless Podman and rootless Docker, using the local `alpine:3.22` image and synthetic text. No image was downloaded. Inside the agent container, on both engines:
@@ -134,6 +147,16 @@ The Mac's Gradle cache lacked two library jars, and `--offline` refused to fetch
 
 The live sandbox checks with a running engine are still open on macOS. They need Docker Desktop started and an `arm64` `alpine:3.22` image already on it.
 
+On December 14, 2026 the Claude lab's `--images` passed on rootless Podman and rootless Docker without an account. The lab's smoke test covers only what needs no plan: Claude's own `--version`, and a signed-out status in an empty volume. On each engine:
+
+- The recipe image was built from the installed, verified program, and it carried the harness, version and digest labels.
+- A candidate with a deliberately failed check left the working image in place and was removed.
+- A program that did not match the recipe was never built.
+- A second passing update kept the first image for rollback.
+- Rollback returned to the first image, and Claude ran from it.
+
+No lab image was left behind.
+
 ## Verification
 
 ```sh
@@ -153,6 +176,7 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
 ```sh
 tools/dev/claude_reader_lab.py --check                              # Podman, no account
 WORDPERCH_CLAUDE_ENGINE=docker tools/dev/claude_reader_lab.py --check
+tools/dev/claude_reader_lab.py --images                             # recipe image, failed update, rollback; no account
 ```
 
 Detection on this computer's own standard places, with no socket named, runs when you say what to expect: `ready`, `none` or `not-running`. Only this check sees the real home and temporary folder.
@@ -168,7 +192,7 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
 
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
 2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). Shipping the proxy binary with the server and turning its log into task receipts come with #155.
-3. Build recipe images from a `HarnessRecipe`, with verification, update and rollback.
-4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images must carry the two harness labels.
+3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). Still to do: the vendor download source (it needs the owner's approval), signature checks, the provider's full smoke test, and the update schedule in the server (#155).
+4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images and Claude's lab image carry the two harness labels.
 5. Check engines on macOS and Windows: detection is done, and a stopped Docker Desktop has been checked on a Mac. The live checks with a running engine on macOS, and everything on Windows hardware, are still to do (#179).
 6. Move the OpenCode lab launcher onto the runtime.
