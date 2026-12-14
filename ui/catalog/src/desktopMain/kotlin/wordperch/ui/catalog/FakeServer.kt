@@ -471,6 +471,13 @@ class FakeServer(
     private val planned = java.util.concurrent.ConcurrentHashMap<String, StudyRequest>()
     private val completed = java.util.concurrent.ConcurrentHashMap<String, StudyPage>()
     private val waiting = java.util.concurrent.atomic.AtomicInteger()
+    /**
+     * The motion record's stand-in cover loader (#75): "slow" holds every cover request until [releaseCovers],
+     * as a slow network would, and "missing" answers that the book has no artwork.
+     */
+    @Volatile var coverLoader: String? = null
+    private val coverGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+    fun releaseCovers() { coverGate.complete(Unit) }
     private var trialResult: DemoResult? = null
     private val notePlan = practice?.startsWith("highlight-plan-") == true
     private val target = if (notePlan) HighlightTarget.CHATGPT else HighlightTarget.PRACTICE
@@ -820,7 +827,16 @@ class FakeServer(
                 put("total", fixture.libraryCount)
                 put("nextCursor", JsonNull)
             })
-            path.endsWith("/cover") || path.contains("/display/covers/") -> respond(cover(fixture.book(id!!)), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+            path.endsWith("/cover") || path.contains("/display/covers/") -> when (coverLoader) {
+                "missing" -> respond("""{"code":"not_found"}""", HttpStatusCode.NotFound, type)
+                else -> {
+                    if (coverLoader == "slow" && !coverGate.isCompleted) {
+                        waiting.incrementAndGet()
+                        try { coverGate.await() } finally { waiting.decrementAndGet() }
+                    }
+                    respond(cover(fixture.book(id!!)), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+                }
+            }
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
             path.endsWith("/prepare") && pdf != null -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"wp-pdf-text-1","layout":"${if (pdf == "text") "pdf" else "pdf-scan"}"}""")

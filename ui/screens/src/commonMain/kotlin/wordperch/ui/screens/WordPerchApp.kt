@@ -1,5 +1,8 @@
 package wordperch.ui.screens
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -268,12 +271,24 @@ private fun App(model: AppModel) {
                         }
                     }
                 }
-                if (nav != null) {
-                    // The bar returns with the screen it belongs to, fading in rather than appearing on the first frame (#75).
-                    val arrive = remember { Animatable(0f) }
-                    LaunchedEffect(arrive) { arrive.animateTo(1f, tween(Motion.FADE)) }
-                    Box(Modifier.matchParentSize().graphicsLayer { alpha = arrive.value }) {
-                        CompositionLocalProvider(LocalGlass provides navGlass) { Navigation(model, nav, content, safe, resumeVisible) { dismissed.value = true } }
+                // The bar arrives and leaves with the screen it belongs to, fading rather than appearing or
+                // vanishing on the first frame (#75). While it leaves it takes no taps, focus or reading.
+                var leavingNav by remember { mutableStateOf<Route.Home?>(null) }
+                val presence = remember { Animatable(0f) }
+                LaunchedEffect(nav) {
+                    if (nav != null) { leavingNav = nav; presence.animateTo(1f, tween(Motion.FADE)) }
+                    else { presence.animateTo(0f, tween(Motion.QUICK)); leavingNav = null }
+                }
+                val drawn = nav ?: leavingNav
+                if (drawn != null) {
+                    val gone = if (nav != null) Modifier else Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        }
+                    Box(Modifier.matchParentSize().then(gone).graphicsLayer { alpha = presence.value }) {
+                        CompositionLocalProvider(LocalGlass provides navGlass) { Navigation(model, drawn, content, safe, resumeVisible) { dismissed.value = true } }
                     }
                 }
                 model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }

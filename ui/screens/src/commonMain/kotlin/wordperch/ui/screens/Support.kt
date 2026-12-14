@@ -1,5 +1,6 @@
 package wordperch.ui.screens
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -146,7 +147,14 @@ fun rememberCover(model: AppModel, bookId: String?): ImageBitmap? {
  */
 @Composable
 fun BoxScope.CoverArt(model: AppModel, bookId: String) {
-    rememberCover(model, bookId)?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+    val art = rememberCover(model, bookId)
+    // Artwork that arrives after its cover is on screen fades in over the typeset stand-in rather than popping (#75).
+    val late = remember(bookId) { art == null }
+    if (art != null) {
+        val shown = remember(bookId) { androidx.compose.animation.core.Animatable(if (late) 0f else 1f) }
+        androidx.compose.runtime.LaunchedEffect(art) { shown.animateTo(1f, androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.FADE)) }
+        Image(art, contentDescription = null, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }, contentScale = ContentScale.FillBounds)
+    }
     // A TV keeps no books of its own.
     if (!model.isTv && model.saved.has(bookId)) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
         if (maxWidth < 72.dp) return@BoxWithConstraints

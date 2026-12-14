@@ -19,6 +19,9 @@ Every rule here is enforced by a unit test or by the motion record, which fails 
 | M9 | Back restores the screen exactly: the same scroll, cover place and selection. | Return mismatch of 0.00% against the shelf before the journey. | The motion record (`return`, `interrupt`) |
 | M10 | Every input gets a visible response in its first frame. | Renderer: within 3 frames (48 ms) of the input. Device: no more than 100 ms from input to visible change, and no missed frames during a transition at the device's refresh rate. | The motion record. Device timing is still open (below). |
 | M11 | The transition is done by the time a reader can act. | Renderer settle: opening ≤ 560 ms, return ≤ 460 ms, reader in or out ≤ 240 ms, and every Reduce Motion journey ≤ 240 ms. An interrupted opening ≤ 640 ms, or 400 ms with Reduce Motion. | The motion record |
+| M12 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in. Artwork that arrives once its cover is on screen fades in over it. | The `slow-` and `missing-` journeys meet the limits of the plain ones. Late artwork settles within 212 ms (`FADE` and two frames) of arriving, with no flash. | The motion record (`slow-open`, `slow-return`, `slow-arrive`, `missing-open`, `missing-return`) |
+| M13 | A repeated tap opens a book, or its reader, once. One Back then returns to where the reader started. | `repeat-open` (three taps 32 ms apart) meets the opening's limits, and `repeat-return` returns with 0.00% mismatch. | `AppModel.open` and the motion record |
+| M14 | Navigation that belongs to a screen arrives and leaves with it. The tab bar fades out as a book opens and fades back in on the return. While it fades out it takes no taps or focus. | Gone within `QUICK` (145 ms), and present again within `FADE` (180 ms). | The motion record's contact sheets (`open`, `return`) |
 
 ### The duration scale
 
@@ -42,6 +45,8 @@ Springs: `SETTLE` (0.92) for things coming to rest, and `RESPONSIVE` (0.82) for 
 tools/dev/gradlew :ui:catalog:renderMotion          # WP_MOTION_ONLY=phone,tv limits the frames
 ```
 
+`WP_MOTION_CASES=normal,slow,missing` limits the cover cases, as below.
+
 The record uses the fixture library (`design/fixtures/sample.json`) and its drawn covers. It runs each journey at phone (402 × 874), tablet (1194 × 834), TV (1920 × 1080) and web (1440 × 900), with and without Reduce Motion. It steps the test clock in 16 ms frames and keeps every frame.
 
 The journeys:
@@ -51,6 +56,12 @@ The journeys:
 - `reader-back`: reader → book.
 - `return`: book → Library.
 - `interrupt`: open the book, then Back 160 ms in.
+- `repeat-open` and `repeat-return`: the same tile tapped three times, 32 ms apart, then one Back.
+
+Two more runs use a stand-in cover loader in the fixture server:
+
+- **Slow covers** hold every cover request. `slow-open` and `slow-return` move the typeset stand-in, then `slow-arrive` releases the artwork on the shelf.
+- **Missing artwork** answers that no book has a cover, for `missing-open` and `missing-return`.
 
 The record writes a contact sheet per journey to `ui/catalog/build/motion/<frame>-<mode>-<journey>.png`, with frames at 0, 16, 48, 96, 160, 240, 320, 400, 496 and 640 ms and the settled frame. It also writes the measurements to `motion.json` and prints them as a table.
 
@@ -108,6 +119,14 @@ What the record found on `main`, and what changed:
 - **A return paused before moving.** On `main` the cover sat still for up to 64 ms on tablet and web while the shelf laid out, and only the tab bar popping back in showed that Back had registered. Back now lifts the cover at once, and the cover heads straight for the tile it was opened from. The measured tile refines the place when it arrives. The tab bar fades back in.
 - **38 hard-coded timings** in `ui/kit` and `ui/screens` now use tokens, and M1 keeps it that way. The reader's mode marker sprang with a 0.78 damping ratio, about 2% overshoot. It now uses `RESPONSIVE`.
 
+The follow-up the same day closed the gaps that need no hardware:
+
+- **The phone tab bar vanished** on the first frame of an opening. It now fades out with the shelf in `QUICK`, taking no taps or focus while it goes.
+- **A repeated tap pushed the book page again** for each tap, so one Back returned to the same book page. `AppModel.open` now ignores an open of the book page or reader already showing (M13).
+- **Late artwork popped in** over the typeset cover. It now fades in over `FADE` when it arrives after its cover is on screen (M12). Artwork already loaded draws at once.
+
+All 56 new journeys meet their limits at every size, with and without Reduce Motion. Responses come within 48 ms, and late artwork settles within 112 ms of arriving, with no flash. Return mismatch is 0.00% after slow covers, after missing artwork, and after three taps.
+
 ## Device timing (open)
 
 The renderer can't see frame cost or input latency. M10 and the missed-frame part of M11 need a capture at the device's refresh rate, from input to settled frame, of the same journeys and fixture. Run it on these devices:
@@ -124,11 +143,7 @@ Record the build, hardware, refresh rate and input with each capture. Report any
 ## Not yet covered
 
 - **TV Home rows and search results** have no cover origin, so opening from them fades. See [#38](https://github.com/StevenBuglione/wordperch/issues/38).
-- **Phone tab bar.** The tab bar and Now Reading strip still leave on the first frame of an opening, rather than fading with the shelf.
-- **The rest of #75's checklist** is still to record:
-  - slow covers;
-  - missing artwork;
-  - repeated taps;
-  - focus after Back midway through an animation, on hardware;
+- **The rest of #75's checklist needs hardware or the owner's eye:**
+  - focus after Back midway through an animation, on a TV remote and a keyboard;
   - contrast over varied covers;
   - Reduce Transparency.

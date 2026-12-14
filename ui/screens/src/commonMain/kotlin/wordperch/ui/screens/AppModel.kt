@@ -786,6 +786,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     }
 
     fun open(next: Route) {
+        // A repeated tap opens a book or its reader once, however fast the taps come (#75).
+        if (next.repeats(route)) return
         studyReturn = null
         coverPositions.navigate(route, next)
         bookMenu = null
@@ -1055,3 +1057,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
 /** Said when something reaches Ask or Talk anyway, such as a shortcut, while the owner has Intelligence off. */
 internal const val INTELLIGENCE_OFF = "The server's owner has turned off Intelligence for your account."
+
+/** The same book page, or the same book's reader with no particular place to go to: a repeated open. */
+private fun Route.repeats(current: Route): Boolean = when (this) {
+    is Route.Book -> current is Route.Book && current.id == id
+    is Route.Reader -> current is Route.Reader && current.id == id && href == null && placing == null && citation == null
+    else -> false
+}

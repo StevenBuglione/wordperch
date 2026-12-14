@@ -1,5 +1,6 @@
 package wordperch.ui.catalog
 
+import wordperch.ui.tokens.Motion
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -63,12 +64,15 @@ fun main(args: Array<String>) {
     val out = File(args.getOrNull(0) ?: "build/motion").apply { mkdirs() }
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val only = System.getenv("WP_MOTION_ONLY")?.split(',')?.toSet()
+    /** "normal", "slow" (covers held until mid-journey) and "missing" (no artwork); all by default. */
+    val cases = System.getenv("WP_MOTION_CASES")?.split(',')?.toSet()
     val records = mutableListOf<MotionRecord>()
     for ((frame, device, size) in motionFrames) {
         if (only != null && frame !in only) continue
-        for (reduced in listOf(false, true)) {
+        for (reduced in listOf(false, true)) for (covers in listOf<String?>(null, "slow", "missing")) {
+            if (cases != null && (covers ?: "normal") !in cases) continue
             val mode = if (reduced) "reduced" else "full"
-            val server = FakeServer(fixture, null)
+            val server = FakeServer(fixture, null).apply { coverLoader = covers }
             runDesktopComposeUiTest(size.first, size.second) {
                 var made: AppModel? = null
                 setContent {
@@ -98,7 +102,7 @@ fun main(args: Array<String>) {
                 mainClock.autoAdvance = false
                 fun shot(): BufferedImage = onRoot().captureToImage().toAwtImage()
                 /** Runs [input] on the UI thread, then records frames until the screen has been still for [STILL] ms. */
-                fun journey(name: String, base: BufferedImage? = null, interruptAt: Long? = null, interrupt: () -> Unit = {}, input: () -> Unit): BufferedImage {
+                fun journey(name: String, base: BufferedImage? = null, events: Map<Long, () -> Unit> = emptyMap(), input: () -> Unit): BufferedImage {
                     val before = shot()
                     val frames = mutableListOf(0L to before)
                     runOnUiThread { input() }
@@ -111,7 +115,7 @@ fun main(args: Array<String>) {
                         // The fixture server answers on its own threads: let it, as a device's network would.
                         Thread.sleep(6)
                         t += FRAME
-                        if (interruptAt != null && t == interruptAt) runOnUiThread { interrupt() }
+                        events[t]?.let { runOnUiThread { it() } }
                         val image = shot()
                         stillFor = if (changed(frames.last().second, image) < 0.0005) stillFor + FRAME else 0
                         frames += t to image
@@ -132,12 +136,30 @@ fun main(args: Array<String>) {
                     return late
                 }
                 val book = fixture.books.first { it.id == fixture.current }
+                val open = { model.open(Route.Book(book.id, book.title)) }
                 val shelf = journey("settle") {}
-                journey("open") { model.open(Route.Book(book.id, book.title)) }
-                journey("reader") { model.open(Route.Reader(book.id, book.title)) }
-                journey("reader-back") { model.back() }
-                journey("return", base = shelf) { model.back() }
-                journey("interrupt", base = shelf, interruptAt = 160, interrupt = { model.back() }) { model.open(Route.Book(book.id, book.title)) }
+                when (covers) {
+                    null -> {
+                        journey("open", input = open)
+                        journey("reader") { model.open(Route.Reader(book.id, book.title)) }
+                        journey("reader-back") { model.back() }
+                        journey("return", base = shelf) { model.back() }
+                        journey("interrupt", base = shelf, events = mapOf(160L to { model.back() }), input = open)
+                        // A double or triple tap opens the book once, and one Back returns to the shelf as it was.
+                        journey("repeat-open", events = mapOf(32L to open, 64L to open), input = open)
+                        journey("repeat-return", base = shelf) { model.back() }
+                    }
+                    // Covers that have not arrived: the move carries the stand-in, then the artwork fades in calmly.
+                    "slow" -> {
+                        journey("slow-open", input = open)
+                        journey("slow-return", base = shelf) { model.back() }
+                        journey("slow-arrive") { server.releaseCovers() }
+                    }
+                    else -> {
+                        journey("missing-open", input = open)
+                        journey("missing-return", base = shelf) { model.back() }
+                    }
+                }
             }
         }
     }
@@ -151,15 +173,22 @@ fun main(args: Array<String>) {
 /** The renderer limits in docs/tv-redesign/motion-standard.md (M7–M11). */
 internal fun violations(r: MotionRecord): List<String> = buildList {
     val name = "${r.frame} ${r.mode} ${r.journey}"
+    // Slow, missing and repeated journeys keep the limits of the plain journey they repeat.
+    val kind = r.journey.substringAfter('-').takeIf { r.journey.substringBefore('-') in setOf("slow", "missing", "repeat") } ?: r.journey
     val settle = when {
-        r.journey == "interrupt" -> if (r.mode == "reduced") 400L else 640L
+        kind == "interrupt" -> if (r.mode == "reduced") 400L else 640L
+        // Artwork that arrives late fades in (M12): no slower than a fade and the frame it arrives on.
+        kind == "arrive" -> Motion.FADE + 2 * FRAME
         r.mode == "reduced" -> 240L
-        r.journey == "open" -> 560L
-        r.journey == "return" -> 460L
+        kind == "open" -> 560L
+        kind == "return" -> 460L
         else -> 240L
     }
-    if (r.responseMs == null || r.responseMs > 48) add("$name responds after ${r.responseMs} ms (M10: within 48 ms)")
-    if (r.settleMs == null || r.settleMs > settle) add("$name settles after ${r.settleMs} ms (M11: $settle ms)")
+    // When late artwork arrives depends on the network, not on an input.
+    if (kind != "arrive" && (r.responseMs == null || r.responseMs > 48)) add("$name responds after ${r.responseMs} ms (M10: within 48 ms)")
+    // Late artwork is timed from its arrival, which the network decides.
+    val settled = if (kind == "arrive") r.settleMs?.let { s -> r.responseMs?.let { s - it } } else r.settleMs
+    if (settled == null || settled > settle) add("$name settles after ${settled} ms (M11: $settle ms)")
     if (r.excursion > 24) add("$name changes brightness by ${r.excursion} outside its endpoints (M7: 24)")
     if (r.lateChange > 0.001) add("$name changes ${"%.2f".format(r.lateChange * 100)}% of the screen after settling (M8)")
     if ((r.returnMismatch ?: 0.0) > 0.001) add("$name returns ${"%.2f".format(r.returnMismatch!! * 100)}% different (M9)")
