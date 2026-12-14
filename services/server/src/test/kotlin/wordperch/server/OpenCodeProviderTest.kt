@@ -218,7 +218,7 @@ class OpenCodeProviderTest {
         assertEquals(Execution.HARNESS, OpenCodeProvider.DECLARATION.execution)
         assertTrue(OpenCodeProvider.DECLARATION.problems().isEmpty(), "${OpenCodeProvider.DECLARATION.problems()}")
         assertEquals("openrouter", OpenCodeProvider.DECLARATION.id)
-        val env = mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "WORDPERCH_OPENROUTER_MODEL" to StandInRouter.MODEL,
+        val env = mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "WORDPERCH_OPENROUTER_MODEL" to StandInRouter.MODEL + ":free",
             "WORDPERCH_OPENROUTER_ENDPOINT" to StandInRouter.TAG, "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")
         // Without the agent runtime there is no OpenRouter for readers at all.
         assertFailsWith<IllegalArgumentException> { AccountRoutes.fromEnvironment(env, bench.vault) }
@@ -230,7 +230,7 @@ class OpenCodeProviderTest {
 
     @Test fun aMistakeInOneProvidersSettingsLeavesOnlyThatProviderOff() {
         // As the server starts: a ceiling of 0 once stopped a household build, and every reader lost every feature.
-        val env = mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude,codex,openai,openrouter", "WORDPERCH_OPENROUTER_MODEL" to StandInRouter.MODEL,
+        val env = mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude,codex,openai,openrouter", "WORDPERCH_OPENROUTER_MODEL" to StandInRouter.MODEL + ":free",
             "WORDPERCH_OPENROUTER_ENDPOINT" to StandInRouter.TAG, "WORDPERCH_OPENROUTER_CEILING_USD" to "0")
         val off = linkedMapOf<String, String>()
         val claude = wordperch.server.providers.AgentClaude.unavailable(wordperch.server.providers.AgentClaude.NO_ENGINE,

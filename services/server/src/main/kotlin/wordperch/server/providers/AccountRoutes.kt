@@ -94,6 +94,13 @@ internal class AccountRoutes(
     /** The operator's list with the owner's own choices from Admin (#207). */
     operator fun plus(other: AccountRoutes) = AccountRoutes(listed + other.listed, signInOnly + other.signInOnly, voice ?: other.voice)
 
+    /**
+     * What the server's environment route for readers' OpenRouter keys needs (#157): the store holding each reader's
+     * Free models only choice and acceptance, and OpenCode with each reader's own route.
+     */
+    class Readers(val store: wordperch.server.install.Store,
+                  val openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider)
+
     companion object {
         val NONE = AccountRoutes()
 
@@ -122,7 +129,8 @@ internal class AccountRoutes(
                             operator: () -> String? = { null },
                             openCode: ((OpenRouterProvider) -> IntelligenceProvider)? = null,
                             speaker: () -> String? = { null },
-                            off: ((provider: String, reason: String) -> Unit)? = null): AccountRoutes {
+                            off: ((provider: String, reason: String) -> Unit)? = null,
+                            readers: Readers? = null): AccountRoutes {
             val named = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             // With [off], a provider whose settings are wrong stays off with its reason, and the others still run: an
             // optional provider never stops the server. Without it, the first mistake is thrown.
@@ -140,7 +148,11 @@ internal class AccountRoutes(
                 guarded(id) {
                     waiting[id]?.let { throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS can't include $id yet. $it") }
                     when (id) {
-                        "openrouter" -> openRouter(env, vault, requireNotNull(openCode) {
+                        // The household's route: readers' modes, their acceptance and the operator's named endpoint.
+                        "openrouter" -> if (readers != null) openRouterRoute(env).let { route ->
+                            readersOpenCode(readers.store, vault, { wordperch.server.admin.ReaderOpenCode(true, route.model, fixed = true) },
+                                openRouterBase, readers.openCode, named = route)
+                        } else openRouter(env, vault, requireNotNull(openCode) {
                             "WORDPERCH_AI_PROVIDERS: OpenRouter runs only through OpenCode, which needs the agent runtime."
                         }, openRouterBase)
                         "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
@@ -172,6 +184,8 @@ internal class AccountRoutes(
                 ?: throw IllegalArgumentException("WORDPERCH_OPENROUTER_CEILING_USD is $raw: it must be more than 0 and at " +
                     "most 1 US dollar, such as 0.01. It is the most one request may cost.")
             require(endpoint != RouterRoute.ANY) { "WORDPERCH_OPENROUTER_ENDPOINT must name one endpoint tag, such as meta." }
+            // Readers' keys run only free models on the operator's route; a paid one is each reader's own choice.
+            require(model.endsWith(":free")) { "WORDPERCH_OPENROUTER_MODEL is $model: it must be a free model, such as meta/muse-ember-1.1:free." }
             return try { RouterRoute(model, endpoint, ceiling) } catch (failure: IllegalArgumentException) {
                 throw IllegalArgumentException(when (failure.message) {
                     "model" -> "WORDPERCH_OPENROUTER_MODEL is $model: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."
@@ -230,7 +244,8 @@ internal class AccountRoutes(
                          openCode: ((OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider)? = null): AccountRoutes {
             val owner = wordperch.server.admin.ServerSettings.readerOpenCode(store)
             if (!owner.on) return NONE
-            if (openCode != null) return AccountRoutes(listOf(readersOpenCode(store, vault, owner, base, openCode)))
+            if (openCode != null) return AccountRoutes(listOf(readersOpenCode(store, vault,
+                { wordperch.server.admin.ServerSettings.readerOpenCode(store) }, base, openCode)))
             // The key check needs only OpenRouter's /key; this route is never sent a task.
             val signInOnly = RouterRoute(wordperch.server.admin.DEFAULT_FREE_MODEL, "free", BigDecimal("0.01"), Retention.FREE_SAMPLE)
             val keys = VaultKeys(vault)
@@ -250,22 +265,28 @@ internal class AccountRoutes(
          *   billed to the reader's own key within their limit for one request and the key's own credit limit.
          */
         private fun readersOpenCode(store: wordperch.server.install.Store, vault: CredentialVault,
-                                    owner: wordperch.server.admin.ReaderOpenCode, base: URI?,
-                                    openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider): AccountRoute {
+                                    owner: () -> wordperch.server.admin.ReaderOpenCode, base: URI?,
+                                    openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider,
+                                    named: RouterRoute? = null): AccountRoute {
             val api = base ?: URI("https://openrouter.ai/api/v1")
             val keys = VaultKeys(vault)
             fun preferences(reader: String) = store.transaction { db -> Intelligence.preferences(db, reader).settings }
-            fun free(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, FREE_CEILING, Retention.FREE_SAMPLE), api, freeOnly = true)
-            // The reader's own limit for one request bounds a paid task; this is only the route's upper bound.
-            fun zeroRetention(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, BigDecimal.ONE), api)
-            val provider = openCode(free(owner.freeModel)) { reader ->
+            // The operator's own route names its free model's endpoint and ceiling; any other free model takes its first
+            // endpoint at no price.
+            fun free(model: String) = OpenRouterProvider(keys, if (named != null && model == named.model)
+                RouterRoute(model, named.endpoint, named.ceilingUsd, Retention.FREE_SAMPLE)
+                else RouterRoute(model, RouterRoute.ANY, FREE_CEILING, Retention.FREE_SAMPLE), api, freeOnly = true)
+            // The reader's own limit for one request bounds a paid task, within the operator's ceiling if one is named.
+            fun zeroRetention(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, named?.ceilingUsd ?: BigDecimal.ONE), api)
+            val first = owner().freeModel.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel) ?: wordperch.server.admin.DEFAULT_FREE_MODEL
+            val provider = openCode(free(first)) { reader ->
                 val settings = preferences(reader)
-                val now = wordperch.server.admin.ServerSettings.readerOpenCode(store)
+                val now = owner()
                 now.freeModelFor(settings)?.let(::free)
                     ?: zeroRetention((settings.openRouterFreeModel?.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel)
                         ?: now.freeModel).removeSuffix(":free"))
             }
-            val check = { reader: String -> wordperch.server.admin.ServerSettings.readerOpenCode(store).refusal(preferences(reader)) }
+            val check = { reader: String -> owner().refusal(preferences(reader)) }
             // While Free models only is on, OpenRouter's rate limit or no free endpoint means free models are busy.
             val explain = { reader: String, reason: String ->
                 if (reason == "openrouter_quota" && preferences(reader).openRouterFreeOnly) FREE_BUSY else reason
@@ -273,7 +294,7 @@ internal class AccountRoutes(
             return AccountRoute(AiSignIns.Entry("openrouter", "OpenRouter", "openrouter.ai",
                 ReaderProviders(provider, Provider.OPENROUTER, precheck = check, explain = explain), method = "api_key",
                 slot = VaultSlot.OPENROUTER, harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA),
-                owner.freeModel, charge = "unknown")
+                owner().freeModel, charge = "unknown")
         }
 
         /** Free models are busy: a rate limit, or no free endpoint up. Nothing ran. */

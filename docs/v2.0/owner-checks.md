@@ -23,6 +23,9 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #100 (Let readers borrow books from another household reader's library): Check the Borrowed row, a borrowed book's page and the Lend sheet.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): Check the edge swipe follows the finger, cancels on a partial release, commits on a flick, and doesn't fight iOS's own gestures. Repeat on an iPad.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With VoiceOver, check the back button.
+- #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): After the first household update after build 221, open Settings → Intelligence → OpenCode → OpenRouter. Add a key with a small credit limit. Check OpenRouter verifies it first, a refused key isn't kept, and Free models only starts on.
+- #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Before accepting, run Explain with the key, and check "Accept how OpenRouter's free models use your text…" shows and nothing is sent. Open the disclosure, read its words and accept. Check the page shows the server's time.
+- #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): Run one free Explain on a synthetic book with `meta/muse-ember-1.1:free`. Check the answer quotes the passage, the receipt shows OpenRouter at USD 0, and OpenRouter's activity page lists one generation at USD 0 from the `meta` endpoint.
 - #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step.
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab announces "Library, top", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
@@ -66,6 +69,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #74 (Apply one dismissal and safe-area standard to every reader sheet): In Safari on a Mac, check that Escape and browser Back each close one layer.
 - #75 (Set a measurable visual and motion standard from shelf to reader and back): Capture click and Escape timing in Chromium and Safari.
 - #93 (Cache books offline on the server and on devices): Use Keep on this device, reload while offline, read, then reconnect. Check the book is in IndexedDB and the offline place syncs once.
+- #157 (Use OpenCode as the sandboxed harness for API keys, OpenRouter and eligible subscriptions): In Admin → AI, check "Allow readers to connect OpenCode" shows on and fixed by the server's settings, with `meta/muse-ember-1.1:free`, and that Claude and ChatGPT through Codex are still listed beside it.
 
 ## Owner's accounts and decisions (no device)
 

@@ -102,7 +102,7 @@ class ReaderOpenCodeTest {
         suspend fun offered(): List<String> = rows().map { it["provider"]!!.jsonPrimitive.content }
     }
 
-    private fun household(openCode: Boolean = false, check: suspend Household.() -> Unit) = testApplication {
+    private fun household(openCode: Boolean = false, listed: Map<String, String>? = null, check: suspend Household.() -> Unit) = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->
             StandInRouter().use { router -> OpenCodeStandIn(router).use { standIn ->
@@ -113,8 +113,15 @@ class ReaderOpenCodeTest {
                 val harness = if (!openCode) null else { keys: wordperch.server.providers.OpenRouterProvider,
                                                           forReader: (String) -> wordperch.server.providers.OpenRouterProvider ->
                     wordperch.server.providers.OpenCodeProvider(keys, { standIn.containers }, seconds = 20, forReader = forReader) }
-                setup.ownerAccounts = { AccountRoutes.fromSettings(f.store, vault, router.base, harness) }
-                setup.refreshAccounts()
+                if (listed != null) {
+                    // As Main does when the environment lists OpenRouter: that route decides, Admin only shows it.
+                    val routes = AccountRoutes.fromEnvironment(listed, vault, router.base, readers = AccountRoutes.Readers(f.store, harness!!))
+                    setup.envAccounts = routes
+                    setup.accounts = routes
+                } else {
+                    setup.ownerAccounts = { AccountRoutes.fromSettings(f.store, vault, router.base, harness) }
+                    setup.refreshAccounts()
+                }
                 // No local model: a fresh household with nothing but readers' own accounts.
                 application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup) }
                 Household(client, f, router, setup).check()
@@ -228,6 +235,46 @@ class ReaderOpenCodeTest {
         // There, OpenRouter's rate limit is its own reason, not free models being busy.
         router.nextCompletion(StandInRouter.Completion.RATE_LIMITED)
         assertEquals("openrouter_quota", refused())
+    }
+
+    @Test fun theOperatorsListedRouteKeepsEveryReadersModeAndAcceptance() = household(openCode = true, listed = mapOf(
+        "WORDPERCH_AI_PROVIDERS" to "openrouter", "WORDPERCH_OPENROUTER_MODEL" to DEFAULT_FREE_MODEL,
+        "WORDPERCH_OPENROUTER_ENDPOINT" to "b-free", "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")) {
+        // The household's own settings: the operator names the free model, its endpoint and the ceiling.
+        router.model = DEFAULT_FREE_MODEL
+        router.free = true
+        val zero = """"prompt":"0","completion":"0","request":"0","image":"0""""
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("a-free", pricing = zero) + "," +
+            StandInRouter.endpoint("b-free", pricing = zero), DEFAULT_FREE_MODEL)
+        val admin = obj(send("GET", "/api/v2/admin/settings", owner))["readerOpenCode"]!!.jsonObject
+        assertEquals(true to true, admin["on"]!!.jsonPrimitive.boolean to admin["fixed"]!!.jsonPrimitive.boolean)
+        addKey()
+        val principal = setup.active!!.readerId(f.reader)
+        val connections = setup.accounts!!.routes.single { it.id == "openrouter" }.entry.connections
+        suspend fun explain() = connections.run(principal, wordperch.plugin.api.TaskRequest(principal, "explain", listOf(StandInRouter.PASSAGE)))
+        suspend fun refused() = kotlin.runCatching { explain() }.exceptionOrNull().let { (it as wordperch.server.library.ReaderFailure).reason }
+
+        // The reader's acceptance is required here too.
+        assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, refused())
+        assertTrue(router.sent.isEmpty())
+        choose { it.copy(openRouterFreeAcceptedAt = 1) }
+        assertEquals(0L, explain().usage.cost)
+        // The operator's named endpoint, for a free model that may keep the text: never zero-retention flags it can't meet.
+        val routing = router.sent.single()["provider"]!!.jsonObject
+        assertEquals(listOf("b-free"), routing["only"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("allow", routing["data_collection"]!!.jsonPrimitive.content)
+        assertNull(routing["zdr"])
+
+        // Free models only off: zero-retention on the paid variant, within the operator's ceiling.
+        choose { it.copy(openRouterFreeOnly = false) }
+        val paid = DEFAULT_FREE_MODEL.removeSuffix(":free")
+        router.model = paid
+        router.free = false
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("z-cheap"), paid)
+        assertTrue(explain().usage.cost!! > 0)
+        val zeroRetention = router.sent.last()
+        assertEquals(paid, zeroRetention["model"]!!.jsonPrimitive.content)
+        assertEquals(true, zeroRetention["provider"]!!.jsonObject["zdr"]!!.jsonPrimitive.boolean)
     }
 
     @Test fun anAcceptanceOfOlderWordingIsAskedAgain() = household {

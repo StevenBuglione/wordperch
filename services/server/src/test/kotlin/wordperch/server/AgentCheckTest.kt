@@ -15,7 +15,7 @@ import wordperch.server.providers.AgentCheck
 /** The household update's provider check (#208), without an engine or an account. */
 class AgentCheckTest {
     private val noEngine = Files.createTempDirectory("no-engine").toString()
-    private val router = mapOf("WORDPERCH_OPENROUTER_MODEL" to "synthetic/free", "WORDPERCH_OPENROUTER_ENDPOINT" to "synthetic",
+    private val router = mapOf("WORDPERCH_OPENROUTER_MODEL" to "synthetic/reader:free", "WORDPERCH_OPENROUTER_ENDPOINT" to "synthetic",
         "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")
 
     private fun JsonObject.provider(id: String) = getValue("providers").jsonObject.getValue(id).jsonObject
@@ -52,7 +52,7 @@ class AgentCheckTest {
         // The server takes a ceiling more than 0 and at most 1 US dollar; a ceiling of 0 once stopped a household build.
         for ((name, bad) in listOf("WORDPERCH_OPENROUTER_CEILING_USD" to "0", "WORDPERCH_OPENROUTER_CEILING_USD" to "1.5",
             "WORDPERCH_OPENROUTER_CEILING_USD" to "a cent", "WORDPERCH_OPENROUTER_MODEL" to "openrouter/auto",
-            "WORDPERCH_OPENROUTER_ENDPOINT" to "*")) {
+            "WORDPERCH_OPENROUTER_ENDPOINT" to "*", "WORDPERCH_OPENROUTER_MODEL" to "synthetic/priced")) {
             val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine,
                 "WORDPERCH_OPENCODE_ARCHIVE" to "/nonexistent/opencode-linux-x64.tar.gz", name to bad))
             assertFalse(result.provider("openrouter").ready(), bad)
