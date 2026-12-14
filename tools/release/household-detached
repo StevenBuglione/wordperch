@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Run a household update in the background from its own clone, so development keeps going.
 
-`household update` needs a checkout sitting exactly on origin/main for the whole batch and stops
-with "Main advanced" if origin/main moves. Git worktrees share remote refs, so a push from any
-worktree during a release would end it. This script keeps a separate clone (default
+`household update` needs a checkout sitting on origin/main for the whole batch, which would tie up a
+development worktree. This script keeps a separate clone (default
 ../wordperch-release next to this repository, or WORDPERCH_RELEASE_CLONE). It fetches only when a
 release starts, then runs the batch as a transient systemd user unit:
 

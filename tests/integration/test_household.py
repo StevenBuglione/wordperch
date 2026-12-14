@@ -662,17 +662,19 @@ esac
                 helper["install"]("fixture.app", 201, "0.1.0", "other")
         self.assertEqual(len(installs), 1)
 
-    def test_new_batch_uses_the_next_number_and_rechecks_main_before_promotion(self):
+    def test_new_batch_uses_the_next_number_and_promotes_only_a_commit_main_contains(self):
         builds, pushes = [], []
         def build(number):
             builds.append(number)
             self.h["stage"](number, "new", self.root / "server", self.root / "web", self.root / "app.apk")
-        tips = iter(["new", "new", "advanced", "new", "new", "new"])
+        # The recheck asks git for the merge base of the tested commit and origin/main: a rewritten
+        # main answers something else, while a main that only moved forward still answers the commit.
+        tips = iter(["new", "new", "rewritten", "new", "new", "new"])
         def git(*args):
             return "" if args[1] == "status" else next(tips)
         with patch.dict(self.h["update"].__globals__, run=lambda *_: None, output=git, build=build,
                         iphone=lambda *a, **kw: self.fail("phone contacted"), promote=pushes.append):
-            with self.assertRaisesRegex(RuntimeError, "Main advanced"):
+            with self.assertRaisesRegex(RuntimeError, "no longer contains"):
                 self.h["update"](server_only=True)
             self.assertEqual([], pushes)
             self.h["update"](server_only=True)

@@ -731,7 +731,10 @@ def update(server_only=False, progress=None, *, dry_run=False):
             report(f"Preparing and verifying the signed iPhone archive for build {number}")
             iphone(number)
         run("git", "fetch", "origin", "main")
-        require(output("git", "rev-parse", "origin/main") == commit, "Main advanced. Rerun update.")
+        # Pushes during a long batch are expected (tools/release/household-detached). Promote the tested
+        # commit as long as main still contains it; a rewritten main stops the batch.
+        require(output("git", "merge-base", commit, "origin/main") == commit,
+                "Main no longer contains the tested commit. Rerun update.")
         report(f"Rehearsing and promoting server and web build {number}")
         promote(number)
     else:
