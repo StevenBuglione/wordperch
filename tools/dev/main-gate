@@ -41,6 +41,14 @@ while :; do
     if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}") >"$out" 2>&1 \
         && grep -q "BUILD SUCCESSFUL" "$out"; then
       result=PASS
+    elif grep -q "Incremental compilation failed" "$out"; then
+      # A broken Kotlin incremental cache on the builder is not the commit's fault: retry once without it.
+      if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}" -Pkotlin.incremental=false) >>"$out" 2>&1 \
+          && tail -n 40 "$out" | grep -q "BUILD SUCCESSFUL"; then
+        result=PASS
+      else
+        result=FAIL
+      fi
     else
       result=FAIL
     fi
