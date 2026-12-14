@@ -2,7 +2,7 @@
 
 December 13, 2026 · [Support by device](support.md), [where personal requests may run](personal-routes.md), [personal account preview](personal-accounts.md), a sample connector and a [separate sign-in lab](provider-lab.md)
 
-The [delivery plan](../11-intelligence.md) describes the intended release. This page records what has been implemented and verified for WordPerch 2.0 on `main`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today.
+The [delivery plan](../11-intelligence.md) describes the intended release. This page records what has been implemented and verified for WordPerch 2.0 on `main`. See the [live API contract](../../../contracts/v2/setup.openapi.json) for the routes that exist today. The [AI interactions inventory](ai-interactions-inventory.md) lists every process that sends text or audio to a model, with its trigger, route, provider, streaming, Stop and where its status shows.
 
 ## What can run
 
