@@ -8,6 +8,7 @@ import runpy
 import socket
 import subprocess
 import sys
+import tempfile
 from unittest import main, mock, TestCase
 
 HERE = Path(__file__).resolve().parent
@@ -58,6 +59,45 @@ class PersonalGemini(TestCase):
         with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
             client.run()
         self.assertEqual([c.args[0] for c in client.call.call_args_list], ["initialize", "authenticate", "session/new"])
+
+
+    def test_unattended_client_refuses_permission_and_records_tool_attempts(self):
+        read, write = os.pipe()
+        sent = io.BytesIO()
+        with os.fdopen(read, "rb") as source, os.fdopen(write, "wb", buffering=0) as sink, \
+                contextlib.redirect_stdout(io.StringIO()):
+            client = google["ACP"](mock.Mock(stdout=source, stdin=sent), HERE, strict=False)
+            client.session = "sample"
+            ask = dict(jsonrpc="2.0", id=7, method="session/request_permission", params=dict(
+                toolCall=dict(title="File /home/reader/book"), options=[dict(optionId="yes", kind="allow_once"),
+                                                                        dict(optionId="no", kind="reject_once")]))
+            failed = dict(jsonrpc="2.0", method="session/update", params=dict(sessionId="sample", update=dict(
+                sessionUpdate="tool_call", kind="execute", status="failed", title="id")))
+            end = dict(jsonrpc="2.0", id=1, result=dict(stopReason="end_turn"))
+            sink.write("".join(json.dumps(m) + "\n" for m in (ask, failed, end)).encode())
+            client.call("session/prompt", {}, 1)
+        replies = [json.loads(line) for line in sent.getvalue().splitlines()]
+        self.assertEqual(dict(outcome="selected", optionId="no"), replies[-1]["result"]["outcome"])
+        self.assertEqual(["session/request_permission", None], [a.get("request") for a in client.attempts])
+        self.assertEqual("failed", client.attempts[1]["status"])
+
+    def test_proxy_admits_only_google_https(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "proxy.sock"
+            proxy = google["Proxy"](path)
+            try:
+                for request, status in [(b"CONNECT example.com:443 HTTP/1.1", b"403"),
+                                        (b"CONNECT oauth2.googleapis.com:80 HTTP/1.1", b"403"),
+                                        (b"CONNECT 142.250.1.1:443 HTTP/1.1", b"403"),
+                                        (b"CONNECT evilgoogleapis.com:443 HTTP/1.1", b"403"),
+                                        (b"GET http://oauth2.googleapis.com/ HTTP/1.1", b"405")]:
+                    with socket.socket(socket.AF_UNIX) as client:
+                        client.connect(str(path))
+                        client.sendall(request + b"\r\n\r\n")
+                        self.assertIn(status, client.recv(64))
+            finally:
+                proxy.close()
+            self.assertFalse([d for (verdict, d) in proxy.log if verdict == "allowed"])
 
 
 class SignIns(TestCase):
