@@ -240,7 +240,10 @@ internal fun StudySurface(
     }
     // The quality bar (#64) runs on every finished result, including a restored one. The client cannot
     // see the book, so the server checks the fence and the edition. Anything else fails here as well.
-    val verdict = remember(page) { if (page.mode in setOf("explain", "recap", "quiz")) page.quality() else null }
+    // A page still being prepared is not a result yet: it keeps its progress row and Stop (#184).
+    val verdict = remember(page) {
+        if (!page.preparing && page.mode in setOf("explain", "recap", "quiz")) page.quality() else null
+    }
     if (verdict?.outcome == QualityOutcome.Rejected) {
         key(request, attempt) {
             StudyFallback(model, book, page, request, verdict,
