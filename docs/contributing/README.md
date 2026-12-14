@@ -63,6 +63,7 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Server and connector | `./gradlew :services:server:test :apps:connector:test` |
 | Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
 | End-to-end household and browser | `./tools/verify household` after the sample build, with Docker, Python Playwright and Chromium available |
+| Web reader Escape | Run `python3 -I tests/integration/escape_back.py` after `:apps:web-kmp:verifyWebDistribution :services:server:distZip`, with Python Playwright, WebKit and Chromium. One Escape from a book page, shelf, reader, sheet or menu must go back exactly one step. |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after `:services:server:installDist`. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
 For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./tools/verify household --private-ca --subpath` for the private TLS fixture or `./tools/verify household --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).
