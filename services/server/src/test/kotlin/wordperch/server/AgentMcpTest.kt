@@ -188,7 +188,7 @@ class AgentMcpTest {
         assertFalse(secret in listed)
         world.store.transaction { db ->
             db.createStatement().use { s ->
-                s.executeQuery("SELECT verifier, label, hint FROM agent_token").use { rows ->
+                s.executeQuery("SELECT verifier, label, hint FROM api_key WHERE kind='agent'").use { rows ->
                     assertTrue(rows.next())
                     assertTrue(MessageDigest.isEqual(MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray()), rows.getBytes(1)))
                     assertFalse(secret in "${rows.getString(2)} ${rows.getString(3)}")

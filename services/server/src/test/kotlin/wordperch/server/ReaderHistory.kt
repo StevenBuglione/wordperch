@@ -196,6 +196,12 @@ internal object ReaderHistory {
                 ('shelf-bbbbbbbbbbbbbbbb', 'alice', 'smart', 'Short mysteries', NULL, '{"genres":["Mystery"],"maxHours":4.0}', 'title', 0, 0, 1, 1700002001, 1700002001)""",
             """INSERT INTO reader_shelf_book VALUES('alice', 'shelf-aaaaaaaaaaaaaaaa', 'night', 0, 1700002100), ('alice', 'shelf-aaaaaaaaaaaaaaaa', 'harbor', 1, 1700002100)""",
         ),
+        // A script's key for Alice limited to one library, and one of the owner's, with a request each (#149).
+        78 to listOf(
+            "INSERT INTO api_key(id, principal_id, kind, label, hint, verifier, scopes, libraries, created_at, expires_at) VALUES('key-1', 'alice', 'script', 'Journal sync', 'Wx9z', X'0D0D', 'notes:read notes:write', '[\"1\"]', 1700002000, 1800000000)",
+            "INSERT INTO api_key(id, principal_id, kind, label, hint, verifier, scopes, created_at) VALUES('key-2', NULL, 'script', 'Monitoring', 'Pq7r', X'0E0E', 'admin', 1700002001)",
+            "INSERT INTO api_key_use(key_id, principal_id, method, path, status, at) VALUES('key-1', 'alice', 'POST', '/api/v2/books/harbor/notes', 201, 1700002002), ('key-2', NULL, 'GET', '/api/v2/admin/overview', 200, 1700002003)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -277,7 +283,11 @@ internal object ReaderHistory {
         Fact("chapter completions", 57, "SELECT * FROM reader_chapter_completion ORDER BY 1, 2, 3"),
         Fact("reading app passwords", 58, "SELECT id, principal_id, label, login, hex(verifier), created_at, last_used_at, revoked_at FROM reading_app_password ORDER BY id"),
         Fact("reading app downloads", 58, "SELECT * FROM reading_app_download ORDER BY id"),
-        Fact("AI agent tokens", 61, "SELECT id, principal_id, label, hint, hex(verifier), allow_changes, created_at, last_used_at, revoked_at FROM agent_token ORDER BY id"),
+        // Agent tokens became one kind of API key at 78 (#149), with everything they had.
+        Fact("AI agent tokens", 61) { v ->
+            "SELECT id, principal_id, label, hint, hex(verifier), allow_changes, created_at, last_used_at, revoked_at FROM " +
+                (if (v >= 78) "api_key WHERE kind='agent'" else "agent_token") + " ORDER BY id"
+        },
         Fact("AI agent activity", 61, "SELECT * FROM agent_activity ORDER BY id"),
         Fact("plugin registries", 63, "SELECT * FROM plugin_registry ORDER BY id"),
         Fact("plugin registry keys", 63, "SELECT registry_id, key_id, hex(public_key), added_at FROM plugin_registry_key ORDER BY 1, 2"),
@@ -291,6 +301,8 @@ internal object ReaderHistory {
         Fact("reading time", 69, "SELECT * FROM reader_reading_time ORDER BY 1, 2, 3"),
         Fact("reading goals", 69, "SELECT * FROM reader_reading_goal ORDER BY 1"),
         Fact("loans", 70, "SELECT * FROM book_loan ORDER BY id"),
+        Fact("scripts' API keys", 78, "SELECT id, principal_id, kind, label, hint, hex(verifier), scopes, libraries, created_at, expires_at, last_used_at, revoked_at FROM api_key WHERE kind='script' ORDER BY id"),
+        Fact("API key uses", 78, "SELECT * FROM api_key_use ORDER BY id"),
         Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
         Fact("shelves", 74, "SELECT * FROM reader_shelf ORDER BY id"),
         Fact("shelf books", 74, "SELECT * FROM reader_shelf_book ORDER BY shelf_id, position"),

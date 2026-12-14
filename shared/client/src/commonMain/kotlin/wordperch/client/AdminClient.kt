@@ -250,3 +250,14 @@ private suspend inline fun <reified T> HttpResponse.pluginBody(): T {
     if (problem != null && problem.detail.isNotBlank()) throw PluginRefused(problem.detail)
     throw ApiException(status.value, problem?.code?.ifBlank { null } ?: "http_${status.value}")
 }
+
+// The owner's API keys (#149): each carries the admin scope and reaches the everyday parts of Admin.
+
+suspend fun WordPerchClient.adminApiKeys(): ApiKeyList = http.get("api/v2/admin/keys").expect()
+
+suspend fun WordPerchClient.createAdminApiKey(input: ApiKeyInput): ApiKeyCreated =
+    change(HttpMethod.Post, "api/v2/admin/keys") { json(input) }.expect()
+
+suspend fun WordPerchClient.revokeAdminApiKey(id: String) {
+    change(HttpMethod.Delete, "api/v2/admin/keys/$id").expect<Unit>()
+}

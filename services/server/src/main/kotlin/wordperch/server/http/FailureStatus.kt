@@ -79,6 +79,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_agent_token" -> HttpStatusCode.UnprocessableEntity
     "agent_token_limit" -> HttpStatusCode.TooManyRequests
     "agent_token_not_found" -> HttpStatusCode.NotFound
+    "invalid_api_key" -> HttpStatusCode.UnprocessableEntity
+    "api_key_limit" -> HttpStatusCode.TooManyRequests
+    "api_key_not_found" -> HttpStatusCode.NotFound
     // Lending (#100): an unknown or ended loan, a request the household's rules don't allow, and the owner's switch.
     "loan_not_found" -> HttpStatusCode.NotFound
     "invalid_loan" -> HttpStatusCode.UnprocessableEntity

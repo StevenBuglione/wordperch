@@ -172,6 +172,8 @@ class FakeServer(
     private val seriesNote: Boolean = false,
     /** A "library-long" scene (#77): a 20,000-book library paged 30 at a time by cursor. Every title and name is made up. */
     private val longShelf: Boolean = false,
+    /** Admin → API keys (#149): the owner is signed in. */
+    private val keysAdmin: Boolean = false,
 ) {
     // The reader's shelves as a server keeps them between the scene's requests (#135).
     private val shelfRules = wordperch.reader.ShelfRules(genres = listOf("Science fiction"), states = listOf("unread"), maxHours = 12.0)
@@ -1050,7 +1052,7 @@ class FakeServer(
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
             librariesFixture != null && path.contains("/admin/libraries") -> ok(libraries(librariesFixture))
-            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null || jobsFixture) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null || jobsFixture || keysAdmin) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")
@@ -1419,6 +1421,28 @@ class FakeServer(
             Regex("/api/v2/me/automations/[^/]+/deliveries$").containsMatchIn(path) -> ok(json.parseToJsonElement("""{"deliveries":[
                 {"event":"e3","kind":"book.finished","bookId":"b1","happenedAt":${System.currentTimeMillis() / 1000 - 600},"state":"pending","attempts":2,"detail":"The receiver answered 503."},
                 {"event":"e2","kind":"book.finished","bookId":"b2","happenedAt":${System.currentTimeMillis() / 1000 - 86_400},"state":"delivered","attempts":1}]}"""))
+            // Settings → API keys (#149): a notes key limited to one library, a library key, an expired one. All synthetic.
+            path.endsWith("/api/v2/me/keys") && request.method == io.ktor.http.HttpMethod.Post -> respond(
+                """{"key":{"id":"k4","label":"Script","hint":"Ld8s","scopes":["library:read"],"createdAt":1765600000,"expiresAt":1773376000},"secret":"wpk_Hc5vN2qXr8Lw0tKp4MbYz7JsDg1FaE9uRi3oTm6Ld8s"}""",
+                HttpStatusCode.Created, type)
+            path.endsWith("/api/v2/me/keys") -> ok(json.parseToJsonElement("""{"keys":[
+                {"id":"k1","label":"Journal sync","hint":"Wx9z","scopes":["notes:read","notes:write"],"libraries":["1"],"createdAt":1765000000,"expiresAt":1830000000,
+                 "lastUsedAt":${System.currentTimeMillis() / 1000 - 300},"uses":42,"recent":[
+                  {"method":"POST","path":"/api/v2/books/b1/notes","status":201,"at":${System.currentTimeMillis() / 1000 - 300}},
+                  {"method":"GET","path":"/api/v2/books/b1/notes","status":200,"at":${System.currentTimeMillis() / 1000 - 310}},
+                  {"method":"GET","path":"/api/v2/books","status":403,"at":${System.currentTimeMillis() / 1000 - 86_400}}]},
+                {"id":"k2","label":"Shelf report","hint":"Hn4c","scopes":["library:read","progress:read"],"createdAt":1765200000},
+                {"id":"k3","label":"Old export","hint":"Tq1e","scopes":["notes:read"],"createdAt":1760000000,"expiresAt":1762000000,"expired":true,"lastUsedAt":1761900000,"uses":3}],
+               "libraries":[{"id":"1","name":"Stories"},{"id":"2","name":"Archive"}]}"""))
+            path.endsWith("/api/v2/admin/keys") && request.method == io.ktor.http.HttpMethod.Post -> respond(
+                """{"key":{"id":"k10","label":"Script","hint":"Vn3x","scopes":["admin"],"createdAt":1765600000,"expiresAt":1773376000},"secret":"wpk_Rt6yB1nWq9Ks3vLc0PmXz4HdJf8GaE2uTi7oYk5Vn3x"}""",
+                HttpStatusCode.Created, type)
+            path.endsWith("/api/v2/admin/keys") -> ok(json.parseToJsonElement("""{"keys":[
+                {"id":"k9","label":"Uptime monitor","hint":"Pq7r","scopes":["admin"],"createdAt":1765000000,"expiresAt":1830000000,"lastUsedAt":${System.currentTimeMillis() / 1000 - 60},"uses":1440,"recent":[
+                  {"method":"GET","path":"/api/v2/admin/overview","status":200,"at":${System.currentTimeMillis() / 1000 - 60}},
+                  {"method":"GET","path":"/api/v2/admin/jobs","status":200,"at":${System.currentTimeMillis() / 1000 - 120}},
+                  {"method":"POST","path":"/api/v2/admin/setup","status":403,"at":${System.currentTimeMillis() / 1000 - 86_400}}]},
+                {"id":"k8","label":"Nightly backup","hint":"Bk2m","scopes":["admin"],"createdAt":1764000000,"lastUsedAt":1765090000,"revokedAt":1765100000,"uses":30}]}"""))
             // Settings → AI agents (#109): one agent that may make changes, one read-only, one revoked. All synthetic.
             path.endsWith("/api/v2/me/agents") && request.method == io.ktor.http.HttpMethod.Post -> respond(
                 """{"token":{"id":"g4","label":"AI agent","hint":"Q2xk","allowChanges":false,"createdAt":1765600000},"secret":"wpa_Zq8rT1mXv4Kc0pLb7NwYe3HsJd6FgA9uCi2oRk5Q2xk"}""",

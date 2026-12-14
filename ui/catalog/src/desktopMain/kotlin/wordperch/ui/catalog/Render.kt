@@ -380,6 +380,11 @@ private val shots = listOf(
     Shot("admin-containers-vm") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     // Long-running server work (#150): the owner's Admin → Jobs, and a reader's read-only list in About (on a TV too).
     Shot("jobs-admin") { it.reset(wordperch.ui.screens.Route.Admin("jobs")) },
+    Shot("keys-admin") { it.reset(wordperch.ui.screens.Route.Admin("keys")) },
+    Shot("keys-admin-made", clicks = listOf("Make key")) { it.reset(wordperch.ui.screens.Route.Admin("keys")) },
+    Shot("api-keys", clicks = listOf("API keys")) { it.tour = "settings:Library and server" },
+    Shot("api-keys-made", clicks = listOf("API keys", "Make key")) { it.tour = "settings:Library and server" },
+    Shot("api-keys-list", clicks = listOf("API keys"), scrollTo = "Revoked and expired") { it.tour = "settings:Library and server" },
     Shot("jobs-reader", scrollTo = "Back up the server") { it.tour = "settings:About" },
     // The owner turned off Intelligence, downloads and uploads for this reader: compare with home, search, settings,
     // the reader's controls and the book menu, which offer them.
@@ -563,7 +568,7 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93); it does say when the library is down.
     "offline-details", "offline-kept", "offline-covers", "offline-settings" -> device == Device.TV
     // The admin is a browser's; a TV reads the list in Settings.
-    "jobs-admin" -> device == Device.TV
+    "jobs-admin", "keys-admin", "keys-admin-made", "api-keys", "api-keys-made", "api-keys-list" -> device == Device.TV
     else -> false
 }
 
@@ -697,7 +702,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("setup-") || preview == "admin-setup"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -805,7 +810,8 @@ fun main(args: Array<String>) {
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
         librariesFixture = shot.key.takeIf { it.startsWith("admin-libraries") }?.let { if (it == "admin-libraries-none") "none" else "list" },
-        jobsFixture = shot.key.startsWith("jobs-"))
+        jobsFixture = shot.key.startsWith("jobs-"),
+        keysAdmin = shot.key.startsWith("keys-admin"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -999,7 +1005,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 runCatching { row.performScrollTo() }
                 mainClock.advanceTimeBy(300)
                 row.performSemanticsAction(SemanticsActions.OnClick)
-            } else if (shot.key.startsWith("ai-")) {
+            } else if (shot.key.startsWith("ai-") || shot.key.startsWith("api-keys")) {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 // Rows scroll into view; the sheet's own buttons are already there.
                 runCatching { row.performScrollTo() }

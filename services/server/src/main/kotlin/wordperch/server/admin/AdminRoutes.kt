@@ -1,5 +1,7 @@
 package wordperch.server.admin
 
+import wordperch.server.keys.ownerKey
+
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -204,6 +206,8 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
 }
 
 internal suspend fun ApplicationCall.owner(ctx: ServerContext): String? {
+    // The owner's API key with the admin scope acts as the owner (#149); the key check already ran.
+    if (ownerKey() != null) return withContext(Dispatchers.IO) { ctx.store.ownerName() }
     val owner = withContext(Dispatchers.IO) { ctx.store.ownerForSession(request.cookies[cookieName]) }
     if (owner == null) error(HttpStatusCode.Forbidden, "owner_required")
     return owner

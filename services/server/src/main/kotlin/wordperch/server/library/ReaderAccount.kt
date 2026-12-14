@@ -546,8 +546,8 @@ internal object ReaderAccountStore {
         "reader_credential", "reader_vault_key",
         // Reading apps (#129): their download log first, then the passwords it names.
         "reading_app_download", "reading_app_password",
-        // AI agents over MCP (#109): their activity log first, then the tokens it names.
-        "agent_activity", "agent_token", "plugin_reader_choice",
+        // AI agents over MCP (#109) and scripts' API keys (#149): their logs first, then the keys they name. The owner's keys have no reader.
+        "agent_activity", "api_key_use", "api_key", "plugin_reader_choice",
         // Automations (#108): their deliveries go first, in deleteProfile; then the events and the automations with their sealed secrets.
         "automation_event", "automation",
         // Fonts the reader added (#144).

@@ -1,5 +1,6 @@
 package wordperch.server.assistant
 
+import wordperch.server.keys.readerToken
 import wordperch.reader.WordRequest
 import wordperch.study.StudyPage
 import io.ktor.server.response.respondTextWriter
@@ -152,7 +153,7 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val query = call.request.queryParameters["q"].orEmpty().trim()
         if (query.length > 200) throw ReaderFailure("invalid_assistant_turn")
         call.privateResponse()
-        call.respond(library.searchNotesForReader(call.request.cookies[readerCookie], query))
+        call.respond(library.searchNotesForReader(call.readerToken(), query))
     }
     post("/api/v2/books/{id}/study") {
         if (!call.trustedMutation(config)) return@post

@@ -1,5 +1,7 @@
 package wordperch.server
 
+import wordperch.server.keys.apiKeyRoutes
+import wordperch.server.keys.enforceApiKeys
 import wordperch.server.release.releaseRoutes
 import wordperch.server.jobs.jobRoutes
 import wordperch.server.vault.vaultRoutes
@@ -483,7 +485,9 @@ internal fun Application.wordperch(
             call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
         }
     }
-    // After StatusPages, so a refusal is written like any other error; before routing, so no route runs first.
+    // After StatusPages, so a refusal is written like any other error; before routing, so no route runs first. A
+    // script's key is checked first, so the reader permissions that follow apply to the key's reader (#149).
+    enforceApiKeys(ctx)
     enforceReaderPermissions(store, config.base)
     routing {
         get("/health/live") { call.respond(Health("ok")) }
@@ -517,6 +521,7 @@ internal fun Application.wordperch(
             readingAppRoutes(ctx)
             opdsRoutes(ctx)
             agentTokenRoutes(ctx)
+            apiKeyRoutes(ctx)
             mcpRoutes(ctx)
             automationRoutes(ctx)
             releaseRoutes()

@@ -184,6 +184,31 @@ import kotlinx.serialization.json.JsonElement
     val changes: Int = 0, val recent: List<AgentActivity> = emptyList(),
 )
 @Serializable data class AgentTokenList(val tokens: List<AgentToken>)
+
+/** A new API key for a script (#149): its name, scopes, the libraries it may see (null for all) and its lifetime in days. */
+@Serializable data class ApiKeyInput(val label: String, val scopes: List<String>, val libraries: List<String>? = null, val expiresInDays: Int? = null)
+/** One request a key made and the status it got. */
+@Serializable data class ApiKeyUse(val method: String, val path: String, val status: Int, val at: Long)
+@Serializable data class ApiKey(
+    val id: String, val label: String,
+    /** The key's last four characters, to tell keys apart. */
+    val hint: String,
+    val scopes: List<String>,
+    val libraries: List<String>? = null,
+    val createdAt: Long,
+    val expiresAt: Long? = null,
+    val lastUsedAt: Long? = null,
+    val revokedAt: Long? = null,
+    val expired: Boolean = false,
+    val uses: Int = 0,
+    val recent: List<ApiKeyUse> = emptyList(),
+)
+@Serializable data class ApiKeyLibrary(val id: String, val name: String)
+@Serializable data class ApiKeyList(val keys: List<ApiKey>, val libraries: List<ApiKeyLibrary> = emptyList())
+/** A new key; [secret] is returned this once. */
+@Serializable data class ApiKeyCreated(val key: ApiKey, val secret: String) {
+    override fun toString() = "ApiKeyCreated(${key.id}, secret=redacted)"
+}
 /** A new token; [secret] is returned this once. */
 @Serializable data class AgentTokenCreated(val token: AgentToken, val secret: String) {
     override fun toString() = "AgentTokenCreated(${token.id}, secret=redacted)"

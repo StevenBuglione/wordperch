@@ -1,5 +1,6 @@
 package wordperch.server.library
 
+import wordperch.server.keys.readerToken
 import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -34,7 +35,8 @@ import wordperch.server.http.trustedMutation
 internal fun Route.accountRoutes(ctx: ServerContext) {
     val config = ctx.config
     fun active() = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
-    fun io.ktor.server.application.ApplicationCall.reader() = request.cookies[readerCookie]
+    // A reader's API key with the progress scope reads statistics here (#149); keys reach nothing else in this file.
+    fun io.ktor.server.application.ApplicationCall.reader() = readerToken()
     fun io.ktor.server.application.ApplicationCall.display() =
         request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
 

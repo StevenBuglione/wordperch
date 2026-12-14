@@ -64,6 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import wordperch.client.adminApiKeys
+import wordperch.client.createAdminApiKey
+import wordperch.client.revokeAdminApiKey
 import wordperch.client.AdminHome
 import wordperch.client.AdminHomeChange
 import wordperch.client.AdminHomeDateInput
@@ -200,6 +203,7 @@ private val places = listOf(
     AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
     AdminPlace("plugins", "Plugins", WpIcons.puzzle),
     AdminPlace("jobs", "Jobs", WpIcons.history),
+    AdminPlace("keys", "API keys", WpIcons.lock),
     AdminPlace("feedback", "Feedback", WpIcons.messageCircle),
     AdminPlace("settings", "Settings", WpIcons.settings),
 )
@@ -317,6 +321,7 @@ private fun PageBody(model: AppModel, page: String, overview: Live<AdminOverview
                 "plugins" -> PluginsPage(model, overview)
                 "feedback" -> FeedbackPage(model)
                 "jobs" -> JobsPage(model)
+                "keys" -> ApiKeysPage(model)
                 "settings" -> SettingsPage(model, overview)
                 else -> OverviewPage(model, overview, ui)
             }
@@ -2315,6 +2320,105 @@ private fun JobRow(job: ServerJob, enabled: Boolean, act: (ServerJob, String) ->
                     kind = if (action == "resume") ButtonKind.SECONDARY else ButtonKind.DIMMED, compact = true, enabled = enabled)
             }
         }
+    }
+}
+
+/* API keys (#149). */
+
+/** How long a new key lasts, in days; null never runs out. */
+private val keyLifetimes = listOf<Pair<String, Int?>>("30 days" to 30, "90 days" to 90, "1 year" to 365, "No expiry" to null)
+
+/**
+ * The owner's API keys: each carries the admin scope, so a script can read the overview, readers and jobs, start a
+ * backup and change the everyday settings. It can't run setup, make keys or act as a reader. The secret shows once.
+ */
+@Composable
+private fun ApiKeysPage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val keys = rememberLive(client) { client.adminApiKeys() }
+    val actions = rememberActions()
+    var made by remember { mutableStateOf<wordperch.client.ApiKeyCreated?>(null) }
+    var lifetime by remember { mutableStateOf<Int?>(90) }
+    val label = androidx.compose.foundation.text.input.rememberTextFieldState()
+    PageHeader("API keys", "Keys for your own scripts and monitoring. A key reaches the overview, readers, jobs, feedback and " +
+        "everyday settings with Authorization: Bearer, never setup or readers' books. Each request is logged here.")
+    Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        made?.let { created ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpText("Key for ${created.key.label}", 16f, c.text1, weight = FontWeight.SemiBold)
+                WpText("Shown this once. Copy it into your script now: your server keeps only a fingerprint of it.", 14f, c.text2, lineHeight = 20f / 14f)
+                WpText(created.secret, 14f, c.text1, maxLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WpButton("Copy key", { model.platform.share(created.secret) }, kind = ButtonKind.SECONDARY, compact = true)
+                    WpButton("Done", { made = null }, kind = ButtonKind.DIMMED, compact = true)
+                }
+            }
+        }
+        Column {
+            SectionLabel("Make a key")
+            Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                wordperch.ui.kit.WpField(label, "Name, such as Uptime monitor", Modifier.width(360.dp), icon = null)
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((name, days) in keyLifetimes) wordperch.ui.kit.WpChip(name, days == lifetime, { lifetime = days })
+                }
+                WpButton("Make key", {
+                    val name = label.text.toString().trim().ifEmpty { "Script" }.take(60)
+                    actions.run("make") {
+                        try {
+                            made = client.createAdminApiKey(wordperch.client.ApiKeyInput(name, listOf("admin"), expiresInDays = lifetime))
+                            label.edit { replace(0, length, "") }
+                        } finally { keys.reload() }
+                    }
+                }, kind = ButtonKind.SECONDARY, icon = WpIcons.lock, enabled = actions.busy == null)
+                Note(actions.message)
+            }
+        }
+        val list = keys.value?.keys
+        if (list == null) Pending(keys.problem, keys.reload)
+        else {
+            val live = list.filter { it.revokedAt == null && !it.expired }
+            Column {
+                SectionLabel("Your keys")
+                if (live.isEmpty()) WpText("No keys yet. Each key you make is listed here with its latest requests.", 15f, c.text3, lineHeight = 21f / 15f)
+                else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2)) {
+                    live.forEachIndexed { i, item ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                        key(item.id) {
+                            ApiKeyRow(item) {
+                                actions.run("revoke" + item.id, "${item.label} is revoked.") { try { client.revokeAdminApiKey(item.id) } finally { keys.reload() } }
+                            }
+                        }
+                    }
+                }
+            }
+            val ended = list.filter { it.revokedAt != null || it.expired }
+            if (ended.isNotEmpty()) Column {
+                SectionLabel("Revoked and expired")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2)) {
+                    ended.forEachIndexed { i, item ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                        key(item.id) { ApiKeyRow(item, null) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApiKeyRow(key: wordperch.client.ApiKey, revoke: (() -> Unit)?) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(key.label, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                WpText(apiKeyLine(key) { dateOf(it) }, 13f, c.text3, maxLines = 2)
+            }
+            revoke?.let { WpButton("Revoke", it, kind = ButtonKind.DIMMED, compact = true) }
+        }
+        for (use in key.recent.take(3)) WpText("${use.method} ${use.path} · ${use.status} · ${dateOf(use.at)}", 13f,
+            if (use.status >= 400) c.error else c.text2, maxLines = 1)
     }
 }
 

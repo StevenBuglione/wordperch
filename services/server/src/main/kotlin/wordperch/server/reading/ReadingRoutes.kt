@@ -1,5 +1,6 @@
 package wordperch.server.reading
 
+import wordperch.server.keys.readerToken
 import wordperch.server.http.*
 import wordperch.server.library.*
 
@@ -72,7 +73,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         }
         val edition = requireNotNull(call.parameters["edition"])
         call.privateResponse()
-        call.respond(library.manifest(call.request.cookies[readerCookie], edition))
+        call.respond(library.manifest(call.readerToken(), edition))
     }
     get("/api/v2/editions/{edition}/blocks/{id}") {
         val library = setup?.active
@@ -83,18 +84,18 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         val edition = requireNotNull(call.parameters["edition"])
         val id = requireNotNull(call.parameters["id"])
         call.privateResponse()
-        call.respond(library.block(call.request.cookies[readerCookie], edition, id))
+        call.respond(library.block(call.readerToken(), edition, id))
     }
     get("/api/v2/editions/{edition}/markup") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val href = call.request.queryParameters["href"]?.takeIf { it.isNotBlank() && it.length <= 512 } ?: throw ReaderFailure("invalid_markup")
         call.privateResponse()
-        call.respond(library.markup(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), href))
+        call.respond(library.markup(call.readerToken(), requireNotNull(call.parameters["edition"]), href))
     }
     get("/api/v2/editions/{edition}/image") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val path = call.request.queryParameters["path"]?.takeIf { it.isNotBlank() && it.length <= 512 } ?: throw ReaderFailure("invalid_markup")
-        val (bytes, type) = library.image(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), path)
+        val (bytes, type) = library.image(call.readerToken(), requireNotNull(call.parameters["edition"]), path)
         call.privateResponse()
         call.respondBytes(bytes, ContentType.parse(type))
     }
@@ -102,11 +103,11 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
     get("/api/v2/editions/{edition}/pages") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
-        call.respond(library.pdfLayout(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"])))
+        call.respond(library.pdfLayout(call.readerToken(), requireNotNull(call.parameters["edition"])))
     }
     get("/api/v2/editions/{edition}/pages/{page}") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-        call.respondPage(library.pdfPage(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]),
+        call.respondPage(library.pdfPage(call.readerToken(), requireNotNull(call.parameters["edition"]),
             call.parameters["page"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
             call.request.queryParameters["width"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
             call.request.headers[HttpHeaders.IfNoneMatch]))
@@ -114,14 +115,14 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
     get("/api/v2/editions/{edition}/pages/{page}/words") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
-        call.respond(library.pdfWords(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]),
+        call.respond(library.pdfWords(call.readerToken(), requireNotNull(call.parameters["edition"]),
             call.parameters["page"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request")))
     }
     post("/api/v2/editions/{edition}/content-link") {
         if (!call.trustedMutation(config)) return@post
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val edition = requireNotNull(call.parameters["edition"])
-        val ticket = library.originalTicket(call.request.cookies[readerCookie], edition)
+        val ticket = library.originalTicket(call.readerToken(), edition)
         call.privateResponse()
         call.respond(ExportLink("api/v2/editions/$edition/content?ticket=$ticket"))
     }
@@ -137,7 +138,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             // A one-time ticket stands in for the sign-in when the device's own browser downloads it (#124).
             val ticket = call.request.queryParameters["ticket"]?.takeIf { it.length == 43 }
             val original = if (ticket != null) library.originalByTicket(ticket, edition)
-                else library.original(call.request.cookies[readerCookie], edition)
+                else library.original(call.readerToken(), edition)
             call.privateResponse()
             // The original file as the library gave it: the EPUB, or the PDF with its own layout (#124).
             call.response.header(HttpHeaders.ContentDisposition,
@@ -151,14 +152,14 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             if (!call.trustedMutation(config)) return@post
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             call.privateResponse()
-            call.respond(library.exportRecovery(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"])))
+            call.respond(library.exportRecovery(call.readerToken(), requireNotNull(call.parameters["edition"])))
         }
         post("/preview") {
             if (!call.trustedMutation(config)) return@post
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val code = call.checkpointRecoveryCode() ?: return@post
             call.privateResponse()
-            call.respond(library.previewRecovery(call.request.cookies[readerCookie],
+            call.respond(library.previewRecovery(call.readerToken(),
                 requireNotNull(call.parameters["edition"]), code))
         }
         post("/restore") {
@@ -166,7 +167,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val code = call.checkpointRecoveryCode() ?: return@post
             call.privateResponse()
-            call.respond(library.restoreRecovery(call.request.cookies[readerCookie],
+            call.respond(library.restoreRecovery(call.readerToken(),
                 requireNotNull(call.parameters["edition"]), code))
         }
     }
@@ -174,14 +175,14 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         get("/reach") {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             call.privateResponse()
-            call.respond(library.readingReach(call.request.cookies[readerCookie], false, requireNotNull(call.parameters["edition"])))
+            call.respond(library.readingReach(call.readerToken(), false, requireNotNull(call.parameters["edition"])))
         }
         get {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val href = call.request.queryParameters["href"]?.takeIf { it.length in 1..1024 }
                 ?: throw ReaderFailure("invalid_anchor")
             call.privateResponse()
-            call.respond(library.getReadingEvidence(call.request.cookies[readerCookie],
+            call.respond(library.getReadingEvidence(call.readerToken(),
                 requireNotNull(call.parameters["edition"]), href))
         }
         post {
@@ -191,7 +192,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             if (!uuidFormat.matches(batch.epoch) || !uuidFormat.matches(batch.operationId) || batch.sequence <= 0)
                 throw ReaderFailure("invalid_reading_batch")
             call.privateResponse()
-            call.respond(library.acknowledgeReading(call.request.cookies[readerCookie],
+            call.respond(library.acknowledgeReading(call.readerToken(),
                 requireNotNull(call.parameters["edition"]), batch))
         }
         post("/writer") {
@@ -200,7 +201,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             val input = call.sourceRequest<ReadingWriterInput>("invalid_reading_batch") ?: return@post
             if (input.href.length !in 1..1024 || input.baseRevision < 0) throw ReaderFailure("invalid_reading_batch")
             call.privateResponse()
-            call.respond(library.startReading(call.request.cookies[readerCookie],
+            call.respond(library.startReading(call.readerToken(),
                 requireNotNull(call.parameters["edition"]), input))
         }
         delete("/writer/{epoch}") {
@@ -209,7 +210,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             val epoch = requireNotNull(call.parameters["epoch"])
             if (!uuidFormat.matches(epoch)) throw ReaderFailure("invalid_reading_batch")
             call.privateResponse()
-            library.stopReading(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), epoch)
+            library.stopReading(call.readerToken(), requireNotNull(call.parameters["edition"]), epoch)
             call.respond(HttpStatusCode.NoContent)
         }
     }
@@ -217,14 +218,14 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         get {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             call.privateResponse()
-            call.respond(library.completedChapters(call.request.cookies[readerCookie], false, requireNotNull(call.parameters["edition"])))
+            call.respond(library.completedChapters(call.readerToken(), false, requireNotNull(call.parameters["edition"])))
         }
         post("/complete") {
             if (!call.trustedMutation(config)) return@post
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
             val input = call.sourceRequest<ChapterCompleteInput>("invalid_completion") ?: return@post
             call.privateResponse()
-            call.respond(library.completeChapter(call.request.cookies[readerCookie], false, requireNotNull(call.parameters["edition"]), input))
+            call.respond(library.completeChapter(call.readerToken(), false, requireNotNull(call.parameters["edition"]), input))
         }
     }
     get("/api/v2/editions/{edition}/progress") {
@@ -234,7 +235,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             return@get
         }
         val edition = requireNotNull(call.parameters["edition"])
-        val checkpoint = library.readCheckpoint(call.request.cookies[readerCookie], edition)
+        val checkpoint = library.readCheckpoint(call.readerToken(), edition)
         call.privateResponse()
         if (checkpoint == null) call.respond(HttpStatusCode.NoContent)
         else {
@@ -284,7 +285,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             return@put
         }
         val edition = requireNotNull(call.parameters["edition"])
-        val result = library.writeCheckpoint(call.request.cookies[readerCookie], edition, principal, operation, expected, request)
+        val result = library.writeCheckpoint(call.readerToken(), edition, principal, operation, expected, request)
         call.privateResponse()
         when (result) {
             is CheckpointWrite.Saved -> {

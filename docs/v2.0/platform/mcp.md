@@ -10,7 +10,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - `GET` and `DELETE` get `405` because there's no event stream or session to resume or end.
 
   WordPerch accepts protocol versions `2025-11-25`, `2025-06-18` and `2025-03-26`. A batch (a JSON array) is refused. An unknown `MCP-Protocol-Version` header gets `400`. The server offers tools only: no resources, prompts or sampling.
-- **Sign-in.** Each agent gets its own token, made in Settings → Library and server → **AI agents**. This follows the pattern of [reading-app passwords](opds.md) from #129.
+- **Sign-in.** Each agent gets its own token, made in Settings → Library and server → **AI agents**. This follows the pattern of [reading-app passwords](opds.md) from #129. Since migration 78, tokens are the `agent` kind of [API key](api-keys.md) (#149), with the same rules.
   - A token belongs to one reader and carries a label. It is shown once and stored only as a SHA-256 digest.
   - It is sent as `Authorization: Bearer wpa_…`. It opens `/mcp` and nothing else. The reader's own sign-in, a reading-app password and a TV's pairing never open `/mcp`.
   - A reader may have 10 active tokens. Revoking one stops its next call. Removing the reader's profile removes their tokens and the tokens' logs. Deactivating the reader stops every token.

@@ -39,14 +39,14 @@ internal object AgentTokens {
     fun create(db: Connection, principal: String, label: String, allowChanges: Boolean, now: Long): AgentTokenCreated {
         val name = label.trim()
         if (name.isEmpty() || name.length > 60 || name.any { it.isISOControl() }) throw ReaderFailure("invalid_agent_token")
-        val active = db.prepareStatement("SELECT COUNT(*) FROM agent_token WHERE principal_id=? AND revoked_at IS NULL").use {
+        val active = db.prepareStatement("SELECT COUNT(*) FROM api_key WHERE kind='agent' AND principal_id=? AND revoked_at IS NULL").use {
             it.setString(1, principal)
             it.executeQuery().use { rows -> rows.next(); rows.getInt(1) }
         }
         if (active >= MAX_ACTIVE) throw ReaderFailure("agent_token_limit")
         val id = UUID.randomUUID().toString()
         val secret = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
-        db.prepareStatement("INSERT INTO agent_token(id,principal_id,label,hint,verifier,allow_changes,created_at) VALUES(?,?,?,?,?,?,?)").use {
+        db.prepareStatement("INSERT INTO api_key(id,principal_id,kind,label,hint,verifier,allow_changes,created_at) VALUES(?,?,'agent',?,?,?,?,?)").use {
             it.setString(1, id); it.setString(2, principal); it.setString(3, name); it.setString(4, secret.takeLast(4))
             it.setBytes(5, verifier(secret)); it.setInt(6, if (allowChanges) 1 else 0); it.setLong(7, now)
             it.executeUpdate()
@@ -71,7 +71,7 @@ internal object AgentTokens {
         val tokens = db.prepareStatement("""
             SELECT t.id, t.label, t.hint, t.allow_changes, t.created_at, t.last_used_at, t.revoked_at,
                 (SELECT COUNT(*) FROM agent_activity a WHERE a.token_id=t.id AND a.chars=0)
-            FROM agent_token t WHERE t.principal_id=?
+            FROM api_key t WHERE t.kind='agent' AND t.principal_id=?
             ORDER BY t.revoked_at IS NOT NULL, t.created_at DESC, t.id
         """).use {
             it.setString(1, principal)
@@ -88,7 +88,7 @@ internal object AgentTokens {
 
     /** Turns "Allow changes" on or off for an unrevoked token. It applies from the agent's next call. */
     fun allowChanges(db: Connection, principal: String, id: String, allow: Boolean): AgentToken {
-        val changed = db.prepareStatement("UPDATE agent_token SET allow_changes=? WHERE id=? AND principal_id=? AND revoked_at IS NULL").use {
+        val changed = db.prepareStatement("UPDATE api_key SET allow_changes=? WHERE kind='agent' AND id=? AND principal_id=? AND revoked_at IS NULL").use {
             it.setInt(1, if (allow) 1 else 0); it.setString(2, id); it.setString(3, principal)
             it.executeUpdate()
         }
@@ -97,12 +97,12 @@ internal object AgentTokens {
     }
 
     fun revoke(db: Connection, principal: String, id: String, now: Long) {
-        val changed = db.prepareStatement("UPDATE agent_token SET revoked_at=? WHERE id=? AND principal_id=? AND revoked_at IS NULL").use {
+        val changed = db.prepareStatement("UPDATE api_key SET revoked_at=? WHERE kind='agent' AND id=? AND principal_id=? AND revoked_at IS NULL").use {
             it.setLong(1, now); it.setString(2, id); it.setString(3, principal)
             it.executeUpdate()
         }
         if (changed == 0) {
-            val known = db.prepareStatement("SELECT 1 FROM agent_token WHERE id=? AND principal_id=?").use {
+            val known = db.prepareStatement("SELECT 1 FROM api_key WHERE kind='agent' AND id=? AND principal_id=?").use {
                 it.setString(1, id); it.setString(2, principal)
                 it.executeQuery().use { rows -> rows.next() }
             }
@@ -123,9 +123,9 @@ internal object AgentTokens {
     fun authenticate(db: Connection, token: String, connection: String, now: Long): AgentAccess? {
         val digest = verifier(token)
         val row = db.prepareStatement("""
-            SELECT t.id, t.principal_id, t.verifier, t.last_used_at, t.allow_changes, t.label FROM agent_token t
+            SELECT t.id, t.principal_id, t.verifier, t.last_used_at, t.allow_changes, t.label FROM api_key t
             JOIN library_reader r ON r.id=t.principal_id
-            WHERE t.verifier=? AND t.revoked_at IS NULL AND r.active=1 AND r.connection_id=?
+            WHERE t.verifier=? AND t.kind='agent' AND t.revoked_at IS NULL AND r.active=1 AND r.connection_id=?
         """).use {
             it.setBytes(1, digest); it.setString(2, connection)
             it.executeQuery().use { rows ->
@@ -135,7 +135,7 @@ internal object AgentTokens {
         } ?: return null
         if (!MessageDigest.isEqual(digest, row[2] as ByteArray)) return null
         val id = row[0] as String
-        if (now - (row[3] as Long) >= 60) db.prepareStatement("UPDATE agent_token SET last_used_at=? WHERE id=?").use {
+        if (now - (row[3] as Long) >= 60) db.prepareStatement("UPDATE api_key SET last_used_at=? WHERE id=?").use {
             it.setLong(1, now); it.setString(2, id); it.executeUpdate()
         }
         // The owner can turn AI off for a reader; their agents stop with it, though the token stays.

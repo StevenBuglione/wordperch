@@ -2073,6 +2073,27 @@
         }
       }
     },
+    "/api/v2/admin/keys": {
+      "get": {
+        "operationId": "adminApiKeysList",
+        "description": "The owner's API keys (#149), which carry the admin scope and reach the everyday parts of Admin. Owner sessions only; a key can't list keys.",
+        "responses": {"200": {"description": "Keys", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyList"}}}}, "403": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      },
+      "post": {
+        "operationId": "adminApiKeyCreate",
+        "description": "Makes an owner's key with the admin scope. The secret is returned this once and stored only as a digest.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyInput"}}}},
+        "responses": {"201": {"description": "The new key and its secret", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyCreated"}}}}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/api/v2/admin/keys/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "delete": {
+        "operationId": "adminApiKeyRevoke",
+        "description": "Revokes one of the owner's keys.",
+        "responses": {"204": {"description": "Revoked"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/api/v2/admin/jobs": {
       "get": {
         "operationId": "adminJobs",
@@ -6462,6 +6483,27 @@
     "/api/v2/me/automations/{id}/deliveries": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}], "get": {"operationId": "automationDeliveries", "description": "The automation's latest sends, newest first: the reader's receipt of each outbound transfer.", "responses": {"200": {"description": "Recent sends", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AutomationDeliveries"}}}}, "401": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/me/automations/{id}/test": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}], "post": {"operationId": "automationTest", "description": "Checks the automation can reach its target without sending the reader's data.", "responses": {"200": {"description": "The result", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AutomationTestResult"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/me/automations/{id}/retry": {"parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}], "post": {"operationId": "automationRetry", "description": "Puts the automation's failed sends back in its queue, in order.", "responses": {"200": {"description": "The automation as it is now", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Automation"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
+    "/api/v2/me/keys": {
+      "get": {
+        "operationId": "apiKeysList",
+        "description": "The reader's API keys for scripts (#149): live ones first, each with its scopes, libraries, expiry and latest requests, and the libraries a new key can be limited to. Reader sessions only; a key can't list keys.",
+        "responses": {"200": {"description": "Keys and library choices", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyList"}}}}, "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      },
+      "post": {
+        "operationId": "apiKeyCreate",
+        "description": "Makes a key that acts as the reader through `Authorization: Bearer wpk_…`, within the scopes and libraries chosen. The secret is returned this once and stored only as a digest.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyInput"}}}},
+        "responses": {"201": {"description": "The new key and its secret", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ApiKeyCreated"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
+    "/api/v2/me/keys/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "delete": {
+        "operationId": "apiKeyRevoke",
+        "description": "Revokes the key: its next request gets 401 api_key_invalid. It stays listed with its log.",
+        "responses": {"204": {"description": "Revoked"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/api/v2/me/agents": {
       "get": {
         "operationId": "agentTokensList",
@@ -12209,6 +12251,49 @@
       "AutomationDelivery": {"type": "object", "required": ["event", "kind", "bookId", "happenedAt", "state", "attempts"], "properties": {"event": {"type": "string"}, "kind": {"type": "string"}, "bookId": {"type": "string"}, "happenedAt": {"type": "integer"}, "state": {"type": "string", "enum": ["pending", "delivered", "skipped", "failed"]}, "attempts": {"type": "integer"}, "detail": {"type": "string"}, "finishedAt": {"type": "integer"}, "nextAt": {"type": "integer"}}},
       "AutomationDeliveries": {"type": "object", "required": ["deliveries"], "properties": {"deliveries": {"type": "array", "items": {"$ref": "#/components/schemas/AutomationDelivery"}}}},
       "AutomationTestResult": {"type": "object", "required": ["state"], "properties": {"state": {"type": "string", "enum": ["delivered", "skipped", "retrying", "failed"]}, "detail": {"type": "string"}}},
+      "ApiKeyInput": {
+        "type": "object", "required": ["label", "scopes"],
+        "properties": {
+          "label": {"type": "string", "minLength": 1, "maxLength": 60},
+          "scopes": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": ["library:read", "notes:read", "notes:write", "progress:read", "admin"]},
+            "description": "A reader's key takes any of the reader scopes; the owner's key takes admin alone"},
+          "libraries": {"type": ["array", "null"], "maxItems": 50, "items": {"type": "string", "maxLength": 200}, "description": "A reader's key only: the libraries it may see; null for all"},
+          "expiresInDays": {"type": ["integer", "null"], "minimum": 1, "maximum": 3650, "description": "Null for a key that lasts until it is revoked"}
+        }
+      },
+      "ApiKeyUse": {
+        "type": "object", "required": ["method", "path", "status", "at"],
+        "properties": {"method": {"type": "string"}, "path": {"type": "string"}, "status": {"type": "integer"}, "at": {"type": "integer", "format": "int64"}}
+      },
+      "ApiKey": {
+        "type": "object", "required": ["id", "label", "hint", "scopes", "createdAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "hint": {"type": "string", "description": "The key's last four characters"},
+          "scopes": {"type": "array", "items": {"type": "string"}},
+          "libraries": {"type": ["array", "null"], "items": {"type": "string"}},
+          "createdAt": {"type": "integer", "format": "int64"},
+          "expiresAt": {"type": ["integer", "null"], "format": "int64"},
+          "lastUsedAt": {"type": ["integer", "null"], "format": "int64"},
+          "revokedAt": {"type": ["integer", "null"], "format": "int64"},
+          "expired": {"type": "boolean", "default": false},
+          "uses": {"type": "integer", "default": 0, "description": "Requests logged in the last 90 days"},
+          "recent": {"type": "array", "items": {"$ref": "#/components/schemas/ApiKeyUse"}, "default": []}
+        }
+      },
+      "ApiKeyLibrary": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}},
+      "ApiKeyList": {
+        "type": "object", "required": ["keys"],
+        "properties": {
+          "keys": {"type": "array", "items": {"$ref": "#/components/schemas/ApiKey"}},
+          "libraries": {"type": "array", "items": {"$ref": "#/components/schemas/ApiKeyLibrary"}, "default": []}
+        }
+      },
+      "ApiKeyCreated": {
+        "type": "object", "required": ["key", "secret"],
+        "properties": {"key": {"$ref": "#/components/schemas/ApiKey"}, "secret": {"type": "string", "pattern": "^wpk_[A-Za-z0-9_-]{43}$", "description": "Shown once; never stored or returned again"}}
+      },
       "AgentToken": {
         "type": "object", "required": ["id", "label", "hint", "allowChanges", "createdAt"],
         "properties": {

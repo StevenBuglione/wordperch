@@ -13,8 +13,9 @@ to that. Slots that are planned but not built are listed at the end, with what h
 | **Hooks** | React to a reader's events. | Plugin hooks, as one target of readers' [automations](automations.md). |
 | **Contributions** | Add UI or an API to the apps. | Views as data ([Plugin UI as data](plugin-ui.md)) and plugin endpoints. |
 
-Two surfaces sit beside the plugin API: readers' own AI agents over [MCP](mcp.md) (#109), and the signed
-[plugin registry](plugin-registry.md) (#95) that decides which plugins a reader gets.
+Three surfaces sit beside the plugin API: readers' own AI agents over [MCP](mcp.md) (#109), scripts with scoped
+[API keys](api-keys.md) (#149), and the signed [plugin registry](plugin-registry.md) (#95) that decides which plugins a
+reader gets.
 
 ## Rules every extension point shares
 

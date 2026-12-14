@@ -157,8 +157,9 @@ internal fun Application.enforceReaderPermissions(store: Store, base: String) {
         val needed = requiredPermission(call.request.httpMethod, path) ?: return@intercept
         val denied = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
-                val principal = ReaderPermissionStore.principalFor(db, call.request.cookies[readerCookie], call.request.cookies[displayCookie],
-                    java.time.Instant.now().epochSecond) ?: return@use false
+                val key = call.attributes.getOrNull(wordperch.server.keys.ApiKeyAttribute)
+                val principal = (if (key != null) key.principal else ReaderPermissionStore.principalFor(db, call.request.cookies[readerCookie],
+                    call.request.cookies[displayCookie], java.time.Instant.now().epochSecond)) ?: return@use false
                 !ReaderPermissionStore.read(db, principal).allows(needed)
             }
         }

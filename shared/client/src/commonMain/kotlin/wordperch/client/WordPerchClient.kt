@@ -840,6 +840,21 @@ class WordPerchClient(
         http.delete("api/v2/me/agents/$id") { mutation() }.ok<Unit>()
     }
 
+    /** Where a script sends its requests, with `Authorization: Bearer` and one of the reader's API keys (#149). */
+    val apiEndpoint: String get() = "$baseUrl/api/v2"
+
+    /** The reader's API keys for scripts, live first, and the libraries a new key can be limited to. */
+    suspend fun apiKeys(): ApiKeyList = http.get("api/v2/me/keys").ok()
+
+    /** A new key; its secret is in the reply only this once. */
+    suspend fun createApiKey(input: ApiKeyInput): ApiKeyCreated = http.post("api/v2/me/keys") {
+        mutation(); contentType(ContentType.Application.Json); setBody(input)
+    }.ok()
+
+    suspend fun revokeApiKey(id: String) {
+        http.delete("api/v2/me/keys/$id") { mutation() }.ok<Unit>()
+    }
+
     /** The reader's automations (#108), and what this server lets them automate. */
     suspend fun automations(): AutomationList = http.get("api/v2/me/automations").ok()
 

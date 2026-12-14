@@ -704,6 +704,14 @@ internal class Library(
         }
     }
 
+    /** The library this one serves readers from, for checking a reader's API key against it (#149). */
+    internal val connectionId: String get() = connection
+
+    /** The libraries the reader may see now, by name, for limiting an API key to some of them (#149). */
+    suspend fun readerLibraries(token: String?): List<ReaderLibrary> = withUpstream(grant(token)) { _, libraries, _ ->
+        libraries.map { (id, name) -> ReaderLibrary(id, name) }.sortedBy { it.name.lowercase() }
+    }
+
     /** The reader a session belongs to, for linking an identity-provider account; null when signed out. */
     suspend fun principalOf(token: String?): String? = try { grant(token).id } catch (_: ReaderFailure) { null }
 
@@ -4845,7 +4853,10 @@ internal class Library(
             val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
             val own = listed.getOrThrow().associate { ids.qualify(connection, upstreamId(it.id)) to it.name }
             // The other libraries have no accounts here: the owner's permissions alone decide which sections a reader sees.
-            val libraries = permissions.narrow(own + sharedSections())
+            val libraries = permissions.narrow(own + sharedSections()).let { all ->
+                // A reader's API key may be limited to some of their libraries (#149).
+                grant.keyLibraries?.let { chosen -> all.filterKeys { it in chosen } } ?: all
+            }
             val allowed = if (permissions.download) account else account.copy(canDownload = false)
             // Every signed-in request keeps the reader's catalogs fresh; the syncs themselves run in the background.
             val scopes = ids.byConnection(libraries.keys)
@@ -4914,6 +4925,7 @@ internal class Library(
     }
 
     private suspend fun grant(token: String?): Grant {
+        if (token != null && wordperch.server.keys.ApiKeys.TOKEN.matches(token)) return keyGrant(token)
         if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
         return grantForDigest(verifier(token))
     }
@@ -4938,6 +4950,17 @@ internal class Library(
                 }.also { renewReaderSession(db, digest, clock.instant().epochSecond) }
             }
         }
+
+    /** A reader's script key (#149): the reader as a background task sees them, within the key's libraries. */
+    private suspend fun keyGrant(token: String): Grant {
+        val access = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                wordperch.server.keys.ApiKeys.authenticate(db, token, connection, clock.instant().epochSecond, touch = false)
+            }
+        }
+        val principal = access?.principal ?: throw ReaderFailure("sign_in_required")
+        return grantForSchedule(principal).copy(keyLibraries = access.libraries)
+    }
 
     private fun scope(id: String, upstreamId: String) = "$connection/$id/$upstreamId".encodeToByteArray()
 
@@ -4971,6 +4994,8 @@ internal class Library(
         val app: Boolean = false,
         /** The key is in the reader's vault and [fence] is a link generation; otherwise [fence] is the sealed key. */
         val inVault: Boolean = false,
+        /** The libraries a reader's API key is limited to (#149); null for every library the reader may see. */
+        val keyLibraries: Set<String>? = null,
     ) {
         val session: ByteArray get() = checkNotNull(sessionVerifier)
     }

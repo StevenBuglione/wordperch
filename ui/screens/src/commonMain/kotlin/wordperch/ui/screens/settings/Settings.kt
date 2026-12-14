@@ -627,6 +627,11 @@ fun SettingsScreen(model: AppModel) {
                 Option("AI agents", Trailing.Next { ui.page = Page("AI agents") { AgentTokens(model, ui) } },
                     "Let an AI app you use, such as Claude Desktop, look up your books, notes and reading.")
             }
+            // The reader's own scripts reach the library over the API with a scoped key (#149). Never made on a TV.
+            if (reader != null && !wp.isTv) Group("Your scripts", "A key reaches only what you choose, and every request is logged.") {
+                Option("API keys", Trailing.Next { ui.page = Page("API keys") { ApiKeys(model, ui) } },
+                    "Let your own scripts read your library, notes and progress, or add notes.")
+            }
             Group("Connection") {
                 Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
                     ui.beforeLeaving(model, Departure.CHANGE_SERVER) {
@@ -2773,6 +2778,120 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                 }
             }
         }
+    }
+}
+
+/** How long a reader's new key lasts, in days; "never" for none. */
+private val apiKeyLifetimes = listOf("30" to "30 days", "90" to "90 days", "365" to "1 year", "never" to "No expiry")
+
+/**
+ * Settings → API keys (#149): keys for the reader's own scripts. Each holds chosen scopes and, if the reader likes, only
+ * some of their libraries, and lasts a chosen time. The secret shows once; every request a key makes is listed under it,
+ * and a key can be revoked. AI agents keep their own tokens over MCP, one tap away.
+ */
+@Composable
+private fun ApiKeys(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val scope = rememberCoroutineScope()
+    var list by remember(client) { mutableStateOf<wordperch.client.ApiKeyList?>(null) }
+    var made by remember(client) { mutableStateOf<wordperch.client.ApiKeyCreated?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var scopes by remember { mutableStateOf(setOf("library:read")) }
+    var allLibraries by remember { mutableStateOf(true) }
+    var libraries by remember { mutableStateOf(emptySet<String>()) }
+    var lifetime by remember { mutableStateOf("90") }
+    val label = rememberTextFieldState()
+    suspend fun reload() {
+        try { list = client.apiKeys() } catch (e: Throwable) { message = failure(e).message }
+    }
+    LaunchedEffect(client) { reload() }
+    fun copy(what: String, text: String) {
+        ui.note = when (model.platform.share(text)) {
+            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.SHARED -> null
+            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+        }
+    }
+    val endpoint = client.apiEndpoint
+    Group("API address", "Send requests here with the key made below as a Bearer token.") {
+        Option("Address", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", endpoint) }, endpoint)
+    }
+    made?.let { created ->
+        Group("Key for ${created.key.label}", "Shown this once. Add it to your script now: WordPerch keeps only a fingerprint of it.") {
+            Option("Key", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("key", created.secret) }, created.secret)
+            Option("I've added it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        }
+    }
+    val choices = list?.libraries.orEmpty()
+    Group("Make a key") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            fun add() {
+                val name = label.text.toString().trim().ifEmpty { "Script" }.take(60)
+                val chosen = if (allLibraries) null else libraries.toList()
+                if (scopes.isEmpty()) { message = "Choose at least one thing the key may do."; return }
+                if (chosen != null && chosen.isEmpty()) { message = "Choose at least one library, or turn on All libraries."; return }
+                scope.launch {
+                    message = try {
+                        made = client.createApiKey(wordperch.client.ApiKeyInput(name, wordperch.ui.screens.setup.apiKeyScopes.map { it.first }.filter { it in scopes },
+                            chosen, lifetime.toIntOrNull()))
+                        label.edit { replace(0, length, "") }
+                        reload()
+                        null
+                    } catch (e: ApiException) {
+                        if (e.code == "api_key_limit") "You have 20 live keys. Revoke one you no longer use first." else failure(e).message
+                    } catch (e: Throwable) {
+                        failure(e).message
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpField(label, "Name, such as Journal sync", Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton("Make key", { add() }, kind = ButtonKind.SECONDARY)
+            }
+            message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
+        }
+        for ((id, words) in wordperch.ui.screens.setup.apiKeyScopes) Option(words, Trailing.Toggle(id in scopes) { on ->
+            scopes = if (on) scopes + id else scopes - id
+        })
+        Option("Expires", Trailing.Next(apiKeyLifetimes.first { it.first == lifetime }.second) {
+            ui.pick = Pick("Expires", apiKeyLifetimes, lifetime) { lifetime = it }
+        })
+    }
+    if (choices.size > 1) Group("Libraries", "A key limited to some libraries sees nothing in the others.") {
+        Option("All libraries", Trailing.Toggle(allLibraries) { allLibraries = it }, "Includes libraries you're given later.")
+        if (!allLibraries) for (library in choices) Option(library.name, Trailing.Toggle(library.id in libraries) { on ->
+            libraries = if (on) libraries + library.id else libraries - library.id
+        })
+    }
+    val keys = list?.keys
+    val date: (Long) -> String = { wordperch.ui.screens.setup.dateOf(it) }
+    when {
+        keys == null -> Group("Your keys") { Option("Loading", Trailing.None) }
+        keys.none { it.revokedAt == null && !it.expired } -> Group("Your keys") {
+            Option("None yet", Trailing.None, "Each key you make appears here with its latest requests.")
+        }
+        else -> for (key in keys.filter { it.revokedAt == null && !it.expired }) {
+            Group(key.label, wordperch.ui.screens.setup.apiKeyLine(key, date)) {
+                Option("Can", Trailing.Value(""), wordperch.ui.screens.setup.apiKeyScopeWords(key.scopes))
+                key.libraries?.let { ids ->
+                    Option("Libraries", Trailing.Value(""), ids.joinToString(", ") { id -> choices.firstOrNull { it.id == id }?.name ?: "A library you no longer see" })
+                }
+                for (use in key.recent.take(3)) Option("${use.method} ${use.path}", Trailing.Value("${use.status} · ${date(use.at)}"))
+                Option("Revoke key", Trailing.Action("Revoke", ButtonKind.DIMMED) {
+                    ui.confirm = Confirm("Revoke ${key.label}?", "Scripts using this key are refused from their next request. You can make a new key any time.", "Revoke") {
+                        client.revokeApiKey(key.id)
+                        reload()
+                    }
+                })
+            }
+        }
+    }
+    val ended = keys.orEmpty().filter { it.revokedAt != null || it.expired }
+    if (ended.isNotEmpty()) Group("Revoked and expired", "Their requests stay listed for 90 days.") {
+        for (key in ended) Option(key.label, Trailing.Value(if (key.revokedAt != null) "Revoked" else "Expired"), wordperch.ui.screens.setup.apiKeyLine(key, date))
+    }
+    if (model.permissions.intelligence) Group("AI agents", "AI apps connect over MCP with their own tokens.") {
+        Option("AI agents", Trailing.Next { ui.page = Page("AI agents") { AgentTokens(model, ui) } })
     }
 }
 

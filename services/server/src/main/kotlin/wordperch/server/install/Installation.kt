@@ -142,6 +142,9 @@ internal class Store(
 
     fun claimed(): Boolean = dataSource.connection.use { owner(it) != null }
 
+    /** The owner's name, for a request their API key made (#149); null before setup claims the server. */
+    fun ownerName(): String? = dataSource.connection.use { owner(it) }
+
     private fun owner(db: Connection): String? = db.createStatement().use { query ->
         query.executeQuery("SELECT owner FROM installation WHERE singleton=1").use { result ->
             check(result.next())

@@ -1,5 +1,7 @@
 package wordperch.server.http
 
+import wordperch.server.keys.ownerKey
+
 import wordperch.server.display.*
 import wordperch.server.install.*
 import wordperch.server.library.*
@@ -94,6 +96,8 @@ internal suspend fun ApplicationCall.error(status: HttpStatusCode, code: String)
 }
 
 internal suspend fun ApplicationCall.sourceOwner(store: Store, config: WebConfig): String? {
+    // A bearer key isn't sent by a browser on its own, so it needs no Origin check (#149).
+    ownerKey()?.let { return it.token }
     if (request.headers[HttpHeaders.Origin] !in config.origins) {
         error(HttpStatusCode.Forbidden, "untrusted_origin")
         return null
@@ -124,6 +128,8 @@ internal suspend fun ApplicationCall.displayCode(): String? {
 
 internal suspend fun ApplicationCall.trustedMutation(config: WebConfig): Boolean {
     if (request.headers[HttpHeaders.Origin] in config.origins) return true
+    // A script's key (#149) comes in an Authorization header a browser never adds by itself, so a page can't forge it.
+    if (attributes.contains(wordperch.server.keys.ApiKeyAttribute)) return true
     error(HttpStatusCode.Forbidden, "untrusted_origin")
     return false
 }
