@@ -118,6 +118,14 @@ class EbooksTest {
         }
     }
 
+    @Test fun smartShelvesCountKepubAndFb2AsEpub() {
+        // Smart shelves (#135) filter by format: a KEPUB or FB2 reads as an EPUB, and isn't a comic.
+        assertEquals("epub", wordperch.server.library.formatOf(listOf(".kepub")))
+        assertEquals("epub", wordperch.server.library.formatOf(listOf(".FB2")))
+        assertEquals("comic", wordperch.server.library.formatOf(listOf(".cbz")))
+        assertEquals(null, wordperch.server.library.formatOf(listOf(".azw3")))
+    }
+
     @Test fun conversionGivesTheSameBytesEveryTime() {
         for ((name, format) in listOf("orchard.kepub.epub" to Ebooks.Format.KEPUB, "lighthouse.fb2" to Ebooks.Format.FB2)) {
             val a = Files.readAllBytes(converted(name, format))

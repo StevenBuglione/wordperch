@@ -1120,9 +1120,12 @@ internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { 
 /** The files WordPerch reads: EPUB, PDF (#124), comic archives as CBZ, CB7 and CBR or their plain names (#125), KEPUB and FB2 (#126). */
 internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar", ".kepub", ".fb2")
 
-/** A book's format for smart shelves (#135): "epub", "pdf" or "comic", from its files' extensions; null when none reads. */
+/**
+ * A book's format for smart shelves (#135): "epub", "pdf" or "comic", from its files' extensions; null when none reads. A
+ * KEPUB or FB2 is read as the EPUB made from it (#126), so it is an EPUB here too.
+ */
 internal fun formatOf(extensions: List<String>): String? = extensions.map { it.lowercase() }.firstNotNullOfOrNull { ext ->
-    when (ext) { ".epub" -> "epub"; ".pdf" -> "pdf"; in READABLE_FORMATS -> "comic"; else -> null }
+    when (ext) { ".epub", ".kepub", ".fb2" -> "epub"; ".pdf" -> "pdf"; in READABLE_FORMATS -> "comic"; else -> null }
 }
 
 /** Kavita syncs in the job queue (#150): one kind for every library on the server, each sync run by its own catalog. */
