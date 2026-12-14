@@ -33,6 +33,7 @@ dependencies {
     runtimeOnly(libs.logback)
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.test)
+    testImplementation(testFixtures(project(":plugins:api")))
 }
 
 dependencyLocking {

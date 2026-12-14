@@ -5,180 +5,215 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
-import wordperch.intelligence.PassagePlan
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import wordperch.intelligence.claude.*
-import wordperch.server.install.secretToken
-import wordperch.server.install.verifier
-import wordperch.server.library.ReaderFailure
+import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Destination
+import wordperch.plugin.api.Disclosure
+import wordperch.plugin.api.Disconnection
+import wordperch.plugin.api.Draft
+import wordperch.plugin.api.Execution
+import wordperch.plugin.api.HarnessRecipe
+import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.LaunchMode
+import wordperch.plugin.api.ProviderDeclaration
+import wordperch.plugin.api.ProviderFailure
+import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.ReaderAccounts
+import wordperch.plugin.api.SignIn
+import wordperch.plugin.api.SignInMethod
+import wordperch.plugin.api.TaskCapability
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
+import wordperch.plugin.api.Usage
 import wordperch.study.providers.*
 
 /**
- * Each reader's own Claude plan, hosted on the household server (#69). The server runs Anthropic's unmodified
- * Claude binary with a separate `0700` profile per reader. Every method takes the signed-in reader and acts only
- * on that reader's profile. No method names another reader, so an administrator, another reader or a household
- * default cannot use a connection. There is no pooling, borrowing or fallback.
+ * Each reader's own Claude plan, hosted on the household server (#69), as a built-in [IntelligenceProvider] (#96).
+ * The server runs Anthropic's unmodified Claude binary with a separate `0700` profile per reader. Every method acts
+ * only on the named reader's profile; [ReaderProviders] makes sure that reader is the one asking. There is no
+ * pooling, borrowing or fallback.
  *
  * Sign-in is Claude's own `claude auth login`: the reader opens Claude's page on their own device, and the one-time
- * code it shows is passed once to that reader's login process. A TV can only show a QR reference that the same
- * reader redeems on another device ([SignInStep]). Nothing here stores, logs or returns a credential or code.
- *
- * Where each reader's profile lives and how Claude starts is [ClaudeHosting]: profile directories on this machine
- * today ([LocalClaudeProfiles], each run in a [ClaudeSandbox] container), one volume per reader under #154.
+ * code it shows is passed once to that reader's login process. Nothing here stores, logs or returns a credential or
+ * code. Where each reader's profile lives and how Claude starts is [ClaudeHosting]: profile directories on this
+ * machine today ([LocalClaudeProfiles], each run in a [ClaudeSandbox] container), one volume per reader under #154.
  */
-internal class ClaudeReaders(
+internal class ClaudeProvider(
     private val hosting: ClaudeHosting,
-    private val now: () -> Long = { System.currentTimeMillis() / 1000 },
     /** Developer lab only: the raw Explain stream for canary checks. Never set by the server. */
     private val transcript: ((String) -> Unit)? = null,
-) {
-    private val flows = ConcurrentHashMap<String, Flow>()
-    private val handoffs = ConcurrentHashMap<String, Handoff>()
-    private val running = ConcurrentHashMap<String, ClaudeExplain>()
-
-    private class Flow(val owner: String, val id: String, val signIn: ClaudeSignIn, val expires: Long)
-    private class Handoff(val owner: String, val digest: ByteArray, val expires: Long)
-
-    /** What a reader's device may show. The address is Claude's own page, never a WordPerch URL with a secret. */
-    data class Pending(val id: String, val authorizeUrl: String, val domain: String, val expiresAt: Long) {
-        override fun toString() = "Pending(redacted)"
-    }
-
-    data class QrReference(val reference: String, val expiresAt: Long) {
-        override fun toString() = "QrReference(redacted)"
-    }
+) : IntelligenceProvider, ReaderAccounts {
+    override val declaration = DECLARATION
+    override val accounts: ReaderAccounts get() = this
 
     /** This reader's session, or null when the reader has no profile and [create] is false. */
     private fun session(reader: String, create: Boolean): ClaudeSession? {
         ReaderConnection(Provider.CLAUDE, reader)
         if (!create && !hosting.has(reader)) return null
-        return try { ClaudeSession(hosting.runtime(reader)) } catch (_: ClaudeBinaryRefused) {
-            throw ReaderFailure("claude_unavailable")
+        return try { ClaudeSession(hosting.runtime(reader)) } catch (refused: ClaudeBinaryRefused) {
+            throw ProviderFailure(ProviderProblem.UNAVAILABLE, refused.refusal.reason, refused)
         }
     }
 
-    private fun prune() {
-        val time = now()
-        flows.values.filter { it.expires <= time }.forEach { flows.remove(it.id)?.signIn?.cancel() }
-        handoffs.entries.removeIf { it.value.expires <= time }
+    private fun failure(failure: ClaudeFailure, otherwise: ProviderProblem) = ProviderFailure(when (failure.problem) {
+        ClaudeProblem.SANDBOX -> ProviderProblem.UNAVAILABLE
+        ClaudeProblem.SIGNED_OUT -> ProviderProblem.SIGNED_OUT
+        ClaudeProblem.ACCOUNT -> ProviderProblem.ACCOUNT
+        ClaudeProblem.CANCELLED -> ProviderProblem.CANCELLED
+        else -> otherwise
+    }, failure.detail, failure)
+
+    private fun account(value: ClaudeAccount) = when (value) {
+        ClaudeAccount.SIGNED_OUT -> AccountStatus.SIGNED_OUT
+        ClaudeAccount.PLAN -> AccountStatus.CONNECTED
+        ClaudeAccount.OTHER -> AccountStatus.OTHER_ACCOUNT
     }
 
-    fun status(reader: String): ClaudeAccount {
-        val session = session(reader, create = false) ?: return ClaudeAccount.SIGNED_OUT
-        return try { session.account() } catch (failure: ClaudeFailure) {
-            if (failure.problem == ClaudeProblem.SANDBOX) throw ReaderFailure("claude_unavailable") else throw failure
-        }
+    override suspend fun status(reader: String): AccountStatus = withContext(Dispatchers.IO) {
+        val session = session(reader, create = false) ?: return@withContext AccountStatus.SIGNED_OUT
+        try { account(session.account()) } catch (problem: ClaudeFailure) { throw failure(problem, ProviderProblem.FAILED) }
     }
 
-    /**
-     * For a screen that can't open Claude's page itself, the TV included: a single-use reference for a QR code. It
-     * carries no token, code or personal data and is bound to this reader. Showing it is the only step a TV takes.
-     */
-    fun handoff(reader: String, surface: SignInSurface): QrReference {
-        check(SignInStep.SHOW_HANDOFF.allowedOn(surface))
-        ReaderConnection(Provider.CLAUDE, reader)
-        prune()
-        if (handoffs.values.count { it.owner == reader } >= 3) throw ReaderFailure("claude_sign_in_busy")
-        val reference = secretToken()
-        val expires = now() + HANDOFF_SECONDS
-        handoffs[reference.take(8)] = Handoff(reader, verifier(reference), expires)
-        return QrReference(reference, expires)
-    }
-
-    /** The phone that scanned the QR code. A different signed-in reader, a reused or expired reference, or a TV fails. */
-    fun redeem(reader: String, surface: SignInSurface, reference: String): Pending {
-        if (!SignInStep.OPEN_PROVIDER.allowedOn(surface)) throw ReaderFailure("claude_sign_in_on_tv")
-        prune()
-        val key = reference.take(8)
-        val held = handoffs[key]
-        if (held == null || !MessageDigest.isEqual(held.digest, verifier(reference)) || !handoffs.remove(key, held))
-            throw ReaderFailure("claude_handoff_invalid")
-        if (held.owner != reader) throw ReaderFailure("claude_handoff_other_reader")
-        return begin(reader, surface)
-    }
-
-    /** Starts Claude's own sign-in for this reader. One pending sign-in per reader at a time. */
-    fun begin(reader: String, surface: SignInSurface): Pending {
-        if (!SignInStep.OPEN_PROVIDER.allowedOn(surface)) throw ReaderFailure("claude_sign_in_on_tv")
-        prune()
-        flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
+    override suspend fun beginSignIn(reader: String): SignIn = withContext(Dispatchers.IO) {
         val session = session(reader, create = true)!!
-        val flow = try { session.beginSignIn() } catch (failure: ClaudeFailure) {
-            throw ReaderFailure(if (failure.problem == ClaudeProblem.SANDBOX) "claude_unavailable" else "claude_sign_in_failed")
+        val flow = try { session.beginSignIn() } catch (problem: ClaudeFailure) {
+            throw ProviderFailure(if (problem.problem == ClaudeProblem.SANDBOX) ProviderProblem.UNAVAILABLE else ProviderProblem.SIGN_IN_FAILED,
+                problem.detail, problem)
         }
-        val id = secretToken()
-        val expires = now() + SIGN_IN_SECONDS
-        flows[id] = Flow(reader, id, flow, expires)
-        return Pending(id, flow.authorizeUrl, "claude.ai", expires)
-    }
+        object : SignIn {
+            override val authorizeUrl = flow.authorizeUrl
+            override val domain = "claude.ai"
+            override fun toString() = "SignIn(redacted)"
 
-    /** Passes the reader's one-time code once to their own login process. Returns only the account category. */
-    fun complete(reader: String, surface: SignInSurface, id: String, code: String): ClaudeAccount {
-        if (!SignInStep.RELAY_CODE.allowedOn(surface)) throw ReaderFailure("claude_sign_in_on_tv")
-        prune()
-        val pasted = ClaudeSignIn.cleanCode(code)
-        val flow = flows[id]
-        if (flow == null || flow.owner != reader) throw ReaderFailure("claude_sign_in_invalid")
-        // A code in the wrong shape never reaches Claude and keeps the sign-in open, so the reader can paste again.
-        if (!ClaudeSignIn.validCode(pasted)) {
-            throw ReaderFailure("claude_sign_in_code_format").apply {
-                initCause(ClaudeFailure(ClaudeProblem.SIGN_IN, ClaudeSignIn.describeCode(pasted)))
+            override fun prepare(pasted: String): String {
+                val code = ClaudeSignIn.cleanCode(pasted)
+                if (!ClaudeSignIn.validCode(code)) {
+                    val detail = ClaudeSignIn.describeCode(code)
+                    throw ProviderFailure(ProviderProblem.SIGN_IN_CODE_FORMAT, detail, ClaudeFailure(ClaudeProblem.SIGN_IN, detail))
+                }
+                return code
             }
-        }
-        if (!flows.remove(id, flow)) throw ReaderFailure("claude_sign_in_invalid")
-        // The cause carries a redacted reason for the operator. It never holds the code.
-        return try { flow.signIn.submit(pasted) } catch (failure: ClaudeFailure) {
-            throw ReaderFailure("claude_sign_in_failed").apply { initCause(failure) }
-        }
-    }
 
-    fun cancelSignIn(reader: String, id: String) {
-        val flow = flows[id] ?: return
-        if (flow.owner == reader && flows.remove(id, flow)) flow.signIn.cancel()
+            // The cause carries a redacted reason for the operator. It never holds the code.
+            override suspend fun submit(code: String): AccountStatus = withContext(Dispatchers.IO) {
+                try { account(flow.submit(code)) } catch (problem: ClaudeFailure) {
+                    throw ProviderFailure(ProviderProblem.SIGN_IN_FAILED, problem.detail, problem)
+                }
+            }
+
+            override fun cancel() = flow.cancel()
+        }
     }
 
     /**
      * Claude's own sign-out in this reader's profile, then a status check. The profile is removed only when Claude
-     * reports signed out. Returns false when sign-out is unconfirmed, so the reader can sign out at claude.ai.
+     * reports signed out.
      */
-    fun disconnect(reader: String): Boolean {
-        flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
-        running.remove(reader)?.cancel()
-        val session = session(reader, create = false) ?: return true
+    override suspend fun disconnect(reader: String): Disconnection = withContext(Dispatchers.IO) {
+        val session = session(reader, create = false) ?: return@withContext Disconnection.REMOVED
         val after = runCatching { session.signOut() }.getOrNull()
-        if (after != ClaudeAccount.SIGNED_OUT) return false
+        if (after != ClaudeAccount.SIGNED_OUT) return@withContext Disconnection.UNCONFIRMED
         hosting.remove(reader)
-        return true
+        Disconnection.REMOVED
     }
 
-    /** One approved passage for this reader, in this reader's profile only. One request per reader at a time. */
-    fun explain(reader: String, passage: String): PassagePlan.Answer {
-        val connection = ReaderConnection(Provider.CLAUDE, reader)
-        if (!connection.permits(reader, Capability.explain, textOnly, setOf(Capability.explain)))
-            throw ReaderFailure("intelligence_conflict")
-        val session = session(reader, create = false) ?: throw ReaderFailure("claude_signed_out")
-        val request = session.explain(transcript = transcript)
-        if (running.putIfAbsent(reader, request) != null) throw ReaderFailure("claude_busy")
-        try {
-            return request.run(passage)
-        } catch (failure: ClaudeFailure) {
-            throw ReaderFailure(when (failure.problem) {
-                ClaudeProblem.SIGNED_OUT -> "claude_signed_out"
-                ClaudeProblem.ACCOUNT -> "claude_account"
-                ClaudeProblem.CANCELLED -> "claude_cancelled"
-                ClaudeProblem.SANDBOX -> "claude_unavailable"
-                else -> "claude_failed"
-            })
-        } finally {
-            running.remove(reader, request)
+    /** One approved passage for this reader, in this reader's profile only. Cancelling stops the whole process tree. */
+    override suspend fun run(request: TaskRequest): TaskResult {
+        if (request.task != "explain" || request.passages.size != 1 || request.model != null)
+            throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        val explain = withContext(Dispatchers.IO) {
+            val session = session(request.reader, create = false) ?: throw ProviderFailure(ProviderProblem.SIGNED_OUT)
+            session.explain(transcript = transcript)
         }
+        val answer = coroutineScope {
+            val work = async(Dispatchers.IO) {
+                try { explain.run(request.passages.single()) } catch (problem: ClaudeFailure) {
+                    // Stopped because the caller cancelled: report the cancellation, not Claude's own failure.
+                    ensureActive()
+                    throw failure(problem, ProviderProblem.FAILED)
+                }
+            }
+            try { work.await() } catch (stopped: CancellationException) {
+                explain.cancel()
+                throw stopped
+            }
+        }
+        // Claude reports neither tokens nor hosts here; the receipt says so rather than guessing (#154 adds proxy logs).
+        return TaskResult(Draft.Explanation(answer.meaning, answer.evidence), Usage())
     }
-
-    fun cancel(reader: String) { running[reader]?.cancel() }
 
     companion object {
-        const val SIGN_IN_SECONDS = 600L
-        const val HANDOFF_SECONDS = 300L
+        /** What approval and consent screens show. The wording follows [ClaudeRoute] and [ClaudeCopy]. */
+        val DECLARATION = ProviderDeclaration(
+            id = "claude",
+            label = ClaudeRoute.provider,
+            execution = Execution.HARNESS,
+            destination = Destination.REMOTE,
+            recipient = ClaudeRoute.destination,
+            payer = ClaudeRoute.payer,
+            account = AccountModel.READER_SIGN_IN,
+            tasks = ClaudeRoute.tasks.map { TaskCapability(it) },
+            disclosure = Disclosure(ClaudeRoute.cost, ClaudeRoute.dataHandling, ClaudeRoute.licensing, ClaudeRoute.signIn),
+            // The interim runtime image is built from scratch around the verified binary. #154 builds it from this.
+            recipe = AnthropicBuilds.linuxX64.entries.last().let { (version, sha256) ->
+                HarnessRecipe(
+                    program = "claude",
+                    version = version,
+                    // Anthropic's release folder; its manifest.json publishes the checksum below.
+                    source = "https://downloads.claude.ai/claude-code-releases/$version/",
+                    sha256 = sha256,
+                    launch = LaunchMode.STREAM_JSON,
+                    egress = listOf("anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "claude.com", "*.claude.com"),
+                    signIn = SignInMethod.PASTE_CODE,
+                )
+            },
+        )
+    }
+}
+
+/**
+ * Claude for each reader through core's [ReaderProviders]. A blocking view kept for the lab and tests; routes use
+ * [connections] directly.
+ */
+internal class ClaudeReaders(
+    hosting: ClaudeHosting,
+    now: () -> Long = { System.currentTimeMillis() / 1000 },
+    transcript: ((String) -> Unit)? = null,
+) {
+    val connections = ReaderProviders(ClaudeProvider(hosting, transcript), Provider.CLAUDE, now)
+
+    private fun claude(status: AccountStatus) = when (status) {
+        AccountStatus.SIGNED_OUT -> ClaudeAccount.SIGNED_OUT
+        AccountStatus.CONNECTED -> ClaudeAccount.PLAN
+        AccountStatus.OTHER_ACCOUNT -> ClaudeAccount.OTHER
+    }
+
+    fun status(reader: String): ClaudeAccount = claude(runBlocking { connections.status(reader) })
+    fun handoff(reader: String, surface: SignInSurface) = connections.handoff(reader, surface)
+    fun redeem(reader: String, surface: SignInSurface, reference: String) = runBlocking { connections.redeem(reader, surface, reference) }
+    fun begin(reader: String, surface: SignInSurface) = runBlocking { connections.begin(reader, surface) }
+    fun complete(reader: String, surface: SignInSurface, id: String, code: String): ClaudeAccount =
+        claude(runBlocking { connections.complete(reader, surface, id, code) })
+    fun cancelSignIn(reader: String, id: String) = connections.cancelSignIn(reader, id)
+    fun disconnect(reader: String): Boolean = runBlocking { connections.disconnect(reader) }
+    fun cancel(reader: String) = connections.cancel(reader)
+
+    fun explain(reader: String, passage: String): wordperch.intelligence.PassagePlan.Answer {
+        val draft = runBlocking { connections.run(reader, TaskRequest(reader, "explain", listOf(passage))) }.draft as Draft.Explanation
+        return wordperch.intelligence.PassagePlan.Answer(draft.meaning, draft.evidence)
+    }
+
+    companion object {
+        const val SIGN_IN_SECONDS = ReaderProviders.SIGN_IN_SECONDS
+        const val HANDOFF_SECONDS = ReaderProviders.HANDOFF_SECONDS
     }
 }
 

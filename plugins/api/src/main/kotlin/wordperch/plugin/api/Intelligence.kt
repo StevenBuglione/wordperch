@@ -1,0 +1,280 @@
+package wordperch.plugin.api
+
+import kotlinx.serialization.Serializable
+
+/**
+ * An AI provider (#96): one way to run reading tasks on a model, built in, from a container recipe (#154) or,
+ * later, as a WebAssembly component (#94).
+ *
+ * The split follows the core boundary (docs/v2.0/platform/core-boundary.md). **Core** chooses and fences the
+ * passage, checks grants and consent, decides which surfaces may sign in, holds sign-in flows, their expiry and any
+ * QR handoff, runs at most one task per reader and provider, validates every draft and writes the receipt.
+ * **The provider** runs one bounded task for one reader, with that reader's own account, and manages that account
+ * with the provider's own sign-in and sign-out. It never sees the library, the database or another reader.
+ */
+interface IntelligenceProvider {
+    val declaration: ProviderDeclaration
+
+    /** Present exactly when [ProviderDeclaration.account] is per reader. */
+    val accounts: ReaderAccounts? get() = null
+
+    /**
+     * Runs one task the declaration lists. Cancelling the calling coroutine must stop the work and close the
+     * upstream request. Throws [ProviderFailure] for anything else; a failure never carries passage text, model
+     * output, a code or a credential.
+     */
+    suspend fun run(request: TaskRequest): TaskResult
+}
+
+/** What a provider is, shown on approval and consent screens. Plugin metadata can narrow access, never widen it. */
+@Serializable
+data class ProviderDeclaration(
+    val id: String,
+    val label: String,
+    val execution: Execution,
+    /** Where the text goes: [Destination.LOCAL] is this server or the household's own machine. */
+    val destination: Destination,
+    /** Who receives the text, such as `local`, `anthropic` or `openrouter`. Matches the inference path. */
+    val recipient: String,
+    /** Who pays, such as `local`, `claude-plan` or `personal-credits`. Matches the inference path. */
+    val payer: String,
+    val account: AccountModel,
+    val tasks: List<TaskCapability>,
+    val disclosure: Disclosure,
+    /** Required for [Execution.HARNESS], absent otherwise. */
+    val recipe: HarnessRecipe? = null,
+) {
+    /** The reasons this declaration cannot be registered; empty when it is valid. */
+    fun problems(): List<String> = buildList {
+        if (!ID.matches(id)) add("id must be a lowercase word, such as openrouter")
+        if (label.isBlank() || label.length > 40) add("label must be 1 to 40 characters")
+        if (!WORD.matches(recipient)) add("recipient must be a lowercase word")
+        if (!WORD.matches(payer)) add("payer must be a lowercase word")
+        if (tasks.isEmpty()) add("declare at least one task")
+        if (tasks.map { it.task }.toSet().size != tasks.size) add("tasks repeat")
+        tasks.forEach { addAll(it.problems()) }
+        addAll(disclosure.problems(account))
+        when (execution) {
+            Execution.HARNESS -> recipe?.let { addAll(it.problems(destination, account)) } ?: add("a harness needs a recipe")
+            Execution.IN_PROCESS -> if (recipe != null) add("only a harness has a recipe")
+        }
+        if (destination == Destination.LOCAL && account == AccountModel.READER_SIGN_IN) add("a local model has no reader sign-in")
+    }
+
+    companion object {
+        private val ID = Regex("[a-z][a-z0-9-]{1,39}")
+        private val WORD = Regex("[a-z][a-z0-9-]{0,39}")
+    }
+}
+
+enum class Execution {
+    /** Runs in the server: an HTTP API or a household model. */
+    IN_PROCESS,
+    /** An agent program in a managed container that core builds and runs from a [HarnessRecipe] (#154). */
+    HARNESS,
+}
+
+enum class AccountModel {
+    /** No account, such as a household model. */
+    NONE,
+    /** One key the owner configures for the household. */
+    HOUSEHOLD_KEY,
+    /** Each reader signs in with the provider's own flow. The provider keeps that reader's sign-in. */
+    READER_SIGN_IN,
+    /** Each reader enters their own key, which core keeps in that reader's vault (#91). */
+    READER_KEY;
+
+    val perReader get() = this == READER_SIGN_IN || this == READER_KEY
+}
+
+enum class Modality { TEXT, IMAGE, VOICE }
+
+/** One task and the exact modalities it accepts. Text in and text out never implies images or voice. */
+@Serializable
+data class TaskCapability(
+    val task: String,
+    val input: List<Modality> = listOf(Modality.TEXT),
+    val output: List<Modality> = listOf(Modality.TEXT),
+    val live: Boolean = false,
+) {
+    fun problems(): List<String> = buildList {
+        if (task !in TASKS) add("unknown task '$task'")
+        if (input.isEmpty() || output.isEmpty()) add("task '$task' needs an input and an output")
+        if (live && (Modality.VOICE !in input || Modality.VOICE !in output)) add("a live task '$task' needs voice both ways")
+    }
+
+    companion object {
+        /** The task names core knows. They match the shared `IntelligenceTask` wire names. */
+        val TASKS = setOf("explain", "ask", "recap", "quiz", "xray", "word", "study_prompt", "chapter_summary", "conversation")
+    }
+}
+
+/** Plain sentences for consent and approval screens. */
+@Serializable
+data class Disclosure(
+    val cost: String,
+    val dataHandling: String,
+    val licensing: String,
+    /** How a reader signs in. Required when each reader has an account. */
+    val signIn: String? = null,
+) {
+    fun problems(account: AccountModel): List<String> = buildList {
+        for ((name, text) in listOf("cost" to cost, "dataHandling" to dataHandling, "licensing" to licensing, "signIn" to signIn)) {
+            if (text != null && (text.isBlank() || text.length > 400)) add("$name must be 1 to 400 characters")
+        }
+        if (account.perReader && signIn == null) add("describe how a reader signs in")
+    }
+}
+
+/**
+ * How core builds and runs an agent program (#154). A recipe carries no code that runs in the server. Core builds the
+ * image from the vendor's official download, checks it, runs it as a non-root user with a read-only root, no
+ * capabilities, a tmpfs work folder and only the reader's own volume, and lets it reach [egress] hosts through its
+ * proxy. Every tool not in [tools] is denied.
+ */
+@Serializable
+data class HarnessRecipe(
+    /** The program's name, such as `claude`. */
+    val program: String,
+    val version: String,
+    /** The vendor's official download or installer, over https. */
+    val source: String,
+    /** The vendor's published SHA-256 of the download. Exactly one of this and [signature]. */
+    val sha256: String? = null,
+    /** Where the vendor publishes a signature for the download, over https. */
+    val signature: String? = null,
+    /** A minimal base image pinned by digest, as `name@sha256:...`, or null to build from scratch. */
+    val baseImage: String? = null,
+    val launch: LaunchMode,
+    /** Hosts the program may reach through core's proxy, on port 443 only. `*.` covers subdomains. */
+    val egress: List<String>,
+    /** WordPerch MCP tools (`wordperch:<name>`) and `files:/work`. Empty means no tools. */
+    val tools: List<String> = emptyList(),
+    val signIn: SignInMethod,
+    /** The vendor's terms require the unmodified program, so a changed binary is refused. */
+    val unmodified: Boolean = true,
+    val memoryMiB: Int = 1024,
+    val processes: Int = 256,
+) {
+    fun problems(destination: Destination, account: AccountModel): List<String> = buildList {
+        if (!Regex("[a-z][a-z0-9-]{0,39}").matches(program)) add("program must be a lowercase word")
+        if (!Regex("[0-9A-Za-z][0-9A-Za-z.+-]{0,39}").matches(version)) add("version is invalid")
+        if (!source.startsWith("https://")) add("source must be an https address")
+        if ((sha256 == null) == (signature == null)) add("give exactly one of sha256 and signature")
+        if (sha256 != null && !Regex("[0-9a-f]{64}").matches(sha256)) add("sha256 must be 64 lowercase hex digits")
+        if (signature != null && !signature.startsWith("https://")) add("signature must be an https address")
+        if (baseImage != null && !Regex("[a-z0-9./_-]+@sha256:[0-9a-f]{64}").matches(baseImage)) add("baseImage must be pinned by digest")
+        if (egress.isEmpty() && destination == Destination.REMOTE) add("a remote harness needs egress hosts")
+        for (host in egress) if (!HOST.matches(host)) add("egress host '$host' is invalid")
+        for (tool in tools) if (!TOOL.matches(tool)) add("tool '$tool' is not allowed")
+        if (account == AccountModel.READER_SIGN_IN && signIn == SignInMethod.NONE) add("a reader sign-in needs a method")
+        if (memoryMiB !in 128..8192 || processes !in 16..4096) add("limits are out of range")
+    }
+
+    companion object {
+        private val HOST = Regex("(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
+        private val TOOL = Regex("wordperch:[a-z][a-z0-9_]{0,39}|files:/work")
+    }
+}
+
+enum class LaunchMode { ACP, STREAM_JSON, APP_SERVER }
+
+/** Sign-in flows that need no inbound connection to the server. */
+enum class SignInMethod { NONE, PASTE_CODE, DEVICE_CODE, OAUTH_RELAY }
+
+/**
+ * Each reader's own account with the provider. Every call names the reader it acts for and touches only that
+ * reader's sign-in. Core has already checked that the caller is that reader and may sign in from where they are.
+ */
+interface ReaderAccounts {
+    suspend fun status(reader: String): AccountStatus
+
+    /** Starts the provider's own sign-in for this reader. Core holds the flow, its expiry and any QR handoff. */
+    suspend fun beginSignIn(reader: String): SignIn
+
+    /** The provider's own sign-out, then removal of this reader's state once sign-out is confirmed. */
+    suspend fun disconnect(reader: String): Disconnection
+}
+
+/** One reader's sign-in in progress. The address is the provider's own page; nothing here is stored or logged. */
+interface SignIn {
+    val authorizeUrl: String
+    /** The host the reader will see, such as `claude.ai`. */
+    val domain: String
+
+    /**
+     * Returns [pasted] cleaned and ready to [submit], or throws [ProviderFailure] with
+     * [ProviderProblem.SIGN_IN_CODE_FORMAT]. A refused shape leaves the sign-in open for another paste.
+     */
+    fun prepare(pasted: String): String
+
+    /** Passes the code once to the provider's own sign-in. */
+    suspend fun submit(code: String): AccountStatus
+
+    fun cancel()
+}
+
+enum class AccountStatus { SIGNED_OUT, CONNECTED, OTHER_ACCOUNT }
+
+enum class Disconnection {
+    /** The provider confirmed sign-out and the reader's state is gone. */
+    REMOVED,
+    /** Sign-out could not be confirmed, so the state is kept and the reader finishes at the provider. */
+    UNCONFIRMED,
+}
+
+/** One task for one reader. [passages] are already fenced and approved by core. */
+class TaskRequest(
+    val reader: String,
+    val task: String,
+    val passages: List<String>,
+    val language: String = "en",
+    /** The provider's model id core resolved, or null for the provider's qualified default. */
+    val model: String? = null,
+) {
+    init { require(passages.isNotEmpty()) }
+    override fun toString() = "TaskRequest($task)"
+}
+
+/** A draft core still validates. Evidence must be an exact substring of an approved passage. */
+sealed interface Draft {
+    class Explanation(val meaning: String, val evidence: String) : Draft
+    class Question(val question: String, val quote: String) : Draft
+    class Summary(val summary: String, val quote: String) : Draft
+}
+
+class TaskResult(val draft: Draft, val usage: Usage = Usage()) {
+    override fun toString() = "TaskResult(${draft::class.simpleName})"
+}
+
+/** What core records on the reader's receipt. Unknown fields stay null rather than estimated. */
+class Usage(
+    val model: String? = null,
+    val inputUnits: Long? = null,
+    val outputUnits: Long? = null,
+    /** In millionths of [currency]. */
+    val cost: Long? = null,
+    val currency: String? = null,
+    /** The provider's own reference for this request, for reconciliation. */
+    val reference: String? = null,
+    /** Every host contacted for this task, including web requests an agent made. */
+    val destinations: List<String> = emptyList(),
+)
+
+/** A category only. [detail] is safe for an operator and never holds passage text, output, a code or a credential. */
+class ProviderFailure(val problem: ProviderProblem, val detail: String? = null, cause: Throwable? = null) :
+    RuntimeException(problem.name, cause)
+
+enum class ProviderProblem(val wire: String) {
+    SIGNED_OUT("signed_out"),
+    /** Signed in, but with an account the route does not accept, such as an API account for a plan route. */
+    ACCOUNT("account"),
+    CANCELLED("cancelled"),
+    /** The program, sandbox or upstream cannot run now. */
+    UNAVAILABLE("unavailable"),
+    FAILED("failed"),
+    SIGN_IN_FAILED("sign_in_failed"),
+    SIGN_IN_CODE_FORMAT("sign_in_code_format"),
+    /** A task, modality or model the declaration does not list. */
+    UNSUPPORTED("unsupported"),
+}

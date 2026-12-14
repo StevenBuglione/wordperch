@@ -8,7 +8,7 @@ import kotlin.time.Duration
  */
 object PluginApi {
     const val MAJOR: Int = 1
-    const val MINOR: Int = 0
+    const val MINOR: Int = 1
 }
 
 /**

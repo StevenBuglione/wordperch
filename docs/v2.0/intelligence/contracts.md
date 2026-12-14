@@ -21,6 +21,8 @@ Paths in the first five rows are relative to [the JVM server](../../../services/
 
 ### Adapter interface
 
+The server-side form of this interface is `IntelligenceProvider` in `plugins/api`, described in [server-side provider plugins](provider-plugins.md).
+
 Keep the server and personal runtime on the same versioned data contract. Use these responsibilities when extracting the Ollama implementation.
 
 | Type | Responsibility |
