@@ -1195,7 +1195,7 @@ def live_suite(batch, output=None):
             report("Turn %d of %d • %s" % (number, len(plan), name))
             failure = ""
             try:
-                run("sample", output, case=CASES[name], shared=client)
+                run("sample", output, case=CASES[name], shared=client, interrupt=name == "interruption")
             except Exception as exc:
                 failure = str(exc) if type(exc) is RuntimeError else type(exc).__name__
             result = TRACE.get("result") or dict(case=name, outcome="unknown", stopped=client.stopped)

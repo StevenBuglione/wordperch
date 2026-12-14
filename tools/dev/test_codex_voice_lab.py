@@ -368,6 +368,19 @@ class LiveStops(unittest.TestCase):
         self.assertEqual(10, len(results))
         self.assertEqual(10, client.account.call_count)
 
+    def test_only_interruption_turns_stop_the_reply(self):
+        seen = []
+        def fake_run(*args, **kwargs):
+            seen.append((kwargs["case"]["id"], kwargs.get("interrupt", False)))
+            lab["TRACE"]["result"] = dict(case=kwargs["case"]["id"], outcome="successful", stopped=True)
+        client = Mock(logged_in=True, stopped=True, logout_verified=True)
+        client.account.return_value = {"type": "chatgpt"}
+        with patch.dict(lab["live_suite"].__globals__, {"Client": Mock(return_value=client), "run": fake_run,
+                                                       "report": Mock()}):
+            lab["live_suite"]("B")
+        self.assertEqual([name == "interruption" for name, _ in seen], [flag for _, flag in seen])
+        self.assertIn(("interruption", True), seen)
+
 
 if __name__ == "__main__":
     unittest.main()
