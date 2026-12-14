@@ -49,6 +49,15 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "claude_signed_out", "claude_cancelled" -> HttpStatusCode.Conflict
     "claude_sign_in_failed", "claude_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "claude_unavailable", "claude_failed" -> HttpStatusCode.ServiceUnavailable
+    // A reader's own OpenRouter key (#172). A refused key is OpenRouter's state, not a WordPerch session failure. An
+    // unknown outcome is a conflict, never a status a client retries, because the task may have run and been charged.
+    "openrouter_busy", "openrouter_sign_in_busy" -> HttpStatusCode.TooManyRequests
+    "openrouter_sign_in_on_tv", "openrouter_handoff_other_reader", "openrouter_account" -> HttpStatusCode.Forbidden
+    "openrouter_handoff_invalid", "openrouter_sign_in_invalid" -> HttpStatusCode.NotFound
+    "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict
+    "openrouter_credit" -> HttpStatusCode.PaymentRequired
+    "openrouter_sign_in_failed", "openrouter_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
+    "openrouter_unavailable", "openrouter_failed" -> HttpStatusCode.ServiceUnavailable
     // Only a missing or expired WordPerch session signs the reader out.
     in signInReasons -> HttpStatusCode.Unauthorized
     else -> null

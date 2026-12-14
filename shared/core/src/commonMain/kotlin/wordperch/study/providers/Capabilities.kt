@@ -16,8 +16,12 @@ enum class IntelligenceTask(val id: String) {
 enum class ReadingAction { BOOKMARK }
 enum class Distribution { HOUSEHOLD, PERSONAL_PREVIEW, VOICE_PREVIEW, FIXTURE }
 /** CLAUDE_SIGN_IN: one reader's own sign-in to Anthropic's unmodified Claude binary, made through Claude's own
- * `claude auth login` into a profile only that reader's requests use. It is never a household-wide grant. */
-enum class Permission { SERVER_GRANT, PAIRED_PRACTICE, CHATGPT_PLAN, REVIEWED_KEY, CODEX_SESSION, OFFLINE_SAMPLE, CLAUDE_SIGN_IN }
+ * `claude auth login` into a profile only that reader's requests use. It is never a household-wide grant.
+ * READER_KEY: one reader's own API key, kept in that reader's server vault (#91) and used only for their requests.
+ * Like CLAUDE_SIGN_IN, it is never a household-wide grant. */
+enum class Permission {
+    SERVER_GRANT, PAIRED_PRACTICE, CHATGPT_PLAN, REVIEWED_KEY, CODEX_SESSION, OFFLINE_SAMPLE, CLAUDE_SIGN_IN, READER_KEY,
+}
 
 /** Keep the complete combination together. Image-to-text plus text-to-image never
  * establishes image-to-image, and accepting recorded audio never permits actions. */
@@ -64,6 +68,12 @@ enum class InferencePath(
         textOnly, setOf(Capability.explain)),
     ROUTER("openrouter", "personal-credits", Permission.REVIEWED_KEY, Distribution.FIXTURE,
         Provider.OPENROUTER.maximum, setOf(Capability.explain)),
+    /** #172: the server runs tool-free text tasks on OpenRouter with the reader's own key from their vault (#91),
+     * on the one route the server names: no fallback, rerouting or retry, and a receipt checked against
+     * OpenRouter's own generation record. [ReaderConnection] binds the key to its reader. Personal credits reach the
+     * household only this way. Off until the server registers the provider (#155). */
+    ROUTER_KEY("openrouter", "personal-credits", Permission.READER_KEY, Distribution.HOUSEHOLD, textOnly,
+        setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet()),
     VOICE_SAMPLE("offline", "none", Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW,
         Modalities(setOf(Modality.VOICE), setOf(Modality.VOICE), true), setOf(Capability.bookmark)),
     CODEX("codex", "chatgpt-plan", Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW,

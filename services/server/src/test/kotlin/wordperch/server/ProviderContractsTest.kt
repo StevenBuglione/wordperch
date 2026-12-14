@@ -116,8 +116,8 @@ class ReaderProvidersTest {
         val imageReaders = ReaderProviders(images, Provider.CLAUDE) { clock }
         assertEquals("intelligence_conflict", failure { imageReaders.run("reader-a", request("reader-a")) })
         assertTrue(images.ran.isEmpty())
-        // Only a path core has qualified for server-held connections can run at all.
-        val unqualified = ReaderProviders(FakeProvider(), Provider.OPENROUTER) { clock }
+        // Only a path core has qualified for server-held connections can run at all. ChatGPT has none on the server.
+        val unqualified = ReaderProviders(FakeProvider(), Provider.CHATGPT) { clock }
         assertEquals("intelligence_conflict", failure { unqualified.run("reader-a", request("reader-a")) })
         assertFailsWith<IllegalArgumentException> { ReaderProviders(FakeProvider(FakeProvider.DECLARATION.copy(account = AccountModel.NONE,
             disclosure = FakeProvider.DECLARATION.disclosure.copy(signIn = null))), Provider.CLAUDE) }

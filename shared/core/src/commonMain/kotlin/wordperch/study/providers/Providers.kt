@@ -70,10 +70,18 @@ data class ReaderConnection(val provider: Provider, val owner: String) {
 
     fun serves(requester: String) = requester == owner
 
-    /** The only path a server-held Claude plan may take, and only for its owner. */
-    fun permits(requester: String, request: Capability, model: Modalities?, available: Set<Capability>): Boolean =
-        serves(requester) && provider == Provider.CLAUDE &&
-            InferencePath.CLAUDE.permits(request, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD, model, available)
+    /**
+     * The only path this connection may take, and only for its owner: a reader's Claude plan on [InferencePath.CLAUDE],
+     * a reader's own OpenRouter key on [InferencePath.ROUTER_KEY]. Any other provider has no server-held path.
+     */
+    fun permits(requester: String, request: Capability, model: Modalities?, available: Set<Capability>): Boolean {
+        val (path, grant) = when (provider) {
+            Provider.CLAUDE -> InferencePath.CLAUDE to Permission.CLAUDE_SIGN_IN
+            Provider.OPENROUTER -> InferencePath.ROUTER_KEY to Permission.READER_KEY
+            else -> return false
+        }
+        return serves(requester) && path.permits(request, grant, Distribution.HOUSEHOLD, model, available)
+    }
 
     override fun toString() = "ReaderConnection($provider)"
 }

@@ -25,6 +25,7 @@ class PersonalRouteTest {
         Triple(InferencePath.PLAN, Permission.CHATGPT_PLAN, Distribution.PERSONAL_PREVIEW),
         Triple(InferencePath.CLAUDE, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD),
         Triple(InferencePath.ROUTER, Permission.REVIEWED_KEY, Distribution.FIXTURE),
+        Triple(InferencePath.ROUTER_KEY, Permission.READER_KEY, Distribution.HOUSEHOLD),
         Triple(InferencePath.VOICE_SAMPLE, Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW),
         Triple(InferencePath.CODEX, Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW),
     )
@@ -39,12 +40,13 @@ class PersonalRouteTest {
             }
     }
 
-    /** The household serves server-granted text and, since #69, a reader's own Claude Explain. Never a ChatGPT plan. */
-    @Test fun theHouseholdServesOnlyServerGrantedTextAndEachReadersOwnClaude() {
+    /** The household serves server-granted text and, since #69, a reader's own Claude Explain, and since #172 a reader's
+     * own OpenRouter key for tool-free text. Never a ChatGPT plan. */
+    @Test fun theHouseholdServesOnlyServerGrantedTextAndEachReadersOwnClaudeOrKey() {
         val household = InferencePath.entries.filter { path ->
             Permission.entries.any { grant -> tasks.any { path.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) } }
         }
-        assertEquals(listOf(InferencePath.SERVER, InferencePath.CLAUDE), household)
+        assertEquals(listOf(InferencePath.SERVER, InferencePath.CLAUDE, InferencePath.ROUTER_KEY), household)
         assertEquals("local", InferencePath.SERVER.payer)
         for (task in tasks.filter { InferencePath.SERVER.permits(it, Permission.SERVER_GRANT, Distribution.HOUSEHOLD, everything, tasks) }) {
             assertEquals(TEXT, task.input)
@@ -92,6 +94,23 @@ class PersonalRouteTest {
         }
         assertNotEquals(InferencePath.PLAN.payer, InferencePath.CLAUDE.payer)
         assertNotEquals(InferencePath.PLAN.destination, InferencePath.CLAUDE.destination)
+    }
+
+    /** #172: personal credits reach the household only through the reader's own key, for tool-free text tasks. */
+    @Test fun aReadersOwnKeyRunsOnlyToolFreeTextOnTheHousehold() {
+        assertEquals(setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet(),
+            tasks.filter { InferencePath.ROUTER_KEY.permits(it, Permission.READER_KEY, Distribution.HOUSEHOLD, everything, tasks) }.toSet())
+        for (grant in Permission.entries - Permission.READER_KEY)
+            assertTrue(tasks.none { InferencePath.ROUTER_KEY.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) }, "$grant")
+        for (deployment in Distribution.entries - Distribution.HOUSEHOLD)
+            assertTrue(tasks.none { InferencePath.ROUTER_KEY.permits(it, Permission.READER_KEY, deployment, everything, tasks) }, "$deployment")
+        // The key opens no other path, and both OpenRouter paths bill the same personal credits.
+        for (path in InferencePath.entries - InferencePath.ROUTER_KEY)
+            for (deployment in Distribution.entries)
+                assertTrue(tasks.none { path.permits(it, Permission.READER_KEY, deployment, everything, tasks) }, "$path $deployment")
+        assertTrue(InferencePath.ROUTER_KEY.matches(InferencePath.ROUTER.destination, InferencePath.ROUTER.payer))
+        val personal = InferencePath.entries.filter { it.payer == "personal-credits" }
+        assertEquals(listOf(InferencePath.ROUTER, InferencePath.ROUTER_KEY), personal)
     }
 
     @Test fun personalCreditsAndPracticeNeverReachAReaderDistribution() {

@@ -277,4 +277,11 @@ enum class ProviderProblem(val wire: String) {
     SIGN_IN_CODE_FORMAT("sign_in_code_format"),
     /** A task, modality or model the declaration does not list. */
     UNSUPPORTED("unsupported"),
+    /** The reader's credit or key limit can't cover the task's price ceiling. Nothing was sent. */
+    CREDIT("credit"),
+    /**
+     * The request was sent, but whether it ran, or what it cost, can't be confirmed: a dropped connection, a server
+     * error after dispatch or a provider record that doesn't match. Nothing is retried and no usage is made up.
+     */
+    OUTCOME_UNKNOWN("outcome_unknown"),
 }

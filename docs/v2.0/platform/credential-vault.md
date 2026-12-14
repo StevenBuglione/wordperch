@@ -78,7 +78,7 @@ As a mutation check, a planted debug log of the secret fails two of its tests. R
 
 1. **Kavita reader links into the vault.** Move `library_reader.key_ciphertext` into a `library/kavita` slot with a migration that rewraps each key. `Library` then reads links through `use`.
 2. **Settings.** A Compose "Connected accounts" list over these routes for phone, tablet and web. On the TV it is read-only.
-3. **#172** reads the OpenRouter slot. **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
+3. **#172** reads the OpenRouter slot ([done](../intelligence/provider-plugins.md#openrouter-in-process-provider): a refused key marks it `needs_relink`, and disconnecting removes it). **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
 
 ## Dependencies
 

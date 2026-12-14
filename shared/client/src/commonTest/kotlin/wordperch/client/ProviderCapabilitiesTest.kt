@@ -125,14 +125,31 @@ class ProviderCapabilitiesTest {
             assertFalse(alice.permits(requester, Capability.explain, all, tasks), requester)
         assertFalse(bob.permits("reader-a", Capability.explain, all, tasks))
         assertNotEquals(alice, bob)
-        // Another provider's connection held for the same reader never carries a Claude request.
-        for (provider in Provider.entries - Provider.CLAUDE)
+        // Only Claude and OpenRouter have a server-held path. A ChatGPT or Antigravity connection carries nothing.
+        for (provider in Provider.entries - Provider.CLAUDE - Provider.OPENROUTER)
             assertFalse(ReaderConnection(provider, "reader-a").permits("reader-a", Capability.explain, all, tasks))
         assertFalse(alice.permits("reader-a", Capability.explain.copy(input = IMAGE), all, tasks + Capability.explain.copy(input = IMAGE)))
         assertFalse(alice.permits("reader-a", Capability.explain, null, tasks))
         assertFails { ReaderConnection(Provider.CLAUDE, "") }
         assertFails { ReaderConnection(Provider.CLAUDE, "../reader-b") }
         assertEquals("ReaderConnection(CLAUDE)", alice.toString())
+    }
+
+    /** #172: a reader's own OpenRouter key runs tool-free text for that reader only, never images, voice or actions. */
+    @Test fun aReadersOpenRouterKeyServesOnlyThatReaderAndOnlyText() {
+        val alice = ReaderConnection(Provider.OPENROUTER, "reader-a")
+        val toolFree = listOf(IntelligenceTask.EXPLAIN, IntelligenceTask.QUIZ, IntelligenceTask.RECAP).map { Capability(it) }.toSet()
+        for (request in toolFree) assertTrue(alice.permits("reader-a", request, text, toolFree), "$request")
+        for (requester in listOf("reader-b", "admin", "household", "READER-A"))
+            assertFalse(alice.permits(requester, Capability.explain, text, toolFree), requester)
+        for (task in IntelligenceTask.entries.map { Capability(it) } - toolFree)
+            assertFalse(alice.permits("reader-a", task, all, toolFree + task), "$task")
+        assertFalse(alice.permits("reader-a", Capability.explain.copy(input = IMAGE), all, toolFree + Capability.explain.copy(input = IMAGE)))
+        assertFalse(alice.permits("reader-a", Capability.explain, Modalities(setOf(IMAGE), setOf(TEXT)), toolFree))
+        assertFalse(alice.permits("reader-a", Capability.explain, null, toolFree))
+        // Only what the provider declared runs, even on the qualified path.
+        assertFalse(alice.permits("reader-a", Capability(IntelligenceTask.QUIZ), text, setOf(Capability.explain)))
+        assertEquals("ReaderConnection(OPENROUTER)", alice.toString())
     }
 
     /** #69 and #101: a TV may only show the QR reference. Claude's page and its code stay on the reader's own device. */
