@@ -35,7 +35,7 @@ One gate checks `main`, so task lanes don't each run the full suite.
   - the tests of the modules you changed;
   - renders of only the scenes you changed (`WP_PARITY_ONLY=...`).
 
-  A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to `tools/release` still runs its full household checks first.
+  A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
   - suite: `check` for every module (as the household build runs it), `verifyWebDistribution` and the Android debug build;
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`.
