@@ -193,7 +193,8 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
                 }
                 // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
                 val layout = st.value.open.layout
-                if (layout == "pdf-scan" || (layout == "pdf" && look.original)) TvOriginal(model, client, route.id, st.value.open, look)
+                if (layout == "comic") TvComic(model, client, route.id, st.value.open, look)
+                else if (layout == "pdf-scan" || (layout == "pdf" && look.original)) TvOriginal(model, client, route.id, st.value.open, look)
                 else TvPages(model, client, route.id, st.value, look, route.href != null)
             }
         }
@@ -753,7 +754,8 @@ private val marginSet = listOf("narrow" to "Narrow", "normal" to "Normal", "wide
 
 /** Display: how the page is set on this TV. Left and right change the focused setting. */
 @Composable
-internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf: Boolean = false, pages: Boolean = false) {
+internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf: Boolean = false, pages: Boolean = false,
+    comic: wordperch.ui.screens.reader.ComicPrefs? = null) {
     val c = wp.colors
     val first = remember { FocusRequester() }
     Column(modifier.padding(end = wp.sizes.spaceMarginX.dp, top = 90.dp).width(640.dp)
@@ -764,6 +766,18 @@ internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf:
         }
         // A text PDF reads as text, or as its pages in their original layout (#124).
         if (pdf) DisplayRow("Show", if (pages) "Original" else "Text", Modifier.focusRequester(first)) { look.original(!pages) }
+        // A comic reads one way or the other, a page or two at a time, kept for its series on this TV (#125).
+        if (comic != null) {
+            DisplayRow("Reading direction", if (comic.rtl) "Right to left" else "Left to right", Modifier.focusRequester(first)) {
+                comic.direction(if (comic.rtl) "ltr" else "rtl")
+            }
+            val two = comic.layout(wide = true) != "single"
+            DisplayRow("Pages", if (two) "Two side by side" else "One at a time") { comic.layout(if (two) "single" else "two") }
+            WpText("Kept for this series on this TV. A wide page always shows alone.", 18f, c.text3,
+                Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), lineHeight = 1.4f)
+            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            return@Column
+        }
         if (pages) {
             WpText(if (pdf) "Pages show as printed. Text sets the book with your theme and size."
                 else "This PDF is scanned, so its pages show as they are, with no text to set.", 18f, c.text3,

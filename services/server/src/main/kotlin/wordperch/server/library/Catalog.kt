@@ -277,7 +277,7 @@ internal class Catalog(
             insert.setString(12, c.language?.trim()?.ifBlank { null })
             insert.setString(13, c.isbn?.trim()?.ifBlank { null })
             insert.setLong(14, c.wordCount); insert.setInt(15, c.pages); insert.setInt(16, c.ageRating)
-            insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) || it.equals(".pdf", ignoreCase = true) }) 1 else 0)
+            insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.lowercase() in READABLE_FORMATS }) 1 else 0)
             insert.setString(18, c.createdAt ?: series.createdAt)
             insert.setString(19, ids.getValue(chapter).id)
             insert.setString(20, json.encodeToString(ListSerializer(String.serializer()),
@@ -631,3 +631,6 @@ internal fun readerTitle(name: String): String = name.replaceFirst(Regex("^\\(\\
  * the provider's, so each is quoted; [upstreamId] has already refused control characters.
  */
 internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { "'" + it.replace("'", "''") + "'" }
+
+/** The files WordPerch reads: EPUB, PDF (#124), and comic archives as CBZ, CB7 and CBR or their plain names (#125). */
+internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar")

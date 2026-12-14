@@ -180,6 +180,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
             val copy = client.prepare(bookId)
             // A scan is only its drawn pages, which aren't kept on the device (#124).
             if (copy.layout == "pdf-scan") return "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server."
+            if (copy.layout == "comic") return "A comic can't be saved for offline reading yet. Open it while connected to your server."
             val manifest = client.manifest(copy.editionId)
             val detail = runCatching { client.bookDetail(bookId) }.getOrNull()
             val place = runCatching { client.progress(copy.editionId) }.getOrNull()

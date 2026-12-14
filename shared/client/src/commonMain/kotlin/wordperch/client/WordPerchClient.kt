@@ -108,6 +108,9 @@ class WordPerchClient(
     suspend fun authorDetail(id: String): AuthorDetail = http.get("api/v2/authors/${id.encodeURLParameter()}").ok()
     suspend fun search(query: String): SearchResults = http.get("api/v2/search") { parameter("query", query) }.ok()
     suspend fun book(id: String): ShelfBook = http.get("api/v2/books/$id").ok()
+    /** The issue after a comic in its series, for "Next issue" at its end (#125). */
+    suspend fun nextIssue(bookId: String, display: Boolean = false): NextIssue =
+        http.get(if (display) "api/v2/display/books/$bookId/next-issue" else "api/v2/books/$bookId/next-issue").ok()
     /** The reader's highlights and notes in a book, in reading order. */
     suspend fun notes(bookId: String, display: Boolean = false): ReaderNotes =
         http.get(if (display) "api/v2/display/books/$bookId/notes" else "api/v2/books/$bookId/notes").ok()

@@ -90,7 +90,8 @@ internal fun completedHrefs(db: Connection, user: String, edition: String): Set<
 internal fun completeChapter(db: Connection, user: String, edition: String, input: ChapterCompleteInput, now: Long): CompletedChapters {
     if (input.mode !in completionModes || input.href.length !in 1..1024) throw ReaderFailure("invalid_completion")
     evidenceText(db, edition, input.href)
-    if (!readThrough(db, user, edition, input.href)) throw ReaderFailure("chapter_not_read")
+    val finished = if (isComic(db, edition)) comicFinished(db, user, edition, input.href) else readThrough(db, user, edition, input.href)
+    if (!finished) throw ReaderFailure("chapter_not_read")
     db.prepareStatement("""
         INSERT INTO reader_chapter_completion(principal_id, edition_id, href, completed_at, mode) VALUES(?,?,?,?,?)
         ON CONFLICT(principal_id, edition_id, href) DO UPDATE SET completed_at=excluded.completed_at, mode=excluded.mode
@@ -113,4 +114,22 @@ internal fun completeChapter(db: Connection, user: String, edition: String, inpu
             }, now)
     }
     return completedChapters(db, user, edition)
+}
+
+/** Whether [edition] is a comic or manga, read page by page (#125). */
+internal fun isComic(db: Connection, edition: String): Boolean = db.prepareStatement("SELECT text_version FROM reading_edition WHERE id=?").use {
+    it.setString(1, edition)
+    it.executeQuery().use { rows -> rows.next() && rows.getString(1) == wordperch.server.content.COMIC_TEXT_VERSION }
+}
+
+/**
+ * A comic issue is one chapter (#125), completed at its last page: [href] must be that page, and the reader's saved
+ * place must be on it, so opening the issue at its end from Contents doesn't complete it unread.
+ */
+private fun comicFinished(db: Connection, user: String, edition: String, href: String): Boolean {
+    val last = db.prepareStatement("SELECT href FROM reading_resource WHERE edition_id=? ORDER BY rowid DESC LIMIT 1").use {
+        it.setString(1, edition)
+        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+    }
+    return last == href && checkpoint(db, user, edition)?.href == href
 }

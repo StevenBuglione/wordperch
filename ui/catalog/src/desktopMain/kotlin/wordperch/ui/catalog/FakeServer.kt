@@ -99,6 +99,8 @@ class FakeServer(
     private val activityFixture: Boolean = false,
     /** Every book is this synthetic PDF fixture, "text" or "scanned", read in its original layout (#124). */
     private val pdf: String? = null,
+    /** Every book is this synthetic comic, "sky" or "lantern", opened at page "…:N" (#125). */
+    private val comic: String? = null,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
     /** A "note-proposal-…" scene: synthetic notes that take edits, restores and new notes. */
@@ -173,6 +175,8 @@ class FakeServer(
         }.toString()
     }
 
+    private val comicKind get() = comic?.substringBefore(':') ?: "sky"
+    private val comicStart get() = comic?.substringAfter(':', "1")?.toIntOrNull() ?: 1
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     // AI keys only in the "ai-…" scenes: OpenRouter's backs its row there, and an OpenAI key the server doesn't offer
     // shows as a leftover the reader can remove (#27). Elsewhere the device's own routes show instead.
@@ -902,6 +906,22 @@ class FakeServer(
             }
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
+            comic != null && path.endsWith("/prepare") ->
+                ok("""{"editionId":"e$id","title":"${FixtureComic.title(comicKind)}","sourceSha256":"x","textVersion":"wp-comic-1","layout":"comic"}""")
+            comic != null && path.endsWith("/pages") -> ok(FixtureComic.layout(comicKind))
+            comic != null && Regex(".*/pages/[0-9]+").matches(path) -> respond(
+                FixtureComic.page(comicKind, path.substringAfterLast('/').toInt(), request.url.parameters["width"]?.toIntOrNull() ?: 1080),
+                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+            comic != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/notes").matches(path) -> ok("""{"notes":[]}""")
+            comic != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/bookmarks").matches(path) -> ok("""{"bookmarks":[]}""")
+            comic != null && path.endsWith("/next-issue") -> ok(FixtureComic.next(comicKind))
+            comic != null && path.endsWith("/progress") && request.method == io.ktor.http.HttpMethod.Get ->
+                ok("""{"href":"comic-page-%04d","offset":0,"revision":1}""".format(comicStart))
+            comic != null && path.endsWith("/open") -> ok(buildJsonObject {
+                put("editionId", "e${current().id}"); put("title", FixtureComic.title(comicKind)); put("author", "WordPerch Fixtures")
+                put("href", "comic-page-%04d".format(comicStart)); put("offset", 0); put("sections", JsonArray(emptyList())); put("text", ""); put("sha256", "s")
+                put("revision", 1); put("layout", "comic")
+            })
             path.endsWith("/prepare") && pdf != null -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"wp-pdf-text-1","layout":"${if (pdf == "text") "pdf" else "pdf-scan"}"}""")
             pdf != null && path.endsWith("/pages") -> ok(FixturePdf.layout(pdf))
             pdf != null && Regex(".*/pages/[0-9]+/words").matches(path) -> ok(FixturePdf.words(pdf, path.substringBeforeLast('/').substringAfterLast('/').toInt()))

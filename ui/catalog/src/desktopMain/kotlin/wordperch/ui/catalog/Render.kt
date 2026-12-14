@@ -215,6 +215,14 @@ private val shots = listOf(
     Shot("reader-pdf-choose") { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
     Shot("reader-pdf-bookmarks", clicks = listOf("Bookmarks")) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
     Shot("reader-pdf-scan-press") { it.open(Route.Reader("75", "Harbor Survey")) },
+    // Comics and manga (#125): a pair of pages, a spread alone, a manga right to left, Display, zoom and the end of an issue.
+    Shot("reader-comic") { it.open(Route.Reader("75", "Sky Harbor #1")) },
+    Shot("reader-comic-spread") { it.open(Route.Reader("75", "Sky Harbor #1")) },
+    Shot("reader-manga") { it.open(Route.Reader("75", "Lantern Alley #1")) },
+    Shot("reader-comic-display", clicks = listOf("Display")) { it.open(Route.Reader("75", "Sky Harbor #1")) },
+    Shot("reader-comic-zoom", tap = 0.5f to 0.5f) { it.open(Route.Reader("75", "Sky Harbor #1")) },
+    Shot("reader-comic-end") { it.open(Route.Reader("75", "Sky Harbor #1")) },
+    Shot("reader-manga-end") { it.open(Route.Reader("75", "Lantern Alley #1")) },
     Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
@@ -450,6 +458,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-keys" -> frame !in setOf("tablet", "web")
     // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
     "reader-pdf-zoom" -> device != Device.TV
+    // Select zooms a comic's screen on a TV; a touch screen pinches, which a render can't show (#125).
+    "reader-comic-zoom" -> device != Device.TV
     // A TV shows marks on a PDF's pages but doesn't make them.
     "reader-pdf-choose", "reader-pdf-bookmarks", "reader-pdf-scan-press" -> device == Device.TV
     "book-details" -> device == Device.TV
@@ -666,6 +676,14 @@ fun main(args: Array<String>) {
         shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return", "quiz-card-saved"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
+        comic = when (shot.key) {
+            "reader-comic", "reader-comic-display", "reader-comic-zoom" -> "sky:2"
+            "reader-comic-spread" -> "sky:5"
+            "reader-comic-end" -> "sky:10"
+            "reader-manga" -> "lantern:4"
+            "reader-manga-end" -> "lantern:5"
+            else -> null
+        },
         pdf = when {
             shot.key == "reader-pdf-scan" || shot.key == "reader-pdf-scan-press" -> "scanned"
             shot.key.startsWith("reader-pdf-") -> "text"
@@ -804,6 +822,14 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             mainClock.advanceTimeBy(if (model.isTv) 380 else 1000)
             waitForIdle()
         }
+        // The last page turned on to the end of the issue: the right side for a comic, the left for a manga (#125).
+        if (shot.key in setOf("reader-comic-end", "reader-manga-end")) {
+            val manga = shot.key == "reader-manga-end"
+            if (model.isTv) onRoot().performKeyInput { pressKey(if (manga) Key.DirectionLeft else Key.DirectionRight) }
+            else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * (if (manga) 0.08f else 0.92f), height * 0.5f)) }
+            mainClock.advanceTimeBy(1500)
+            waitForIdle()
+        }
         // A long press on a PDF's first page, then a drag along its second line (#124).
         if (shot.key in setOf("reader-pdf-choose", "reader-pdf-scan-press")) {
             val choose = shot.key == "reader-pdf-choose"
@@ -880,7 +906,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 mainClock.advanceTimeBy(600)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
-            } else if (model.isTv && shot.key == "reader-pdf-display") {
+            } else if (model.isTv && shot.key in setOf("reader-pdf-display", "reader-comic-display")) {
                 // On a PDF's pages, Down opens Display (#124).
                 onRoot().performKeyInput { pressKey(Key.DirectionDown) }
             } else if (model.isTv && label in setOf("Display", "Layout", "More", "Settings")) {

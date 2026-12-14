@@ -94,6 +94,12 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.shelf(call.request.cookies[readerCookie], ask, cursor))
     }
+    // The issue after this one, offered at the end of a comic (#125).
+    get("/api/v2/books/{id}/next-issue") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        call.respond(library.nextIssue(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"])))
+    }
     route("/api/v2/books/{id}/notes") {
         get {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

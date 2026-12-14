@@ -169,7 +169,7 @@ private fun originalPath(root: Path, sha: String): Path {
 private fun checkOriginal(path: Path, sha: String): Long {
     require(Files.isRegularFile(path, NOFOLLOW_LINKS)) { "A referenced original EPUB is missing." }
     val size = Files.size(path)
-    require(size in 1..MAX_EPUB_BYTES && fileDigest(path) == sha) { "A referenced original EPUB does not match its edition digest." }
+    require(size in 1..MAX_ORIGINAL_BYTES && fileDigest(path) == sha) { "A referenced original EPUB does not match its edition digest." }
     return size
 }
 
@@ -178,7 +178,7 @@ private fun copyOriginals(database: Path, source: Path, staging: Path): List<Ori
     return originalDigests(database).map { sha ->
         val from = originalPath(source, sha)
         val target = folder.resolve(from.fileName)
-        require(Files.isRegularFile(from, NOFOLLOW_LINKS) && Files.size(from) in 1..MAX_EPUB_BYTES) { "A referenced original EPUB is missing or too large." }
+        require(Files.isRegularFile(from, NOFOLLOW_LINKS) && Files.size(from) in 1..MAX_ORIGINAL_BYTES) { "A referenced original EPUB is missing or too large." }
         Files.newInputStream(from, NOFOLLOW_LINKS).use { input ->
             Files.newOutputStream(target).use { output ->
                 val buffer = ByteArray(32 * 1024)
@@ -187,7 +187,7 @@ private fun copyOriginals(database: Path, source: Path, staging: Path): List<Ori
                     val count = input.read(buffer)
                     if (count < 0) break
                     copied += count
-                    require(copied <= MAX_EPUB_BYTES) { "A referenced original EPUB grew during the snapshot." }
+                    require(copied <= MAX_ORIGINAL_BYTES) { "A referenced original EPUB grew during the snapshot." }
                     output.write(buffer, 0, count)
                 }
             }

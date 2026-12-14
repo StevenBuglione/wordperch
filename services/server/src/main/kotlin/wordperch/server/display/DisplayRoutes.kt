@@ -234,6 +234,14 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.bookNotes(token, id, display = true))
     }
+    // The issue after this one, offered when a TV reaches the end of a comic (#125).
+    get("/api/v2/display/books/{id}/next-issue") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
+        val id = call.parameters["id"] ?: throw ReaderFailure("book_not_found")
+        call.privateResponse()
+        call.respond(library.nextIssue(token, id, display = true))
+    }
     get("/api/v2/display/books/{id}/bookmarks") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")

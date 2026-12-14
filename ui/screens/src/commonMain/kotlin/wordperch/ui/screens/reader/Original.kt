@@ -140,7 +140,7 @@ internal fun PdfPageImage(images: PageImages, page: Int, count: Int, width: Int,
  * Two fingers zoom by [onZoom]'s factor; so does a wheel with Ctrl or Cmd held, which is also how a browser
  * reports a trackpad pinch. Both are taken before the page list sees them, so it doesn't scroll at the same time.
  */
-private fun Modifier.pinchZoom(onZoom: (Float) -> Unit) = pointerInput(Unit) {
+internal fun Modifier.pinchZoom(onZoom: (Float) -> Unit) = pointerInput(Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         do {
@@ -259,7 +259,7 @@ internal fun OriginalPages(
 
 /** The reader's bookmarks in this PDF, by page; choosing one goes to its page. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.BookmarkList(marks: PageMarks, layout: PdfLayout?, onPage: (Int) -> Unit) {
+internal fun androidx.compose.foundation.layout.ColumnScope.BookmarkList(marks: PageMarks, layout: PdfLayout?, onPage: (Int) -> Unit) {
     val c = wp.colors
     if (layout == null) return
     fun pageOfMark(m: wordperch.client.ReaderBookmark) =

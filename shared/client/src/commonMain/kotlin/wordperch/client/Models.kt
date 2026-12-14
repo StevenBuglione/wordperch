@@ -64,13 +64,24 @@ import kotlinx.serialization.json.JsonElement
     val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String? = null, val total: Int? = null,
     val counts: ShelfCounts? = null, val syncing: CatalogProgress? = null,
 )
-/** [layout] is "pdf" for a PDF that also reads in its original layout, "pdf-scan" for one read only that way (#124). */
+/**
+ * [layout] is "pdf" for a PDF that also reads in its original layout, "pdf-scan" for one read only that way (#124),
+ * and "comic" for a comic or manga, read page by page (#125).
+ */
 @Serializable data class ReadingCopy(val editionId: String, val title: String, val sourceSha256: String, val textVersion: String, val layout: String? = null)
 
 /** One page of a PDF: its size in points, and where its text begins in the reading text (#124). */
 @Serializable data class PdfPage(val width: Float, val height: Float, val href: String, val offset: Int)
 /** A PDF's pages, and the pixel widths the server draws them at. A scan has no [text]: a place is a page. */
-@Serializable data class PdfLayout(val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>)
+@Serializable data class PdfLayout(
+    val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>,
+    /** A comic or manga (#125), read in [direction]: "ltr", or "rtl" when its ComicInfo.xml says so. */
+    val comic: Boolean = false, val direction: String? = null,
+    /** The series and issue its ComicInfo.xml names, when it does. */
+    val series: String? = null, val number: String? = null,
+)
+/** The issue to read after a comic (#125), or null at the end of its series. */
+@Serializable data class NextIssue(val book: ShelfBook? = null)
 /** A word on a page as printed: its stretch of the chapter's text, and its box as fractions of the page from the top left. */
 @Serializable data class PdfWord(val start: Int, val end: Int, val x: Float, val y: Float, val w: Float, val h: Float, val text: String)
 /** The words on one page of a text PDF, in reading order, in chapter [href]. A scan's pages have none. */

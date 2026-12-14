@@ -143,7 +143,7 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             call.response.header(HttpHeaders.ContentDisposition,
                 ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, original.fileName).toString())
             call.response.header(HttpHeaders.ETag, "\"${original.sha256}\"")
-            call.respond(LocalPathContent(original.path, ContentType.parse(if (original.pdf) "application/pdf" else "application/epub+zip")))
+            call.respond(LocalPathContent(original.path, ContentType.parse(original.contentType)))
         }
     }
     route("/api/v2/editions/{edition}/checkpoint-recovery") {

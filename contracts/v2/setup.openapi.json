@@ -2285,6 +2285,20 @@
         }
       }
     },
+    "/api/v2/books/{id}/next-issue": {
+      "get": {
+        "operationId": "readerNextIssue",
+        "description": "The issue after this book in its series, offered at the end of a comic (#125): the library's series order, or the series and number its ComicInfo.xml gives when the library keeps the book on its own.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The next issue, or none", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NextIssue"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/books/{id}/notes": {
       "get": {
         "operationId": "readerBookNotes",
@@ -6285,6 +6299,20 @@
         }
       }
     },
+    "/api/v2/display/books/{id}/next-issue": {
+      "get": {
+        "operationId": "displayNextIssue",
+        "description": "As readerNextIssue, for the paired reader on a TV (#125).",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The next issue, or none", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NextIssue"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/books/{id}/notes": {
       "get": {
         "operationId": "displayBookNotes",
@@ -7615,7 +7643,7 @@
           "title": {"type": "string"},
           "sourceSha256": {"type": "string"},
           "textVersion": {"type": "string"},
-          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", null], "description": "A PDF's pages can be read in their original layout; a scan only that way."}
+          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", "comic", null], "description": "A PDF's pages can be read in their original layout; a scan only that way. A comic or manga is read page by page (#125)."}
         }
       },
       "CheckpointRequest": {
@@ -10803,7 +10831,18 @@
         "properties": {
           "text": {"type": "boolean", "description": "False for a scan: each page is a chapter with no text."},
           "widths": {"type": "array", "items": {"type": "integer"}, "description": "The pixel widths a page can be drawn at."},
-          "pages": {"type": "array", "items": {"$ref": "#/components/schemas/PdfPage"}}
+          "pages": {"type": "array", "items": {"$ref": "#/components/schemas/PdfPage"}},
+          "comic": {"type": "boolean", "description": "A comic or manga (#125): each page is a picture and a chapter with no text, `comic-page-0001` and on."},
+          "direction": {"type": ["string", "null"], "enum": ["ltr", "rtl", null], "description": "Which way a comic's pages are read: right to left when its ComicInfo.xml says Manga=YesAndRightToLeft."},
+          "series": {"type": ["string", "null"], "description": "The series a comic's ComicInfo.xml names."},
+          "number": {"type": ["string", "null"], "description": "The issue number a comic's ComicInfo.xml gives."}
+        }
+      },
+      "NextIssue": {
+        "type": "object",
+        "required": ["book"],
+        "properties": {
+          "book": {"oneOf": [{"$ref": "#/components/schemas/ShelfBook"}, {"type": "null"}], "description": "The issue to read next, or null at the end of the series."}
         }
       },
       "PdfWords": {
@@ -11571,7 +11610,7 @@
           "text": {"type": "string"},
           "sha256": {"type": "string"},
           "revision": {"type": "integer", "description": "The saved place's revision, which the TV saves against."},
-          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", null], "description": "As for ReadingCopy."}
+          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", "comic", null], "description": "As for ReadingCopy."}
         },
         "required": ["editionId", "title", "href", "offset", "sections", "text", "sha256"]
       },

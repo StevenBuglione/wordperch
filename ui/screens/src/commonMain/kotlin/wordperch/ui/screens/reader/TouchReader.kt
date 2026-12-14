@@ -160,7 +160,7 @@ private class TouchBook(
     val detail: DisplayBookDetail?,
     /** Read from this device's saved copy, without the server. */
     val offline: Boolean = false,
-    /** "pdf" or "pdf-scan" for a PDF with pages to show in their original layout (#124). */
+    /** "pdf" or "pdf-scan" for a PDF with pages to show in their original layout (#124); "comic" for a comic (#125). */
     val layout: String? = null,
 )
 
@@ -236,6 +236,8 @@ private class BookStore(private val store: KeyValueStore, private val book: Stri
 /** How the page is set, kept on this device per book: theme, typeface, size, line spacing, margins and justification. */
 internal class ReaderLook(private val device: KeyValueStore, book: String? = null) {
     private val keep = BookStore(device, book)
+    /** This device's own settings, for what a book keeps elsewhere, such as a comic series' reading direction (#125). */
+    internal val deviceStore: KeyValueStore get() = device
     private val store: KeyValueStore = keep
     /** Whether this book has a look of its own, apart from the device's default. */
     var ownLook by mutableStateOf(keep.hasOwn()); private set
@@ -354,8 +356,11 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
             ReaderTopBar(model, route.title, null, panel = false, onType = null)
             Failed(model, st, opened.retry, Modifier.fillMaxWidth())
         }
-        // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
-        is Load.Ready -> if (st.value.layout == "pdf-scan" || (st.value.layout == "pdf" && look.original))
+        // A comic is read page by page (#125). A scanned PDF is read only as its pages; a text PDF as its pages
+        // when the reader chose Original (#124).
+        is Load.Ready -> if (st.value.layout == "comic")
+            ComicReader(model, client, route.id, st.value.edition, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value.checkpoint, look)
+        else if (st.value.layout == "pdf-scan" || (st.value.layout == "pdf" && look.original))
             OriginalPages(model, client, route.id, st.value.edition, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() },
                 st.value.checkpoint, look, canShowText = st.value.layout == "pdf")
         else TouchPages(model, client, route.id, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value, look,
@@ -1467,7 +1472,7 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
 
 /** Brightness and turning belong to the device and the room, so they apply in every book. */
 @Composable
-private fun DeviceOptions(look: ReaderLook, platform: Platform) {
+internal fun DeviceOptions(look: ReaderLook, platform: Platform) {
     if (!platform.canSetBrightness && !platform.canLockPortrait) return
     Column(verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 10.dp else 16.dp)) {
         androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
@@ -1517,7 +1522,7 @@ private fun ReadingStep(
 }
 
 @Composable
-private fun Choice(label: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
+internal fun Choice(label: String, options: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WpText(label, 13f, wp.colors.text3, weight = FontWeight.SemiBold, maxLines = 1)
         WpSegmented(options.map { it.second }, options.indexOfFirst { it.first == value },

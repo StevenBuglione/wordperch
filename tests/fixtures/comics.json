@@ -1,0 +1,51 @@
+{
+  "comics": [
+    {
+      "file": "sky-harbor-1.cbz",
+      "archive": "zip",
+      "info": {"Series": "Sky Harbor", "Number": "1", "Title": "Sky Harbor #1", "Writer": "WordPerch Fixtures", "LanguageISO": "en"},
+      "hue": 205,
+      "pages": [
+        {"name": "page1.png", "cover": true},
+        {"name": "page2.png", "panels": 3},
+        {"name": "page3.png", "panels": 4},
+        {"name": "page4.png", "panels": 2},
+        {"name": "page5.png", "spread": true},
+        {"name": "page6.png", "panels": 3},
+        {"name": "page7.png", "panels": 4},
+        {"name": "page8.png", "panels": 2},
+        {"name": "page9.png", "panels": 3},
+        {"name": "page10.png", "panels": 1}
+      ],
+      "extra": ["__MACOSX/._page1.png", "notes.txt"]
+    },
+    {
+      "file": "sky-harbor-2.cb7",
+      "archive": "7z",
+      "info": {"Series": "Sky Harbor", "Number": "2", "Writer": "WordPerch Fixtures", "LanguageISO": "en"},
+      "hue": 160,
+      "pages": [
+        {"name": "001.png", "cover": true},
+        {"name": "002.png", "panels": 4},
+        {"name": "003.png", "panels": 3},
+        {"name": "004.png", "panels": 2}
+      ],
+      "extra": []
+    },
+    {
+      "file": "lantern-alley-1.cbr",
+      "archive": "rar",
+      "info": {"Series": "Lantern Alley", "Number": "1", "Manga": "YesAndRightToLeft", "Writer": "WordPerch Fixtures", "LanguageISO": "en"},
+      "hue": 350,
+      "rtl": true,
+      "pages": [
+        {"name": "lantern/01.png", "cover": true},
+        {"name": "lantern/02.png", "panels": 3},
+        {"name": "lantern/03.png", "spread": true},
+        {"name": "lantern/04.png", "panels": 4},
+        {"name": "lantern/05.png", "panels": 2}
+      ],
+      "extra": []
+    }
+  ]
+}

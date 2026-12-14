@@ -20,6 +20,8 @@ kotlin {
             implementation(libs.compose.ui.test)
             // Draws the synthetic PDF fixtures' pages for the original-layout scenes (#124).
             implementation(libs.pdfbox)
+            // Reads the synthetic right-to-left CBR fixture for the comic scenes (#125).
+            implementation(libs.junrar)
         }
     }
 }

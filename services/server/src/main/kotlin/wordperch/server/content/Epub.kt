@@ -14,6 +14,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
 internal const val MAX_EPUB_BYTES = 32L * 1024 * 1024
+/** The largest original kept: a comic's pictures take far more room than a book's text (#125). */
+internal const val MAX_ORIGINAL_BYTES = 512L * 1024 * 1024
 private const val MAX_TEXT_ENTRY = 1024 * 1024
 private const val MAX_TEXT_TOTAL = 8 * MAX_TEXT_ENTRY
 private const val CONTAINER_NS = "urn:oasis:names:tc:opendocument:xmlns:container"
@@ -338,6 +340,9 @@ internal data class EpubPublication(val resources: List<ReadingResource>, val me
     val title: String,
     val sourceSha256: String,
     val textVersion: String,
-    /** "pdf" for a text PDF, which also reads in its original layout; "pdf-scan" for one read only that way (#124). */
+    /**
+     * "pdf" for a text PDF, which also reads in its original layout; "pdf-scan" for one read only that way (#124);
+     * "comic" for a comic or manga, read page by page (#125).
+     */
     val layout: String? = null,
 )

@@ -37,7 +37,15 @@ private const val MAX_PAGE_PIXELS_HIGH = 6480
  * A PDF's pages for reading in their original layout (#124). [text] is false for a scan: its pages are pictures, and
  * each is a chapter of its own with no text, so a place is a page.
  */
-@Serializable internal data class PdfLayout(val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>)
+@Serializable internal data class PdfLayout(
+    val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>,
+    /** A comic or manga (#125): its pages are pictures read in [direction], "ltr" or "rtl". */
+    val comic: Boolean = false,
+    val direction: String? = null,
+    /** The series and issue number its ComicInfo.xml gives, when it has one. */
+    val series: String? = null,
+    val number: String? = null,
+)
 
 /**
  * A word on a page as printed (#124): the stretch of its chapter's text it is, [start] to [end], and its box as

@@ -21,6 +21,11 @@ dependencies {
     implementation(libs.jsoup)
     // Text PDFs become reading text on the server (#124).
     implementation(libs.pdfbox)
+    // Comic archives (#125): 7z (with XZ for its LZMA) and RAR, all pure Java, and WebP pages.
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    implementation(libs.junrar)
+    implementation(libs.imageio.webp)
     implementation(libs.openui.lang)
     implementation(project(":shared:core"))
     implementation(project(":shared:intelligence"))

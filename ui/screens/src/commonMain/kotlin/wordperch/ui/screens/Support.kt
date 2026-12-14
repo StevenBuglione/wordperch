@@ -48,13 +48,18 @@ sealed interface Load<out T> {
 /** Why a book can't be read, whatever device opens it: trying again doesn't change the file. */
 data class BookProblem(val title: String)
 
-/** The PDF refusals from preparing a book (#124), or null for anything else. */
+/** The PDF (#124) and comic (#125) refusals from preparing a book, or null for anything else. */
 internal fun bookProblem(code: String): Load.Failed? = when (code) {
     "unsupported_pdf_encryption" -> Load.Failed(
         "WordPerch can't open a PDF that needs a password. A copy without the password in your library will open.",
         book = BookProblem("This PDF is locked"))
     "invalid_pdf" -> Load.Failed("The file is damaged or isn't a complete PDF.", book = BookProblem("This PDF can't be opened"))
     "pdf_text_limit" -> Load.Failed("WordPerch reads PDFs of up to 5,000 pages.", book = BookProblem("This PDF is too long to read here"))
+    "invalid_comic" -> Load.Failed("The file is damaged, or it has no pages WordPerch can show.", book = BookProblem("This comic can't be opened"))
+    "comic_page_limit" -> Load.Failed("WordPerch reads comics of up to 2,000 pages, each up to 64 MB.", book = BookProblem("This comic is too large to read here"))
+    "unsupported_comic_archive" -> Load.Failed(
+        "WordPerch reads CBR files made with RAR 4 or earlier, without a password. A CBZ copy of it in your library will open.",
+        book = BookProblem("This comic's archive can't be read"))
     else -> null
 }
 
@@ -89,7 +94,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
         "reader_unavailable" -> Load.Failed("Your server's library isn't connected yet. The owner can connect it in the web app.")
         "book_not_found" -> Load.Failed("This book is no longer in your library.")
         "download_denied" -> Load.Failed("Your library account can't open books for reading. Ask the owner to allow downloads.")
-        "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit" -> bookProblem(e.code)!!
+        "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit", "invalid_comic", "comic_page_limit", "unsupported_comic_archive" -> bookProblem(e.code)!!
         "permission_denied" -> Load.Failed("The server's owner hasn't allowed this for your account. Ask them if you need it.")
         "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend", "remote_provider_consent_required" -> Load.Failed(wordperch.ui.screens.settings.limitMessage(e.code)!!)
         "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)

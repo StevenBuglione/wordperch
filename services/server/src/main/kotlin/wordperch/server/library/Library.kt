@@ -417,10 +417,10 @@ internal class Library(
                 ReadingCopy(edition, title, sha, version)
             }
         } ?: return null
-        if (copy.textVersion != PDF_TEXT_VERSION) return copy
-        // A PDF says how it reads, as when it was prepared (#124); its layout is kept beside the original.
+        if (copy.textVersion != PDF_TEXT_VERSION && copy.textVersion != COMIC_TEXT_VERSION) return copy
+        // A PDF or a comic says how it reads, as when it was prepared (#124, #125); its layout is kept beside the original.
         val layout = runCatching { layoutOf(copy.sourceSha256, originals.resolve("${copy.sourceSha256}.epub")) }.getOrNull()
-        return copy.copy(layout = layout?.let { if (it.text) "pdf" else "pdf-scan" })
+        return copy.copy(layout = layout?.let(::layoutName))
     }
 
     /** Home while the library is down: the books the reader may still read here, with their places. */
@@ -1105,7 +1105,7 @@ internal class Library(
         source.provider.cover(source.link, row.id, row.chapter.takeIf { it != WHOLE_SERIES })
 
     /**
-     * Streams one book from the library into [path], at most [MAX_EPUB_BYTES], and returns its SHA-256 in lowercase
+     * Streams one book from the library into [path], at most [MAX_ORIGINAL_BYTES], and returns its SHA-256 in lowercase
      * hex. Core hashes what it wrote itself and refuses a copy whose length or hash differs from the provider's receipt.
      */
     private suspend fun acquire(source: BookSource, book: String, path: Path): String = try {
@@ -1113,7 +1113,7 @@ internal class Library(
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L
             val receipt = Files.newOutputStream(path).use { out ->
-                source.provider.content(source.link, book, MAX_EPUB_BYTES) { bytes, offset, length ->
+                source.provider.content(source.link, book, MAX_ORIGINAL_BYTES) { bytes, offset, length ->
                     out.write(bytes, offset, length)
                     digest.update(bytes, offset, length)
                     written += length
@@ -1163,9 +1163,14 @@ internal class Library(
                         // A failure about this one file reaches the reader as it is; one about the library stays a library failure.
                         throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
                     }
-                    // A text PDF becomes the same reading model as an EPUB (#124); anything else must be an EPUB.
-                    val pdf = if (Pdf.isPdf(path)) Pdf.read(path) else null
-                    val publication = pdf?.publication ?: Epub.readPublication(path)
+                    // A text PDF becomes the same reading model as an EPUB (#124), a comic a run of pages (#125);
+                    // anything else must be an EPUB. Only a comic may be larger than an EPUB.
+                    val isPdf = Pdf.isPdf(path)
+                    val isComic = !isPdf && Comic.kind(path) != null
+                    if (!isComic && Files.size(path) > MAX_EPUB_BYTES) throw ReaderFailure(LibraryFailure.TOO_LARGE)
+                    val pdf = if (isPdf) Pdf.read(path) else null
+                    val comic = if (isComic) Comic.read(path, Files.createDirectories(pageCache(digest).resolve("src"))) else null
+                    val publication = pdf?.publication ?: comic?.publication ?: Epub.readPublication(path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
                     // The same content digest always names the same verified bytes. Every original keeps the
@@ -1175,8 +1180,10 @@ internal class Library(
                         Files.move(path, target, ATOMIC_MOVE)
                         store.transaction { db -> OfflineCopies.kept(db, digest, Files.size(target), clock.instant().epochSecond) }
                     }
-                    pdf?.let { keepLayout(digest, it.layout) }
-                    Staged(digest, title, publication, if (pdf != null) PDF_TEXT_VERSION else EPUB_TEXT_VERSION, pdf?.layout)
+                    val layout = pdf?.layout ?: comic?.layout
+                    layout?.let { keepLayout(digest, it) }
+                    val version = when { pdf != null -> PDF_TEXT_VERSION; comic != null -> COMIC_TEXT_VERSION; else -> EPUB_TEXT_VERSION }
+                    Staged(digest, title, publication, version, layout)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
@@ -1238,7 +1245,7 @@ internal class Library(
                 // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
                 NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
                 NoteCarryOver.carryPlaces(db, grant.id, id, edition)
-                ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { if (it.text) "pdf" else "pdf-scan" })
+                ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { layoutName(it) })
             }
         }.also { copy ->
             if (next) prepareNext(grant, id)
@@ -1340,10 +1347,14 @@ internal class Library(
     private suspend fun layoutOf(digest: String, path: Path): PdfLayout {
         synchronized(layouts) { layouts[digest] }?.let { return it }
         return withContext(Dispatchers.IO) {
-            if (!Pdf.isPdf(path)) throw ReaderFailure("not_a_pdf")
+            val pdf = Pdf.isPdf(path)
+            if (!pdf && Comic.kind(path) == null) throw ReaderFailure("not_a_pdf")
             val kept = pageCache(digest).resolve("layout-1.json")
             val layout = runCatching { Json.decodeFromString<PdfLayout>(Files.readString(kept)) }.getOrNull()
-                ?: pageGate.withPermit { Pdf.read(path).layout }
+                ?: pageGate.withPermit {
+                    if (pdf) Pdf.read(path).layout
+                    else Comic.read(path, Files.createDirectories(pageCache(digest).resolve("src"))).layout
+                }
             keepLayout(digest, layout)
             layout
         }
@@ -1368,7 +1379,8 @@ internal class Library(
         val bytes = withContext(Dispatchers.IO) {
             runCatching { Files.readAllBytes(kept) }.getOrNull() ?: pageGate.withPermit {
                 runCatching { Files.readAllBytes(kept) }.getOrNull()
-                    ?: Pdf.render(path, page - 1, width, layout.text).also { runCatching { writeAtomically(kept, it) } }
+                    ?: (if (layout.comic) Comic.render(path, page - 1, width, pageCache(digest).resolve("src"))
+                        else Pdf.render(path, page - 1, width, layout.text)).also { runCatching { writeAtomically(kept, it) } }
             }
         }
         return PageImage(tag, type, bytes)
@@ -1424,7 +1436,7 @@ internal class Library(
             val path = staging.resolve("originals").resolve("$digest.epub")
             if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) throw ReaderFailure("edition_requires_prepare")
             val size = Files.size(path)
-            if (size !in 1..MAX_EPUB_BYTES) throw ReaderFailure("edition_requires_prepare")
+            if (size !in 1..MAX_ORIGINAL_BYTES) throw ReaderFailure("edition_requires_prepare")
             val checksum = MessageDigest.getInstance("SHA-256")
             DigestInputStream(Files.newInputStream(path), checksum).use { bytes ->
                 var total = 0L
@@ -1439,7 +1451,8 @@ internal class Library(
                 }
             }
             if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
-            OriginalEpub(path, digest, pdf = Pdf.isPdf(path), title = title)
+            val pdf = Pdf.isPdf(path)
+            OriginalEpub(path, digest, pdf = pdf, title = title, comic = if (pdf) null else Comic.kind(path))
         }
     }
 
@@ -1905,6 +1918,49 @@ internal class Library(
     suspend fun displayBookDetail(token: String?, id: String): DisplayBookDetail {
         val (device, grant) = displayGrant(token)
         return bookDetail(grant, id, device)
+    }
+
+    /**
+     * The issue after book [id] in its series, for "Next issue" at the end of a comic (#125): the next in the
+     * library's own series order, or, when the library keeps the book on its own, the next by the series and number
+     * its ComicInfo.xml gives. Null when there is none the reader may open.
+     */
+    suspend fun nextIssue(token: String?, id: String, display: Boolean = false): NextIssue {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        withBook(grant, id) { _, _, _, _ -> }
+        val facts = catalogFacts(grant, id)
+        if (facts != null && facts.second.size > 1) {
+            val books = facts.second
+            val at = books.indexOfFirst { it.id == id }
+            return NextIssue(books.getOrNull(at + 1)?.takeIf { at >= 0 })
+        }
+        // ComicInfo, from the copy WordPerch prepared: Kavita had no series with this book in it.
+        val digest = withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: return@use null
+                db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+                    it.setString(1, edition)
+                    it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+                }
+            }
+        }?.takeIf { it.matches(Regex("[a-f0-9]{64}")) } ?: return NextIssue(null)
+        val path = staging.resolve("originals").resolve("$digest.epub")
+        if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) return NextIssue(null)
+        val layout = try { layoutOf(digest, path) } catch (_: ReaderFailure) { return NextIssue(null) }
+        val series = layout.series?.takeIf { layout.comic } ?: return NextIssue(null)
+        val number = issueNumber(layout.number) ?: return NextIssue(null)
+        val view = readerView(grant)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val states = readingStates(db, grant.id)
+                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(text = series, except = listOf(id), sort = "series", limit = 500))
+                val next = rows.mapNotNull { book -> comicIssueNumber(book, series)?.let { book to it } }
+                    .filter { it.second > number }
+                    .minWithOrNull(compareBy({ it.second }, { it.first.position }))?.first
+                NextIssue(next?.let { shelfBook(it, view.libraries, states[it.id]) })
+            }
+        }
     }
 
     /** The reader's highlights and notes in one book, in reading order. */
@@ -4943,19 +4999,52 @@ internal class ReaderFailure(val reason: String) : Exception(reason)
 /** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
 internal data class ShelfAsk(val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added")
 /** A prepared book's original file: an EPUB, or a PDF when [pdf] (#124). */
-internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null) {
+internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null, val comic: Comic.Kind? = null) {
+    val contentType: String get() = when (comic) {
+        Comic.Kind.ZIP -> "application/vnd.comicbook+zip"
+        Comic.Kind.SEVEN_ZIP -> "application/x-cb7"
+        Comic.Kind.RAR -> "application/vnd.comicbook-rar"
+        null -> if (pdf) "application/pdf" else "application/epub+zip"
+    }
+
     /** A file name from the book's title, safe on every system, with the format's own extension. */
     val fileName: String get() =
         (title?.replace(Regex("[^\\p{L}\\p{N} ._'-]"), "")?.replace(Regex("\\s+"), " ")?.trim()?.take(80)?.trim('.', ' ')
-            ?.takeIf { it.isNotEmpty() } ?: "book") + if (pdf) ".pdf" else ".epub"
+            ?.takeIf { it.isNotEmpty() } ?: "book") + when (comic) {
+            Comic.Kind.ZIP -> ".cbz"
+            Comic.Kind.SEVEN_ZIP -> ".cb7"
+            Comic.Kind.RAR -> ".cbr"
+            null -> if (pdf) ".pdf" else ".epub"
+        }
+}
+
+/** The issue to read after this one (#125), or null at the end of the series. */
+@Serializable internal data class NextIssue(val book: ShelfBook?)
+
+/** An issue number as ComicInfo or a title writes it: "2", "002", "2.5" or "#2"; null for "Annual". */
+internal fun issueNumber(text: String?): Double? = text?.trim()?.removePrefix("#")?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
+
+/**
+ * Where [book] falls in [series] when its library doesn't say: its number, if its series or title is that series.
+ * "Series 2", "Series #2" and "Series 002 (2020)" are issue 2.
+ */
+internal fun comicIssueNumber(book: CatalogBook, series: String): Double? {
+    val name = series.trim().lowercase()
+    val inSeries = book.seriesName?.trim()?.lowercase() == name
+    val title = book.title.trim()
+    val rest = title.takeIf { it.lowercase().startsWith(name) }?.substring(name.length)
+    if (!inSeries && rest == null) return null
+    book.number?.takeIf { it.isFinite() && it > 0 }?.let { return it }
+    return Regex("^\\s*(?:#|no\\.?|vol\\.?|issue)?\\s*(\\d+(?:\\.\\d+)?)", RegexOption.IGNORE_CASE).find(rest ?: title.substringAfterLast(' '))
+        ?.groupValues?.get(1)?.toDoubleOrNull()
 }
 
 /** A verified book on its way into the database, with the reading text version its format uses. */
 private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String, val layout: PdfLayout? = null)
 
 /** A drawn PDF page: no [bytes] when the reader already has the one [tag] names. */
-/** A scanned PDF's page as a chapter: `pdf-page-0001` and on (#124). */
-private val scanPage = Regex("pdf-page-\\d{4,}")
+/** A scanned PDF's or comic's page as a chapter: `pdf-page-0001` (#124) or `comic-page-0001` (#125) and on. */
+private val scanPage = Regex("pdf-page-\\d{4,}|comic-page-\\d{4,}")
 /** A bookmark on a scanned page is this many steps from its top to its bottom. */
 internal const val SCAN_PAGE_DEPTH = 10_000
 
@@ -4963,6 +5052,13 @@ internal class PageImage(val tag: String, val type: String, val bytes: ByteArray
 
 internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
 internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"
+
+/** What a reading copy's pages are, for the reader: see [wordperch.server.content.ReadingCopy.layout]. */
+internal fun layoutName(layout: PdfLayout) = when {
+    layout.comic -> "comic"
+    layout.text -> "pdf"
+    else -> "pdf-scan"
+}
 
 /**
  * A session used now ends [Store.READER_SESSION_SECONDS] from now; written at most once a day per session. A session
