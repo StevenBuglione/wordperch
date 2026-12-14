@@ -249,21 +249,28 @@ private fun run(args: Array<String>) {
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
     )?.let { wordperch.server.auth.OpenIdConnect(it) }
+    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99).
+    setup.homeModel = localProvider?.ollama?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
+    // Each agent program's egress proxy, started when first needed and kept healthy (#176).
+    val agentEgress = wordperch.server.providers.AgentEgress.system(env)
+    // Agent images are checked once a day and updated only while idle, or only on request (#154).
+    val agentImages = wordperch.server.providers.AgentImages.system(env, state) { runtime ->
+        wordperch.server.providers.AgentImages.builtInPlans(runtime, env,
+            wordperch.server.providers.AgentEgress.lazyImage { wordperch.intelligence.sandbox.PrepareImage.bundled(runtime) },
+            { agentEgress.url(wordperch.server.providers.AgentClaude.PROGRAM) })
+    }
+    // Readers' Claude runs only in the agent runtime, from its verified image and behind its proxy (#175).
+    val agentRuns = wordperch.server.providers.AgentRuns()
+    val claude = wordperch.server.providers.AgentClaude.system(env, state, agentImages, agentEgress, agentRuns)
     // A reader's own AI accounts (#191): off unless the operator lists them, and only providers that qualified. Each
     // runs only the tasks the reader chose it for, with its sign-in in Settings (#101) and its keys in the vault.
     val accounts = wordperch.server.providers.AccountRoutes.fromEnvironment(env,
-        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }))
+        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }), claude = claude)
     setup.accounts = accounts
-    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99).
-    setup.homeModel = localProvider?.ollama?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
-    // Agent images are checked once a day and updated only while idle, or only on request (#154).
-    val agentImages = wordperch.server.providers.AgentImages.system(env, state)
-    // Each agent program's egress proxy, started when first needed and kept healthy (#176).
-    val agentEgress = wordperch.server.providers.AgentEgress.system(env)
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, aiSignIns = accounts.signIns,
+                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns, aiSignIns = accounts.signIns,
                 automationOptions = automationOptions,
                 backups = env["WORDPERCH_BACKUP_DIR"]?.let { Path(it).toAbsolutePath().normalize() } ?: state.resolve("backups"))
         }.start(wait = true)
@@ -311,6 +318,7 @@ internal fun Application.wordperch(
     agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
     agentEgress: wordperch.server.providers.AgentEgress = wordperch.server.providers.AgentEgress.none(),
+    agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
     aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
     automationOptions: wordperch.server.automation.AutomationOptions = wordperch.server.automation.AutomationOptions(),
     automationClock: java.time.Clock = java.time.Clock.systemUTC(),
@@ -431,7 +439,7 @@ internal fun Application.wordperch(
         }
     }
     val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns,
-        automations, jobs, agentEgress)
+        automations, jobs, agentEgress, agentRuns)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -570,4 +578,6 @@ internal class ServerContext(
     val jobs: wordperch.server.jobs.Jobs? = null,
     /** Each agent program's egress proxy (#176). */
     val agentEgress: wordperch.server.providers.AgentEgress = wordperch.server.providers.AgentEgress.none(),
+    /** The last runs of each agent program (#175). */
+    val agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
 )

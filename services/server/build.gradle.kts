@@ -72,6 +72,10 @@ tasks.test {
         jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
     }
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
+    // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
+    // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
+    for (name in listOf("engines", "egress", "prepare", "claude", "launch"))
+        providers.gradleProperty("wordperch.test.$name").orNull?.let { systemProperty("wordperch.test.$name", it) }
     val testLocalModel = providers.environmentVariable("WP_TEST_PINNED_OLLAMA").orElse("0")
     inputs.property("testLocalModel", testLocalModel)
     val evaluateExplain = providers.environmentVariable("WP_TEST_EXPLAIN_QUALITY").orElse("0")
@@ -137,13 +141,16 @@ val egressOutput = layout.buildDirectory.dir("egress/classes")
 val goTool: String? = providers.environmentVariable("WORDPERCH_GO").orNull?.takeIf { File(it).canExecute() }
     ?: System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, "go") }.firstOrNull { it.canExecute() }?.path
 val egressRequired = providers.gradleProperty("wordperch.egress").orNull == "required"
-val egressBinaries = listOf("amd64", "arm64").map { arch ->
-    tasks.register<Exec>("egressLinux${arch.replaceFirstChar(Char::uppercase)}") {
+// Beside the proxy, the volume helper (#175): a static stand-in for /bin/sh that runs only the sandbox's fixed
+// ownership step, so a reader's new volume is prepared without any downloaded image. And Claude's launcher (#175),
+// which runs Claude on a copy of a read-only sign-in and hands a refreshed one back to the server.
+val egressBinaries = listOf("amd64", "arm64").flatMap { arch -> listOf("egress", "prepare", "claudelaunch").map { program ->
+    tasks.register<Exec>("${program}Linux${arch.replaceFirstChar(Char::uppercase)}") {
         group = "distribution"
-        description = "Builds the egress proxy for linux/$arch with the local Go."
-        val output = egressOutput.map { it.file("wordperch/agent/egress-linux-$arch") }
+        description = "Builds the agent runtime's $program program for linux/$arch with the local Go."
+        val output = egressOutput.map { it.file("wordperch/agent/$program-linux-$arch") }
         val cache = layout.buildDirectory.dir("egress/go")
-        inputs.dir(egressSource.resolve("egress"))
+        inputs.dir(egressSource.resolve(program))
         inputs.file(egressSource.resolve("go.mod"))
         outputs.file(output)
         onlyIf("Go is installed") {
@@ -161,9 +168,9 @@ val egressBinaries = listOf("amd64", "arm64").map { arch ->
         environment("GOFLAGS", "-trimpath -mod=mod -buildvcs=false")
         environment("GOCACHE", cache.get().dir("cache").asFile.path)
         environment("GOPATH", cache.get().dir("path").asFile.path)
-        args("build", "-ldflags=-s -w -buildid=", "-o", output.get().asFile.path, "./egress")
+        args("build", "-ldflags=-s -w -buildid=", "-o", output.get().asFile.path, "./$program")
     }
-}
+} }
 val egressJar = tasks.register<Jar>("egressJar") {
     group = "distribution"
     archiveBaseName = "wordperch-egress"

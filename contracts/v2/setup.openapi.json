@@ -9402,7 +9402,21 @@
           "state": {"type": "string", "enum": ["ready", "update_available", "not_installed", "needs_engine"]},
           "lastCheck": {"oneOf": [{"$ref": "#/components/schemas/HarnessCheck"}, {"type": "null"}]},
           "image": {"oneOf": [{"$ref": "#/components/schemas/AgentImage"}, {"type": "null"}], "description": "The image it runs now (#177). Only with an engine."},
-          "previous": {"oneOf": [{"$ref": "#/components/schemas/AgentImage"}, {"type": "null"}], "description": "The image kept for one-step rollback"}
+          "previous": {"oneOf": [{"$ref": "#/components/schemas/AgentImage"}, {"type": "null"}], "description": "The image kept for one-step rollback"},
+          "runs": {"type": "array", "items": {"$ref": "#/components/schemas/AgentRun"}, "description": "Its last runs, newest first (#175)"}
+        }
+      },
+      "AgentRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One run of an agent program, for the owner. It never names a reader or holds what the program printed.",
+        "required": ["kind", "startedAt", "seconds", "outcome", "reason"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["status", "sign_in", "sign_out", "explain", "other", "credentials"], "description": "credentials: a sign-in a run refreshed, written back by the server. Only the outcome and time are kept."},
+          "startedAt": {"type": "integer", "format": "int64"},
+          "seconds": {"type": ["integer", "null"], "format": "int64", "description": "How long it ran. Null while it runs."},
+          "outcome": {"type": "string", "enum": ["running", "completed", "failed", "stopped", "refused", "discarded"], "description": "discarded: a refreshed sign-in that another run had already replaced"},
+          "reason": {"type": ["string", "null"], "description": "Why it was refused or failed"}
         }
       },
       "AgentImage": {

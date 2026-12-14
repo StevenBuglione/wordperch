@@ -67,6 +67,16 @@ import kotlinx.serialization.Serializable
     /** The image it runs now, and the one kept for rollback (#177). */
     val image: AgentImage? = null,
     val previous: AgentImage? = null,
+    /** Its last runs, newest first (#175). */
+    val runs: List<AgentRun> = emptyList(),
+)
+
+/**
+ * One run of an agent program (#175): [kind] is `status`, `sign_in`, `sign_out`, `explain` or `other`; [outcome] is
+ * `running`, `completed`, `failed`, `stopped` or `refused`, with the [reason] for a refusal or failure.
+ */
+@Serializable data class AgentRun(
+    val kind: String, val startedAt: Long, val seconds: Long? = null, val outcome: String, val reason: String? = null,
 )
 
 /**

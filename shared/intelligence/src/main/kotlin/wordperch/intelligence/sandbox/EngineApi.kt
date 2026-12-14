@@ -83,10 +83,10 @@ class UnixSocketTransport(val socket: Path) : EngineTransport {
     override fun upgrade(path: String): EngineStream {
         val channel = open()
         try {
-            val output = Channels.newOutputStream(channel)
+            val (raw, output) = duplex(channel)
             output.write(request("POST", path, null, upgrade = true))
             output.flush()
-            val input = Channels.newInputStream(channel).buffered()
+            val input = raw.buffered()
             val (status, _) = readHead(input)
             if (status != 101 && status != 200) throw EngineFailure("The engine refused to attach ($status)")
             return EngineStream(input, output, { runCatching { channel.shutdownOutput() } }, { runCatching { channel.close() } })
@@ -98,6 +98,34 @@ class UnixSocketTransport(val socket: Path) : EngineTransport {
 
     companion object {
         private const val LIMIT = 16 shl 20
+
+        /**
+         * Streams over [channel] that read and write at the same time. `Channels.newInputStream` and
+         * `newOutputStream` share the channel's blocking lock, so a write waits for a read in progress: a program
+         * that waits for its input before printing anything, such as Claude's sign-in waiting for its code, would
+         * never receive it (#175). A socket channel reads and writes under separate locks of its own.
+         */
+        internal fun duplex(channel: SocketChannel): Pair<InputStream, OutputStream> = object : InputStream() {
+            override fun read(): Int {
+                val one = ByteArray(1)
+                while (true) {
+                    val n = read(one, 0, 1)
+                    if (n < 0) return -1
+                    if (n == 1) return one[0].toInt() and 0xff
+                }
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                java.util.Objects.checkFromIndexSize(off, len, b.size)
+                return if (len == 0) 0 else channel.read(java.nio.ByteBuffer.wrap(b, off, len))
+            }
+            override fun close() = channel.close()
+        } to object : OutputStream() {
+            override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                val buffer = java.nio.ByteBuffer.wrap(b, off, len)
+                while (buffer.hasRemaining()) channel.write(buffer)
+            }
+        }
         private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "engine-timeout").apply { isDaemon = true } }
 
         private fun readLine(input: InputStream): String {

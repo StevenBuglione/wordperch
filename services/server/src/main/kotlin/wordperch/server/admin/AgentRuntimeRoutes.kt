@@ -21,6 +21,7 @@ import wordperch.server.http.privateResponse
 import wordperch.intelligence.sandbox.EgressState
 import wordperch.server.providers.AgentEgress
 import wordperch.server.providers.AgentImages
+import wordperch.server.providers.AgentRuns
 import wordperch.server.providers.ClaudeProvider
 
 /** The container engine WordPerch found. No socket path, image id or account detail. */
@@ -36,7 +37,15 @@ import wordperch.server.providers.ClaudeProvider
     /** The image it runs now, and the one kept for rollback (#177). Only with an engine. */
     val image: AgentImageView? = null,
     val previous: AgentImageView? = null,
+    /** Its last runs, newest first (#175). */
+    val runs: List<AgentRunView> = emptyList(),
 )
+
+/**
+ * One run of an agent program (#175): `status`, `sign_in`, `sign_out`, `explain` or `other`; when it started (epoch
+ * seconds) and how long it took; `running`, `completed`, `failed`, `stopped` or `refused`, and why. Never a reader.
+ */
+@Serializable internal data class AgentRunView(val kind: String, val startedAt: Long, val seconds: Long?, val outcome: String, val reason: String?)
 
 /**
  * One agent image (#177): its content-addressed ID, the program version and recipe revision it was built from, the
@@ -123,6 +132,7 @@ internal fun RuntimeReport.view(
     images: AgentImages = AgentImages.none(),
     egress: AgentEgress = AgentEgress.none(),
     built: Map<String, wordperch.intelligence.sandbox.ProgramImages> = if (engine == null) emptyMap() else images.images(),
+    runs: AgentRuns = AgentRuns(),
 ) = AgentRuntimeStatus(
     engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless, it.virtualMachine) },
     warning = warning,
@@ -135,7 +145,8 @@ internal fun RuntimeReport.view(
             HarnessState.NEEDS_ENGINE -> "needs_engine"
         }, images.last()[it.harness.program]?.let { check ->
             HarnessCheck(check.at.epochSecond, check.outcome.name.lowercase(), check.reasons)
-        }, built[it.harness.program]?.current?.let(::agentImageView), built[it.harness.program]?.previous?.let(::agentImageView))
+        }, built[it.harness.program]?.current?.let(::agentImageView), built[it.harness.program]?.previous?.let(::agentImageView),
+            runs.last(it.harness.program).map { run -> AgentRunView(run.kind, run.startedAt.epochSecond, run.seconds, run.outcome, run.reason) })
     },
     updates = images.schedule,
     egress = if (engine == null) emptyList() else egress.states().map { (label, state) -> egressView(label, state) },
@@ -147,7 +158,7 @@ internal fun Route.agentRuntimeRoutes(ctx: ServerContext) {
         call.owner(ctx) ?: return@get
         val report = withContext(Dispatchers.IO) { ctx.agentRuntime.report() }
         call.privateResponse()
-        val view = withContext(Dispatchers.IO) { report.view(ctx.agentImages, ctx.agentEgress) }
+        val view = withContext(Dispatchers.IO) { report.view(ctx.agentImages, ctx.agentEgress, runs = ctx.agentRuns) }
         call.respond(view)
     }
     // The owner's manual update: check now, build if the recipe changed, qualify, and switch only while idle.

@@ -49,7 +49,6 @@ internal class AccountRoutes(val routes: List<AccountRoute> = emptyList()) {
 
         /** Providers an operator may list but that can't serve a reader yet, and why. */
         private val waiting = mapOf(
-            "claude" to "Claude's route needs its managed program and Settings first (#155).",
             "codex" to "Codex runs only once its ChatGPT route qualifies (#170).",
             "openai" to "OpenAI API keys run only once their route qualifies (#170).",
         )
@@ -60,14 +59,19 @@ internal class AccountRoutes(val routes: List<AccountRoute> = emptyList()) {
          *
          * OpenRouter needs the one route every request names (#172): `WORDPERCH_OPENROUTER_MODEL`, its endpoint tag
          * `WORDPERCH_OPENROUTER_ENDPOINT` and a price ceiling in dollars, `WORDPERCH_OPENROUTER_CEILING_USD`.
+         *
+         * Claude runs each reader's own plan in [claude], the agent runtime (#175). When that can't run Claude, the
+         * route stays listed and every request is refused with the reason; nothing runs Claude any other way.
          */
-        fun fromEnvironment(env: Map<String, String>, vault: CredentialVault, openRouterBase: URI? = null): AccountRoutes {
+        fun fromEnvironment(env: Map<String, String>, vault: CredentialVault, openRouterBase: URI? = null,
+                            claude: ClaudeHosting? = null): AccountRoutes {
             val listed = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             require(listed.distinct() == listed) { "WORDPERCH_AI_PROVIDERS lists a provider twice." }
             return AccountRoutes(listed.map { id ->
                 waiting[id]?.let { throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS can't include $id yet. $it") }
                 when (id) {
                     "openrouter" -> openRouter(env, vault, openRouterBase)
+                    "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
                     else -> throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS: unknown provider $id.")
                 }
             })
@@ -80,6 +84,16 @@ internal class AccountRoutes(val routes: List<AccountRoute> = emptyList()) {
             val provider = if (base == null) OpenRouterProvider(VaultKeys(vault), route) else OpenRouterProvider(VaultKeys(vault), route, base)
             return openRouter(provider, route.model)
         }
+
+        /**
+         * Each reader's own Claude plan (#69, #175), on Claude's fixed Haiku model. The plan's own limits are what a
+         * request uses, so its charge is `allowance`. The reader signs in with Claude's own code, pasted once.
+         */
+        fun claude(hosting: ClaudeHosting) = AccountRoute(
+            AiSignIns.Entry("claude", ClaudeProvider.DECLARATION.label, "claude.ai",
+                ReaderProviders(ClaudeProvider(hosting), Provider.CLAUDE), method = "paste_code"),
+            wordperch.intelligence.claude.ClaudeModel.HAIKU.alias, charge = "allowance",
+        )
 
         /** OpenRouter bills the reader's own credits: until it reports a cost, a request's charge is unknown. */
         fun openRouter(provider: OpenRouterProvider, model: String) = AccountRoute(

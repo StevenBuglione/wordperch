@@ -20,6 +20,9 @@ import wordperch.client.EgressRefusal
 import wordperch.ui.screens.setup.egressNote
 import wordperch.ui.screens.setup.egressState
 import wordperch.ui.screens.setup.recentRefusals
+import wordperch.ui.screens.setup.recentRuns
+import wordperch.ui.screens.setup.runKind
+import wordperch.ui.screens.setup.runResult
 import wordperch.ui.screens.setup.refusalReason
 import wordperch.ui.screens.setup.refusalTarget
 
@@ -106,5 +109,27 @@ class ContainerStatusTest {
         assertEquals("Claude is back on 2.3.0 (recipe r2). The image it ran is kept, so you can switch back.", rolledBackNote("Claude", image))
         assertEquals("Claude is back on its previous image. The image it ran is kept, so you can switch back.",
             rolledBackNote("Claude", AgentImage(digest, verified = true)))
+    }
+
+    @Test fun recentRunsAreNewestFirstAndSayHowTheyEnded() {
+        fun run(kind: String, at: Long, outcome: String, seconds: Long? = null, reason: String? = null) =
+            wordperch.client.AgentRun(kind, at, seconds, outcome, reason)
+        val claude = HarnessReadiness("claude", "Claude", "2.3.0", "2.3.0", "ready",
+            runs = listOf(run("explain", 300, "completed", 0), run("sign_in", 100, "refused", reason = "The proxy stopped.")))
+        val codex = HarnessReadiness("codex", "Codex", "1.0.0", null, "ready", runs = listOf(run("status", 200, "failed", 1, "Exited with code 2")))
+        val shown = recentRuns(listOf(claude, codex))
+        assertEquals(listOf("Claude · Explain", "Codex · Sign-in check", "Claude · Sign-in"), shown.map { (label, it) -> runKind(label, it.kind) })
+        assertEquals(listOf("Finished", "Failed: Exited with code 2", "Refused: The proxy stopped"), shown.map { runResult(it.second) })
+        assertEquals("Running", runResult(run("explain", 1, "running")))
+        assertEquals("Stopped", runResult(run("explain", 1, "stopped", 3)))
+        assertEquals("Finished in 4 s", runResult(run("explain", 1, "completed", 4)))
+        assertEquals("Claude · Start", runKind("Claude", "other"))
+        // A refreshed sign-in shows only that it was saved, or why not (#175).
+        assertEquals("Claude · Sign-in refresh", runKind("Claude", "credentials"))
+        assertEquals("Saved", runResult(run("credentials", 1, "completed", 0)))
+        assertEquals("Not needed: a newer sign-in was saved", runResult(run("credentials", 1, "discarded", 0)))
+        assertEquals("Refused: The refreshed sign-in belongs to another account",
+            runResult(run("credentials", 1, "refused", 0, "The refreshed sign-in belongs to another account")))
+        assertEquals(1, recentRuns(listOf(claude, codex), limit = 1).size)
     }
 }

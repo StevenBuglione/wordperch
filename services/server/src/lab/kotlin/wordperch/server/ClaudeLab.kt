@@ -47,7 +47,7 @@ import wordperch.study.providers.SignInSurface
  * engine with its warning. Prints categories and synthetic answers only. Never account details, codes, addresses
  * or profile contents.
  *
- *     ClaudeLab <mode> <binary> <state> <engine-socket> <egress> <probe> <glibc-lib> <trust-store> [canary-plan]
+ *     ClaudeLab <mode> <binary> <state> <engine-socket> <egress> <probe> <glibc-lib> <trust-store> <launcher> [canary-plan]
  *
  * `<state>` is the kept lab folder. It holds the volume key and, from before #175, the kept sign-in as a host
  * folder, which is moved once into the lab reader's volume.
@@ -57,7 +57,7 @@ internal object ClaudeLab {
 
     @JvmStatic fun main(args: Array<String>) {
         wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
-        require(args.size == 8 || args.size == 9)
+        require(args.size == 9 || args.size == 10)
         val mode = args[0]
         val state = Path.of(args[2])
         val socket = Path.of(args[3])
@@ -83,7 +83,8 @@ internal object ClaudeLab {
             println("Refused: alpine:3.22 is not on ${kind.name.lowercase()}; the lab never downloads it")
             exitProcess(4)
         }
-        val image = ClaudeImage.build(runtime, install, glibc, trust)
+        val launcher = Files.readAllBytes(Path.of(args[8]))
+        val image = ClaudeImage.build(runtime, install, glibc, trust, launcher)
         val egressImage = runtime.buildEgressImage(Path.of(args[4]))
         val egress = runtime.startEgress(ClaudeContainers.PROVIDER, egressImage, ClaudeContainers.EGRESS)
         println("Sandbox: ${if (status.facts.rootless) "rootless" else "ROOTFUL"} ${kind.name.lowercase()} ${status.facts.version}, " +
@@ -101,7 +102,7 @@ internal object ClaudeLab {
     private fun run(mode: String, args: Array<String>, install: ClaudeInstall, runtime: AgentRuntime, containers: ClaudeContainers,
                     state: Path, prepare: String, glibc: Path, trust: Path, proxy: String): Int {
         if (mode == "check") return noAccountCheck(install, runtime, containers, Path.of(args[5]), glibc, trust, state)
-        if (mode == "images") return recipeImages(install, runtime, prepare, glibc, trust) { proxy }
+        if (mode == "images") return recipeImages(install, runtime, prepare, glibc, trust, Files.readAllBytes(Path.of(args[8]))) { proxy }
         if (mode != "sign-in") moveKeptSignIn(runtime, containers, state, prepare)
         var raw = ""
         val readers = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(managed = install.binary), containers), transcript = { raw = it })
@@ -127,7 +128,7 @@ internal object ClaudeLab {
                 if (reason != "claude_signed_out") return 3
             }
             "cancel" -> return cancel(readers, runtime)
-            "canary" -> return canary(Path.of(args[8]), runtime, containers, prepare) { passage -> raw = ""; runCatching { explain(passage) }.exceptionOrNull() to raw }
+            "canary" -> return canary(Path.of(args[9]), runtime, containers, prepare) { passage -> raw = ""; runCatching { explain(passage) }.exceptionOrNull() to raw }
             else -> error("mode")
         }
         return 0
@@ -258,14 +259,15 @@ internal object ClaudeLab {
      * A candidate that fails it, and a program that does not match the recipe, must leave the working image in place;
      * rollback must return to the image before. The lab's ledger is temporary, and its images are removed afterwards.
      */
-    private fun recipeImages(install: ClaudeInstall, runtime: AgentRuntime, prepare: String, glibc: Path, trust: Path, proxy: () -> String): Int {
+    private fun recipeImages(install: ClaudeInstall, runtime: AgentRuntime, prepare: String, glibc: Path, trust: Path, launcher: ByteArray,
+                             proxy: () -> String): Int {
         val folder = Files.createTempDirectory("wordperch-claude-images")
         val images = RecipeImages(runtime, FileImageLedger(folder.resolve("images.json")))
-        val layout = ClaudeImage.layout(glibc, trust)
+        val layout = ClaudeImage.layout(glibc, trust) { launcher }
         val source = LocalProgram(install.binary)
         fun recipe(revision: String, sha256: String = install.sha256) = ImageRecipe("claude", install.version, sha256, revision)
         // The server's own qualification (#154); the synthetic Explain, canary and tool checks need a signed-in reader.
-        val smoke = claudeQualification(runtime, install, prepare, proxy)
+        val smoke = claudeQualification(runtime, install, { prepare }, proxy)
         val failures = mutableListOf<String>()
         fun expect(condition: Boolean, what: String) { println((if (condition) "  ok   " else "  FAIL ") + what); if (!condition) failures += what }
         try {
@@ -285,7 +287,7 @@ internal object ClaudeLab {
             val second = images.update(recipe("lab4"), source, layout, smoke)
             expect(second is ImageUpdate.Updated && second.previous == working, "a passing update keeps the image before for rollback")
             expect(images.rollback("claude") == working && images.current("claude") == working, "rollback returns to the image before")
-            val after = ClaudeContainers(runtime, images.current("claude")!!, prepare, proxy)
+            val after = ClaudeContainers(runtime, images.current("claude")!!, prepare, proxy = proxy)
             val reader = "lab-images-" + java.util.UUID.randomUUID()
             try {
                 after.volume(reader)

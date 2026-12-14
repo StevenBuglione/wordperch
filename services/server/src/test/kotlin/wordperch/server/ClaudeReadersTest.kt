@@ -65,7 +65,8 @@ class ClaudeReadersTest {
     }
 
     private fun failure(action: () -> Unit) = assertFailsWith<ReaderFailure> { action() }.reason
-    private fun profiles(action: String) = launches.filter { it.first == action }.map { it.second }.toSet()
+    /** The volumes runs of [action] used: a read-only run sees a copy, which stands for its volume. */
+    private fun profiles(action: String) = launches.filter { it.first == action }.map { engine.profileOf(it.second) }.toSet()
 
     @Test fun eachReadersRequestRunsOnlyInTheirOwnProfile() {
         assertEquals(ClaudeAccount.PLAN, signIn("reader-a"))
@@ -82,7 +83,7 @@ class ClaudeReadersTest {
         readers.explain("reader-b", Qualification.fixtureText)
         val bob = profiles("explain").single()
         assertNotEquals(alice, bob)
-        assertTrue(launches.all { it.second == bob })
+        assertTrue(launches.all { engine.profileOf(it.second) == bob })
         // Volumes are private, separate and named without the reader identifier.
         for (path in listOf(alice, bob)) {
             assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(Path.of(path))))

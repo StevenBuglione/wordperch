@@ -27,12 +27,14 @@ import wordperch.intelligence.sandbox.ImageRecipe
 import wordperch.intelligence.sandbox.MemoryImageLedger
 import wordperch.intelligence.sandbox.RecipeImages
 import wordperch.intelligence.sandbox.RuntimeReport
+import wordperch.intelligence.sandbox.SandboxRefused
 import wordperch.intelligence.sandbox.Harness
 import wordperch.intelligence.sandbox.TarEntry
 import wordperch.intelligence.sandbox.UpdateRecord
 import wordperch.server.admin.AgentRuntimeProbe
 import wordperch.server.install.Claim
 import wordperch.server.install.Store
+import wordperch.server.providers.AgentClaude
 import wordperch.server.providers.AgentImages
 import wordperch.server.providers.VendorDownload
 import java.nio.file.Files
@@ -159,13 +161,53 @@ class AgentImagesTest {
     }
 
     @Test fun claudesVendorDownloadWaitsForTheOwnersApproval() {
-        val images = managed(AgentImages.builtInPlans(runtime))
+        val images = managed(AgentImages.builtInPlans(runtime, emptyMap(), { error("nothing is prepared") }, { error("no proxy is needed") }))
         assertTrue(images.request("claude"))
         images.settle()
         val record = images.last().getValue("claude")
         assertEquals(UpdateRecord.Outcome.FAILED, record.outcome)
         assertEquals(listOf("The program could not be fetched: ${VendorDownload.WAITING}"), record.reasons)
         assertTrue(engine.builds.isEmpty(), "nothing is downloaded or built")
+        images.close()
+    }
+
+    @Test fun claudesImageComesOnlyFromTheInstallationTheOwnerChose() {
+        val folder = directory.newFolder("claude").toPath()
+        val binary = folder.resolve("claude").also {
+            Files.write(it, "\u007fELF synthetic Claude".encodeToByteArray())
+            Files.setPosixFilePermissions(it, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"))
+        }
+        val sha = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(binary)).joinToString("") { "%02x".format(it) }
+        val wrapper = folder.resolve("wrapped").also {
+            Files.writeString(it, "#!/bin/sh\nexec claude \"$@\"\n")
+            Files.setPosixFilePermissions(it, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"))
+        }
+        fun reasons(env: Map<String, String>): List<String> {
+            val plan = AgentImages.claudePlan(runtime, env, { error("nothing is prepared") }, { error("no proxy") }, mapOf("9.9.9" to sha))!!
+            return runCatching { plan.source.fetch(plan.recipe); emptyList<String>() }.getOrElse { listOf(it.message!!) }
+        }
+        assertEquals(listOf(VendorDownload.WAITING), reasons(emptyMap()))
+        assertEquals(listOf("Set WORDPERCH_CLAUDE_GLIBC to the folder holding the C library Claude needs"),
+            reasons(mapOf("WORDPERCH_CLAUDE_PROGRAM" to binary.toString())))
+        val refused = reasons(mapOf("WORDPERCH_CLAUDE_PROGRAM" to wrapper.toString(), "WORDPERCH_CLAUDE_GLIBC" to folder.toString()))
+        assertTrue(refused.single().startsWith("The chosen Claude program is refused: "), "$refused")
+
+        val plan = AgentImages.claudePlan(runtime, mapOf("WORDPERCH_CLAUDE_PROGRAM" to binary.toString(),
+            "WORDPERCH_CLAUDE_GLIBC" to folder.toString()), { error("nothing is prepared") }, { error("no proxy") }, mapOf("9.9.9" to sha))!!
+        assertEquals("9.9.9", plan.recipe.version)
+        assertEquals(sha, plan.recipe.sha256)
+        assertTrue(plan.unmanaged, "the owner updates their own installation")
+        assertTrue(Files.readAllBytes(binary).contentEquals(plan.source.fetch(plan.recipe)))
+    }
+
+    @Test fun claudeRunsOnlyAnImageWithItsBuildRecord() {
+        assertEquals(AgentClaude.NO_ENGINE, assertFailsWith<SandboxRefused> { AgentImages.none().verified("claude") }.message)
+        val images = managed(listOf(plan))
+        assertEquals("There is no image of claude yet", assertFailsWith<SandboxRefused> { images.verified("claude") }.message)
+        images.request("claude")
+        images.settle()
+        val facts = images.verified("claude")
+        assertEquals("2.3.0" to digest, facts.version to facts.sha256)
         images.close()
     }
 }

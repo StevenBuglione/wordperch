@@ -76,6 +76,7 @@ import wordperch.client.removeAdminHomeDate
 import wordperch.client.AgentRuntimeStatus
 import wordperch.client.HarnessReadiness
 import wordperch.client.AgentImage
+import wordperch.client.AgentRun
 import wordperch.client.AgentRollbackRefused
 import wordperch.client.rollBackAgentImage
 import wordperch.client.EgressProxyStatus
@@ -1419,7 +1420,62 @@ private fun AgentContainers(status: Live<AgentRuntimeStatus>, client: WordPerchC
         WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
     }
     containersNote(value)?.let { WpText(it, 13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f) }
+    RecentRuns(value.harnesses)
     EgressProxies(value.egress)
+}
+
+/** The newest runs across agent programs (#175): what each was for, when, and how it ended. Never whose it was. */
+@Composable
+private fun RecentRuns(harnesses: List<HarnessReadiness>) {
+    val runs = recentRuns(harnesses)
+    if (runs.isEmpty()) return
+    val c = wp.colors
+    Spacer(Modifier.height(18.dp))
+    // On a phone the start time sits under the run, so nothing is cut short.
+    val phone = wp.isPhone
+    if (phone) TableHead("Recent runs" to 1.3f, "Result" to 1f) else TableHead("Recent runs" to 1.6f, "Started" to 1f, "Result" to 1.8f)
+    for ((label, run) in runs) TableRow {
+        val result = if (run.outcome == "failed" || run.outcome == "refused") c.text1 else c.text2
+        if (phone) {
+            androidx.compose.foundation.layout.Column(Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText(runKind(label, run.kind), 15f, c.text1, maxLines = 1)
+                WpText(startedAgo(run.startedAt), 13f, c.text3, maxLines = 1)
+            }
+            WpText(runResult(run), 15f, result, Modifier.weight(1f), maxLines = 3)
+        } else {
+            WpText(runKind(label, run.kind), 15f, c.text1, Modifier.weight(1.6f), maxLines = 1)
+            WpText(startedAgo(run.startedAt), 15f, c.text2, Modifier.weight(1f), maxLines = 1)
+            WpText(runResult(run), 15f, result, Modifier.weight(1.8f), maxLines = 2)
+        }
+    }
+}
+
+/** The newest runs across every program, at most [limit], each with its program's label. */
+internal fun recentRuns(harnesses: List<HarnessReadiness>, limit: Int = 6): List<Pair<String, AgentRun>> =
+    harnesses.flatMap { h -> h.runs.map { h.label to it } }.sortedByDescending { it.second.startedAt }.take(limit)
+
+/** "Claude · Explain", "Claude · Sign-in check", … */
+internal fun runKind(label: String, kind: String): String = "$label · " + when (kind) {
+    "status" -> "Sign-in check"
+    "sign_in" -> "Sign-in"
+    "sign_out" -> "Sign-out"
+    "explain" -> "Explain"
+    "credentials" -> "Sign-in refresh"
+    else -> "Start"
+}
+
+/** "Finished in 4 s", "Running", "Stopped", "Failed: …" or "Refused: …". A refreshed sign-in is "Saved". */
+internal fun runResult(run: AgentRun): String {
+    val reason = run.reason?.trimEnd('.')
+    if (run.kind == "credentials" && run.outcome == "completed") return "Saved"
+    return when (run.outcome) {
+        "discarded" -> "Not needed: a newer sign-in was saved"
+        "running" -> "Running"
+        "completed" -> "Finished" + (run.seconds?.takeIf { it >= 1 }?.let { " in $it s" } ?: "")
+        "stopped" -> "Stopped"
+        "refused" -> "Refused" + (reason?.let { ": $it" } ?: "")
+        else -> "Failed" + (reason?.let { ": $it" } ?: "")
+    }
 }
 
 /**

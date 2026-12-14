@@ -248,7 +248,10 @@ class FakeEngine(
                 }
             }
             put("Mounts", JsonArray((host["Mounts"] as JsonArray).map { mount ->
-                buildJsonObject { put("Type", mount.jsonObject["Type"]!!); put("Destination", mount.jsonObject["Target"]!!) }
+                buildJsonObject {
+                    put("Type", mount.jsonObject["Type"]!!); put("Destination", mount.jsonObject["Target"]!!)
+                    put("RW", (mount.jsonObject["ReadOnly"] as? kotlinx.serialization.json.JsonPrimitive)?.content != "true")
+                }
             }))
         }
     }
@@ -261,20 +264,33 @@ class FakeEngine(
         fun processStream(process: Process): EngineStream {
             val sink = PipedOutputStream()
             val source = PipedInputStream(sink, 1 shl 16)
-            val lock = Any()
+            // One thread writes every frame and closes the pipe: a piped stream fails its reader as soon as the
+            // thread that last wrote has ended, which would drop output one stream sends after the other ended.
+            val frames = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+            val end = ByteArray(0)
             fun pump(stream: Int, input: InputStream) = thread(isDaemon = true) {
                 runCatching {
                     val buffer = ByteArray(8192)
                     while (true) {
                         val n = input.read(buffer)
                         if (n < 0) break
-                        synchronized(lock) { sink.write(frame(stream, buffer.copyOf(n))); sink.flush() }
+                        frames.put(frame(stream, buffer.copyOf(n)))
                     }
                 }
+                frames.put(end)
             }
-            val out = pump(1, process.inputStream)
-            val err = pump(2, process.errorStream)
-            thread(isDaemon = true) { out.join(); err.join(); runCatching { sink.close() } }
+            pump(1, process.inputStream)
+            pump(2, process.errorStream)
+            thread(isDaemon = true) {
+                var open = 2
+                runCatching {
+                    while (open > 0) {
+                        val next = frames.take()
+                        if (next === end) open-- else { sink.write(next); sink.flush() }
+                    }
+                }
+                runCatching { sink.close() }
+            }
             return EngineStream(source, process.outputStream, { runCatching { process.outputStream.close() } }, {
                 process.destroyForcibly()
                 runCatching { source.close() }

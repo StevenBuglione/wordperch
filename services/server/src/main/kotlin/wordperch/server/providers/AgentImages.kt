@@ -1,7 +1,10 @@
 package wordperch.server.providers
 
 import wordperch.intelligence.claude.ClaudeAccount
+import wordperch.intelligence.claude.AnthropicBuilds
 import wordperch.intelligence.claude.ClaudeBinaries
+import wordperch.intelligence.claude.ClaudeBinaryRefused
+import wordperch.intelligence.claude.ClaudeImage
 import wordperch.intelligence.claude.ClaudeContainers
 import wordperch.intelligence.claude.ClaudeInstall
 import wordperch.intelligence.sandbox.AgentRuntime
@@ -9,6 +12,8 @@ import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineStatus
 import wordperch.intelligence.sandbox.FileImageLedger
 import wordperch.intelligence.sandbox.HarnessPlan
+import wordperch.intelligence.sandbox.ImageFacts
+import wordperch.intelligence.sandbox.LocalProgram
 import wordperch.intelligence.sandbox.ImageLayout
 import wordperch.intelligence.sandbox.ImageUpdates
 import wordperch.intelligence.sandbox.ProgramImages
@@ -42,6 +47,11 @@ internal interface AgentImages {
      * that id; throws [SandboxRefused] when there is nothing usable to go back to.
      */
     fun rollback(program: String): String? = null
+    /**
+     * What [program]'s current image was built from, checked just before use (#177): the image must still be on the
+     * engine under the recorded ID and labels. Throws [SandboxRefused] with the reason when it can't be used.
+     */
+    fun verified(program: String): ImageFacts = throw SandboxRefused(AgentClaude.NO_ENGINE)
 
     companion object {
         const val DAILY = "daily"
@@ -68,7 +78,7 @@ internal interface AgentImages {
          * The server's own service: the engine at its standard place, the ledger in [state], and the recipes from
          * [plans]. Without a rootless engine there is nothing to update.
          */
-        fun system(env: Map<String, String>, state: Path, plans: (AgentRuntime) -> List<HarnessPlan> = ::builtInPlans): AgentImages {
+        fun system(env: Map<String, String>, state: Path, plans: (AgentRuntime) -> List<HarnessPlan>): AgentImages {
             val schedule = schedule(env)
             val status = runCatching { EngineDiscovery.detect(EngineDiscovery.standard(env = { env[it]?.takeIf(String::isNotBlank) }), allowRootful = false) }
                 .getOrNull() as? EngineStatus.Ready ?: return none(schedule)
@@ -77,11 +87,36 @@ internal interface AgentImages {
             return Managed(runtime, RecipeImages(runtime, FileImageLedger(state.resolve("agent-images.json")), APPROVED_BASES), { plans(runtime) }, schedule)
         }
 
-        /** The recipes WordPerch supplies (#88). Claude's needs the vendor download, which is not enabled yet. */
-        fun builtInPlans(runtime: AgentRuntime): List<HarnessPlan> = listOfNotNull(ClaudeProvider.DECLARATION.recipe?.let { recipe ->
-            HarnessPlan(recipe.imageRecipe(), VendorDownload.PENDING, refusedLayout(VendorDownload.WAITING),
-                SmokeTest { listOf(VendorDownload.WAITING) })
-        })
+        /**
+         * The recipes WordPerch supplies (#88). Claude's vendor download is not enabled yet, so its image is built
+         * only from an installation the owner chose ([claudePlan]); without one, its updates wait.
+         */
+        fun builtInPlans(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: () -> String): List<HarnessPlan> =
+            listOfNotNull(claudePlan(runtime, env, prepare, proxy))
+
+        /**
+         * Claude's image from the installation the owner chose with `WORDPERCH_CLAUDE_PROGRAM` (#175): nothing is
+         * downloaded. The program must be one of Anthropic's published builds, unwrapped and unpatched. Its image
+         * holds the C library from `WORDPERCH_CLAUDE_GLIBC` (a folder with the loader and libraries) and the trust
+         * store at `WORDPERCH_CLAUDE_TRUST_STORE` (by default the system's). WordPerch checks, sandboxes and
+         * qualifies it, but the owner updates it ("Unmanaged"). A refused choice leaves Claude's image as it is.
+         */
+        fun claudePlan(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: () -> String,
+                       published: Map<String, String> = AnthropicBuilds.linuxX64): HarnessPlan? {
+            val declared = ClaudeProvider.DECLARATION.recipe ?: return null
+            fun waiting(reason: String) = HarnessPlan(declared.imageRecipe(), ProgramSource { throw SandboxRefused(reason) },
+                refusedLayout(reason), SmokeTest { listOf(reason) })
+            val chosen = env["WORDPERCH_CLAUDE_PROGRAM"]?.trim()?.takeIf(String::isNotEmpty) ?: return waiting(VendorDownload.WAITING)
+            val glibc = env["WORDPERCH_CLAUDE_GLIBC"]?.trim()?.takeIf(String::isNotEmpty)
+                ?: return waiting("Set WORDPERCH_CLAUDE_GLIBC to the folder holding the C library Claude needs")
+            val trust = env["WORDPERCH_CLAUDE_TRUST_STORE"]?.trim()?.takeIf(String::isNotEmpty) ?: "/etc/ssl/certs/ca-certificates.crt"
+            val install = try { ClaudeBinaries(managed = null, chosen = Path.of(chosen), published = published).resolve() } catch (refused: ClaudeBinaryRefused) {
+                return waiting("The chosen Claude program is refused: ${refused.refusal.reason}")
+            }
+            val recipe = declared.copy(version = install.version, sha256 = install.sha256, source = "local").imageRecipe()
+            return HarnessPlan(recipe, LocalProgram(install.binary), ClaudeImage.layout(Path.of(glibc), Path.of(trust)) { ClaudeImage.bundledLauncher(runtime) },
+                claudeQualification(runtime, install, prepare, proxy), unmanaged = true)
+        }
     }
 
     /** [RecipeImages] on its schedule. A manual request runs on the same single thread as the schedule. */
@@ -94,6 +129,7 @@ internal interface AgentImages {
         private val updates = ImageUpdates(images, plans, busy = { runtime.count(it, SandboxRole.AGENT) > 0 })
         private val worker = Executors.newSingleThreadExecutor { Thread(it, "agent-image-requests").apply { isDaemon = true } }
         private val programs = plans
+        private val images = images
 
         init {
             if (schedule == DAILY) updates.start()
@@ -112,6 +148,12 @@ internal interface AgentImages {
         override fun rollback(program: String): String? {
             if (programs().none { it.recipe.program == program }) return null
             return updates.rollback(program)
+        }
+
+        override fun verified(program: String): ImageFacts {
+            val image = images.verified(program)
+            return images.describe(program).current?.facts?.takeIf { it.image == image }
+                ?: throw SandboxRefused("The image of $program has no build record. Update it from Admin")
         }
 
         /** Waits for queued requests. Tests only. */
@@ -143,11 +185,13 @@ internal object VendorDownload {
 internal fun claudeQualification(
     runtime: AgentRuntime,
     install: ClaudeInstall,
-    prepareImage: String,
+    prepareImage: () -> String,
     proxy: () -> String,
     checks: List<SmokeTest> = emptyList(),
 ): SmokeTest = SmokeTest { image ->
-    val containers = ClaudeContainers(runtime, image, prepareImage, proxy)
+    val containers = try { ClaudeContainers(runtime, image, prepareImage(), proxy = proxy) } catch (failure: Exception) {
+        return@SmokeTest listOf("Claude did not start: ${failure.message ?: failure.javaClass.simpleName}")
+    }
     val reader = "qualification-" + UUID.randomUUID()
     val base = try {
         val volume = containers.volume(reader)

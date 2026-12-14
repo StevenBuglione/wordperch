@@ -259,6 +259,8 @@ class ClaudeContainers(
     private val runtime: AgentRuntime,
     val image: String,
     private val prepareImage: String,
+    /** What became of each refreshed sign-in, with the reason for a refusal. Never the file. */
+    private val credentials: (CredentialsOutcome, String?) -> Unit = { _, _ -> },
     private val proxy: () -> String,
 ) {
     init {
@@ -274,20 +276,74 @@ class ClaudeContainers(
     fun volume(reader: String): String = sandboxed { runtime.volume(PROVIDER, reader, prepareImage) }
     fun removeVolume(reader: String) = sandboxed { runtime.removeVolume(PROVIDER, reader) }
 
-    /** The exact container one run uses. Exposed for the lab's probe. Nothing here comes from a reader or the model. */
-    fun sandboxRun(volume: String, arguments: List<String>): SandboxRun = sandboxed {
-        SandboxRun(SandboxRole.AGENT, image, arguments, entrypoint = listOf(ClaudeImage.BINARY),
-            environment = ClaudeProcess.environment, volume = volume,
-            network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy()),
+    /**
+     * The exact container one run uses. Exposed for the lab's probe. Nothing here comes from a reader or the model.
+     *
+     * Only Claude's own sign-in and sign-out write the reader's volume. Every other run mounts it read-only and runs
+     * Claude through the image's launcher on a copy of it that goes with the container (#175). [nonce] marks the
+     * launcher's report of a refreshed sign-in, which only WordPerch reads.
+     */
+    fun sandboxRun(volume: String, arguments: List<String>, nonce: String = newNonce()): SandboxRun = sandboxed {
+        val network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy())
+        if (writes(arguments)) SandboxRun(SandboxRole.AGENT, image, arguments, entrypoint = listOf(ClaudeImage.BINARY),
+            environment = ClaudeProcess.environment, volume = volume, network = network,
             memoryMiB = 2048, processes = 256, provider = PROVIDER)
+        else SandboxRun(SandboxRole.AGENT, image, arguments, entrypoint = listOf(ClaudeImage.LAUNCH, "run"),
+            environment = ClaudeProcess.environment + (NONCE to nonce), volume = volume, volumeReadOnly = true,
+            network = network, memoryMiB = 2048, processes = 256, provider = PROVIDER)
     }
 
-    internal fun start(install: ClaudeInstall, volume: String, arguments: List<String>): ClaudeRun = sandboxed {
-        val digest = runtime.labels(image)[ClaudeImage.LABEL]
-        if (digest != install.sha256) throw ClaudeFailure(ClaudeProblem.SANDBOX, "The Claude image does not hold the verified program")
-        val process = runtime.start(sandboxRun(volume, arguments))
+    /**
+     * The program a verified recipe image holds (#175), by the [version] and [sha256] recorded when the image was
+     * built (#177), with one reader's [volume]. Each run still checks the image's own label against [sha256].
+     */
+    fun recorded(version: String, sha256: String, volume: String): ClaudeRuntime = RecordedClaude(version, sha256, volume, this)
+
+    internal fun start(sha256: String, volume: String, arguments: List<String>): ClaudeRun = sandboxed {
+        val labels = runtime.labels(image)
+        if (labels[ClaudeImage.LABEL] != sha256) throw ClaudeFailure(ClaudeProblem.SANDBOX, "The Claude image does not hold the verified program")
+        if (writes(arguments)) {
+            val process = runtime.start(sandboxRun(volume, arguments))
+            return@sandboxed ClaudeRun(process, "/work") { process.destroy() }
+        }
+        if (labels[ClaudeImage.LAUNCH_LABEL] == null)
+            throw ClaudeFailure(ClaudeProblem.SANDBOX, "This Claude image can't keep sign-ins read-only. Update it from Admin")
+        val nonce = newNonce()
+        val process = ReportingProcess(runtime.start(sandboxRun(volume, arguments, nonce)), nonce) { report ->
+            if (report != null) {
+                val problem = report.problem()
+                if (problem != null) credentials(CredentialsOutcome.REJECTED, problem)
+                else credentials(writeBack(volume, report), null)
+            }
+        }
         ClaudeRun(process, "/work") { process.destroy() }
     }
+
+    /**
+     * Replaces the sign-in in [volume] with the report's, atomically and only if the volume still holds the file the
+     * run started from (#175). Write-backs to one volume never overlap here, and the launcher's lock covers the rest.
+     */
+    private fun writeBack(volume: String, report: CredentialsReport): CredentialsOutcome =
+        synchronized(locks.computeIfAbsent(volume) { Any() }) {
+            runCatching {
+                val process = runtime.start(SandboxRun(SandboxRole.AGENT, image, listOf("store", report.from),
+                    entrypoint = listOf(ClaudeImage.LAUNCH), environment = mapOf("HOME" to "/tmp", "LANG" to "C.UTF-8"),
+                    volume = volume, memoryMiB = 64, processes = 16, provider = PROVIDER))
+                try {
+                    java.util.concurrent.CompletableFuture.runAsync { runCatching { process.inputStream.transferTo(java.io.OutputStream.nullOutputStream()) } }
+                    java.util.concurrent.CompletableFuture.runAsync { runCatching { process.errorStream.transferTo(java.io.OutputStream.nullOutputStream()) } }
+                    process.outputStream.use { it.write(report.credentials.encodeToByteArray()) }
+                    if (!process.waitFor(60, TimeUnit.SECONDS)) CredentialsOutcome.FAILED
+                    else when (process.exitValue()) {
+                        0 -> CredentialsOutcome.REFRESHED
+                        STORE_CONFLICT -> CredentialsOutcome.DISCARDED
+                        else -> CredentialsOutcome.FAILED
+                    }
+                } finally {
+                    process.destroy()
+                }
+            }.getOrDefault(CredentialsOutcome.FAILED)
+        }
 
     private inline fun <T> sandboxed(action: () -> T): T = try {
         action()
@@ -301,6 +357,16 @@ class ClaudeContainers(
 
     companion object {
         const val PROVIDER = "claude"
+        /** Carries the launcher's report marker. Claude itself never sees it. */
+        const val NONCE = "WORDPERCH_RESULT_NONCE"
+        private const val STORE_CONFLICT = 3
+        private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+        private val random = java.security.SecureRandom()
+
+        /** Only Claude's own sign-in and sign-out may write a reader's volume. */
+        fun writes(arguments: List<String>) = arguments == ClaudeProcess.signInArguments || arguments == ClaudeProcess.signOutArguments
+
+        private fun newNonce() = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
         /** Anthropic's sign-in and API hosts, as the recipe declares them. */
         val EGRESS = EgressPolicy(listOf("anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "claude.com", "*.claude.com"))
         private val IMAGE_ID = Regex("sha256:[0-9a-f]{64}")
@@ -315,13 +381,17 @@ class ClaudeContainers(
 object ClaudeImage {
     const val BINARY = "/opt/claude/claude"
     const val LABEL = "dev.wordperch.claude.sha256"
+    /** WordPerch's launcher (`tools/dev/opencode/claudelaunch`), which keeps the reader's volume read-only (#175). */
+    const val LAUNCH = "/opt/claude/launch"
+    const val LAUNCH_LABEL = "dev.wordperch.claude.launch.sha256"
     val LIBRARIES = listOf("libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
 
     /** [glibc] holds the loader and [LIBRARIES]; [trustStore] is a PEM bundle. Returns the image id. */
-    fun build(runtime: AgentRuntime, install: ClaudeInstall, glibc: Path, trustStore: Path, binary: ByteArray = Files.readAllBytes(install.binary)): String {
+    fun build(runtime: AgentRuntime, install: ClaudeInstall, glibc: Path, trustStore: Path, launcher: ByteArray,
+              binary: ByteArray = Files.readAllBytes(install.binary)): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(binary).joinToString("") { "%02x".format(it) }
         if (digest != install.sha256) throw ClaudeFailure(ClaudeProblem.BINARY, "The program changed after it was verified")
-        val plan = layout(glibc, trustStore)(binary)
+        val plan = layout(glibc, trustStore) { launcher }(binary)
         val tag = "localhost/wordperch-claude:${install.version}-${digest.take(16)}"
         // The harness labels let the owner's runtime status (#178) see Claude's installed version.
         return runtime.buildImage(tag, plan.files, plan.user, plan.entrypoint, plan.labels +
@@ -332,10 +402,30 @@ object ClaudeImage {
      * Claude's image around the unmodified program, for [RecipeImages] as well: [runtimeFiles], the program at
      * [BINARY], and its digest as [LABEL], which every run checks.
      */
-    fun layout(glibc: Path, trustStore: Path): (ByteArray) -> ImageLayout = { binary ->
-        val digest = MessageDigest.getInstance("SHA-256").digest(binary).joinToString("") { "%02x".format(it) }
-        ImageLayout(runtimeFiles(glibc, trustStore) + TarEntry(BINARY.removePrefix("/"), binary, 0x1ed), listOf(BINARY), mapOf(LABEL to digest))
+    /** [launcher] is read only when the image is built, so a plan can exist before an engine is ready. */
+    fun layout(glibc: Path, trustStore: Path, launcher: () -> ByteArray): (ByteArray) -> ImageLayout = { binary ->
+        withLauncher(ImageLayout(runtimeFiles(glibc, trustStore) + TarEntry(BINARY.removePrefix("/"), binary, 0x1ed), listOf(BINARY),
+            mapOf(LABEL to sha256(binary))), launcher())
     }
+
+    /**
+     * The launcher built with the server for the engine's architecture (`wordperch/agent/claudelaunch-linux-<arch>`,
+     * beside the egress proxy). Refused when this server was built without it.
+     */
+    fun bundledLauncher(runtime: AgentRuntime, classLoader: ClassLoader = ClaudeImage::class.java.classLoader): ByteArray {
+        val architecture = runtime.ready().facts.architecture
+        if (architecture !in setOf("amd64", "arm64")) throw SandboxRefused("Claude's launcher is not built for $architecture engines")
+        return classLoader.getResourceAsStream("wordperch/agent/claudelaunch-linux-$architecture")?.use { it.readBytes() }
+            ?: throw SandboxRefused("This server was built without Claude's launcher")
+    }
+
+    /** [layout] plus the launcher at [LAUNCH], with its digest as [LAUNCH_LABEL]. */
+    fun withLauncher(layout: ImageLayout, launcher: ByteArray) = layout.copy(
+        files = layout.files + TarEntry(LAUNCH.removePrefix("/"), launcher, 0x1ed),
+        labels = layout.labels + (LAUNCH_LABEL to sha256(launcher)),
+    )
+
+    private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** Everything but the program: folders, the loader and libraries, the trust store and the user entry. */
     fun runtimeFiles(glibc: Path, trustStore: Path): List<TarEntry> =
@@ -356,7 +446,18 @@ class ContainerClaude(
 ) : ClaudeRuntime {
     override val version get() = install.version
     override fun toString() = "ContainerClaude(redacted)"
-    override fun start(arguments: List<String>): ClaudeRun = containers.start(install, volume, arguments)
+    override fun start(arguments: List<String>): ClaudeRun = containers.start(install.sha256, volume, arguments)
+}
+
+/** The program recorded for a verified recipe image, in [ClaudeContainers] with one reader's volume. */
+private class RecordedClaude(
+    override val version: String,
+    private val sha256: String,
+    private val volume: String,
+    private val containers: ClaudeContainers,
+) : ClaudeRuntime {
+    override fun toString() = "RecordedClaude(redacted)"
+    override fun start(arguments: List<String>): ClaudeRun = containers.start(sha256, volume, arguments)
 }
 
 /** Every Claude program for one reader, each run separate. */

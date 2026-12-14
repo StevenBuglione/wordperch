@@ -123,7 +123,7 @@ def engine_socket():
 
 
 class Sandbox:
-    """A private runtime folder holding the probe and the egress proxy, both compiled here with the local Go."""
+    """A private runtime folder holding the probe, the egress proxy and Claude's launcher, compiled here with the local Go."""
 
     def __enter__(self):
         runtime = Path(os.environ.get("XDG_RUNTIME_DIR", ""))
@@ -139,8 +139,9 @@ class Sandbox:
         subprocess.run([go, "build", "-o", str(self.root / "probe"), str(HERE / "claude/probe.go")],
                        env=dict(build, GO111MODULE="off", GOFLAGS="-trimpath"), check=True, timeout=300,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run([go, "build", "-o", str(self.root / "egress"), "./egress"], cwd=HERE / "opencode", env=build,
-                       check=True, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for program in ("egress", "claudelaunch"):
+            subprocess.run([go, "build", "-o", str(self.root / program), f"./{program}"], cwd=HERE / "opencode", env=build,
+                           check=True, timeout=300, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.rmtree(self.root / "gocache", ignore_errors=True)
         self.glibc = store_path("glibc") / "lib"
         return self
@@ -149,7 +150,8 @@ class Sandbox:
         self.temporary.cleanup()
 
     def arguments(self):
-        return [str(self.socket), str(self.root / "egress"), str(self.root / "probe"), str(self.glibc), str(TRUST_STORE)]
+        return [str(self.socket), str(self.root / "egress"), str(self.root / "probe"), str(self.glibc), str(TRUST_STORE),
+                str(self.root / "claudelaunch")]
 
 
 def lab(mode, box, *extra, interactive=False):

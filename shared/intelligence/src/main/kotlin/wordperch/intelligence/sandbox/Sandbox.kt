@@ -47,6 +47,8 @@ data class SandboxRun(
     val environment: Map<String, String> = emptyMap(),
     /** The reader's own volume, mounted at `/profile`. */
     val volume: String? = null,
+    /** Mounts [volume] read-only, so nothing the program does can change it (#175). */
+    val volumeReadOnly: Boolean = false,
     val network: SandboxNetwork = SandboxNetwork.None,
     val memoryMiB: Int = 1024,
     val processes: Int = 256,
@@ -145,7 +147,13 @@ object Sandbox {
                 }
                 putJsonArray("Mounts") {
                     run.volume?.let { volume ->
-                        add(buildJsonObject { put("Type", "volume"); put("Source", volume); put("Target", PROFILE) })
+                        // NoCopy: an engine never copies the image's folder, or its owner, into a reader's volume.
+                        // Docker otherwise does that to an empty volume, undoing the preparation step (#175).
+                        add(buildJsonObject {
+                            put("Type", "volume"); put("Source", volume); put("Target", PROFILE)
+                            put("ReadOnly", run.volumeReadOnly)
+                            putJsonObject("VolumeOptions") { put("NoCopy", true) }
+                        })
                     }
                 }
                 put("AutoRemove", false)
@@ -206,6 +214,8 @@ object Sandbox {
             need(mount.text("Type") == "volume", "only named volumes are mounted, never a host path")
             need(role != SandboxRole.PROXY && mount.text("Target") == PROFILE && mount.text("Source").orEmpty().startsWith(PREFIX),
                 "the only volume is a reader's own volume at $PROFILE")
+            need((mount.obj("VolumeOptions")?.get("NoCopy") as? JsonPrimitive)?.booleanOrNull == true,
+                "nothing from the image is copied into a reader's volume")
         }
         need(mounts.size <= 1, "at most one reader volume")
         need(mounts.none { m -> listOf(".sock", "docker", "podman").any { it in m.text("Source").orEmpty() } }, "no engine socket may be mounted")
@@ -250,5 +260,11 @@ object Sandbox {
             ?.filter { it.text("Destination") !in setOf("/work", "/tmp") }?.map { "${it.text("Type")}:${it.text("Destination")}" }?.sorted() ?: emptyList()
         val expected = (wanted["Mounts"] as? JsonArray)?.map { it.jsonObject }?.map { "${it.text("Type")}:${it.text("Target")}" }?.sorted() ?: emptyList()
         need(mounts == expected, "mounts differ from the request: $mounts")
+        // A volume asked for read-only must be read-only as the engine runs it.
+        for (want in (wanted["Mounts"] as? JsonArray)?.map { it.jsonObject }.orEmpty()) {
+            if ((want["ReadOnly"] as? JsonPrimitive)?.booleanOrNull != true) continue
+            val got = (inspect["Mounts"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { it.text("Destination") == want.text("Target") }
+            need(got != null && (got["RW"] as? JsonPrimitive)?.booleanOrNull == false, "the reader's volume is not read-only")
+        }
     }
 }

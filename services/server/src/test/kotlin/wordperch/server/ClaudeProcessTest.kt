@@ -97,8 +97,10 @@ class ClaudeProcessTest {
         // The passage travels on standard input only, never on the command line.
         assertTrue(command.none { passage in it || "Mara" in it })
         assertFalse("--bare" in command || "--dangerously-skip-permissions" in command || "--add-dir" in command)
-        // A clean environment: this reader's volume, a tmpfs home, the egress proxy, no key, token, endpoint or browser.
-        assertEquals(profile.toString(), env["CLAUDE_CONFIG_DIR"])
+        // A clean environment: a copy of this reader's volume, a tmpfs home, the egress proxy, no key, token, endpoint
+        // or browser. The launcher's report marker never reaches Claude.
+        assertEquals(profile.toString(), engine.profileOf(env.getValue("CLAUDE_CONFIG_DIR")))
+        assertNotEquals(profile.toString(), env["CLAUDE_CONFIG_DIR"])
         assertEquals(ClaudeProcess.environment.keys + setOf("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy", "NO_PROXY"), env.keys)
         assertTrue(env.keys.none { it.startsWith("ANTHROPIC_") || it == "CLAUDE_CODE_OAUTH_TOKEN" || it == "BROWSER" || it == "DISPLAY" })
         assertEquals(ClaudeFakeEngine.PROXY, env["HTTPS_PROXY"])
@@ -109,15 +111,18 @@ class ClaudeProcessTest {
         val host = run["HostConfig"]!!.jsonObject
         assertEquals(engine.image, run["Image"]!!.jsonPrimitive.content)
         assertEquals("1000:1000", run["User"]!!.jsonPrimitive.content)
-        assertEquals(listOf(ClaudeImage.BINARY), run["Entrypoint"]!!.jsonArray.map { it.jsonPrimitive.content })
+        // Through the image's launcher, with the reader's volume read-only (#175).
+        assertEquals(listOf(ClaudeImage.LAUNCH, "run"), run["Entrypoint"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(run["Env"]!!.jsonArray.any { it.jsonPrimitive.content.startsWith("${ClaudeContainers.NONCE}=") })
         assertTrue(host["ReadonlyRootfs"]!!.jsonPrimitive.boolean)
         assertEquals(listOf("ALL"), host["CapDrop"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertTrue(host["CapAdd"]!!.jsonArray.isEmpty())
         assertEquals(listOf("no-new-privileges"), host["SecurityOpt"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals(256, host["PidsLimit"]!!.jsonPrimitive.int)
         assertEquals("wp-agent-claude-int", host["NetworkMode"]!!.jsonPrimitive.content)
-        assertEquals(listOf("volume:$volume:/profile"), host["Mounts"]!!.jsonArray.map {
-            val m = it.jsonObject; "${m["Type"]!!.jsonPrimitive.content}:${m["Source"]!!.jsonPrimitive.content}:${m["Target"]!!.jsonPrimitive.content}" })
+        assertEquals(listOf("volume:$volume:/profile:true"), host["Mounts"]!!.jsonArray.map {
+            val m = it.jsonObject
+            "${m["Type"]!!.jsonPrimitive.content}:${m["Source"]!!.jsonPrimitive.content}:${m["Target"]!!.jsonPrimitive.content}:${m["ReadOnly"]!!.jsonPrimitive.content}" })
         assertEquals(setOf("/work", "/tmp"), host["Tmpfs"]!!.jsonObject.keys)
         assertFalse(passage in run.toString() || "Mara" in run.toString())
         assertTrue(engine.engine.containers.isEmpty(), "The container is removed after the run")
@@ -334,15 +339,16 @@ class ClaudeProcessTest {
         for (name in ClaudeImage.LIBRARIES + "ld-linux-x86-64.so.2") Files.writeString(glibc.resolve(name), "synthetic")
         val trust = Files.writeString(root.resolve("ca.pem"), "synthetic")
         val runtime = AgentRuntime(engine.ready(null), ByteArray(32))
-        val id = ClaudeImage.build(runtime, install, glibc, trust)
+        val launcher = "synthetic launcher".encodeToByteArray()
+        val id = ClaudeImage.build(runtime, install, glibc, trust, launcher)
         val (tag, containerfile) = engine.engine.builds.single()
         assertTrue(tag.startsWith("localhost/wordperch-claude:${install.version}-") && containerfile.startsWith("FROM scratch\n"))
         // The runtime status (#178) finds it by the harness labels; each run checks the digest label.
-        assertEquals(mapOf(ClaudeImage.LABEL to digest(binary), RuntimeStatus.PROGRAM_LABEL to "claude",
+        assertEquals(mapOf(ClaudeImage.LABEL to digest(binary), ClaudeImage.LAUNCH_LABEL to MessageDigest.getInstance("SHA-256").digest(launcher).joinToString("") { "%02x".format(it) }, RuntimeStatus.PROGRAM_LABEL to "claude",
             RuntimeStatus.VERSION_LABEL to install.version), runtime.labels(id).filterKeys { it != "dev.wordperch.agent" })
         // Bytes that changed after verification are refused before anything is built.
         assertEquals(ClaudeProblem.BINARY, assertFailsWith<ClaudeFailure> {
-            ClaudeImage.build(runtime, install, glibc, trust, "changed".encodeToByteArray()) }.problem)
+            ClaudeImage.build(runtime, install, glibc, trust, launcher, "changed".encodeToByteArray()) }.problem)
         assertEquals(1, engine.engine.builds.size)
     }
 
@@ -350,7 +356,7 @@ class ClaudeProcessTest {
         val runtime = AgentRuntime(engine.ready(null), ByteArray(32))
         fun qualify(account: String, version: String, checks: List<SmokeTest> = emptyList()): List<String> {
             current = fake(account, events = { listOf("$version (Claude Code)") })
-            return claudeQualification(runtime, install, engine.prepare, { ClaudeFakeEngine.PROXY }, checks).failures(engine.image)
+            return claudeQualification(runtime, install, { engine.prepare }, { ClaudeFakeEngine.PROXY }, checks).failures(engine.image)
         }
         assertEquals(emptyList(), qualify(status(loggedIn = false), "9.9.9"))
         assertEquals(listOf("Claude reported another version"), qualify(status(loggedIn = false), "9.9.8"))

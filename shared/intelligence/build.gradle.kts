@@ -26,6 +26,8 @@ tasks.test {
     providers.gradleProperty("wordperch.test.engines").orNull?.let { systemProperty("wordperch.test.engines", it) }
     // A static build of tools/dev/opencode/egress for the proxy checks; without it they use the lab's local image.
     providers.gradleProperty("wordperch.test.egress").orNull?.let { systemProperty("wordperch.test.egress", it) }
+    // A static build of tools/dev/opencode/prepare, the volume helper (#175).
+    providers.gradleProperty("wordperch.test.prepare").orNull?.let { systemProperty("wordperch.test.prepare", it) }
     // -Pwordperch.test.detect=<expected> runs detection on this computer's standard places (#179): ready, none or not-running.
     providers.gradleProperty("wordperch.test.detect").orNull?.let {
         systemProperty("wordperch.test.detect", it)

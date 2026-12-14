@@ -348,6 +348,77 @@ class LiveEngineTest {
         }
     }
 
+    private val prepareBinary = System.getProperty("wordperch.test.prepare")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+
+    /** Claude's sign-in prints its address, then waits for the code the reader pastes (#175). */
+    @Test
+    fun aProgramGetsItsInputAfterItHasPrintedSomething() {
+        for ((kind, runtime) in runtimes()) {
+            val process = runtime.start(SandboxRun(SandboxRole.AGENT, runtime.image("alpine:3.22"),
+                listOf("/bin/sh", "-c", "echo ready; read code; echo \"got:\$code\""), provider = PROVIDER, memoryMiB = 64, processes = 16))
+            try {
+                val output = process.inputStream.bufferedReader()
+                assertEquals("ready", output.readLine(), "$kind")
+                process.outputStream.write("code-123\n".encodeToByteArray())
+                process.outputStream.flush()
+                process.outputStream.close()
+                assertEquals("got:code-123", output.readLine(), "$kind: " + process.errorStream.readNBytes(512).decodeToString())
+                assertTrue(process.waitFor(30, TimeUnit.SECONDS), "$kind")
+                assertEquals(0, process.exitValue(), "$kind")
+            } finally {
+                process.destroy()
+            }
+        }
+    }
+
+    @Test
+    fun theBundledVolumeHelperPreparesAVolumeWithoutAShellImage() {
+        assumeTrue("set -Pwordperch.test.prepare to a build of tools/dev/opencode/prepare", prepareBinary != null)
+        for ((kind, runtime) in runtimes()) {
+            val helper = PrepareImage.build(runtime, prepareBinary!!)
+            assertEquals(prepareBinary.toFile().readBytes().let { b ->
+                java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) } },
+                runtime.labels(helper)[PrepareImage.LABEL], "$kind")
+            val reader = "prepare-" + java.util.UUID.randomUUID()
+            try {
+                val volume = runtime.volume(PROVIDER, reader, helper)
+                val out = run(runtime, "stat -c 'profile:%a:%u' /profile; echo note > /profile/note && echo written", volume = volume)
+                assertEquals(listOf("profile:700:1000", "written"), out.lines().filter { it.isNotBlank() }, "$kind")
+                // An image with its own root-owned /profile, as Claude's has, must not take the volume back (Docker's
+                // copy-up of an empty volume did, #175). A read-only mount refuses every write.
+                val base = pinnedAlpine(runtime)
+                assumeTrue("alpine:3.22 with its digest on $kind", base != null)
+                val image = runtime.buildImage("localhost/wordperch-livetest:profile-${java.util.UUID.randomUUID().toString().take(8)}",
+                    listOf(TarEntry("profile", null, 0x1ed)), "1000:1000", listOf("/bin/sh", "-c"), from = base!!)
+                try {
+                    val fresh = "prepare-" + java.util.UUID.randomUUID()
+                    try {
+                        val second = runtime.volume(PROVIDER, fresh, helper)
+                        fun inImage(script: String, readOnly: Boolean): String {
+                            val process = runtime.start(SandboxRun(SandboxRole.AGENT, image, listOf(script), volume = second,
+                                volumeReadOnly = readOnly, provider = PROVIDER, memoryMiB = 64, processes = 16))
+                            process.outputStream.close()
+                            val text = process.inputStream.readAllBytes().decodeToString()
+                            assertTrue(process.waitFor(60, TimeUnit.SECONDS), "$kind")
+                            return text
+                        }
+                        assertEquals("profile:700:1000 written", inImage("stat -c 'profile:%a:%u' /profile; echo a > /profile/a && echo written", false)
+                            .lines().filter { it.isNotBlank() }.joinToString(" "), "$kind")
+                        assertEquals("a refused", inImage("cat /profile/a; echo b > /profile/b 2>/dev/null && echo written || echo refused", true)
+                            .lines().filter { it.isNotBlank() }.joinToString(" "), "$kind")
+                    } finally {
+                        runtime.removeVolume(PROVIDER, fresh)
+                    }
+                } finally {
+                    runCatching { runtime.removeImage(image) }
+                }
+            } finally {
+                runtime.removeVolume(PROVIDER, reader)
+                runCatching { runtime.removeImage(helper) }
+            }
+        }
+    }
+
     @Test
     fun anImportedVolumeBelongsToTheAgentsUser() {
         for ((kind, runtime) in runtimes()) {
