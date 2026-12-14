@@ -560,6 +560,16 @@ class WordPerchClient(
     var savedMarkup: ((edition: String, href: String) -> List<ReadingMark>?)? = null
 
     /** A chapter's headings, emphasis, notes and pictures. */
+    /** A prepared PDF's pages, to read in their original layout (#124). */
+    suspend fun pdfLayout(edition: String, display: Boolean = false): PdfLayout =
+        http.get(if (display) "api/v2/display/editions/$edition/pages" else "api/v2/editions/$edition/pages").ok()
+    /** Page [page] (from 1) drawn [width] pixels wide, one of the layout's widths. */
+    suspend fun pdfPage(edition: String, page: Int, width: Int, display: Boolean = false): ByteArray? =
+        http.get(if (display) "api/v2/display/editions/$edition/pages/$page" else "api/v2/editions/$edition/pages/$page") {
+            parameter("width", width)
+        }.bytesOrNull()
+    /** A link the device's own browser can download the book's original file from, once, in the next five minutes. */
+    suspend fun originalLink(edition: String): String = "$baseUrl/" + http.post("api/v2/editions/$edition/content-link") { mutation() }.ok<ExportLink>().path
     suspend fun markup(edition: String, href: String, display: Boolean = false): ChapterMarkup =
         (if (display) null else savedMarkup?.invoke(edition, href)?.let { ChapterMarkup(href, it) })
             ?: http.get(if (display) "api/v2/display/editions/$edition/markup" else "api/v2/editions/$edition/markup") { parameter("href", href) }.ok()

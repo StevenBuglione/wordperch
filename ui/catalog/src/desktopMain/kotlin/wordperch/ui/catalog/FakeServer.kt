@@ -97,8 +97,8 @@ class FakeServer(
     private val resumeStudy: Boolean = false,
     private val companionFixture: String? = null,
     private val activityFixture: Boolean = false,
-    /** Every book is a scanned PDF, which the server refuses to prepare (#124). */
-    private val scannedPdf: Boolean = false,
+    /** Every book is this synthetic PDF fixture, "text" or "scanned", read in its original layout (#124). */
+    private val pdf: String? = null,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
     /** A "note-proposal-…" scene: synthetic notes that take edits, restores and new notes. */
@@ -635,7 +635,11 @@ class FakeServer(
             path.endsWith("/cover") || path.contains("/display/covers/") -> respond(cover(fixture.book(id!!)), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
             path.endsWith("/detail") -> ok(detail(id!!, tv))
-            path.endsWith("/prepare") && scannedPdf -> respond("""{"code":"pdf_without_text"}""", HttpStatusCode.UnprocessableEntity, type)
+            path.endsWith("/prepare") && pdf != null -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"wp-pdf-text-1","layout":"${if (pdf == "text") "pdf" else "pdf-scan"}"}""")
+            pdf != null && path.endsWith("/pages") -> ok(FixturePdf.layout(pdf))
+            pdf != null && Regex(".*/pages/[0-9]+").matches(path) -> respond(
+                FixturePdf.page(pdf, path.substringAfterLast('/').toInt(), request.url.parameters["width"]?.toIntOrNull() ?: 1080),
+                HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
             path.endsWith("/prepare") -> ok("""{"editionId":"e$id","title":"${fixture.book(id!!).title}","sourceSha256":"x","textVersion":"1"}""")
             path.endsWith("/ask") && guideFixture == "model-next-ask" ->
                 ok(json.encodeToString(wordperch.client.AskAnswer("Who has the key?", title = "The key",
@@ -697,7 +701,11 @@ class FakeServer(
             path.endsWith("/progress") -> respond("", HttpStatusCode.NoContent)
             path.matches(Regex(".*/api/v2/books/[^/]+")) -> ok("""{"id":"$id","title":"${fixture.book(id!!).title}","library":"Books"}""")
             path.endsWith("/plugin-views") -> ok("""{"views":[]}""")
-            path.endsWith("/open") && scannedPdf -> respond("""{"code":"pdf_without_text"}""", HttpStatusCode.UnprocessableEntity, type)
+            path.endsWith("/open") && pdf != null -> ok(buildJsonObject {
+                put("editionId", "e${current().id}"); put("title", current().title); put("author", current().author)
+                put("href", "pdf-page-0001"); put("offset", 0); put("sections", JsonArray(emptyList())); put("text", ""); put("sha256", "s")
+                put("layout", if (pdf == "text") "pdf" else "pdf-scan")
+            })
             path.endsWith("/open") -> ok(buildJsonObject {
                 put("editionId", "e${current().id}"); put("title", current().title); put("author", current().author)
                 put("href", "c$chapter.xhtml"); put("offset", 0)

@@ -18,6 +18,8 @@ kotlin {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.json)
             implementation(libs.compose.ui.test)
+            // Draws the synthetic PDF fixtures' pages for the original-layout scenes (#124).
+            implementation(libs.pdfbox)
         }
     }
 }

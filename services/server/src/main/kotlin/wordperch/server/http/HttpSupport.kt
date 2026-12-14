@@ -71,6 +71,18 @@ internal val readerSignInLimit = RateLimitName("reader-sign-in")
 /** Identity-provider sign-in: each sign-in is two requests, and its state is a 256-bit random value. */
 internal val oidcSignInLimit = RateLimitName("oidc-sign-in")
 
+/**
+ * A drawn PDF page (#124). It never changes for its tag, so the reader's own browser may keep it, and asks again with
+ * the tag to get a bare "not modified".
+ */
+internal suspend fun ApplicationCall.respondPage(page: wordperch.server.library.PageImage) {
+    response.header(HttpHeaders.CacheControl, "private, max-age=604800")
+    response.header("X-Content-Type-Options", "nosniff")
+    response.header(HttpHeaders.ETag, page.tag)
+    val bytes = page.bytes
+    if (bytes == null) respond(HttpStatusCode.NotModified) else respondBytes(bytes, ContentType.parse(page.type))
+}
+
 internal fun ApplicationCall.privateResponse() {
     response.header(HttpHeaders.CacheControl, "no-store")
     response.header("X-Content-Type-Options", "nosniff")

@@ -83,13 +83,47 @@ class PdfLibraryTest {
         val original = library.original(token, copy.editionId)
         assertTrue(original.pdf)
         assertContentEquals(pdf, Files.readAllBytes(original.path))
+        assertEquals("The Tide Clock.pdf", original.fileName)
+        // A phone's browser downloads it once with a ticket instead of the app's sign-in.
+        val ticket = library.originalTicket(token, copy.editionId)
+        assertEquals("sign_in_required", assertFailsWith<ReaderFailure> { library.originalByTicket(ticket, "another") }.message)
+        val again = library.originalTicket(token, copy.editionId)
+        assertContentEquals(pdf, Files.readAllBytes(library.originalByTicket(again, copy.editionId).path))
+        assertEquals("sign_in_required", assertFailsWith<ReaderFailure> { library.originalByTicket(again, copy.editionId) }.message)
+        assertEquals("sign_in_required", assertFailsWith<ReaderFailure> { library.originalTicket("nobody", copy.editionId) }.message)
+
+        // The same book in its original layout: a text PDF offers both.
+        assertEquals("pdf", copy.layout)
+        val layout = library.pdfLayout(token, copy.editionId)
+        assertEquals(4, layout.pages.size)
+        val page = library.pdfPage(token, copy.editionId, 2, 1080, null)
+        assertEquals("image/png", page.type)
+        assertEquals(1080, javax.imageio.ImageIO.read(page.bytes!!.inputStream()).width)
+        // Drawn once and kept: the second time is the same bytes, and a reader holding the tag gets none.
+        assertContentEquals(page.bytes, library.pdfPage(token, copy.editionId, 2, 1080, null).bytes)
+        assertEquals(null, library.pdfPage(token, copy.editionId, 2, 1080, page.tag).bytes)
+        assertTrue(page.tag != library.pdfPage(token, copy.editionId, 2, 720, page.tag).tag)
+        assertEquals("invalid_page_request", assertFailsWith<ReaderFailure> { library.pdfPage(token, copy.editionId, 2, 1000, null) }.message)
+        assertEquals("page_not_found", assertFailsWith<ReaderFailure> { library.pdfPage(token, copy.editionId, 5, 1080, null) }.message)
+        assertEquals("sign_in_required", assertFailsWith<ReaderFailure> { library.pdfPage("nobody", copy.editionId, 1, 1080, null) }.message)
     }
 
-    @Test fun aScannedPdfSaysItHasNoTextToRead() = scenario { library, provider ->
+    @Test fun aScannedPdfOpensPageByPageInItsOriginalLayout() = scenario { library, provider ->
         val token = library.signIn(ContractLibrary.reader.secret, null)
         val book = library.books(token).first()
-        val scan = Files.readAllBytes(fixtures.resolve("scanned.pdf"))
-        provider.file = scan
-        assertEquals("pdf_without_text", assertFailsWith<ReaderFailure> { library.prepare(token, book) }.message)
+        provider.file = Files.readAllBytes(fixtures.resolve("scanned.pdf"))
+        val copy = library.prepare(token, book)
+        assertEquals("pdf-scan", copy.layout)
+        assertEquals(listOf("pdf-page-0001", "pdf-page-0002"), library.manifest(token, copy.editionId).blocks.map { it.href }.distinct())
+        val layout = library.pdfLayout(token, copy.editionId)
+        assertEquals(false, layout.text)
+        assertEquals("image/jpeg", library.pdfPage(token, copy.editionId, 1, 480, null).type)
+    }
+
+    @Test fun anEpubHasNoPages() = scenario { library, _ ->
+        val token = library.signIn(ContractLibrary.reader.secret, null)
+        val copy = library.prepare(token, library.books(token).first())
+        assertEquals(null, copy.layout)
+        assertEquals("not_a_pdf", assertFailsWith<ReaderFailure> { library.pdfLayout(token, copy.editionId) }.message)
     }
 }

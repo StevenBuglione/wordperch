@@ -842,14 +842,15 @@ internal class Library(
                         throw if (e.reason in LibraryFailure.CONTENT) ReaderFailure(e.reason) else e
                     }
                     // A text PDF becomes the same reading model as an EPUB (#124); anything else must be an EPUB.
-                    val pdf = Pdf.isPdf(path)
-                    val publication = if (pdf) Pdf.readPublication(path) else Epub.readPublication(path)
+                    val pdf = if (Pdf.isPdf(path)) Pdf.read(path) else null
+                    val publication = pdf?.publication ?: Epub.readPublication(path)
                     val originals = Files.createDirectories(staging.resolve("originals"))
                     FileChannel.open(path, WRITE).use { it.force(true) }
                     // The same content digest always names the same verified bytes. Every original keeps the
                     // ".epub" name that backups and restores look for; a PDF is told apart by its own first bytes.
                     Files.move(path, originals.resolve("$digest.epub"), ATOMIC_MOVE)
-                    Staged(digest, title, publication, if (pdf) PDF_TEXT_VERSION else EPUB_TEXT_VERSION)
+                    pdf?.let { keepLayout(digest, it.layout) }
+                    Staged(digest, title, publication, if (pdf != null) PDF_TEXT_VERSION else EPUB_TEXT_VERSION, pdf?.layout)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
@@ -907,7 +908,7 @@ internal class Library(
                 // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
                 NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
                 NoteCarryOver.carryPlaces(db, grant.id, id, edition)
-                ReadingCopy(edition, staged.title, staged.digest, textVersion)
+                ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { if (it.text) "pdf" else "pdf-scan" })
             }
         }
     }
@@ -951,12 +952,107 @@ internal class Library(
 
     suspend fun original(token: String?, edition: String): OriginalEpub = originalFor(grant(token), edition)
 
+    private val originalTickets = java.util.concurrent.ConcurrentHashMap<String, Triple<Grant, String, Long>>()
+
+    /**
+     * A one-time link to the book's original file for the next five minutes, for a phone's or tablet's own browser
+     * to download, which doesn't share the app's sign-in (#124). The reader must be able to open the book now.
+     */
+    suspend fun originalTicket(token: String?, edition: String): String {
+        val grant = grant(token)
+        originalFor(grant, edition)
+        val now = clock.instant().epochSecond
+        originalTickets.entries.removeIf { it.value.third < now }
+        val ticket = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { java.security.SecureRandom().nextBytes(it) })
+        originalTickets[ticket] = Triple(grant, edition, now + 300)
+        return ticket
+    }
+
+    /** The original a [ticket] was issued for, once; the reader's access is checked again. */
+    suspend fun originalByTicket(ticket: String, edition: String): OriginalEpub {
+        val (grant, wanted, expires) = originalTickets.remove(ticket) ?: throw ReaderFailure("sign_in_required")
+        if (wanted != edition || expires < clock.instant().epochSecond) throw ReaderFailure("sign_in_required")
+        return originalFor(grant, edition)
+    }
+
+    /** Where a PDF's drawn pages and layout are kept: derived from the original, so they can always be made again. */
+    private fun pageCache(digest: String): Path = staging.resolve("pages").resolve(digest)
+
+    private val layouts = object : LinkedHashMap<String, PdfLayout>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PdfLayout>) = size > 32
+    }
+
+    private fun keepLayout(digest: String, layout: PdfLayout) {
+        synchronized(layouts) { layouts[digest] = layout }
+        runCatching { writeAtomically(pageCache(digest).resolve("layout-1.json"), Json.encodeToString(layout).encodeToByteArray()) }
+    }
+
+    private fun writeAtomically(target: Path, bytes: ByteArray) {
+        Files.createDirectories(target.parent)
+        val part = Files.createTempFile(target.parent, "page-", ".part")
+        try {
+            Files.write(part, bytes)
+            Files.move(part, target, ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(part)
+        }
+    }
+
+    /** A prepared PDF's pages, for reading it in its original layout (#124). An EPUB has none. */
+    suspend fun pdfLayout(token: String?, edition: String, display: Boolean = false): PdfLayout {
+        val (digest, path) = preparedFile(token, edition, display)
+        return layoutOf(digest, path)
+    }
+
+    private suspend fun layoutOf(digest: String, path: Path): PdfLayout {
+        synchronized(layouts) { layouts[digest] }?.let { return it }
+        return withContext(Dispatchers.IO) {
+            if (!Pdf.isPdf(path)) throw ReaderFailure("not_a_pdf")
+            val kept = pageCache(digest).resolve("layout-1.json")
+            val layout = runCatching { Json.decodeFromString<PdfLayout>(Files.readString(kept)) }.getOrNull()
+                ?: pageGate.withPermit { Pdf.read(path).layout }
+            keepLayout(digest, layout)
+            layout
+        }
+    }
+
+    /** At most two pages are drawn at once: drawing takes memory in proportion to the page. */
+    private val pageGate = kotlinx.coroutines.sync.Semaphore(2)
+
+    /**
+     * Page [page] (from 1) of a prepared PDF, [width] pixels wide, drawn once and then kept. Its tag names the
+     * original, the page and the width, so a reader that already has [known] gets no bytes back.
+     */
+    suspend fun pdfPage(token: String?, edition: String, page: Int, width: Int, known: String?, display: Boolean = false): PageImage {
+        if (width !in PDF_PAGE_WIDTHS) throw ReaderFailure("invalid_page_request")
+        val (digest, path) = preparedFile(token, edition, display)
+        val layout = layoutOf(digest, path)
+        if (page !in 1..layout.pages.size) throw ReaderFailure("page_not_found")
+        val type = if (layout.text) "image/png" else "image/jpeg"
+        val tag = "\"$digest-$page-$width-1\""
+        if (known == tag) return PageImage(tag, type, null)
+        val kept = pageCache(digest).resolve("$page-$width.${if (layout.text) "png" else "jpg"}")
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching { Files.readAllBytes(kept) }.getOrNull() ?: pageGate.withPermit {
+                runCatching { Files.readAllBytes(kept) }.getOrNull()
+                    ?: Pdf.render(path, page - 1, width, layout.text).also { runCatching { writeAtomically(kept, it) } }
+            }
+        }
+        return PageImage(tag, type, bytes)
+    }
+
     private suspend fun originalFor(grant: Grant, edition: String): OriginalEpub {
-        val digest = withEdition(grant, edition) { db, _ ->
-            db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+        val (digest, title) = withEdition(grant, edition) { db, _ ->
+            val digest = db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
                 it.setString(1, edition)
                 it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
             }
+            // The file is named after the book, as its own metadata gives the title.
+            val title = db.prepareStatement("SELECT fields FROM edition_metadata WHERE edition_id=?").use {
+                it.setString(1, edition)
+                it.executeQuery().use { rows -> if (rows.next()) runCatching { Json.decodeFromString<PublicationMetadata>(rows.getString(1)).title }.getOrNull() else null }
+            }
+            digest to title
         }
         check(digest.matches(Regex("[a-f0-9]{64}")))
         return withContext(Dispatchers.IO) {
@@ -978,7 +1074,7 @@ internal class Library(
                 }
             }
             if (checksum.digest().toHexString() != digest) throw ReaderFailure("edition_requires_prepare")
-            OriginalEpub(path, digest, pdf = Pdf.isPdf(path))
+            OriginalEpub(path, digest, pdf = Pdf.isPdf(path), title = title)
         }
     }
 
@@ -1759,6 +1855,7 @@ internal class Library(
                 DisplayBookOpen(
                     editionId = copy.editionId,
                     title = copy.title,
+                    layout = copy.layout,
                     author = author,
                     href = targetHref,
                     offset = targetOffset.coerceIn(0, content.first.length),
@@ -3959,10 +4056,18 @@ internal class ReaderFailure(val reason: String) : Exception(reason)
 /** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
 internal data class ShelfAsk(val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added")
 /** A prepared book's original file: an EPUB, or a PDF when [pdf] (#124). */
-internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false)
+internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null) {
+    /** A file name from the book's title, safe on every system, with the format's own extension. */
+    val fileName: String get() =
+        (title?.replace(Regex("[^\\p{L}\\p{N} ._'-]"), "")?.replace(Regex("\\s+"), " ")?.trim()?.take(80)?.trim('.', ' ')
+            ?.takeIf { it.isNotEmpty() } ?: "book") + if (pdf) ".pdf" else ".epub"
+}
 
 /** A verified book on its way into the database, with the reading text version its format uses. */
-private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String)
+private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String, val layout: PdfLayout? = null)
+
+/** A drawn PDF page: no [bytes] when the reader already has the one [tag] names. */
+internal class PageImage(val tag: String, val type: String, val bytes: ByteArray?)
 
 internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
 internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"

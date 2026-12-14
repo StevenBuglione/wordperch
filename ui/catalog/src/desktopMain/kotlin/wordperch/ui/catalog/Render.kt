@@ -195,8 +195,13 @@ private val shots = listOf(
     Shot("word-translate", clicks = listOf("Translate", "Spanish")) { it.tour = "reader:75:word" },
     Shot("reader") { it.tour = "reader:75:page" },
     Shot("reader-controls", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
-    // A scanned PDF has no text layer: the reader says so instead of offering to try again (#124).
+    // PDFs in their original layout (#124): a text PDF shown as Original, its Display choice, a zoomed TV page,
+    // a scan (pages only), and the choice offered while a text PDF reads as text.
+    Shot("reader-pdf-original") { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
+    Shot("reader-pdf-display", clicks = listOf("Display")) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
+    Shot("reader-pdf-zoom", tap = 0.5f to 0.5f) { it.platform.store.put("reader.pdfView.75", "original"); it.open(Route.Reader("75", "The Tide Clock")) },
     Shot("reader-pdf-scan") { it.open(Route.Reader("75", "Harbor Survey")) },
+    Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
     Shot("plan-choices", clicks = listOf("Personal connections", "Model")) { it.tour = "settings:Intelligence" },
@@ -391,6 +396,9 @@ private val shots = listOf(
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-text", "talk-denied" -> device == Device.TV
     "talk-keys" -> frame !in setOf("tablet", "web")
+    // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
+    "reader-pdf-zoom" -> device != Device.TV
+    "book-details" -> device == Device.TV
     // A TV's tabs show only on their root screens, so there is no deeper place to keep there.
     "tab-place" -> device == Device.TV
     // A remote's focus and the TV's spoken note (#185).
@@ -515,7 +523,8 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     var simulated: wordperch.ui.screens.voice.SimulatedVoice? = null
     override fun voice(scope: CoroutineScope) = talkScript?.let { wordperch.ui.screens.voice.SimulatedVoice(scope, it).also { v -> simulated = v } }
     override val deviceName = "Living room TV"
-    override val canExport = false
+    // Only the Details scene shows the original file to download (#124); real devices can download.
+    override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
     override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-") || preview == "usage-admin"
@@ -583,7 +592,11 @@ fun main(args: Array<String>) {
         shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return", "quiz-card-saved"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
-        scannedPdf = shot.key == "reader-pdf-scan",
+        pdf = when {
+            shot.key == "reader-pdf-scan" -> "scanned"
+            shot.key.startsWith("reader-pdf-") -> "text"
+            else -> null
+        },
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
         savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
@@ -766,6 +779,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
                 mainClock.advanceTimeBy(600)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            } else if (model.isTv && shot.key == "reader-pdf-display") {
+                // On a PDF's pages, Down opens Display (#124).
+                onRoot().performKeyInput { pressKey(Key.DirectionDown) }
             } else if (model.isTv && label in setOf("Display", "Layout", "More", "Settings")) {
                 val (key, steps) = when (label) {
                     "Display" -> Key.DirectionRight to 4

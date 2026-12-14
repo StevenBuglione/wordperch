@@ -372,6 +372,21 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         call.respond(reply)
     }
     // The TV sets a book as the phone does: headings, emphasis, notes, epigraphs and pictures (F-11).
+    // A PDF's pages on the TV (#124), as for a reader's own device.
+    get("/api/v2/display/editions/{edition}/pages") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
+        call.privateResponse()
+        call.respond(library.pdfLayout(token, requireNotNull(call.parameters["edition"]), display = true))
+    }
+    get("/api/v2/display/editions/{edition}/pages/{page}") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
+        call.respondPage(library.pdfPage(token, requireNotNull(call.parameters["edition"]),
+            call.parameters["page"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
+            call.request.queryParameters["width"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
+            call.request.headers[HttpHeaders.IfNoneMatch], display = true))
+    }
     get("/api/v2/display/editions/{edition}/markup") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")

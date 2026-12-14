@@ -3,6 +3,7 @@ package wordperch.server.reading
 import wordperch.server.http.*
 import wordperch.server.library.*
 
+import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
@@ -97,6 +98,27 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respondBytes(bytes, ContentType.parse(type))
     }
+    // A PDF in its original layout (#124): its pages, then each page drawn at a width the reader picks.
+    get("/api/v2/editions/{edition}/pages") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.privateResponse()
+        call.respond(library.pdfLayout(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"])))
+    }
+    get("/api/v2/editions/{edition}/pages/{page}") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        call.respondPage(library.pdfPage(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]),
+            call.parameters["page"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
+            call.request.queryParameters["width"]?.toIntOrNull() ?: throw ReaderFailure("invalid_page_request"),
+            call.request.headers[HttpHeaders.IfNoneMatch]))
+    }
+    post("/api/v2/editions/{edition}/content-link") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val edition = requireNotNull(call.parameters["edition"])
+        val ticket = library.originalTicket(call.request.cookies[readerCookie], edition)
+        call.privateResponse()
+        call.respond(ExportLink("api/v2/editions/$edition/content?ticket=$ticket"))
+    }
     route("/api/v2/editions/{edition}/content") {
         install(PartialContent) { maxRangeCount = 1 }
         get {
@@ -106,10 +128,14 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
                 return@get
             }
             val edition = requireNotNull(call.parameters["edition"])
-            val original = library.original(call.request.cookies[readerCookie], edition)
+            // A one-time ticket stands in for the sign-in when the device's own browser downloads it (#124).
+            val ticket = call.request.queryParameters["ticket"]?.takeIf { it.length == 43 }
+            val original = if (ticket != null) library.originalByTicket(ticket, edition)
+                else library.original(call.request.cookies[readerCookie], edition)
             call.privateResponse()
             // The original file as the library gave it: the EPUB, or the PDF with its own layout (#124).
-            call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=book.${if (original.pdf) "pdf" else "epub"}")
+            call.response.header(HttpHeaders.ContentDisposition,
+                ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, original.fileName).toString())
             call.response.header(HttpHeaders.ETag, "\"${original.sha256}\"")
             call.respond(LocalPathContent(original.path, ContentType.parse(if (original.pdf) "application/pdf" else "application/epub+zip")))
         }

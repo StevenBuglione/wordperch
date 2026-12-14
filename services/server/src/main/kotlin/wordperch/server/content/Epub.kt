@@ -338,4 +338,6 @@ internal data class EpubPublication(val resources: List<ReadingResource>, val me
     val title: String,
     val sourceSha256: String,
     val textVersion: String,
+    /** "pdf" for a text PDF, which also reads in its original layout; "pdf-scan" for one read only that way (#124). */
+    val layout: String? = null,
 )

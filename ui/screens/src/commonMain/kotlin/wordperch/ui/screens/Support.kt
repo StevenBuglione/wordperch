@@ -28,19 +28,16 @@ sealed interface Load<out T> {
     data class Failed(
         val message: String, val signedOut: Boolean = false, val unreachable: Boolean = false,
         val profileChanged: Boolean = false,
-        /** Something about the book itself, such as a scanned PDF (#124): shown under this title, with no "Try again". */
+        /** Something about the book's file itself, such as a locked PDF (#124): shown under this title, with no "Try again". */
         val book: BookProblem? = null,
     ) : Load<Nothing>
 }
 
 /** Why a book can't be read, whatever device opens it: trying again doesn't change the file. */
-data class BookProblem(val title: String, val scan: Boolean = false)
+data class BookProblem(val title: String)
 
 /** The PDF refusals from preparing a book (#124), or null for anything else. */
 internal fun bookProblem(code: String): Load.Failed? = when (code) {
-    "pdf_without_text" -> Load.Failed(
-        "Its pages are pictures, like a scan, so there are no words to show or read aloud. WordPerch can't read scanned PDFs yet.",
-        book = BookProblem("This PDF has no text to read", scan = true))
     "unsupported_pdf_encryption" -> Load.Failed(
         "WordPerch can't open a PDF that needs a password. A copy without the password in your library will open.",
         book = BookProblem("This PDF is locked"))
@@ -80,7 +77,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
         "reader_unavailable" -> Load.Failed("Your server's library isn't connected yet. The owner can connect it in the web app.")
         "book_not_found" -> Load.Failed("This book is no longer in your library.")
         "download_denied" -> Load.Failed("Your library account can't open books for reading. Ask the owner to allow downloads.")
-        "pdf_without_text", "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit" -> bookProblem(e.code)!!
+        "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit" -> bookProblem(e.code)!!
         "permission_denied" -> Load.Failed("The server's owner hasn't allowed this for your account. Ask them if you need it.")
         "intelligence_limit_daily", "intelligence_limit_monthly" -> Load.Failed(wordperch.ui.screens.settings.limitMessage(e.code)!!)
         "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)

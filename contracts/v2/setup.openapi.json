@@ -1599,6 +1599,45 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/content-link": {
+      "post": {
+        "operationId": "originalLink",
+        "description": "A one-use link to the book's original file, for the device's own browser to download (#124).",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "A one-use link to the original", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportLink"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/pages": {
+      "get": {
+        "operationId": "readerPdfLayout",
+        "description": "A prepared PDF's pages for reading in its original layout, with the reader's sign-in (#124).",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Each page's size and where its text begins", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PdfLayout"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/pages/{page}": {
+      "get": {
+        "operationId": "readerPdfPage",
+        "description": "One page drawn at one of the layout's widths: PNG for a text PDF, JPEG for a scan. The ETag never changes for the same page and width.",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "page", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "width", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {"name": "If-None-Match", "in": "header", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "The drawn page", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}, "image/jpeg": {"schema": {"type": "string", "format": "binary"}}}},
+          "304": {"description": "The reader already has this page at this width"},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/editions/{edition}/content": {
       "get": {
         "operationId": "getOriginalEpub",
@@ -1618,11 +1657,17 @@
             "name": "If-Range",
             "in": "header",
             "schema": {"type": "string"}
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "description": "A one-use ticket from content-link, in place of the sign-in.",
+            "schema": {"type": "string"}
           }
         ],
         "responses": {
           "200": {
-            "description": "Authorized original EPUB identified by the source SHA-256 ETag",
+            "description": "Authorized original EPUB or PDF, named after the book and identified by the source SHA-256 ETag",
             "content": {"application/epub+zip": {"schema": {"type": "string", "format": "binary"}}}
           },
           "206": {
@@ -6931,6 +6976,34 @@
         "summary": "A chapter's debrief for the reader shown on this TV, up to their confirmed reading."
       }
     },
+    "/api/v2/display/editions/{edition}/pages": {
+      "get": {
+        "operationId": "displayPdfLayout",
+        "description": "A prepared PDF's pages for reading in its original layout, with the TV's own sign-in (#124).",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Each page's size and where its text begins", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PdfLayout"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/editions/{edition}/pages/{page}": {
+      "get": {
+        "operationId": "displayPdfPage",
+        "description": "One page drawn at one of the layout's widths: PNG for a text PDF, JPEG for a scan. The ETag never changes for the same page and width.",
+        "parameters": [
+          {"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "page", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+          {"name": "width", "in": "query", "required": true, "schema": {"type": "integer"}},
+          {"name": "If-None-Match", "in": "header", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "The drawn page", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}, "image/jpeg": {"schema": {"type": "string", "format": "binary"}}}},
+          "304": {"description": "The reader already has this page at this width"},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/editions/{edition}/markup": {
       "get": {
         "operationId": "displayReaderChapterMarkup",
@@ -7214,7 +7287,8 @@
           "editionId": {"type": "string", "format": "uuid"},
           "title": {"type": "string"},
           "sourceSha256": {"type": "string"},
-          "textVersion": {"type": "string"}
+          "textVersion": {"type": "string"},
+          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", null], "description": "A PDF's pages can be read in their original layout; a scan only that way."}
         }
       },
       "CheckpointRequest": {
@@ -10323,6 +10397,25 @@
         "required": ["path"],
         "properties": {"path": {"type": "string", "description": "Relative to the server; works once, for five minutes, without a session."}}
       },
+      "PdfLayout": {
+        "type": "object",
+        "required": ["text", "widths", "pages"],
+        "properties": {
+          "text": {"type": "boolean", "description": "False for a scan: each page is a chapter with no text."},
+          "widths": {"type": "array", "items": {"type": "integer"}, "description": "The pixel widths a page can be drawn at."},
+          "pages": {"type": "array", "items": {"$ref": "#/components/schemas/PdfPage"}}
+        }
+      },
+      "PdfPage": {
+        "type": "object",
+        "required": ["width", "height", "href", "offset"],
+        "properties": {
+          "width": {"type": "number", "description": "In points, as shown (rotation applied)."},
+          "height": {"type": "number"},
+          "href": {"type": "string", "description": "The chapter this page's text is in."},
+          "offset": {"type": "integer", "description": "Where the page's text begins in that chapter."}
+        }
+      },
       "InboxItem": {
         "type": "object",
         "required": ["id", "kind", "title", "body", "at", "unread"],
@@ -11018,7 +11111,8 @@
           },
           "text": {"type": "string"},
           "sha256": {"type": "string"},
-          "revision": {"type": "integer", "description": "The saved place's revision, which the TV saves against."}
+          "revision": {"type": "integer", "description": "The saved place's revision, which the TV saves against."},
+          "layout": {"type": ["string", "null"], "enum": ["pdf", "pdf-scan", null], "description": "As for ReadingCopy."}
         },
         "required": ["editionId", "title", "href", "offset", "sections", "text", "sha256"]
       },

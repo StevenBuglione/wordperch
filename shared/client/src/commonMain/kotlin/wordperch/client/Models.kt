@@ -61,7 +61,13 @@ import kotlinx.serialization.json.JsonElement
     val libraries: List<String>, val books: List<ShelfBook>, val nextCursor: String? = null, val total: Int? = null,
     val counts: ShelfCounts? = null, val syncing: CatalogProgress? = null,
 )
-@Serializable data class ReadingCopy(val editionId: String, val title: String, val sourceSha256: String, val textVersion: String)
+/** [layout] is "pdf" for a PDF that also reads in its original layout, "pdf-scan" for one read only that way (#124). */
+@Serializable data class ReadingCopy(val editionId: String, val title: String, val sourceSha256: String, val textVersion: String, val layout: String? = null)
+
+/** One page of a PDF: its size in points, and where its text begins in the reading text (#124). */
+@Serializable data class PdfPage(val width: Float, val height: Float, val href: String, val offset: Int)
+/** A PDF's pages, and the pixel widths the server draws them at. A scan has no [text]: a place is a page. */
+@Serializable data class PdfLayout(val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>)
 @Serializable data class BlockDescriptor(val id: String, val href: String, val spineIndex: Int, val start: Int, val end: Int, val sha256: String)
 @Serializable data class ReadingManifest(val editionId: String, val sourceSha256: String, val textVersion: String, val blocks: List<BlockDescriptor>)
 @Serializable data class TextBlock(val descriptor: BlockDescriptor, val text: String)
@@ -259,6 +265,8 @@ fun noteTags(body: String): List<String> {
     val sections: List<SectionInfo>, val text: String, val sha256: String,
     /** The saved place's revision; the TV saves against it. */
     val revision: Int = 0,
+    /** As for [ReadingCopy.layout]. */
+    val layout: String? = null,
 )
 /** What a TV's save did: [saved], or not because another device moved on to [checkpoint]. */
 @Serializable data class DisplaySaveReply(val saved: Boolean, val checkpoint: Checkpoint)

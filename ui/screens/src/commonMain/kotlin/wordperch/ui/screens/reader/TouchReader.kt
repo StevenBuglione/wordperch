@@ -160,6 +160,8 @@ private class TouchBook(
     val detail: DisplayBookDetail?,
     /** Read from this device's saved copy, without the server. */
     val offline: Boolean = false,
+    /** "pdf" or "pdf-scan" for a PDF with pages to show in their original layout (#124). */
+    val layout: String? = null,
 )
 
 /** Where a block sits in the book: its chapter, the share read, and time left in the chapter and in the book. */
@@ -300,6 +302,12 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     }
 
     fun lineHeight(base: Float) = base * when (spacing) { "compact" -> 0.88f; "relaxed" -> 1.14f; else -> 1f }
+
+    // Text or Original belongs to this one book on this device, apart from its look (#124).
+    private val pdfKey = book?.let { "reader.pdfView.$it" }
+    /** A text PDF shown as its pages in their original layout rather than as text. */
+    var original by mutableStateOf(pdfKey?.let { device.get(it) } == "original"); private set
+    fun original(on: Boolean) { original = on; pdfKey?.let { device.put(it, if (on) "original" else "text") } }
 }
 
 /** Reads the server's verified text blocks and keeps the position in step with other devices. */
@@ -310,7 +318,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         try {
             val copy = client.prepare(route.id)
             val detail = runCatching { client.bookDetail(route.id) }.getOrNull()
-            TouchBook(copy.editionId, client.manifest(copy.editionId), client.progress(copy.editionId), detail)
+            TouchBook(copy.editionId, client.manifest(copy.editionId), client.progress(copy.editionId), detail, layout = copy.layout)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -339,14 +347,18 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
         .then(if (opened.state is Load.Ready) Modifier else Modifier.windowInsetsPadding(safe))) {
     when (val st = opened.state) {
         Load.Loading -> Column(Modifier.fillMaxSize()) {
-            TopBar(model, route.title, null, panel = false, onType = null)
+            ReaderTopBar(model, route.title, null, panel = false, onType = null)
             Box(Modifier.padding(horizontal = wp.sizes.spaceMarginX.dp)) { Skeletons(5) }
         }
         is Load.Failed -> Column(Modifier.fillMaxSize()) {
-            TopBar(model, route.title, null, panel = false, onType = null)
+            ReaderTopBar(model, route.title, null, panel = false, onType = null)
             Failed(model, st, opened.retry, Modifier.fillMaxWidth())
         }
-        is Load.Ready -> TouchPages(model, client, route.id, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value, look,
+        // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
+        is Load.Ready -> if (st.value.layout == "pdf-scan" || (st.value.layout == "pdf" && look.original))
+            OriginalPages(model, client, st.value.edition, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() },
+                st.value.checkpoint, look, canShowText = st.value.layout == "pdf")
+        else TouchPages(model, client, route.id, route.title.ifBlank { st.value.detail?.book?.title.orEmpty() }, st.value, look,
             route.href.takeIf { route !in model.jumpsDone }, route.placing, onReadOn = { model.jumpsDone += route })
     }
     }
@@ -366,7 +378,7 @@ private fun Tool(icon: WpIcon, label: String, onClick: () -> Unit, on: Boolean =
 
 /** Back, the book and chapter, and the reading tools; a solid panel while the controls are up. */
 @Composable
-private fun TopBar(model: AppModel, title: String, chapter: String?, panel: Boolean, onType: (() -> Unit)?, onTitle: (() -> Unit)? = null, extra: @Composable () -> Unit = {}) {
+internal fun ReaderTopBar(model: AppModel, title: String, chapter: String?, panel: Boolean, onType: (() -> Unit)?, onTitle: (() -> Unit)? = null, extra: @Composable () -> Unit = {}) {
     val c = wp.colors
     val tablet = !wp.isPhone
     Row(
@@ -1108,7 +1120,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
         // The top bar while reading; with the controls up, the control layer has its own.
         if (!controls && !drawer) Box(Modifier.align(Alignment.TopCenter)) {
-            TopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
+            ReaderTopBar(model, title, chapterLabel, panel = controls, onType = { sheet = if (sheet == "type") null else "type" },
                 onTitle = { model.open(Route.Book(bookId, title)) }) {
                 if (!phone || controls) Tool(WpIcons.search, "Search in book", { findWords = ""; sheet = if (sheet == "find") null else "find" }, on = sheet == "find")
                 if (!phone || controls) Tool(WpIcons.list, "Contents", { sheet = if (sheet == "contents") null else "contents" }, on = sheet == "contents")
@@ -1180,7 +1192,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 }
             }
             "type" -> if (!phone) Box(Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 24.dp)) {
-                WpSheet("Display", Modifier.width(400.dp).heightIn(max = 680.dp)) { DisplayOptions(look, model.platform) }
+                WpSheet("Display", Modifier.width(400.dp).heightIn(max = 680.dp)) { DisplayOptions(look, model.platform, pdf = book.layout == "pdf") }
             }
             "note" -> picked?.let { passage ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
@@ -1317,7 +1329,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     if (phone) {
         PageDrawer("Display", sheet == "type", { if (sheet == "type") sheet = null }) {
-            DisplayOptions(look, model.platform)
+            DisplayOptions(look, model.platform, pdf = book.layout == "pdf")
         }
         PageDrawer("Contents", sheet == "contents", { if (sheet == "contents") sheet = null }, contents)
     }
@@ -1401,8 +1413,21 @@ internal fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
 
 /** Display: the page's theme, typeface, size, spacing, margins and justification, as the prototype's sheet. */
 @Composable
-private fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform) {
+internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pdf: Boolean = false, pages: Boolean = false) {
     val c = wp.colors
+    // A text PDF reads as text, or as its pages in their original layout (#124).
+    if (pdf) {
+        Choice("Show", listOf("text" to "Text", "original" to "Original"), if (pages) "original" else "text") { look.original(it == "original") }
+        if (!pages) androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+    }
+    // The pages are pictures as printed: the text's look doesn't apply to them.
+    if (pages) {
+        WpText(if (pdf) "Pages show as printed. Text sets the book with your theme and size, and reads it aloud."
+            else "This PDF is scanned, so its pages show as they are, with no text to set or read aloud.",
+            13f, c.text3, Modifier.fillMaxWidth().padding(bottom = 8.dp), lineHeight = 1.4f)
+        DeviceOptions(look, platform)
+        return
+    }
     val at = scales.indexOfFirst { it >= look.scale - 0.001f }.takeIf { it >= 0 } ?: scales.lastIndex
     var section by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     val textScroll = rememberScrollState()
@@ -1429,14 +1454,20 @@ private fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform) {
             if (look.layout == "pages" && !wp.isPhone) Choice("Pages", listOf("1" to "One", "2" to "Two side by side"), look.columns.toString()) { look.columns(it.toInt()) }
         }
         if (look.ownLook) BookLookNote(look)
-        // Brightness and turning belong to the device and the room, so they apply in every book.
-        if (platform.canSetBrightness || platform.canLockPortrait) {
-            androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
-            if (platform.canSetBrightness) Brightness(look)
-            if (platform.canLockPortrait) Choice("Orientation", listOf("turn" to "Auto-rotate", "upright" to "Portrait"),
-                if (look.portrait) "upright" else "turn") { look.portrait(it == "upright") }
-            WpText("These apply in every book on this ${if (platform.canLockPortrait) "phone" else "device"}.", 13f, wp.colors.text3, lineHeight = 1.4f)
-        }
+        DeviceOptions(look, platform)
+    }
+}
+
+/** Brightness and turning belong to the device and the room, so they apply in every book. */
+@Composable
+private fun DeviceOptions(look: ReaderLook, platform: Platform) {
+    if (!platform.canSetBrightness && !platform.canLockPortrait) return
+    Column(verticalArrangement = Arrangement.spacedBy(if (LocalShortPhone.current) 10.dp else 16.dp)) {
+        androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(1.dp).background(wp.colors.hairline))
+        if (platform.canSetBrightness) Brightness(look)
+        if (platform.canLockPortrait) Choice("Orientation", listOf("turn" to "Auto-rotate", "upright" to "Portrait"),
+            if (look.portrait) "upright" else "turn") { look.portrait(it == "upright") }
+        WpText("These apply in every book on this ${if (platform.canLockPortrait) "phone" else "device"}.", 13f, wp.colors.text3, lineHeight = 1.4f)
     }
 }
 

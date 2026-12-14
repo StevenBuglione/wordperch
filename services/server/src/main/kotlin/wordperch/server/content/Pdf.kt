@@ -7,6 +7,14 @@ import java.nio.file.Path
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile
 import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.pdmodel.PDPage
+import org.apache.pdfbox.rendering.ImageType
+import org.apache.pdfbox.rendering.PDFRenderer
+import java.io.ByteArrayOutputStream
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import kotlinx.serialization.Serializable
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException
 import org.apache.pdfbox.text.PDFTextStripper
 
@@ -16,6 +24,22 @@ private const val MAX_PDF_PAGES = 5000
 /** Pages per chapter when the PDF has no outline. */
 internal const val PDF_PAGES_PER_GROUP = 10
 private const val MAX_TITLE = 200
+/** The widths, in pixels, a page is drawn at; a reader takes the smallest that covers its screen. */
+internal val PDF_PAGE_WIDTHS = listOf(480, 720, 1080, 1440, 2160)
+/** A very tall page is drawn no taller than this, whatever width was asked for. */
+private const val MAX_PAGE_PIXELS_HIGH = 6480
+
+/** One page of a PDF as printed: its size in points, and where its text begins in the reading text. */
+@Serializable internal data class PdfPage(val width: Float, val height: Float, val href: String, val offset: Int)
+
+/**
+ * A PDF's pages for reading in their original layout (#124). [text] is false for a scan: its pages are pictures, and
+ * each is a chapter of its own with no text, so a place is a page.
+ */
+@Serializable internal data class PdfLayout(val text: Boolean, val widths: List<Int>, val pages: List<PdfPage>)
+
+/** The reading text and the pages of one PDF, from one pass over it. */
+internal class PdfBook(val publication: EpubPublication, val layout: PdfLayout)
 
 private val pdfWhitespace = Regex("[\\p{Z}\\s]+")
 private val pageNumber = Regex("(?i)^(page\\s+)?(\\d{1,5}|[ivxlcdm]{1,7})(\\s+of\\s+\\d{1,5})?$")
@@ -31,10 +55,15 @@ private val pdfLog = org.slf4j.LoggerFactory.getLogger("wordperch.server.content
  * EPUB chapter is, so Page, Focus, Listen, notes and progress work unchanged. A chapter from the outline starts
  * with its title, which [markup] marks as its heading.
  *
- * A PDF without a text layer (a scan, or pictures of pages) is refused with `pdf_without_text`: this slice does no
- * OCR. The original stays stored for download.
+ * A PDF without a text layer (a scan, or pictures of pages) has one empty chapter per page and is read as its
+ * pages in their original layout (#124); there is no OCR. The original stays stored for download.
  */
 internal object Pdf {
+    init {
+        // Pages are drawn off screen: never look for a display, even on a desktop with one.
+        System.setProperty("java.awt.headless", "true")
+    }
+
     /** A PDF starts with `%PDF-`, which the format allows anywhere in the first 1024 bytes. */
     fun isPdf(path: Path): Boolean = runCatching {
         Files.newInputStream(path).use { it.readNBytes(1024) }.decodeToString().contains("%PDF-")
@@ -113,15 +142,24 @@ internal object Pdf {
         return out
     }
 
-    /** The chapter's paragraphs with its outline title as the first, unless the page already begins with it. */
-    private fun withTitle(blocks: List<String>, title: String?): List<String> {
-        if (title == null) return blocks
-        val first = blocks.firstOrNull() ?: return listOf(title)
+    /**
+     * The chapter's paragraphs with its outline title as the first, unless the page already begins with it, and how
+     * many paragraphs that added in front of the rest.
+     */
+    private fun withTitle(blocks: List<String>, title: String?): Pair<List<String>, Int> {
+        if (title == null) return blocks to 0
+        val first = blocks.firstOrNull() ?: return listOf(title) to 1
         return when {
-            first.equals(title, ignoreCase = true) -> blocks
-            first.startsWith("$title ", ignoreCase = true) -> listOf(first.take(title.length), first.drop(title.length + 1)) + blocks.drop(1)
-            else -> listOf(title) + blocks
+            first.equals(title, ignoreCase = true) -> blocks to 0
+            first.startsWith("$title ", ignoreCase = true) -> listOf(first.take(title.length), first.drop(title.length + 1)) + blocks.drop(1) to 1
+            else -> listOf(title) + blocks to 1
         }
+    }
+
+    /** The page's size as it is shown: its crop box, turned when the page is rotated. */
+    private fun size(page: PDPage): Pair<Float, Float> {
+        val box = page.cropBox ?: page.mediaBox
+        return if (page.rotation % 180 != 0) box.height to box.width else box.width to box.height
     }
 
     private fun stripper() = PDFTextStripper().apply {
@@ -133,28 +171,86 @@ internal object Pdf {
         // PDFBox's own thresholds decide where a paragraph ends: a larger gap than between lines, or an indent.
     }
 
-    fun readPublication(path: Path): EpubPublication = try {
-        load(path).use { doc ->
-            if (doc.numberOfPages !in 1..MAX_PDF_PAGES) throw ReaderFailure(if (doc.numberOfPages == 0) "invalid_pdf" else "pdf_text_limit")
-            val stripper = stripper()
-            var total = 0
-            var letters = 0
-            val resources = plan(doc).map { part ->
-                val blocks = withTitle((part.first..part.last).flatMap { paragraphs(stripper, doc, it) }, part.title)
-                val text = blocks.joinToString("\n\n")
-                total += text.length
-                if (total > MAX_PDF_TEXT) throw ReaderFailure("pdf_text_limit")
-                letters += text.count(Char::isLetter) - (part.title?.count(Char::isLetter) ?: 0)
-                ReadingResource(part.href, text, text.length, sha256(text.encodeToByteArray()))
-            }
-            // Outline titles alone are not text to read: a scan with bookmarks still has nothing on its pages.
-            if (letters < maxOf(32, 4 * doc.numberOfPages)) throw ReaderFailure("pdf_without_text")
-            EpubPublication(resources, metadata(doc))
-        }
+    fun readPublication(path: Path): EpubPublication = read(path).publication
+
+    fun read(path: Path): PdfBook = try {
+        load(path).use(::extract)
     } catch (error: ReaderFailure) {
         throw error
     } catch (error: Exception) {
         pdfLog.warn("PDF rejected: {}", error.javaClass.simpleName)
+        throw ReaderFailure("invalid_pdf")
+    }
+
+    private fun extract(doc: PDDocument): PdfBook {
+        val count = doc.numberOfPages
+        if (count !in 1..MAX_PDF_PAGES) throw ReaderFailure(if (count == 0) "invalid_pdf" else "pdf_text_limit")
+        val sizes = doc.pages.map(::size)
+        val stripper = stripper()
+        var total = 0
+        var letters = 0
+        val resources = mutableListOf<ReadingResource>()
+        val pages = mutableListOf<PdfPage>()
+        for (part in plan(doc)) {
+            val raw = mutableListOf<String>()
+            val firstBlock = (part.first..part.last).map { page -> raw.size.also { raw += paragraphs(stripper, doc, page) } }
+            val (blocks, added) = withTitle(raw, part.title)
+            val text = blocks.joinToString("\n\n")
+            total += text.length
+            if (total > MAX_PDF_TEXT) throw ReaderFailure("pdf_text_limit")
+            letters += text.count(Char::isLetter) - (part.title?.count(Char::isLetter) ?: 0)
+            resources += ReadingResource(part.href, text, text.length, sha256(text.encodeToByteArray()))
+            // Each page starts where its first paragraph does; a page without text, where the next text begins.
+            val starts = blocks.runningFold(0) { at, block -> at + block.length + 2 }
+            firstBlock.forEachIndexed { i, block ->
+                val index = if (i == 0) 0 else block + added
+                val (width, height) = sizes[part.first + i]
+                pages += PdfPage(width, height, part.href, if (index < blocks.size) starts[index] else text.length)
+            }
+        }
+        // Outline titles alone are not text to read: a scan with bookmarks still has nothing on its pages. A scan is
+        // read page by page in its original layout, so each page is a chapter with no text, and a place is a page.
+        if (letters < maxOf(32, 4 * count)) {
+            val empty = sha256(ByteArray(0))
+            val hrefs = (1..count).map { "pdf-page-%04d".format(it) }
+            return PdfBook(EpubPublication(hrefs.map { ReadingResource(it, "", 0, empty) }, metadata(doc)),
+                PdfLayout(false, PDF_PAGE_WIDTHS, sizes.mapIndexed { i, (w, h) -> PdfPage(w, h, hrefs[i], 0) }))
+        }
+        return PdfBook(EpubPublication(resources, metadata(doc)), PdfLayout(true, PDF_PAGE_WIDTHS, pages))
+    }
+
+    /**
+     * Page [page] (from 0) drawn [width] pixels wide: a PNG for a text PDF, whose lettering must stay sharp, or a JPEG
+     * for a scan, whose pages are photographs. A very tall page is drawn narrower so it stays a sensible size.
+     */
+    fun render(path: Path, page: Int, width: Int, text: Boolean): ByteArray = try {
+        load(path).use { doc ->
+            if (page !in 0 until doc.numberOfPages) throw ReaderFailure("page_not_found")
+            val (w, h) = size(doc.getPage(page))
+            if (w <= 0f || h <= 0f) throw ReaderFailure("invalid_pdf")
+            val scale = minOf(width / w, MAX_PAGE_PIXELS_HIGH / h)
+            val image = PDFRenderer(doc).renderImage(page, scale, ImageType.RGB)
+            val out = ByteArrayOutputStream()
+            if (text) {
+                ImageIO.write(image, "png", out)
+            } else {
+                val writer = ImageIO.getImageWritersByFormatName("jpeg").next()
+                try {
+                    ImageIO.createImageOutputStream(out).use { stream ->
+                        writer.output = stream
+                        val options = writer.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = 0.85f }
+                        writer.write(null, IIOImage(image, null, null), options)
+                    }
+                } finally {
+                    writer.dispose()
+                }
+            }
+            out.toByteArray()
+        }
+    } catch (error: ReaderFailure) {
+        throw error
+    } catch (error: Exception) {
+        pdfLog.warn("PDF page not drawn: {}", error.javaClass.simpleName)
         throw ReaderFailure("invalid_pdf")
     }
 

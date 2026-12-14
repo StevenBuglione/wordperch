@@ -64,10 +64,47 @@ class PdfTest {
     }
 
     @Test
-    fun aScanHasNoTextToRead() {
+    fun eachPageKnowsWhereItsTextBegins() {
+        val book = Pdf.read(fixtures.resolve("text.pdf"))
+        val layout = book.layout
+        assertTrue(layout.text)
+        assertEquals(4, layout.pages.size)
+        // US Letter, as the fixture is written.
+        assertTrue(layout.pages.all { it.width == 612f && it.height == 792f })
+        val texts = book.publication.resources.associate { it.href to it.text }
+        assertEquals(listOf("pdf-pages-0001-0001" to 0, "pdf-pages-0002-0003" to 0), layout.pages.take(2).map { it.href to it.offset })
+        // Page 3 continues "The Keeper" with its own paragraph; page 4 starts "The Storm".
+        val third = layout.pages[2]
+        assertEquals("pdf-pages-0002-0003", third.href)
+        assertTrue(texts.getValue(third.href).substring(third.offset).startsWith("In winter the clock ran slow."), texts.getValue(third.href).substring(third.offset))
+        assertEquals("pdf-pages-0004-0004" to 0, layout.pages[3].href to layout.pages[3].offset)
+    }
+
+    @Test
+    fun aScanIsReadPageByPageWithoutText() {
         val path = fixtures.resolve("scanned.pdf")
         assertTrue(Pdf.isPdf(path))
-        assertEquals("pdf_without_text", assertFailsWith<ReaderFailure> { Pdf.readPublication(path) }.message)
+        val book = Pdf.read(path)
+        assertEquals(listOf("pdf-page-0001", "pdf-page-0002"), book.publication.resources.map { it.href })
+        assertTrue(book.publication.resources.all { it.text.isEmpty() })
+        assertEquals("Harbor Survey (scanned)", book.publication.metadata.title)
+        assertFalse(book.layout.text)
+        assertEquals(listOf("pdf-page-0001" to 0, "pdf-page-0002" to 0), book.layout.pages.map { it.href to it.offset })
+    }
+
+    @Test
+    fun pagesAreDrawnAtTheWidthAskedForAsPngOrJpeg() {
+        val text = Pdf.render(fixtures.resolve("text.pdf"), 1, 720, text = true)
+        val image = javax.imageio.ImageIO.read(text.inputStream())
+        assertEquals(720, image.width)
+        assertEquals(931, image.height)
+        assertEquals(0x89.toByte(), text[0])
+        // The page has dark lettering on white: some pixels are dark.
+        assertTrue((0 until image.height step 4).any { y -> (0 until image.width step 4).any { x -> image.getRGB(x, y) and 0xff < 100 } })
+        val scan = Pdf.render(fixtures.resolve("scanned.pdf"), 0, 480, text = false)
+        assertEquals(listOf(0xff.toByte(), 0xd8.toByte()), scan.take(2))
+        assertEquals(480, javax.imageio.ImageIO.read(scan.inputStream()).width)
+        assertEquals("page_not_found", assertFailsWith<ReaderFailure> { Pdf.render(fixtures.resolve("scanned.pdf"), 2, 480, text = false) }.message)
     }
 
     @Test

@@ -191,7 +191,10 @@ internal fun TvReader(model: AppModel, route: Route.Reader) {
                         if (model.route == route) model.notice = "Couldn’t match the quote at this location."
                     }
                 }
-                TvPages(model, client, route.id, st.value, look, route.href != null)
+                // A scanned PDF is read only as its pages; a text PDF as its pages when the reader chose Original (#124).
+                val layout = st.value.open.layout
+                if (layout == "pdf-scan" || (layout == "pdf" && look.original)) TvOriginal(model, client, st.value.open, look)
+                else TvPages(model, client, route.id, st.value, look, route.href != null)
             }
         }
     }
@@ -637,7 +640,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         }
                     }) { b -> panel = null; scope.launch { go(b.href, offset = b.offset) } }
             }
-            "type" -> TvDisplay(look, open.title, Modifier.align(Alignment.TopEnd))
+            "type" -> TvDisplay(look, open.title, Modifier.align(Alignment.TopEnd), pdf = open.layout == "pdf")
             "talk" -> talk?.let { voice ->
                 Column(Modifier.align(Alignment.BottomStart).padding(start = wp.sizes.spaceMarginX.dp, bottom = 60.dp).width(1100.dp)
                     .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(36.dp),
@@ -750,7 +753,7 @@ private val marginSet = listOf("narrow" to "Narrow", "normal" to "Normal", "wide
 
 /** Display: how the page is set on this TV. Left and right change the focused setting. */
 @Composable
-private fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier) {
+internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf: Boolean = false, pages: Boolean = false) {
     val c = wp.colors
     val first = remember { FocusRequester() }
     Column(modifier.padding(end = wp.sizes.spaceMarginX.dp, top = 90.dp).width(640.dp)
@@ -759,8 +762,17 @@ private fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier) {
             WpText("Display", 32f, c.text1, Modifier.weight(1f), weight = FontWeight.SemiBold)
             WpText("Changes show on the page", 20f, c.text3)
         }
+        // A text PDF reads as text, or as its pages in their original layout (#124).
+        if (pdf) DisplayRow("Show", if (pages) "Original" else "Text", Modifier.focusRequester(first)) { look.original(!pages) }
+        if (pages) {
+            WpText(if (pdf) "Pages show as printed. Text sets the book with your theme and size."
+                else "This PDF is scanned, so its pages show as they are, with no text to set.", 18f, c.text3,
+                Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp), lineHeight = 1.4f)
+            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+            return@Column
+        }
         val theme = pageThemes.indexOf(look.theme).coerceAtLeast(0)
-        DisplayRow("Theme", look.theme.label, Modifier.focusRequester(first)) { d -> look.theme(pageThemes[(theme + d).mod(pageThemes.size)]) }
+        DisplayRow("Theme", look.theme.label, if (pdf) Modifier else Modifier.focusRequester(first)) { d -> look.theme(pageThemes[(theme + d).mod(pageThemes.size)]) }
         val scale = tvScales.indexOfFirst { it >= look.scale - 0.01f }.takeIf { it >= 0 } ?: 2
         DisplayRow("Text size", null, dots = scale to tvScales.size) { d -> look.scale(tvScales[(scale + d).coerceIn(0, tvScales.size - 1)]) }
         DisplayRow("Font", if (look.serif) "Newsreader" else "Inter") { look.serif(!look.serif) }

@@ -186,7 +186,9 @@ internal fun readingPosition(db: Connection, editionId: String, href: String?, o
         read += len
         wordsRead += w
     }
-    val percent = if (total <= 0L) 0 else ((read * 100L) / total).toInt().coerceIn(0, 100)
+    // A scanned PDF has pages but no text: how far in is how many of its pages come before this one (#124).
+    val percent = if (total <= 0L) sections.indexOfFirst { it.first == href } * 100 / sections.size
+        else ((read * 100L) / total).toInt().coerceIn(0, 100)
     return ReadingPosition(percent, chapter.coerceAtLeast(1), chapters, minutesFor(total - read), minutesFor(total),
         (words - wordsRead).toInt().coerceAtLeast(0), words.toInt())
 }
@@ -203,6 +205,8 @@ internal data class DisplayBookOpen(
     val sha256: String,
     /** The saved place's revision, which the TV saves against so it never overwrites a further place unseen. */
     val revision: Int = 0,
+    /** As for [wordperch.server.content.ReadingCopy.layout]: whether this is a PDF with pages to show (#124). */
+    val layout: String? = null,
 )
 
 @Serializable

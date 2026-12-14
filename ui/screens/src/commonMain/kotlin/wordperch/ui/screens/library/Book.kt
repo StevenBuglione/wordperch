@@ -1,5 +1,6 @@
 package wordperch.ui.screens.library
 
+import kotlinx.coroutines.launch
 import wordperch.ui.screens.reader.minutesAt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -283,7 +285,8 @@ private fun BookTabs(detail: DisplayBookDetail, selected: Int, onSelect: (Int) -
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         WpChip("Chapters", selected == 0, { onSelect(0) }, count = chapterCount(detail))
         WpChip("Notebook", selected == 1, { onSelect(1) }, count = noteCount(detail))
-        if (details && detail.about != null) WpChip("Details", selected == 2, { onSelect(2) })
+        // Details also holds the original file to download, on every device but a TV (#124).
+        if (details && (detail.about != null || !wp.isTv)) WpChip("Details", selected == 2, { onSelect(2) })
     }
 }
 
@@ -434,7 +437,7 @@ private fun PhoneBook(model: AppModel, detail: DisplayBookDetail, reload: () -> 
                 when (tab) {
                     0 -> window(detail).ifEmpty { NoChapters(); emptyList() }.forEach { s -> ChapterRow(model, detail, s) }
                     1 -> BookNotes(model, detail)
-                    else -> AboutText(detail)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) { AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(20.dp).widthIn(max = 720.dp))
@@ -472,6 +475,36 @@ private fun BookNotes(model: AppModel, detail: DisplayBookDetail) {
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { detail.notes.forEach { NoteQuote(it, Modifier.widthIn(max = 760.dp), passageOf(model, it)) } }
+}
+
+/** The book's file as the library keeps it, an EPUB or a PDF, to open in another app (#124). Not on a TV. */
+@Composable
+private fun OriginalDownload(model: AppModel, detail: DisplayBookDetail) {
+    val client = model.client ?: return
+    if (model.isTv || !model.platform.canExport) return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        WpText("Original file", 13f, wp.colors.text3, weight = FontWeight.SemiBold)
+        WpText("The file as your library keeps it, with its own layout, to open in another app.", 15f, wp.colors.text2, lineHeight = 1.45f)
+        WpButton("Download original", {
+            busy = true
+            scope.launch {
+                try {
+                    // The device's own browser downloads it with a one-time link, as for an export.
+                    val copy = client.prepare(detail.book.id)
+                    model.platform.openUrl(client.originalLink(copy.editionId))
+                    model.notice = "The original file is downloading."
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    model.notice = "Couldn't download it. ${wordperch.ui.screens.failure(e).message}"
+                } finally {
+                    busy = false
+                }
+            }
+        }, kind = ButtonKind.SECONDARY, icon = WpIcons.download, enabled = !busy, compact = true)
+    }
 }
 
 @Composable
@@ -546,7 +579,7 @@ private fun TabletBook(model: AppModel, detail: DisplayBookDetail, reload: () ->
                 when (tab) {
                     0 -> ChapterCards(model, detail)
                     1 -> Box(Modifier.padding(horizontal = 40.dp)) { BookNotes(model, detail) }
-                    else -> Box(Modifier.padding(horizontal = 40.dp)) { AboutText(detail) }
+                    else -> Column(Modifier.padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) { AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(40.dp).widthIn(max = 720.dp))
