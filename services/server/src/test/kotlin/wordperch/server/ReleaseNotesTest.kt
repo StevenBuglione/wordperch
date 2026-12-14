@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import wordperch.server.install.Store
+import wordperch.server.release.ReleaseInfo
 import wordperch.server.release.ReleaseNotes
 import wordperch.server.release.ServerRelease
 
@@ -71,7 +72,8 @@ class ReleaseNotesTest {
         val body = Json.parseToJsonElement(release.bodyAsText()).jsonObject
         val version = Files.readString(java.nio.file.Path.of(System.getProperty("wordperch.projectRoot"), "gradle/wordperch-version.txt")).trim()
         assertEquals(version, body["version"]!!.jsonPrimitive.content)
-        assertEquals(0, body["build"]!!.jsonPrimitive.int, "A test build is a development build")
+        // A development build reports 0; a household build reports the number it was built with.
+        assertEquals(ReleaseInfo.current.build, body["build"]!!.jsonPrimitive.int)
         assertEquals(setOf("version", "build"), body.keys)
 
         val notes = client.get("/release-notes")
