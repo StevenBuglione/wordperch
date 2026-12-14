@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -51,6 +52,17 @@ class HouseholdError(RuntimeError):
     """A failed check with a message suitable for the operator."""
 
 
+# AI providers (#208). The owner's private choice is ai.json. Each promotion writes agents/<build>.env from it, which
+# start reads for that build only, so a restored older build never sees providers it doesn't know.
+AI_CONFIG = HOME / "ai.json"
+AGENTS = HOME / "agents"
+AI_PROVIDERS = ("claude", "codex", "openrouter")
+# The loader and C libraries Claude's image holds (ClaudeImage.runtimeFiles).
+GLIBC_FILES = ("ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
+OPENROUTER_SETTINGS = {"model": "WORDPERCH_OPENROUTER_MODEL", "endpoint": "WORDPERCH_OPENROUTER_ENDPOINT",
+                       "ceilingUsd": "WORDPERCH_OPENROUTER_CEILING_USD"}
+
+
 def require(ok, message):
     if not ok:
         raise HouseholdError(message)
@@ -67,6 +79,223 @@ def output(*args):
 def sha(path):
     with path.open("rb") as f:
         return file_digest(f, "sha256").hexdigest()
+
+
+def ai_config():
+    """The owner's choice of AI providers, or None: without ai.json every provider stays off."""
+    if not AI_CONFIG.exists() and not AI_CONFIG.is_symlink():
+        return None
+    info = AI_CONFIG.lstat()
+    require(AI_CONFIG.is_file() and not AI_CONFIG.is_symlink() and info.st_uid == os.getuid() and not info.st_mode & 0o077,
+            "Use a private, owner-only ai.json (mode 0600). See deploy/household.")
+    try:
+        config = json.loads(AI_CONFIG.read_text())
+    except ValueError:
+        raise HouseholdError("ai.json is not valid JSON. Rewrite it with tools/release/household ai.") from None
+    providers = config.get("providers") if isinstance(config, dict) else None
+    require(isinstance(providers, list) and all(p in AI_PROVIDERS for p in providers) and len(set(providers)) == len(providers),
+            "ai.json must list providers from " + ", ".join(AI_PROVIDERS) + ", each once")
+    return config
+
+
+def published_claude(source):
+    """Anthropic's published Linux builds that this source accepts, by version (AnthropicBuilds)."""
+    path = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/claude/Claude.kt"
+    block = re.search(r"object AnthropicBuilds \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
+    return dict(re.findall(r'"(\d+\.\d+\.\d+)" to "([0-9a-f]{64})"', block.group(1))) if block else {}
+
+
+def glibc_source(config):
+    """The folder with Claude's C library: the one ai.json names, or the local Nix store's. Nothing is downloaded."""
+    chosen = (config.get("claude") or {}).get("glibc")
+    if chosen:
+        return Path(chosen)
+    try:
+        out = subprocess.run(["nix", "eval", "--offline", "--raw", "nixpkgs#glibc.outPath"], text=True, capture_output=True,
+                             timeout=120, check=True).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return Path(out) / "lib"
+
+
+def ai_plan(config, published=None):
+    """What each listed provider needs, and why one can't be listed. Reads files only; changes nothing."""
+    plan = {"providers": list(config["providers"]), "problems": {}}
+    if "claude" in plan["providers"]:
+        program = Path(str((config.get("claude") or {}).get("program", "")))
+        if not program.is_absolute() or not program.is_file():
+            plan["problems"]["claude"] = "Name Anthropic's Claude program in ai.json (claude.program)"
+        else:
+            program = program.resolve()
+            digest = sha(program)
+            version = next((v for v, s in (published or {}).items() if s == digest), None)
+            plan["claude"] = dict(program=program, sha256=digest, size=program.stat().st_size, version=version)
+            if published is not None and version is None:
+                plan["problems"]["claude"] = "The Claude program is not one of Anthropic's published builds this release accepts"
+        glibc = glibc_source(config)
+        missing = [name for name in GLIBC_FILES if glibc is None or not (glibc / name).is_file()]
+        if "claude" not in plan["problems"] and missing:
+            plan["problems"]["claude"] = "Claude's C library is missing " + ", ".join(missing) + ". Set claude.glibc in ai.json"
+        plan["glibc"] = glibc
+    if "openrouter" in plan["providers"]:
+        settings = config.get("openrouter") or {}
+        missing = [key for key in OPENROUTER_SETTINGS if not str(settings.get(key, "")).strip()]
+        if missing:
+            plan["problems"]["openrouter"] = "OpenRouter needs " + ", ".join("openrouter." + key for key in missing) + " in ai.json"
+    return plan
+
+
+def install_copy(sources, folder, mode):
+    """Copies files into a new owner-only folder, verified by checksum, then moves it into place in one step."""
+    if folder.is_dir():
+        if sorted(p.name for p in folder.iterdir()) == sorted(sources) and all(
+                sha(folder / name) == digest for name, (_, digest) in sources.items()):
+            return folder
+        folder.chmod(0o700)
+        shutil.rmtree(folder)
+    folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as temp:
+        staged = Path(temp) / "copy"
+        staged.mkdir(mode=0o700)
+        for name, (source, digest) in sources.items():
+            shutil.copyfile(source, staged / name)
+            require(sha(staged / name) == digest, "A copied AI file changed while it was copied")
+            (staged / name).chmod(mode)
+        staged.rename(folder)
+    folder.chmod(0o500)
+    return folder
+
+
+def provision_ai(plan, config):
+    """Copies Claude and its C library into the install, and returns the environment for every usable provider."""
+    env = {}
+    if "claude" in plan["providers"] and "claude" not in plan["problems"]:
+        claude = plan["claude"]
+        program = install_copy({"claude": (claude["program"], claude["sha256"])}, AGENTS / "claude" / claude["sha256"], 0o500)
+        libraries = {name: (plan["glibc"] / name, sha(plan["glibc"] / name)) for name in GLIBC_FILES}
+        tag = sha256("".join(d for _, d in libraries.values()).encode()).hexdigest()[:16]
+        glibc = install_copy(libraries, AGENTS / "claude" / ("glibc-" + tag), 0o444)
+        env.update(WORDPERCH_CLAUDE_PROGRAM=str(program / "claude"), WORDPERCH_CLAUDE_GLIBC=str(glibc))
+    if "openrouter" in plan["providers"] and "openrouter" not in plan["problems"]:
+        for key, name in OPENROUTER_SETTINGS.items():
+            env[name] = str(config["openrouter"][key]).strip()
+    return env
+
+
+def check_ai(build, env, providers):
+    """Asks the candidate server which listed providers this host can run. It signs in nowhere and uses no account."""
+    command = build / "server/bin/wordperch"
+    base = {k: os.environ[k] for k in ("PATH", "HOME", "XDG_RUNTIME_DIR") if k in os.environ}
+    base.update(JAVA_HOME=str(HOME / "jdk/lib/openjdk"), WORDPERCH_AI_PROVIDERS=",".join(providers), **env)
+    try:
+        with tempfile.TemporaryDirectory(dir=HOME) as scratch:
+            result = subprocess.run([str(command), "agents", "check"], env=base, cwd=scratch, text=True,
+                                    capture_output=True, timeout=1800)
+    except (OSError, subprocess.SubprocessError):
+        return {"environment": "The AI check did not finish on this host"}
+    lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
+    if result.returncode != 0 or not lines:
+        return {"environment": "This build can't check AI providers"}
+    return json.loads(lines[-1])
+
+
+def ai_fingerprint(config, plan, build):
+    """What the AI settings were derived from: ai.json, the chosen program and the build."""
+    parts = [json.dumps(config, sort_keys=True), plan.get("claude", {}).get("sha256", ""), build.resolve().name]
+    return sha256("\0".join(parts).encode()).hexdigest()
+
+
+def ai_environment(build, report, unless=None):
+    """The provider settings for [build], checked on this host, and what to tell the owner. None without ai.json.
+    Returns [unless] unchanged when it was written from the same ai.json, program and build."""
+    config = ai_config()
+    if config is None:
+        return None
+    plan = ai_plan(config)
+    fingerprint = ai_fingerprint(config, plan, build)
+    if unless is not None and f"# from {fingerprint}\n" in unless:
+        return unless
+    env = provision_ai(plan, config)
+    usable = [p for p in plan["providers"] if p not in plan["problems"]]
+    result = check_ai(build, env, usable) if usable else {"providers": {}}
+    environment = result.get("environment")
+    listed = [] if environment else [p for p in usable if result.get("providers", {}).get(p, {}).get("ready")]
+    if environment:
+        report("AI stays off: " + environment)
+    for provider in plan["providers"]:
+        why = plan["problems"].get(provider) or result.get("providers", {}).get(provider, {}).get("reason")
+        if provider not in listed and why and not environment:
+            report(f"{provider} not listed: {why}")
+    if listed:
+        version = f" (Claude {result['claudeVersion']})" if "claude" in listed and result.get("claudeVersion") else ""
+        report("AI providers listed: " + ", ".join(listed) + version + ". Each stays off until its Admin switch is on.")
+    lines = ["# Written by tools/release/household from ai.json (#208). Do not edit.", "# from " + fingerprint,
+             "export WORDPERCH_AI_PROVIDERS=" + shlex.quote(",".join(listed))]
+    lines += [f"export {name}={shlex.quote(value)}" for name, value in sorted(env.items()) if listed and any(
+        name.startswith("WORDPERCH_" + p.upper()) for p in listed)]
+    return "\n".join(lines) + "\n"
+
+
+def write_agents_env(number, text):
+    AGENTS.mkdir(mode=0o700, exist_ok=True)
+    target = AGENTS / f"{number}.env"
+    with tempfile.NamedTemporaryFile("w", dir=AGENTS, delete=False) as temp:
+        temp.write(text)
+    os.chmod(temp.name, 0o600)
+    os.replace(temp.name, target)
+
+
+def install_start(build):
+    """The launcher that reads a build's AI settings ships with the release; install it if it changed."""
+    shipped = build / "household/start"
+    if not shipped.is_file() or ((HOME / "start").is_file() and sha(HOME / "start") == sha(shipped)):
+        return
+    temp = HOME / ".start.next"
+    shutil.copyfile(shipped, temp)
+    temp.chmod(0o700)
+    temp.replace(HOME / "start")
+
+
+def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None):
+    """Writes the owner's private ai.json. Only the next update or promotion applies it."""
+    listed = [p.strip() for p in providers.split(",") if p.strip()]
+    require(all(p in AI_PROVIDERS for p in listed) and len(set(listed)) == len(listed),
+            "List providers from " + ", ".join(AI_PROVIDERS) + ", each once")
+    config = {"providers": listed}
+    if claude_program or claude_glibc:
+        config["claude"] = {k: str(Path(v).expanduser().resolve()) for k, v in
+                            (("program", claude_program), ("glibc", claude_glibc)) if v}
+    if openrouter and any(openrouter.values()):
+        config["openrouter"] = {k: v for k, v in openrouter.items() if v}
+    with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False) as temp:
+        json.dump(config, temp, indent=2, sort_keys=True)
+    os.chmod(temp.name, 0o600)
+    os.replace(temp.name, AI_CONFIG)
+    print("Saved ai.json. Preview with: tools/release/household update --dry-run")
+
+
+def ai_preview(source, report):
+    """The dry run's AI plan: which providers would be listed, and what would be copied in. Nothing changes."""
+    config = ai_config()
+    if config is None:
+        report("AI providers stay off: there is no ai.json.")
+        return
+    plan = ai_plan(config, published_claude(source))
+    for provider in plan["providers"]:
+        if provider in plan["problems"]:
+            report(f"Would leave {provider} off: {plan['problems'][provider]}")
+        elif provider == "claude":
+            claude = plan["claude"]
+            report(f"Would copy Claude {claude['version']} (sha256 {claude['sha256'][:12]}, {claude['size'] // 1_000_000} MB) "
+                   f"and its C library into the install, then build and qualify its image before listing it.")
+        elif provider == "codex":
+            report("Would list codex only if this build supports it.")
+        else:
+            report(f"Would list {provider}.")
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/nonexistent"))
+    if any(p in ("claude", "codex") for p in plan["providers"]) and not any(
+            (runtime / s).is_socket() for s in ("podman/podman.sock", "docker.sock")):
+        report("AI would stay off: no rootless Docker or Podman socket on this host.")
 
 
 def files(tree):
@@ -338,9 +567,13 @@ def promote(number):
     # A trial snapshot, the rehearsal's working copy and the snapshot taken while the service is stopped.
     require_space(3)
     rehearse(build, backup("trial"))
+    # The candidate checks the listed AI providers on this host before it can serve them (#208).
+    if (agents := ai_environment(build, lambda message: print(message, flush=True))) is not None:
+        write_agents_env(number, agents)
     service("stop")
     try:
         frozen = backup("before-" + str(number))
+        install_start(build)
         select(build)
     finally:
         service("start")
@@ -386,7 +619,7 @@ def restore(name, damaged=False):
     print("Restored. Later changes remain in", retained)
 
 
-def stage(number, source, server, web, apk):
+def stage(number, source, server, web, apk, start=None):
     dest = BUILDS / str(number)
     require(not dest.exists(), "Build number already used")
     with tempfile.TemporaryDirectory(dir=BUILDS) as temp:
@@ -394,6 +627,9 @@ def stage(number, source, server, web, apk):
         for name, folder in (("server", server), ("web", web)):
             shutil.copytree(folder, path / name, symlinks=True)
         shutil.copy2(apk, path / "wordperch.apk")
+        if start is not None:
+            (path / "household").mkdir()
+            shutil.copy2(start, path / "household/start")
         require((path / "server/bin/wordperch").is_file(), "Incomplete build")
         (path / "release.json").write_text(json.dumps(dict(build=number, commit=source, files=files(path)),
                                                      sort_keys=True))
@@ -463,7 +699,7 @@ def build(number):
         verify_browser_startup(src)
         stage(number, commit, src / "services/server/build/install/wordperch",
               src / "apps/web-kmp/build/dist/wasmJs/productionExecutable",
-              src / "apps/android/build/outputs/apk/household/android-household.apk")
+              src / "apps/android/build/outputs/apk/household/android-household.apk", src / "deploy/household/start")
 
 
 def iphone_config():
@@ -760,6 +996,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
             report(f"Would rehearse on a copy, back up and promote the server and browser to {number}.")
         if not server_only:
             report(f"Would check the paired iPhone and install build {number} only if required.")
+        ai_preview(Path.cwd(), report)
         report("No build or deployment ran. No Mac, iPhone or TV was contacted.")
         return number
     if number > latest:
@@ -783,6 +1020,7 @@ def update(server_only=False, progress=None, *, dry_run=False):
         require(active_build() == number, "Unexpected active build")
         ready()
         print("Web and server already on build", number)
+        refresh_ai(number, report)
     verify_private_reader()
     if not server_only:
         report(f"Updating and verifying the paired iPhone on build {number}")
@@ -793,6 +1031,24 @@ def update(server_only=False, progress=None, *, dry_run=False):
                   flush=True)
             raise
     return number
+
+
+def refresh_ai(number, report):
+    """Applies a changed ai.json to the active build: checked first, then one restart (#208)."""
+    build = release(number)
+    current = AGENTS / f"{number}.env"
+    before = current.read_text() if current.is_file() else None
+    agents = ai_environment(build, report, unless=before)
+    if agents is None and before is None:
+        return
+    agents = agents if agents is not None else "export WORDPERCH_AI_PROVIDERS=''\n"
+    if current.is_file() and current.read_text() == agents:
+        return
+    install_start(build)
+    write_agents_env(number, agents)
+    report("Restarting the server with the new AI providers")
+    service("restart")
+    ready()
 
 
 def push_tv():
@@ -890,6 +1146,12 @@ def main():
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
     for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
+    ai = cmd.add_parser("ai", help="Choose the AI providers readers may connect; the next update applies it")
+    ai.add_argument("--providers", required=True, help="Comma-separated: claude, codex, openrouter, or empty for none")
+    ai.add_argument("--claude-program", help="Anthropic's Claude program, one of its published Linux builds")
+    ai.add_argument("--claude-glibc", help="The folder with the C library Claude needs (default: the local Nix store's)")
+    for key in ("model", "endpoint", "ceiling-usd"):
+        ai.add_argument("--openrouter-" + key)
     recovery = cmd.add_parser("restore")
     recovery.add_argument("snapshot")
     recovery.add_argument("--damaged", action="store_true",
@@ -901,6 +1163,9 @@ def main():
         os.chdir(Path(__file__).resolve().parents[2])
     if arg.action == "follow":
         return follow(arg.batch)
+    if arg.action == "ai":
+        return write_ai_config(arg.providers, arg.claude_program, arg.claude_glibc, {
+            "model": arg.openrouter_model, "endpoint": arg.openrouter_endpoint, "ceilingUsd": arg.openrouter_ceiling_usd})
     if arg.action == "status":
         return status(arg.iphone)
     if arg.action == "update" and (arg.background or arg.wait):

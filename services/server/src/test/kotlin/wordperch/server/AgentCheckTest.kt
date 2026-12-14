@@ -1,0 +1,53 @@
+package wordperch.server
+
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import wordperch.server.providers.AgentCheck
+
+/** The household update's provider check (#208), without an engine or an account. */
+class AgentCheckTest {
+    private val noEngine = Files.createTempDirectory("no-engine").toString()
+    private val router = mapOf("WORDPERCH_OPENROUTER_MODEL" to "synthetic/free", "WORDPERCH_OPENROUTER_ENDPOINT" to "synthetic",
+        "WORDPERCH_OPENROUTER_CEILING_USD" to "0")
+
+    private fun JsonObject.provider(id: String) = getValue("providers").jsonObject.getValue(id).jsonObject
+    private fun JsonObject.ready() = getValue("ready").jsonPrimitive.boolean
+    private fun JsonObject.reason() = get("reason")?.jsonPrimitive?.content
+
+    @Test
+    fun aProviderThatNeedsNoAgentIsReadyWithoutAnEngine() {
+        val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine))
+        assertTrue(result.ready())
+        assertNull(result["environment"])
+        assertTrue(result.provider("openrouter").ready())
+    }
+
+    @Test
+    fun withoutAnEngineEveryProviderStaysOffWithTheReason() {
+        val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude", "XDG_RUNTIME_DIR" to noEngine))
+        assertFalse(result.ready())
+        assertEquals(AgentCheck.NO_ENGINE, result["environment"]?.jsonPrimitive?.content)
+        for (id in listOf("openrouter", "claude")) {
+            assertFalse(result.provider(id).ready())
+            assertEquals(AgentCheck.NO_ENGINE, result.provider(id).reason())
+        }
+    }
+
+    @Test
+    fun aProviderThisBuildCantOfferIsNamedWithItsReason() {
+        val result = AgentCheck.run(mapOf("WORDPERCH_AI_PROVIDERS" to "codex,openrouter,gemini", "WORDPERCH_OPENROUTER_MODEL" to "x",
+            "XDG_RUNTIME_DIR" to noEngine))
+        assertFalse(result.ready())
+        assertTrue(result.provider("codex").reason().orEmpty().contains("#170"))
+        assertEquals("OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD", result.provider("openrouter").reason())
+        assertEquals("This build of WordPerch doesn't offer gemini", result.provider("gemini").reason())
+    }
+}

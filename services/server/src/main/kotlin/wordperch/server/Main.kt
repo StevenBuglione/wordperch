@@ -175,7 +175,9 @@ private fun run(args: Array<String>) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes <writes.json>]")
+            // The household update's check of the listed AI providers on this host (#208). No account is used.
+            listOf("agents", "check") -> println(wordperch.server.providers.AgentCheck.run(env) { System.err.println(it) })
+            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes <writes.json>]")
         }
         return
     }

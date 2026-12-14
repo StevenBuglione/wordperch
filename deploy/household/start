@@ -3,6 +3,13 @@ set -eu
 cd "$HOME/wordperch-stable"
 # shellcheck source=/dev/null
 . ./server.env
+# The AI providers this build may list, written by tools/release/household from ai.json (#208). Each build has its
+# own file, so a restored older build never sees a provider it doesn't know.
+build=$(basename "$(readlink current)")
+if [ -f "agents/$build.env" ]; then
+    # shellcheck source=/dev/null
+    . "./agents/$build.env"
+fi
 export JAVA_HOME="$PWD/jdk/lib/openjdk"
 export WORDPERCH_STATE_DIR="$PWD/data/state" WORDPERCH_ASSETS_DIR="$PWD/data/assets"
 export WORDPERCH_KEY_FILE="$PWD/data/key.tink" WORDPERCH_PLUGINS_DIR="$PWD/data/plugins"

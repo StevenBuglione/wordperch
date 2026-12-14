@@ -51,7 +51,7 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
         val NONE = AccountRoutes()
 
         /** Providers an operator may list but that can't serve a reader yet, and why. */
-        private val waiting = mapOf(
+        internal val waiting = mapOf(
             "codex" to "Codex runs only once its ChatGPT route qualifies (#170).",
             "openai" to "OpenAI API keys run only once their route qualifies (#170).",
         )

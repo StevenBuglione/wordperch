@@ -151,7 +151,28 @@ On Linux, the server and its engine must run as the same user. The socket must b
 
 The owner's AI page shows such an engine as "Docker Desktop (virtual machine)" or "Podman (virtual machine)", with no rootful warning. Windows (Podman machine or Docker Desktop on their named pipes) is designed and tested only with stand-ins so far. See the [agent runtime record](../../docs/v2.0/platform/agent-runtime.md#macos-and-windows). Running the server inside WSL counts as Linux.
 
-WordPerch checks its agent images once a day and updates one only while no one is using it. To update only when you ask, set `WORDPERCH_AGENT_UPDATES=manual`. The egress proxy that agent containers use is built into the server distribution. Downloading Anthropic's releases for Claude is not turned on yet, so Settings shows that Claude's update didn't go through, and nothing is downloaded.
+WordPerch checks its agent images once a day and updates one only while no one is using it. To update only when you ask, set `WORDPERCH_AGENT_UPDATES=manual`. The egress proxy that agent containers use is built into the server distribution. Downloading Anthropic's releases for Claude is not turned on yet. Claude's image is built from the program named in `ai.json` (see [AI providers](#ai-providers)), and nothing is downloaded.
+
+### AI providers
+
+The updater lists the AI providers readers may connect, and provisions what they need from a private `ai.json` beside `server.env`. Don't put AI settings in `server.env`. Choose the providers once, then update:
+
+```bash
+tools/release/household ai --providers claude,openrouter \
+    --claude-program /path/to/claude \
+    --openrouter-model MODEL --openrouter-endpoint ENDPOINT --openrouter-ceiling-usd CEILING
+tools/release/household update --dry-run
+```
+
+- **Claude** runs each reader's own plan in the agent runtime. `--claude-program` names Anthropic's Claude program as already installed on the host. It must be one of the published Linux builds that the release accepts, unmodified, so nothing is downloaded. The updater copies it into `agents/claude/<sha256>/` by checksum, with the C library its image needs. That library comes from the local Nix store's glibc, or from the folder in `--claude-glibc`.
+- **OpenRouter** needs no program. Its model, endpoint tag and price ceiling are the route every request names. Readers add their own keys.
+- **Codex** is listed only once the release supports it (#170). Until then, the updater says why it isn't listed.
+
+`update --dry-run` shows the providers that would be listed, and the program it would copy: version, SHA-256 prefix and size. Nothing is copied. Each promotion then writes `agents/<build>.env` (owner-only), which `start` reads for that build only. A restored older build never sees a provider it doesn't know. When `ai.json` changes and the build doesn't, the next update applies it with one restart.
+
+Before listing anything, the candidate build checks the host with `wordperch agents check`, which uses no account. It finds the rootless engine, starts the egress proxy, and builds, qualifies and verifies each agent image from the copied program. If the engine, the proxy or an image fails, the update prints `AI stays off:` with the reason and lists no provider. A provider that can't be offered is named with its reason. AI is never half on.
+
+Listing a provider only makes its switch available. Each provider stays off until the owner turns it on in Admin (#155, #170, #207). Readers then sign in with their own accounts. To turn every provider off, run `tools/release/household ai --providers ""` and update.
 
 ## Native iPhone
 

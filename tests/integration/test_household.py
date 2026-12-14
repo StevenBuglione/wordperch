@@ -7,6 +7,7 @@ from contextlib import closing, nullcontext
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import sqlite3
 import subprocess
@@ -703,6 +704,125 @@ esac
             self.assertNotIn("promote", plan)
             self.assertEqual(201, self.h["active_build"]())
             self.assertFalse((self.root / "releases/202").exists())
+
+    def ai_choice(self, providers=("claude", "openrouter")):
+        """A private ai.json naming a synthetic stand-in program; no real program or account (#208)."""
+        program = self.root / "vendor/claude"
+        program.parent.mkdir(exist_ok=True)
+        program.write_bytes(b"synthetic claude stand-in")
+        glibc = self.root / "glibc"
+        glibc.mkdir(exist_ok=True)
+        for name in self.h["GLIBC_FILES"]:
+            (glibc / name).write_text("synthetic " + name)
+        ai = self.root / "ai.json"
+        ai.write_text(json.dumps({"providers": list(providers), "claude": {"program": str(program), "glibc": str(glibc)},
+                                  "openrouter": {"model": "synthetic/free", "endpoint": "synthetic", "ceilingUsd": "0"}}))
+        ai.chmod(0o600)
+        return program
+
+    def test_ai_preview_names_the_program_it_would_copy_and_changes_nothing(self):
+        program = self.ai_choice(("claude", "codex", "openrouter"))
+        source = self.root / "source/shared/intelligence/src/main/kotlin/wordperch/intelligence/claude"
+        source.mkdir(parents=True)
+        digest = self.h["sha"](program)
+        (source / "Claude.kt").write_text(
+            'object AnthropicBuilds {\n    val linuxX64 = mapOf(\n        "9.9.9" to "%s",\n    )\n}\n' % digest)
+        plan = []
+        with patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)):
+            self.h["ai_preview"](self.root / "source", plan.append)
+            text = "\n".join(plan)
+            self.assertIn("Would copy Claude 9.9.9 (sha256 " + digest[:12], text)
+            self.assertIn("Would list codex only if this build supports it", text)
+            self.assertIn("Would list openrouter.", text)
+            self.assertIn("AI would stay off: no rootless Docker or Podman socket", text)
+            (source / "Claude.kt").write_text("object AnthropicBuilds {\n}\n")
+            plan.clear()
+            self.h["ai_preview"](self.root / "source", plan.append)
+            self.assertIn("Would leave claude off: The Claude program is not one of Anthropic's published builds",
+                          "\n".join(plan))
+        self.assertFalse((self.root / "agents").exists())
+        (self.root / "ai.json").chmod(0o644)
+        with self.assertRaisesRegex(RuntimeError, "owner-only ai.json"):
+            self.h["ai_preview"](self.root / "source", plan.append)
+        (self.root / "ai.json").unlink()
+        plan.clear()
+        self.h["ai_preview"](self.root / "source", plan.append)
+        self.assertEqual(["AI providers stay off: there is no ai.json."], plan)
+
+    def test_promotion_lists_only_the_providers_its_build_checked_on_this_host(self):
+        program = self.ai_choice()
+        answers = iter([
+            {"ready": True, "claudeVersion": "9.9.9", "providers": {"claude": {"ready": True}, "openrouter": {"ready": True}}},
+            {"ready": False, "environment": "AI agents need a rootless Docker or Podman on this host, and none is ready",
+             "providers": {"claude": {"ready": False}, "openrouter": {"ready": False}}},
+        ])
+        checks, said = [], []
+        def check(build, env, providers):
+            checks.append((build.name, providers, sorted(env)))
+            return next(answers)
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None, check_ai=check), patch("builtins.print", side_effect=lambda *a, **_: said.append(" ".join(map(str, a)))):
+            self.h["promote"](201)
+            agents = (self.root / "agents/201.env").read_text()
+            self.assertIn("export WORDPERCH_AI_PROVIDERS=claude,openrouter\n", agents)
+            self.assertIn("export WORDPERCH_OPENROUTER_MODEL=synthetic/free\n", agents)
+            copied = Path(re.search(r"WORDPERCH_CLAUDE_PROGRAM=(\S+)", agents).group(1))
+            self.assertEqual(self.root / "agents/claude" / self.h["sha"](program) / "claude", copied)
+            self.assertEqual(program.read_bytes(), copied.read_bytes())
+            glibc = Path(re.search(r"WORDPERCH_CLAUDE_GLIBC=(\S+)", agents).group(1))
+            self.assertEqual(sorted(self.h["GLIBC_FILES"]), sorted(p.name for p in glibc.iterdir()))
+            self.assertEqual(0o600, (self.root / "agents/201.env").stat().st_mode & 0o777)
+            self.assertIn("AI providers listed: claude, openrouter (Claude 9.9.9).", "\n".join(map(str, said)))
+            # The next build, on a host whose engine is gone: everything stays off, and the update says why.
+            self.h["stage"](202, "fixture", self.root / "server", self.root / "web", self.root / "app.apk")
+            self.h["promote"](202)
+        agents = (self.root / "agents/202.env").read_text()
+        self.assertIn("export WORDPERCH_AI_PROVIDERS=''\n", agents)
+        self.assertNotIn("CLAUDE", agents)
+        self.assertNotIn("OPENROUTER", agents)
+        self.assertIn("AI stays off: AI agents need a rootless Docker", "\n".join(map(str, said)))
+        self.assertEqual([("201", ["claude", "openrouter"], ["WORDPERCH_CLAUDE_GLIBC", "WORDPERCH_CLAUDE_PROGRAM",
+                          "WORDPERCH_OPENROUTER_CEILING_USD", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_MODEL"])],
+                         checks[:1])
+
+    def test_a_changed_ai_choice_is_checked_then_applied_with_one_restart(self):
+        self.ai_choice(("openrouter",))
+        calls = []
+        def check(build, env, providers):
+            calls.append(("check", providers))
+            return {"ready": True, "providers": {p: {"ready": True} for p in providers}}
+        with patch.dict(self.h["refresh_ai"].__globals__, check_ai=check, service=calls.append, ready=lambda: None):
+            for _ in range(2):
+                self.h["refresh_ai"](200, lambda _: None)
+            self.assertEqual([("check", ["openrouter"]), "restart"], calls)
+            (self.root / "ai.json").unlink()
+            for _ in range(2):
+                self.h["refresh_ai"](200, lambda _: None)
+        self.assertEqual([("check", ["openrouter"]), "restart", "restart"], calls)
+        self.assertIn("WORDPERCH_AI_PROVIDERS=''", (self.root / "agents/200.env").read_text())
+
+    @unittest.skipUnless(os.name == "posix", "The household launcher is a bash script")
+    def test_start_reads_only_the_active_builds_ai_settings(self):
+        home = self.root / "home"
+        home.mkdir()
+        (home / "wordperch-stable").symlink_to(self.root)
+        probe = self.root / "probe/bin/wordperch"
+        probe.parent.mkdir(parents=True)
+        probe.write_text('#!/bin/sh\necho "[$WORDPERCH_AI_PROVIDERS]"\n')
+        probe.chmod(0o755)
+        (self.root / "server.env").write_text("")
+        for number in (202, 203):
+            self.h["stage"](number, "fixture", self.root / "probe", self.root / "web", self.root / "app.apk",
+                            start=ROOT / "deploy/household/start")
+        self.h["write_agents_env"](202, "export WORDPERCH_AI_PROVIDERS=claude\n")
+        self.h["install_start"](self.h["release"](202))
+        self.assertEqual((ROOT / "deploy/household/start").read_bytes(), (self.root / "start").read_bytes())
+        def launch(number):
+            self.h["select"](self.h["release"](number))
+            return subprocess.run(["bash", str(self.root / "start")], env=dict(PATH=os.environ["PATH"], HOME=str(home)),
+                                  capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual("[claude]", launch(202))
+        self.assertEqual("[]", launch(203))
 
     def test_dry_run_rejects_a_corrupt_staged_package_and_unhealthy_active_build(self):
         def git(*args):
