@@ -419,7 +419,7 @@ class ClaudeSignIn private constructor(
         try {
             val process = run.process
             if (!process.isAlive) {
-                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude stopped (exit ${process.exitValue()}) before the code arrived" + transcript.said())
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude stopped (exit ${process.exitValue()}) before the code arrived" + transcript.saidOnceRead())
             }
             guarded(ClaudeProblem.SIGN_IN) {
                 process.outputStream.use { it.write((code + "\n").encodeToByteArray()); it.flush() }
@@ -428,7 +428,7 @@ class ClaudeSignIn private constructor(
                 throw ClaudeFailure(ClaudeProblem.TIMEOUT, "Claude did not finish within $seconds s" + transcript.said())
             }
             if (process.exitValue() != 0) {
-                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude exited with code ${process.exitValue()}" + transcript.said())
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude exited with code ${process.exitValue()}" + transcript.saidOnceRead())
             }
         } finally {
             close()
@@ -480,7 +480,7 @@ class ClaudeSignIn private constructor(
             val transcript = Transcript()
             // Keep draining so the process never blocks. Only the first valid authorization line is kept. Other
             // lines are kept redacted, for the reason a sign-in failed.
-            Thread {
+            transcript.reads += Thread {
                 runCatching {
                     process.inputStream.bufferedReader().use { reader ->
                         var total = 0
@@ -494,7 +494,7 @@ class ClaudeSignIn private constructor(
                     }
                 }
             }.apply { isDaemon = true; start() }
-            Thread {
+            transcript.reads += Thread {
                 runCatching {
                     process.errorStream.bufferedReader().use { reader ->
                         var total = 0
@@ -509,7 +509,7 @@ class ClaudeSignIn private constructor(
             val url = found.poll(seconds, TimeUnit.SECONDS)
             if (url == null) {
                 run.close()
-                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude printed no claude.ai sign-in address within $seconds s" + transcript.said())
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude printed no claude.ai sign-in address within $seconds s" + transcript.saidOnceRead())
             }
             return ClaudeSignIn(session, run, url, transcript)
         }
@@ -523,6 +523,9 @@ class ClaudeSignIn private constructor(
 internal class Transcript {
     private val lines = java.util.ArrayDeque<String>()
 
+    /** The threads reading Claude's output and errors into this transcript. */
+    val reads = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+
     @Synchronized fun add(raw: String) {
         val line = redact(raw)
         if (line.isEmpty() || line.startsWith("Paste code here")) return
@@ -531,6 +534,19 @@ internal class Transcript {
     }
 
     @Synchronized fun said(): String = if (lines.isEmpty()) "" else ". Claude said: " + lines.joinToString(" / ")
+
+    /**
+     * What Claude said, once Claude has stopped. Its last line, often the reason, can still be on its way through the
+     * reading threads when the process ends (#192), so each is read to the end first, for up to [seconds] in all.
+     */
+    fun saidOnceRead(seconds: Long = 5): String {
+        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
+        for (read in reads) {
+            val left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())
+            if (left > 0) read.join(left)
+        }
+        return said()
+    }
 
     companion object {
         fun redact(raw: String): String = raw
