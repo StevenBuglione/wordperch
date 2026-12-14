@@ -1,5 +1,6 @@
 package wordperch.server.assistant
 
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 import wordperch.server.display.CHAPTER_MIN_CHARS
 import wordperch.server.library.ReaderNote
@@ -83,6 +84,8 @@ private val askStopwords = setOf(
     "much", "many", "some", "any", "there", "here", "remind", "explain", "happened", "happen", "book", "story", "so", "far",
     "me", "you", "your", "she", "he", "it", "its", "of", "to", "in", "on", "at", "by", "an", "a", "or", "but", "not", "do",
     "review", "recall", "summarize", "describe", "compare", "trust", "still", "just", "really", "one", "which", "between", "relationship",
+    // Openers of a request, so "Catch me up…" isn't read as a name.
+    "catch", "give", "show", "list", "help", "walk", "refresh", "please", "quick", "quickly", "briefly", "brief",
 )
 
 /** The names in a question: capitalized words not opening it, joined when adjacent ("Duncan Idaho"). */
@@ -99,6 +102,80 @@ internal fun askSubjects(question: String): List<String> {
     }
     flush()
     return out.distinct()
+}
+
+/**
+ * Words that say where or how much rather than what: "the last chapter", "what happened first". They count only beside
+ * a real match, so "last" alone never pulls in "at last" or "last night".
+ */
+private val askWeakTerms = setOf(
+    "last", "first", "next", "previous", "prior", "latest", "recent", "recently", "current", "now", "then", "before",
+    "after", "chapters", "part", "section", "page", "pages", "read", "reading", "finished", "summary", "summarise",
+    "summarize", "recap", "whole", "everything", "anything", "something", "going", "went", "come", "came", "get", "got",
+    "make", "made", "thing", "things", "way", "well", "like", "think", "know", "mean", "means", "two", "three", "four",
+    "five", "six", "seven", "eight", "nine", "ten", "few", "couple", "time", "ago", "until", "since", "all", "ended", "end",
+)
+
+/** [term] as a whole word, allowing a plural or possessive: "shutter" finds "shutters", "last" never finds "Blast". */
+private fun wholeWord(term: String, ignoreCase: Boolean = true) = Regex(
+    "(?<![\\p{L}\\p{N}])${Regex.escape(term)}(?:s|es|'s|’s)?(?![\\p{L}\\p{N}])",
+    if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet(),
+)
+
+/**
+ * Where a question points in the reader's own reading, resolved before any search. [chapters] never go past upTo.
+ * [ahead] is a chapter asked about by number that the reader hasn't reached. [label] names the chapters for the reader.
+ */
+internal class AskPosition(val chapters: List<Int>, val ahead: Int? = null) {
+    val label: String get() = when {
+        chapters.isEmpty() -> ""
+        chapters.size == 1 -> "Chapter ${chapters[0]}"
+        else -> "Chapters ${chapters.first()}–${chapters.last()}"
+    }
+}
+
+private val askNumbers = mapOf(
+    "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8, "nine" to 9,
+    "ten" to 10, "eleven" to 11, "twelve" to 12, "thirteen" to 13, "fourteen" to 14, "fifteen" to 15, "sixteen" to 16,
+    "seventeen" to 17, "eighteen" to 18, "nineteen" to 19, "twenty" to 20, "few" to 3, "couple" to 2, "couple of" to 2,
+)
+private const val ASK_NUMBER = "(\\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)"
+private val askChapterNumber = Regex("\\b(?:chapters?|ch\\.?)\\s+$ASK_NUMBER(?:\\s*(?:-|–|—|to|through|and|&)\\s*$ASK_NUMBER)?\\b")
+private val askLastFew = Regex("\\b(?:last|past|previous|latest|recent)\\s+(\\d{1,3}|two|three|four|five|six|seven|eight|nine|ten|few|couple(?: of)?)\\s+chapters\\b")
+private val askPrevious = Regex("\\b(?:previous|prior|preceding)\\s+chapter\\b|\\bchapter\\s+before\\b")
+private val askLatest = Regex(
+    "\\b(?:last|latest|most\\s+recent|recent)\\s+chapter\\b|" +
+        "\\bchapter\\s+(?:i|we)\\s+(?:just\\s+)?(?:read|finished)\\b|\\b(?:i|we)\\s+just\\s+(?:read|finished)\\b")
+private val askThis = Regex("\\b(?:this|current|present)\\s+chapter\\b|\\bchapter\\s+(?:i'?m|i\\s+am|we'?re)\\s+(?:on|in|reading)\\b")
+private val askSoFar = Regex(
+    "\\bso\\s+far\\b|\\bup\\s+to\\s+(?:now|here|this\\s+point)\\b|\\buntil\\s+now\\b|" +
+        "\\beverything\\s+(?:i'?ve|i\\s+have)\\s+read\\b|\\bfrom\\s+the\\s+(?:start|beginning)\\b")
+
+/**
+ * The chapters a question names by the reader's position: "the last chapter", "the previous chapter", "this chapter",
+ * "the chapter I just read", "so far", "chapter 12", "the last three chapters". Null when it names none. The reader's
+ * current chapter may be part read, so "the last chapter" is that chapter and the one before it.
+ */
+internal fun askPosition(question: String, upTo: Int): AskPosition? {
+    if (upTo < 1) return null
+    val q = question.lowercase().replace('’', '\'')
+    fun number(word: String) = word.toIntOrNull() ?: askNumbers[word]
+    fun span(from: Int, to: Int) = AskPosition((from.coerceAtLeast(1)..to.coerceAtMost(upTo)).toList())
+    askChapterNumber.find(q)?.let { m ->
+        val a = number(m.groupValues[1]) ?: return@let
+        val b = m.groupValues[2].takeIf { it.isNotEmpty() }?.let(::number) ?: a
+        val (from, to) = minOf(a, b) to maxOf(a, b)
+        if (from < 1) return@let
+        // Never past the reader: a chapter they haven't reached isn't looked at at all.
+        if (from > upTo) return AskPosition(emptyList(), ahead = from)
+        return span(from, to)
+    }
+    askLastFew.find(q)?.let { m -> number(m.groupValues[1].removeSuffix(" of"))?.takeIf { it >= 1 }?.let { return span(upTo - it + 1, upTo) } }
+    if (askPrevious.containsMatchIn(q)) return span(maxOf(1, upTo - 1), maxOf(1, upTo - 1))
+    if (askLatest.containsMatchIn(q)) return span(upTo - 1, upTo)
+    if (askThis.containsMatchIn(q)) return span(upTo, upTo)
+    if (askSoFar.containsMatchIn(q)) return span(1, upTo)
+    return null
 }
 
 internal fun askTerms(question: String): List<String> =
@@ -168,27 +245,37 @@ private fun paragraphsOf(text: String): List<Pair<Int, Int>> {
     return out
 }
 
-/** The passages most about the question, at most two from a chapter, in reading order. */
-internal fun askPassages(scope: AskScope, question: String, limit: Int = 8): List<AskPassage> {
+/**
+ * The passages most about the question, at most two from a chapter, in reading order. Words match whole, and weak
+ * words ("last", "first") count only beside a real match. With [within], only those chapters are searched, and a
+ * question with nothing more specific to look for gets an overview of them.
+ */
+internal fun askPassages(scope: AskScope, question: String, limit: Int = 8, within: Set<Int>? = null): List<AskPassage> {
     val subjects = askSubjects(question)
     val terms = askTerms(question)
-    if (terms.isEmpty()) return emptyList()
+    val strong = terms.filterNot { it in askWeakTerms }.map(::wholeWord)
+    val weak = terms.filter { it in askWeakTerms }.map(::wholeWord)
+    val pool = if (within == null) scope.passages else scope.passages.filter { it.chapter in within }
     val primary = subjects.firstOrNull()
+    if (strong.isEmpty() && primary == null) return if (within != null) askOverview(pool, limit) else emptyList()
     val primaryParts = primary?.split(' ')?.filter { it.length >= 3 }.orEmpty()
+    val primaryWhole = primary?.let { wholeWord(it, ignoreCase = false) }
+    val primaryWords = primaryParts.map { wholeWord(it, ignoreCase = false) }
     fun score(p: AskPassage): Int {
-        val low = p.text.lowercase()
-        var s = terms.count { low.contains(it) }
-        if (primary != null) {
-            if (p.text.contains(primary)) s += 4
-            else if (primaryParts.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(p.text) }) s += 2
+        var s = strong.count { it.containsMatchIn(p.text) }
+        if (primaryWhole != null) {
+            if (primaryWhole.containsMatchIn(p.text)) s += 4
+            else if (primaryWords.any { it.containsMatchIn(p.text) }) s += 2
         }
+        if (s > 0) s += weak.count { it.containsMatchIn(p.text) }
         return s
     }
-    val scored = scope.passages.map { it to score(it) }.filter { (_, s) -> s > 0 }
+    val scored = pool.map { it to score(it) }.filter { (_, s) -> s > 0 }
     // Without the subject, the question is about something the reader hasn't met yet.
-    val needed = if (primary != null) scored.filter { (p, _) -> primaryParts.any { p.text.contains(it) } } else scored
-    if (needed.isEmpty()) return emptyList()
+    val needed = if (primary != null) scored.filter { (p, _) -> primaryWords.any { it.containsMatchIn(p.text) } } else scored
+    if (needed.isEmpty()) return if (within != null && primary == null) askOverview(pool, limit) else emptyList()
     val perChapter = HashMap<Int, Int>()
+    val cap = if (within != null) maxOf(2, limit / within.size.coerceAtLeast(1)) else 2
     val picked = ArrayList<AskPassage>()
     // The first and the latest mention always count: where they came in and where they are now.
     val ordered = needed.sortedWith(compareByDescending<Pair<AskPassage, Int>> { it.second }.thenBy { it.first.chapter })
@@ -198,11 +285,27 @@ internal fun askPassages(scope: AskScope, question: String, limit: Int = 8): Lis
         if (picked.size >= limit) break
         if (p in picked) continue
         val n = perChapter[p.chapter] ?: 0
-        if (n >= 2) continue
+        if (n >= cap) continue
         perChapter[p.chapter] = n + 1
         picked.add(p)
     }
     return picked.sortedWith(compareBy({ it.chapter }, { it.href }, { it.start }))
+}
+
+/** An even spread through [pool]'s chapters, beginning to end of each, for "what was the last chapter about". */
+private fun askOverview(pool: List<AskPassage>, limit: Int): List<AskPassage> {
+    val byChapter = pool.groupBy { it.chapter }.toSortedMap()
+    if (byChapter.isEmpty() || limit < 1) return emptyList()
+    val all = byChapter.keys.toList()
+    val chosen = if (all.size <= limit) all else List(limit) { i -> all[(i * (all.size - 1).toDouble() / (limit - 1).coerceAtLeast(1)).roundToInt()] }.distinct()
+    val per = (limit / chosen.size).coerceAtLeast(1)
+    return chosen.flatMap { chapter ->
+        val list = byChapter.getValue(chapter)
+        // Headings and one-line breaks say little; prefer real paragraphs.
+        val body = list.filter { it.text.length >= 60 }.ifEmpty { list }
+        if (body.size <= per) body
+        else List(per) { i -> body[(i * (body.size - 1).toDouble() / (per - 1).coerceAtLeast(1)).roundToInt()] }.distinct()
+    }.sortedWith(compareBy({ it.chapter }, { it.href }, { it.start }))
 }
 
 /** A passage cut to the sentence or two around the subject, for the model and for display. */
@@ -366,9 +469,9 @@ internal suspend fun answerInProse(
     question: String,
     previous: String?,
     write: suspend (AskBrief) -> wordperch.server.providers.ContractTasks.Prose,
-): AskAnswer = answerQuestion(scope, question, previous, null, strict = true) { q, subjects, passages, focus ->
+): AskAnswer = answerQuestion(scope, question, previous, null, strict = true) { q, asked, subjects, passages, focus ->
     val excerpts = passages.map { excerptOf(it, focus) }
-    val draft = write(AskBrief(q, previous, excerpts.map { it.first }))
+    val draft = write(AskBrief(asked, previous, excerpts.map { it.first }))
     val order = LinkedHashMap<Int, Int>()
     // "[1, 2]" reads as "[1][2]"; a marker past the passages is dropped with the space before it.
     val joined = LIST_MARKER.replace(draft.text) { m -> m.groupValues[1].split(',').joinToString("") { "[${it.trim()}]" } }
@@ -400,30 +503,42 @@ private suspend fun answerQuestion(
     write: (suspend (AskBrief) -> AskDraft?)?,
     strict: Boolean,
     /** Writes the answer from what was found, instead of the structured answer. */
-    compose: (suspend (q: String, subjects: List<String>, passages: List<AskPassage>, focus: List<String>) -> AskAnswer)? = null,
+    compose: (suspend (q: String, asked: String, subjects: List<String>, passages: List<AskPassage>, focus: List<String>) -> AskAnswer)? = null,
 ): AskAnswer {
     val q = question.trim()
     if (scope.upTo == null) return AskAnswer(q, upTo = null, title = "Start reading first",
         empty = "Ask answers from the pages you've read. Open the book, and ask again once you've started.")
+    // "The last chapter", "so far", "chapter 12": the reader's place decides where to look, before any word match.
+    val position = askPosition(q, scope.upTo)
+    position?.ahead?.let { ahead ->
+        return AskAnswer(q, upTo = scope.upTo, title = "Chapter $ahead",
+            empty = "You're up to Chapter ${scope.upTo}. Chapter $ahead is still ahead, so Ask won't look there yet.")
+    }
     // A follow-up like "and why?" leans on the question before it for its subject.
-    val subjectSource = if (askSubjects(q).isEmpty() && previous != null) "$previous $q" else q
+    val subjectSource = if (askSubjects(q).isEmpty() && previous != null && position == null) "$previous $q" else q
     val subjects = askSubjects(subjectSource)
-    val passages = askPassages(scope, subjectSource)
-    val focus = subjects.flatMap { s -> listOf(s) + s.split(' ').filter { it.length >= 3 } }.ifEmpty { askTerms(subjectSource) }
-    val terms = askTerms(subjectSource)
-    // A note in the reader's own words says more than a bare highlight.
+    val within = position?.chapters?.toSet()
+    val passages = askPassages(scope, subjectSource, within = within)
+    val terms = askTerms(subjectSource).filterNot { it in askWeakTerms }
+    val focus = subjects.flatMap { s -> listOf(s) + s.split(' ').filter { it.length >= 3 } }.ifEmpty { terms }
+    // A note in the reader's own words says more than a bare highlight. With a position, only one from those chapters.
+    val hrefs = within?.let { scope.passages.filter { p -> p.chapter in it }.map { p -> p.href }.toSet() }
     val note = scope.notes.sortedByDescending { it.body.isNotBlank() }.firstOrNull { n ->
         val low = (n.body + " " + n.quote).lowercase()
-        focus.any { low.contains(it.lowercase()) } || terms.count { low.contains(it) } >= 2
+        (hrefs == null || n.href in hrefs) && (focus.any { low.contains(it.lowercase()) } || terms.count { wholeWord(it).containsMatchIn(low) } >= 2)
     }
     if (passages.isEmpty()) {
         val name = subjects.firstOrNull()
-        return AskAnswer(q, upTo = scope.upTo, title = name ?: "Nothing yet",
-            empty = if (name != null) "$name doesn't come up in what you've read, up to Chapter ${scope.upTo}."
-            else "Nothing in what you've read answers that yet, up to Chapter ${scope.upTo}.")
+        val empty = when {
+            name != null && position != null -> "$name doesn't come up in ${position.label}."
+            name != null -> "$name doesn't come up in what you've read, up to Chapter ${scope.upTo}."
+            position != null -> "Nothing in ${position.label} answers that."
+            else -> "Nothing in what you've read answers that yet, up to Chapter ${scope.upTo}."
+        }
+        return AskAnswer(q, upTo = scope.upTo, title = name ?: "Nothing yet", empty = empty)
     }
-    compose?.let { return it(q, subjects, passages, focus) }
-    return composeAnswer(scope, q, previous, subjects, passages, focus, note, write, strict)
+    compose?.let { return it(q, askedOf(q, position), subjects, passages, focus) }
+    return composeAnswer(scope, q, previous, subjects, passages, focus, note, write, strict, position)
 }
 
 /**
@@ -464,9 +579,14 @@ internal suspend fun explainNote(
         moments = moments, chapters = moments.map { it.chapter }.distinct())
 }
 
+/** The question as the model sees it. It reads only excerpts, so it is told which chapters "the last chapter" means. */
+private fun askedOf(q: String, position: AskPosition?): String =
+    position?.label?.takeIf { it.isNotEmpty() }?.let { "$q ($it: the passages below are all from there.)" } ?: q
+
 private suspend fun composeAnswer(
     scope: AskScope, q: String, previous: String?, subjects: List<String>, passages: List<AskPassage>,
     focus: List<String>, note: ReaderNote?, write: (suspend (AskBrief) -> AskDraft?)?, strict: Boolean = false,
+    position: AskPosition? = null,
 ): AskAnswer {
     val excerpts = passages.map { excerptOf(it, focus) }
     val fallbackMoments = passages.distinctBy { it.chapter }.map { p ->
@@ -477,7 +597,7 @@ private suspend fun composeAnswer(
     val chapters = passages.map { it.chapter }.distinct()
     val base = AskAnswer(
         question = q, upTo = scope.upTo,
-        title = subjects.firstOrNull() ?: q.removeSuffix("?"),
+        title = subjects.firstOrNull() ?: position?.label?.takeIf { it.isNotEmpty() } ?: q.removeSuffix("?"),
         momentsLabel = pronounFor(passages, subjects.firstOrNull()),
         moments = fallbackMoments.take(5),
         note = note?.let { AskNote(it.chapter, it.body.ifBlank { it.quote }, it.quote) },
@@ -486,7 +606,8 @@ private suspend fun composeAnswer(
     )
     val draft = write?.let {
         try {
-            it(AskBrief(q, previous, excerpts.map { e -> e.first }))
+            // The model sees only excerpts, so name the chapters the reader means by "the last chapter".
+            it(AskBrief(askedOf(q, position), previous, excerpts.map { e -> e.first }))
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             // Stopped by the reader (#212): the request ends as stopped, not with the passages alone.
             if (e is wordperch.server.library.ReaderFailure && e.reason == "ai_task_stopped") throw e

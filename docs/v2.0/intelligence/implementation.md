@@ -124,6 +124,10 @@ Long-press a word on a page to open **Define**. The shared client sends the word
 
 Opening a person or place in **X-Ray** shows mentions without a model call. **Describe** appears only for a granted server model and a recognized name. The offer includes the model name. **Stop** dismisses the pending response. The server may already be working, so stopping cannot promise zero usage. A reader or paired display must open a fresh entry after the session, edition, grant or reading boundary changes. Older clients still receive the mentions. A new client on an older server has no offer. See the [task checks](qualification.md#reading-task-boundaries).
 
+## Asking about your place
+
+A question that points at the reader's place is resolved to chapters before anything is searched. The forms are "the last chapter", "the chapter I just read", "the previous chapter", "this chapter", "the last three chapters", "chapter 12", "chapters 4 to 6" and "so far". The current chapter may be only part read, so "the last chapter" means it and the chapter before. Only those chapters are searched. A question with nothing more specific to look for gets an even spread of their passages, and the model is told which chapters they come from. A chapter number past the reader's place is never looked at; Ask says it's still ahead. Other words match whole, so "last" never finds "Blast". Words like "last", "first" or "read" count only beside a real match. [`ask-position.json`](../../../tests/fixtures/ask-position.json) holds the cases.
+
 ## Using Explain, Recap and Quiz
 
 ### Personal recap (#61)

@@ -1,0 +1,41 @@
+{
+  "pack": "ask-position-v1",
+  "about": "An original seventeen-chapter book for Ask questions that point at the reader's place. The word 'last' appears in chapters 2, 3, 4 and 10, and 'Blast' in chapter 11, none of them about the latest chapter. Chapter 17 lies past the reader and names Harlan, who appears nowhere earlier.",
+  "upTo": 16,
+  "chapters": [
+    {"chapter": 1, "text": ["The ferry left Calder Point in fog, carrying Wren and her uncle's sealed letters.", "Nobody aboard would say where the letters were going."]},
+    {"chapter": 2, "text": ["At last the fog lifted, and Wren could see the harbour lights of Ostery.", "Her uncle's friend Tobin was waiting on the quay with a lantern."]},
+    {"chapter": 3, "text": ["Tobin admitted that the letters had been stolen last night from the harbour office.", "Wren did not believe him, and said so."]},
+    {"chapter": 4, "text": ["A courier arrived at the last minute with a ledger bound in green cloth.", "The ledger listed every ship that had docked since spring."]},
+    {"chapter": 5, "text": ["Wren copied the ledger by candlelight while Tobin slept in the chair.", "Three ships appeared twice under different names."]},
+    {"chapter": 6, "text": ["The harbourmaster, a careful woman named Imre, refused to open the archive.", "She said the archive belonged to the guild, not to the town."]},
+    {"chapter": 7, "text": ["Wren bribed a clerk with her uncle's silver pen.", "The clerk let her read the guild minutes for one hour."]},
+    {"chapter": 8, "text": ["The guild minutes mentioned a vote to sell the lighthouse.", "Tobin's name was on the list of those who voted yes."]},
+    {"chapter": 9, "text": ["Wren confronted Tobin on the sea wall in the rain.", "He said he had voted to save the town, not to rob it."]},
+    {"chapter": 10, "text": ["Tobin had put it off to last, but now he told her about the debt.", "The guild owed money to a lender across the strait."]},
+    {"chapter": 11, "text": ["A storm came in, and the lighthouse keepers closed the Blast shutters over every window.", "Wren and Tobin waited out the night in the lamp room."]},
+    {"chapter": 12, "text": ["In the morning the archive door stood open and the ledger was gone.", "Imre accused Wren in front of the whole quay."]},
+    {"chapter": 13, "text": ["Wren hid in the net loft above the fish market.", "From there she watched Imre meet a stranger in a grey coat."]},
+    {"chapter": 14, "text": ["The stranger in the grey coat paid Imre with coins from across the strait.", "Wren followed him as far as the ropewalk and lost him."]},
+    {"chapter": 15, "text": ["Wren found her uncle's sealed letters hidden inside a coil of rope at the ropewalk.", "The seals were unbroken, and every letter was addressed to the guild."]},
+    {"chapter": 16, "text": ["Wren carried the letters to the guild hall and read the first one aloud.", "It proved the lighthouse sale had been forged, and the room fell silent."]},
+    {"chapter": 17, "text": ["Harlan, the lender from across the strait, arrived on the evening tide.", "He had come to collect the lighthouse himself."]}
+  ],
+  "cases": [
+    {"question": "what the last chapter about", "chapters": [15, 16], "note": "The owner's own wording on build 223."},
+    {"question": "What was the last chapter about?", "chapters": [15, 16]},
+    {"question": "Remind me what happened in the chapter I just read", "chapters": [15, 16]},
+    {"question": "What happened in the previous chapter?", "chapters": [15]},
+    {"question": "Summarize this chapter", "chapters": [16]},
+    {"question": "What happened in chapter 3?", "chapters": [3]},
+    {"question": "What happened in chapters four to six?", "chapters": [4, 5, 6]},
+    {"question": "Catch me up on the last three chapters", "chapters": [14, 15, 16]},
+    {"question": "What did Wren find in the last chapter?", "chapters": [15, 16], "title": "Wren"},
+    {"question": "What happens in chapter 17?", "chapters": [], "ahead": 17},
+    {"question": "Who is Harlan?", "chapters": []},
+    {"question": "What happened last?", "chapters": [], "note": "'last' is the only word to match, so nothing matches."},
+    {"question": "Why did they close the shutters?", "chapters": [11]},
+    {"question": "Where was the lantern?", "chapters": [2]},
+    {"question": "What were the blast shutters for?", "chapters": [11], "note": "Blast matches as its own word, and only there."}
+  ]
+}
