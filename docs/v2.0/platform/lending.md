@@ -1,0 +1,49 @@
+# Lending a book to another reader
+
+Decision record for [#100](https://github.com/StevenBuglione/wordperch/issues/100). One reader can lend a book to another reader in the same household for a while, without the owner changing either reader's library access in Kavita.
+
+## Decision
+
+- **What can be lent.** A reader can lend any book they open through their own access to another active reader of the same server. The borrower must be unable to open it themselves (`borrower_has_book`), and it must be within the borrower's own age limit (`loan_age_limit`). Books a reader has borrowed can't be lent on.
+- **How long.** A loan lasts **21 days**. The borrower can renew it **once**, for 21 more days from its due date (`loan_renewed` after that). A reader can have at most 20 loans out at once (`loan_limit`), and a book can be lent to a borrower only once at a time (`loan_exists`).
+- **How the borrower reads it.** The server opens the book through the **lender's** library account, as it does for the lender. The borrower never holds the lender's key or credentials. The borrower's own account is still checked on every open: a signed-out, deactivated or removed borrower gets nothing, and their own age limit applies.
+- **No copies.** A borrowed book can't be downloaded as an original (`download_denied`) or kept on a device, and the server keeps no offline access for it. An ended loan removes the borrower's offline access to the book.
+- **What stays the borrower's own.** Their place, notes, highlights, bookmarks and confirmed reading are keyed by their own reader and the work or edition, never by the loan. They stay after the loan ends and are there again if they borrow the book again or get their own access to it.
+- **How a loan ends.**
+
+  | Reason | When |
+  |---|---|
+  | `returned` | The borrower gives it back. |
+  | `recalled` | The lender asks for it back. |
+  | `expired` | Its due date passes. It is ended the next time either reader's loans, Home or the book are read. |
+  | `lender_lost_access` | The lender's own library no longer lets them open the book. |
+  | `lending_off` | The owner turns lending off. Every open loan ends. |
+
+- **Who is told.** Each loan has one line in each reader's Inbox, replaced as it changes: "Alice lent you Mara's Key", "Bob gave back Mara's Key", "Alice asked for Mara's Key back", "Your loan of Mara's Key has ended", "Mara's Key is back". These notes show even when the owner has turned off admin notices.
+- **The owner's switch.** Server admin → Settings → **Readers can lend books**, `lending` in `/api/v2/admin/settings`. It's on by default. Turning it off ends every open loan and hides Lend in the book menu; turning it back on starts no old loans again.
+- **Several libraries (#186).** `book_loan.book_id` is the work ID (#90), the same ID the reader uses everywhere. A loan opens whichever library's copy the lender opens, so it keeps working when a work has copies in more than one library.
+
+## API
+
+| Request | What it does |
+|---|---|
+| `GET /api/v2/books/{id}/loans` | The reader's loan of the book, or the loans they made of it and whom they could lend it to. |
+| `POST /api/v2/books/{id}/loans` `{ "borrower": … }` | Lends the book. |
+| `POST /api/v2/loans/{loan}/renew` | Renews the borrower's loan once. |
+| `DELETE /api/v2/loans/{loan}` | The borrower gives it back, or the lender recalls it. |
+
+A borrowed book's detail has `loan` (`lender`, `dueAt`, `canRenew`). Home has a **Borrowed** row (`shelves[].id = "borrowed"`) with the reader's borrowed books, soonest due first, and a started borrowed book is also in Continue reading.
+
+## Clients
+
+- **Book menu**, on phones, tablets and the web: "Lend" opens a page listing whom the book is lent to, with "Ask … for it back", and whom it could be lent to. A borrowed book shows "Borrowed from Sam", with Renew and "Give it back to Sam".
+- **Book page**, on phones, tablets, the web and TVs: "Borrowed from Sam until Jan 13" under the title. Download and Keep on device are hidden.
+- **Home**: the Borrowed row comes before Recently added, since a loan has a due date. It can be moved or hidden like the other rows, and a device with a saved order gets it at the end.
+- **TV**: shows borrowed books and the loan line, but doesn't lend, renew or give back.
+
+## Verification
+
+- `LendingTest` covers lending, reading through the lender, refused downloads, renewing once, giving back, lending again with the place and note kept, recall, expiry, Inbox notes, the lender losing access, the owner's switch and the age limit, with synthetic readers through a fake Kavita.
+- `HomeRowOrderTest` checks where the Borrowed row goes and that hiding it works.
+- `UpgradeContinuityTest` seeds open and ended loans at schema 70 and checks they survive later upgrades.
+- Render scenes `book-borrowed`, `book-borrowed-menu`, `book-lend`, `admin-lending` and `home-borrowed`.

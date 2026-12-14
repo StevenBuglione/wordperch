@@ -2631,6 +2631,60 @@
         }
       }
     },
+    "/api/v2/books/{id}/loans": {
+      "get": {
+        "operationId": "readerBookLoans",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The reader's loan of the book, or the loans they made of it and whom else they could lend it to", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookLoans"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "readerLendBook",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LendInput"}}}},
+        "responses": {
+          "201": {"description": "Lent for 21 days; the lending as the lender now sees it", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BookLoans"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/loans/{loan}/renew": {
+      "post": {
+        "operationId": "readerRenewLoan",
+        "parameters": [{"name": "loan", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}}],
+        "responses": {
+          "200": {"description": "Renewed once, for 21 more days", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BorrowedLoan"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/loans/{loan}": {
+      "delete": {
+        "operationId": "readerEndLoan",
+        "parameters": [{"name": "loan", "in": "path", "required": true, "schema": {"type": "string", "minLength": 36, "maxLength": 36}}],
+        "responses": {
+          "204": {"description": "Given back by the borrower, or recalled by the lender"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/books/{id}/bookmarks": {
       "get": {
         "operationId": "readerBookmarks",
@@ -8347,7 +8401,8 @@
           "minutesLeft": {"type": "integer", "minimum": 0, "description": "At 250 words a minute; clients use wordsLeft at the reader's Reading speed."},
           "minutes": {"type": "integer", "minimum": 0},
           "wordsLeft": {"type": "integer", "minimum": 0, "description": "Words left from the reader's place to the end of the book."},
-          "words": {"type": "integer", "minimum": 0}
+          "words": {"type": "integer", "minimum": 0},
+          "loan": {"$ref": "#/components/schemas/BorrowedLoan", "description": "Another reader lent the book to this one (#100)"}
         }
       },
       "CatchUp": {
@@ -8375,7 +8430,7 @@
           "href": {"type": ["string", "null"], "description": "Where in the book: a section's href, then # and the offset of the passage"}
         }
       },
-      "HomeShelf": {"type": "object", "required": ["id", "title", "books"], "properties": {"id": {"type": "string", "enum": ["series", "authors", "short", "shelf", "because", "season"], "description": "Every themed row of the household edition is season; theme tells them apart."}, "title": {"type": "string"}, "why": {"type": "string", "description": "The row's \"Why this row\" line."}, "theme": {"type": "string", "description": "A themed row's theme or owner date, such as halloween."}, "accent": {"type": "string", "enum": ["ember", "amber", "pine", "frost", "rose", "bloom", "tide", "ink"], "description": "A design token's theme accent."}, "lead": {"type": "boolean", "description": "The row shows right after Continue reading."}, "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}}},
+      "HomeShelf": {"type": "object", "required": ["id", "title", "books"], "properties": {"id": {"type": "string", "enum": ["borrowed", "series", "authors", "short", "shelf", "because", "season"], "description": "Every themed row of the household edition is season; theme tells them apart. borrowed holds the books other readers lent this one (#100)."}, "title": {"type": "string"}, "why": {"type": "string", "description": "The row's \"Why this row\" line."}, "theme": {"type": "string", "description": "A themed row's theme or owner date, such as halloween."}, "accent": {"type": "string", "enum": ["ember", "amber", "pine", "frost", "rose", "bloom", "tide", "ink"], "description": "A design token's theme accent."}, "lead": {"type": "boolean", "description": "The row shows right after Continue reading."}, "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}}}},
       "AdminHomeTheme": {"type": "object", "required": ["id", "title", "window", "showing", "off"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "window": {"type": "string", "description": "Its current or next window, such as Oct 1 – Oct 31."}, "showing": {"type": "boolean"}, "off": {"type": "boolean"}}},
       "AdminHomeDate": {"type": "object", "required": ["id", "title", "starts", "ends", "words", "off"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "starts": {"type": "string", "format": "date"}, "ends": {"type": "string", "format": "date"}, "words": {"type": "array", "items": {"type": "string"}}, "off": {"type": "boolean"}}},
       "AdminHomeRow": {"type": "object", "required": ["theme", "title", "why", "accent", "books", "sample", "lead", "pinned"], "properties": {"theme": {"type": "string"}, "title": {"type": "string"}, "why": {"type": "string"}, "accent": {"type": "string"}, "books": {"type": "integer", "description": "How many books the row offers the household."}, "sample": {"type": "array", "items": {"type": "string"}, "description": "The first few books' titles."}, "lead": {"type": "boolean"}, "pinned": {"type": "boolean"}}},
@@ -8807,8 +8862,56 @@
             "default": 5,
             "description": "The most the server keeps of prepared books for reading while the library is down, in GB. Least recently read books go first, never one a reader is in the middle of."
           },
-          "offlineCacheUsed": {"type": "integer", "minimum": 0, "readOnly": true, "description": "Bytes of prepared books kept now."}
+          "offlineCacheUsed": {"type": "integer", "minimum": 0, "readOnly": true, "description": "Bytes of prepared books kept now."},
+          "lending": {"type": "boolean", "default": true, "description": "Readers may lend books to each other (#100). Turning it off ends every loan; borrowers keep their own notes and places."}
         }
+      },
+      "BorrowedLoan": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A loan as the borrower sees it (#100).",
+        "required": ["id", "lender", "dueAt", "canRenew"],
+        "properties": {
+          "id": {"type": "string", "minLength": 36, "maxLength": 36},
+          "lender": {"type": "string", "description": "The lender's name"},
+          "dueAt": {"type": "integer", "format": "int64", "description": "When the loan ends, in epoch seconds"},
+          "canRenew": {"type": "boolean", "description": "A loan renews once, for 21 more days"}
+        }
+      },
+      "LentLoan": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A loan as the lender sees it: who has the book and until when, nothing of their reading (#100).",
+        "required": ["id", "borrower", "dueAt"],
+        "properties": {
+          "id": {"type": "string", "minLength": 36, "maxLength": 36},
+          "borrower": {"type": "string"},
+          "dueAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "LoanCandidate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}}
+      },
+      "BookLoans": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Lending for one book as the reader sees it (#100).",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {"type": "boolean", "description": "The owner's switch for the household"},
+          "borrowed": {"oneOf": [{"$ref": "#/components/schemas/BorrowedLoan"}, {"type": "null"}], "description": "The reader's own loan of the book"},
+          "lent": {"type": "array", "items": {"$ref": "#/components/schemas/LentLoan"}, "default": []},
+          "candidates": {"type": "array", "items": {"$ref": "#/components/schemas/LoanCandidate"}, "default": [], "description": "Household readers the book may be lent to"}
+        }
+      },
+      "LendInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["borrower"],
+        "properties": {"borrower": {"type": "string", "minLength": 1, "maxLength": 64}}
       },
       "ShelfCounts": {
         "type": "object",

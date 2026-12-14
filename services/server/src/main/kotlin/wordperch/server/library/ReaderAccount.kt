@@ -712,9 +712,11 @@ internal object ReaderAccountStore {
         }
         val keptBooks = visible(kept.mapNotNull { it.book })
         for (k in kept) {
-            val id = k.id; val kind = k.kind; val title = k.title; val body = k.body; val book = k.book; val boundary = k.boundary; val at = k.at
+            val id = k.id; val kind = k.kind; val title = k.title; val body = k.body; val boundary = k.boundary; val at = k.at
+            // A note about a loan (#100) always shows; it opens the book only while the reader may.
+            val book = if (kind == "loan" && k.book !in keptBooks) null else k.book
             if (book != null && book !in keptBooks) continue
-            if (prefs["notify.admin"] == "off") continue
+            if (prefs["notify.admin"] == "off" && kind != "loan") continue
             // (chapter read here, chapter of the saved place): only reading WordPerch has seen opens it.
             val chapters = if (boundary != null && book != null) chapterOf(book) else null
             val reached = boundary == null || (chapters != null && chapters.first >= boundary)

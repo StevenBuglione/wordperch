@@ -252,6 +252,12 @@ private val shots = listOf(
     Shot("offline-library-down"),
     Shot("offline-settings") { it.tour = "settings:Library and server" },
     Shot("admin-offline-copies") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
+    // Lending a book to another reader in the household (#100): a borrowed book, the lender's Lend page, the
+    // borrower's Renew and Give back, and the owner's switch.
+    Shot("book-borrowed") { it.open(Route.Book("75", "Dune")) },
+    Shot("book-borrowed-menu", clicks = listOf("Borrowed from Sam")) { it.tour = "book:75:menu" },
+    Shot("book-lend", clicks = listOf("Lend")) { it.tour = "book:75:menu" },
+    Shot("admin-lending") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
     Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
     Shot("ai-agents", clicks = listOf("AI agents")) { it.tour = "settings:Library and server" },
     Shot("ai-agents-made", clicks = listOf("AI agents", "Make token")) { it.tour = "settings:Library and server" },
@@ -289,6 +295,7 @@ private val shots = listOf(
     Shot("settings") { it.tab("settings") },
     // Home's curated rows (#99), and one of them turned off in Settings.
     Shot("home-curated"),
+    Shot("home-borrowed"),
     Shot("home-curated-off") { it.arrangeHome(it.homeRows.map { r -> if (r.id == "season") r.copy(shown = false) else r }) },
     Shot("home-curated-settings") { it.tour = "settings:Reading" },
     // The owner's Home controls (#99): previews, a theme turned off, one pinned, the layout frozen, and a date added.
@@ -444,6 +451,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     // A TV shows marks on a PDF's pages but doesn't make them.
     "reader-pdf-choose", "reader-pdf-bookmarks", "reader-pdf-scan-press" -> device == Device.TV
     "book-details" -> device == Device.TV
+    // A shared TV doesn't lend or manage loans; it shows a borrowed book's page (#100).
+    "book-borrowed-menu", "book-lend" -> device == Device.TV
     // A TV's tabs show only on their root screens, so there is no deeper place to keep there.
     "tab-place" -> device == Device.TV
     // A remote's focus and the TV's spoken note (#185).
@@ -589,7 +598,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -675,7 +684,8 @@ fun main(args: Array<String>) {
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
         pluginsFixture = shot.key.startsWith("plugins-"),
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
-        askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null })
+        askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
+        loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -1959,6 +1969,62 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
         }
         // #99: Home's curated rows, shown under their own titles, as shelves or focusable rails, and turned off in Settings.
+        // Lending (#100).
+        if (shot.key in setOf("book-borrowed", "book-borrowed-menu", "book-lend", "admin-lending")) {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            fun settle() { repeat(6) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            fun press(label: String) {
+                onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)).onFirst().performClick()
+                settle()
+            }
+            settle()
+            when (shot.key) {
+                "book-borrowed" -> {
+                    check(present("Borrowed from Sam until Jan 13")) { "$name: a borrowed book should say whose it is and until when" }
+                    check(!present("Download original") && !present("Keep on this device")) { "$name: a borrowed book offers no download" }
+                }
+                "book-borrowed-menu" -> {
+                    check(present("Sam lent you this book until Jan 13, 2027. Your place, notes and highlights stay yours after you give it back.")) {
+                        "$name: the loan page should say whose it is and what stays"
+                    }
+                    press("Renew for 21 more days")
+                    check(present("Renewed until Feb 3, 2027.") && present("You've renewed it once already.")) { "$name: a loan renews once" }
+                    check(present("Give it back to Sam")) { "$name: the borrower can give it back" }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-renewed.png"))
+                }
+                "book-lend" -> {
+                    check(present("Lend to Sam") && present("Lend to Robin")) { "$name: the lender should see whom they can lend it to" }
+                    press("Lend to Sam")
+                    check(present("Ask Sam for it back, due Jan 13, 2027") && !present("Lend to Sam")) { "$name: the lender should see who has it" }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-lent.png"))
+                    press("Ask Sam for it back, due Jan 13, 2027")
+                    check(present("Asked Sam for it back.") && present("Lend to Sam")) { "$name: the lender can recall it" }
+                }
+                "admin-lending" -> {
+                    check(present("Readers can lend books")) { "$name: Settings should show the lending switch" }
+                    val switch = onAllNodes(androidx.compose.ui.test.hasText("Readers can lend books")).onFirst()
+                    runCatching { switch.performScrollTo() }; settle()
+                    switch.performClick(); settle()
+                    val lendingRow = androidx.compose.ui.test.hasText("Readers can lend books") or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Readers can lend books"))
+                    check(onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Off") and lendingRow)
+                        .fetchSemanticsNodes().isNotEmpty()) { "$name: the owner can turn lending off" }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-off.png"))
+                }
+            }
+        }
+        if (shot.key == "home-borrowed") {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            check(present("Borrowed")) { "$name: Home should show the Borrowed row" }
+            // Scrolling to the why line leaves it at the bottom; a drag up brings the row's books into view.
+            runCatching { onAllNodes(androidx.compose.ui.test.hasText("From Sam until Jan 13")).onFirst().performScrollTo() }
+            runCatching { onRoot().performTouchInput { swipe(center, center.copy(y = center.y - height / 3f), 400) } }
+            repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() }
+            check(present("From Sam until Jan 13")) { "$name: the Borrowed row says whose books they are and until when" }
+            check(present("Dune")) { "$name: the Borrowed row holds the lent book" }
+            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-row.png"))
+        }
         if (shot.key.startsWith("home-curated")) {
             fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label))
                 .fetchSemanticsNodes().isNotEmpty()

@@ -62,6 +62,12 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_agent_token" -> HttpStatusCode.UnprocessableEntity
     "agent_token_limit" -> HttpStatusCode.TooManyRequests
     "agent_token_not_found" -> HttpStatusCode.NotFound
+    // Lending (#100): an unknown or ended loan, a request the household's rules don't allow, and the owner's switch.
+    "loan_not_found" -> HttpStatusCode.NotFound
+    "invalid_loan" -> HttpStatusCode.UnprocessableEntity
+    "loan_exists", "loan_renewed", "borrower_has_book" -> HttpStatusCode.Conflict
+    "loan_age_limit", "lending_off" -> HttpStatusCode.Forbidden
+    "loan_limit" -> HttpStatusCode.TooManyRequests
     // Agent tool refusals reach agents as MCP tool errors; these are their HTTP meanings for completeness.
     "agent_changes_off", "book_private_from_ai", "passage_not_read" -> HttpStatusCode.Forbidden
     "invalid_passage" -> HttpStatusCode.UnprocessableEntity

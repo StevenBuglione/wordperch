@@ -35,6 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import wordperch.client.ApiException
+import wordperch.client.bookLoans
+import wordperch.client.endLoan
+import wordperch.client.lend
+import wordperch.client.renewLoan
+import wordperch.ui.screens.setup.dateOf
 import wordperch.client.BookMarks
 import wordperch.client.FeedbackInput
 import wordperch.client.ReadingListSummary
@@ -82,11 +87,29 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
             privacy = wordperch.study.BookPrivacy(it.bookRevision, it.bookPrivate)
         }
     }
+    // Lending (#100): the reader's loan of this book, or the loans they made of it. A shared TV doesn't lend.
+    var loans by remember { mutableStateOf<wordperch.client.BookLoans?>(null) }
+    LaunchedEffect(bookId) { if (!display) loans = runCatching { client.bookLoans(bookId) }.getOrNull() }
+    val borrowed = loans?.borrowed
     var reporting by remember { mutableStateOf(false) }
     // The menu's other pages: the reader's lists, or making sure about Start over.
     var page by remember { mutableStateOf<String?>(null) }
     var lists by remember { mutableStateOf<List<ReadingListSummary>?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    fun lending(done: String, action: suspend () -> Unit) {
+        scope.launch {
+            runCatching { action() }
+                .onSuccess { note = done; changed() }
+                .onFailure { e ->
+                    note = when ((e as? ApiException)?.code) {
+                        "borrower_has_book" -> "They can already open it."
+                        "loan_age_limit" -> "It's outside their age limit."
+                        "lending_off" -> "Your server's owner has turned lending off."
+                        else -> failure(e).message
+                    }
+                }
+        }
+    }
     var loadFailed by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     // Without the book's marks the menu can't say what each choice would do, so it says what went wrong instead.
@@ -121,7 +144,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     BackLayer(active = reporting) { reporting = false }
     val draft = rememberDraftGuard(reporting && report.text.isNotBlank())
     Box(frame) {
-        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
+        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; page == "lend" -> if (borrowed != null) "Borrowed" else "Lend"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
             val scroll = rememberScrollState()
             LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
@@ -172,6 +195,39 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                         }, enabled = name.text.isNotBlank(), compact = true)
                     }
                     WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                } else if (page == "lend") {
+                    val l = loans
+                    val body = if (tv) 22f else 15f
+                    if (l?.borrowed != null) {
+                        val loan = l.borrowed!!
+                        WpText("${loan.lender} lent you this book until ${dateOf(loan.dueAt)}. Your place, notes and highlights stay yours after you give it back.",
+                            body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
+                        if (loan.canRenew) MenuRow(WpIcons.refreshCw, "Renew for 21 more days", Modifier.focusRequester(first)) {
+                            lending("Renewed until ${dateOf(loan.dueAt + LOAN_SECONDS)}.") {
+                                val renewed = client.renewLoan(loan.id); loans = l.copy(borrowed = renewed)
+                            }
+                        } else WpText("You've renewed it once already.", 13f, c.text3, Modifier.fillMaxWidth())
+                        MenuRow(WpIcons.rotateCcw, "Give it back to ${loan.lender}", if (loan.canRenew) Modifier else Modifier.focusRequester(first)) {
+                            lending("Given back.") { client.endLoan(loan.id); loans = l.copy(borrowed = null); page = null; onClose(); if ((model.stack.lastOrNull() as? Route.Book)?.id == bookId) model.back() }
+                        }
+                    } else if (l != null) {
+                        WpText(if (l.enabled) "Lend it to someone in your household for 21 days. They read it here and can't download it. They can renew once and keep their own notes. You can ask for it back at any time."
+                            else "Your server's owner has turned lending off.", body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            l.lent.forEachIndexed { i, loan ->
+                                MenuRow(WpIcons.user, "Ask ${loan.borrower} for it back, due ${dateOf(loan.dueAt)}", if (i == 0) Modifier.focusRequester(first) else Modifier) {
+                                    lending("Asked ${loan.borrower} for it back.") { client.endLoan(loan.id); loans = client.bookLoans(bookId) }
+                                }
+                            }
+                            l.candidates.forEachIndexed { i, who ->
+                                MenuRow(WpIcons.users, "Lend to ${who.name}", if (i == 0 && l.lent.isEmpty()) Modifier.focusRequester(first) else Modifier) {
+                                    lending("Lent to ${who.name} until ${dateOf(nowSeconds() + LOAN_SECONDS)}.") { loans = client.lend(bookId, who.id) }
+                                }
+                            }
+                            if (l.enabled && l.candidates.isEmpty() && l.lent.isEmpty()) WpText("There's no one else in your household to lend it to.", 15f, c.text3)
+                        }
+                    } else WpText("\u2026", 16f, c.text3)
+                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
                 } else if (page == "over") {
                     WpText("Reset your reading position on all WordPerch devices? Your notes, highlights, history and Kavita position will stay intact.",
                         if (tv) 22f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
@@ -204,8 +260,12 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                         }
                         // Kavita's lists change only from the reader's own devices, not a shared TV.
                         if (!display) MenuRow(WpIcons.list, "Add to list") { note = null; page = "lists" }
+                        loans?.let { l ->
+                            if (l.borrowed != null) MenuRow(WpIcons.users, "Borrowed from ${l.borrowed!!.lender}") { note = null; page = "lend" }
+                            else if (l.enabled || l.lent.isNotEmpty()) MenuRow(WpIcons.users, if (l.lent.isEmpty()) "Lend" else "Lent to ${l.lent.joinToString { it.borrower }}") { note = null; page = "lend" }
+                        }
                         // Downloads per device: a TV reads from the server and keeps nothing.
-                        if (!display) {
+                        if (!display && borrowed == null) {
                             val saving = model.saved.saving[bookId]
                             when {
                                 saving != null -> MenuRow(WpIcons.download, "Keeping on this device, ${(saving * 100).toInt()}%") {}
@@ -262,3 +322,8 @@ private fun MenuRow(icon: WpIcon, label: String, modifier: Modifier = Modifier, 
         WpText(label, if (tv) 26f else 17f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
     }
 }
+
+/** A loan's length and its one renewal, in seconds (#100). */
+private const val LOAN_SECONDS = 21L * 24 * 3600
+
+private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds

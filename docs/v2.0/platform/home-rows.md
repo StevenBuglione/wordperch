@@ -38,7 +38,7 @@ Each row has a short "Why this row" line, such as "Under two hours at your readi
   3. The edition's other themes.
   4. Short reads for tonight.
 
-  Catch up, Also reading, Up next and Recently added are unchanged.
+  Catch up, Also reading, Up next and Recently added are unchanged. Borrowed, the books other readers lent this one ([lending](lending.md)), comes before Recently added and isn't one of the five.
 - **The same all day.** The choice and order come from the reader, the date and each book's ID. Home doesn't reshuffle on every open, and it may change the next day. The date is the reader's own: the app sends its clock's offset from UTC as `utcOffset`, in minutes. Without one, or out of range, the server's time zone is used.
 - **The reader's taste.** A themed row puts first the books whose genres come up most among the books the reader finished. Ties keep the edition's order.
 - **Access.** Rows draw only on books the reader may open, through the catalog's library and age filters. An edition can list books from every library, but a reader only ever sees the ones they could open anyway. Finished books, hidden books and the Up next queue are left out.

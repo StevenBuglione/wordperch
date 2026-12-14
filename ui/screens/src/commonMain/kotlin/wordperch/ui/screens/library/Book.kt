@@ -391,6 +391,7 @@ private fun PhoneBook(model: AppModel, detail: DisplayBookDetail, reload: () -> 
                     letterSpacing = -1f, align = if (landscape) TextAlign.Start else TextAlign.Center)
                 (book.author ?: detail.about?.writers?.firstOrNull())?.let { WpText(it, 15f, c.textOnArt, weight = FontWeight.Medium, maxLines = 1) }
                 progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 80f, size = 13f, color = c.text3Soft) }
+                LoanLine(detail, 13f)
             }
         }
         val actions: @Composable (Modifier) -> Unit = { modifier ->
@@ -438,7 +439,7 @@ private fun PhoneBook(model: AppModel, detail: DisplayBookDetail, reload: () -> 
                 when (tab) {
                     0 -> window(detail).ifEmpty { NoChapters(); emptyList() }.forEach { s -> ChapterRow(model, detail, s) }
                     1 -> BookNotes(model, detail)
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) { KeepOnDevice(model, book.id, book.title); AboutText(detail); OriginalDownload(model, detail) }
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) { if (book.loan == null) KeepOnDevice(model, book.id, book.title); AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(20.dp).widthIn(max = 720.dp))
@@ -479,10 +480,22 @@ private fun BookNotes(model: AppModel, detail: DisplayBookDetail) {
 }
 
 /** The book's file as the library keeps it, an EPUB or a PDF, to open in another app (#124). Not on a TV. */
+/** Whose a borrowed book is, and until when (#100). The book menu renews it or gives it back. */
+@Composable
+private fun LoanLine(detail: DisplayBookDetail, size: Float) {
+    val loan = detail.book.loan ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy((size * 0.5f).dp), verticalAlignment = Alignment.CenterVertically) {
+        WpIconView(WpIcons.users, size + 2f, wp.colors.text3)
+        WpText("Borrowed from ${loan.lender} until ${wordperch.ui.screens.setup.dateOf(loan.dueAt).substringBefore(',')}", size, wp.colors.text2,
+            weight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
 @Composable
 private fun OriginalDownload(model: AppModel, detail: DisplayBookDetail) {
     val client = model.client ?: return
-    if (model.isTv || !model.platform.canExport) return
+    // A borrowed book is read here and never downloaded (#100).
+    if (model.isTv || !model.platform.canExport || detail.book.loan != null) return
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -604,6 +617,7 @@ private fun TabletBook(model: AppModel, detail: DisplayBookDetail, reload: () ->
                     WpIconButton(WpIcons.ellipsis, "More", { model.bookMenu = book.id })
                 }
                 progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 110f, gap = 12f, size = 13f, color = c.text3Soft) }
+                LoanLine(detail, 14f)
             }
         }
         model.coverPositions.Sections(book.id) {
@@ -613,7 +627,7 @@ private fun TabletBook(model: AppModel, detail: DisplayBookDetail, reload: () ->
                 when (tab) {
                     0 -> ChapterCards(model, detail)
                     1 -> Box(Modifier.padding(horizontal = 40.dp)) { BookNotes(model, detail) }
-                    else -> Column(Modifier.padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) { KeepOnDevice(model, detail.book.id, detail.book.title); AboutText(detail); OriginalDownload(model, detail) }
+                    else -> Column(Modifier.padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) { if (detail.book.loan == null) KeepOnDevice(model, detail.book.id, detail.book.title); AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(40.dp).widthIn(max = 720.dp))
@@ -716,6 +730,7 @@ private fun TvBook(model: AppModel, detail: DisplayBookDetail, reload: () -> Uni
                     }
                 }
                 progress(detail)?.let { WpProgressLine(book.progressPercent / 100f, it, track = 220f, gap = 16f, size = 24f, color = c.text3) }
+                LoanLine(detail, 22f)
             }
         }
         model.coverPositions.Sections(book.id) {

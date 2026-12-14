@@ -235,6 +235,102 @@ internal class Library(
     private val writers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
     private val evidenceWriter = EvidenceWriter(sharedBoot)
 
+    // ---- Lending a book to another reader in the household (#100) ----
+
+    private fun lendingOn() = wordperch.server.admin.ServerSettings.lending(store)
+
+    /** Whether [grant]'s reader can open [id] through their own access, not a loan. */
+    private suspend fun opensOwn(grant: Grant, id: String): Boolean = try {
+        ownBook(grant, id) { _, _, _, _ -> true }
+    } catch (e: ReaderFailure) {
+        if (e.reason != "book_not_found") throw e
+        false
+    }
+
+    /**
+     * Lending for one book as the reader sees it: their loan of it, or the loans they made of it and whom else they
+     * could lend it to. The reader must be able to open the book.
+     */
+    suspend fun bookLoans(token: String?, id: String): BookLoans {
+        val grant = grant(token)
+        val now = clock.instant().epochSecond
+        val borrowed = withContext(Dispatchers.IO) {
+            store.transaction { db -> Loans.open(db, grant.id, id, now)?.let { BorrowedLoan(it.id, Loans.readerName(db, it.lender), it.dueAt, !it.renewed) } }
+        }
+        if (borrowed != null) return BookLoans(lendingOn(), borrowed)
+        if (!opensOwn(grant, id)) throw ReaderFailure("book_not_found")
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val lent = Loans.lent(db, grant.id, id, now)
+                val holding = lent.map { it.borrower }.toSet()
+                BookLoans(
+                    enabled = lendingOn(),
+                    lent = lent.map { LentLoan(it.id, Loans.readerName(db, it.borrower), it.dueAt) },
+                    candidates = if (lendingOn()) Loans.household(db, connection, holding + grant.id) else emptyList(),
+                )
+            }
+        }
+    }
+
+    /**
+     * Lends [id] to [borrower] for [Loans.DAYS] days. The lender must open it through their own access, and the
+     * borrower must be a reader here who can't, within their own age limit.
+     */
+    suspend fun lend(token: String?, id: String, borrower: String): BookLoans {
+        if (!lendingOn()) throw ReaderFailure("lending_off")
+        val grant = grant(token)
+        if (borrower == grant.id || !opensOwn(grant, id)) throw ReaderFailure(if (borrower == grant.id) "invalid_loan" else "book_not_found")
+        val target = try { grantForSchedule(borrower) } catch (_: ReaderFailure) { throw ReaderFailure("invalid_loan") }
+        if (opensOwn(target, id)) throw ReaderFailure("borrower_has_book")
+        val age = withUpstream(target) { _, _, account -> account.ageLimit }
+        val listed = withContext(Dispatchers.IO) { catalog.book(id) }
+        if (listed != null && !catalog.allows(listed, listOf(listed.libraryId), age)) throw ReaderFailure("loan_age_limit")
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                Loans.lend(db, id, grant.id, borrower, clock.instant().epochSecond)
+            }
+        }
+        return bookLoans(token, id)
+    }
+
+    /** Renews the reader's loan once, for [Loans.DAYS] more days. */
+    suspend fun renewLoan(token: String?, loan: String): BorrowedLoan {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val open = Loans.byId(db, loan, clock.instant().epochSecond)?.takeIf { it.borrower == grant.id } ?: throw ReaderFailure("loan_not_found")
+                val renewed = Loans.renew(db, open)
+                BorrowedLoan(renewed.id, Loans.readerName(db, renewed.lender), renewed.dueAt, false)
+            }
+        }
+    }
+
+    /** Ends a loan: the borrower gives the book back, or the lender recalls it. */
+    suspend fun endLoan(token: String?, loan: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val now = clock.instant().epochSecond
+                val open = Loans.byId(db, loan, now) ?: throw ReaderFailure("loan_not_found")
+                when (grant.id) {
+                    open.borrower -> Loans.end(db, open, "returned", now)
+                    open.lender -> Loans.end(db, open, "recalled", now)
+                    else -> throw ReaderFailure("loan_not_found")
+                }
+            }
+        }
+    }
+
+    private fun loanDay(at: Long): String = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US)
+        .format(java.time.Instant.ofEpochSecond(at).atZone(java.time.ZoneId.systemDefault()))
+
+    /** The books another reader lent this one, soonest due first: Home's Borrowed row. */
+    private fun borrowedBooks(db: Connection, reader: String): List<Pair<String, BorrowedLoan>> =
+        Loans.borrowed(db, reader, clock.instant().epochSecond).map { it.book to BorrowedLoan(it.id, Loans.readerName(db, it.lender), it.dueAt, !it.renewed) }
+
     // ---- Reading while the library is down (#93): offline access, the next book in a series, and the size cap ----
 
     /** Preparing the next book in a series and evicting originals, in the background; closed with the library. */
@@ -288,6 +384,7 @@ internal class Library(
     private suspend fun offlineTitle(grant: Grant, work: String): String? = withContext(Dispatchers.IO) {
         store.dataSource.connection.use { db ->
             if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+            Loans.expire(db, clock.instant().epochSecond)
             OfflineCopies.title(db, grant.id, work, clock.instant().epochSecond)
         }
     }
@@ -313,6 +410,7 @@ internal class Library(
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 val now = clock.instant().epochSecond
+                Loans.expire(db, now)
                 val title = OfflineCopies.title(db, grant.id, id, now) ?: return@transaction null
                 val (edition, sha, version) = OfflineCopies.copy(db, id, originals) ?: return@transaction null
                 OfflineCopies.read(db, sha, now)
@@ -1299,6 +1397,16 @@ internal class Library(
     }
 
     private suspend fun originalFor(grant: Grant, edition: String): OriginalEpub {
+        // A borrowed book is read here, never downloaded (#100).
+        val borrowed = withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val work = db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
+                    it.setString(1, edition); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+                }
+                work != null && Loans.open(db, grant.id, work, clock.instant().epochSecond) != null
+            }
+        }
+        if (borrowed) throw ReaderFailure("download_denied")
         val (digest, title) = withEdition(grant, edition) { db, _ ->
             val digest = db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
                 it.setString(1, edition)
@@ -1682,7 +1790,16 @@ internal class Library(
                 }
                 // Books back on the shelf leave Continue reading for their own row.
                 val shelved = curated.firstOrNull { it.first.id == "shelf" }?.first?.books.orEmpty().toSet()
-                val reading = (started + kavitaOnly).sortedWith(compareByDescending<Pair<DisplayCinemaBook, Long>> { it.second }
+                // Books another reader lent this one (#100), soonest due first. Started, they're in Continue reading too.
+                val lent = if (trimmed.isNotEmpty()) emptyList() else borrowedBooks(db, grant.id)
+                val lentSummaries = loadEditionSummaries(db, grant.id, lent.map { it.first })
+                val borrowed = lent.mapNotNull { (id, loan) ->
+                    val b = catalog.book(id) ?: return@mapNotNull null
+                    cinemaBook(id, b.title, "Borrowed", lentSummaries[id], coverPath(id, device)).copy(author = b.author, loan = loan)
+                }
+                val borrowedStarted = borrowed.filter { lentSummaries[it.id]?.hasCheckpoint == true && it.progressPercent < 100 }
+                    .map { it to (lentSummaries[it.id]?.savedAt ?: 0L) }
+                val reading = (started + kavitaOnly + borrowedStarted).sortedWith(compareByDescending<Pair<DisplayCinemaBook, Long>> { it.second }
                     .thenByDescending { summaries[it.first.id]?.recency ?: 0L }).map { it.first }.filter { it.id !in leaveOff && it.id !in shelved }
                 // Up next: the books the reader queued, newest first, that they haven't started.
                 val upNext = ReaderAccountStore.marked(db, grant.id, "next").filter { id -> reading.none { it.id == id } }.take(12).mapNotNull { id ->
@@ -1696,7 +1813,13 @@ internal class Library(
                 val featured = reading.firstOrNull() ?: upNext.firstOrNull() ?: books.firstOrNull { it.id !in hidden && it.id !in leaveOff }
                 val catchUp = featured?.takeIf { it.editionId != null }?.let { catchUpFor(loadBookDetail(db, grant.id, it, upstream.third)) }.orEmpty()
                 val shelfSummaries = loadEditionSummaries(db, grant.id, curated.flatMap { it.first.books }.filter { it !in summaries })
-                val shelves = curated.map { (row, picked) ->
+                val borrowedShelf = borrowed.takeIf { it.isNotEmpty() }?.let { list ->
+                    val lenders = list.mapNotNull { it.loan?.lender }.distinct()
+                    val why = if (list.size == 1) "From ${lenders.single()} until ${loanDay(list.single().loan!!.dueAt)}"
+                        else if (lenders.size == 1) "From ${lenders.single()}, each for 21 days" else "Lent to you by readers here, each for 21 days"
+                    DisplayCinemaShelf("borrowed", "Borrowed", why, books = list)
+                }
+                val shelves = listOfNotNull(borrowedShelf) + curated.map { (row, picked) ->
                     DisplayCinemaShelf(row.id, row.title, row.why, row.theme, row.accent, row.lead, picked.map { b ->
                         (started + kavitaOnly).firstOrNull { it.first.id == b.id }?.first
                             ?: cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id] ?: shelfSummaries[b.id], coverPath(b.id, device)).copy(author = b.author)
@@ -2117,6 +2240,10 @@ internal class Library(
                     }
                 }
                 val series = facts?.takeIf { it.second.size > 1 }?.let { (b, books) -> DisplayBookSeries(b.upstreamSeries, b.seriesName ?: b.title, b.number, books) }
+                // A borrowed book says whose it is and until when (#100).
+                Loans.open(db, grant.id, id, clock.instant().epochSecond)?.let { l ->
+                    cinema = cinema.copy(loan = BorrowedLoan(l.id, Loans.readerName(db, l.lender), l.dueAt, !l.renewed))
+                }
                 loadBookDetail(db, grant.id, cinema, canRead).copy(about = about, series = series)
             }
         }
@@ -3443,7 +3570,11 @@ internal class Library(
                         }
                     }
                 }
-                ReaderAccountStore.inbox(db, grant.id, clock.instant().epochSecond, chapterOf) { ids -> catalog.visibleBooks(view.libraries.keys, view.age, ids) }
+                // Books lent to the reader count as theirs while the loan lasts (#100).
+                val borrowed = Loans.borrowed(db, grant.id, clock.instant().epochSecond).map { it.book }.toSet()
+                ReaderAccountStore.inbox(db, grant.id, clock.instant().epochSecond, chapterOf) { ids ->
+                    catalog.visibleBooks(view.libraries.keys, view.age, ids) + ids.filter { it in borrowed }
+                }
             }
         }
     }
@@ -4150,10 +4281,45 @@ internal class Library(
         withBook(grant(token), id, action)
 
     /**
+     * Runs [action] with the library that holds the book. A book another reader lent this one is read through the
+     * lender's access (#100); any other through [ownBook].
+     */
+    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+        val loan = withContext(Dispatchers.IO) { store.transaction { db -> Loans.open(db, grant.id, id, clock.instant().epochSecond) } }
+        return if (loan == null) ownBook(grant, id, action) else withLoan(grant, loan, action)
+    }
+
+    /**
+     * Runs [action] for a book [grant]'s reader borrowed, through the lender's own access: the borrower never holds the
+     * lender's key. The borrower's age limit still applies. When the lender can no longer open the book, the loan ends.
+     */
+    private suspend fun <T> withLoan(grant: Grant, loan: Loans.Loan, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+        val age = withUpstream(grant) { _, _, account -> account.ageLimit }
+        val listed = withContext(Dispatchers.IO) { catalog.book(loan.book) }
+        if (listed != null && !catalog.allows(listed, listOf(listed.libraryId), age)) throw ReaderFailure("book_not_found")
+        fun lost() = store.transaction { db -> Loans.end(db, loan, "lender_lost_access", clock.instant().epochSecond) }
+        val lender = try { grantForSchedule(loan.lender) } catch (e: ReaderFailure) {
+            withContext(NonCancellable + Dispatchers.IO) { lost() }
+            throw ReaderFailure("book_not_found")
+        }
+        val result = try {
+            ownBook(lender, loan.book) { source, row, label, account ->
+                action(BookSource(source.provider, source.link, own = false, loan = loan.id), row, label, account)
+            }
+        } catch (e: ReaderFailure) {
+            if (e.reason == "book_not_found" || e.reason == "download_denied") withContext(NonCancellable + Dispatchers.IO) { lost() }
+            throw e
+        }
+        val active = withContext(Dispatchers.IO) { store.dataSource.connection.use { stillCurrent(it, grant) } }
+        if (!active) throw ReaderFailure("sign_in_required")
+        return result
+    }
+
+    /**
      * Runs [action] with the library that holds the book: this one with the reader's own link, or another library with
      * the owner's. The reader must be allowed that library's section and the book's age rating.
      */
-    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+    private suspend fun <T> ownBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
         val copy = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> Copies.of(db, connection, id) ?: members.firstNotNullOfOrNull { Copies.of(db, it.connection, id) } }
         } ?: throw ReaderFailure("book_not_found")
@@ -4815,4 +4981,5 @@ internal fun renewReaderSession(db: Connection, verifier: ByteArray, now: Long):
     }
 
 /** The library holding a book and the link to reach it with. Only the reader's [own] link has their progress. */
-internal class BookSource(val provider: LibraryProvider, val link: ReaderLink, val own: Boolean)
+/** Where a book is read from. [loan] names the loan when the reader borrowed it from another reader (#100). */
+internal class BookSource(val provider: LibraryProvider, val link: ReaderLink, val own: Boolean, val loan: String? = null)

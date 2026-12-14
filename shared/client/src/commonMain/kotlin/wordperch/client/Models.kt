@@ -193,6 +193,8 @@ import kotlinx.serialization.json.JsonElement
     val minutesLeft: Int? = null, val minutes: Int? = null,
     /** Words left and in all, which the reader's Reading speed turns into time (#181). */
     val wordsLeft: Int? = null, val words: Int? = null,
+    /** Another reader lent the book to this one (#100): from whom, and until when. */
+    val loan: BorrowedLoan? = null,
 )
 /** A way back into the book in progress: a recap, the cast, a quiz or new notes. */
 @Serializable data class CatchUp(val kind: String, val title: String, val body: String)

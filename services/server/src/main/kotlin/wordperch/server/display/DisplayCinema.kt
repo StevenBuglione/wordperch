@@ -31,6 +31,8 @@ internal data class DisplayCinemaBook(
     /** Words left and in all: clients turn them into time at the reader's own Reading speed (#181). */
     val wordsLeft: Int? = null,
     val words: Int? = null,
+    /** Another reader lent the book to this one (#100): from whom, and until when. */
+    val loan: wordperch.server.library.BorrowedLoan? = null,
 )
 
 /** One card under "Since you last read": a recap, the cast, a quiz or new notes. */

@@ -135,7 +135,44 @@ class FakeServer(
     private val offlineFixture: String? = null,
     /** #31: "hold" never answers Ask, "busy" refuses it because the model is busy, "xray-hold" never answers Describe. */
     private val askFixture: String? = null,
+    /**
+     * A lending scene (#100): "book-borrowed…" has Dune lent to the reader by Sam; "book-lend" lets the reader lend it to
+     * Sam or Robin; "admin-lending" is the owner's switch. All synthetic.
+     */
+    private val loanFixture: String? = null,
 ) {
+    // Loans as a server keeps them between the scene's requests (#100).
+    private val loanDue = 1_799_798_400L // Jan 13, 2027, UTC
+    private var loanRenewed = false
+    private var lentTo = mutableListOf<String>()
+    private var lendingOn = true
+    private val household = listOf("r-sam" to "Sam", "r-robin" to "Robin")
+
+    private fun borrowedLoan() = buildJsonObject {
+        put("id", "11111111-2222-4333-8444-555555555555"); put("lender", "Sam")
+        put("dueAt", loanDue + if (loanRenewed) 21L * 86_400 else 0L); put("canRenew", !loanRenewed)
+    }
+
+    private fun loansAnswer(method: String, path: String, body: String): String {
+        val borrowing = loanFixture?.startsWith("book-borrowed") == true
+        when {
+            method == "POST" && path.endsWith("/renew") -> { loanRenewed = true; return borrowedLoan().toString() }
+            method == "POST" -> Regex("\"borrower\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)?.let { lentTo += it }
+            method == "DELETE" -> lentTo.clear()
+        }
+        return buildJsonObject {
+            put("enabled", lendingOn)
+            if (borrowing) put("borrowed", borrowedLoan())
+            else {
+                put("lent", JsonArray(lentTo.map { id -> buildJsonObject {
+                    put("id", "99999999-0000-4000-8000-00000000000${household.indexOfFirst { it.first == id } + 1}")
+                    put("borrower", household.first { it.first == id }.second); put("dueAt", loanDue)
+                } }))
+                put("candidates", JsonArray(household.filter { it.first !in lentTo }.map { (id, name) -> buildJsonObject { put("id", id); put("name", name) } }))
+            }
+        }.toString()
+    }
+
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
         Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300),
@@ -331,9 +368,15 @@ class FakeServer(
             put("notes", notes())
             val shelved = if (curatedHome && q.isEmpty()) setOf("2084", "3062", "3174") else emptySet()
             put("reading", JsonArray(fixture.books.filter { it.id != current.id && it.progress in 1..99 && it.id !in shelved }.map { book(it, tv) }))
-            if (curatedHome && q.isEmpty()) put("shelves", buildJsonArray {
+            val borrowedHome = loanFixture == "home-borrowed" && q.isEmpty()
+            if ((curatedHome || borrowedHome) && q.isEmpty()) put("shelves", buildJsonArray {
+                // #100: Dune, lent to the reader by Sam.
+                if (borrowedHome) add(buildJsonObject {
+                    put("id", "borrowed"); put("title", "Borrowed"); put("why", "From Sam until Jan 13")
+                    put("books", JsonArray(listOf(JsonObject(book(fixture.book("75"), tv) + ("loan" to borrowedLoan())))))
+                })
                 // The household edition's holiday row leads today, right after Continue reading.
-                for ((id, title, books) in listOf(
+                if (curatedHome) for ((id, title, books) in listOf(
                     Triple("series", "Next in your series", listOf("2433", "6083", "1922")),
                     Triple("season", "Holiday reads", listOf("3839", "2011", "106")),
                     Triple("shelf", "Back on your shelf", listOf("2084", "3062", "3174")),
@@ -432,7 +475,7 @@ class FakeServer(
         val b = fixture.book(id)
         val count = b.chapters ?: 24
         return buildJsonObject {
-            put("book", book(b, tv))
+            put("book", book(b, tv).let { if (loanFixture?.startsWith("book-borrowed") == true && id == "75") JsonObject(it + ("loan" to borrowedLoan())) else it })
             put("canRead", true)
             put("sections", buildJsonArray {
                 // The book's notes the listed chapters don't hold sit in the chapters before them.
@@ -640,6 +683,13 @@ class FakeServer(
             offlineFixture == "admin-offline-copies" && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             offlineFixture == "admin-offline-copies" && path.endsWith("/admin/settings") ->
                 ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":1840000000}""")
+            loanFixture != null && (path.endsWith("/loans") || path.contains("/api/v2/loans/")) ->
+                ok(loansAnswer(request.method.value, path, request.body.toByteArray().decodeToString()))
+            loanFixture == "admin-lending" && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":3,"devices":1}""")
+            loanFixture == "admin-lending" && path.endsWith("/admin/settings") -> {
+                if (request.method.value == "PUT") Regex("\"lending\"\\s*:\\s*(true|false)").find(request.body.toByteArray().decodeToString())?.let { lendingOn = it.groupValues[1] == "true" }
+                ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":1840000000,"lending":$lendingOn}""")
+            }
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")

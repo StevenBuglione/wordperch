@@ -182,6 +182,10 @@ internal object ReaderHistory {
             "INSERT INTO reader_reading_time VALUES('alice', 'harbor', 472223, 1500000, 6000), ('bob', 'night', 472224, 600000, 2400)",
             "INSERT INTO reader_reading_goal VALUES('alice', 24, 30, 2, 1700001800), ('bob', NULL, 15, 1, 1700001801)",
         ),
+        // Alice lent Bob a book he still has (renewed once), and an earlier one he gave back (#100).
+        70 to listOf("""INSERT INTO book_loan VALUES
+            ('loan-0000000000000000000000000000001', 'harbor', 'alice', 'bob', 1700001700, 1703630500, 1, NULL, NULL),
+            ('loan-0000000000000000000000000000002', 'night', 'alice', 'bob', 1700000000, 1701814400, 0, 1700500000, 'returned')"""),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -276,6 +280,7 @@ internal object ReaderHistory {
         Fact("readers' automations", 68, "SELECT id, principal_id, target, label, events, config, paused, created_at, updated_at, last_state, last_at, last_detail, hex(secret) FROM automation ORDER BY id"),
         Fact("reading time", 69, "SELECT * FROM reader_reading_time ORDER BY 1, 2, 3"),
         Fact("reading goals", 69, "SELECT * FROM reader_reading_goal ORDER BY 1"),
+        Fact("loans", 70, "SELECT * FROM book_loan ORDER BY id"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

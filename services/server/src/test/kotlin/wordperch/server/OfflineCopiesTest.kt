@@ -66,6 +66,8 @@ internal class OfflineKavita : AutoCloseable {
     /** Series Kavita no longer shows anyone. */
     val hidden: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     val downloads = java.util.concurrent.atomic.AtomicInteger()
+    /** An age limit on a key's account, which leaves out unrated books too (#100). */
+    val ageLimits = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     class Book(val chapter: Int, val title: String, val number: Int?)
     class Series(val id: Int, val library: Int, val name: String, val books: List<Book>)
@@ -108,7 +110,8 @@ internal class OfflineKavita : AutoCloseable {
             var type = "application/json"
             var status = 200
             val body: ByteArray = when (val path = exchange.requestURI.path) {
-                "/api/Account" -> """{"id":$key,"username":"reader$key","kavitaVersion":"0.9.1.4","createdUtc":"2026-01-01T00:00:00Z","roles":["Download"]}"""
+                "/api/Account" -> """{"id":$key,"username":"reader$key","kavitaVersion":"0.9.1.4","createdUtc":"2026-01-01T00:00:00Z","roles":["Download"]""" +
+                    (ageLimits[key]?.let { ""","ageRestriction":{"ageRating":$it,"includeUnknowns":false}""" } ?: "") + "}"
                 "/api/Library/libraries" -> libraries.joinToString(",", "[", "]") { """{"id":$it,"name":"${if (it == 1) "Stories" else "Archive"}"}""" }
                 "/api/Series/v2" -> {
                     exchange.responseHeaders.add("Pagination", """{"currentPage":1,"itemsPerPage":200,"totalItems":${visible.size},"totalPages":1}""")

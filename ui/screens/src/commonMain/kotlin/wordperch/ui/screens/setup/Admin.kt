@@ -1819,6 +1819,50 @@ private fun gbLabel(bytes: Long): String = when {
     else -> "${bytes / 1_000_000} MB"
 }
 
+/** Settings → Lending (#100): whether readers may lend books to each other. Turning it off ends every loan. */
+@Composable
+private fun Lending(client: WordPerchClient, settings: Live<ServerSettings>) {
+    val c = wp.colors
+    val actions = rememberActions()
+    var on by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(settings.value) { settings.value?.let { on = it.lending ?: true } }
+    Column {
+        SectionLabel("Lending")
+        val now = on
+        if (now == null) { Pending(settings.problem, settings.reload); return@Column }
+        val i = rememberInteraction()
+        val rule = c.hairline
+        Row(
+            Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" }
+                .wpTap(i, {
+                    val next = !now
+                    on = next
+                    actions.run("lending") {
+                        try {
+                            on = client.changeServerSettings(ServerSettings(lending = next)).lending ?: next
+                            settings.reload()
+                        } catch (e: Throwable) {
+                            on = now
+                            throw e
+                        }
+                    }
+                }, role = Role.Switch, enabled = actions.busy == null)
+                .drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText("Readers can lend books", 15f, c.text1, weight = FontWeight.Medium)
+                WpText("A reader can lend a book only they can open to someone else here for 21 days, renewable once. " +
+                    "Borrowers read on your server and can't download it. Turning this off ends every loan now; borrowers keep their own notes and places.",
+                    13f, c.text3, lineHeight = 18f / 13f)
+            }
+            WpSwitch(now)
+        }
+        Note(actions.message)
+    }
+}
+
 @Composable
 private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
     val c = wp.colors
@@ -1878,6 +1922,7 @@ private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
                 }
             }
             OfflineCopies(client, settings)
+            Lending(client, settings)
         }
     }
     val right: @Composable (Modifier) -> Unit = { modifier ->

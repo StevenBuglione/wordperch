@@ -168,6 +168,36 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
             } else call.respond(library.voiceBookmarkResult(token, book, turn, commit = action == "commit"))
         }
     }
+    // Lending a book to another reader in the household (#100).
+    route("/api/v2/books/{id}/loans") {
+        get {
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            call.privateResponse()
+            call.respond(library.bookLoans(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"])))
+        }
+        post {
+            if (!call.trustedMutation(config)) return@post
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val input = call.sourceRequest<wordperch.server.library.LendInput>("invalid_loan", 1_000) ?: return@post
+            if (input.borrower.length !in 1..64) throw ReaderFailure("invalid_loan")
+            call.privateResponse()
+            call.respond(HttpStatusCode.Created, library.lend(call.request.cookies[readerCookie], requireNotNull(call.parameters["id"]), input.borrower))
+        }
+    }
+    post("/api/v2/loans/{loan}/renew") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val loan = call.parameters["loan"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("loan_not_found")
+        call.privateResponse()
+        call.respond(library.renewLoan(call.request.cookies[readerCookie], loan))
+    }
+    delete("/api/v2/loans/{loan}") {
+        if (!call.trustedMutation(config)) return@delete
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val loan = call.parameters["loan"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("loan_not_found")
+        library.endLoan(call.request.cookies[readerCookie], loan)
+        call.respond(HttpStatusCode.NoContent)
+    }
     route("/api/v2/books/{id}/bookmarks") {
         get {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

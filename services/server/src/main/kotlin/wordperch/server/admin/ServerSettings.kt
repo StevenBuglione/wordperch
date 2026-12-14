@@ -14,11 +14,13 @@ internal data class ServerSettingsBody(
     val offlineCacheGb: Int = DEFAULT_OFFLINE_CACHE_GB,
     /** Bytes of prepared books kept now; read only. */
     val offlineCacheUsed: Long = 0,
+    /** Readers may lend books to each other (#100). Turning it off ends every loan. */
+    val lending: Boolean = true,
 )
 
 /** A change to the owner's choices: each one left out stays as it is. */
 @Serializable
-internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null)
+internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null)
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
 internal const val DEFAULT_OFFLINE_CACHE_GB = 5
@@ -30,12 +32,14 @@ internal object ServerSettings {
     private const val CATALOG_TOTAL = "catalog_total"
     private const val NAME = "server_name"
     private const val OFFLINE_CACHE = "offline_cache_gb"
+    private const val LENDING = "lending"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
         name = name(store),
         offlineCacheGb = offlineCacheGb(store),
         offlineCacheUsed = store.dataSource.connection.use { wordperch.server.library.OfflineCopies.used(it) },
+        lending = lending(store),
     )
 
     /** Applies [change], or returns false when a value in it isn't allowed. */
@@ -46,10 +50,17 @@ internal object ServerSettings {
         change.offlineCacheGb?.let { put(store, OFFLINE_CACHE, it.toString()) }
         change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
         name?.let { put(store, NAME, it) }
+        change.lending?.let { on ->
+            put(store, LENDING, on.toString())
+            // Turning lending off ends every loan; the borrowers keep their own notes and places.
+            if (!on) store.transaction { wordperch.server.library.Loans.endAll(it, java.time.Instant.now().epochSecond) }
+        }
         return true
     }
 
     fun name(store: Store): String = value(store, NAME) ?: DEFAULT_SERVER_NAME
+
+    fun lending(store: Store): Boolean = value(store, LENDING)?.toBooleanStrictOrNull() ?: true
 
     /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
     fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()

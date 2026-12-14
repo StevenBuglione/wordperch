@@ -102,6 +102,8 @@ import kotlinx.serialization.Serializable
     val offlineCacheGb: Int? = null,
     /** Bytes of prepared books the server keeps now; read only. */
     val offlineCacheUsed: Long? = null,
+    /** Readers may lend books to each other (#100); turning it off ends every loan. */
+    val lending: Boolean? = null,
 )
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */

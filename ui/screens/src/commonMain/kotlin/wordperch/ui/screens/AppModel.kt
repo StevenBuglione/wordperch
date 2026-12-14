@@ -49,7 +49,8 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
     companion object {
         const val KEY = "home.rows"
         val labels = linkedMapOf(
-            "catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "recent" to "Recently added",
+            // Borrowed books (#100) come before Recently added: a loan has a due date.
+            "catchup" to "Catch up", "also" to "Also reading", "upnext" to "Up next", "borrowed" to "Borrowed", "recent" to "Recently added",
             // Curated from the reader's own library (#99); each shows only when the server has three books for it.
             "series" to "Next in your series", "authors" to "Unread from authors you finish", "short" to "Short reads for tonight",
             "shelf" to "Back on your shelf", "because" to "Because you read",

@@ -30,4 +30,10 @@ class HomeRowOrderTest {
         val off = HomeRow.read("-season")
         assertEquals(listOf("catchup", "also", "upnext", "recent", "shelf:series"), homeRowOrder(off, shelves))
     }
+
+    @Test fun borrowedBooksComeBeforeRecentlyAddedAndCanBeHidden() {
+        val lent = listOf(HomeShelf("borrowed", "Borrowed")) + shelves
+        assertEquals(listOf("catchup", "also", "shelf:holiday", "upnext", "shelf:borrowed", "recent"), homeRowOrder(rows, lent).take(6))
+        assertEquals(false, "shelf:borrowed" in homeRowOrder(HomeRow.read("-borrowed"), lent))
+    }
 }
