@@ -149,7 +149,9 @@ class CredentialVaultTest {
                     // Nothing yet; the reader sees which slots they may fill.
                     val empty = Json.parseToJsonElement(list().bodyAsText()).jsonObject
                     assertTrue(empty["credentials"]!!.jsonArray.isEmpty())
-                    assertEquals("openrouter", empty["slots"]!!.jsonArray.single().jsonObject["provider"]!!.jsonPrimitive.content)
+                    assertEquals(setOf("openrouter", "openai"), empty["slots"]!!.jsonArray.map { it.jsonObject["provider"]!!.jsonPrimitive.content }.toSet())
+                    // Only Codex's own sign-in writes its slot (#170); a reader can't paste one in.
+                    assertEquals(HttpStatusCode.NotFound, link("""{"secret":"$secret"}""", path = "intelligence/codex").status)
 
                     // Refusals don't repeat what was sent.
                     assertEquals(HttpStatusCode.Forbidden, link("""{"secret":"$secret"}""", from = "https://elsewhere.test").status)

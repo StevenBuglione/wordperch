@@ -43,8 +43,9 @@ internal fun Route.vaultRoutes(ctx: ServerContext) {
     put("/api/v2/me/credentials/{kind}/{provider}") {
         if (!call.trustedMutation(config)) return@put
         val principal = call.principal()
+        // A slot only a provider's own sign-in writes, such as Codex's, is not one a reader can paste into.
         val slot = VaultSlot.of(call.parameters["kind"].orEmpty(), call.parameters["provider"].orEmpty())
-            ?: throw ReaderFailure("credential_slot_not_found")
+            ?.takeIf { it.readerLinked } ?: throw ReaderFailure("credential_slot_not_found")
         val input = call.sourceRequest<CredentialInput>("invalid_credential", CredentialVault.MAX_SECRET + 512L) ?: return@put
         val vault = vault()
         val status = withContext(Dispatchers.IO) { vault.link(principal, slot, input.secret, input.label) }

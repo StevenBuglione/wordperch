@@ -17,9 +17,20 @@ import javax.crypto.spec.SecretKeySpec
  * A place a reader can keep one secret: a library account or an AI provider's key or sign-in. The server decides which
  * slots exist; a reader keeps at most one secret in each. See `docs/v2.0/platform/credential-vault.md`.
  */
-internal enum class VaultSlot(val kind: String, val provider: String, val method: String, val title: String) {
+internal enum class VaultSlot(
+    val kind: String, val provider: String, val method: String, val title: String,
+    /** Whether a reader may paste this secret through Settings. Otherwise only the provider's own sign-in writes it. */
+    val readerLinked: Boolean = true,
+) {
     /** A reader's own OpenRouter API key, for tool-free Intelligence tasks run on the server (#172). */
-    OPENROUTER("intelligence", "openrouter", "api_key", "OpenRouter API key");
+    OPENROUTER("intelligence", "openrouter", "api_key", "OpenRouter API key"),
+    /** A reader's own OpenAI API key, for tool-free Intelligence tasks run on the server (#170). */
+    OPENAI("intelligence", "openai", "api_key", "OpenAI API key"),
+    /**
+     * The tokens Codex's own device sign-in left for one reader (#170). Only that sign-in and Codex's own refresh write
+     * it; a pasted or imported CLI sign-in is never accepted.
+     */
+    CODEX("intelligence", "codex", "oauth", "Codex sign-in", readerLinked = false);
 
     companion object {
         fun of(kind: String, provider: String): VaultSlot? = entries.firstOrNull { it.kind == kind && it.provider == provider }
@@ -71,7 +82,17 @@ internal class CredentialVault(
 ) {
     private val random = SecureRandom()
 
-    fun slots(): List<CredentialSlot> = VaultSlot.entries.map { CredentialSlot(it.kind, it.provider, it.method, it.title) }
+    fun slots(): List<CredentialSlot> = VaultSlot.entries.filter { it.readerLinked }.map { CredentialSlot(it.kind, it.provider, it.method, it.title) }
+
+    /** The state of [principal]'s secret in [slot] (`linked`, `needs_relink` or `expired`), or null when there is none. */
+    fun state(principal: String, slot: VaultSlot): String? =
+        statuses(principal).firstOrNull { it.kind == slot.kind && it.provider == slot.provider }?.state
+
+    /** Removes [principal]'s secret in [slot], if any. Returns whether one was there. */
+    fun removeSlot(principal: String, slot: VaultSlot, actor: String = "reader"): Boolean {
+        val handle = statuses(principal).firstOrNull { it.kind == slot.kind && it.provider == slot.provider }?.handle ?: return false
+        return runCatching { remove(principal, handle, actor) }.isSuccess
+    }
 
     fun statuses(principal: String): List<CredentialStatus> = store.dataSource.connection.use { db ->
         db.prepareStatement("""
