@@ -63,7 +63,7 @@ fi
 if [[ $# == 2 && $1 == chatgpt-reader && $2 =~ ^http://127[.]0[.]0[.]1:[0-9]{1,5}$ ]]; then
     :
 elif [[ $# != 1 || ( $1 != chatgpt && $1 != chatgpt-explain && $1 != openrouter ) ]]; then
-    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity, openrouter-free [--keep-signin] status|explain|cancel, openrouter-free --sign-out, openrouter-server check|explain|cancel|record GEN, openrouter-recap models|score MODEL..., or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
+    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity, openrouter-free [--keep-signin] status|explain|cancel, openrouter-free --sign-out, openrouter-server check|explain|cancel|record GEN, openrouter-recap models|score [--space SECONDS] MODEL..., or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
     exit 2
 fi
 [[ -t 0 && -t 1 ]] || { echo 'Run interactively on your own Linux desktop.' >&2; exit 2; }

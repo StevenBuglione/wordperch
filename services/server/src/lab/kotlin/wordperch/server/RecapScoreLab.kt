@@ -39,11 +39,13 @@ import wordperch.study.*
  * or the book's text.
  *
  *     RecapScoreLab models              lists the free models the account permits, sending nothing
- *     RecapScoreLab score MODEL...      one scorecard pass for each of up to three models
+ *     RecapScoreLab score [--space SECONDS] MODEL...
+ *                                       one scorecard pass for each of up to three models, 20 s between requests by default
  */
 internal object RecapScoreLab {
     private const val READER = "lab-owner"
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true }
+    private const val DEFAULT_SPACE = 20L
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build()
 
     @Serializable private data class Pack(val pack: String, val book: Book, val otherReader: Reader, val cases: List<Case>)
@@ -71,15 +73,19 @@ internal object RecapScoreLab {
     @JvmStatic fun main(args: Array<String>) {
         wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         val mode = args.firstOrNull()
-        val models = args.drop(1)
-        require(mode == "models" && models.isEmpty() || mode == "score" && models.size in 1..3 && models.all { it.endsWith(":free") }) {
-            "Usage: RecapScoreLab models | score MODEL[:free] [MODEL [MODEL]]"
+        // Free endpoints allow only a few requests a minute. Spacing the cases keeps a rate limit from eating the pass.
+        val spaced = args.getOrNull(1) == "--space"
+        val space = if (spaced) args.getOrNull(2)?.toLongOrNull() else DEFAULT_SPACE
+        val models = args.drop(if (spaced) 3 else 1)
+        require(mode == "models" && models.isEmpty() && !spaced ||
+            mode == "score" && space != null && space in 0..600 && models.size in 1..3 && models.all { it.endsWith(":free") }) {
+            "Usage: RecapScoreLab models | score [--space SECONDS] MODEL[:free] [MODEL [MODEL]]"
         }
         val keys = RouterLab.KeptKey.open() ?: run {
             say("No kept OpenRouter lab key. Create one with: tools/dev/intelligence-lab openrouter-free --keep-signin status")
             exitProcess(2)
         }
-        val code = if (mode == "models") list(keys) else runBlocking { score(keys, models) }
+        val code = if (mode == "models") list(keys) else runBlocking { score(keys, models, space!!) }
         say("The kept key is unchanged. End it only with: tools/dev/intelligence-lab openrouter-free --sign-out")
         exitProcess(code)
     }
@@ -104,7 +110,7 @@ internal object RecapScoreLab {
         return 0
     }
 
-    private suspend fun score(keys: RouterLab.KeptKey, models: List<String>): Int {
+    private suspend fun score(keys: RouterLab.KeptKey, models: List<String>, space: Long): Int {
         val pack = json.decodeFromString<Pack>(Files.readString(Path.of("tests/fixtures/study-quality.json")))
         check(pack.pack == "study-quality-v1") { "Only the synthetic study-quality-v1 pack" }
         val cases = pack.cases.filter { it.task == "recap" }
@@ -112,11 +118,13 @@ internal object RecapScoreLab {
         say("""
             WordPerch  •  live Recap scorecard (#64)
             Sends     the six synthetic Recap cases of ${pack.pack}, once for each model: ${models.joinToString()}
+            Spacing   $space s between requests
             To        OpenRouter, free endpoints only, through the kept free-only lab key. No fallback model.
             Spending  none: every price must be zero, and the run stops at the first generation with any cost.
             Privacy   free endpoints may log prompts. Synthetic text only.
         """.trimIndent())
         val runs = mutableListOf<ModelRun>()
+        var sent = false
         for (model in models) {
             val entry = entries[model] ?: run { say("$model: not in this account's catalog. Skipped; nothing sent."); null } ?: continue
             val revision = (entry["canonical_slug"] as? JsonPrimitive)?.content ?: "none"
@@ -128,6 +136,8 @@ internal object RecapScoreLab {
             var generations = 0
             var cost = 0L
             for (case in cases) {
+                if (sent) kotlinx.coroutines.delay(space * 1000)
+                sent = true
                 val sources = case.sources.map { source(pack, it) }
                 val meta = QualityCase(case.id, case.task, case.category, case.answerable)
                 val request = StudyRequest("recap", lens = case.lens, count = 5)

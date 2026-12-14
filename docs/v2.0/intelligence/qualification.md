@@ -147,7 +147,7 @@ WP_PARITY_ONLY=recap,recap-large,explain,explain-large,recap-unchecked,explain-u
 
 #### Live Recap scorecard
 
-`tools/dev/intelligence-lab openrouter-recap score MODEL…` sends only the six Recap cases of `study-quality-v1`. They go through the server's own OpenRouter provider, using the free-only lab key kept for #68, to at most three `:free` models whose every price is zero. It stops at the first generation OpenRouter records with any cost. The run writes a redacted scorecard to `services/server/build/reports/study-quality-live-recap.json`, with model IDs, revisions, case IDs, outcomes and check names only. `openrouter-recap models` lists the free models the account permits, without sending anything.
+`tools/dev/intelligence-lab openrouter-recap score MODEL…` sends only the six Recap cases of `study-quality-v1`. They go through the server's own OpenRouter provider, using the free-only lab key kept for #68, to at most three `:free` models whose every price is zero. It stops at the first generation OpenRouter records with any cost. The run writes a redacted scorecard to `services/server/build/reports/study-quality-live-recap.json`, with model IDs, revisions, case IDs, outcomes and check names only. `openrouter-recap models` lists the free models the account permits, without sending anything. Requests are spaced 20 seconds apart, or `--space SECONDS` before the models, so the free endpoints' per-minute limit doesn't cut a pass short.
 
 The provider grounds every draft before returning it, so "as written" here means after that pass. A draft it refuses counts as a Schema failure against the model. A quota limit or an unavailable endpoint means no model answered. Such a case is recorded as not run, and the pass is incomplete.
 
