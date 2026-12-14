@@ -273,11 +273,7 @@ internal class KeptVault private constructor(val profile: Path, private val slot
         private val dirMode = PosixFilePermissions.fromString("rwx------")
         private val fileMode = PosixFilePermissions.fromString("rw-------")
 
-        fun location(env: Map<String, String>, home: Path): Path {
-            val state = env["XDG_STATE_HOME"]?.takeIf { it.isNotEmpty() }?.let(Path::of) ?: home.resolve(".local/state")
-            require(state.isAbsolute) { "XDG_STATE_HOME must be absolute" }
-            return state.resolve("wordperch/lab/openrouter")
-        }
+        fun location(env: Map<String, String>, home: Path): Path = wordperch.lab.LiveLab.profile("openrouter", env, home)
 
         private fun uid(path: Path) = Files.getAttribute(path, "unix:uid", NOFOLLOW_LINKS) as Int
 
@@ -529,6 +525,7 @@ internal object FreeRouterLab {
     }
 
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         val options = args.toMutableList()
         val keep = options.remove("--keep-signin") || System.getenv("WORDPERCH_LAB_KEEP_SIGNIN") == "1"
         if (options == listOf("--sign-out")) { signOut(); return }

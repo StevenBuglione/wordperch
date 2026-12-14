@@ -82,6 +82,7 @@ internal object ProviderLab {
     }
 
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         val screen = System.console() ?: error("Use an interactive terminal.")
         val paired = args.size == 2 && args[0] == "chatgpt-reader"
         if (paired && !PlanTrial.origin(args[1])) {

@@ -7,6 +7,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "tools/dev/intelligence-lab"
@@ -100,6 +103,7 @@ def desktop(names):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     os.umask(0o077)
     try:
         if sys.argv[1:2] == ["--window"]:

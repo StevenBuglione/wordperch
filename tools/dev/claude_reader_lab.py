@@ -42,6 +42,9 @@ import tarfile
 import tempfile
 import threading
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FIXTURE = "Mara left the old iron key with Jory by the river."
@@ -57,9 +60,7 @@ def require(condition, message):
 
 
 def state():
-    value = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
-    require(Path(value).is_absolute(), "XDG_STATE_HOME must be absolute")
-    return Path(value) / "wordperch/lab"
+    return lab_state.root(require)
 
 
 def kept_profile(create=True):
@@ -457,4 +458,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     sys.exit(main(sys.argv[1:]))

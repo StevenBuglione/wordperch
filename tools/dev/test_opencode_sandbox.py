@@ -2,6 +2,10 @@
 
     python3 -I tools/dev/test_opencode_sandbox.py
 """
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 import copy
 import gzip
 import io

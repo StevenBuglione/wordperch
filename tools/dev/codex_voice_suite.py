@@ -16,6 +16,9 @@ import statistics
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "tools/dev/codex_voice_lab.py"
 SUITE = json.loads((ROOT / "tests/fixtures/voice-suite.json").read_text())
@@ -109,6 +112,7 @@ def tally(turns, batches):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     if "--keep-signin" in sys.argv[1:]:
         # Reuse the developer's kept lab sign-in. See provider-lab.md.
         sys.argv.remove("--keep-signin")

@@ -171,6 +171,7 @@ internal object ApprovalLab {
     }
 
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         require(args.size == 2 && PlanTrial.origin(args[0]))
         if (args[1] == "--highlight") return highlight(args[0])
         val kind = when (args[1]) {

@@ -7,6 +7,10 @@ import selectors
 import subprocess
 from tempfile import TemporaryDirectory
 import time
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 
 
 APP_VERSION = (Path(__file__).resolve().parents[2] / "gradle/wordperch-version.txt").read_text().strip()
@@ -155,4 +159,5 @@ def main():
 
 
 if __name__ == "__main__":
+    lab_state.start()
     main()

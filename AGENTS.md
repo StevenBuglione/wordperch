@@ -29,6 +29,8 @@ Keep Git publication separate from [household releases](deploy/household/README.
 
 For WordPerch Intelligence, read the [current implementation and verification record](docs/v2.0/intelligence/implementation.md) before the [Intelligence plan](docs/v2.0/11-intelligence.md). Keep personal providers disabled until the account, distribution and task pass their [qualification checks](docs/v2.0/intelligence/qualification.md). Run experiments with synthetic material outside the private Kavita Playground. Run every AI agent program (Claude Code, Codex, Antigravity and any other harness) in a sandbox, in the product, labs and tests alike: a managed container ([#154](https://github.com/StevenBuglione/wordperch/issues/154)) or, for a developer lab, Bubblewrap. Never launch one as a plain host process.
 
+Automated tests never use a real account. Every Gradle `Test` task and every Python test runs in a sealed temporary home. Keys, keyring access and real lab profiles are removed. Labs refuse to start inside a test. Keep this isolation, and import `sealed_tests` first in every new `test_*.py`. Live labs are manual and need the owner's approval for each run. They run outside the test tasks. See [Tests never use a real account](docs/v2.0/intelligence/provider-lab.md#tests-never-use-a-real-account).
+
 For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
 ## WordPerch UI and web ownership

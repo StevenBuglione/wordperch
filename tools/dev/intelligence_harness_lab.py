@@ -12,6 +12,9 @@ import sys
 import tarfile
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 ANT_URL = "https://github.com/anthropics/anthropic-cli/releases/download/v2.19.0/ant_2.19.0_linux_amd64.tar.gz"
 ANT_PACKAGE = "9bb37a628207f19aac95a8d576bf0c80a4876feb9aa7c7f7b453fb182919594d"
 ANT = "b4979e7c72385afc48bf347fdfe8e61e454fcb84c56ac630ba583a297fabeb67"
@@ -185,6 +188,7 @@ def run_check(name, dry=False, report=lambda *_: None):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     try:
         check(len(sys.argv) == 2 or sys.argv[2:] == ["--check"])
         run_check(sys.argv[1], dry=sys.argv[2:] == ["--check"])

@@ -45,6 +45,9 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 FILES = HERE / "opencode"
@@ -92,8 +95,7 @@ class Refused(Exception):
 
 
 def state_dir() -> Path:
-    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
-    return Path(base) / "wordperch/lab"
+    return lab_state.root()
 
 
 def key_path() -> Path:
@@ -1585,4 +1587,5 @@ TRIAL_STEPS: dict = {"tools": step_tools, "mcp": step_mcp, "idle": step_idle, "e
                      "cancel": step_cancel, "routing": step_routing, "allowlist": step_allowlist}
 
 if __name__ == "__main__":
+    lab_state.start()
     sys.exit(main())

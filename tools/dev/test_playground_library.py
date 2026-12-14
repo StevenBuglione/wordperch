@@ -1,4 +1,8 @@
 """Run with python3 -I tools/dev/test_playground_library.py. Uses only a temporary database."""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
 import importlib.util
 import os
 from pathlib import Path

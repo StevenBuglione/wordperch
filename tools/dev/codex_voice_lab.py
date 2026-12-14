@@ -25,6 +25,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/dev'))
 sys.path.insert(0, str(ROOT / 'tests/integration'))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 from codex_voice_check import APP_VERSION, sandbox, require
 import intelligence_demo as demo
 
@@ -98,11 +99,9 @@ def keep_signin():
 
 def kept_profile(create=True):
     """The developer's own kept Codex lab profile on this workstation. Never read its files."""
-    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
-    require(Path(state).is_absolute(), "XDG_STATE_HOME must be absolute")
-    path = Path(state) / "wordperch/lab/codex"
+    path = lab_state.profile("codex", require)
     if create and not path.exists() and not path.is_symlink():
-        Path(state).mkdir(parents=True, exist_ok=True)
+        path.parents[2].mkdir(parents=True, exist_ok=True)
         for folder in (path.parent.parent, path.parent, path):
             folder.mkdir(mode=0o700, exist_ok=True)
     require(not any(p.is_symlink() for p in (path, path.parent, path.parent.parent)),
@@ -1323,6 +1322,7 @@ def live_suite(batch, output=None):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     options = {"--offline":"offline", "--offline-screen":"offline", "--offline-interrupt":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
                "--offline-recovery":"offline", "--offline-undo-loss":"offline", "--offline-cancel":"offline",
                "--offline-conflict":"offline", "--offline-negation":"offline", "--offline-silence":"offline",

@@ -3,6 +3,7 @@ plugins {
     id("wordperch.kmp")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("wordperch.test-isolation")
 }
 
 val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")

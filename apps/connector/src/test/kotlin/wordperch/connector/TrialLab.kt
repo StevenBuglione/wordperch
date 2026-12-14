@@ -50,6 +50,7 @@ internal fun conductTrial(
  * prompt. Its enrollment, catalog and task are signed under a different kind from the live lab. */
 internal object ReaderFixture {
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         val console = checkNotNull(System.console())
         require(args.size == 1 || (args.size == 2 && args[1] == "--full"))
         val home = args[0]

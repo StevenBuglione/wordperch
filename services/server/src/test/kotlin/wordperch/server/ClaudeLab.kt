@@ -23,6 +23,7 @@ internal object ClaudeLab {
     private const val READER = "lab-owner"
 
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         require(args.size == 7 || args.size == 8)
         val (mode, binary, directory) = args
         val sandbox = try {

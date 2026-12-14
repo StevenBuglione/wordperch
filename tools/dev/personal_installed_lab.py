@@ -33,6 +33,9 @@ import time
 from contextlib import closing, contextmanager
 from zipfile import ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests/integration"))
 QUOTE = "Elin handed the blue atlas to Rowan before the ferry sailed."
@@ -51,11 +54,10 @@ def require(condition, message):
 
 
 def profile(create=False):
-    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    path = state / "wordperch/lab/personal-desktop"
+    path = lab_state.profile("personal-desktop", require)
     if create:
         require(not path.exists() and not path.is_symlink(), "The lab profile exists. Run teardown --delete first.")
-        state.mkdir(parents=True, exist_ok=True)
+        path.parents[2].mkdir(parents=True, exist_ok=True)
         for folder in (path.parent.parent, path.parent, path):
             folder.mkdir(mode=0o700, exist_ok=True)
     require(not any(p.is_symlink() for p in (path, path.parent, path.parent.parent)), "Profile must not be a symlink")
@@ -653,6 +655,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     try:
         main(sys.argv[1:])
     except Exception as exc:

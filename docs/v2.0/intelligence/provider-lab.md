@@ -6,6 +6,17 @@ For in-app account controls, see [Personal accounts](personal-accounts.md). Thes
 
 This is a **developer check for a private Linux desktop**. Use your own eligible adult test account and workspace. Each check runs independently. The four standalone checks exclude the WordPerch server, Kavita library, browser client and connector pairing. The four sign-in checks never request generation. A separate test can send one fictional sentence through the selected ChatGPT plan with explicit approval. A working sign-in does not qualify a provider for other requests or book content.
 
+## Tests never use a real account
+
+Automated tests never sign in with a real account, read a kept lab profile or reach the desktop keyring. The build enforces this rule.
+
+- **Gradle.** The `wordperch.test-isolation` convention applies to every project's `Test` tasks, including desktop and Android unit tests. Each task gets a fresh home under `build/test-home/<task>`. `HOME`, `user.home`, the XDG folders and `XDG_RUNTIME_DIR` point there. Provider keys and tokens, `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `DBUS_SESSION_BUS_ADDRESS` are removed. The task sets `wordperch.test` and `WORDPERCH_TEST=1`. It has no switch to turn this off.
+- **Python.** Every `test_*.py` module imports [`tools/dev/sealed_tests.py`](../../../tools/dev/sealed_tests.py) first. It applies the same isolation to the test process and the programs it starts, using a temporary home.
+- **Labs refuse.** The kept-profile lookup in [`tools/dev/lab_state.py`](../../../tools/dev/lab_state.py) and [`shared/lab`](../../../shared/lab/src/main/kotlin/wordperch/lab/LiveLab.kt) refuses to start a lab under either flag. Under a test it resolves a profile only inside the sealed home or the temporary directory.
+- **Guards.** `SealedTestHomeTest`, which runs in the server, connector and intelligence tests, and `python3 -I tools/dev/test_sealed_tests.py` fail if a test can see `~/.local/state/wordperch/lab`, `~/.claude`, `~/.codex`, a provider key or the keyring. The Python guard also fails if a test module skips the import.
+
+Live labs are manual. Each run needs the owner's approval and runs outside the test tasks, by hand, from the commands on this page. Never start a lab from a test, a Gradle `Test` task, a Git hook or CI. The labs' Kotlin entry points still compile with the test sources. [#168](https://github.com/StevenBuglione/wordperch/issues/168) tracks moving them into a separate `lab` source set.
+
 ## Desktop Explain preview
 
 The private Linux preview opens the Kotlin/Wasm reader with a disposable account and the same fictional passage for every trial. It starts a new loopback server, checks both ends of pairing and leaves the existing Playground alone. Use it on a trusted personal desktop. The test-only controller is excluded from the connector distribution.

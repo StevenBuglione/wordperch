@@ -38,9 +38,10 @@ from urllib.parse import parse_qs, urlsplit
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 from intelligence_harness_lab import check, FLAGS, INITIALIZE, preflight, prepare_antigravity, sandbox as offline
 
-PROFILE = Path.home() / ".local/state/wordperch/lab/antigravity"
+PROFILE = lab_state.profile("antigravity")
 SETTINGS = ".gemini/antigravity-cli/settings.json"
 ALLOWED = (".googleapis.com", ".google.com")
 PROXY_PORT = 3128
@@ -680,6 +681,7 @@ STEPS = {"--check": step_check, "--sign-in": step_sign_in, "--status": step_stat
 
 
 if __name__ == "__main__":
+    lab_state.start()
     need(len(sys.argv) == 2 and sys.argv[1] in STEPS, "choose one of " + ", ".join(STEPS))
     try:
         STEPS[sys.argv[1]]()

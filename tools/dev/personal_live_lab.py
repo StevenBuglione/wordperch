@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 from codex_voice_lab import ROOT, library, report, require
 
 
@@ -117,6 +118,7 @@ def check(mode, output):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     require(len(sys.argv) == 3, "Supply mode and private screen folder")
     try:
         check(sys.argv[1], Path(sys.argv[2]))

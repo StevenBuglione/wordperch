@@ -110,6 +110,7 @@ internal object PersonalLiveLab {
     }
 
     @JvmStatic fun main(args: Array<String>) {
+        wordperch.lab.LiveLab.start() // Never inside an automated test (#163).
         if (args.size == 3 && args[1] == "--one-saved-passage") return passage(args[0], args[2])
         require(args.size == 2 && PlanTrial.origin(args[0]))
         val origin = args[0]

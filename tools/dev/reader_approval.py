@@ -19,6 +19,7 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lab_state  # noqa: E402  Every lab refuses to run inside an automated test (#163).
 from codex_voice_lab import ROOT, library, report, require
 
 PASSAGE = "Mara left the old iron key with Jory by the river."
@@ -364,6 +365,7 @@ def run(live, highlight=False, notes=False, companion=False):
 
 
 if __name__ == "__main__":
+    lab_state.start()
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0,0))
     require(sys.argv[1:] in (["--practice"], ["--companion"], ["--chatgpt"], ["--highlight"], ["--notes-practice"], ["--notes-chatgpt"]), "Choose a preview")

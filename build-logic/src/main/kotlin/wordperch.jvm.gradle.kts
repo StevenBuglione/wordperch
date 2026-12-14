@@ -1,6 +1,7 @@
 // A Kotlin/JVM module of the WordPerch server side.
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("wordperch.test-isolation")
 }
 
 kotlin {
