@@ -1633,8 +1633,10 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     focusedOn("Finish on my phone")
                     remote(Key.Enter)
                     check(shown("Sending to your server.")) { "$name: the note should be on its way" }
-                    // The remote's Back, as Android delivers it: to the app, whatever holds focus.
-                    back()
+                    // Every button is off while it is sent; the status line keeps the focus, so keys still arrive (#190).
+                    focusedOn("Sending to your server.")
+                    remote(Key.Escape)
+                    check(shown("Closes once your server has it.")) { "$name: Escape while sending should reach Back" }
                     fun open() = onAllNodes(androidx.compose.ui.test.hasText("Note on this passage", substring = true))
                         .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
                     check(open()) { "$name: Back while sending should keep the note" }
@@ -1655,6 +1657,20 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 "oidc-admin-invite" -> {
                     check(shown("Invite a reader")) { "$name should show the invite sheet" }
                     if (device == "phone") {
+                        // The sheet reaches the bottom edge and a landscape phone's sides, as every phone sheet does (#190).
+                        val safe = safeArea(size)
+                        val bottom = safe.getBottom(Density(1f))
+                        val side = safe.getLeft(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr)
+                        val floor = image.height - bottom
+                        val surface = image.getRGB(image.width / 2, floor - 3)
+                        for (y in floor until image.height) for (x in side until image.width - side) {
+                            check(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
+                        }
+                        for (x in 0 until side) check(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
+                            "$name leaves a landscape edge uncovered at $x"
+                        }
+                        val create = onAllNodes(androidx.compose.ui.test.hasText("Create invite")).onFirst().fetchSemanticsNode().boundsInRoot
+                        check(create.bottom <= size.height - bottom && create.right <= size.width - side) { "$name: Create invite crosses the safe area at $create" }
                         val title = onAllNodes(androidx.compose.ui.test.hasText("Invite a reader")).fetchSemanticsNodes()
                             .filter { it.boundsInRoot.width > 0 }.maxBy { it.boundsInRoot.top }.boundsInRoot
                         onRoot().performTouchInput {

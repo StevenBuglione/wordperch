@@ -197,12 +197,20 @@ fun AdminScreen(model: AppModel, route: Route.Admin) {
     var round by remember { mutableIntStateOf(0) }
     val gate = rememberLive(client, round) { loadServerState(client) }
     val state = gate.value
-    when {
-        state == null && gate.problem != null -> Problem(WpIcons.serverOff, "Can't reach your server", gate.problem,
-            primary = StateAction("Try again", gate.reload))
-        state == null -> Unit
-        !state.claimed || !state.owner -> SetupScreen(model) { round++ }
-        else -> AdminShell(model, route.page.takeIf { it in adminPages } ?: "", state)
+    if (state != null && state.claimed && state.owner) {
+        AdminShell(model, route.page.takeIf { it in adminPages } ?: "", state)
+        return
+    }
+    // On a phone this route is inset only at the top, for the owner's sheets (AdminShell); the rest stays clear here.
+    val safe = if (wp.isPhone) Modifier.windowInsetsPadding(
+        (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier
+    Box(Modifier.fillMaxSize().then(safe)) {
+        when {
+            state == null && gate.problem != null -> Problem(WpIcons.serverOff, "Can't reach your server", gate.problem,
+                primary = StateAction("Try again", gate.reload))
+            state == null -> Unit
+            else -> SetupScreen(model) { round++ }
+        }
     }
 }
 
@@ -226,7 +234,9 @@ private fun AdminShell(model: AppModel, page: String, state: ServerState) {
         // The prototype's warm light at the top left, behind the side bar.
         Box(Modifier.size(1100.dp).offset((-380).dp, (-520).dp).background(Brush.radialGradient(listOf(Color(0x405F4939), Color.Transparent))))
         if (narrow) {
-            Column(Modifier.fillMaxSize()) {
+            // The page keeps clear of the home indicator and cutouts; its sheets, outside it, reach the edges.
+            Column(Modifier.fillMaxSize().windowInsetsPadding(
+                (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
                 PhonePlaces(page, overview.value, model.serverName, go) { leaveSetup(model) }
                 Box(Modifier.weight(1f)) { PageBody(model, page, overview, ui, phone = true) }
             }
@@ -801,7 +811,7 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
         Column(
             Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth().fillMaxHeight(.9f) else Modifier.width(512.dp).fillMaxHeight())
                 .padding(if (phone) 0.dp else 16.dp).pullToDismiss(if (phone) LocalSheetDismiss.current else null)
-                .clip(RoundedCornerShape(24.dp)).background(c.raised)
+                .clip(if (phone) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(24.dp)).background(c.raised)
                 .then(if (phone) Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -921,7 +931,7 @@ private fun InvitePanel(model: AppModel, ui: AdminUi, close: () -> Unit) {
         Column(
             Modifier.align(if (phone) Alignment.BottomCenter else Alignment.CenterEnd).then(if (phone) Modifier.fillMaxWidth() else Modifier.width(512.dp).fillMaxHeight())
                 .padding(if (phone) 0.dp else 16.dp).pullToDismiss(if (phone) LocalSheetDismiss.current else null)
-                .clip(RoundedCornerShape(24.dp)).background(c.raised)
+                .clip(if (phone) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(24.dp)).background(c.raised)
                 .then(if (phone) Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)) else Modifier).padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {

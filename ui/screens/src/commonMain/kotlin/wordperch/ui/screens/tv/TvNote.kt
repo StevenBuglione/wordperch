@@ -1,6 +1,7 @@
 package wordperch.ui.screens.tv
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +74,13 @@ internal fun TvSpokenNote(
         words = heard
         state = if (heard.isBlank()) "missed" else "heard"
     }
-    LaunchedEffect(state) { if (state != "listening" && state != "saving") runCatching { delay(80); first.requestFocus() } }
+    // While the note is on its way every button is off, so the status line holds the remote's focus and keys
+    // (Back, Escape in a browser) still reach the app.
+    val sending = remember { FocusRequester() }
+    LaunchedEffect(state) {
+        if (state == "saving") runCatching { sending.requestFocus() }
+        else if (state != "listening") runCatching { delay(80); first.requestFocus() }
+    }
 
     // The passage as stored with the note: its first 600 characters at most, ending on a whole word.
     val quote = remember(passage) {
@@ -128,6 +135,7 @@ internal fun TvSpokenNote(
             closing -> "Closes once your server has it."
             state == "saving" -> "Sending to your server."
             else -> "Back closes without saving."
-        }, wp.sizes.typeFootnoteSize, c.text4, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, maxLines = 1)
+        }, wp.sizes.typeFootnoteSize, c.text4, Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            .focusRequester(sending).focusable(enabled = state == "saving"), maxLines = 1)
     }
 }

@@ -225,7 +225,7 @@ private fun App(model: AppModel) {
                         val padding = when {
                             current is Route.Reader -> Modifier
                             // These screens host a bottom sheet outside their inset content.
-                            wp.isPhone && (current is Route.Book || current is Route.Home && current.tab == "settings") ->
+                            wp.isPhone && (current is Route.Book || current is Route.Admin || current is Route.Home && current.tab == "settings") ->
                                 Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Top))
                             // An open note draws its tint up to the top edge and keeps its own content clear of the status bar.
                             wp.isPhone && current is Route.Home && current.tab == "notebook" && model.hideNavigation ->
