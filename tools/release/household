@@ -28,6 +28,9 @@ CURRENT = HOME / "current"
 UNIT = "wordperch-stable.service"
 UPDATE_UNIT = "wordperch-household-update"
 DB = Path("state/wordperch.sqlite3")
+# Columns the server rewrites once at start, as the migration that added the flag documents. #91 (V59) moves each
+# reader's Kavita key into their vault: key_ciphertext then holds a random link generation and key_in_vault is 1.
+VAULT_MOVES = {"library_reader": ("key_ciphertext", "key_in_vault")}
 PACKAGE = "com.wordperch.app"
 # A migration may neither remove a reader's policy nor opt anyone into AI.
 POLICY_TABLES = {"ai_preference", "ai_book_policy", "local_provider_grant"}
@@ -108,7 +111,19 @@ def inspect(data, before=None, *, rehearsal=False):
                     retyped = before_types[column] in ("INTEGER", "INT") and after_types[column] == "TEXT"
                     return f"CAST({name} AS TEXT)" if retyped else name
 
-                fields = ",".join(field(column) for column in old)
+                compared = old
+                moved = VAULT_MOVES.get(table)
+                if moved and moved[1] in after_types and moved[0] in before_types:
+                    # Only the documented move may change the key: unflagged before, flagged and filled after.
+                    key, flag = moved
+                    compared = [column for column in old if column != key]
+                    was = f"p.{flag}" if flag in before_types else "0"
+                    stray = db.execute(f"SELECT 1 FROM previous.{table} p JOIN main.{table} m ON m.id = p.id "
+                                       f"WHERE m.{key} IS NOT p.{key} AND NOT (m.{flag} = 1 AND {was} = 0 "
+                                       f"AND length(m.{key}) > 0) LIMIT 1").fetchone()
+                    require(stray is None, f"Upgrade changed existing rows in {table}. Review the migration.")
+
+                fields = ",".join(field(column) for column in compared)
                 missing = db.execute(f"SELECT {fields} FROM previous.{table} EXCEPT "
                                      f"SELECT {fields} FROM main.{table} LIMIT 1").fetchone()
                 require(missing is None, f"Upgrade changed existing rows in {table}. Review the migration.")

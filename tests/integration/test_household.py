@@ -139,6 +139,41 @@ esac
         with self.assertRaisesRegex(RuntimeError, "library_reader"):
             self.h["inspect"](self.root / "data", snap / "data")
 
+    def move_reader_key(self, change="", before_flag=False):
+        flag = ", key_in_vault integer not null default 0" if before_flag else ""
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript(f"create table library_reader(id text primary key, upstream_id text not null, "
+                             f"key_ciphertext blob not null{flag});"
+                             "insert into library_reader(id, upstream_id, key_ciphertext) values('r1', '385', x'0102');"
+                             + ("update library_reader set key_in_vault=1;" if before_flag else ""))
+        snap = self.h["backup"]("manual")
+        with closing(sqlite3.connect(self.db)) as db:
+            if not before_flag:
+                db.execute("alter table library_reader add column key_in_vault integer not null default 0")
+            db.executescript(change or "update library_reader set key_ciphertext=randomblob(32), key_in_vault=1;")
+        return snap
+
+    def test_guard_allows_the_server_moving_a_reader_key_into_the_vault(self):
+        snap = self.move_reader_key()
+        self.assertEqual("42", self.h["inspect"](self.root / "data", snap / "data"))
+
+    def test_guard_detects_a_changed_reader_key_that_was_not_moved(self):
+        snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32);")
+        with self.assertRaisesRegex(RuntimeError, "library_reader"):
+            self.h["inspect"](self.root / "data", snap / "data")
+
+    def test_guard_detects_a_reader_key_changed_after_it_was_already_in_the_vault(self):
+        snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32), key_in_vault=1;",
+                                    before_flag=True)
+        with self.assertRaisesRegex(RuntimeError, "library_reader"):
+            self.h["inspect"](self.root / "data", snap / "data")
+
+    def test_guard_detects_another_column_changed_alongside_a_moved_key(self):
+        snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32), key_in_vault=1, "
+                                    "upstream_id='386';")
+        with self.assertRaisesRegex(RuntimeError, "library_reader"):
+            self.h["inspect"](self.root / "data", snap / "data")
+
     def test_rehearsal_rejects_replaced_key_or_added_policy_before_stopping_service(self):
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("create table ai_book_policy(book, private); insert into ai_book_policy values('one', 1);")
