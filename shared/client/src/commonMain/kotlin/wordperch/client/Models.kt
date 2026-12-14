@@ -103,8 +103,10 @@ import kotlinx.serialization.json.JsonElement
     val sectionHref: String? = null, val progressPercent: Int = 0, val coverPath: String,
     /** The chapter the reader is in, counting chapter-length sections from 1. */
     val chapter: Int? = null, val chapters: Int? = null,
-    /** Reading time left and in all, in minutes. */
+    /** Reading time left and in all, in minutes at 250 words a minute: older servers send only these. */
     val minutesLeft: Int? = null, val minutes: Int? = null,
+    /** Words left and in all, which the reader's Reading speed turns into time (#181). */
+    val wordsLeft: Int? = null, val words: Int? = null,
 )
 /** A way back into the book in progress: a recap, the cast, a quiz or new notes. */
 @Serializable data class CatchUp(val kind: String, val title: String, val body: String)
@@ -217,6 +219,8 @@ fun noteTags(body: String): List<String> {
 @Serializable data class Passage(val text: String, val chapter: Int? = null)
 @Serializable data class SectionInfo(
     val href: String, val index: Int, val length: Int, val chapter: Int? = null, val minutes: Int = 0, val notes: Int = 0,
+    /** Words in the section, which the reader's Reading speed turns into time (#181). 0 from older servers. */
+    val words: Int = 0,
     /** Whether the reader completed this chapter: with Complete chapter, at its end in Focus or Listen, or by reading it through. */
     val completed: Boolean = false,
 )

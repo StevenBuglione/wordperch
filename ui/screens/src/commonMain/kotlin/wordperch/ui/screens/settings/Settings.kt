@@ -260,6 +260,11 @@ fun SettingsScreen(model: AppModel) {
                 Option("Text size", Trailing.None, "How large book text is in the reader.") {
                     WpSegmented(textSizes.map { it.first }, textSizes.indexOf(size), { setScale(textSizes[it].second) })
                 }
+                // One pace for every "min left" and "h left" on this device; Focus and Listen keep their own (#181).
+                Option("Reading speed", Trailing.Next("${model.readingSpeed} words a minute") {
+                    ui.pick = Pick("Reading speed", wordperch.ui.screens.reader.ReadingSpeed.choices.map { "$it" to "$it words a minute" },
+                        "${model.readingSpeed}") { model.readingSpeed(it.toInt()) }
+                }, "How fast you usually read. Time left in Page, Home, the book page and Contents follows it.")
                 if (!wp.isTv) {
                     var way by remember { mutableStateOf(ReadingWay.of(model)) }
                     Option("How you like to read", Trailing.None, "Page opens for reading. Focus and Listen wait for Play.") {

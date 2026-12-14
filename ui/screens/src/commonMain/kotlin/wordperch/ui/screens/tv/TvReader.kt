@@ -95,6 +95,9 @@ import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.BookPicture
 import wordperch.ui.screens.reader.CatchUp
 import wordperch.ui.screens.reader.ChapterEndStep
+import wordperch.ui.screens.reader.ReadingSpeed
+import wordperch.ui.screens.reader.minutesAt
+import wordperch.ui.screens.reader.readingTime
 import wordperch.ui.screens.reader.bookLine
 import wordperch.ui.screens.reader.chapterLine
 import wordperch.ui.screens.reader.ChapterStrip
@@ -446,8 +449,11 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val count = remember(paras) { paras.lastOrNull()?.let { it.offset + it.text.length } ?: 0 }
     val progress = if (count == 0) 0f else (here.toFloat() / count).coerceIn(0f, 1f)
     val bookShare = ((before + here).toFloat() / total).coerceIn(0f, 1f)
-    val left = section?.let { s -> if (s.length > 0 && s.minutes > 0) (s.minutes * (1f - here.toFloat() / s.length)).toInt().coerceAtLeast(1) else null }
-    val bookLeft = (left ?: 0) + open.sections.drop(index + 1).sumOf { it.minutes }
+    // Time at the reader's Reading speed (#181), from the book's detail, which counts each section's words.
+    val info = remember(book) { book.detail?.sections.orEmpty().associateBy { it.href } }
+    val left = info[href]?.let { s -> readingTime(s.words, s.minutes, ReadingSpeed.wpm) }
+        ?.let { kotlin.math.ceil(it * (1f - progress)).toInt().coerceAtLeast(1) }
+    val bookLeft = (left ?: 0) + open.sections.drop(index + 1).sumOf { s -> info[s.href]?.minutesAt() ?: 0 }
     val bookLabel = bookLine(bookShare, bookLeft)
 
     val next = open.sections.drop(index + 1).firstOrNull { it.length > 0 }
@@ -588,7 +594,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         MenuRow("About the book", icon = WpIcons.book) { panel = null; model.open(Route.Book(bookId, open.title)) },
                     ))
             }
-            "contents" -> TvContents(open, href, completed, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
+            "contents" -> TvContents(open, href, completed, { h -> info[h]?.minutesAt() ?: 0 }, ::numberOf, Modifier.align(Alignment.TopStart)) { s -> panel = null; scope.launch { go(s.href) } }
             // The chapter's end: Complete chapter records it and opens the next; Look back opens its debrief.
             "end" -> {
                 val focus = remember { FocusRequester() }
@@ -703,7 +709,7 @@ private fun TvBookmarks(marks: List<ReaderBookmark>, marked: Boolean, modifier: 
 
 /** The chapters, the current one marked; Select jumps there. */
 @Composable
-private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<String>, numberOf: (Int) -> Int, modifier: Modifier, onPick: (wordperch.client.SectionInfo) -> Unit) {
+private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<String>, minutesOf: (String) -> Int, numberOf: (Int) -> Int, modifier: Modifier, onPick: (wordperch.client.SectionInfo) -> Unit) {
     val c = wp.colors
     val current = open.sections.indexOfFirst { it.href == href }.coerceAtLeast(0)
     val list = rememberLazyListState((current - 3).coerceAtLeast(0))
@@ -730,7 +736,7 @@ private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<Strin
                     WpText("Chapter ${numberOf(i)}", 26f, ink, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
                     if (s.href in completed) wordperch.ui.kit.WpIconView(WpIcons.check, 24f, if (f.focused) c.textOnPrimary else c.text3,
                         Modifier.padding(end = 16.dp).semantics { contentDescription = "Completed" })
-                    if (s.minutes > 0) WpText("${s.minutes} min", 20f, if (f.focused) c.textOnPrimary else c.text3, maxLines = 1)
+                    minutesOf(s.href).takeIf { it > 0 }?.let { m -> WpText("$m min", 20f, if (f.focused) c.textOnPrimary else c.text3, maxLines = 1) }
                 }
             }
         }

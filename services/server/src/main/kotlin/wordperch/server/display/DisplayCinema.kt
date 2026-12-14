@@ -25,9 +25,12 @@ internal data class DisplayCinemaBook(
     /** The chapter the reader is in, counting chapter-length sections from 1. */
     val chapter: Int? = null,
     val chapters: Int? = null,
-    /** Reading time left and in all, at [READING_CHARS_PER_MINUTE]. */
+    /** Reading time left and in all, at [READING_CHARS_PER_MINUTE], for clients before the reader's own speed (#181). */
     val minutesLeft: Int? = null,
     val minutes: Int? = null,
+    /** Words left and in all: clients turn them into time at the reader's own Reading speed (#181). */
+    val wordsLeft: Int? = null,
+    val words: Int? = null,
 )
 
 /** One card under "Since you last read": a recap, the cast, a quiz or new notes. */
@@ -126,6 +129,8 @@ internal data class DisplaySectionInfo(
     val chapter: Int? = null,
     val minutes: Int = 0,
     val notes: Int = 0,
+    /** Words in the section, for time at the reader's own Reading speed (#181). */
+    val words: Int = 0,
     /** Whether the reader completed this section (#181): with Complete chapter, at the end in playback, or read through. */
     val completed: Boolean = false,
 )
@@ -137,30 +142,53 @@ internal const val CHAPTER_MIN_CHARS = 1000
 
 internal fun minutesFor(chars: Long): Int = ((chars + READING_CHARS_PER_MINUTE - 1) / READING_CHARS_PER_MINUTE).toInt()
 
-/** Where a position sits in an edition: percent, chapter, and time left. */
-internal data class ReadingPosition(val percent: Int, val chapter: Int?, val chapters: Int, val minutesLeft: Int, val minutes: Int)
+/**
+ * Each section's href, length and words, in spine order. A word is counted at each space, line break or tab after the
+ * first: close enough for a time estimate, and SQLite counts it without the text leaving the database.
+ */
+internal fun sectionWords(db: Connection, editionId: String): List<Triple<String, Long, Long>> {
+    val out = ArrayList<Triple<String, Long, Long>>()
+    db.prepareStatement("""SELECT href, LENGTH(text),
+        CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
+        FROM (SELECT href, text, TRIM(text, ' ' || char(9) || char(10) || char(13)) AS t, rowid AS r FROM reading_resource WHERE edition_id=?)
+        ORDER BY r""").use { stmt ->
+        stmt.setString(1, editionId)
+        stmt.executeQuery().use { rows ->
+            while (rows.next()) out.add(Triple(rows.getString(1), rows.getLong(2).coerceAtLeast(0L), rows.getLong(3).coerceAtLeast(0L)))
+        }
+    }
+    return out
+}
+
+/** Where a position sits in an edition: percent, chapter, and time and words left. */
+internal data class ReadingPosition(
+    val percent: Int, val chapter: Int?, val chapters: Int, val minutesLeft: Int, val minutes: Int,
+    val wordsLeft: Int = 0, val words: Int = 0,
+)
 
 internal fun readingPosition(db: Connection, editionId: String, href: String?, offset: Int): ReadingPosition {
-    val sections = ArrayList<Pair<String, Long>>()
-    db.prepareStatement("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid").use { stmt ->
-        stmt.setString(1, editionId)
-        stmt.executeQuery().use { rows -> while (rows.next()) sections.add(rows.getString(1) to rows.getLong(2).coerceAtLeast(0L)) }
-    }
+    val sections = sectionWords(db, editionId)
     val total = sections.sumOf { it.second }
+    val words = sections.sumOf { it.third }
     val chapters = sections.count { it.second >= CHAPTER_MIN_CHARS }
-    if (href == null || sections.none { it.first == href }) return ReadingPosition(0, null, chapters, minutesFor(total), minutesFor(total))
+    if (href == null || sections.none { it.first == href }) return ReadingPosition(0, null, chapters, minutesFor(total), minutesFor(total), words.toInt(), words.toInt())
     var read = 0L
+    var wordsRead = 0L
     var chapter = 0
-    for ((h, len) in sections) {
+    for ((h, len, w) in sections) {
         if (len >= CHAPTER_MIN_CHARS) chapter++
         if (h == href) {
-            read += offset.toLong().coerceIn(0L, len)
+            val into = offset.toLong().coerceIn(0L, len)
+            read += into
+            if (len > 0) wordsRead += w * into / len
             break
         }
         read += len
+        wordsRead += w
     }
     val percent = if (total <= 0L) 0 else ((read * 100L) / total).toInt().coerceIn(0, 100)
-    return ReadingPosition(percent, chapter.coerceAtLeast(1), chapters, minutesFor(total - read), minutesFor(total))
+    return ReadingPosition(percent, chapter.coerceAtLeast(1), chapters, minutesFor(total - read), minutesFor(total),
+        (words - wordsRead).toInt().coerceAtLeast(0), words.toInt())
 }
 
 @Serializable
@@ -261,16 +289,10 @@ internal fun loadBookDetail(
         val list = ArrayList<DisplaySectionInfo>()
         var idx = 0
         var chapter = 0
-        db.prepareStatement("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid").use { stmt ->
-            stmt.setString(1, editionId)
-            stmt.executeQuery().use { rows ->
-                while (rows.next()) {
-                    val href = rows.getString(1)
-                    val length = rows.getInt(2)
-                    val number = if (length >= CHAPTER_MIN_CHARS) ++chapter else null
-                    list.add(DisplaySectionInfo(href, idx++, length, number, minutesFor(length.toLong()), noteCounts[href] ?: 0, href in done))
-                }
-            }
+        for ((href, len, words) in sectionWords(db, editionId)) {
+            val length = len.toInt()
+            val number = if (length >= CHAPTER_MIN_CHARS) ++chapter else null
+            list.add(DisplaySectionInfo(href, idx++, length, number, minutesFor(len), noteCounts[href] ?: 0, words.toInt(), href in done))
         }
         list
     } else emptyList()
@@ -487,6 +509,8 @@ internal fun cinemaBook(id: String, title: String, library: String, summary: Edi
     chapters = summary?.position?.chapters,
     minutesLeft = summary?.position?.minutesLeft,
     minutes = summary?.position?.minutes,
+    wordsLeft = summary?.position?.wordsLeft,
+    words = summary?.position?.words,
 )
 
 /** [text] cut to at most [max] characters at a word, with an ellipsis when anything was cut. */

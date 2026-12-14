@@ -374,6 +374,17 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         if (done) store.put("welcomed", "1") else store.remove("welcomed")
     }
 
+    /** Reading speed (#181), in words a minute, behind every time estimate outside Focus and Listen; kept on the device. */
+    val readingSpeed: Int get() = wordperch.ui.screens.reader.ReadingSpeed.wpm
+    init {
+        wordperch.ui.screens.reader.ReadingSpeed.wpm = wordperch.ui.screens.reader.ReadingSpeed.valid(store.get(wordperch.ui.screens.reader.ReadingSpeed.KEY)?.toIntOrNull())
+            ?: wordperch.ui.screens.reader.ReadingSpeed.DEFAULT
+    }
+    fun readingSpeed(wpm: Int) {
+        wordperch.ui.screens.reader.ReadingSpeed.wpm = wpm
+        store.put(wordperch.ui.screens.reader.ReadingSpeed.KEY, wpm.toString())
+    }
+
     /** Home's rows on this device, in order, each shown or hidden; kept on the device, like the theme. */
     var homeRows: List<HomeRow> by mutableStateOf(HomeRow.read(store.get(HomeRow.KEY)))
         private set

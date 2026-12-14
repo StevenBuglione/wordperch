@@ -1,5 +1,6 @@
 package wordperch.ui.screens.library
 
+import wordperch.ui.screens.reader.minutesLeftAt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -99,7 +100,7 @@ import wordperch.ui.screens.rememberTabScroll
 
 /** "Chapter 7, about 8 h 40 m left", or the share read when chapters are unknown. */
 internal fun positionCaption(book: DisplayBook): String? {
-    val time = book.minutesLeft?.let { left ->
+    val time = book.minutesLeftAt()?.let { left ->
         when {
             left < 60 -> "about $left min left"
             left % 60 == 0 -> "about ${left / 60} h left"

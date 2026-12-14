@@ -114,7 +114,8 @@ class DisplayCinemaTest {
             }
         }
         val start = store.dataSource.connection.use { db -> readingPosition(db, edition, null, 0) }
-        assertEquals(ReadingPosition(0, null, 3, 7, 7), start)
+        // "Harbor Dawn" is two words; each chapter here is one long one.
+        assertEquals(ReadingPosition(0, null, 3, 7, 7, wordsLeft = 5, words = 5), start)
         val middle = store.dataSource.connection.use { db -> readingPosition(db, edition, "c2.xhtml", 1500) }
         assertEquals(2, middle.chapter)
         assertEquals(3, middle.chapters)

@@ -7855,8 +7855,10 @@
           "coverPath": {"type": "string"},
           "chapter": {"type": "integer", "minimum": 1, "description": "Chapter the reader is in, counting chapter-length sections."},
           "chapters": {"type": "integer", "minimum": 0},
-          "minutesLeft": {"type": "integer", "minimum": 0},
-          "minutes": {"type": "integer", "minimum": 0}
+          "minutesLeft": {"type": "integer", "minimum": 0, "description": "At 250 words a minute; clients use wordsLeft at the reader's Reading speed."},
+          "minutes": {"type": "integer", "minimum": 0},
+          "wordsLeft": {"type": "integer", "minimum": 0, "description": "Words left from the reader's place to the end of the book."},
+          "words": {"type": "integer", "minimum": 0}
         }
       },
       "CatchUp": {
@@ -7935,6 +7937,7 @@
           "chapter": {"type": "integer", "minimum": 1},
           "minutes": {"type": "integer"},
           "notes": {"type": "integer"},
+          "words": {"type": "integer", "description": "Words in the section, for time at the reader's Reading speed"},
           "completed": {"type": "boolean", "description": "Completed with Complete chapter, at its end in playback, or read through"}
         }
       },
@@ -11102,6 +11105,7 @@
           "chapter": {"type": ["integer", "null"]},
           "minutes": {"type": "integer"},
           "notes": {"type": "integer"},
+          "words": {"type": "integer", "description": "Words in the section, for time at the reader's Reading speed"},
           "completed": {"type": "boolean", "description": "Completed with Complete chapter, at its end in playback, or read through"}
         },
         "required": ["href", "index", "length"]

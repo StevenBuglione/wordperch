@@ -1,5 +1,6 @@
 package wordperch.ui.screens.library
 
+import wordperch.ui.screens.reader.minutesAt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +179,7 @@ private fun facts(detail: DisplayBookDetail): String? {
     val about = detail.about
     val kind = listOfNotNull(about?.genres?.firstOrNull()?.replaceFirstChar(Char::uppercaseChar), about?.year?.toString()).joinToString(", ")
     val chapters = detail.book.chapters ?: detail.sections.count { it.chapter != null }.takeIf { it > 0 }
-    val hours = detail.book.minutes?.let { m -> if (m < 90) "about $m minutes" else "about ${(m + 30) / 60} hours" }
+    val hours = detail.book.minutesAt()?.let { m -> if (m < 90) "about $m minutes" else "about ${(m + 30) / 60} hours" }
     val length = listOfNotNull(chapters?.let { "$it chapters" }, hours).joinToString(", ")
     return listOf(kind, length).filter { it.isNotEmpty() }.joinToString(". ").takeIf { it.isNotEmpty() }?.plus(".")
 }
@@ -191,9 +192,9 @@ private fun beforeYouBegin(detail: DisplayBookDetail) = detail.canRead && detail
 private fun BeforeYouBegin(detail: DisplayBookDetail, modifier: Modifier = Modifier, compact: Boolean = false) {
     val c = wp.colors
     val tv = wp.isTv
-    val total = detail.book.minutes ?: detail.sections.sumOf { it.minutes }
+    val total = detail.book.minutesAt() ?: detail.sections.sumOf { it.minutesAt() }
     val chapters = detail.sections.filter { it.chapter != null }
-    val longest = chapters.maxOfOrNull { it.minutes } ?: 0
+    val longest = chapters.maxOfOrNull { it.minutesAt() } ?: 0
     fun span(m: Int) = if (m < 60) "$m min" else if (m < 90) "1 h" else "${(m + 30) / 60} h"
     val stats = listOfNotNull(
         span(total) to "at your pace",
@@ -460,7 +461,7 @@ private fun ChapterRow(model: AppModel, detail: DisplayBookDetail, s: SectionInf
         if (current) WpProgressLine(chapterFraction(detail), "", track = 44f, gap = 0f, size = 1f)
         // A completed chapter has a check (#181).
         if (s.completed) WpIconView(WpIcons.check, 16f, c.text3, Modifier.semantics { contentDescription = "Completed" })
-        WpText("${s.minutes} min", 13f, c.text4, maxLines = 1)
+        WpText("${s.minutesAt()} min", 13f, c.text4, maxLines = 1)
     }
 }
 
@@ -602,7 +603,7 @@ private fun ChapterCard(model: AppModel, detail: DisplayBookDetail, s: SectionIn
         Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (s.completed) WpIconView(WpIcons.check, if (tv) 26f else 15f, ink, Modifier.semantics { contentDescription = "Completed" })
-                WpText("${s.minutes} min", if (tv) 24f else 13f, ink, weight = FontWeight.SemiBold)
+                WpText("${s.minutesAt()} min", if (tv) 24f else 13f, ink, weight = FontWeight.SemiBold)
             }
             if (current) {
                 Box(Modifier.fillMaxWidth().height(if (tv) 6.dp else 4.dp).clip(RoundedCornerShape(3.dp)).background(c.trackOnArt)) {

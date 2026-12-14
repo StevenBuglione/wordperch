@@ -1,5 +1,6 @@
 package wordperch.ui.screens.library
 
+import wordperch.ui.screens.reader.minutesAt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,7 @@ private fun stats(detail: DisplayBookDetail): String {
     val chapters = detail.sections.count { it.chapter != null }.takeIf { it > 0 }
     val notes = maxOf(detail.notes.size, detail.sections.sumOf { it.notes })
     return listOfNotNull(
-        detail.book.minutes?.takeIf { it > 0 }?.let { "about ${hours(it)}" },
+        detail.book.minutesAt()?.takeIf { it > 0 }?.let { "about ${hours(it)}" },
         chapters?.let { "$it chapters" },
         notes.takeIf { it > 0 }?.let { if (it == 1) "1 note" else "$it notes" },
     ).joinToString(", ")

@@ -234,6 +234,8 @@ private val shots = listOf(
     Shot("companion-result", clicks = listOf("Request sample")) { it.tour = "settings:Intelligence" },
     Shot("intelligence") { it.tour = "settings:Intelligence" },
     Shot("settings") { it.tab("settings") },
+    // Reading speed, behind every time estimate (#181).
+    Shot("settings-reading") { it.tour = "settings:Reading" },
     Shot("sign-in", signedIn = false),
     // Sign-in with the owner's identity provider beside Kavita, its result, linking it in Settings, and reader permissions.
     Shot("oidc-sign-in", signedIn = false),

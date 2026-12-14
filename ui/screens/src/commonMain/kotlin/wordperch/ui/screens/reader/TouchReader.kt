@@ -182,8 +182,10 @@ private class BookMap(detail: DisplayBookDetail?) {
         val start = starts[block.href]
         if (section == null || start == null || total <= 0) return Place(section, index.toFloat() / count.coerceAtLeast(1), null)
         val inSection = (block.start.toFloat() / section.length.coerceAtLeast(1)).coerceIn(0f, 1f)
-        val left = if (section.minutes > 0) kotlin.math.ceil(section.minutes * (1 - inSection)).toInt().coerceAtLeast(1) else null
-        val after = sections.filter { it.index > section.index }.sumOf { it.minutes }
+        // At the reader's Reading speed (#181).
+        val here = readingTime(section.words, section.minutes, ReadingSpeed.wpm)
+        val left = here?.let { kotlin.math.ceil(it * (1 - inSection)).toInt().coerceAtLeast(1) }
+        val after = sections.filter { it.index > section.index }.sumOf { it.minutesAt() }
         val bookLeft = if (left != null || after > 0) (left ?: 0) + after else null
         return Place(section, ((start + block.start).toFloat() / total).coerceIn(0f, 1f), left, bookLeft)
     }
@@ -1802,7 +1804,7 @@ private fun ColumnScope.ContentsList(
                     Box(Modifier.padding(end = 8.dp).width(14.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(c.position))
                     WpText("You're here", 13f, c.text2, Modifier.padding(end = 10.dp), maxLines = 1)
                 }
-                if (s.minutes > 0) WpText("${s.minutes} min", 13f, c.text4, maxLines = 1)
+                s.minutesAt().takeIf { it > 0 }?.let { WpText("$it min", 13f, c.text4, maxLines = 1) }
             }
         }
     }

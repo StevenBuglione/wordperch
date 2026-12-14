@@ -14,6 +14,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /** #181: a chapter is completed only once it was read through, and an upgrade keeps chapters read through as completed. */
 class ChapterCompletionTest {
@@ -34,6 +35,23 @@ class ChapterCompletionTest {
             prepareStatement("INSERT INTO reading_block VALUES('edition',?,?,?,0,?,'h')").use {
                 it.setString(1, "b$n"); it.setString(2, href); it.setInt(3, n); it.setInt(4, text.length); it.executeUpdate()
             }
+        }
+    }
+
+    @Test
+    fun theServerCountsWordsSoClientsTimeThemAtTheReadersOwnSpeed() {
+        val root = folder.root.toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        store.transaction { db ->
+            db.book()
+            assertEquals(listOf(300L, 300L, 300L), wordperch.server.display.sectionWords(db, "edition").map { it.third })
+            val start = wordperch.server.display.readingPosition(db, "edition", null, 0)
+            assertEquals(900, start.words)
+            assertEquals(900, start.wordsLeft)
+            // Halfway into the second chapter: 450 words read, 450 left.
+            val half = wordperch.server.display.readingPosition(db, "edition", "c2.xhtml", sections[1].second.length / 2)
+            assertEquals(900, half.words)
+            assertTrue(half.wordsLeft in 449..451, "words left: ${half.wordsLeft}")
         }
     }
 

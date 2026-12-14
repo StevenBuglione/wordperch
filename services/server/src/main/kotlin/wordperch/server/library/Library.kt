@@ -1166,7 +1166,7 @@ internal class Library(
                     val place = kavitaPlace(sectionHrefs(db, s.editionId), p) ?: return book
                     val at = readingPosition(db, s.editionId, place.href, 0)
                     return book.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters, minutesLeft = at.minutesLeft,
-                        minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 99))
+                        minutes = at.minutes, wordsLeft = at.wordsLeft, words = at.words, progressPercent = at.percent.coerceIn(1, 99))
                 }
                 val started = books.filter { summaries[it.id]?.hasCheckpoint == true && it.progressPercent < 100 }
                     .map { newerInKavita(it) to maxOf(summaries[it.id]?.savedAt ?: 0L, kavitaTime(kavitaRead[it.id]?.lastReadAt)) }
@@ -1179,7 +1179,7 @@ internal class Library(
                         kavitaPlace(sectionHrefs(db, s.editionId), kavitaRead[b.id])?.let { place ->
                             val at = readingPosition(db, s.editionId, place.href, 0)
                             book = book.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters,
-                                minutesLeft = at.minutesLeft, minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 99))
+                                minutesLeft = at.minutesLeft, minutes = at.minutes, wordsLeft = at.wordsLeft, words = at.words, progressPercent = at.percent.coerceIn(1, 99))
                         }
                     }
                     book to kavitaTime(kavitaRead[b.id]?.lastReadAt)
@@ -1607,7 +1607,7 @@ internal class Library(
                         kavitaPlace(sectionHrefs(db, s.editionId), p)?.let { place ->
                             val at = readingPosition(db, s.editionId, place.href, 0)
                             cinema = cinema.copy(sectionHref = place.href, chapter = at.chapter, chapters = at.chapters,
-                                minutesLeft = at.minutesLeft, minutes = at.minutes, progressPercent = at.percent.coerceIn(1, 100))
+                                minutesLeft = at.minutesLeft, minutes = at.minutes, wordsLeft = at.wordsLeft, words = at.words, progressPercent = at.percent.coerceIn(1, 100))
                         }
                     }
                 }
