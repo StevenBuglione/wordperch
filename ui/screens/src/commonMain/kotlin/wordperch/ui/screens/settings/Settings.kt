@@ -270,6 +270,8 @@ fun SettingsScreen(model: AppModel) {
         if (client != null && reader != null) devices = runCatching { client.devices() }.getOrNull()
     }
     LaunchedEffect(server) { server.load() }
+    val reading = remember(client) { StatsHolder(client, model.platform.timeZone, tvSession != null, scope) }
+    LaunchedEffect(reading) { reading.load() }
     val host = model.server?.substringAfter("://")?.substringBefore('/').orEmpty()
     val look = remember { ReaderLook(store) }
     fun setScale(v: Float) { scale = v; store.put(SCALE_KEY, v.toString()); look.scale(v) }
@@ -680,6 +682,9 @@ fun SettingsScreen(model: AppModel) {
                 Option("Connected to", Trailing.Value(host))
             }
         })
+        if (reader != null || tvSession != null) add(Category(YOUR_READING, WpIcons.history, reading.summary(), heading = "Your reading") {
+            YourReading(model, client, reading, ui)
+        })
     }
     val phone = wp.isPhone
     val fromExplanation = model.fromExplanation
@@ -716,7 +721,11 @@ fun SettingsScreen(model: AppModel) {
         }
         // A section by its name or the start of it ("voice", "Privacy", "xray"), as web addresses and tours give it.
         fun norm(s: String) = s.lowercase().filter { it.isLetter() }
-        val want = norm(if (asked.equals("accounts", true)) "connected accounts" else asked)
+        val want = norm(when {
+            asked.equals("accounts", true) -> "connected accounts"
+            asked.equals("stats", true) || asked.equals("goals", true) -> YOUR_READING
+            else -> asked
+        })
         (categories.indexOfFirst { norm(it.name) == want }.takeIf { it >= 0 }
             ?: categories.indexOfFirst { norm(it.name).startsWith(want) }.takeIf { it >= 0 })?.let(choose)
     }
@@ -1644,6 +1653,8 @@ internal fun importSummary(r: wordperch.client.ImportReport): String {
         r.notes.takeIf { it > 0 }?.let { n(it, "note", "notes") }, r.bookmarks.takeIf { it > 0 }?.let { n(it, "bookmark", "bookmarks") },
         r.places.takeIf { it > 0 }?.let { n(it, "place", "places") }, (r.marks + r.ratings).takeIf { it > 0 }?.let { n(it, "mark", "marks") },
         r.chapters.takeIf { it > 0 }?.let { n(it, "completed chapter", "completed chapters") },
+        r.finishes.takeIf { it > 0 }?.let { n(it, "finish date", "finish dates") },
+        "your reading time".takeIf { r.readingTime > 0 }, "your goals".takeIf { r.goals > 0 },
     )
     val lines = mutableListOf(if (put.isEmpty()) "Nothing new to put back." else "Put back " + put.joinToString(", ") + ".")
     if (r.alreadyHere > 0) lines += "${r.alreadyHere} already here, left as they were."
@@ -2190,7 +2201,11 @@ private fun PhoneSettings(categories: List<Category>, chosen: Int?, choose: (Int
                 WpIconView(WpIcons.chevronRight, 18f, c.text4)
             }
         }
-        val rest = categories.withIndex().filter { it.value.name != "Account" }
+        val yours = categories.indexOfFirst { it.name == YOUR_READING }
+        if (yours >= 0) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f))) {
+            CategoryRow(categories[yours], last = true) { choose(yours) }
+        }
+        val rest = categories.withIndex().filter { it.value.name != "Account" && it.value.name != YOUR_READING }
         listOf(rest.take(4), rest.drop(4)).filter { it.isNotEmpty() }.forEach { group ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f))) {
                 group.forEachIndexed { n, (index, category) ->
@@ -2244,6 +2259,12 @@ private fun Initials(name: String, size: Float, text: Float) {
 
 /* Tablet: a sidebar of categories beside the chosen one's options. */
 
+private const val YOUR_READING = "Your reading"
+
+/** The sidebar's order: Your reading first, under the reader's name, then the rest as listed. */
+private fun sidebarOrder(categories: List<Category>): List<IndexedValue<Category>> =
+    categories.withIndex().sortedBy { if (it.value.name == YOUR_READING) -1 else it.index }
+
 @Composable
 private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int) -> Unit, name: String,
                            ui: SettingsUi, explanation: (() -> Unit)?) {
@@ -2260,7 +2281,7 @@ private fun TabletSettings(categories: List<Category>, chosen: Int, choose: (Int
                     }
                 }
             }
-            categories.forEachIndexed { n, category ->
+            sidebarOrder(categories).forEach { (n, category) ->
                 val i = rememberInteraction()
                 val on = n == chosen
                 Row(
@@ -2299,7 +2320,7 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
         WpText("Settings", 56f, c.text1, Modifier.padding(start = 90.dp, top = 70.dp).semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f)
         Column(Modifier.padding(start = 90.dp, top = 170.dp).width(560.dp).height(800.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            categories.forEachIndexed { n, category ->
+            sidebarOrder(categories).forEach { (n, category) ->
                 val i = rememberInteraction()
                 val on = n == chosen
                 val lit = i.focused
@@ -2907,4 +2928,166 @@ private fun ArrangeTabs(model: AppModel) {
         }
     }
     WpButton("Restore tab order", { model.style.apply(style.copy(order = emptyList())) }, kind = ButtonKind.SECONDARY)
+}
+
+/* Your reading (#140): statistics, goals and history, from what the reader's devices already send while reading. */
+
+/** The reader's statistics, loaded when Settings opens so the section's summary can show the streak. */
+private class StatsHolder(private val client: WordPerchClient?, private val zone: String, private val display: Boolean,
+                          private val scope: CoroutineScope) {
+    var stats by mutableStateOf<wordperch.reader.ReadingStats?>(null)
+    var failed by mutableStateOf(false)
+    fun load() {
+        val c = client ?: return
+        scope.launch {
+            runCatching { c.readingStats(zone, display) }
+                .onSuccess { stats = it; failed = false }.onFailure { if (stats == null) failed = true }
+        }
+    }
+    fun summary(): String? = stats?.let { s ->
+        if (s.streak.days > 1) "${s.streak.days}-day streak" else "${readingTimeText(s.week.minutes)} this week"
+    }
+}
+
+private val bookGoals = listOf("0" to "No goal") + listOf(6, 12, 20, 26, 52, 100).map { "$it" to "$it books" }
+private val minuteGoals = listOf("0" to "No goal") + listOf(10, 15, 20, 30, 45, 60, 90).map { "$it" to "$it minutes" }
+
+@Composable
+private fun YourReading(model: AppModel, client: WordPerchClient?, holder: StatsHolder, ui: SettingsUi) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val scope = rememberCoroutineScope()
+    val s = holder.stats
+    if (s == null) {
+        if (holder.failed) Group(null, "Your reading statistics didn't load. Check your connection and open this again.") {}
+        else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(if (tv) 90.dp else 64.dp)) }
+        }
+        return
+    }
+    var period by remember { mutableStateOf(0) }
+    val periods = listOf("This week" to s.week, "This month" to s.month, "This year" to s.year)
+    if (tv) {
+        // The TV reads the reader's statistics and changes none of them.
+        WpText("This week", 24f, c.text3, Modifier.padding(start = 22.dp).semantics { heading() }, weight = FontWeight.Bold)
+        StatTiles(s.week, Modifier.padding(horizontal = 22.dp))
+        WpText("This year", 24f, c.text3, Modifier.padding(start = 22.dp, top = 12.dp).semantics { heading() }, weight = FontWeight.Bold)
+        StatTiles(s.year, Modifier.padding(horizontal = 22.dp))
+    } else {
+        WpSegmented(periods.map { it.first }, period, { period = it })
+        StatTiles(periods[period].second)
+    }
+
+    fun setGoals(books: Int?, minutes: Int?) {
+        val c2 = client ?: return
+        scope.launch {
+            runCatching { c2.setReadingGoals(wordperch.reader.GoalsChange(books, minutes, s.goals.revision)) }
+                .onSuccess { holder.load() }
+                .onFailure { e ->
+                    holder.load()
+                    ui.note = if ((e as? ApiException)?.code == "reading_goals_changed") "Your goals changed on another device. Here they are now."
+                        else "Your goal wasn't saved. Try again in a moment."
+                }
+        }
+    }
+    val goals = s.goals
+    val anyGoal = goals.booksPerYear != null || goals.minutesPerDay != null
+    if (anyGoal || !tv) Group("Goals", if (tv) "Change goals on your phone or the web." else
+        "Optional, and only for you. WordPerch never reminds you about them.") {
+        if (anyGoal) Row(Modifier.fillMaxWidth().padding(vertical = if (tv) 12.dp else 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            goals.booksPerYear?.let { GoalRing(s.year.booksFinished, it, "books", "Books this year") }
+            goals.minutesPerDay?.let { GoalRing(s.minutesToday, it, "minutes", "Minutes today") }
+        }
+        if (!tv) {
+            Option("Books a year", Trailing.Next(goals.booksPerYear?.let { "$it books" } ?: "No goal") {
+                ui.pick = Pick("Books a year", bookGoals, "${goals.booksPerYear ?: 0}") { setGoals(it.toInt().takeIf { n -> n > 0 }, goals.minutesPerDay) }
+            })
+            Option("Minutes a day", Trailing.Next(goals.minutesPerDay?.let { "$it minutes" } ?: "No goal") {
+                ui.pick = Pick("Minutes a day", minuteGoals, "${goals.minutesPerDay ?: 0}") { setGoals(goals.booksPerYear, it.toInt().takeIf { n -> n > 0 }) }
+            })
+        }
+    }
+    Group("Streak") {
+        Option(streakText(s.streak), Trailing.None, streakNote(s.streak))
+    }
+    Group("Pace") {
+        Option(s.wordsPerMinute?.let { "$it words a minute" } ?: "Not measured yet", Trailing.None, speedText(s.wordsPerMinute, model.readingSpeed))
+    }
+    Group("Calendar") {
+        Box(Modifier.padding(horizontal = if (tv) 22.dp else 16.dp, vertical = if (tv) 12.dp else 14.dp)) { HeatStrip(s) }
+    }
+    if (s.books.isNotEmpty()) Group("Books", if (tv) null else "Choose a book to correct its dates or add a reread.") {
+        for (book in s.books.take(if (tv) 12 else 200)) {
+            val line = bookLine(book, s.today) + (ratingText(book.rating)?.let { " · $it" } ?: "")
+            if (tv) Option(book.title, Trailing.None, line)
+            else Option(book.title, Trailing.Next {
+                ui.page = Page(book.title) { BookFinishes(book.bookId, client, holder, ui) }
+            }, line)
+        }
+    }
+    val since = s.countingSinceDay?.let { "WordPerch has counted your reading time since ${statsDate(it, s.today)}. " }
+        ?: "WordPerch starts counting your reading time the next time you read. "
+    WpText(since + "It counts only time you spend reading in WordPerch. Only you see it, and it's in your export.",
+        if (tv) 20f else 13f, c.text3, Modifier.padding(horizontal = if (tv) 22.dp else 4.dp), lineHeight = if (tv) 28f / 20f else 18f / 13f)
+}
+
+/** One book's history: each finish, which the reader can move or remove, and a way to add one. */
+@Composable
+private fun BookFinishes(bookId: String, client: WordPerchClient?, holder: StatsHolder, ui: SettingsUi) {
+    val c = wp.colors
+    val scope = rememberCoroutineScope()
+    val s = holder.stats ?: return
+    val book = s.books.firstOrNull { it.bookId == bookId } ?: return
+    var editing by remember { mutableStateOf<Long?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val field = rememberTextFieldState()
+    fun start(at: Long, day: Long) { editing = at; error = null; field.edit { replace(0, length, isoDate(day)) } }
+    fun send(change: wordperch.reader.FinishChange) {
+        val c2 = client ?: return
+        busy = true
+        scope.launch {
+            runCatching { c2.changeFinish(change) }
+                .onSuccess { editing = null; holder.load() }
+                .onFailure { e ->
+                    error = when ((e as? ApiException)?.code) {
+                        "finish_exists" -> "There's already a finish on that date."
+                        "invalid_finish" -> "Choose a date from 1900 to today."
+                        "book_not_found" -> "This book isn't in your library any more, so a finish can't be added."
+                        else -> "That didn't save. Try again in a moment."
+                    }
+                }
+            busy = false
+        }
+    }
+    Group(null) {
+        Option("Started", Trailing.Value(book.startedDay?.let { statsDate(it, s.today) } ?: "Before statistics were kept"))
+        Option("Time reading", Trailing.Value(readingTimeText(book.minutes)))
+        ratingText(book.rating)?.let { Option("Your rating", Trailing.Value(it)) }
+    }
+    Group("Finished", "Correct a date, remove one, or add a reread or a read from before WordPerch. The book's Finished mark in your library stays as it is.") {
+        book.finishes.zip(book.finishDays).forEach { (at, day) ->
+            Option(statsDate(day, s.today), Trailing.Action("Change") { start(at, day) })
+        }
+        Option("Add a finish", Trailing.Action("Add") { start(-1L, s.today) })
+    }
+    val at = editing ?: return
+    val adding = at == -1L
+    Group(if (adding) "Add a finish" else "Change this finish") {
+        Option("Date", Trailing.None, "Year, month and day, such as ${isoDate(s.today)}.", below = {
+            WpField(field, isoDate(s.today), Modifier.fillMaxWidth(), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Number)
+        })
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpButton("Save", {
+                val day = parseStatsDate(field.text.toString())
+                if (day == null || day > s.today) error = "Choose a date from 1900 to today, as year-month-day."
+                else send(wordperch.reader.FinishChange(bookId, at.takeIf { !adding }, wordperch.reader.finishAtNoon(day)))
+            }, enabled = !busy, compact = true)
+            if (!adding) WpButton("Remove", { send(wordperch.reader.FinishChange(bookId, at, null)) }, kind = ButtonKind.SECONDARY, enabled = !busy, compact = true)
+            WpButton("Cancel", { editing = null; error = null }, kind = ButtonKind.SECONDARY, compact = true)
+        }
+        error?.let {
+            WpText(it, 13f, c.error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
+    }
 }

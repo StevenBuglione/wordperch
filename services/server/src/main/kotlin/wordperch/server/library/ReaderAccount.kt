@@ -219,7 +219,7 @@ internal object ReaderAccountStore {
         )
     }
 
-    private fun title(db: Connection, book: String): String =
+    internal fun title(db: Connection, book: String): String =
         db.prepareStatement("SELECT title FROM catalog_book WHERE book_id=? LIMIT 1").use {
             it.setString(1, book); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
         } ?: "A book no longer on the server"
@@ -268,7 +268,8 @@ internal object ReaderAccountStore {
         val archive = if (o.book == null) fullArchive else fullArchive.copy(
             notes = fullArchive.notes.filter { it.anchor.bookId == o.book }, bookmarks = fullArchive.bookmarks.filter { it.anchor.bookId == o.book },
             places = fullArchive.places.filter { it.anchor.bookId == o.book }, marks = fullArchive.marks.filter { it.bookId == o.book },
-            ratings = fullArchive.ratings.filter { it.bookId == o.book }, chapters = fullArchive.chapters.filter { it.bookId == o.book })
+            ratings = fullArchive.ratings.filter { it.bookId == o.book }, chapters = fullArchive.chapters.filter { it.bookId == o.book },
+            readingTime = fullArchive.readingTime.filter { it.bookId == o.book }, finishes = fullArchive.finishes.filter { it.bookId == o.book }, goals = null)
         val archiveJson = ReaderArchiveStore.json.encodeToString(ReaderArchive.serializer(), archive)
         val stem = o.book?.let { "wordperch-" + fileName(titleOf(it)).lowercase().replace(' ', '-') } ?: "wordperch-data"
         if (o.format == "json") return ExportFile(archiveJson.toByteArray(), "$stem.json", zip = false)
@@ -518,6 +519,7 @@ internal object ReaderAccountStore {
         deleteWhere(db, "offline_access", "principal_id", "AND work_id=?", principal, book)
         deleteWhere(db, "reader_book_rating", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_finish_event", "principal_id", "AND book_id=?", principal, book)
+        deleteWhere(db, "reader_reading_time", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_inbox_item", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_study", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "note_draft", "principal_id", "AND book_id=?", principal, book)
@@ -532,7 +534,7 @@ internal object ReaderAccountStore {
         "legacy_recording", "vault_sync_conflict", "vault_sync_file", "reading_evidence_writer", "local_provider_grant",
         "voice_bookmark_turn", "ai_operation", "ai_book_policy", "ai_preference", "offline_access", "reader_spend_consent",
         "ask_history", "reader_preference", "reader_book_mark", "reader_book_rating", "push_device",
-        "reader_inbox_item", "reader_finish_event", "note_draft", "reader_study",
+        "reader_inbox_item", "reader_finish_event", "reader_reading_time", "reader_reading_goal", "note_draft", "reader_study",
         "reader_note_revision", "reader_note_absorbed", "note_suggestion", "note_operation",
         "reader_oidc_identity", "oidc_pending", "oidc_sign_in",
         // The vault: deleting the reader's data key leaves any copy of their ciphertext unopenable. The audit stays.

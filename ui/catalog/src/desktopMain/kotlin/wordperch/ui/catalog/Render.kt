@@ -332,6 +332,10 @@ private val shots = listOf(
     // The one-time consent before a key sends text off the server (#17): with spend bounds, and without for OpenAI.
     Shot("accounts-consent", clicks = listOf("OpenRouter API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
     Shot("accounts-consent-openai", clicks = listOf("OpenAI API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
+    // Your reading (#140): the statistics and goals (read-only on TV), the year's figures, and one book's dates.
+    Shot("reading-stats") { it.tour = "settings:Your reading" },
+    Shot("reading-stats-year", clicks = listOf("This year"), scrollTo = "Books") { it.tour = "settings:Your reading" },
+    Shot("reading-stats-book", clicks = listOf("The River Gate", "Change")) { it.tour = "settings:Your reading" },
     // With Intelligence off for the reader, their AI key is out of sight too.
     Shot("limits-accounts") { it.tour = "settings:Connected accounts" },
     Shot("limits-reader") { it.tour = "reader:75:controls" },
@@ -432,6 +436,8 @@ private val shots = listOf(
 /** Scenes that only a touch screen or only a keyboard exercises. */
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-text", "talk-denied" -> device == Device.TV
+    // A TV shows Your reading without changing it, so there are no dates to correct (#140).
+    "reading-stats-book" -> device == Device.TV
     "talk-keys" -> frame !in setOf("tablet", "web")
     // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
     "reader-pdf-zoom" -> device != Device.TV
@@ -878,7 +884,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
                     .onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
-            } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst().performClick()
+            } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst()
+                // A row further down a long page, such as a book in Your reading's history, is scrolled to first.
+                .also { if (shot.key.startsWith("reading-stats")) it.performScrollTo() }.performClick()
             mainClock.advanceTimeBy(if (model.isTv) 300 else 1000)
             waitForIdle()
             if (shot.key.startsWith("companion-")) {

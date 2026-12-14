@@ -78,6 +78,24 @@ internal fun Route.accountRoutes(ctx: ServerContext) {
             call.privateResponse()
             call.respond(active().readerData(call.token(), display))
         }
+        get("$prefix/stats") {
+            call.privateResponse()
+            call.respond(active().readingStats(call.token(), call.request.queryParameters["zone"], display))
+        }
+        if (!display) {
+            put("$prefix/stats/goals") {
+                if (!call.trustedMutation(config)) return@put
+                val change = call.sourceRequest<wordperch.reader.GoalsChange>("invalid_goals", 1_000) ?: return@put
+                call.privateResponse()
+                call.respond(active().setReadingGoals(call.token(), change))
+            }
+            post("$prefix/stats/finishes") {
+                if (!call.trustedMutation(config)) return@post
+                val change = call.sourceRequest<wordperch.reader.FinishChange>("invalid_finish", 1_000) ?: return@post
+                call.privateResponse()
+                call.respond(wordperch.reader.FinishDates(active().changeFinish(call.token(), change)))
+            }
+        }
         get("$prefix/books/{id}/marks") {
             val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("book_not_found")
             call.privateResponse()

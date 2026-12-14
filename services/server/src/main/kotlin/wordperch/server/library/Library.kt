@@ -3384,6 +3384,28 @@ internal class Library(
     suspend fun readerData(token: String?, display: Boolean = false): ReaderData =
         account(token, display) { db, g -> ReaderAccountStore.data(db, g.id) }
 
+    /** The reader's own reading statistics, with days in [zone]. A TV reads them; nobody else can. */
+    suspend fun readingStats(token: String?, zone: String?, display: Boolean = false): wordperch.reader.ReadingStats =
+        account(token, display) { db, g ->
+            wordperch.server.reading.ReadingStatsStore.stats(db, g.id, wordperch.server.reading.ReadingStatsStore.zone(zone), clock.millis()) {
+                ReaderAccountStore.title(db, it)
+            }
+        }
+
+    suspend fun setReadingGoals(token: String?, change: wordperch.reader.GoalsChange): wordperch.reader.ReadingGoals =
+        account(token, false, write = true) { db, g ->
+            wordperch.server.reading.ReadingStatsStore.setGoals(db, g.id, change, clock.instant().epochSecond)
+        }
+
+    /** Corrects a finish date. Adding one needs a book the reader can still open; moving or removing one doesn't. */
+    suspend fun changeFinish(token: String?, change: wordperch.reader.FinishChange): List<Long> {
+        if (!change.valid) throw ReaderFailure("invalid_finish")
+        if (change.at == null) withBook(grant(token), change.bookId) { _, _, _, _ -> }
+        return account(token, false, write = true) { db, g ->
+            wordperch.server.reading.ReadingStatsStore.changeFinish(db, g.id, change, clock.instant().epochSecond)
+        }
+    }
+
     suspend fun bookMarks(token: String?, id: String, display: Boolean = false): BookMarks =
         account(token, display) { db, g -> ReaderAccountStore.marks(db, g.id, id) }
 
@@ -3584,7 +3606,8 @@ internal class Library(
         val archive = ReaderArchiveStore.parse(text)
         val withPlaces = (archive.notes.map { it.anchor.bookId } + archive.bookmarks.map { it.anchor.bookId } + archive.places.map { it.anchor.bookId } +
             archive.chapters.map { it.bookId }).toSet()
-        val books = (withPlaces + archive.marks.map { it.bookId } + archive.ratings.map { it.bookId }).filter { it.length in 1..64 }.distinct().take(500)
+        val books = (withPlaces + archive.marks.map { it.bookId } + archive.ratings.map { it.bookId } +
+            archive.readingTime.map { it.bookId } + archive.finishes.map { it.bookId }).filter { it.length in 1..64 }.distinct().take(500)
         val visible = books.filter { id -> runCatching { withBook(grant, id) { _, row, _, _ -> row.name } }.isSuccess }.toSet()
         // Notes and places need the book's text here: the reader's current copy, or a fresh one.
         val editions = HashMap<String, Pair<String, String>>()

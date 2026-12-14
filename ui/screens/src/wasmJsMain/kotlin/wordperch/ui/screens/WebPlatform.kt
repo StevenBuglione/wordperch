@@ -70,6 +70,7 @@ class WebPlatform : Platform {
     }
 
     override val deviceName: String = browserName().take(64)
+    override val timeZone: String get() = browserTimeZone()
 
     override val canPickFiles: Boolean get() = true
 
@@ -186,6 +187,7 @@ private fun screenWakeLock(on: Boolean): Unit = js("""{
 }""")
 
 private fun innerWidth(): Int = js("window.innerWidth")
+private fun browserTimeZone(): String = js("Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'")
 // The physical screen's short edge stays stable when a tablet's keyboard reduces its viewport.
 private fun phoneScreen(): Boolean = js("""
     (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches) &&

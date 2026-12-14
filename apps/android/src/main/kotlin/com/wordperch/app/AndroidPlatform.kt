@@ -74,6 +74,7 @@ class AndroidPlatform(private val context: Context) : Platform {
             wordperch.connector.AndroidAccounts(context.applicationContext, server, reader)
         }.getOrNull()
 
+    override val timeZone: String get() = java.util.TimeZone.getDefault().id
     override val deviceName: String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.take(64)
             ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(64)

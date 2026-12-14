@@ -61,6 +61,7 @@ class IosPlatform : Platform {
     }
 
     override val deviceName: String = UIDevice.currentDevice.name.take(64)
+    override val timeZone: String get() = NSTimeZone.localTimeZone.name
     override val swipesBack: Boolean get() = true
 
     override val speaker: Speaker by lazy { IosSpeaker() }

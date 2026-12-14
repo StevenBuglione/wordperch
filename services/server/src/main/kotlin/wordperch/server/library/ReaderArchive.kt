@@ -10,7 +10,8 @@ import java.time.ZoneOffset
 
 /**
  * Everything a reader keeps that WordPerch can put back: notes and highlights, bookmarks, places,
- * finished and up-next marks, ratings and completed chapters, each with the exact edition and place it belongs to.
+ * finished and up-next marks, ratings, completed chapters and reading statistics (#140), each with the exact edition
+ * and place it belongs to.
  * The export's `wordperch.json`; importing it restores what isn't already on the server.
  */
 @Serializable
@@ -25,6 +26,12 @@ internal data class ReaderArchive(
     val ratings: List<ArchiveRating> = emptyList(),
     /** Chapters the reader completed (#181). Archives made before them have none, and older servers ignore them. */
     val chapters: List<ArchiveChapter> = emptyList(),
+    /** Time spent reading each book, by hour (#140). Older archives have none. */
+    val readingTime: List<ArchiveReadingTime> = emptyList(),
+    /** Every time each book was finished, rereads included. */
+    val finishes: List<ArchiveFinish> = emptyList(),
+    /** The reader's own goals, if they set any. */
+    val goals: ArchiveGoals? = null,
 ) {
     companion object { const val FORMAT = "wordperch-reader-archive" }
 }
@@ -55,6 +62,17 @@ internal data class ArchiveRating(val bookId: String, val title: String, val rat
 @Serializable
 internal data class ArchiveChapter(val bookId: String, val title: String, val editionSha256: String, val href: String, val completedAt: Long, val mode: String)
 
+/** Time spent in one book during one hour: [hour] counts hours since 1970-01-01 UTC. */
+@Serializable
+internal data class ArchiveReadingTime(val bookId: String, val title: String, val hour: Long, val millis: Long, val words: Long)
+
+/** One time a book was finished, in epoch seconds; [source] is mark, reader or import. */
+@Serializable
+internal data class ArchiveFinish(val bookId: String, val title: String, val at: Long, val source: String)
+
+@Serializable
+internal data class ArchiveGoals(val booksPerYear: Int? = null, val minutesPerDay: Int? = null)
+
 /** What an import put back, and what it couldn't. */
 @Serializable
 internal data class ImportReport(
@@ -65,6 +83,12 @@ internal data class ImportReport(
     val ratings: Int = 0,
     /** Completed chapters put back. */
     val chapters: Int = 0,
+    /** Hours of reading time put back. */
+    val readingTime: Int = 0,
+    /** Finish dates put back. */
+    val finishes: Int = 0,
+    /** 1 when the reader's goals were put back. */
+    val goals: Int = 0,
     /** Already on the server, so left as they are. */
     val alreadyHere: Int = 0,
     /** Books in the archive this reader can't open here. */
@@ -151,7 +175,20 @@ internal object ReaderArchiveStore {
                 }
             } }
         }
-        return ReaderArchive(exportedAt = now, notes = notes, bookmarks = bookmarks, places = places, marks = marks, ratings = ratings, chapters = chapters)
+        val readingTime = db.prepareStatement("SELECT book_id, hour, millis, words FROM reader_reading_time WHERE principal_id=? ORDER BY book_id, hour").use {
+            it.setString(1, principal)
+            it.executeQuery().use { r -> buildList {
+                while (r.next()) add(ArchiveReadingTime(r.getString(1), titleOf(db, titles, r.getString(1)), r.getLong(2), r.getLong(3), r.getLong(4)))
+            } }
+        }
+        val finishes = db.prepareStatement("SELECT book_id, at, source FROM reader_finish_event WHERE principal_id=? ORDER BY at").use {
+            it.setString(1, principal)
+            it.executeQuery().use { r -> buildList { while (r.next()) add(ArchiveFinish(r.getString(1), titleOf(db, titles, r.getString(1)), r.getLong(2), r.getString(3))) } }
+        }
+        val goals = wordperch.server.reading.ReadingStatsStore.goals(db, principal).takeIf { it.revision > 0 && (it.booksPerYear != null || it.minutesPerDay != null) }
+            ?.let { ArchiveGoals(it.booksPerYear, it.minutesPerDay) }
+        return ReaderArchive(exportedAt = now, notes = notes, bookmarks = bookmarks, places = places, marks = marks, ratings = ratings, chapters = chapters,
+            readingTime = readingTime, finishes = finishes, goals = goals)
     }
 
     /**
@@ -254,6 +291,7 @@ internal object ReaderArchiveStore {
      */
     fun restore(db: Connection, principal: String, archive: ReaderArchive, visible: Set<String>, editions: Map<String, Pair<String, String>>, now: Long): ImportReport {
         var notes = 0; var bookmarks = 0; var places = 0; var marks = 0; var ratings = 0; var chapters = 0; var here = 0
+        var readingTime = 0; var finishes = 0; var goals = 0
         val missing = LinkedHashSet<String>()
         val unplaced = ArrayList<String>()
         fun edition(anchor: ArchiveAnchor) = editions[anchor.bookId].also { if (it == null) missing += anchor.title }
@@ -326,6 +364,30 @@ internal object ReaderArchiveStore {
             }
             if (added > 0) chapters++ else here++
         }
-        return ImportReport(notes, bookmarks, places, marks, ratings, chapters, here, missing.toList(), unplaced.take(50))
+        for (t in archive.readingTime) {
+            if (t.bookId !in visible) { missing += t.title; continue }
+            if (t.hour !in 0..now / 3600 || t.millis !in 0..3_600_000 || t.words < 0) continue
+            val added = db.prepareStatement("INSERT OR IGNORE INTO reader_reading_time(principal_id, book_id, hour, millis, words) VALUES(?,?,?,?,?)").use {
+                it.setString(1, principal); it.setString(2, t.bookId); it.setLong(3, t.hour); it.setLong(4, t.millis); it.setLong(5, t.words); it.executeUpdate()
+            }
+            if (added > 0) readingTime++ else here++
+        }
+        for (f in archive.finishes) {
+            if (f.bookId !in visible) { missing += f.title; continue }
+            if (f.at !in wordperch.server.reading.ReadingStatsStore.EARLIEST_FINISH..now) continue
+            val added = db.prepareStatement("INSERT OR IGNORE INTO reader_finish_event(principal_id, book_id, at, source) VALUES(?,?,?,?)").use {
+                it.setString(1, principal); it.setString(2, f.bookId); it.setLong(3, f.at)
+                it.setString(4, f.source.takeIf { s -> s in setOf("mark", "reader") } ?: "import"); it.executeUpdate()
+            }
+            if (added > 0) finishes++ else here++
+        }
+        val g = archive.goals
+        if (g != null && wordperch.reader.ReadingGoals(g.booksPerYear, g.minutesPerDay).valid && (g.booksPerYear != null || g.minutesPerDay != null)) {
+            if (wordperch.server.reading.ReadingStatsStore.goals(db, principal).revision == 0L) {
+                wordperch.server.reading.ReadingStatsStore.setGoals(db, principal, wordperch.reader.GoalsChange(g.booksPerYear, g.minutesPerDay), now)
+                goals = 1
+            } else here++
+        }
+        return ImportReport(notes, bookmarks, places, marks, ratings, chapters, readingTime, finishes, goals, here, missing.toList(), unplaced.take(50))
     }
 }

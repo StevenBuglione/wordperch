@@ -858,6 +858,16 @@ class WordPerchClient(
             .ok<ReaderPreferences>().values
     suspend fun readerData(display: Boolean = false): ReaderData = http.get("${me(display)}/data").ok()
     suspend fun aiLog(display: Boolean = false): AiReadLog = http.get("${me(display)}/ai-log").ok()
+    /** The reader's own reading statistics, with days in [zone] (an IANA name such as `Europe/Paris`). A TV reads them too. */
+    suspend fun readingStats(zone: String, display: Boolean = false): wordperch.reader.ReadingStats =
+        http.get("${me(display)}/stats") { parameter("zone", zone) }.ok()
+    /** Sets or clears the reader's goals; fails with `reading_goals_changed` if another device changed them first. */
+    suspend fun setReadingGoals(change: wordperch.reader.GoalsChange): wordperch.reader.ReadingGoals =
+        http.put("${me(false)}/stats/goals") { mutation(); contentType(ContentType.Application.Json); setBody(change) }.ok()
+    /** Moves, removes or adds one finish date; returns that book's finishes, oldest first. */
+    suspend fun changeFinish(change: wordperch.reader.FinishChange): List<Long> =
+        http.post("${me(false)}/stats/finishes") { mutation(); contentType(ContentType.Application.Json); setBody(change) }
+            .ok<wordperch.reader.FinishDates>().finishes
     suspend fun bookMarks(bookId: String, display: Boolean = false): BookMarks = http.get("${me(display)}/books/$bookId/marks").ok()
     suspend fun markBook(bookId: String, finished: Boolean? = null, hidden: Boolean? = null, next: Boolean? = null, display: Boolean = false, rating: String? = null): BookMarks =
         http.put("${me(display)}/books/$bookId/marks") { mutation(); contentType(ContentType.Application.Json); setBody(BookMarksChange(finished, hidden, next, rating)) }.ok()

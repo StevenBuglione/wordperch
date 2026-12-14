@@ -17,6 +17,7 @@
 | Home's curated rows: each reader's own, and the household edition's themed rows with the owner's controls | [reader rules](src/main/kotlin/wordperch/server/library/HomeShelves.kt), [calendar](src/main/kotlin/wordperch/server/library/HomeCalendar.kt), [editions](src/main/kotlin/wordperch/server/library/HomeEditions.kt), [decision record](../../docs/v2.0/platform/home-rows.md) |
 | Plugins from signed registries, approved by the owner and turned on by each reader | [registries](src/main/kotlin/wordperch/server/plugins/PluginRegistries.kt), [decision record](../../docs/v2.0/platform/plugin-registry.md), [publisher guide](../../docs/v2.0/platform/plugin-publishing.md), [signing tool](../../tools/plugins/SignPluginPackage.java) |
 | Reading while the library is down: offline access, prepared originals under the owner's cap | [OfflineCopies](src/main/kotlin/wordperch/server/library/OfflineCopies.kt), [Library](src/main/kotlin/wordperch/server/library/Library.kt), [decision record](../../docs/v2.0/platform/offline.md) |
+| Reading statistics, goals and finish history, from confirmed reading | [ReadingStatsStore](src/main/kotlin/wordperch/server/reading/ReadingStatsStore.kt), [decision record](../../docs/v2.0/platform/reading-stats.md) |
 | Readers' secrets: library accounts and AI keys | [vault](src/main/kotlin/wordperch/server/vault), [decision record](../../docs/v2.0/platform/credential-vault.md) |
 | Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 

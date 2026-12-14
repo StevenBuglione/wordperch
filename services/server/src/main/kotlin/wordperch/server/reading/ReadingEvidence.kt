@@ -71,6 +71,7 @@ internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID(
         val minimumDuration = readingDwell(text, writer.next, input.end, fastestDwellMillis)
         if (now - writer.recorded < minimumDuration) throw ReaderFailure("reading_batch_too_early")
         saveRange(db, principal, edition, writer.href, text, ReadRange(writer.next, input.end))
+        ReadingStatsStore.record(db, principal, edition, text, writer.next, input.end, now - writer.recorded, now)
         val expires = now + leaseMillis
         db.prepareStatement("""
             UPDATE reading_evidence_writer SET next_offset=?,sequence=?,last_end=?,last_batch=?,last_recorded_ms=?,expires_ms=?

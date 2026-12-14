@@ -150,6 +150,49 @@ class FakeServer(
      * request, so it has spend bounds; OpenAI doesn't, so its sheet points to OpenAI's own limits page instead.
      */
     private val consents = java.util.concurrent.ConcurrentHashMap<String, wordperch.study.SpendConsent>()
+
+    /**
+     * A synthetic reading history (#140): about seven weeks of evenings, a few books, two finishes of one of them,
+     * and goals the reader set. The days run up to today so the streak and the heat strip look lived in.
+     */
+    private var readingGoals = wordperch.reader.ReadingGoals(booksPerYear = 24, minutesPerDay = 30, revision = 3)
+    private val finishEdits = java.util.concurrent.ConcurrentHashMap<String, List<Long>>()
+    private fun readingStats(): wordperch.reader.ReadingStats {
+        val today = System.currentTimeMillis() / 86_400_000
+        // Minutes for each of the last 120 days, from a fixed pattern: some long evenings, some short, a few gaps.
+        val pattern = intArrayOf(42, 18, 0, 35, 64, 27, 12, 51, 0, 0, 22, 38, 75, 30, 9, 44, 26, 0, 58, 33, 16)
+        val days = (0 until 120).mapNotNull { back ->
+            val minutes = if (back == 0) 21 else pattern[(back * 7 + back / 5) % pattern.size].let { if (back > 49 && back % 3 == 0) 0 else it }
+            if (minutes == 0) null else wordperch.reader.ReadingDay(today - back, minutes, chapters = if (minutes > 40) 1 else 0,
+                finished = if (back == 9 || back == 41) 1 else 0)
+        }.sortedBy { it.day }
+        fun period(from: Long) = days.filter { it.day >= from }.let { d ->
+            wordperch.reader.StatsPeriod(d.sumOf { it.minutes }, d.sumOf { it.minutes * 240L }, d.sumOf { it.finished }, d.size)
+        }
+        val y = wordperch.reader.civilDate(today).first
+        val monthStart = today - (wordperch.reader.civilDate(today).third - 1)
+        var yearStart = today
+        while (wordperch.reader.civilDate(yearStart - 1).first == y) yearStart--
+        val at = { day: Long -> day * 86_400 + 72_000 }
+        fun book(id: String, title: String, started: Long?, finished: List<Long>, minutes: Int, rating: String?, last: Long) =
+            (finishEdits[id] ?: finished.map(at)).let { ends ->
+                wordperch.reader.BookHistory(id, title, started?.let(at), ends, minutes, rating, at(last),
+                    startedDay = started, finishDays = ends.map { it / 86_400 })
+            }
+        return wordperch.reader.ReadingStats(
+            zone = "UTC", today = today, countingSince = at(today - 119), countingSinceDay = today - 119,
+            week = period(today - wordperch.reader.weekday(today)), month = period(monthStart),
+            year = period(yearStart).let { it.copy(booksFinished = it.booksFinished + 9) },
+            streak = wordperch.reader.readingStreak(days.map { it.day }, today), wordsPerMinute = 238, days = days,
+            books = listOf(
+                book("75", "Dune", today - 30, emptyList(), 412, null, today),
+                book("b1", "The River Gate", today - 64, listOf(today - 41, today - 9), 980, "loved", today - 9),
+                book("b2", "A Lantern for Winter", today - 52, listOf(today - 44), 361, "liked", today - 44),
+                book("b3", "Salt and Iron", null, listOf(today - 400), 0, "not", today - 400),
+            ),
+            goals = readingGoals, minutesToday = 21,
+        )
+    }
     private fun consentTerms(provider: String) = when (provider) {
         "openrouter" -> wordperch.study.ConsentTerms("openrouter", "OpenRouter", listOf("openrouter.ai"),
             "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied and zero data " +
@@ -507,6 +550,19 @@ class FakeServer(
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         return when {
             // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
+            path.endsWith("/me/stats") -> ok(json.encodeToString(readingStats()))
+            path.endsWith("/me/stats/goals") -> {
+                val change = json.decodeFromString<wordperch.reader.GoalsChange>(request.body.toByteArray().decodeToString())
+                readingGoals = wordperch.reader.ReadingGoals(change.booksPerYear, change.minutesPerDay, readingGoals.revision + 1)
+                ok(json.encodeToString(readingGoals))
+            }
+            path.endsWith("/me/stats/finishes") -> {
+                val change = json.decodeFromString<wordperch.reader.FinishChange>(request.body.toByteArray().decodeToString())
+                val current = readingStats().books.firstOrNull { it.bookId == change.bookId }?.finishes.orEmpty()
+                val next = (current.filter { it != change.at } + listOfNotNull(change.to)).sorted()
+                finishEdits[change.bookId] = next
+                ok(json.encodeToString(wordperch.reader.FinishDates(next)))
+            }
             path.endsWith("/me/credentials") -> ok(vaultJson())
             path.contains("/me/ai/") && path.endsWith("/consent") -> {
                 val provider = path.substringAfter("/me/ai/").substringBefore('/')

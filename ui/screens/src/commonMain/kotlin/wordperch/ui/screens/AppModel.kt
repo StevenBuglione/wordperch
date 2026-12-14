@@ -69,6 +69,8 @@ data class HomeRow(val id: String, val shown: Boolean = true) {
 /** What a platform gives the shared app. */
 interface Platform {
     val device: Device
+    /** The device's time zone as an IANA name, such as `Europe/Paris`, so reading days are the reader's own. */
+    val timeZone: String get() = "UTC"
     val store: KeyValueStore
     val systemReduceMotion: Boolean get() = false
     fun watchMotion(changed: () -> Unit): () -> Unit = {}

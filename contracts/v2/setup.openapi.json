@@ -4837,6 +4837,56 @@
         }
       }
     },
+    "/api/v2/me/stats": {
+      "get": {
+        "operationId": "readingStats",
+        "description": "The reader's reading statistics (#140), from the confirmed reading their devices sent. Only the reader sees them.",
+        "parameters": [{"name": "zone", "in": "query", "required": false, "schema": {"type": "string"}, "description": "The reader's IANA time zone, such as Europe/Paris; UTC when missing or unknown."}],
+        "responses": {
+          "200": {
+            "description": "The reader's statistics, goals and history",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingStats"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/stats/goals": {
+      "put": {
+        "operationId": "setReadingGoals",
+        "description": "Sets or clears the reader's optional goals, from the revision the reader saw. Nothing reminds them.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/GoalsChange"}}}},
+        "responses": {
+          "200": {
+            "description": "The goals as saved",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingGoals"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/stats/finishes": {
+      "post": {
+        "operationId": "changeFinish",
+        "description": "Moves, removes or adds one finish date of a book. The book's Finished mark is left as it is.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinishChange"}}}},
+        "responses": {
+          "200": {
+            "description": "That book's finishes, oldest first",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FinishDates"}}}
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/data": {
       "get": {
         "operationId": "readerData",
@@ -4909,6 +4959,21 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/stats": {
+      "get": {
+        "operationId": "displayReadingStats",
+        "description": "The paired reader's statistics, read-only, for the TV's summary.",
+        "parameters": [{"name": "zone", "in": "query", "required": false, "schema": {"type": "string"}, "description": "The reader's IANA time zone, such as Europe/Paris; UTC when missing or unknown."}],
+        "responses": {
+          "200": {
+            "description": "The reader's statistics, goals and history",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingStats"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -11482,6 +11547,97 @@
         },
         "required": ["action"]
       },
+      "ReadingStats": {
+        "type": "object",
+        "properties": {
+          "zone": {"type": "string"},
+          "today": {"type": "integer", "description": "Days since 1970-01-01 in zone"},
+          "countingSince": {"type": ["integer", "null"]},
+          "countingSinceDay": {"type": ["integer", "null"]},
+          "week": {"$ref": "#/components/schemas/StatsPeriod"},
+          "month": {"$ref": "#/components/schemas/StatsPeriod"},
+          "year": {"$ref": "#/components/schemas/StatsPeriod"},
+          "streak": {"$ref": "#/components/schemas/ReadingStreak"},
+          "wordsPerMinute": {"type": ["integer", "null"]},
+          "days": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingDay"}},
+          "books": {"type": "array", "items": {"$ref": "#/components/schemas/BookHistory"}},
+          "goals": {"$ref": "#/components/schemas/ReadingGoals"},
+          "minutesToday": {"type": "integer"}
+        },
+        "required": ["zone", "today"]
+      },
+      "StatsPeriod": {
+        "type": "object",
+        "properties": {
+          "minutes": {"type": "integer"},
+          "words": {"type": "integer"},
+          "booksFinished": {"type": "integer"},
+          "activeDays": {"type": "integer"}
+        }
+      },
+      "ReadingStreak": {
+        "type": "object",
+        "properties": {
+          "days": {"type": "integer"},
+          "longest": {"type": "integer"},
+          "readToday": {"type": "boolean"}
+        }
+      },
+      "ReadingDay": {
+        "type": "object",
+        "properties": {
+          "day": {"type": "integer"},
+          "minutes": {"type": "integer"},
+          "chapters": {"type": "integer"},
+          "finished": {"type": "integer"}
+        },
+        "required": ["day", "minutes"]
+      },
+      "BookHistory": {
+        "type": "object",
+        "properties": {
+          "bookId": {"type": "string"},
+          "title": {"type": "string"},
+          "started": {"type": ["integer", "null"]},
+          "finishes": {"type": "array", "items": {"type": "integer"}},
+          "minutes": {"type": "integer"},
+          "rating": {"type": ["string", "null"]},
+          "lastRead": {"type": ["integer", "null"]},
+          "startedDay": {"type": ["integer", "null"]},
+          "finishDays": {"type": "array", "items": {"type": "integer"}}
+        },
+        "required": ["bookId", "title"]
+      },
+      "ReadingGoals": {
+        "type": "object",
+        "properties": {
+          "booksPerYear": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000},
+          "minutesPerDay": {"type": ["integer", "null"], "minimum": 1, "maximum": 1440},
+          "revision": {"type": "integer"}
+        }
+      },
+      "GoalsChange": {
+        "type": "object",
+        "properties": {
+          "booksPerYear": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000},
+          "minutesPerDay": {"type": ["integer", "null"], "minimum": 1, "maximum": 1440},
+          "revision": {"type": "integer"}
+        }
+      },
+      "FinishChange": {
+        "type": "object",
+        "properties": {
+          "bookId": {"type": "string"},
+          "at": {"type": ["integer", "null"], "description": "The finish to move or remove, in epoch seconds"},
+          "to": {"type": ["integer", "null"], "description": "Its new time, or a finish to add"}
+        },
+        "required": ["bookId"]
+      },
+      "FinishDates": {
+        "type": "object",
+        "properties": {"finishes": {"type": "array", "items": {"type": "integer"}}},
+        "required": ["finishes"]
+      },
       "ImportReport": {
         "type": "object",
         "properties": {
@@ -11491,6 +11647,9 @@
           "marks": {"type": "integer"},
           "ratings": {"type": "integer"},
           "chapters": {"type": "integer"},
+          "readingTime": {"type": "integer"},
+          "finishes": {"type": "integer"},
+          "goals": {"type": "integer"},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {
             "type": "array",

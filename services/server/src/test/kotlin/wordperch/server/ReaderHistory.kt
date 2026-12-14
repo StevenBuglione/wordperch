@@ -177,6 +177,11 @@ internal object ReaderHistory {
         68 to listOf("""INSERT INTO automation(id, principal_id, target, label, events, config, paused, created_at, updated_at, last_state, last_at, last_detail, secret)
             VALUES('auto-1', 'alice', 'webhook', 'Book club', '["book.finished"]', '{"url":"https://hooks.test/club"}', 0, 1700001800, 1700001800,
                 'delivered', 1700001801, 'The webhook answered 200.', X'5EC4')"""),
+        // #140: reading time by hour from confirmed reading, and a reader's own goals.
+        69 to listOf(
+            "INSERT INTO reader_reading_time VALUES('alice', 'harbor', 472223, 1500000, 6000), ('bob', 'night', 472224, 600000, 2400)",
+            "INSERT INTO reader_reading_goal VALUES('alice', 24, 30, 2, 1700001800), ('bob', NULL, 15, 1, 1700001801)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -269,6 +274,8 @@ internal object ReaderHistory {
         Fact("Home dates", 67, "SELECT * FROM home_date ORDER BY id"),
         Fact("Home settings", 67, "SELECT * FROM home_setting"),
         Fact("readers' automations", 68, "SELECT id, principal_id, target, label, events, config, paused, created_at, updated_at, last_state, last_at, last_detail, hex(secret) FROM automation ORDER BY id"),
+        Fact("reading time", 69, "SELECT * FROM reader_reading_time ORDER BY 1, 2, 3"),
+        Fact("reading goals", 69, "SELECT * FROM reader_reading_goal ORDER BY 1"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

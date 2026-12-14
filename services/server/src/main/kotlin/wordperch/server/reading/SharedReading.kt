@@ -229,6 +229,7 @@ internal fun changeShared(
             }
             if (dwell != null && now - previousObservationAt >= dwell) {
                 saveRange(db, user, access.edition, state.href, source.text, ReadRange(previouslyObserved, end))
+                ReadingStatsStore.record(db, user, access.edition, source.text, previouslyObserved, end, now - previousObservationAt, now)
                 if (heartbeat) {
                     evidenceOffset = end
                     evidenceAt = now
