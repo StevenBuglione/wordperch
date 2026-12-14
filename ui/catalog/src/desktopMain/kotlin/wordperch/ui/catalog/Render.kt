@@ -263,6 +263,9 @@ private val shots = listOf(
     Shot("listen") { it.tour = "reader:75:listen" },
     Shot("listen-sleep") { it.tour = "reader:75:sleep" },
     Shot("focus-large") { it.tour = "reader:75:focus" },
+    Shot("focus-long") { it.tour = "reader:75:focus" },
+    Shot("focus-long-2") { it.tour = "reader:75:focus" },
+    Shot("focus-long-split") { it.tour = "reader:75:focus" },
     Shot("listen-large") { it.tour = "reader:75:listen" },
     Shot("page-display") { it.tour = "reader:75:type" },
     Shot("page-contents") { it.tour = "reader:75:contents" },
@@ -503,6 +506,10 @@ fun main(args: Array<String>) {
                     "Paul recognizes the sound of a familiar step.\n\n#recap"))
             shot.key.startsWith("xray-") -> sample.copy(readerText = listOf("Mara left the old iron key with Jory by the river."))
             shot.key.startsWith("word-") -> sample.copy(readerText = listOf("The lantern hung above the door."))
+            // Long words in Focus on a phone (#181): whole at the base size or within 70% of it, or split in two steps.
+            shot.key == "focus-long" -> fixture.copy(readerText = listOf("Notwithstanding the weather, they sailed.") + fixture.readerText.drop(1))
+            shot.key == "focus-long-2" -> fixture.copy(readerText = listOf("Responsibilities weighed on him that night.") + fixture.readerText.drop(1))
+            shot.key == "focus-long-split" -> fixture.copy(readerText = listOf("Antidisestablishmentarianism was the word.") + fixture.readerText.drop(1))
             shot.key.startsWith("highlight-plan-") -> sample
             shot.key.startsWith("note-proposal") -> fixture.copy(notes = emptyList(),
                 books = fixture.books.map { if (it.id == fixture.current) it.copy(title = PROPOSAL_BOOK) else it })

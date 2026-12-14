@@ -49,10 +49,36 @@ internal fun pageAnchor(
     return block to top
 }
 
-/** Offsets stay in the source string's UTF-16 coordinates, including newlines and repeated spaces. */
-internal class FocusLine(val text: String) {
-    private val ranges = Regex("\\S+").findAll(text).map { it.range }.toList()
-    val words = ranges.map { text.substring(it) }
+/**
+ * Offsets stay in the source string's UTF-16 coordinates, including newlines and repeated spaces. A word that doesn't
+ * [fit] (on a phone, one too wide even at its smallest size) goes in two or more even steps, each but the last ending
+ * with a hyphen; the steps keep the word's own offsets (#181).
+ */
+internal class FocusLine(val text: String, private val fits: ((String) -> Boolean)? = null) {
+    private val ranges = Regex("\\S+").findAll(text).flatMap { m -> split(m.range) }.toList()
+    val words = ranges.mapIndexed { i, r ->
+        val piece = text.substring(r)
+        if (i + 1 < ranges.size && ranges[i + 1].first == r.last + 1) "$piece-" else piece
+    }
+    private fun split(r: IntRange): List<IntRange> {
+        val fits = fits ?: return listOf(r)
+        if (fits(text.substring(r))) return listOf(r)
+        val length = r.last - r.first + 1
+        // The fewest even pieces that each fit with their hyphen, never parting a surrogate pair.
+        for (parts in 2..maxOf(2, length / 3)) {
+            val size = (length + parts - 1) / parts
+            val out = ArrayList<IntRange>()
+            var from = r.first
+            while (from <= r.last) {
+                var to = minOf(r.last + 1, from + size)
+                if (to <= r.last && text[to].isLowSurrogate()) to++
+                out.add(from until to)
+                from = to
+            }
+            if (out.withIndex().all { (i, p) -> fits(text.substring(p) + if (i < out.lastIndex) "-" else "") }) return out
+        }
+        return listOf(r)
+    }
     fun wordAt(offset: Int): Int = ranges.indexOfFirst { it.last >= offset }.takeIf { it >= 0 } ?: words.lastIndex.coerceAtLeast(0)
     fun start(n: Int) = ranges.getOrNull(n)?.first ?: text.length
     fun end(n: Int) = ranges.getOrNull(n)?.let { it.last + 1 } ?: text.length
@@ -121,7 +147,13 @@ internal fun focusPivot(word: String): IntRange {
 
 /** Keep kerning and the spoken word intact. Align the measured glyph, including proportional and italic faces. */
 @Composable
-internal fun PinnedWord(word: String, base: Float, serif: Boolean, phrase: Boolean = false) {
+internal fun PinnedWord(
+    word: String, base: Float, serif: Boolean, phrase: Boolean = false,
+    /** Where across the width the focus letter sits: the middle, or about 38% from the left on a phone (#181). */
+    at: Float = 0.5f,
+    /** The smallest a single word may shrink to, as a share of [base]; a longer one is split before it gets here. */
+    floor: Float = 0f,
+) {
     if (word.isEmpty()) return
     val c = wp.colors
     val pivot = focusPivot(word)
@@ -135,15 +167,17 @@ internal fun PinnedWord(word: String, base: Float, serif: Boolean, phrase: Boole
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val natural = measure.measure(text, style, softWrap = false)
         val center = if (phrase) natural.size.width / 2f else natural.getBoundingBox(pivot.first).center.x
-        val half = maxOf(center, natural.size.width - center, 1f)
-        val scale = minOf(1f, (constraints.maxWidth - 4).coerceAtLeast(1) / (2 * half),
+        // The word's real extents either side of its focus letter, each against the room on its side.
+        val room = (constraints.maxWidth - 4).coerceAtLeast(1).toFloat()
+        val fit = minOf(1f, room * at / center.coerceAtLeast(1f), room * (1 - at) / (natural.size.width - center).coerceAtLeast(1f),
             constraints.maxHeight.toFloat() / natural.size.height.coerceAtLeast(1))
+        val scale = if (phrase) fit else maxOf(fit, floor)
         val fitted = style.copy(fontSize = (base * scale).sp)
         val result = measure.measure(text, fitted, softWrap = false)
         val anchor = if (phrase) result.size.width / 2f else result.getBoundingBox(pivot.first).center.x
         Layout({ BasicText(text, style = fitted, softWrap = false, maxLines = 1) }) { children, limits ->
             val item = children.single().measure(limits.copy(minWidth = 0))
-            layout(limits.maxWidth, item.height) { item.place((limits.maxWidth / 2f - anchor).roundToInt(), 0) }
+            layout(limits.maxWidth, item.height) { item.place((limits.maxWidth * at - anchor).roundToInt(), 0) }
         }
     }
 }

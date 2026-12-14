@@ -76,6 +76,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.FlowPreview
@@ -190,6 +191,10 @@ private class BookMap(detail: DisplayBookDetail?) {
         return Place(section, ((start + block.start).toFloat() / total).coerceIn(0f, 1f), left, bookLeft)
     }
 }
+
+/** Where a phone held upright pins Focus's word (#181), and the smallest share of its size a single word may shrink to. */
+internal const val FOCUS_PHONE_PIVOT = 0.38f
+internal const val FOCUS_FLOOR = 0.7f
 
 /** The reader's text size, kept on this device. */
 private const val SCALE_KEY = "reader.textScale"
@@ -1578,16 +1583,22 @@ private fun FocusReader(
         if (text == null && !failed) runCatching { client.block(edition, block.id).text }
             .onSuccess { texts[block.id] = it }.onFailure { failed = true; playing = false }
     }
-    val line = remember(at, text) { text?.let(::FocusLine) }
-    var word by remember(line) { mutableIntStateOf(line?.wordAt(initial - block.start) ?: 0) }
+    // On a phone held upright, a word too long to fit even at 70% of the base size goes in two steps (#181).
+    var fits by remember { mutableStateOf<((String) -> Boolean)?>(null) }
+    val line = remember(at, text, fits) { text?.let { FocusLine(it, fits) } }
+    // Where in the block Focus is, so a line split anew (the phone turned) keeps the word on screen.
+    val spot = remember { intArrayOf(initial - block.start) }
+    var word by remember(line) { mutableIntStateOf(line?.wordAt(spot[0]) ?: 0) }
     fun jump(target: Int, offset: Int = 0) {
         initial = offset
+        spot[0] = offset - (blocks.getOrNull(target)?.start ?: 0)
         if (at == target) word = line?.wordAt(initial - block.start) ?: 0
         at = target
         seek++
     }
     val list = line?.words.orEmpty()
     val n = word.coerceIn(0, list.lastIndex.coerceAtLeast(0))
+    androidx.compose.runtime.SideEffect { if (line != null && list.isNotEmpty()) spot[0] = line.start(n) }
     val shownWords = if (sentences) sentenceSpan(list, n) else if (look.focusVoice) 1 else look.focusWords
     val current = list.subList(n, (n + shownWords).coerceAtMost(list.size)).joinToString(" ")
     val sentence = if (playing) "" else line?.context(n).orEmpty()
@@ -1686,6 +1697,23 @@ private fun FocusReader(
         // The anchor: one fixed point the word's focus letter always sits on, a little above the middle in portrait.
         val anchor = androidx.compose.ui.BiasAlignment(0f, if (landscape) -0.18f else if (maxHeight < 720.dp) -0.23f else -0.14f)
         val base = when { wp.isPhone && !landscape -> 48f; wp.isPhone -> 52f; else -> 64f }
+        // On a phone held upright the focus letter sits about 38% from the left, so a long word has room to its right.
+        val upright = wp.isPhone && !landscape
+        val pivotAt = if (upright) FOCUS_PHONE_PIVOT else 0.5f
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val family = if (look.focusSerif) wp.book else wp.ui
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val room = with(density) { (maxWidth - 48.dp).toPx() } - 4
+        // Whether a word fits either side of the focus letter at the smallest size; one that doesn't is split.
+        val fitting = remember(upright, room, family, base, sentences, shownWords) {
+            if (!upright || sentences || shownWords > 1) null else { w: String ->
+                val r = measurer.measure(w, androidx.compose.ui.text.TextStyle(fontFamily = family, fontWeight = FontWeight.Medium,
+                    fontSize = (base * FOCUS_FLOOR).sp), softWrap = false)
+                val center = r.getBoundingBox(focusPivot(w).first).center.x
+                center <= room * pivotAt && r.size.width - center <= room * (1 - pivotAt)
+            }
+        }
+        androidx.compose.runtime.SideEffect { if (fits !== fitting) fits = fitting }
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(c.canvas)) {
             if (sentences) {
                 Column(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -1694,10 +1722,12 @@ private fun FocusReader(
                 }
             } else {
                 // Ticks, word slot and ticks are all fixed heights, so nothing that changes can move the word.
-                Column(Modifier.align(anchor).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(anchor).fillMaxWidth().padding(horizontal = 24.dp),
+                    horizontalAlignment = androidx.compose.ui.BiasAlignment.Horizontal(pivotAt * 2 - 1)) {
                     Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
                     Box(Modifier.fillMaxWidth().height((base * 1.5f).dp), contentAlignment = Alignment.Center) {
-                        PinnedWord(peek, if (shownWords > 1) base * 0.75f else base, look.focusSerif, phrase = shownWords > 1)
+                        PinnedWord(peek, if (shownWords > 1) base * 0.75f else base, look.focusSerif, phrase = shownWords > 1,
+                            at = pivotAt, floor = if (upright) FOCUS_FLOOR else 0f)
                     }
                     Box(Modifier.width(2.dp).height(18.dp).background(c.text4))
                 }
