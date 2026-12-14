@@ -14,6 +14,13 @@ if [[ -e /etc/NIXOS && -z "${WP_PACKAGE_SHELL:-}" ]]; then
 fi
 if [[ -e /etc/NIXOS ]]; then gradle=tools/dev/gradlew; else gradle=./gradlew; fi
 target="$root/apps/connector/build/personal"
+libraries=""
+if [[ ${1:-} == --explain && -e /etc/NIXOS ]]; then
+    # The review window's renderer loads libGL, libX11, fontconfig and libstdc++ by name. A desktop
+    # launch on NixOS has no library path, so without these the window fails and every request ends unsent.
+    libraries="$(nix build --no-link --print-out-paths 'nixpkgs#libglvnd^out' 'nixpkgs#libx11^out' \
+        'nixpkgs#fontconfig^lib' 'nixpkgs#stdenv.cc.cc^lib' | sed 's|$|/lib|' | paste -sd:):/run/opengl-driver/lib"
+fi
 if [[ ${1:-} == --explain ]]; then
     "$gradle" --console=plain :apps:personal:desktopClasspath :apps:web-kmp:verifyWebDistribution
     target="$root/apps/personal/build/preview"
@@ -32,6 +39,7 @@ opener=$(command -v xdg-open)
 {
     printf '#!%s\n' "$(command -v bash)"
     printf 'export PATH=%q:%q:$PATH\n' "$(dirname "$secret")" "$(dirname "$opener")"
+    [[ -z $libraries ]] || printf 'export LD_LIBRARY_PATH=%q${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\n' "$libraries"
     printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS\n'
     printf 'exec %q -cp %q %s %s\n' "$java" "$classpath" "$entry" "$port"
 } > "$target/wordperch-personal"
