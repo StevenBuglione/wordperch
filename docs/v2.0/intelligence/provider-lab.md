@@ -82,6 +82,43 @@ Run `tools/dev/intelligence-lab chatgpt-explain` **only with permission to consu
 
 The connector rechecks the account revision, model and expiry before one direct HTTPS request. It requests [streamed inference with storage off](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference). It validates the event order, completion, selected model, assistant text and agreement with streamed text before showing a result. Unknown progress frames cannot supply an answer. Failure is final for that approval. A rejected or interrupted response may still consume allowance. Check [ChatGPT usage](https://chatgpt.com/settings/usage) before deciding whether to make another request. The test tries to revoke the session on exit. A registered app can remain listed after its session ends.
 
+## OpenRouter free route lab
+
+`tools/dev/intelligence-lab openrouter-free` reaches **one** route: the free catalog variant `meta/muse-ember-1.1:free`, served only by the Meta endpoint (tag `meta`). The lab refuses any other model, including the paid `meta/muse-ember` and the `openrouter/free` router. It runs on the developer's own workstation. It is not a reader route.
+
+| Command | What it does |
+| --- | --- |
+| `openrouter-free [--keep-signin] status` | Rechecks the price and route, signs in if no key is kept, reads the key back and checks the account's privacy filter. Makes no model request. |
+| `openrouter-free [--keep-signin] explain` | Shows the consent card and waits for `EXPLAIN`. Then sends one request without streaming and matches the response to its generation record. |
+| `openrouter-free [--keep-signin] cancel` | Shows the same consent card and waits for `EXPLAIN`. Then sends one streamed request, disconnects at its first event and reads its generation record. |
+| `openrouter-free --keep-signin record GENERATION` | Looks up one earlier generation record, read-only. Use it when the record lagged the response. |
+| `openrouter-free --sign-out` | Erases the kept key and its profile. Then names the key to disable at OpenRouter. |
+
+Confirmations are read from standard input, so the lab also runs from a non-interactive shell. Any answer other than the expected word stops it before anything is sent.
+
+**Free only.** Before signing in and again just before dispatch, the lab reads `/api/v1/models` and the variant's endpoint listing. It stops unless:
+
+- every catalog price field is zero;
+- exactly one endpoint matches `meta`, with no regional or tier sibling;
+- that endpoint is up, has no service tier and prices every dimension at zero;
+- the endpoint supports `max_tokens` and `reasoning`.
+
+The request sets `provider.only: ["meta"]`, `allow_fallbacks: false`, `require_parameters: true` and a zero `max_price`. It sends no `models` fallback list. [OpenRouter bills a paid fallback](https://openrouter.ai/docs/guides/routing/model-variants/free) even after a free first choice.
+
+The key comes from the OAuth PKCE flow with a USD 0.01 limit and no reset. On every run the lab reads it back from `/api/v1/key`. It requires that exact limit, no reset, positive remaining credit, no organization, and no management or provisioning rights. A paid request therefore cannot spend more than one cent. The lab never requests a management key.
+
+**Synthetic material only.** [Free endpoints may log prompts or train on them](https://openrouter.ai/docs/guides/privacy/provider-logging). The request body comes from a fixed function. It holds the compiled-in fictional sentence "Mara left the old iron key with Jory by the river." and a fixed instruction. No argument, file, environment variable, server or library can supply other text. Tests refuse other text and other models. The request explicitly sets `data_collection: "allow"`, because this endpoint may collect data. Before dispatch, the lab asks [`/api/v1/models/user`](https://openrouter.ai/docs/api/api-reference/models/list-models-filtered-by-user-provider-preferences-privacy-settings-and-guardrails) whether the account's own privacy settings and guardrails still list the variant. If they do not, it stops and changes nothing. Never point this lab at a real book, the household library or a reader's notes.
+
+**Kept key.** By default the key lives only in the process. The run then says which key to disable. With `--keep-signin` or `WORDPERCH_LAB_KEEP_SIGNIN=1`, the key is kept between runs in `${XDG_STATE_HOME:-~/.local/state}/wordperch/lab/openrouter/key.json`:
+
+- The directory is `0700` and the files are `0600`, owned by the developer. Writes are atomic.
+- The lab refuses a profile that is a symlink, is shared, belongs to another user, or sits inside the repository or `~/wordperch-stable`.
+- The key arrives only through the OAuth code exchange on the loopback callback. Nobody types, pastes or prints it, and the lab never logs it or the key label.
+- A later run reuses the key without signing in. If OpenRouter rejects it, or the read-back limit changes, the local copy is erased.
+- `tools/dev/remote` syncs only repository files, so the profile never reaches a builder. Nothing passes it to a WordPerch server or browser storage.
+
+`--sign-out` is the separate end step. It erases the local key and states that this does not disable it at OpenRouter. It names the key, labelled **WordPerch free lab** with a USD 0.01 limit and its creation time, to disable or delete at [OpenRouter keys](https://openrouter.ai/settings/keys). Leave every other key unchanged. See [developer lab credentials](personal-routes.md#developer-lab-credentials).
+
 ## Installed personal app across restarts
 
 [`tools/dev/personal_installed_lab.py`](../../../tools/dev/personal_installed_lab.py) exercises the packaged **WordPerch Personal** desktop entry as installed, on the developer's own Hyprland workstation. Run it only with permission to consume ChatGPT plan allowance. Its `0700` profile holds a private D-Bus and GNOME Keyring, a disposable server and a generated EPUB. The compositor launches the entry with no terminal. A router in the profile hands the reader tab to Playwright and leaves the provider's sign-in address in a private file for the operator to open in their own browser. Each review window is captured, and the operator writes the decision after viewing it. `lock`, `unlock`, `start --clock +400d` and `revoke` exercise the refused states, and `gone LABEL` reopens the saved note and citation and checks that no inference occurs. There is no automatic retry and no API fallback. See the [December 13 record](qualification.md#installed-personal-app-across-restarts) for the full sequence and [developer lab credentials](personal-routes.md#developer-lab-credentials) for sign-out. `python3 -I tools/dev/test_personal_installed_lab.py` checks the profile refusals and the router offline.

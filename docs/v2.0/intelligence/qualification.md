@@ -534,6 +534,27 @@ Totals: one plan-funded generation, no retry, no API key or fallback account. Th
 
 **Repeat.** Package with `WORDPERCH_PERSONAL_PORT=18846 tools/dev/package-personal-desktop --explain`, build `:services:server:distZip`, then run the lab's subcommands in order: `setup`, `start`, `connect MODEL`, `stop`/`start`, `returning MODEL`, `explain`, `lock`, `gone locked`, `unlock`, `returning MODEL`, `start --clock +400d`, `gone expired`, `revoke`, `gone revoked`, `teardown`. Each live run requires the owner's explicit approval. Run `python3 -I tools/dev/test_personal_installed_lab.py` for the profile and router checks.
 
+### OpenRouter free route
+
+December 13, 2026. These checks ran on the owner's Linux x86-64 workstation with the [free route lab](provider-lab.md#openrouter-free-route-lab) at the [#68](https://github.com/StevenBuglione/wordperch/issues/68) commit. The owner made one browser approval. The only route was `meta/muse-ember-1.1:free` through the `meta` endpoint, and the only input was the fixed fictional sentence. No library, server or reader was involved.
+
+| Check | Observed |
+| --- | --- |
+| Sign-in and kept key | OAuth PKCE returned a personal key on the loopback callback. It was kept in a `0700` profile with `0600` files. The read-back showed a USD 0.01 limit, no reset, USD 0.01 remaining, no organization or expiry, and no management or provisioning rights. A second run reused the key without signing in. |
+| Price and policy before dispatch | Before sign-in and again before each request, the catalog and endpoint listing showed zero prices. Exactly one `meta` endpoint was up with no tier. `/api/v1/models/user` listed the variant, so the account's own privacy settings permitted it. |
+| Consent | The card named the sentence, OpenRouter then Meta only, the model, the zero price, the payer (the owner's OpenRouter account with a USD 0.01 ceiling) and the logging and training notice. Only `EXPLAIN` dispatched. |
+| First Explain | One request was sent without streaming. Its generation record returned 404 for the lab's 30-second wait, so the lab stopped and printed only the ID. Nothing was retried. A later read-only lookup found the record: Meta, `meta/muse-ember-1.1-20261208:free`, finish `stop`, not cancelled, BYOK off, 41 prompt and 90 completion tokens (67 reasoning), total cost USD 0. The response body was not retained, so this receipt is not matched. |
+| Second Explain | The lab now prints the response before reconciling, and waits up to three minutes for the record. Response and record agreed on generation ID, provider Meta, the model, 41 prompt and 135 completion tokens (112 reasoning), finish `stop`, not cancelled, BYOK off, no router, default tier and cost USD 0. The answer restated the sentence and passed the fixed custody and place check. |
+| Cancellation | One streamed request was disconnected at its first event. The record showed Meta, 9 completion tokens, no finish reason and cost USD 0, but `cancelled: false`. The stream stopped early, but the record's `cancelled` flag cannot prove cancellation on this upstream. |
+| Spend | After all three requests the key still read USD 0 used and USD 0.01 remaining. The free daily allowance went from 999 to 997. |
+
+The record reports the dated canonical slug rather than the requested alias. It also reports `streamed: true` and service tier `default` for a non-streamed request. The lab binds the dated slug to the catalog's `canonical_slug` and accepts only a `null` or `default` tier. It reports `streamed` without matching it.
+
+**Still unverified:**
+- Whether a connected provider key (BYOK) would take the route can only be checked after the request, through `is_byok`. Checking BYOK settings needs account management rights, which the lab never requests.
+- Strict retention and zero data retention are not part of this route, because free endpoints may log prompts and train on them.
+- No paid route, insufficient-credit response or remote key revocation was exercised.
+
 ## Rehearse connector upgrades and voice interruptions
 
 Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.

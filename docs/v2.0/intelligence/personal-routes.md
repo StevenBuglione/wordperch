@@ -158,6 +158,12 @@ None of these pages addresses a kept developer test profile specifically. This e
 
 **Installed personal app lab.** The [#46 restart run](qualification.md#installed-personal-app-across-restarts) keeps its text sign-in in `~/.local/state/wordperch/lab/personal-desktop`, under the same workstation, `0700`, owner, symlink and repository refusals. The token sits in a lab GNOME Keyring on a private D-Bus inside that profile, so the desktop keyring is never read or changed. The lab never reads the keyring's files or prints tickets, callback addresses or tokens. Sign out with **Sign out and revoke** in the app's Settings and confirm **Revoked**, then run `teardown --delete`. If revocation is unconfirmed, use ChatGPT **Login connections** before deleting the profile. The December 13 run revoked its connection, and the profile held no live session afterward.
 
+**OpenRouter free lab key.** Added December 13, 2026 for [#68](https://github.com/StevenBuglione/wordperch/issues/68) and [#17](https://github.com/StevenBuglione/wordperch/issues/17). With `--keep-signin`, the [free route lab](provider-lab.md#openrouter-free-route-lab) keeps one OpenRouter key in `~/.local/state/wordperch/lab/openrouter`.
+
+- **Location.** The directory is `0700` and the files are `0600`. The same workstation, owner, symlink and repository refusals apply, and the profile must also be outside `~/wordperch-stable`.
+- **Key.** It is a personal key made by OAuth PKCE, with a USD 0.01 limit and no reset. The limit is read back on every run. It can reach only `meta/muse-ember-1.1:free` through the `meta` endpoint, and send only the fixed fictional sentence.
+- **Sign-out.** `tools/dev/intelligence-lab openrouter-free --sign-out` erases the local key. Disabling or deleting it at [OpenRouter keys](https://openrouter.ai/settings/keys) is a separate step for the owner. Local erasure is not revocation.
+
 ## Denied combinations and their tests
 
 | Denied combination | Test |

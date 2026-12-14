@@ -84,6 +84,14 @@ The synthetic receipt must match the [generation record](https://openrouter.ai/d
 
 **Live routing remains disabled.** A [zero-retention request can admit safety retention](https://openrouter.ai/docs/guides/features/zdr) under the account’s settings. The fixture requires separate, current evidence for strict retention and billing solely against personal OpenRouter credits. There is no production issuer for that evidence or live completion transport. An ordinary sign-in and a successful API key inspection do not establish either condition. Verify the actual upstream endpoint and the final charge independently before qualifying any route.
 
+**Live free route, December 13, 2026.** The [free route lab](provider-lab.md#openrouter-free-route-lab) ran `meta/muse-ember-1.1:free` through the `meta` endpoint only, with a kept USD 0.01 key. It sent only the fixed fictional sentence. The [recorded checks](qualification.md#openrouter-free-route) cover:
+
+- price and account privacy policy checked before dispatch;
+- one non-streamed Explain whose response matched its generation record at cost USD 0;
+- a stream disconnected at its first event, which stopped after 9 tokens at cost USD 0, though the record kept `cancelled: false`.
+
+Connected-key behavior is visible only after a request. The free endpoint may log prompts or train on them, so this route can never carry book text. Reader routing stays disabled.
+
 **Pass when** the synthetic run shows the actual provider and payer, route unavailability cannot trigger a replacement, denied or expired authorization leaves no key, and key removal, exhausted credit and privacy incompatibility block dispatch.
 
 ## Additional adapters
