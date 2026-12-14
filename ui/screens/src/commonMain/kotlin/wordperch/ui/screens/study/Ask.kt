@@ -284,14 +284,15 @@ private fun AskQuestion(question: String) {
 @Composable
 private fun AskLoading(onStop: (() -> Unit)? = null) {
     val stop = remember { androidx.compose.ui.focus.FocusRequester() }
-    // On TV the remote needs somewhere to be while the answer comes: on Stop.
-    if (onStop != null && wp.isTv) LaunchedEffect(Unit) { runCatching { stop.requestFocus() } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             WpText("Finding passages…", if (wp.isTv) 22f else 14f, wp.colors.text2,
                 Modifier.weight(1f, fill = false).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
             if (onStop != null) WpButton("Stop", onStop, Modifier.focusRequester(stop), kind = ButtonKind.SECONDARY, compact = !wp.isTv)
         }
+        // On TV the remote needs somewhere to be while the answer comes: on Stop. This runs after the
+        // button's own effects, so the button is already listening and draws its focus.
+        if (onStop != null && wp.isTv) LaunchedEffect(Unit) { runCatching { stop.requestFocus() } }
         WpSkeleton(Modifier.width(220.dp).height(34.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.7f).height(16.dp))
         WpSkeleton(Modifier.fillMaxWidth(0.55f).height(16.dp))

@@ -934,7 +934,7 @@ private fun LimitChoice(label: String, choices: List<Int?>, value: Int?, set: (I
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // A limit set elsewhere (the API) sits in order among the usual ones, after "No limit".
             (listOf<Int?>(null) + (choices.filterNotNull() + listOfNotNull(value)).distinct().sorted()).forEach { n ->
-                WpChip(n?.toString() ?: "No limit", n == value, { set(n) })
+                WpChip(n?.toString() ?: "No limit", n == value, { set(n) }, fullTouch = true)
             }
         }
     }

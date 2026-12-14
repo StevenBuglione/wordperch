@@ -819,6 +819,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             } else if (model.isTv && label == "Cancel request" && shot.key == "companion-stop") {
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
+            } else if (!model.isTv && label in setOf("Compare", "Compare with Gemma 3")) {
+                // In a short landscape frame these sit below the lenses; a reader scrolls to them first.
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                runCatching { row.performScrollTo() }
+                mainClock.advanceTimeBy(500)
+                row.performClick()
             } else if (model.isTv && label == "Compare with Gemma 3") {
                 onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().assertIsFocused()
                 onRoot().performKeyInput { pressKey(Key.Enter) }
@@ -1208,8 +1214,17 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         // #31: every wait shows a Stop, says what's happening, and is read out; a refusal says why in plain words.
         val announced = androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
         if (shot.key == "ask-waiting" || shot.key == "xray-preparing") {
+            // Let the focused Stop draw its lit state before the frame is captured.
+            mainClock.advanceTimeBy(300)
+            waitForIdle()
             val stop = onAllNodes(androidx.compose.ui.test.hasText("Stop")).onFirst().assertIsDisplayed()
-            if (model.isTv) stop.assertIsFocused()
+            if (model.isTv) {
+                stop.assertIsFocused()
+                // Focused is not enough: the remote's place must show. A lit TV button fills white.
+                val box = stop.fetchSemanticsNode().boundsInRoot
+                val rgb = onRoot().captureToImage().toAwtImage().getRGB((box.left + 8).toInt(), box.center.y.toInt())
+                check((rgb shr 16 and 255) > 200 && (rgb and 255) > 200) { "$name: Stop has focus but isn't drawn lit" }
+            }
             val wait = if (shot.key == "ask-waiting") "Finding passages…" else "Preparing a description…"
             onAllNodes(androidx.compose.ui.test.hasText(wait) and announced).onFirst().assertExists()
         }
@@ -1585,8 +1600,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         File(out, "$name.audit.json").writeText(review.toString())
         // #31: on Intelligence screens every control is labeled and, off TV, at least 48 by 48 dp.
         if (intelligenceScene.containsMatchIn(shot.key)) {
-            check(review["unlabeled"]!!.jsonArray.isEmpty()) { "$name has unlabeled controls: ${review["unlabeled"]}" }
-            check(review["small"]!!.jsonArray.isEmpty()) { "$name has controls under 48 dp: ${review["small"]}" }
+            val problems = listOfNotNull(
+                review["unlabeled"]!!.jsonArray.takeIf { it.isNotEmpty() }?.let { "$name has unlabeled controls: $it" },
+                review["small"]!!.jsonArray.takeIf { it.isNotEmpty() }?.let { "$name has controls under 48 dp: $it" })
+            // WP_AUDIT_SOFT lists every problem in one run instead of stopping at the first.
+            if (System.getenv("WP_AUDIT_SOFT") != null) problems.forEach { println("AUDIT $it") }
+            else check(problems.isEmpty()) { problems.joinToString("; ") }
         }
         if (shot.key == "inbox-failed") {
             // The network returns: Try again loads the list and the remote moves to its first item.
@@ -2080,7 +2099,7 @@ private fun halfLeading(layout: TextLayoutResult): Float {
  * on TV, which control has focus. Renders are at density 1, so sizes are in dp.
  */
 /** The Intelligence screens #31 audits: Explain, Ask, Word, X-Ray, Recap, Quiz, saved study, answers and the model sheets. */
-private val intelligenceScene = Regex("^(explain|ask|word|xray|recap|quiz|saved|study|cards-answer|plan-|model-|account-model|intelligence|highlight-|compare-|chapter-recap|talk-answering|cited-)")
+private val intelligenceScene = Regex("^(usage-|explain|ask|word|xray|recap|quiz|saved|study|cards-answer|plan-|model-|account-model|intelligence|highlight-|compare-|chapter-recap|talk-answering|cited-)")
 
 internal fun audit(root: SemanticsNode, device: String): kotlinx.serialization.json.JsonObject {
     fun label(n: SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +

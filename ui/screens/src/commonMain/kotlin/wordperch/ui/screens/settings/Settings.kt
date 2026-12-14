@@ -1887,7 +1887,6 @@ private fun Group(title: String?, footer: String? = null, content: @Composable C
 private fun Option(label: String, trailing: Trailing, description: String? = null, danger: Boolean = false, below: (@Composable () -> Unit)? = null) {
     val c = wp.colors
     val tv = wp.isTv
-    val phone = wp.isPhone
     val i = rememberInteraction()
     val rows = LocalRows.current
     val first = remember(rows) { rows.n++ == 0 }
@@ -1916,7 +1915,7 @@ private fun Option(label: String, trailing: Trailing, description: String? = nul
             .padding(horizontal = if (tv) 22.dp else 16.dp, vertical = if (tv) 0.dp else if (description != null || below != null) 11.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 3.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(if (tv) 72.dp else if (description != null || below != null) 26.dp else if (phone) 46.dp else 44.dp),
+        Row(Modifier.fillMaxWidth().height(if (tv) 72.dp else if (description != null || below != null) 26.dp else 48.dp),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (danger) Box(Modifier.size(if (tv) 10.dp else 7.dp).clip(CircleShape).background(c.error))
             WpText(label, if (tv) 26f else 16f, if (lit) Color(0xFF0B0B0C) else c.text1, Modifier.weight(1f),

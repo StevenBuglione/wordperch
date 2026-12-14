@@ -459,7 +459,7 @@ private fun StudyStory(
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             lenses.forEach { (id, label) ->
                 WpChip(label, id == request.lens, { if (id != request.lens) change(request.copy(lens = id)) },
-                    if (id == request.lens) Modifier.focusRequester(focus) else Modifier)
+                    if (id == request.lens) Modifier.focusRequester(focus) else Modifier, fullTouch = true)
             }
         }
     } else {
@@ -562,7 +562,7 @@ private fun DepthOptions(request: StudyRequest, focus: FocusRequester, change: (
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("quick" to "Quick", "standard" to "Story", "deep" to "Deep").forEach { (id, title) ->
             WpChip(title, request.depth == id, { if (request.depth != id) change(request.copy(depth = id)) },
-                if (id == request.depth) Modifier.focusRequester(focus) else Modifier)
+                if (id == request.depth) Modifier.focusRequester(focus) else Modifier, fullTouch = true)
         }
     }
 }

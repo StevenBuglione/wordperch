@@ -891,7 +891,7 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
     val first = remember { FocusRequester() }
     val selection = wordperch.ui.screens.reader.rememberXraySelection(model, client, bookId, name)
     val person = selection.person ?: run {
-        if (selection.error == null) Skeletons(1) else WpText("Couldn’t load this entry.", 22f, c.text2)
+        if (selection.error == null) Skeletons(1) else WpText("Couldn’t load $name. ${selection.error}", 22f, c.text2, Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(40.dp)) {
@@ -906,7 +906,9 @@ private fun TvXrayPerson(model: AppModel, client: WordPerchClient, bookId: Strin
                 person.offer != null -> "Describe uses ${person.offer?.model} on your server and the passages you’ve read."
                 else -> null
             }
-            if (message != null) WpText(message, 22f, if (about != null) c.text1 else c.text2, book = about != null, lineHeight = 1.45f, maxLines = 5)
+            // The wait, a Stop, a refusal and the description are each read out as they change (#31).
+            if (message != null) WpText(message, 22f, if (about != null) c.text1 else c.text2,
+                Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, book = about != null, lineHeight = 1.45f, maxLines = 5)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 WpButton(selection.action, {
                     selection.activate { model.ask(if (person.kind == "place") "What is $name?" else "Who is $name?", bookId, title) }

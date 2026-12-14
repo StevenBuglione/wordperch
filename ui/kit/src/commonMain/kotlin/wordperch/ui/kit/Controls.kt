@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -123,16 +124,34 @@ fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",
 
 /** Kit "Chip": a filter with an optional count. */
 @Composable
-fun WpChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null) {
+fun WpChip(
+    label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null,
+    /** Off TV, tap a full 48 dp tall area around the chip, for a row that scrolls or wraps tightly and so would cut it short. */
+    fullTouch: Boolean = false,
+) {
     val m = wp.metrics
     val c = wp.colors
     val i = rememberInteraction()
     val lit = wp.isTv && i.focused
     val shape = RoundedCornerShape(m.chipRadius.dp)
+    if (fullTouch && !wp.isTv) {
+        Box(modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+            .wpTap(i, onClick, role = Role.Tab).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            ChipFace(label, selected, count, Modifier, i, lit, shape)
+        }
+        return
+    }
+    ChipFace(label, selected, count, modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" }
+        .wpTap(i, onClick, role = Role.Tab), i, lit, shape)
+}
+
+@Composable
+private fun ChipFace(label: String, selected: Boolean, count: Int?, modifier: Modifier, i: Interaction, lit: Boolean,
+    shape: RoundedCornerShape) {
+    val m = wp.metrics
+    val c = wp.colors
     Row(
         modifier = modifier
-            .semantics { stateDescription = if (selected) "Selected" else "Not selected" }
-            .wpTap(i, onClick, role = Role.Tab)
             .height(m.chipHeight.dp)
             .clip(shape)
             .background(if (lit) c.primary else if (selected) c.selected else c.fill2)
