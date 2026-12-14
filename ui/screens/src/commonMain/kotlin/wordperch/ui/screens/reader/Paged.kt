@@ -45,6 +45,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -135,13 +139,16 @@ internal fun PagedView(
         val pageHeight = maxHeight - top - bottom
         val widthPx = with(density) { columnWidth.roundToPx() }
         val heightPx = with(density) { pageHeight.toPx() }
-        val gapPx = with(density) { (size * if (wp.isPhone) 0.9f else 0.82f).dp.toPx() }
+        val setLayout = LocalPageSetting.current
+        val ownFamily = LocalReaderFamily.current
+        val gapPx = with(density) { setLayout.gap(size, (size * if (wp.isPhone) 0.9f else 0.82f).dp).toPx() }
 
         val marks = href?.let { markup[it] }
         val serif = look.serif
         val bookFont = wp.book; val uiFont = wp.ui
         val bodyLine = look.lineHeight(wp.sizes.typeReadingLineHeight)
-        val pages: List<List<Piece>> = remember(href, loaded, marks, widthPx, heightPx, size, serif, look.spacing, look.justify, look.dropCaps, notesVersion(marked, href)) {
+        val pages: List<List<Piece>> = remember(href, loaded, marks, widthPx, heightPx, size, serif, look.spacing, look.justify, look.dropCaps, notesVersion(marked, href), setLayout, ownFamily) {
+            val opening = firstBody(marks.orEmpty())
             if (!loaded) return@remember emptyList()
             val paragraphs = ArrayList<SetParagraph>()
             val figures = ArrayList<Pair<Int, ReadingMark>>()
@@ -150,15 +157,21 @@ internal fun PagedView(
                 for (p in blockParagraphs(blocks, i, texts) ?: continue) {
                     val set = setting(p.start, p.end, p.text, marks, size, c.reading.copy(alpha = 0.72f), look.dropCaps)
                     set.figures.forEach { figures += paragraphs.size to it }
+                    val body = set.heading == null
                     val styled = buildAnnotatedString {
                         append(p.text)
+                        if (body) spaceWords(p.text, setLayout.wordEm * size, setLayout.letterEm * size)
                         for ((r, s) in set.spans) addStyle(s, r.first.coerceIn(0, p.text.length), (r.last + 1).coerceIn(0, p.text.length))
                         for (r in marked(block.href, p.start, p.end)) {
                             val a = (r.first - p.start).coerceIn(0, p.text.length); val b = (r.last + 1 - p.start).coerceIn(0, p.text.length)
                             if (b > a) addStyle(SpanStyle(background = c.reading.copy(alpha = 0.16f)), a, b)
                         }
                     }
-                    val style = TextStyle(color = if (set.epigraph) c.reading.copy(alpha = 0.82f) else c.reading, fontFamily = if (serif) bookFont else uiFont,
+                    val style = TextStyle(color = if (set.epigraph) c.reading.copy(alpha = 0.82f) else c.reading, fontFamily = ownFamily ?: if (serif) bookFont else uiFont,
+                        letterSpacing = if (body) (setLayout.letterEm * size).sp else TextUnit.Unspecified,
+                        textIndent = if (setLayout.indents(p.start, opening, !body, set.epigraph)) TextIndent(firstLine = setLayout.indentEm.em) else null,
+                        hyphens = if (setLayout.hyphens && body) Hyphens.Auto else Hyphens.Unspecified,
+                        lineBreak = if (setLayout.hyphens && body) LineBreak.Paragraph else LineBreak.Unspecified,
                         fontSize = (set.heading?.let { headingSize(it, size) } ?: if (set.epigraph) epigraphSize(size) else size).sp,
                         fontWeight = if (set.heading != null) FontWeight.SemiBold else FontWeight.Normal,
                         lineHeight = (if (set.heading != null) 1.25f else bodyLine).em,

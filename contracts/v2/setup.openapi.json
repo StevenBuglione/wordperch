@@ -5031,6 +5031,90 @@
         }
       }
     },
+    "/api/v2/me/fonts": {
+      "get": {
+        "operationId": "readerFonts",
+        "description": "The fonts the reader added for their own reading (#144). Nobody else, the owner included, can list them.",
+        "responses": {
+          "200": {"description": "The reader's fonts and their limits", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderFonts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "addReaderFont",
+        "description": "Adds a TTF, OTF, WOFF or WOFF2 file of at most 10 MB. The server checks it and keeps it as plain OpenType for this reader only. The same file twice is the font already there.",
+        "parameters": [{"name": "name", "in": "query", "required": false, "schema": {"type": "string"}, "description": "The file's name, as the reader chose it."}],
+        "requestBody": {"required": true, "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}},
+        "responses": {
+          "200": {"description": "The font as kept", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderFont"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/fonts/{id}": {
+      "get": {
+        "operationId": "readerFontFile",
+        "description": "The font's plain OpenType bytes, for the reader's own devices.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The font file", "content": {"font/ttf": {"schema": {"type": "string", "format": "binary"}}, "font/otf": {"schema": {"type": "string", "format": "binary"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "renameReaderFont",
+        "description": "Renames the typeface the font belongs to: every one of the reader's files in that family.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FontRename"}}}},
+        "responses": {
+          "200": {"description": "The reader's fonts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderFonts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeReaderFont",
+        "description": "Removes one of the reader's font files.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/fonts": {
+      "get": {
+        "operationId": "displayReaderFonts",
+        "description": "The paired reader's fonts, so the TV can read in them. A TV can't add, rename or remove fonts.",
+        "responses": {
+          "200": {"description": "The reader's fonts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderFonts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/fonts/{id}": {
+      "get": {
+        "operationId": "displayReaderFontFile",
+        "description": "One of the paired reader's fonts, as plain OpenType.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The font file", "content": {"font/ttf": {"schema": {"type": "string", "format": "binary"}}, "font/otf": {"schema": {"type": "string", "format": "binary"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/display/me/stats": {
       "get": {
         "operationId": "displayReadingStats",
@@ -11782,6 +11866,38 @@
           "to": {"type": ["integer", "null"], "description": "Its new time, or a finish to add"}
         },
         "required": ["bookId"]
+      },
+      "ReaderFont": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "family": {"type": "string"},
+          "style": {"type": "string"},
+          "weight": {"type": "integer"},
+          "italic": {"type": "boolean"},
+          "variable": {"type": "boolean"},
+          "format": {"type": "string", "enum": ["ttf", "otf", "woff", "woff2"]},
+          "fileName": {"type": "string"},
+          "scripts": {"type": "array", "items": {"type": "string"}},
+          "size": {"type": "integer"},
+          "sha256": {"type": "string"},
+          "createdAt": {"type": "integer"}
+        },
+        "required": ["id", "family", "style", "format", "fileName", "size", "sha256", "createdAt"]
+      },
+      "ReaderFonts": {
+        "type": "object",
+        "properties": {
+          "fonts": {"type": "array", "items": {"$ref": "#/components/schemas/ReaderFont"}},
+          "maxFileBytes": {"type": "integer"},
+          "maxFonts": {"type": "integer"},
+          "maxTotalBytes": {"type": "integer"}
+        }
+      },
+      "FontRename": {
+        "type": "object",
+        "properties": {"family": {"type": "string", "minLength": 1, "maxLength": 80}},
+        "required": ["family"]
       },
       "FinishDates": {
         "type": "object",

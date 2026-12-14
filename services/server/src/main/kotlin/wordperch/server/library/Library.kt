@@ -3567,6 +3567,32 @@ internal class Library(
     suspend fun readerData(token: String?, display: Boolean = false): ReaderData =
         account(token, display) { db, g -> ReaderAccountStore.data(db, g.id) }
 
+    // Reader fonts (#144): only the reader's own sessions and paired TV list or fetch them.
+    suspend fun fonts(token: String?, display: Boolean = false): wordperch.reader.ReaderFonts =
+        account(token, display) { db, g -> wordperch.server.fonts.ReaderFontStore.list(db, g.id) }
+
+    suspend fun fontData(token: String?, id: String, display: Boolean = false): Pair<ByteArray, String> =
+        account(token, display) { db, g -> wordperch.server.fonts.ReaderFontStore.data(db, g.id, id) ?: throw ReaderFailure("font_not_found") }
+
+    /** Checks an uploaded font before anything is kept; the check runs outside the database. */
+    suspend fun addFont(token: String?, fileName: String, bytes: ByteArray): wordperch.reader.ReaderFont {
+        grant(token)
+        val checked = withContext(Dispatchers.Default) {
+            try { wordperch.server.fonts.FontFiles.check(bytes) } catch (e: wordperch.server.fonts.FontFiles.Refused) { throw ReaderFailure(e.code) }
+        }
+        return account(token, false, write = true) { db, g ->
+            wordperch.server.fonts.ReaderFontStore.add(db, g.id, fileName, checked, clock.instant().epochSecond)
+        }
+    }
+
+    suspend fun renameFont(token: String?, id: String, change: wordperch.reader.FontRename): wordperch.reader.ReaderFonts {
+        if (!change.valid) throw ReaderFailure("invalid_font_name")
+        return account(token, false, write = true) { db, g -> wordperch.server.fonts.ReaderFontStore.rename(db, g.id, id, change.family) }
+    }
+
+    suspend fun removeFont(token: String?, id: String) =
+        account(token, false, write = true) { db, g -> wordperch.server.fonts.ReaderFontStore.remove(db, g.id, id) }
+
     /** The reader's own reading statistics, with days in [zone]. A TV reads them; nobody else can. */
     suspend fun readingStats(token: String?, zone: String?, display: Boolean = false): wordperch.reader.ReadingStats =
         account(token, display) { db, g ->

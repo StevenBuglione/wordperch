@@ -360,6 +360,18 @@ private val shots = listOf(
     Shot("reading-stats") { it.tour = "settings:Your reading" },
     Shot("reading-stats-year", clicks = listOf("This year"), scrollTo = "Books") { it.tour = "settings:Your reading" },
     Shot("reading-stats-book", clicks = listOf("The River Gate", "Change")) { it.tour = "settings:Your reading" },
+    // A reader's own fonts and the page's fine layout (#144).
+    Shot("fonts", clicks = listOf("Your fonts")) { it.tour = "settings:Reading" },
+    Shot("fonts-family", clicks = listOf("Your fonts", "Harbor Display")) { it.tour = "settings:Reading" },
+    Shot("page-display-fonts") { it.platform.store.put("reader.font", "font:Harbor Display"); it.tour = "reader:75:type" },
+    Shot("page-display-custom", clicks = listOf("Layout")) {
+        it.platform.store.put("reader.paragraphs", "0.6"); it.platform.store.put("reader.indent", "medium"); it.tour = "reader:75:type"
+    },
+    Shot("page-own-font") {
+        for ((k, v) in listOf("reader.font" to "font:Harbor Display", "reader.indent" to "medium", "reader.paragraphs" to "none",
+            "reader.justify" to "on", "reader.letters" to "loose")) it.platform.store.put(k, v)
+        it.tour = "reader:75:page"
+    },
     // With Intelligence off, the page says nothing about AI accounts.
     Shot("limits-accounts") { it.tour = "settings:Connected accounts" },
     Shot("limits-reader") { it.tour = "reader:75:controls" },
@@ -462,6 +474,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-text", "talk-denied" -> device == Device.TV
     // A TV shows Your reading without changing it, so there are no dates to correct (#140).
     "reading-stats-book" -> device == Device.TV
+    // A TV's Display steps through presets with the remote; Custom is on touch screens and the web (#144).
+    "page-display-custom" -> device == Device.TV
     "talk-keys" -> frame !in setOf("tablet", "web")
     // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
     "reader-pdf-zoom" -> device != Device.TV
@@ -497,7 +511,12 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
 }
 
 internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
+    override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font =
+        androidx.compose.ui.text.platform.Font(id, data, androidx.compose.ui.text.font.FontWeight(weight),
+            if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
     override val noteProposer = proposerFor(preview)
+    // Your fonts shows its Add button where a file can be picked (#144); other scenes keep the default.
+    override val canPickFiles: Boolean get() = preview.startsWith("fonts")
     // The Playground and scenes stand in for an iPhone and iPad, whose back swipe the app runs itself (#102).
     override val swipesBack get() = device == Device.PHONE || device == Device.TABLET
     override fun accounts(server: String, reader: String): PersonalAccounts? {
@@ -936,7 +955,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onRoot().performKeyInput { pressKey(Key.Enter) }
             } else onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)).onFirst()
                 // A row further down a long page, such as a book in Your reading's history, is scrolled to first.
-                .also { if (shot.key.startsWith("reading-stats")) it.performScrollTo() }.performClick()
+                .also { if (shot.key.startsWith("reading-stats") || shot.key.startsWith("fonts")) it.performScrollTo() }.performClick()
             mainClock.advanceTimeBy(if (model.isTv) 300 else 1000)
             waitForIdle()
             if (shot.key.startsWith("companion-")) {
@@ -1632,7 +1651,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
             "page-menu", "page-menu-layout" -> if (device == "phone") {
                 visible("Close Display")
-                visible(if (shot.key == "page-menu") "Text size" else "Margins")
+                visible(if (shot.key == "page-menu") "Text size" else "Line spacing")
             }
         }
         // The remote's focus sits on the control named [label], or on the row that shows it.

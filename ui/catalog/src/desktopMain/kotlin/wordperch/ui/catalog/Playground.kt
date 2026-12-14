@@ -113,6 +113,9 @@ internal class PreviewSpeaker : wordperch.ui.screens.Speaker {
 }
 
 private class LibraryPlatform(override val device: Device, private val session: String, memory: MemoryStore) : Platform {
+    override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font =
+        androidx.compose.ui.text.platform.Font(id, data, androidx.compose.ui.text.font.FontWeight(weight),
+            if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
     override val swipesBack get() = device == Device.PHONE || device == Device.TABLET
     override val speaker = PreviewSpeaker()
     override val store = memory.also {

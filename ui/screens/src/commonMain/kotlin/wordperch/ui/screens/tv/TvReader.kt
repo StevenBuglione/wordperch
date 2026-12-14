@@ -95,6 +95,10 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.Skeletons
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.reader.BookPicture
+import wordperch.ui.screens.reader.PageLayout
+import wordperch.ui.screens.reader.ReaderTypefaces
+import wordperch.ui.screens.reader.rememberReaderFamily
+import wordperch.ui.screens.reader.firstBody
 import wordperch.ui.screens.reader.CatchUp
 import wordperch.ui.screens.reader.ChapterEndStep
 import wordperch.ui.screens.reader.ReadingSpeed
@@ -450,8 +454,12 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     }
 
     val size = wp.sizes.typeReadingSize * look.scale
-    val measure = when (look.margins) { "narrow" -> 1500.dp; "wide" -> 1040.dp; else -> 1280.dp }
-    val gap = (size * 0.8f).dp
+    val layout = look.setting(model.platform.hyphenation)
+    val family = rememberReaderFamily(model, look, display = true)
+    LaunchedEffect(Unit) { ReaderTypefaces.refresh(model, display = true) }
+    val measure = layout.customMargin?.let { (1600f - 7f * it).coerceIn(1000f, 1500f).dp }
+        ?: when (look.margins) { "narrow" -> 1500.dp; "wide" -> 1040.dp; else -> 1280.dp }
+    val gap = layout.gap(size, (size * 0.8f).dp)
 
     // How far through the chapter, which the bar covers, and through the book, counted in characters across its sections.
     val total = open.sections.sumOf { it.length }.coerceAtLeast(1)
@@ -544,6 +552,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             ) {
                 itemsIndexed(paras, key = { _, p -> "$href@${p.offset}" }) { _, p ->
                     val marks = chapterMarks
+                    val opening = remember(marks) { firstBody(marks.orEmpty()) }
                     val set = remember(p.offset, marks, size, look.dropCaps) {
                         setting(p.offset, p.offset + p.text.length, p.text, marks, size, c.text1.copy(alpha = 0.72f), look.dropCaps)
                     }
@@ -558,7 +567,12 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                             book = look.serif, lineHeight = if (set.heading != null) 1.25f else look.lineHeight(wp.sizes.typeReadingLineHeight),
                             weight = if (set.heading != null) FontWeight.SemiBold else FontWeight.Normal,
                             align = when { set.epigraph -> TextAlign.Center; look.justify && set.heading == null -> TextAlign.Justify; else -> TextAlign.Start },
-                            marks = listOfNotNull(p.citation), mark = c.text1.copy(alpha = 0.16f), spans = set.spans)
+                            marks = listOfNotNull(p.citation), mark = c.text1.copy(alpha = 0.16f), spans = set.spans,
+                            family = family,
+                            letterSpacing = if (set.heading == null) layout.letterEm * size else 0f,
+                            wordSpacing = if (set.heading == null) layout.wordEm * size else 0f,
+                            indent = if (layout.indents(p.offset, opening, set.heading != null, set.epigraph)) layout.indentEm else 0f,
+                            hyphens = layout.hyphens && set.heading == null)
                         // A remote can't point at a note number, so a note's words stand under its paragraph, small.
                         for ((_, words) in set.notes) WpText(words, maxOf(26f, size * 0.72f), c.text2, Modifier.fillMaxWidth().padding(top = 10.dp),
                             book = look.serif, lineHeight = 1.4f)
@@ -654,7 +668,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                         }
                     }) { b -> panel = null; scope.launch { go(b.href, offset = b.offset) } }
             }
-            "type" -> TvDisplay(look, open.title, Modifier.align(Alignment.TopEnd), pdf = open.layout == "pdf")
+            "type" -> TvDisplay(look, open.title, Modifier.align(Alignment.TopEnd), pdf = open.layout == "pdf",
+                typefaces = ReaderTypefaces.fonts?.families?.keys?.toList().orEmpty())
             "talk" -> talk?.let { voice ->
                 Column(Modifier.align(Alignment.BottomStart).padding(start = wp.sizes.spaceMarginX.dp, bottom = 60.dp).width(1100.dp)
                     .clip(RoundedCornerShape(wp.sizes.radiusSheet.dp)).background(c.raised).padding(36.dp),
@@ -776,13 +791,13 @@ private fun TvContents(open: DisplayBookOpen, href: String, completed: Set<Strin
 }
 
 private val tvScales = listOf(0.8f, 0.9f, 1f, 1.15f, 1.3f, 1.5f)
-private val spacings = listOf("compact" to "Compact", "normal" to "Normal", "relaxed" to "Roomy")
-private val marginSet = listOf("narrow" to "Narrow", "normal" to "Normal", "wide" to "Wide")
 
 /** Display: how the page is set on this TV. Left and right change the focused setting. */
 @Composable
 internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf: Boolean = false, pages: Boolean = false,
-    comic: wordperch.ui.screens.reader.ComicPrefs? = null) {
+    comic: wordperch.ui.screens.reader.ComicPrefs? = null,
+    /** The reader's own typefaces, which the Font row steps through after WordPerch's two (#144). */
+    typefaces: List<String> = emptyList()) {
     val c = wp.colors
     val first = remember { FocusRequester() }
     Column(modifier.padding(end = wp.sizes.spaceMarginX.dp, top = 90.dp).width(640.dp)
@@ -816,11 +831,18 @@ internal fun TvDisplay(look: ReaderLook, title: String, modifier: Modifier, pdf:
         DisplayRow("Theme", look.theme.label, if (pdf) Modifier else Modifier.focusRequester(first)) { d -> look.theme(pageThemes[(theme + d).mod(pageThemes.size)]) }
         val scale = tvScales.indexOfFirst { it >= look.scale - 0.01f }.takeIf { it >= 0 } ?: 2
         DisplayRow("Text size", null, dots = scale to tvScales.size) { d -> look.scale(tvScales[(scale + d).coerceIn(0, tvScales.size - 1)]) }
-        DisplayRow("Font", if (look.serif) "Newsreader" else "Inter") { look.serif(!look.serif) }
-        val sp = spacings.indexOfFirst { it.first == look.spacing }.coerceAtLeast(1)
-        DisplayRow("Line spacing", spacings[sp].second) { d -> look.spacing(spacings[(sp + d).coerceIn(0, spacings.size - 1)].first) }
-        val mg = marginSet.indexOfFirst { it.first == look.margins }.coerceAtLeast(1)
-        DisplayRow("Margins", marginSet[mg].second) { d -> look.margins(marginSet[(mg + d).coerceIn(0, marginSet.size - 1)].first) }
+        val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + typefaces.map { "font:$it" to it }
+        val face = faces.indexOfFirst { it.first == look.font }.coerceAtLeast(0)
+        DisplayRow("Font", faces[face].second) { d -> look.typeface(faces[(face + d).mod(faces.size)].first) }
+        // A remote steps through each control's presets; a custom value set on this TV's look stays until one is picked.
+        for (control in PageLayout.all) {
+            val stored = look.stored(control)
+            val at = control.presets.indexOfFirst { it.first == control.choice(stored) }
+            DisplayRow(control.title, control.label(stored)) { d ->
+                val from = if (at >= 0) at else control.presets.indexOfFirst { it.first == control.default }
+                look.set(control, control.presets[(from + d).coerceIn(0, control.presets.size - 1)].first)
+            }
+        }
         DisplayRow("Alignment", if (look.justify) "Justified" else "Left") { look.justify(!look.justify) }
         WpText(if (look.ownLook) "$title has its own look on this TV. Your phone and tablet keep their own."
             else "Changes apply to $title on this TV. Reading in Settings sets every other book.", 18f, c.text3,

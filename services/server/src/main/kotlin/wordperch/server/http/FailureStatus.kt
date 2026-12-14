@@ -54,6 +54,11 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "reading_app_not_found" -> HttpStatusCode.NotFound
     "invalid_home_date", "invalid_home_change" -> HttpStatusCode.UnprocessableEntity
     "home_date_not_found" -> HttpStatusCode.NotFound
+    // Reader fonts (#144).
+    "font_unreadable", "font_collection", "invalid_font_name" -> HttpStatusCode.UnprocessableEntity
+    "font_too_large" -> HttpStatusCode.PayloadTooLarge
+    "font_limit" -> HttpStatusCode.Conflict
+    "font_not_found" -> HttpStatusCode.NotFound
     // Readers' automations (#108).
     "invalid_automation" -> HttpStatusCode.UnprocessableEntity
     "automation_limit" -> HttpStatusCode.TooManyRequests

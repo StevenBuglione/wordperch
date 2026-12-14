@@ -137,6 +137,9 @@ import wordperch.ui.screens.notebook.NotesConnection
 import wordperch.ui.screens.notebook.Page
 import wordperch.ui.screens.notebook.noteNotSaved
 import wordperch.ui.screens.reader.ReaderLook
+import wordperch.ui.screens.reader.LayoutControl
+import wordperch.ui.screens.reader.PageLayout
+import wordperch.ui.screens.reader.ReaderTypefaces
 import wordperch.ui.screens.reader.focusSpeeds
 import wordperch.ui.screens.reader.listenRates
 import wordperch.ui.screens.reader.operationUuid
@@ -309,16 +312,16 @@ fun SettingsScreen(model: AppModel) {
                 Option("Page", Trailing.None, "The reader's page colour, also in its Display sheet.") {
                     WpSegmented(pageThemes.map { it.label }, pageThemes.indexOf(look.theme), { look.theme(pageThemes[it]) })
                 }
-                Option("Typeface", Trailing.None) { WpSegmented(listOf("Newsreader", "Inter"), if (look.serif) 0 else 1, { look.serif(it == 0) }) }
-                Option("Line spacing", Trailing.None) {
-                    val ids = listOf("compact", "normal", "relaxed")
-                    WpSegmented(listOf("Compact", "Normal", "Relaxed"), ids.indexOf(look.spacing).coerceAtLeast(0), { look.spacing(ids[it]) })
-                }
-                Option("Margins", Trailing.None) {
-                    val ids = listOf("narrow", "normal", "wide")
-                    WpSegmented(listOf("Narrow", "Normal", "Wide"), ids.indexOf(look.margins).coerceAtLeast(0), { look.margins(ids[it]) })
-                }
+                TypefaceOption(look, ui)
+                // Book keeps how the book is set; each control changes only itself. Display in a book has a custom value too (#144).
+                for (control in PageLayout.all) LayoutOption(look, control, ui)
                 Option("Alignment", Trailing.None) { WpSegmented(listOf("Left", "Justified"), if (look.justify) 1 else 0, { look.justify(it == 1) }) }
+                if (model.platform.hyphenation) Option("Hyphenation", Trailing.Toggle(look.hyphens) { look.hyphens(it) }, "Breaks long words at line ends.")
+            }
+            Group("Fonts", "Read in typefaces of your own, on every device you use.") {
+                val fonts = ReaderTypefaces.fonts
+                LaunchedEffect(client) { ReaderTypefaces.refresh(model, tvSession != null) }
+                Option("Your fonts", Trailing.Next(fonts?.let { fontCount(it) } ?: "") { ui.page = Page("Your fonts") { YourFonts(model, ui, look) } })
             }
             Group("Home", "Only on this ${if (wp.isTv) "TV" else "device"}. A row with nothing in it stays out of the way on its own.") {
                 for (row in model.homeRows) Option(row.label, Trailing.Toggle(row.shown) { on ->
@@ -556,11 +559,10 @@ fun SettingsScreen(model: AppModel) {
                 Option("Bold text", Trailing.Toggle(model.boldText) { model.boldText(it) }, "Every word on screen a step heavier.")
             }
             Group("Reading text") {
-                Option("Reading font", Trailing.None) { WpSegmented(listOf("Newsreader", "Inter"), if (look.serif) 0 else 1, { look.serif(it == 0) }) }
-                Option("Line spacing", Trailing.None) {
-                    val ids = listOf("compact", "normal", "relaxed")
-                    WpSegmented(listOf("Compact", "Normal", "Relaxed"), ids.indexOf(look.spacing).coerceAtLeast(0), { look.spacing(ids[it]) })
-                }
+                TypefaceOption(look, ui, "Reading font")
+                LayoutOption(look, PageLayout.lineSpacing, ui)
+                LayoutOption(look, PageLayout.letters, ui)
+                LayoutOption(look, PageLayout.words, ui)
             }
             Group("Seeing and motion") {
                 Option("Increase contrast", Trailing.Toggle(model.mode == Mode.CONTRAST) { model.setTheme(if (it) Mode.CONTRAST else Mode.DARK) },
@@ -1998,8 +2000,11 @@ private fun Preview(look: ReaderLook, scale: Float) {
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(if (tv) 24.dp else 18.dp)).background(Color.White.copy(alpha = 0.06f))
         .padding(horizontal = if (tv) 28.dp else 18.dp, vertical = if (tv) 24.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WpText("Preview", if (tv) 20f else 12f, c.text3, weight = FontWeight.SemiBold)
+        val setting = look.setting()
         WpText("The harbour lamps came on one by one, and the boats rocked at their ropes.", (if (tv) 30f else 19f) * scale, c.reading,
-            book = look.serif, lineHeight = 1.4f)
+            book = look.serif, lineHeight = 1.4f * setting.lineFactor, family = look.ownFont?.let { ReaderTypefaces.family(it) },
+            letterSpacing = setting.letterEm * (if (tv) 30f else 19f) * scale, wordSpacing = setting.wordEm * (if (tv) 30f else 19f) * scale,
+            indent = setting.indentEm)
     }
 }
 
@@ -3232,5 +3237,162 @@ private fun BookFinishes(bookId: String, client: WordPerchClient?, holder: Stats
         error?.let {
             WpText(it, 13f, c.error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite })
         }
+    }
+}
+
+/* Your fonts (#144). */
+
+/** "3 fonts" and how much room they take, for the row that opens them. */
+internal fun fontCount(f: wordperch.reader.ReaderFonts): String {
+    val n = f.families.size
+    return when (n) { 0 -> "None yet"; 1 -> "1 typeface"; else -> "$n typefaces" }
+}
+
+/** A size in bytes as a reader reads it: "840 KB", "12.4 MB". */
+internal fun fontSize(bytes: Long): String = when {
+    bytes < 1024 * 1024 -> "${((bytes + 1023) / 1024).coerceAtLeast(1)} KB"
+    else -> ((bytes * 10 / (1024 * 1024)) / 10.0).toString().removeSuffix(".0") + " MB"
+}
+
+/** What went wrong with a font, in words that say what to do. */
+internal fun fontProblem(code: String?): String = when (code) {
+    "font_too_large" -> "That file is over 10 MB. For a large font, such as one for Chinese, Japanese or Korean, upload it as WOFF2 or a subset."
+    "font_unreadable" -> "That file isn't a font WordPerch can read. It may be damaged, or another kind of file."
+    "font_collection" -> "That's a font collection (.ttc). Upload one font from it as TTF or OTF."
+    "font_limit" -> "You've reached 40 fonts or 200 MB. Remove one to add another."
+    "font_not_found" -> "That font is gone. It may have been removed on another device."
+    "invalid_font_name" -> "Give the typeface a name of up to 80 characters."
+    else -> "That didn't work. Try again in a moment."
+}
+
+@Composable
+private fun TypefaceOption(look: ReaderLook, ui: SettingsUi, label: String = "Typeface") {
+    val own = ReaderTypefaces.fonts?.families?.keys.orEmpty()
+    val faces = listOf("newsreader" to "Newsreader", "inter" to "Inter") + own.map { "font:$it" to it }
+    Option(label, Trailing.Next(faces.firstOrNull { it.first == look.font }?.second ?: "Newsreader") {
+        ui.pick = Pick(label, faces, look.font) { look.typeface(it) }
+    })
+}
+
+@Composable
+private fun LayoutOption(look: ReaderLook, control: LayoutControl, ui: SettingsUi) {
+    val stored = look.stored(control)
+    Option(control.title, Trailing.Next(control.label(stored)) {
+        ui.pick = Pick(control.title, control.presets.map { it.first to it.second }, control.choice(stored)) { look.set(control, it) }
+    })
+}
+
+/** The reader's fonts: add, rename and remove them. On a TV, only a list, since a TV can't pick a file. */
+@Composable
+private fun ColumnScope.YourFonts(model: AppModel, ui: SettingsUi, look: ReaderLook) {
+    val c = wp.colors
+    val scope = rememberCoroutineScope()
+    val client = model.client
+    val display = model.session is Session.Display
+    val fonts = ReaderTypefaces.fonts
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ReaderTypefaces.refresh(model, display) }
+    fun add() {
+        val api = client ?: return
+        scope.launch {
+            val file = model.platform.pickFile(".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2") ?: return@launch
+            if (file.size > wordperch.reader.ReaderFonts.MAX_FILE_BYTES) { ui.note = fontProblem("font_too_large"); return@launch }
+            busy = true
+            ui.note = "Checking the font\u2026"
+            ui.note = runCatching { api.addFont("", file) }.fold({ f ->
+                ReaderTypefaces.refresh(model, display)
+                "Added ${f.family} ${f.style}. Choose it in Typeface, here or in a book's Display."
+            }) { e -> fontProblem((e as? ApiException)?.code) }
+            busy = false
+        }
+    }
+    val canAdd = !wp.isTv && !display && model.platform.canPickFiles && client != null
+    Group(null, if (canAdd) "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. They're kept on your server for you alone: no other reader, nor the owner, sees them, and they're never shared or exported."
+        else "Add fonts on your phone, tablet or the web. This ${if (wp.isTv) "TV" else "device"} reads in them.") {
+        if (canAdd) Option("Add a font", Trailing.Action(if (busy) "Adding\u2026" else "Add") { if (!busy) add() })
+        fonts?.let { f ->
+            val used = f.fonts.sumOf { it.size }
+            Option("Room", Trailing.Value("${f.fonts.size} of ${f.maxFonts} files, ${fontSize(used)} of ${fontSize(f.maxTotalBytes)}"))
+        }
+    }
+    val families = fonts?.families.orEmpty()
+    if (fonts != null && families.isEmpty()) {
+        WpText("No fonts yet.", 15f, c.text3, Modifier.padding(16.dp))
+        return
+    }
+    if (families.isNotEmpty()) Group("Typefaces") {
+        for ((name, files) in families) {
+            val scripts = files.flatMap { it.scripts }.distinct()
+            val detail = listOf(if (files.size == 1) files[0].style else "${files.size} styles") + scripts.take(2)
+            Option(name, Trailing.Next(detail.joinToString(", ")) { ui.page = Page(name) { FontFamilyPage(model, ui, look, name) } })
+        }
+    }
+}
+
+/** One typeface: a sample in it, its files, and renaming or removing it. */
+@Composable
+private fun ColumnScope.FontFamilyPage(model: AppModel, ui: SettingsUi, look: ReaderLook, start: String) {
+    val c = wp.colors
+    val scope = rememberCoroutineScope()
+    val client = model.client
+    val display = model.session is Session.Display
+    var name by remember { mutableStateOf(start) }
+    val files = ReaderTypefaces.fonts?.families?.get(name)
+    LaunchedEffect(name) { ReaderTypefaces.load(model, display, name) }
+    if (files == null) {
+        WpText("This typeface was removed.", 15f, c.text3, Modifier.padding(16.dp))
+        return
+    }
+    val family = ReaderTypefaces.family(name)
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.06f)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        WpText("Sample", 12f, c.text3, weight = FontWeight.SemiBold)
+        WpText(if (files.any { "Han" in it.scripts }) "文漢 The harbour lamps came on one by one." else "The harbour lamps came on one by one, and the boats rocked at their ropes.",
+            19f, c.reading, lineHeight = 1.4f, family = family ?: wp.book)
+        if (family == null) WpText("Loading the typeface\u2026", 12f, c.text3)
+    }
+    val editable = !wp.isTv && !display && client != null
+    Group(null) {
+        val chosen = look.font == "font:$name"
+        Option(if (chosen) "Your reading typeface" else "Read in $name", if (chosen) Trailing.Value("On this device") else Trailing.Action("Use") { look.typeface("font:$name") },
+            "Sets the default for books on this ${if (wp.isTv) "TV" else "device"}. A book's Display can choose another.")
+    }
+    Group("Files") {
+        for (f in files) {
+            val about = listOf(f.format.uppercase(), fontSize(f.size)) + listOfNotNull("variable".takeIf { f.variable })
+            Option("${f.style}${if (f.italic && "italic" !in f.style.lowercase()) " italic" else ""}",
+                if (editable) Trailing.Action("Remove") {
+                    ui.confirm = Confirm("Remove ${f.style}?", "${name}'s ${f.style} file goes from your server and every device you read on. Books set in it fall back to Newsreader.", "Remove") {
+                        runCatching { client!!.removeFont(f.id) }.onFailure { ui.note = fontProblem((it as? ApiException)?.code) }
+                        ReaderTypefaces.refresh(model, display)
+                    }
+                } else Trailing.Value(about.joinToString(", ")),
+                about.joinToString(", ").takeIf { editable })
+        }
+    }
+    if (!editable) return
+    val field = rememberTextFieldState(name)
+    var error by remember { mutableStateOf<String?>(null) }
+    Group("Name", "Renaming changes what the typeface is called in every list. The files stay as they are.") {
+        Option("Typeface name", Trailing.None, below = {
+            WpField(field, name, Modifier.fillMaxWidth(), icon = null)
+        })
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpButton("Rename", {
+                val to = field.text.toString().trim()
+                if (to == name) return@WpButton
+                scope.launch {
+                    runCatching { client!!.renameFont(files.first().id, to) }
+                        .onSuccess {
+                            val wasChosen = look.font == "font:$name"
+                            ReaderTypefaces.refresh(model, display)
+                            if (wasChosen) look.typeface("font:$to")
+                            name = to; error = null
+                        }
+                        .onFailure { error = fontProblem((it as? ApiException)?.code) }
+                }
+            }, compact = true)
+        }
+        error?.let { WpText(it, 13f, c.error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
     }
 }

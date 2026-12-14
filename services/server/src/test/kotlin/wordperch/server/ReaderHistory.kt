@@ -186,6 +186,9 @@ internal object ReaderHistory {
         70 to listOf("""INSERT INTO book_loan VALUES
             ('loan-0000000000000000000000000000001', 'harbor', 'alice', 'bob', 1700001700, 1703630500, 1, NULL, NULL),
             ('loan-0000000000000000000000000000002', 'night', 'alice', 'bob', 1700000000, 1701814400, 0, 1700500000, 'returned')"""),
+        // #144: fonts readers added, as the checked plain OpenType bytes (here only a header).
+        71 to listOf("""INSERT INTO reader_font VALUES('font-aaaaaaaa', 'alice', 'Harbor Serif', 'Italic', 400, 1, 0, 'woff2', 'harbor-italic.woff2', 'Latin', 12, '${"a".repeat(64)}', X'000100000001000000000000', 1700001900),
+            ('font-bbbbbbbb', 'bob', 'Night Sans', 'Regular', 700, 0, 1, 'ttf', 'night.ttf', 'Latin,Han', 12, '${"b".repeat(64)}', X'4F54544F0001000000000000', 1700001901)"""),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -281,6 +284,7 @@ internal object ReaderHistory {
         Fact("reading time", 69, "SELECT * FROM reader_reading_time ORDER BY 1, 2, 3"),
         Fact("reading goals", 69, "SELECT * FROM reader_reading_goal ORDER BY 1"),
         Fact("loans", 70, "SELECT * FROM book_loan ORDER BY id"),
+        Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

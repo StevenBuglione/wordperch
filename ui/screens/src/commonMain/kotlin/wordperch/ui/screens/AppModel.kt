@@ -72,6 +72,10 @@ interface Platform {
     val device: Device
     /** The device's time zone as an IANA name, such as `Europe/Paris`, so reading days are the reader's own. */
     val timeZone: String get() = "UTC"
+    /** One of the reader's own font files (#144) as a face Compose can draw with, or null where that can't be done. */
+    fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font? = null
+    /** Whether text here can break words with hyphens at line ends. */
+    val hyphenation: Boolean get() = false
     val store: KeyValueStore
     val systemReduceMotion: Boolean get() = false
     fun watchMotion(changed: () -> Unit): () -> Unit = {}

@@ -545,6 +545,8 @@ internal object ReaderAccountStore {
         "agent_activity", "agent_token", "plugin_reader_choice",
         // Automations (#108): their deliveries go first, in deleteProfile; then the events and the automations with their sealed secrets.
         "automation_event", "automation",
+        // Fonts the reader added (#144).
+        "reader_font",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

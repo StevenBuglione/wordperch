@@ -228,6 +228,14 @@ class FakeServer(
      * and goals the reader set. The days run up to today so the streak and the heat strip look lived in.
      */
     private var readingGoals = wordperch.reader.ReadingGoals(booksPerYear = 24, minutesPerDay = 30, revision = 3)
+    /** The reader's own fonts (#144): Harbor Display, an open-licence cut of Newsreader kept in the catalog's resources. */
+    private val harbor: ByteArray by lazy { FakeServer::class.java.getResourceAsStream("/reader-fonts/harbor-display.ttf")!!.readBytes() }
+    private var readerFonts = listOf(
+        wordperch.reader.ReaderFont("font-harbor-light", "Harbor Display", "Light", 300, false, false, "woff2", "harbor-display.woff2",
+            listOf("Latin"), 24_020, "a".repeat(64), 1_765_000_000),
+        wordperch.reader.ReaderFont("font-lantern-text", "Lantern Text", "Regular", 400, false, true, "ttf", "lantern-text.ttf",
+            listOf("Latin", "Han"), 6_400_000, "b".repeat(64), 1_765_100_000),
+    )
     private val finishEdits = java.util.concurrent.ConcurrentHashMap<String, List<Long>>()
     private fun readingStats(): wordperch.reader.ReadingStats {
         val today = System.currentTimeMillis() / 86_400_000
@@ -644,6 +652,22 @@ class FakeServer(
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         return when {
             // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
+            path.endsWith("/me/fonts") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.reader.ReaderFonts(readerFonts)))
+            path.contains("/me/fonts/") -> {
+                val fontId = path.substringAfterLast('/')
+                when (request.method) {
+                    io.ktor.http.HttpMethod.Delete -> { readerFonts = readerFonts.filter { it.id != fontId }; respond("", HttpStatusCode.NoContent) }
+                    io.ktor.http.HttpMethod.Put -> {
+                        val to = json.decodeFromString<wordperch.reader.FontRename>(request.body.toByteArray().decodeToString()).family
+                        val from = readerFonts.firstOrNull { it.id == fontId }?.family
+                        readerFonts = readerFonts.map { if (it.family == from) it.copy(family = to) else it }
+                        ok(json.encodeToString(wordperch.reader.ReaderFonts(readerFonts)))
+                    }
+                    // Only Harbor Display has a file to draw with; Lantern Text stands for a large font still coming.
+                    else -> if (fontId == "font-harbor-light") respond(harbor, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "font/ttf"))
+                        else respond("{\"error\":\"font_not_found\"}", HttpStatusCode.NotFound, type)
+                }
+            }
             path.endsWith("/me/stats") -> ok(json.encodeToString(readingStats()))
             path.endsWith("/me/stats/goals") -> {
                 val change = json.decodeFromString<wordperch.reader.GoalsChange>(request.body.toByteArray().decodeToString())

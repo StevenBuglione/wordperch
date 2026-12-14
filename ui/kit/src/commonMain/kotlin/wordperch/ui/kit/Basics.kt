@@ -81,15 +81,24 @@ fun WpText(
     onLayout: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
     /** Styles for ranges of the text: a book's italics, bold, note numbers and first letter. */
     spans: List<Pair<IntRange, androidx.compose.ui.text.SpanStyle>> = emptyList(),
+    /** A typeface of the reader's own, in place of the kit's book or interface face. */
+    family: FontFamily? = null,
+    /** The first line's indent, in em. */
+    indent: Float = 0f,
+    /** Words broken with hyphens at line ends, where the platform can. */
+    hyphens: Boolean = false,
+    /** Extra room after each space, in sp. */
+    wordSpacing: Float = 0f,
 ) {
-    val family: FontFamily = if (book) wp.book else wp.ui
+    val face: FontFamily = family ?: if (book) wp.book else wp.ui
     val heavier = if (!wp.bold) weight else when {
         weight.weight < 500 -> FontWeight.SemiBold
         weight.weight < 600 -> FontWeight.SemiBold
         else -> FontWeight.Bold
     }
-    val styled = if (marks.isEmpty() && spans.isEmpty()) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
+    val styled = if (marks.isEmpty() && spans.isEmpty() && wordSpacing == 0f) androidx.compose.ui.text.AnnotatedString(text) else androidx.compose.ui.text.buildAnnotatedString {
         append(text)
+        if (wordSpacing != 0f) for (i in text.indices) if (text[i] == ' ') addStyle(androidx.compose.ui.text.SpanStyle(letterSpacing = (letterSpacing + wordSpacing).sp), i, i + 1)
         for ((r, style) in spans) {
             val from = r.first.coerceIn(0, text.length); val to = (r.last + 1).coerceIn(0, text.length)
             if (to > from) addStyle(style, from, to)
@@ -103,7 +112,10 @@ fun WpText(
         text = styled,
         modifier = modifier,
         style = TextStyle(
-            color = color, fontSize = size.sp, fontWeight = heavier, fontFamily = family, textAlign = align,
+            color = color, fontSize = size.sp, fontWeight = heavier, fontFamily = face, textAlign = align,
+            textIndent = if (indent > 0f) androidx.compose.ui.text.style.TextIndent(firstLine = indent.em) else null,
+            hyphens = if (hyphens) androidx.compose.ui.text.style.Hyphens.Auto else androidx.compose.ui.text.style.Hyphens.Unspecified,
+            lineBreak = if (hyphens) androidx.compose.ui.text.style.LineBreak.Paragraph else androidx.compose.ui.text.style.LineBreak.Unspecified,
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
             lineHeight = lineHeight?.em ?: TextStyle.Default.lineHeight,
             letterSpacing = letterSpacing.sp,

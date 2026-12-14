@@ -75,6 +75,15 @@ class AndroidPlatform(private val context: Context) : Platform {
         }.getOrNull()
 
     override val timeZone: String get() = java.util.TimeZone.getDefault().id
+    // Android draws a font from a file, so each of the reader's fonts is written to the app's cache once (#144).
+    override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font? = runCatching {
+        val dir = java.io.File(context.cacheDir, "reader-fonts").apply { mkdirs() }
+        val file = java.io.File(dir, id.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".font")
+        if (!file.exists() || file.length() != data.size.toLong()) file.writeBytes(data)
+        androidx.compose.ui.text.font.Font(file, androidx.compose.ui.text.font.FontWeight(weight),
+            if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
+    }.getOrNull()
+    override val hyphenation: Boolean get() = true
     override val deviceName: String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }?.take(64)
             ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(64)

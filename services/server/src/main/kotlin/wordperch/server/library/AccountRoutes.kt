@@ -96,6 +96,45 @@ internal fun Route.accountRoutes(ctx: ServerContext) {
                 call.respond(wordperch.reader.FinishDates(active().changeFinish(call.token(), change)))
             }
         }
+        get("$prefix/fonts") {
+            call.privateResponse()
+            call.respond(active().fonts(call.token(), display))
+        }
+        get("$prefix/fonts/{id}") {
+            val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("font_not_found")
+            val (bytes, sha) = active().fontData(call.token(), id, display)
+            call.privateResponse()
+            call.response.header(HttpHeaders.ETag, "\"$sha\"")
+            val type = if (bytes.size >= 4 && bytes[0] == 'O'.code.toByte()) "otf" else "ttf"
+            call.respondBytes(bytes, ContentType("font", type))
+        }
+        if (!display) {
+            post("$prefix/fonts") {
+                if (!call.trustedMutation(config)) return@post
+                val limit = wordperch.reader.ReaderFonts.MAX_FILE_BYTES
+                val length = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                if (length != null && length > limit) throw ReaderFailure("font_too_large")
+                val channel = call.receiveChannel()
+                val bytes = channel.readRemaining(limit + 1).readByteArray()
+                if (bytes.size > limit) throw ReaderFailure("font_too_large")
+                val name = call.request.queryParameters["name"].orEmpty()
+                call.privateResponse()
+                call.respond(active().addFont(call.token(), name, bytes))
+            }
+            put("$prefix/fonts/{id}") {
+                if (!call.trustedMutation(config)) return@put
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("font_not_found")
+                val change = call.sourceRequest<wordperch.reader.FontRename>("invalid_font_name", 1_000) ?: return@put
+                call.privateResponse()
+                call.respond(active().renameFont(call.token(), id, change))
+            }
+            delete("$prefix/fonts/{id}") {
+                if (!call.trustedMutation(config)) return@delete
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("font_not_found")
+                active().removeFont(call.token(), id)
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
         get("$prefix/books/{id}/marks") {
             val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("book_not_found")
             call.privateResponse()

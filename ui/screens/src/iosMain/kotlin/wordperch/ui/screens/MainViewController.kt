@@ -62,6 +62,9 @@ class IosPlatform : Platform {
 
     override val deviceName: String = UIDevice.currentDevice.name.take(64)
     override val timeZone: String get() = NSTimeZone.localTimeZone.name
+    override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font =
+        androidx.compose.ui.text.platform.Font(id, data, androidx.compose.ui.text.font.FontWeight(weight),
+            if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
     override val swipesBack: Boolean get() = true
 
     override val speaker: Speaker by lazy { IosSpeaker() }

@@ -26,6 +26,8 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.junrar)
     implementation(libs.imageio.webp)
+    // Google's Brotli decoder, to unpack WOFF2 fonts a reader uploads (#144).
+    implementation(libs.brotli.dec)
     implementation(libs.openui.lang)
     implementation(project(":shared:core"))
     implementation(project(":shared:intelligence"))

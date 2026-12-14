@@ -20,6 +20,7 @@
 | Lending a book to another reader: loans, renewals, recalls and the owner's switch | [Loans](src/main/kotlin/wordperch/server/library/Loans.kt), [Library](src/main/kotlin/wordperch/server/library/Library.kt), [decision record](../../docs/v2.0/platform/lending.md) |
 | Reading while the library is down: offline access, prepared originals under the owner's cap | [OfflineCopies](src/main/kotlin/wordperch/server/library/OfflineCopies.kt), [Library](src/main/kotlin/wordperch/server/library/Library.kt), [decision record](../../docs/v2.0/platform/offline.md) |
 | Reading statistics, goals and finish history, from confirmed reading | [ReadingStatsStore](src/main/kotlin/wordperch/server/reading/ReadingStatsStore.kt), [decision record](../../docs/v2.0/platform/reading-stats.md) |
+| Reader fonts: checked uploads (WOFF and WOFF2 unpacked), kept per reader, read by the reader's devices and TV | [FontFiles](src/main/kotlin/wordperch/server/fonts/FontFiles.kt), [ReaderFontStore](src/main/kotlin/wordperch/server/fonts/ReaderFontStore.kt), [decision record](../../docs/v2.0/platform/reader-fonts.md) |
 | Readers' secrets: library accounts and AI keys | [vault](src/main/kotlin/wordperch/server/vault), [decision record](../../docs/v2.0/platform/credential-vault.md) |
 | Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 

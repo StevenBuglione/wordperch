@@ -62,6 +62,8 @@ commons-compress = { module = "org.apache.commons:commons-compress", version.ref
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 imageio-webp = { module = "com.twelvemonkeys.imageio:imageio-webp", version.ref = "twelvemonkeys" }
+# Google's Brotli decoder (MIT), to unpack WOFF2 fonts a reader uploads (#144).
+brotli-dec = { module = "org.brotli:dec", version = "0.1.2" }
 openui-lang = { module = "com.openui:openui-lang", version.ref = "openui" }
 sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 flyway = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }

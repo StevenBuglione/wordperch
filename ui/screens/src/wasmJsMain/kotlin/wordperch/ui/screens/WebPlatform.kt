@@ -71,6 +71,9 @@ class WebPlatform : Platform {
 
     override val deviceName: String = browserName().take(64)
     override val timeZone: String get() = browserTimeZone()
+    override fun font(id: String, data: ByteArray, weight: Int, italic: Boolean): androidx.compose.ui.text.font.Font =
+        androidx.compose.ui.text.platform.Font(id, data, androidx.compose.ui.text.font.FontWeight(weight),
+            if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal)
 
     override val canPickFiles: Boolean get() = true
 

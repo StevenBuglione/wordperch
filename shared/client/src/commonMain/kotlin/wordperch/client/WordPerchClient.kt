@@ -878,6 +878,18 @@ class WordPerchClient(
     suspend fun changeFinish(change: wordperch.reader.FinishChange): List<Long> =
         http.post("${me(false)}/stats/finishes") { mutation(); contentType(ContentType.Application.Json); setBody(change) }
             .ok<wordperch.reader.FinishDates>().finishes
+    /** The fonts the reader added for their own reading (#144); a paired TV reads them too. */
+    suspend fun fonts(display: Boolean = false): wordperch.reader.ReaderFonts = http.get("${me(display)}/fonts").ok()
+    /** One of the reader's fonts as plain OpenType, or null once it's gone. */
+    suspend fun fontFile(id: String, display: Boolean = false): ByteArray? = http.get("${me(display)}/fonts/$id").bytesOrNull()
+    /** Adds a TTF, OTF, WOFF or WOFF2 file; the server checks it first and refuses a damaged or oversized one. */
+    suspend fun addFont(fileName: String, file: ByteArray): wordperch.reader.ReaderFont = http.post("${me(false)}/fonts") {
+        mutation(); parameter("name", fileName); contentType(ContentType.Application.OctetStream); setBody(file)
+    }.ok()
+    /** Renames the typeface the font [id] belongs to. */
+    suspend fun renameFont(id: String, family: String): wordperch.reader.ReaderFonts =
+        http.put("${me(false)}/fonts/$id") { mutation(); contentType(ContentType.Application.Json); setBody(wordperch.reader.FontRename(family)) }.ok()
+    suspend fun removeFont(id: String) { http.delete("${me(false)}/fonts/$id") { mutation() }.ok<Unit>() }
     suspend fun bookMarks(bookId: String, display: Boolean = false): BookMarks = http.get("${me(display)}/books/$bookId/marks").ok()
     suspend fun markBook(bookId: String, finished: Boolean? = null, hidden: Boolean? = null, next: Boolean? = null, display: Boolean = false, rating: String? = null): BookMarks =
         http.put("${me(display)}/books/$bookId/marks") { mutation(); contentType(ContentType.Application.Json); setBody(BookMarksChange(finished, hidden, next, rating)) }.ok()

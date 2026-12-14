@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -216,7 +217,7 @@ internal val pageThemes = listOf(
 
 /** The page's display settings, which a book can keep its own of. Focus pace and words stay one per device. */
 private val bookLookKeys = listOf("reader.theme", "reader.font", SCALE_KEY, "reader.spacing", "reader.margins", "reader.justify",
-    "reader.dropCaps", "reader.layout", "reader.columns")
+    "reader.dropCaps", "reader.layout", "reader.columns", "reader.paragraphs", "reader.indent", "reader.letters", "reader.words", "reader.hyphens")
 
 /**
  * Display settings for one book on this device, falling back to the device's own, which Settings sets.
@@ -242,16 +243,53 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     /** Whether this book has a look of its own, apart from the device's default. */
     var ownLook by mutableStateOf(keep.hasOwn()); private set
     var theme by mutableStateOf(pageThemes.firstOrNull { it.id == store.get("reader.theme") } ?: pageThemes[0]); private set
-    var serif by mutableStateOf(store.get("reader.font") != "inter"); private set
+    /** "newsreader", "inter", or "font:" and the name of one of the reader's own typefaces (#144). */
+    var font by mutableStateOf(store.get("reader.font") ?: "newsreader"); private set
+    /** Serif unless Inter: the reader's own typefaces fall back to Newsreader until they load. */
+    val serif: Boolean get() = font != "inter"
+    /** The reader's own typeface this page is set in, if it is. */
+    val ownFont: String? get() = font.takeIf { it.startsWith("font:") }?.removePrefix("font:")
     var scale by mutableFloatStateOf(store.get(SCALE_KEY)?.toFloatOrNull()?.takeIf { it in 0.5f..2f } ?: 1f); private set
     var spacing by mutableStateOf(store.get("reader.spacing") ?: "normal"); private set
     var margins by mutableStateOf(store.get("reader.margins") ?: "normal"); private set
     var justify by mutableStateOf(store.get("reader.justify") == "on"); private set
+    // Fine layout (#144): each is a preset's id or a custom number, and unset keeps the book as it's set.
+    var paragraphs by mutableStateOf(store.get("reader.paragraphs")); private set
+    var indent by mutableStateOf(store.get("reader.indent")); private set
+    var letters by mutableStateOf(store.get("reader.letters")); private set
+    var words by mutableStateOf(store.get("reader.words")); private set
+    /** Words broken at line ends, where the platform can. */
+    var hyphens by mutableStateOf(store.get("reader.hyphens") == "on"); private set
     /** Focus reading's pace, in words a minute. */
     var pace by mutableIntStateOf(store.get("reader.focusWpm")?.toIntOrNull()?.takeIf { it in 150..900 } ?: 350); private set
 
     fun theme(t: PageTheme) { theme = t; keep.put("reader.theme", t.id) ; ownLook = keep.hasOwn() }
-    fun serif(on: Boolean) { serif = on; keep.put("reader.font", if (on) "newsreader" else "inter") ; ownLook = keep.hasOwn() }
+    fun serif(on: Boolean) = typeface(if (on) "newsreader" else "inter")
+    fun typeface(id: String) { font = id; keep.put("reader.font", id) ; ownLook = keep.hasOwn() }
+    fun hyphens(on: Boolean) { hyphens = on; keep.put("reader.hyphens", if (on) "on" else "off") ; ownLook = keep.hasOwn() }
+    /** What [control] is set to: a preset's id, a custom number, or null for its default. */
+    fun stored(control: LayoutControl): String? = when (control.key) {
+        "reader.spacing" -> spacing; "reader.margins" -> margins; "reader.paragraphs" -> paragraphs
+        "reader.indent" -> indent; "reader.letters" -> letters; "reader.words" -> words; else -> null
+    }
+    fun set(control: LayoutControl, value: String) {
+        when (control.key) {
+            "reader.spacing" -> spacing = value; "reader.margins" -> margins = value; "reader.paragraphs" -> paragraphs = value
+            "reader.indent" -> indent = value; "reader.letters" -> letters = value; "reader.words" -> words = value
+            else -> return
+        }
+        keep.put(control.key, value); ownLook = keep.hasOwn()
+    }
+    /** The page's fine layout, as numbers the views draw with. [hyphenation] says whether this platform can break words. */
+    fun setting(hyphenation: Boolean = false) = PageSetting(
+        lineFactor = PageLayout.lineSpacing.value(spacing),
+        paragraphEm = PageLayout.paragraphs.value(paragraphs).takeIf { it >= 0f },
+        indentEm = PageLayout.indent.value(indent),
+        letterEm = PageLayout.letters.value(letters),
+        wordEm = PageLayout.words.value(words),
+        hyphens = hyphenation && hyphens,
+        customMargin = PageLayout.margins.value(margins).takeIf { it >= 0f },
+    )
     fun scale(v: Float) { scale = v; keep.put(SCALE_KEY, v.toString()) ; ownLook = keep.hasOwn() }
     fun spacing(v: String) { spacing = v; keep.put("reader.spacing", v) ; ownLook = keep.hasOwn() }
     fun margins(v: String) { margins = v; keep.put("reader.margins", v) ; ownLook = keep.hasOwn() }
@@ -293,17 +331,22 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     fun useDefault() { keep.forget(); ownLook = false; reload() }
     private fun reload() {
         theme = pageThemes.firstOrNull { it.id == store.get("reader.theme") } ?: pageThemes[0]
-        serif = store.get("reader.font") != "inter"
+        font = store.get("reader.font") ?: "newsreader"
         scale = store.get(SCALE_KEY)?.toFloatOrNull()?.takeIf { it in 0.5f..2f } ?: 1f
         spacing = store.get("reader.spacing") ?: "normal"
         margins = store.get("reader.margins") ?: "normal"
         justify = store.get("reader.justify") == "on"
+        paragraphs = store.get("reader.paragraphs")
+        indent = store.get("reader.indent")
+        letters = store.get("reader.letters")
+        words = store.get("reader.words")
+        hyphens = store.get("reader.hyphens") == "on"
         dropCaps = store.get("reader.dropCaps") != "off"
         layout = store.get("reader.layout") ?: "scroll"
         columns = store.get("reader.columns")?.toIntOrNull()?.takeIf { it in 1..2 } ?: 2
     }
 
-    fun lineHeight(base: Float) = base * when (spacing) { "compact" -> 0.88f; "relaxed" -> 1.14f; else -> 1f }
+    fun lineHeight(base: Float) = base * PageLayout.lineSpacing.value(spacing)
 
     // Text or Original belongs to this one book on this device, apart from its look (#124).
     private val pdfKey = book?.let { "reader.pdfView.$it" }
@@ -959,8 +1002,11 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val drawer = phone && (sheet == "type" || sheet == "contents")
     val phoneSheet = phone && sheet != null && !playback && !drawer
     val size = wp.sizes.typeReadingSize * look.scale
-    val side = when (look.margins) { "narrow" -> if (phone) 16.dp else 24.dp; "wide" -> if (phone) 40.dp else 72.dp; else -> if (phone) 26.dp else 40.dp }
-    val measure = when (look.margins) { "narrow" -> 760.dp; "wide" -> 520.dp; else -> if (phone) 680.dp else 600.dp }
+    val setting = look.setting(model.platform.hyphenation)
+    // A custom margin sets the side margin, and the line narrows as it grows (#144).
+    val custom = setting.customMargin
+    val side = if (custom != null) custom.dp else when (look.margins) { "narrow" -> if (phone) 16.dp else 24.dp; "wide" -> if (phone) 40.dp else 72.dp; else -> if (phone) 26.dp else 40.dp }
+    val measure = if (custom != null) (800f - 4f * custom).coerceIn(480f, 760f).dp else when (look.margins) { "narrow" -> 760.dp; "wide" -> 520.dp; else -> if (phone) 680.dp else 600.dp }
     // Ctrl+F (Cmd+F) searches the book, since a browser's own find can't see text drawn on a canvas.
     DisposableEffect(book) {
         model.onFind = { if (sheet == null) { sheet = "find"; controls = false } }
@@ -1057,7 +1103,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     val safe = LocalSafeInsets.current ?: androidx.compose.foundation.layout.WindowInsets.safeDrawing
     val glass = wordperch.ui.kit.rememberWpGlass()
-    androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass, LocalPlaceOffer provides proposal) {
+    LaunchedEffect(Unit) { ReaderTypefaces.refresh(model, display = false) }
+    androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass, LocalPlaceOffer provides proposal,
+        LocalPageSetting provides setting, LocalReaderFamily provides rememberReaderFamily(model, look, display = false)) {
     // A short chapter may have nothing to scroll. When reduced motion is on,
     // present the loaded text even if the initial jump never moves the list.
     val pageSurface = if (wp.reduceMotion) Modifier.presentOnChange(book.edition, texts.size, aim, notes.size) else Modifier
@@ -1078,7 +1126,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             state = list,
             modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { controls = !controls; sheet = null } },
             contentPadding = PaddingValues(start = side, end = side, top = 58.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy((size * if (phone) 0.9f else 0.82f).dp),
+            verticalArrangement = Arrangement.spacedBy(setting.gap(size, (size * if (phone) 0.9f else 0.82f).dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             itemsIndexed(if (chapterBlocks.isEmpty()) emptyList() else blocks.subList(chapterBlocks.first, chapterBlocks.last + 1), key = { _, b -> b.id }) { item, block ->
@@ -1086,7 +1134,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 Box(Modifier.widthIn(max = measure)) {
                     val text = @Composable {
                         LaunchedEffect(block.href) { loadMarkup(block.href) }
-                        BlockText(client, book.edition, blocks, index, texts, size, look, (size * if (phone) 0.9f else 0.82f).dp,
+                        BlockText(client, book.edition, blocks, index, texts, size, look, setting.gap(size, (size * if (phone) 0.9f else 0.82f).dp),
                             onTops = { tops[block.id] = it }, onReach = { reach[block.id] = it }, marks = markup[block.href], onNote = { footnote = it; controls = false },
                             marked = { a, b -> notes.filter { it.placement == null && it.href == block.href && it.start < b && it.end > a }.map { maxOf(it.start, a) until minOf(it.end, b) } },
                             onTap = { controls = !controls; sheet = null },
@@ -1424,14 +1472,17 @@ internal fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
     return listOfNotNull(
         MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
         MenuRow("Text size", pct(look.scale), choices = { scales.map { v -> MenuChoice(pct(v), kotlin.math.abs(v - look.scale) < 0.001f) { look.scale(v) } } }),
-        MenuRow("Typeface", if (look.serif) "Newsreader" else "Inter", choices = {
-            listOf(MenuChoice("Newsreader", look.serif) { look.serif(true) }, MenuChoice("Inter", !look.serif) { look.serif(false) })
+        MenuRow("Typeface", look.ownFont ?: if (look.serif) "Newsreader" else "Inter", choices = {
+            (listOf("newsreader" to "Newsreader", "inter" to "Inter") + ReaderTypefaces.fonts?.families?.keys.orEmpty().map { "font:$it" to it })
+                .map { (id, name) -> MenuChoice(name, look.font == id) { look.typeface(id) } }
         }),
-        MenuRow("Layout", look.spacing.replaceFirstChar { it.uppercase() }, choices = {
-            listOf(MenuChoice("Line spacing", header = true)) +
-                listOf("compact" to "Compact", "normal" to "Normal", "relaxed" to "Relaxed").map { (k, l) -> MenuChoice(l, look.spacing == k) { look.spacing(k) } } +
-                MenuChoice("Margins", header = true) +
-                listOf("narrow" to "Narrow", "normal" to "Normal", "wide" to "Wide").map { (k, l) -> MenuChoice(l, look.margins == k) { look.margins(k) } } +
+        MenuRow("Layout", PageLayout.lineSpacing.label(look.spacing), choices = {
+            // Presets here; More display settings has a custom value for each.
+            PageLayout.all.flatMap { control ->
+                listOf(MenuChoice(control.title, header = true)) + control.presets.map { (id, label) ->
+                    MenuChoice(label, control.choice(look.stored(control)) == id) { look.set(control, id) }
+                }
+            } +
                 MenuChoice("Alignment", header = true) +
                 listOf(MenuChoice("Left", !look.justify) { look.justify(false) }, MenuChoice("Justified", look.justify) { look.justify(true) }) +
                 MenuChoice("First letter", header = true) +
@@ -1447,6 +1498,7 @@ internal fun pageMenu(look: ReaderLook, onMore: () -> Unit): List<MenuRow> {
 /** Display: the page's theme, typeface, size, spacing, margins and justification, as the prototype's sheet. */
 @Composable
 internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pdf: Boolean = false, pages: Boolean = false) {
+    val own = ReaderTypefaces.fonts?.families?.keys?.toList().orEmpty()
     val c = wp.colors
     // A text PDF reads as text, or as its pages in their original layout (#124).
     if (pdf) {
@@ -1477,11 +1529,17 @@ internal fun ColumnScope.DisplayOptions(look: ReaderLook, platform: Platform, pd
             ReadingStep("Text size", "${(scales[at] * 100).roundToInt()}%",
                 "Smaller", "Larger", at > 0, at < scales.lastIndex,
                 { scales.getOrNull(at - 1)?.let(look::scale) }, { scales.getOrNull(at + 1)?.let(look::scale) })
-            Choice("Typeface", listOf("serif" to "Newsreader", "sans" to "Inter"), if (look.serif) "serif" else "sans") { look.serif(it == "serif") }
+            TypefaceChoice(look, own)
+            LayoutChoice(look, PageLayout.letters)
+            LayoutChoice(look, PageLayout.words)
         } else {
-            Choice("Line spacing", listOf("compact" to "Compact", "normal" to "Normal", "relaxed" to "Relaxed"), look.spacing, look::spacing)
-            Choice("Margins", listOf("narrow" to "Narrow", "normal" to "Normal", "wide" to "Wide"), look.margins, look::margins)
+            // Book keeps the spacing and indents the book is set with; each control overrides only itself (#144).
+            LayoutChoice(look, PageLayout.lineSpacing)
+            LayoutChoice(look, PageLayout.paragraphs)
+            LayoutChoice(look, PageLayout.indent)
+            LayoutChoice(look, PageLayout.margins)
             Choice("Alignment", listOf("left" to "Left", "justify" to "Justified"), if (look.justify) "justify" else "left") { look.justify(it == "justify") }
+            if (platform.hyphenation) Choice("Hyphenation", listOf("off" to "Off", "on" to "On"), if (look.hyphens) "on" else "off") { look.hyphens(it == "on") }
             Choice("First letter", listOf("large" to "Large", "plain" to "Plain"), if (look.dropCaps) "large" else "plain") { look.dropCaps(it == "large") }
             Choice("Layout", listOf("scroll" to "Scroll", "pages" to "Pages"), look.layout, look::layout)
             if (look.layout == "pages" && !wp.isPhone) Choice("Pages", listOf("1" to "One", "2" to "Two side by side"), look.columns.toString()) { look.columns(it.toInt()) }
@@ -1521,13 +1579,13 @@ private fun Brightness(look: ReaderLook) {
 }
 
 @Composable
-private fun ReadingStep(
+internal fun ReadingStep(
     title: String, value: String, less: String, more: String, canDecrease: Boolean, canIncrease: Boolean,
     decrease: () -> Unit, increase: () -> Unit,
 ) {
     val c = wp.colors
     @Composable fun Step(icon: WpIcon, label: String, enabled: Boolean, action: () -> Unit) {
-        Box(Modifier.size(46.dp).semantics { contentDescription = label }
+        Box(Modifier.size(48.dp).semantics { contentDescription = label }
             .wpTap(rememberInteraction(), action, enabled = enabled), contentAlignment = Alignment.Center) {
             WpIconView(icon, 19f, c.text1)
         }
@@ -1548,6 +1606,58 @@ internal fun Choice(label: String, options: List<Pair<String, String>>, value: S
         WpText(label, 13f, wp.colors.text3, weight = FontWeight.SemiBold, maxLines = 1)
         WpSegmented(options.map { it.second }, options.indexOfFirst { it.first == value },
             { onPick(options[it].first) }, Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * One layout control (#144): its presets, and Custom, which shows a stepper for the exact value. Picking Custom
+ * starts from the value the preset had, so the page doesn't jump.
+ */
+@Composable
+internal fun LayoutChoice(look: ReaderLook, control: LayoutControl) {
+    val stored = look.stored(control)
+    val choice = control.choice(stored)
+    val options = control.presets.map { it.first to it.second } + (LayoutControl.CUSTOM to "Custom")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Choice(control.title, options, choice) { id ->
+            if (id == LayoutControl.CUSTOM) { if (choice != LayoutControl.CUSTOM) look.set(control, PageLayout.customStart(control, stored).toString()) }
+            else look.set(control, id)
+        }
+        if (choice == LayoutControl.CUSTOM) {
+            val v = control.value(stored)
+            ReadingStep("Custom ${control.title.lowercase()}", control.text(v), "Less", "More",
+                v > control.range.start + 0.0001f, v < control.range.endInclusive - 0.0001f,
+                { look.set(control, control.nudge(v, -1).toString()) }, { look.set(control, control.nudge(v, 1).toString()) })
+        }
+    }
+}
+
+/** WordPerch's two typefaces and the reader's own, each shown in itself once it has loaded. */
+@Composable
+internal fun TypefaceChoice(look: ReaderLook, own: List<String>) {
+    val c = wp.colors
+    if (own.isEmpty()) {
+        Choice("Typeface", listOf("newsreader" to "Newsreader", "inter" to "Inter"), if (look.serif) "newsreader" else "inter") { look.typeface(it) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WpText("Typeface", 13f, c.text3, weight = FontWeight.SemiBold, maxLines = 1)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val faces = listOf(Triple("newsreader", "Newsreader", wp.book), Triple("inter", "Inter", wp.ui)) +
+                own.map { Triple("font:$it", it, ReaderTypefaces.family(it)) }
+            for ((id, name, family) in faces) {
+                val on = look.font == id
+                Column(Modifier.width(92.dp).semantics { contentDescription = "$name typeface"; if (on) stateDescription = "Chosen" }
+                    .wpTap(rememberInteraction(), { look.typeface(id) }, role = Role.Button),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (on) c.text1 else c.hairline).padding(if (on) 2.dp else 1.dp)
+                        .clip(RoundedCornerShape(11.dp)).background(c.canvas), contentAlignment = Alignment.Center) {
+                        WpText("Aa", 20f, c.text1, maxLines = 1, family = family ?: wp.book)
+                    }
+                    WpText(name, 12f, if (on) c.text1 else c.text3, weight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -2033,6 +2143,9 @@ private fun BlockText(
     }
     val closing = marks?.filter { it.kind == "figure" && it.start == block.end && parts.lastOrNull()?.let { p -> p.end <= block.end } == true }.orEmpty()
     val c = wp.colors
+    val layout = LocalPageSetting.current
+    val family = LocalReaderFamily.current
+    val opening = remember(marks) { firstBody(marks.orEmpty()) }
     val placed = remember(block.id, shown) { HashMap<Int, Int>() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         for (p in parts) {
@@ -2083,7 +2196,12 @@ private fun BlockText(
                         look.justify && set.heading == null -> androidx.compose.ui.text.style.TextAlign.Justify
                         else -> androidx.compose.ui.text.style.TextAlign.Start
                     },
-                    marks = ranges, mark = c.reading.copy(alpha = 0.16f), onLayout = { laid[0] = it }, spans = set.spans)
+                    marks = ranges, mark = c.reading.copy(alpha = 0.16f), onLayout = { laid[0] = it }, spans = set.spans,
+                    family = family,
+                    letterSpacing = if (set.heading == null) layout.letterEm * size else 0f,
+                    wordSpacing = if (set.heading == null) layout.wordEm * size else 0f,
+                    indent = if (layout.indents(p.start, opening, set.heading != null, set.epigraph)) layout.indentEm else 0f,
+                    hyphens = layout.hyphens && set.heading == null)
             }
         }
         for (figure in closing) BookPicture(client, edition, figure)
