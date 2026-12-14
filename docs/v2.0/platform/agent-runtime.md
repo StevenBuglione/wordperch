@@ -51,12 +51,16 @@ An existing network with the wrong isolation is refused rather than reused.
 
 `startEgress` runs the proxy from `tools/dev/opencode/egress` in a proxy-role container as `65534:65534`. The proxy starts on the provider's egress network and then joins its internal network. Before an agent starts, the runtime checks that the proxy is attached to exactly those two networks and reads its internal IPv4 address. Agents on the internal network get `HTTPS_PROXY=http://<address>:3128`.
 
-The policy is either a list of hosts or the open web:
+An `EgressPolicy` holds the recipe's hosts and the owner's open-web choice:
 
 - **Hosts.** A host is named exactly, or as `*.example.com`, which covers subdomains only.
-- **Open web.** This happens only when the owner chooses it explicitly.
+- **Open web.** Off unless the owner turns it on for agent tasks. When on, it sits beside the recipe's hosts and admits any other public host name.
 
-In both cases the proxy accepts only `CONNECT` to port 443 of a host whose every address is public. Anything else gets 403. Each request is a JSON line on the proxy's output: the host, the port, the decision and the reason. The runtime collects these as `EgressEvent`s. The proxy never sees request content and never terminates TLS.
+In both cases the proxy accepts only `CONNECT` to port 443 of a host whose every address is public. Anything else gets 403. Each request is a JSON line on the proxy's output: the time, the host, the port, the decision, the reason and, for an admitted request, its mode. The mode is `allowlist` for a recipe host and `open` for the open web. A matching `close` line gives the byte counts and the duration. The runtime collects these as `EgressEvent`s and adds the provider. The proxy never sees request content, headers or credentials, and it never terminates TLS.
+
+When either side of a tunnel ends, the proxy closes both at once. A cancelled or killed agent never leaves an upstream stream running ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
+
+`buildEgressImage` builds the proxy image `FROM scratch` from a static build of the proxy, tagged and labelled with the binary's SHA-256. Nothing is pulled. No server builds it yet, because no server code starts an agent until #155. Then the server distribution must carry the proxy binary.
 
 ## Claude on the runtime
 
@@ -84,7 +88,7 @@ On December 14, 2026 the live checks ran on rootless Podman and rootless Docker,
 
 Two synthetic readers each saw only their own `/profile`, owned by `1000` with mode `700`. A note written by one survived to that reader's next run and was absent from the other's. `destroy` stopped a running container and it was gone from the engine. After the run, neither engine had any `wp-agent` container, volume or network left.
 
-The live checks also cover the proxy, volume import and image builds. The proxy check used the local `localhost/wordperch-egress:r3` image. Through it, `example.com:443` was let through, while `github.com:443` and `example.com:80` got 403. A direct connection from the internal network was refused. The log held exactly those three decisions. An imported volume belonged to `1000` with its modes kept, and an image built from scratch carried its labels.
+The live checks also cover the proxy, volume import and image builds. The proxy check used a proxy built from the current source with the local Go. Through it, `example.com:443` was let through, while `github.com:443` and `example.com:80` got 403. A direct connection from the internal network was refused. The log held exactly those three decisions. Every logged decision carried its time and provider. With open web access on beside `example.com`, both `example.com:443` and `example.org:443` connected, logged as `allowlist` and `open`, and `example.org:80` still got 403. An agent that held a tunnel open was then destroyed, and the proxy closed the upstream connection at once. An imported volume belonged to `1000` with its modes kept, and an image built from scratch carried its labels.
 
 On the same day, the Claude lab's `--check` passed on both engines without an account. Its probe ran in Claude's exact container as `1000`, with these results:
 
@@ -116,7 +120,13 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
   -Pwordperch.test.engines=/run/user/$(id -u)/podman/podman.sock,/run/user/$(id -u)/docker.sock
 ```
 
-The live checks need `alpine:3.22` already present on each engine. The proxy check is skipped where `localhost/wordperch-egress:r3` is missing.
+The live checks need `alpine:3.22` already present on each engine. For the proxy checks, build the proxy with the local Go and name it. Without that, only the first proxy check runs, on the lab's `localhost/wordperch-egress:r3` image where it exists.
+
+```sh
+(cd tools/dev/opencode && CGO_ENABLED=0 GOPROXY=off GOFLAGS='-trimpath -buildvcs=false' go build -o /tmp/egress ./egress)
+tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sandbox.*' \
+  -Pwordperch.test.engines=/run/user/$(id -u)/podman/podman.sock,/run/user/$(id -u)/docker.sock -Pwordperch.test.egress=/tmp/egress
+```
 
 ```sh
 tools/dev/claude_reader_lab.py --check                              # Podman, no account
@@ -126,7 +136,7 @@ WORDPERCH_CLAUDE_ENGINE=docker tools/dev/claude_reader_lab.py --check
 ## Next slices
 
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
-2. The egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). The runtime side above is done. Still to do: a managed proxy image for servers, and receipts built from the proxy log.
+2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). Shipping the proxy binary with the server and turning its log into task receipts come with #155.
 3. Build recipe images from a `HarnessRecipe`, with verification, update and rollback.
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images must carry the two harness labels.
 5. Check engines on macOS and Windows.

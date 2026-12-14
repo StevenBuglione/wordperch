@@ -300,7 +300,7 @@ class ClaudeContainers(
     companion object {
         const val PROVIDER = "claude"
         /** Anthropic's sign-in and API hosts, as the recipe declares them. */
-        val EGRESS = EgressPolicy.Hosts(listOf("anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "claude.com", "*.claude.com"))
+        val EGRESS = EgressPolicy(listOf("anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "claude.com", "*.claude.com"))
         private val IMAGE_ID = Regex("sha256:[0-9a-f]{64}")
     }
 }

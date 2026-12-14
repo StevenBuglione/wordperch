@@ -125,21 +125,48 @@ class LiveEngineTest {
         }
     }
 
+    private val egressBinary = System.getProperty("wordperch.test.egress")?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+
+    /** The proxy built from the current source when `-Pwordperch.test.egress` names a build, else the lab's local image. */
+    private fun egressImage(runtime: AgentRuntime, kind: EngineKind): String {
+        egressBinary?.let { return runtime.buildEgressImage(it) }
+        val image = runCatching { runtime.image("localhost/wordperch-egress:r3") }.getOrNull()
+        assumeTrue("set -Pwordperch.test.egress or keep localhost/wordperch-egress:r3 on $kind", image != null)
+        return image!!
+    }
+
+    private fun withProxy(kind: EngineKind, runtime: AgentRuntime, policy: EgressPolicy, block: (EgressProxy, String) -> Unit): EgressProxy {
+        val proxy = runtime.startEgress(PROVIDER, egressImage(runtime, kind), policy)
+        try {
+            block(proxy, proxy.url.removePrefix("http://").replace(':', ' '))
+        } finally {
+            proxy.close()
+            assertEquals(0, settled { runtime.count(PROVIDER, SandboxRole.PROXY) }, "$kind: the proxy is removed")
+            for (network in listOf(runtime.internalNetwork(PROVIDER), runtime.egressNetwork(PROVIDER)))
+                runtime.ready().api.call("DELETE", "/networks/$network", ok = setOf(204, 404, 409))
+        }
+        return proxy
+    }
+
+    /** Podman may still be finishing a removal when its API answers; wait up to ten seconds for a count of zero. */
+    private fun settled(count: () -> Int): Int {
+        val deadline = System.nanoTime() + 10_000_000_000L
+        var now = count()
+        while (now > 0 && System.nanoTime() < deadline) { Thread.sleep(200); now = count() }
+        return now
+    }
+
+    private fun connect(host: String, target: String) =
+        "printf 'CONNECT $host HTTP/1.1\\r\\nHost: $host\\r\\n\\r\\n' | nc -w 10 $target | head -1 | tr -d '\\r'"
+
     @Test
     fun theEgressProxyIsTheOnlyWayOutAndLogsEveryRequest() {
         for ((kind, runtime) in runtimes()) {
-            // The lab-built proxy image already on both engines (#157). Nothing is downloaded.
-            val image = runCatching { runtime.image("localhost/wordperch-egress:r3") }.getOrNull()
-            assumeTrue("localhost/wordperch-egress:r3 is not on $kind", image != null)
-            val proxy = runtime.startEgress(PROVIDER, image!!, EgressPolicy.Hosts(listOf("example.com")))
-            try {
-                val target = proxy.url.removePrefix("http://").replace(':', ' ')
-                fun connect(host: String) =
-                    "printf 'CONNECT $host HTTP/1.1\\r\\nHost: $host\\r\\n\\r\\n' | nc -w 10 $target | head -1 | tr -d '\\r'"
+            val proxy = withProxy(kind, runtime, EgressPolicy(listOf("example.com"))) { proxy, target ->
                 val script = listOf(
-                    "echo \"allowed:$(${connect("example.com:443")})\"",
-                    "echo \"other:$(${connect("github.com:443")})\"",
-                    "echo \"port:$(${connect("example.com:80")})\"",
+                    "echo \"allowed:$(${connect("example.com:443", target)})\"",
+                    "echo \"other:$(${connect("github.com:443", target)})\"",
+                    "echo \"port:$(${connect("example.com:80", target)})\"",
                     "nc -w 3 93.184.215.14 443 </dev/null && echo direct:open || echo direct:refused",
                 ).joinToString("\n")
                 val lines = run(runtime, script, network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy.url)).lines()
@@ -147,14 +174,56 @@ class LiveEngineTest {
                 assertTrue("other:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
                 assertTrue("port:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
                 assertTrue("direct:refused" in lines, "$kind: $lines")
-            } finally {
-                proxy.close()
             }
-            val decisions = proxy.events.filter { it.decision != null }.map { "${it.decision} ${it.host}:${it.port}" }
-            assertEquals(listOf("allow example.com:443", "deny github.com:443", "deny example.com:80"), decisions, "$kind")
-            assertEquals(0, runtime.count(PROVIDER, SandboxRole.PROXY), "$kind: the proxy is removed")
-            for (network in listOf(runtime.internalNetwork(PROVIDER), runtime.egressNetwork(PROVIDER)))
-                runtime.ready().api.call("DELETE", "/networks/$network", ok = setOf(204, 404, 409))
+            val decisions = proxy.events.filter { it.decision != null }
+            assertEquals(listOf("allow example.com:443", "deny github.com:443", "deny example.com:80"),
+                decisions.map { "${it.decision} ${it.host}:${it.port}" }, "$kind")
+            assertTrue(decisions.all { it.time != null && it.provider == PROVIDER }, "$kind: $decisions")
+            if (egressBinary != null) assertEquals("allowlist", decisions.first().mode, "$kind")
+        }
+    }
+
+    @Test
+    fun openWebAccessIsLoggedApartFromTheRecipesHosts() {
+        assumeTrue("set -Pwordperch.test.egress to a build of the current proxy", egressBinary != null)
+        for ((kind, runtime) in runtimes()) {
+            val proxy = withProxy(kind, runtime, EgressPolicy(listOf("example.com"), openWeb = true)) { proxy, target ->
+                val script = listOf(
+                    "echo \"recipe:$(${connect("example.com:443", target)})\"",
+                    "echo \"open:$(${connect("example.org:443", target)})\"",
+                    "echo \"port:$(${connect("example.org:80", target)})\"",
+                ).joinToString("\n")
+                val lines = run(runtime, script, network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy.url)).lines()
+                assertTrue(lines.any { it.startsWith("recipe:HTTP/1.1 200") } && lines.any { it.startsWith("open:HTTP/1.1 200") }, "$kind: $lines")
+                assertTrue("port:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
+            }
+            assertEquals(listOf("allow example.com allowlist", "allow example.org open", "deny example.org null"),
+                proxy.events.filter { it.decision != null }.map { "${it.decision} ${it.host} ${it.mode}" }, "$kind")
+        }
+    }
+
+    @Test
+    fun cancellingAnAgentClosesItsUpstreamConnection() {
+        assumeTrue("set -Pwordperch.test.egress to a build of the current proxy", egressBinary != null)
+        for ((kind, runtime) in runtimes()) {
+            withProxy(kind, runtime, EgressPolicy(listOf("example.com"))) { proxy, target ->
+                // The agent opens a tunnel and holds it, as a model stream does, until WordPerch cancels it (#159).
+                val agent = runtime.start(SandboxRun(SandboxRole.AGENT, runtime.image("alpine:3.22"), listOf("/bin/sh", "-c",
+                    "(printf 'CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\n'; sleep 120) | nc $target"),
+                    network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy.url), provider = PROVIDER,
+                    memoryMiB = 64, processes = 16))
+                try {
+                    val status = agent.inputStream.bufferedReader().readLine().orEmpty()
+                    assertTrue(status.startsWith("HTTP/1.1 200"), "$kind: $status")
+                } finally {
+                    agent.destroy()
+                }
+                val deadline = System.nanoTime() + 10_000_000_000L
+                while (proxy.events.none { it.event == "close" } && System.nanoTime() < deadline) Thread.sleep(100)
+                val closed = proxy.events.singleOrNull { it.event == "close" }
+                assertTrue(closed != null && closed.host == "example.com", "$kind: the upstream connection stays open after cancel")
+                assertEquals(0, settled { runtime.count(PROVIDER, SandboxRole.AGENT) }, "$kind: the agent is gone")
+            }
         }
     }
 

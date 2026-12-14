@@ -24,6 +24,7 @@ import wordperch.intelligence.sandbox.SandboxRefused
 import wordperch.intelligence.sandbox.SandboxRole
 import wordperch.intelligence.sandbox.SandboxRun
 import wordperch.intelligence.sandbox.TarEntry
+import wordperch.intelligence.sandbox.buildEgressImage
 import wordperch.intelligence.sandbox.startEgress
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeReaders
@@ -75,8 +76,7 @@ internal object ClaudeLab {
             exitProcess(4)
         }
         val image = ClaudeImage.build(runtime, install, glibc, trust)
-        val egressImage = runtime.buildImage(tag("localhost/wordperch-egress:lab", Path.of(args[4])),
-            listOf(TarEntry("egress", Files.readAllBytes(Path.of(args[4])), 0x1ed)), EgressProxy.USER, listOf("/egress"))
+        val egressImage = runtime.buildEgressImage(Path.of(args[4]))
         val egress = runtime.startEgress(ClaudeContainers.PROVIDER, egressImage, ClaudeContainers.EGRESS)
         println("Sandbox: ${if (status.facts.rootless) "rootless" else "ROOTFUL"} ${kind.name.lowercase()} ${status.facts.version}, " +
             "image ${image.take(19)}…, Anthropic-only egress proxy")

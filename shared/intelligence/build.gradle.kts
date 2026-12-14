@@ -24,4 +24,6 @@ kotlin.sourceSets.test {
 // run only when the sockets are named: -Pwordperch.test.engines=/run/user/<uid>/podman/podman.sock,... (#154).
 tasks.test {
     providers.gradleProperty("wordperch.test.engines").orNull?.let { systemProperty("wordperch.test.engines", it) }
+    // A static build of tools/dev/opencode/egress for the proxy checks; without it they use the lab's local image.
+    providers.gradleProperty("wordperch.test.egress").orNull?.let { systemProperty("wordperch.test.egress", it) }
 }

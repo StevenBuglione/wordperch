@@ -1,5 +1,8 @@
 package wordperch.intelligence.sandbox
 
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
@@ -8,33 +11,49 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * One line of the egress proxy's log: what was asked for and what the proxy decided. The proxy never sees request
- * content, because it only tunnels CONNECT to port 443 and never terminates TLS.
+ * One line of the egress proxy's log, for [provider]: when, what was asked for, what the proxy decided and, for an
+ * admitted request, which [mode] admitted it ("allowlist" for the recipe's hosts, "open" for the owner's open web
+ * access). `close` lines carry the same request [id]. The proxy never sees request content, because it only tunnels
+ * CONNECT to port 443 and never terminates TLS.
  */
-data class EgressEvent(val event: String, val host: String?, val port: String?, val decision: String?, val reason: String?) {
+data class EgressEvent(
+    val event: String,
+    val host: String?,
+    val port: String?,
+    val decision: String?,
+    val reason: String?,
+    val mode: String? = null,
+    val id: Long? = null,
+    val time: String? = null,
+    val provider: String? = null,
+) {
     companion object {
-        fun parse(line: String): EgressEvent? = runCatching {
+        fun parse(line: String, provider: String? = null): EgressEvent? = runCatching {
             val json = Json.parseToJsonElement(line) as JsonObject
             fun text(key: String) = json[key]?.jsonPrimitive?.contentOrNull
-            EgressEvent(text("event") ?: return null, text("host"), text("port"), text("decision"), text("reason"))
+            EgressEvent(text("event") ?: return null, text("host"), text("port"), text("decision"), text("reason"),
+                text("mode"), text("id")?.toLongOrNull(), text("time"), provider)
         }.getOrNull()
     }
 }
 
 /**
- * Which hosts the proxy lets an agent reach on port 443: the recipe's list, where `*.example.com` admits any name
- * below `example.com` but not `example.com` itself, or any public host name when the owner allows open web access.
- * Addresses that resolve to private, loopback or link-local networks are always refused by the proxy.
+ * Which hosts the proxy lets an agent reach on port 443: the recipe's [hosts], where `*.example.com` admits any name
+ * below `example.com` but not `example.com` itself, and, only when the owner turns on open web access for agent
+ * tasks, any other public host name too. Each admitted request is logged with the mode that admitted it. Addresses
+ * that resolve to private, loopback or link-local networks are always refused by the proxy.
  */
-sealed interface EgressPolicy {
-    data class Hosts(val hosts: List<String>) : EgressPolicy {
-        init {
-            require(hosts.isNotEmpty() && hosts.all { HOST.matches(it) && !it.substringAfterLast('.').all(Char::isDigit) }) {
-                "egress hosts must be lowercase host names"
-            }
+data class EgressPolicy(val hosts: List<String>, val openWeb: Boolean = false) {
+    init {
+        require(hosts.isNotEmpty() || openWeb) { "an egress policy needs hosts or open web access" }
+        require(hosts.all { HOST.matches(it) && !it.substringAfterLast('.').all(Char::isDigit) }) {
+            "egress hosts must be lowercase host names"
         }
     }
-    data object OpenWeb : EgressPolicy
+
+    /** The proxy's arguments for this policy. */
+    internal val arguments: List<String>
+        get() = (if (hosts.isEmpty()) emptyList() else listOf("-allow", hosts.joinToString(","))) + (if (openWeb) listOf("-open") else emptyList())
 
     companion object {
         private val HOST = Regex("(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
@@ -56,7 +75,7 @@ class EgressProxy internal constructor(
     private val reader = thread(isDaemon = true, name = "egress-log") {
         runCatching {
             process.inputStream.bufferedReader().forEachLine { line ->
-                EgressEvent.parse(line)?.let { event -> log += event; runCatching { listener(event) } }
+                EgressEvent.parse(line, provider)?.let { event -> log += event; runCatching { listener(event) } }
             }
         }
     }
@@ -75,7 +94,19 @@ class EgressProxy internal constructor(
     companion object {
         const val PORT = 3128
         const val USER = "65534:65534"
+        const val LABEL = "dev.wordperch.egress.sha256"
     }
+}
+
+/**
+ * Builds the proxy image from [binary], a static build of `tools/dev/opencode/egress`, `FROM scratch` with nothing else
+ * in it. The tag and the `dev.wordperch.egress.sha256` label carry the binary's digest. Nothing is pulled.
+ */
+fun AgentRuntime.buildEgressImage(binary: Path): String {
+    val bytes = Files.readAllBytes(binary)
+    val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    return buildImage("localhost/wordperch-egress:${digest.take(16)}", listOf(TarEntry("egress", bytes, 0x1ed)),
+        EgressProxy.USER, listOf("/egress"), mapOf(EgressProxy.LABEL to digest))
 }
 
 /**
@@ -86,10 +117,7 @@ class EgressProxy internal constructor(
 fun AgentRuntime.startEgress(provider: String, image: String, policy: EgressPolicy, listener: (EgressEvent) -> Unit = {}): EgressProxy {
     val internal = internalNetwork(provider)
     val outbound = egressNetwork(provider)
-    val arguments = listOf("-listen", ":${EgressProxy.PORT}") + when (policy) {
-        is EgressPolicy.Hosts -> listOf("-allow", policy.hosts.joinToString(","))
-        EgressPolicy.OpenWeb -> listOf("-open")
-    }
+    val arguments = listOf("-listen", ":${EgressProxy.PORT}") + policy.arguments
     val process = start(SandboxRun(SandboxRole.PROXY, image, arguments, entrypoint = listOf("/egress"),
         network = SandboxNetwork.Outbound(outbound), user = EgressProxy.USER, memoryMiB = 64, processes = 64, provider = provider))
     try {

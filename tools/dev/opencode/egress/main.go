@@ -2,6 +2,7 @@
 //
 //	egress -listen :3128 -allow openrouter.ai[,models.dev]
 //	egress -listen :3128 -open
+//	egress -listen :3128 -allow api.example.com -open
 //
 // The proxy sits on two container networks: the internal one, which has no route out, and an
 // egress one. It accepts only HTTP CONNECT to port 443 of a host named exactly in -allow, or below
@@ -36,6 +37,7 @@ type event struct {
 	Port     string `json:"port,omitempty"`
 	Decision string `json:"decision,omitempty"`
 	Reason   string `json:"reason,omitempty"`
+	Mode     string `json:"mode,omitempty"`
 	Up       int64  `json:"up,omitempty"`
 	Down     int64  `json:"down,omitempty"`
 	Millis   int64  `json:"ms,omitempty"`
@@ -122,6 +124,14 @@ func (a Allowlist) below(host string) bool {
 	return false
 }
 
+// Mode says which rule admitted an allowed host: the recipe's list, or the owner's open web access.
+func (a Allowlist) Mode(host string) string {
+	if a[host] || a.below(host) {
+		return "allowlist"
+	}
+	return "open"
+}
+
 // Public refuses loopback, private, link-local, multicast and unspecified addresses, so a name on
 // the list cannot be pointed at the engine host or the internal network.
 func public(ip net.IP) bool {
@@ -149,7 +159,9 @@ type errRefused string
 
 func (e errRefused) Error() string { return string(e) }
 
-func handle(conn net.Conn, allow Allowlist) {
+// handle serves one client. When either side ends, both connections close at once: an agent that is cancelled or
+// killed never leaves an upstream stream running (#159). HTTPS clients never half-close, so nothing is lost.
+func handle(conn net.Conn, allow Allowlist, dial func(string) (net.Conn, error)) {
 	defer conn.Close()
 	conn.SetReadDeadline(time.Now().Add(15 * time.Second))
 	reader := bufio.NewReaderSize(conn, 4096)
@@ -190,7 +202,8 @@ func handle(conn net.Conn, allow Allowlist) {
 	defer upstream.Close()
 	conn.SetReadDeadline(time.Time{})
 	start := time.Now()
-	record(event{Event: "open", ID: id, Method: req.Method, Host: host, Port: port, Decision: "allow"})
+	mode := allow.Mode(host)
+	record(event{Event: "open", ID: id, Method: req.Method, Host: host, Port: port, Decision: "allow", Mode: mode})
 	io.WriteString(conn, "HTTP/1.1 200 Connection established\r\n\r\n")
 	var up, down int64
 	done := make(chan struct{}, 2)
@@ -198,28 +211,24 @@ func handle(conn net.Conn, allow Allowlist) {
 		// Bytes the client already sent after the CONNECT line.
 		n, _ := io.Copy(upstream, reader)
 		up = n
-		if tcp, ok := upstream.(*net.TCPConn); ok {
-			tcp.CloseWrite()
-		}
 		done <- struct{}{}
 	}()
 	go func() {
 		n, _ := io.Copy(conn, upstream)
 		down = n
-		if tcp, ok := conn.(*net.TCPConn); ok {
-			tcp.CloseWrite()
-		}
 		done <- struct{}{}
 	}()
 	<-done
+	conn.Close()
+	upstream.Close()
 	<-done
-	record(event{Event: "close", ID: id, Host: host, Port: port, Up: up, Down: down, Millis: time.Since(start).Milliseconds()})
+	record(event{Event: "close", ID: id, Host: host, Port: port, Mode: mode, Up: up, Down: down, Millis: time.Since(start).Milliseconds()})
 }
 
 func main() {
 	listen := flag.String("listen", ":3128", "address to listen on")
-	list := flag.String("allow", "", "comma-separated exact host names reachable on port 443")
-	open := flag.Bool("open", false, "allow any public host name on port 443 (every connection is still logged)")
+	list := flag.String("allow", "", "comma-separated host names reachable on port 443 (*.name: names below it)")
+	open := flag.Bool("open", false, "also allow any public host name on port 443 (every connection is logged with its mode)")
 	flag.Parse()
 	allow := parseAllow(*list)
 	if *open {
@@ -243,6 +252,6 @@ func main() {
 		if err != nil {
 			continue
 		}
-		go handle(conn, allow)
+		go handle(conn, allow, dial)
 	}
 }

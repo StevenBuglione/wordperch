@@ -1,8 +1,14 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
 	"net"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestDecide(t *testing.T) {
@@ -91,5 +97,56 @@ func TestPublic(t *testing.T) {
 func TestEmptyAllowlistHasNoNames(t *testing.T) {
 	if len(parseAllow("")) != 0 || len(parseAllow(" , ")) != 0 {
 		t.Fatal("empty allowlist admitted a name")
+	}
+}
+
+func TestModeNamesTheRuleThatAdmittedTheHost(t *testing.T) {
+	both := parseAllow("api.example.com,*.example.org")
+	both[anyHost] = true
+	for host, mode := range map[string]string{"api.example.com": "allowlist", "a.example.org": "allowlist", "example.net": "open"} {
+		if _, _, reason := both.Decide("CONNECT", host+":443"); reason != "" {
+			t.Fatalf("%s refused: %s", host, reason)
+		}
+		if got := both.Mode(host); got != mode {
+			t.Errorf("%s: mode %q, want %q", host, got, mode)
+		}
+	}
+}
+
+// A client that goes away, as a cancelled agent's connection does, closes the upstream connection at once (#159).
+func TestAClosedClientClosesTheUpstream(t *testing.T) {
+	var log bytes.Buffer
+	logMu.Lock()
+	out = json.NewEncoder(&log)
+	logMu.Unlock()
+	client, server := net.Pipe()
+	upstream, far := net.Pipe()
+	finished := make(chan struct{})
+	go func() {
+		handle(server, parseAllow("example.com"), func(string) (net.Conn, error) { return upstream, nil })
+		close(finished)
+	}()
+	io.WriteString(client, "CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n")
+	status, _ := bufio.NewReader(client).ReadString('\n')
+	if !strings.HasPrefix(status, "HTTP/1.1 200") {
+		t.Fatalf("status %q", status)
+	}
+	client.Close()
+	closed := make(chan error, 1)
+	go func() { _, err := far.Read(make([]byte, 1)); closed <- err }()
+	select {
+	case err := <-closed:
+		if err == nil {
+			t.Fatal("upstream still open")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("upstream was not closed after the client went away")
+	}
+	<-finished
+	logMu.Lock()
+	text := log.String()
+	logMu.Unlock()
+	if !strings.Contains(text, `"event":"close"`) || !strings.Contains(text, `"mode":"allowlist"`) || strings.Contains(text, "Host:") {
+		t.Fatalf("log %s", text)
 	}
 }

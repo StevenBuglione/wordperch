@@ -385,10 +385,10 @@ class EgressAndImagesTest {
         val engine = FakeEngine()
         val held = running(engine)
         held.write(frame(1, """{"event":"start","host":"example.com"}""" + "\n") +
-            frame(1, """{"event":"open","id":1,"method":"CONNECT","host":"example.com","port":"443","decision":"allow"}""" + "\n") +
+            frame(1, """{"time":"2026-12-14T10:00:00.000Z","event":"open","id":1,"method":"CONNECT","host":"example.com","port":"443","decision":"allow","mode":"allowlist"}""" + "\n") +
             frame(1, """{"event":"refused","id":2,"host":"github.com","port":"443","decision":"deny","reason":"not-allowed"}""" + "\n"))
         val seen = java.util.concurrent.CopyOnWriteArrayList<EgressEvent>()
-        val proxy = runtime(engine).startEgress("test", IMAGE, EgressPolicy.Hosts(listOf("example.com", "*.example.org"))) { seen += it }
+        val proxy = runtime(engine).startEgress("test", IMAGE, EgressPolicy(listOf("example.com", "*.example.org"))) { seen += it }
         val spec = engine.created.single()
         assertEquals("65534:65534", spec["User"]!!.jsonPrimitive.content)
         assertEquals("wp-agent-test-out", spec["HostConfig"]!!.jsonObject["NetworkMode"]!!.jsonPrimitive.content)
@@ -402,6 +402,9 @@ class EgressAndImagesTest {
         proxy.close()
         assertEquals(listOf("allow example.com", "deny github.com"), proxy.events.filter { it.decision != null }.map { "${it.decision} ${it.host}" })
         assertEquals(3, seen.size)
+        val opened = proxy.events.single { it.event == "open" }
+        assertEquals(listOf("allowlist", "test", "2026-12-14T10:00:00.000Z"), listOf(opened.mode, opened.provider, opened.time))
+        assertEquals(1L, opened.id)
         assertTrue(engine.containers.isEmpty())
     }
 
@@ -409,10 +412,14 @@ class EgressAndImagesTest {
     fun openWebIsOnlyEverAnExplicitPolicy() {
         val engine = FakeEngine()
         running(engine)
-        runtime(engine).startEgress("test", IMAGE, EgressPolicy.OpenWeb).close()
+        runtime(engine).startEgress("test", IMAGE, EgressPolicy(emptyList(), openWeb = true)).close()
         assertEquals(listOf("-listen", ":3128", "-open"), engine.created.single()["Cmd"]!!.jsonArray.map { it.jsonPrimitive.content })
+        // The owner's open web access sits beside the recipe's hosts; the proxy logs which one admitted each request.
+        running(engine)
+        runtime(engine).startEgress("test", IMAGE, EgressPolicy(listOf("example.com"), openWeb = true)).close()
+        assertEquals(listOf("-listen", ":3128", "-allow", "example.com", "-open"), engine.created.last()["Cmd"]!!.jsonArray.map { it.jsonPrimitive.content })
         for (bad in listOf(emptyList(), listOf("*"), listOf("10.0.0.1"), listOf("Example.com"), listOf("**.example.com"), listOf("example.com:443")))
-            assertFailsWith<IllegalArgumentException> { EgressPolicy.Hosts(bad) }
+            assertFailsWith<IllegalArgumentException> { EgressPolicy(bad) }
     }
 
     @Test
@@ -426,7 +433,7 @@ class EgressAndImagesTest {
             if (networks.size < 2) inspect
             else inspect.with("NetworkSettings", JsonObject(settings + ("Networks" to JsonObject(networks + ("bridge" to JsonObject(emptyMap()))))))
         }
-        val refused = assertFailsWith<SandboxRefused> { runtime(engine).startEgress("test", IMAGE, EgressPolicy.Hosts(listOf("example.com"))) }
+        val refused = assertFailsWith<SandboxRefused> { runtime(engine).startEgress("test", IMAGE, EgressPolicy(listOf("example.com"))) }
         assertTrue("bridge" in refused.message!!)
         assertTrue(engine.containers.isEmpty())
     }
