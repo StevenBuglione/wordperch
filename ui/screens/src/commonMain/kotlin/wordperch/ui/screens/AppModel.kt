@@ -870,15 +870,28 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** Follows the server's task stream for this session (#212): a reader's, or on a TV its reader's; nothing signed out. */
     private fun followAiTasks(session: Session?) {
         aiTasks?.stop()
+        serverChats?.stop()
         aiTasks = null
+        serverChats = null
         aiActivity = null
+        aiChats = null
+        openAiThread = null
         val c = client ?: return
         if (session == null) return
-        val tasks = wordperch.client.AiActivity(c, scope, display = session is Session.Display)
+        val display = session is Session.Display
+        val tasks = wordperch.client.AiActivity(c, scope, display = display)
         aiTasks = tasks
         aiActivity = wordperch.ui.screens.ai.StreamedAiActivity(tasks)
+        // Every AI feature is a conversation kept on the reader's server (#211), answered on the same stream.
+        val chats = wordperch.ui.screens.ai.ServerAiChats(wordperch.client.AiConversations(c, tasks, scope, display), scope)
+        serverChats = chats
+        aiChats = chats
+        openAiThread = { task -> task.thread?.let { open(Route.Chat(thread = it, book = task.book, mode = task.mode ?: "ask")) } }
         tasks.start()
+        chats.load()
     }
+
+    private var serverChats: wordperch.ui.screens.ai.ServerAiChats? = null
 
     internal fun openAiActivity() {
         aiSeenAt = wordperch.ui.screens.ai.epochMillis()

@@ -19,6 +19,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val THREAD = """{"id":"t-1","title":"Who is Jory?","mode":"ask","book":"b-1","bookTitle":"The Harbor","createdAt":1,"updatedAt":2}"""
+
 /** The indicator and Activity read the server's task stream for whoever is signed in (#211, #212). Synthetic tasks. */
 class AiTaskFollowTest {
     private class Tasks(val path: String) {
@@ -33,6 +35,12 @@ class AiTaskFollowTest {
                 "$path/events" -> respond("""{"type":"snapshot","tasks":[$task]}""" + "\n", HttpStatusCode.OK,
                     headersOf(HttpHeaders.ContentType, "application/x-ndjson"))
                 "$path/op-1/cancel" -> respond(task.replace("\"running\"", "\"stopped\"").replace("true", "false"), HttpStatusCode.OK, json)
+                "/api/v2/me/ai/threads" -> respond("""{"threads":[$THREAD]}""", HttpStatusCode.OK, json)
+                "/api/v2/me/ai/threads/t-1" -> respond("""{"thread":$THREAD,"messages":[{"id":"m-1","thread":"t-1","role":"reader",
+                    "parts":[{"type":"text","text":"Who is Jory?"}],"createdAt":1}]}""", HttpStatusCode.OK, json)
+                "/api/v2/me/ai/models" -> respond("""{"accounts":[{"id":"local:home","provider":"local","label":"Home Library",
+                    "monogram":"HL","costLine":"Runs on your server","privacyLine":"Stays on your server","models":[{"id":"m","label":"m"}]}],
+                    "defaults":{"ask":{"account":"local:home"}}}""", HttpStatusCode.OK, json)
                 else -> respond("", HttpStatusCode.NotFound)
             }
         }
@@ -63,6 +71,20 @@ class AiTaskFollowTest {
         assertEquals(AiTaskStatus.STOPPED, feed.tasks.value.single().status)
     }
 
+    @Test fun aSignedInReaderChatsInTheirServersConversations() = runTest {
+        val model = AppModel(TasksPlatform(Tasks("/api/v2/me/ai/tasks")), backgroundScope)
+        assertNull(model.aiChats, "no conversations before sign-in")
+        model.signedIn(ReaderProfile("reader-1", "Reader", "reader"))
+        val chats = assertNotNull(model.aiChats)
+        assertEquals(listOf("t-1"), chats.threads.first { it.isNotEmpty() }.map { it.id })
+        assertEquals("local:home", chats.models.first { it.accounts.isNotEmpty() }.defaults["ask"]?.account)
+        assertEquals(listOf("m-1"), chats.messages("t-1").first { it.isNotEmpty() }.map { it.id })
+        // Activity's Open goes to the task's conversation.
+        assertNotNull(model.openAiThread).invoke(wordperch.study.AiTask("op-1", wordperch.study.AiTaskKind.ASK, AiTaskStatus.DONE,
+            title = "Who is Jory?", book = "b-1", thread = "t-1", mode = "ask", startedAt = 1))
+        assertEquals(Route.Chat(thread = "t-1", book = "b-1", mode = "ask"), model.route)
+    }
+
     @Test fun signingOutStopsFollowing() = runTest {
         val model = AppModel(TasksPlatform(Tasks("/api/v2/me/ai/tasks")), backgroundScope)
         model.signedIn(ReaderProfile("reader-1", "Reader", "reader"))
@@ -73,5 +95,6 @@ class AiTaskFollowTest {
             kotlinx.coroutines.withTimeout(5_000) { while (model.aiActivity != null) kotlinx.coroutines.delay(10) }
         }
         assertNull(model.aiActivity)
+        assertNull(model.aiChats)
     }
 }

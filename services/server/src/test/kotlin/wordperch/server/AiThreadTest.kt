@@ -42,6 +42,12 @@ import wordperch.study.AiTaskStatus
 import wordperch.study.AiTasks
 import wordperch.study.AiThread
 import wordperch.study.AiThreads
+import wordperch.study.AiModel
+import wordperch.study.AiModelChoice
+import wordperch.study.AiModels
+import wordperch.study.IntelligenceState
+import wordperch.study.ModelOption
+import wordperch.server.intelligence.AiModelCatalog
 import wordperch.study.AiThreadPage
 import wordperch.study.AiSendResult
 
@@ -54,6 +60,28 @@ class AiThreadTest {
         val text = response.bodyAsText()
         assertEquals(HttpStatusCode.OK, response.status, text)
         return json.decodeFromString<T>(text)
+    }
+
+    @Test fun theModelSheetSaysWhatEachAccountCostsAndWhereTextGoes() {
+        val free = AiModelCatalog.account(ModelOption("account:or", "vendor/model:free", "OpenRouter", "openrouter", listOf("ask"), billing = "metered"))
+        assertEquals("Free · OpenRouter", free.label)
+        assertEquals("No cost", free.costLine)
+        assertEquals("Free models may keep what's sent", free.privacyLine)
+        assertTrue(free.free)
+        assertNull(free.account)
+        assertEquals(AiModel("vendor/model:free", "vendor/model"), free.models.single())
+        val plan = AiModelCatalog.account(ModelOption("account:claude", "a-model", "Claude", "anthropic", listOf("ask"),
+            status = "needs_sign_in", billing = "allowance"))
+        assertEquals("Claude", plan.label)
+        assertEquals("your plan", plan.account)
+        assertEquals("Uses your plan's limits", plan.costLine)
+        assertEquals("Sent to Anthropic under your account's settings", plan.privacyLine)
+        assertEquals("Sign in again in Settings", plan.models.single().hint)
+        val chosen = mapOf("words" to AiModelChoice("account:gone"))
+        val models = AiModelCatalog.of(IntelligenceState(models = listOf(ModelOption("account:claude", "a-model", "Claude", "anthropic",
+            listOf("ask"), billing = "allowance")), automaticModelId = "account:claude"), chosen)
+        assertEquals(mapOf("ask" to "account:claude", "explain" to "account:claude", "words" to "account:claude"),
+            models.defaults.mapValues { it.value.account }, "a pick that's no longer offered falls back")
     }
 
     @Test fun aThreadKeepsTheQuestionsAndAnswersAndEachAnswerIsATask() = testApplication {
@@ -156,12 +184,47 @@ class AiThreadTest {
                     send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == second }.status)
                 f.onChat = {}
 
+                // Stop from Activity, on the answer's task, stops the answer the same way.
+                val held = CountDownLatch(1); val reached = CountDownLatch(1)
+                f.onChat = { reached.countDown(); held.await(10, TimeUnit.SECONDS) }
+                val third = UUID.randomUUID().toString()
+                read<AiSendResult>(send("POST", "$base/${thread.id}/messages", """{"text":"Who lit the lantern?","operationId":"$third"}"""))
+                assertTrue(withContext(Dispatchers.IO) { reached.await(10, TimeUnit.SECONDS) })
+                assertEquals(HttpStatusCode.OK, send("POST", "/app/api/v2/me/ai/tasks/$third/cancel").status)
+                held.countDown()
+                threads.settled(thread.id)
+                assertEquals("ai_task_stopped", (read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last().parts.single() as AiPart.Problem).code)
+                f.onChat = {}
+
                 // Renamed, pinned and archived; archived threads are listed apart.
                 val renamed = read<AiThread>(send("PATCH", "$base/${thread.id}", """{"title":"The iron key","pinned":true,"archived":true}"""))
                 assertEquals("The iron key", renamed.title)
                 assertTrue(renamed.pinned && renamed.archived)
                 assertEquals(emptyList(), read<AiThreads>(send("GET", base)).threads)
                 assertEquals(listOf(thread.id), read<AiThreads>(send("GET", "$base?archived=true")).threads.map { it.id })
+
+                // Explain asks about the selected passage: the model is sent the reader's words and the quote.
+                val explain = read<AiThread>(send("POST", base, """{"mode":"explain","book":"book"}"""))
+                f.calls.clear()
+                read<AiSendResult>(send("POST", "$base/${explain.id}/messages",
+                    """{"text":"Explain this passage","operationId":"${UUID.randomUUID()}",
+                    "context":[{"kind":"selection","label":"Selection · Chapter 1","quote":"keep the lantern lit until morning"}]}"""))
+                threads.settled(explain.id)
+                val explained = read<AiThreadPage>(send("GET", "$base/${explain.id}")).messages.last()
+                assertEquals(AiRole.ASSISTANT, explained.role)
+                assertTrue(explained.parts.none { it is AiPart.Problem }, explained.parts.toString())
+                assertTrue(f.calls.any { it.contains("Explain this passage: “keep the lantern lit until morning”") }, f.calls.toString())
+                assertTrue(read<AiThreadPage>(send("GET", "$base/${explain.id}")).thread.preview!!.startsWith("Explain · "))
+
+                // The composer's model sheet lists this server's model, and a mode's default follows the reader's last pick.
+                val sheet = read<AiModels>(send("GET", "/app/api/v2/me/ai/models"))
+                val home = sheet.accounts.single { it.provider == "local" }
+                assertEquals("Home Library", home.label)
+                assertEquals(home.id, sheet.defaults["ask"]?.account)
+                read<AiThread>(send("PATCH", "$base/${explain.id}", """{"choice":{"account":"${home.id}","model":"${home.models.single().id}"}}"""))
+                assertEquals(AiModelChoice(home.id, home.models.single().id), read<AiModels>(send("GET", "/app/api/v2/me/ai/models")).defaults["explain"])
+                assertEquals(home.id, read<AiModels>(send("GET", "/app/api/v2/display/me/ai/models", session = "$displayCookie=${f.tv}"))
+                    .accounts.single().id)
 
                 // A mode a thread doesn't answer yet says so before saving anything.
                 val recap = read<AiThread>(send("POST", base, """{"mode":"recap","book":"book"}"""))

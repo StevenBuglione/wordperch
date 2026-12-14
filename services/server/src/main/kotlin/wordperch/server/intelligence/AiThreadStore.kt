@@ -38,8 +38,11 @@ import wordperch.study.NewAiThread
 /** What a mode's feature answered: the message's parts, how far the reader had read, and one line for the thread list. */
 internal class AiAnswer(val parts: List<AiPart>, val scope: AiScope? = null, val line: String? = null)
 
-/** Writes the answer to [text] in [thread]; [earlier] is the thread's messages before it, oldest first. */
-internal typealias AiAnswerer = suspend (thread: AiThread, text: String, earlier: List<AiMessage>, choice: String?, operation: String) -> AiAnswer
+/**
+ * Writes the answer to [question], the reader's message with what they attached, in [thread]; [earlier] is the thread's
+ * messages before it, oldest first.
+ */
+internal typealias AiAnswerer = suspend (thread: AiThread, question: AiMessage, earlier: List<AiMessage>, choice: String?, operation: String) -> AiAnswer
 
 /**
  * Saved AI conversations (#211): each reader's titled threads, one mode each, and their messages in order.
@@ -66,8 +69,8 @@ internal class AiThreadStore(
 
     companion object {
         /** The modes a thread can answer in now. The others are kept as threads and answered in their own screens. */
-        val ANSWERED = setOf("ask", "words")
-        val MODES = setOf("ask", "explain", "words", "xray", "recap", "study", "talk")
+        val ANSWERED = setOf("ask", "explain", "words")
+        val MODES = setOf("ask", "explain", "words", "xray", "recap", "study", "notes", "talk")
         private val uuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
         fun modeLabel(mode: String) = when (mode) {
@@ -115,6 +118,22 @@ internal class AiThreadStore(
     }
 
     /** The reader's threads, pinned first, then the most recently used. [q] matches titles and message text. */
+    /** The model the reader last picked in a thread of each mode: the composer's default for a new one. */
+    fun chosen(reader: String): Map<String, AiModelChoice> = store.transaction { db ->
+        db.prepareStatement("SELECT mode, choice FROM ai_thread WHERE principal_id=? AND choice IS NOT NULL ORDER BY updated_at DESC").use {
+            it.setString(1, reader)
+            it.executeQuery().use { r ->
+                buildMap {
+                    while (r.next()) {
+                        val mode = r.getString(1)
+                        if (mode !in this) runCatching { json.decodeFromString(AiModelChoice.serializer(), r.getString(2)) }
+                            .getOrNull()?.let { put(mode, it) }
+                    }
+                }
+            }
+        }
+    }
+
     fun list(reader: String, book: String? = null, mode: String? = null, q: String? = null, archived: Boolean = false): AiThreads {
         val where = StringBuilder("t.principal_id=? AND t.archived=?")
         val args = mutableListOf<Any>(reader, if (archived) 1 else 0)
@@ -175,7 +194,7 @@ internal class AiThreadStore(
         val started = System.nanoTime()
         val job = scope.launch(AiTaskStore.Link(id, message.id), start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val reply = try {
-                answer(before.copy(choice = choice), text, earlier, choice?.account, input.operationId)
+                answer(before.copy(choice = choice), message, earlier, choice?.account, input.operationId)
             } catch (stopped: CancellationException) {
                 AiAnswer(listOf(AiPart.Problem(AiTaskStore.STOPPED, problem(AiTaskStore.STOPPED))))
             } catch (failure: ReaderFailure) {
@@ -218,6 +237,17 @@ internal class AiThreadStore(
         tasks.running(current.task)?.takeIf { it.reader == reader }?.cancel()
         current.job.cancel(CancellationException(AiTaskStore.STOPPED))
         return thread
+    }
+
+    /**
+     * Stops the thread answer that runs as task [task], if [reader] has one: a Stop on the task before its model has
+     * started still stops the answer, which is saved as stopped.
+     */
+    fun stopTask(reader: String, task: String): Boolean {
+        val id = writing.entries.firstOrNull { it.value.task == task }?.key ?: return false
+        if (runCatching { thread(reader, id) }.isFailure) return false
+        stop(reader, id)
+        return true
     }
 
     /** Waits for the answer being written in [id], for tests. */

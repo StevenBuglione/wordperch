@@ -79,7 +79,11 @@ internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS
             if (!call.trustedMutation(ctx.config)) return@post
             val reader = call.reader()
             val id = call.parameters["id"].orEmpty().takeIf { it.length in 1..64 } ?: throw ReaderFailure("ai_task_not_found")
-            call.respond(withContext(Dispatchers.IO) { tasks.cancel(reader, id) })
+            call.respond(withContext(Dispatchers.IO) {
+                // A conversation's answer stops too when its task hasn't reached a model yet (#211).
+                ctx.store.aiThreads.stopTask(reader, id)
+                tasks.cancel(reader, id)
+            })
         }
     }
     aiThreadRoutes(ctx)
@@ -129,6 +133,14 @@ private fun Route.aiThreadRoutes(ctx: ServerContext) {
             val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
             val title = input.book?.let { library.aiThreadBook(call.request.cookies[cookie], display, it) }
             call.respond(withContext(Dispatchers.IO) { threads.create(reader, input, title) })
+        }
+        // The composer's model sheet (#211): the reader's choices, as Settings lists them, and a default per mode.
+        get(base.removeSuffix("/threads") + "/models") {
+            val reader = call.reader()
+            val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+            call.privateResponse()
+            val state = library.intelligence(call.request.cookies[cookie], display, ctx.registry.locals, null)
+            call.respond(AiModelCatalog.of(state, withContext(Dispatchers.IO) { threads.chosen(reader) }))
         }
         get("$base/{id}") {
             val reader = call.reader()

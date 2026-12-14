@@ -17,6 +17,7 @@ import wordperch.study.AiThreadChange
 import wordperch.study.AiThreadPage
 import wordperch.study.AiContext
 import wordperch.study.AiModelChoice
+import wordperch.study.AiModels
 import wordperch.study.AiSend
 import wordperch.study.AiSendResult
 import wordperch.study.NewAiThread
@@ -42,6 +43,20 @@ class AiConversations(
     /** The reader's threads that aren't archived, pinned first, then the most recently used. */
     val threads: StateFlow<List<AiThread>> = _threads.asStateFlow()
 
+    private val _models = MutableStateFlow(AiModels())
+
+    /** The composer's model sheet, once [refreshModels] has read it. */
+    val models: StateFlow<AiModels> = _models.asStateFlow()
+
+    suspend fun refreshModels(): AiModels = client.aiModels(display).also { _models.value = it }
+
+    /** The model for thread [id] from now on; it becomes the default for new threads of its mode too. */
+    suspend fun choose(id: String, choice: AiModelChoice): AiThread {
+        val thread = change(id, AiThreadChange(choice = choice))
+        _models.update { it.copy(defaults = it.defaults + (thread.mode to choice)) }
+        return thread
+    }
+
     /** An open thread and its messages as they arrive; null until [open] has read it. */
     fun page(id: String): Flow<AiThreadPage?> = pages.map { it[id] }.distinctUntilChanged()
 
@@ -54,17 +69,29 @@ class AiConversations(
     suspend fun search(q: String, book: String? = null, archived: Boolean = false): List<AiThread> =
         client.aiThreads(book, q = q, archived = archived, display = display).threads
 
-    /** Reads a thread and its messages, and keeps them current while the stream runs. */
-    suspend fun open(id: String): AiThreadPage = client.aiThread(id, display).also { page ->
-        pages.update { it + (id to page) }
-        remember(page.thread)
+    /**
+     * Reads a thread and its messages, and keeps them current while the stream runs. Messages that arrived while it was
+     * read are kept, so a send or an answer that crosses the read isn't lost.
+     */
+    suspend fun open(id: String): AiThreadPage {
+        val read = client.aiThread(id, display)
+        pages.update { open ->
+            val known = open[id]?.messages.orEmpty().filter { k -> read.messages.none { it.id == k.id } }
+            open + (id to read.copy(messages = (read.messages + known).sortedBy { it.createdAt }))
+        }
+        remember(read.thread)
+        return pages.value.getValue(id)
     }
 
     /** Forgets an open thread's messages here; the server keeps them. */
     fun close(id: String) = pages.update { it - id }
 
     suspend fun create(mode: String, book: String? = null, title: String? = null, choice: AiModelChoice? = null): AiThread =
-        client.createAiThread(NewAiThread(mode, book, title, choice), display).also(::remember)
+        client.createAiThread(NewAiThread(mode, book, title, choice), display).also { thread ->
+            // A new thread has no messages yet: it is open at once, so its first send shows without a read.
+            pages.update { it + (thread.id to AiThreadPage(thread, emptyList())) }
+            remember(thread)
+        }
 
     /** Sends [text] in thread [id] with what the reader attached, and [choice] as its model from now on if given. */
     suspend fun send(id: String, text: String, context: List<AiContext> = emptyList(), choice: AiModelChoice? = null): AiSendResult {
@@ -105,7 +132,9 @@ class AiConversations(
     }
 
     private fun add(message: AiMessage) = pages.update { open ->
-        val page = open[message.thread] ?: return@update open
+        // A known thread that is still being read starts its page here; the read adds what came before.
+        val page = open[message.thread] ?: _threads.value.firstOrNull { it.id == message.thread }?.let { AiThreadPage(it, emptyList()) }
+            ?: return@update open
         if (page.messages.any { it.id == message.id }) open
         else open + (message.thread to page.copy(messages = page.messages + message))
     }

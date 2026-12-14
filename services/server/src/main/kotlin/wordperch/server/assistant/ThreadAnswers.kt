@@ -16,17 +16,18 @@ private val cards = Json { encodeDefaults = false }
 
 /**
  * How a conversation's modes answer (#211): each runs the feature its screen already runs, for the reader the token
- * belongs to, and gives its answer as message parts. Ask carries the previous question for a follow-up; Words looks up
- * the message as a word. A TV answers Ask only.
+ * belongs to, and gives its answer as message parts. Ask carries the previous question for a follow-up. Explain asks
+ * about the passage the reader selected, from its quote, and its follow-ups lean on that question. Words looks up the
+ * message as a word. A TV answers Ask and Explain.
  */
 internal fun Library.threadAnswers(token: String?, display: Boolean, locals: List<LocalReadingProvider>): AiAnswerer =
-    { thread, text, earlier, choice, operation ->
+    { thread, question, earlier, choice, operation ->
         val book = thread.book ?: throw ReaderFailure("book_not_found")
+        val text = question.text()
         when (thread.mode) {
-            "ask" -> {
-                val previous = earlier.lastOrNull { it.role == AiRole.READER }
-                    ?.parts?.firstNotNullOfOrNull { (it as? AiPart.Text)?.text }
-                val input = AskRequest(text, previous = previous?.take(300), choice = choice, operationId = operation)
+            "ask", "explain" -> {
+                val previous = earlier.lastOrNull { it.role == AiRole.READER }?.text()
+                val input = AskRequest(explained(text, question), previous = previous?.take(300), choice = choice, operationId = operation)
                 askParts(if (display) askForDisplay(token, book, input, locals) else askForReader(token, book, input, locals))
             }
             "words" -> {
@@ -37,6 +38,18 @@ internal fun Library.threadAnswers(token: String?, display: Boolean, locals: Lis
             else -> throw ReaderFailure("ai_thread_mode_unsupported")
         }
     }
+
+private fun AiMessage.text(): String = parts.firstNotNullOfOrNull { (it as? AiPart.Text)?.text }.orEmpty()
+
+/**
+ * The question with the passage it is about: a selection's quote, when the reader attached one and didn't already quote
+ * it, follows their words, as the reader's Explain asks it.
+ */
+internal fun explained(text: String, question: AiMessage): String {
+    val quote = question.context.firstNotNullOfOrNull { c -> c.quote?.trim()?.takeIf(String::isNotEmpty) } ?: return text
+    if (text.contains(quote.take(60))) return text
+    return "${text.trimEnd(':', ' ')}: “${quote.take(400)}”"
+}
 
 /** An Ask answer as parts: its words, its OpenUI view, the moments it cites, the whole card and what to ask next. */
 internal fun askParts(answer: AskAnswer): AiAnswer {

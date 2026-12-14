@@ -4660,6 +4660,33 @@
         }
       }
     },
+    "/api/v2/me/ai/models": {
+      "get": {
+        "operationId": "readerAiModels",
+        "summary": "The chat composer's model sheet (#211) for the reader: the accounts and models offered, what each costs and where text goes, and the default per mode. Discovery sends no book text.",
+        "responses": {
+          "200": {
+            "description": "Models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModels"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/me/ai/threads": {
       "get": {
         "operationId": "listReaderAiThreads",
@@ -4981,6 +5008,33 @@
             "$ref": "#/components/responses/Error"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/models": {
+      "get": {
+        "operationId": "displayAiModels",
+        "summary": "The chat composer's model sheet (#211) for the paired TV's reader: the accounts and models offered, what each costs and where text goes, and the default per mode. Discovery sends no book text.",
+        "responses": {
+          "200": {
+            "description": "Models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModels"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
             "$ref": "#/components/responses/Error"
           },
           "503": {

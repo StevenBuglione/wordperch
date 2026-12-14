@@ -63,7 +63,7 @@ It reconnects with backoff and reads the list again after each reconnect. Agains
 
 Saved conversations (#211) are threads the reader keeps on their server: `ai_thread` and `ai_message` (migration V83), deleted with the reader, with a book's data when it is forgotten, or when the reader deletes them.
 
-- **Thread:** a title (the first question until the reader renames it), a mode (ask, explain, words, xray, recap, study or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or the last answer, "Ask · writing". `liveTask` names the task writing an answer now.
+- **Thread:** a title (the first question until the reader renames it), a mode (ask, explain, words, xray, recap, study, notes or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or the last answer, "Ask · writing". `liveTask` names the task writing an answer now.
 - **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
   - `text`;
   - `openui`, a server-checked OpenUI Lang program;
@@ -75,7 +75,9 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 
   An answer carries its task, provider, what was sent, how long it took, and how far the reader had read.
 - **Answering:** a message is saved at once and answered in the background, so leaving the screen doesn't stop it. Its operation id names the AI task, and the task carries the thread and the message. The answer is saved as the next message when the task ends, written or not, and arrives on the task stream as a `message` event, with a `thread` event for the list. One answer is written at a time in a thread (`ai_thread_busy`, 409). A retry with the same operation id is the same send.
-- **Stop:** `POST .../threads/{id}/stop`, or Stop on the task in Activity, ends the answer on the server; the thread saves "Stopped. Nothing more will be sent."
+- **Modes answered:** Ask; Explain, which asks about the selected passage from its quote (a follow-up leans on that question); and Words, which looks the message up as a word.
+- **Stop:** `POST .../threads/{id}/stop`, or Stop on the task in Activity, ends the answer on the server, even before its model has started; the thread saves "Stopped. Nothing more will be sent."
+- **Models:** `GET /api/v2/me/ai/models` is the composer's sheet: an `AiModelAccount` for each choice Settings lists (this server's model as Home Library, and each connected account), with what it costs, where text goes and whether it is free, and the default per mode. A mode's default is the model last picked in a thread of that mode, else the reader's default model, else the one "auto" would use. Discovery sends no book text.
 
 | Route | Answer |
 |---|---|
@@ -84,13 +86,14 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 | `GET`, `PATCH`, `DELETE /api/v2/me/ai/threads/{id}` | `AiThreadPage` (the thread and its messages); a rename, pin, archive or model choice; deletion. |
 | `POST /api/v2/me/ai/threads/{id}/messages` | `AiSend` (text, operationId, context chips, model choice) returns `AiSendResult`: the saved message, the thread and the task's id. |
 | `POST /api/v2/me/ai/threads/{id}/stop` | Stops the answer being written. |
+| `GET /api/v2/me/ai/models` | `AiModels`: the accounts and models the composer offers, and the default per mode. |
 
-The paired TV has the same routes under `/api/v2/display/me/ai/threads`, and answers Ask there. In `shared/client`, `AiConversations` keeps the thread list and each open thread current from the task stream. It sends, stops, renames, archives and deletes.
+The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask and Explain there. In `shared/client`, `AiConversations` keeps the thread list, the model sheet and each open thread current from the task stream. It sends, stops, renames, archives, picks models and deletes. In the apps, `ServerAiChats` gives the chat (`AppModel.aiChats`) these conversations for whoever is signed in, and Activity's Open goes to a task's thread.
 
 ## Not yet
 
 - **Streamed text:** only providers that stream can send `text` deltas, and none of the reading providers does yet. Talk shows steps; its spoken answer stays on its own socket.
-- **Other thread modes:** a thread answers in Ask and Words now; Explain, X-Ray, Recap, Study and Talk threads can be kept, and a message in one is refused with `ai_thread_mode_unsupported` (422) until those features answer in a thread.
+- **Other thread modes:** X-Ray, Recap, Study, Notes and Talk threads can be kept, and a message in one is refused with `ai_thread_mode_unsupported` (422) until those features answer in a thread. Explain answers through Ask's grounding; Explain's own lenses on a selection come later.
 - **Structured problems and step tenses:** `problem` is still the reason code, and a step has one label. The #211 shapes (refusal, stoppedBy, activeLabel and doneLabel) come next.
-- **Action cards and the model catalog:** confirm, cancel and undo for proposed actions, and `GET /api/v2/me/ai/models` for the composer's model sheet (`AiModels`, its accounts and models, and the reader's default per mode; the types are in place).
-- **UI:** the indicator, the Activity view and the chat belong to #211 slices (c) to (e).
+- **Action cards and more models:** confirm, cancel and undo for proposed actions. Each account offers the one model its route runs; several models per account need #202 discovery to list them.
+- **UI:** the indicator, the Activity view and the chat belong to #211 slices (c) to (e); they read the state above.

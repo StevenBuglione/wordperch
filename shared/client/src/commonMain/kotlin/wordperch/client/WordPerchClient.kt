@@ -417,6 +417,10 @@ class WordPerchClient(
     suspend fun sendAiMessage(id: String, send: AiSend, display: Boolean = false): AiSendResult =
         http.post("${aiThreadBase(display)}/${taskId(id)}/messages") { mutation(); contentType(ContentType.Application.Json); setBody(send) }.ok()
 
+    /** The chat composer's model sheet: the accounts and models the reader may pick, and their default per mode. */
+    suspend fun aiModels(display: Boolean = false): wordperch.study.AiModels =
+        http.get(if (display) "api/v2/display/me/ai/models" else "api/v2/me/ai/models").ok()
+
     /** Stops the answer being written in a thread. */
     suspend fun stopAiThread(id: String, display: Boolean = false): AiThread =
         http.post("${aiThreadBase(display)}/${taskId(id)}/stop") { mutation() }.ok()

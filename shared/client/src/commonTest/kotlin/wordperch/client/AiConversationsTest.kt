@@ -18,6 +18,10 @@ import wordperch.study.AiTaskEvent
 import wordperch.study.AiThread
 import wordperch.study.AiThreads
 import wordperch.study.AiModelChoice
+import wordperch.study.AiThreadChange
+import wordperch.study.AiModel
+import wordperch.study.AiModelAccount
+import wordperch.study.AiModels
 import wordperch.study.AiThreadPage
 import wordperch.study.AiSend
 import wordperch.study.AiSendResult
@@ -76,5 +80,46 @@ class AiConversationsTest {
         assertEquals(listOf("pinned"), chats.threads.value.map { it.id })
         chats.apply(AiTaskEvent.Message(answer.copy(id = "elsewhere", thread = "other")))
         assertTrue(chats.page("other").first() == null)
+    }
+
+    @Test fun aNewThreadShowsItsFirstSendAndAReadThatCrossesASendKeepsIt() = runTest {
+        var choice: AiModelChoice? = null
+        val engine = MockEngine { request ->
+            val path = request.url.encodedPath
+            when {
+                path == "/api/v2/me/ai/threads" && request.method == HttpMethod.Post ->
+                    respond(json.encodeToString(thread("new", 1)), HttpStatusCode.OK, headers)
+                path == "/api/v2/me/ai/models" -> respond(json.encodeToString(AiModels(
+                    listOf(AiModelAccount("account:claude", "anthropic", "Claude", "C", costLine = "Uses your plan's limits",
+                        privacyLine = "Sent to Anthropic", models = listOf(AiModel("opus", "Opus")))),
+                    mapOf("ask" to AiModelChoice("account:claude")))), HttpStatusCode.OK, headers)
+                // A read that began before the send: it doesn't have the reader's message yet.
+                path == "/api/v2/me/ai/threads/new" && request.method == HttpMethod.Get ->
+                    respond(json.encodeToString(AiThreadPage(thread("new", 1), emptyList())), HttpStatusCode.OK, headers)
+                path == "/api/v2/me/ai/threads/new" -> {
+                    choice = json.decodeFromString<AiThreadChange>(request.body.toByteArray().decodeToString()).choice
+                    respond(json.encodeToString(thread("new", 2).copy(choice = choice)), HttpStatusCode.OK, headers)
+                }
+                path == "/api/v2/me/ai/threads/new/messages" -> {
+                    val send = json.decodeFromString<AiSend>(request.body.toByteArray().decodeToString())
+                    val message = AiMessage(send.operationId, "new", AiRole.READER, listOf(AiPart.Text(send.text)), createdAt = 5)
+                    respond(json.encodeToString(AiSendResult(message, thread("new", 5, live = send.operationId), send.operationId)),
+                        HttpStatusCode.OK, headers)
+                }
+                else -> respond("", HttpStatusCode.NotFound)
+            }
+        }
+        val client = WordPerchClient("https://library.test", engine = HttpClient(engine))
+        val chats = AiConversations(client, AiActivity(client, backgroundScope), backgroundScope)
+        assertEquals("account:claude", chats.refreshModels().defaults["ask"]?.account)
+        chats.create("ask", "book")
+        chats.send("new", "Who has the iron key?")
+        assertEquals(1, chats.page("new").first()!!.messages.size, "a new thread shows its first send at once")
+        chats.open("new")
+        assertEquals(listOf("Who has the iron key?"), chats.page("new").first()!!.messages.map { (it.parts.single() as AiPart.Text).text },
+            "a read that crossed the send keeps the reader's message")
+        chats.choose("new", AiModelChoice("account:claude", "opus"))
+        assertEquals(AiModelChoice("account:claude", "opus"), choice)
+        assertEquals(AiModelChoice("account:claude", "opus"), chats.models.value.defaults["ask"], "a pick becomes the mode's default")
     }
 }
