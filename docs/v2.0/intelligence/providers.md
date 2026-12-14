@@ -180,14 +180,15 @@ Separately, the [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/o
 
 The owner chose to keep the Antigravity connection in their Google Account after the test.
 
-**Hard requirements.** A build missing any of these keeps the route off.
+**Hard requirements.** A build missing any of these keeps the route off. The CLI runs in a WordPerch-managed Docker or Podman container on the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). The container replaces the lab's Bubblewrap sandbox and relay. It must pass the same probe, canary and tool-refusal checks before each image goes live.
 
-* The unmodified official CLI from Google's own download, managed by [#154](https://github.com/StevenBuglione/wordperch/issues/154), with no credential extraction. The lab used the digest-pinned Nix package. A repackaged build may count as modified under the [Google Terms of Service](https://policies.google.com/terms), so #156 uses Google's binary.
-* ACP only, never print mode.
-* Bubblewrap with every namespace unshared, an empty environment and no network of its own. Each reader has their own profile, sees an empty `/work` and gets no host files, sockets or other sessions.
-* A relay that permits HTTPS to Google domains only and refuses everything else.
-* A client that refuses every tool call and permission request. A completed tool call ends the request unpublished.
-* Telemetry off (`--disable-telemetry`), `--include-default-customizations=false`, `useG1Credits: false`, deny rules for every tool family, and no WordPerch access to the stored credential.
+* **Unmodified official CLI.** The server builds the image from Google's own download, verified against Google's published checksum, and never redistributes it. No credential extraction: WordPerch never reads, copies or moves the CLI's stored sign-in. The lab used the digest-pinned Nix package. A repackaged build may count as modified under the [Google Terms of Service](https://policies.google.com/terms).
+* **ACP only**, never print mode.
+* **Container sandbox.** Non-root, read-only root filesystem, all capabilities dropped, `no-new-privileges`, default seccomp and resource limits. The only writable paths are an empty tmpfs workspace and that reader's own Antigravity volume. No host mounts, no engine socket and no other reader's volume. At most one live container per reader.
+* **Google-only egress.** The container sits on an internal network with no route out. WordPerch's egress proxy allows HTTPS only to the Google hosts in the recipe and logs only destination hostnames.
+* **Tools refused.** The client refuses every tool call and permission request, and a completed tool call ends the request unpublished. The container is the second layer, not the only one.
+* **Settings.** Telemetry off (`--disable-telemetry`), `--include-default-customizations=false`, `useG1Credits: false` and deny rules for every tool family.
+* **Sign-in.** Use only the CLI's own flow, without inbound connections, for example `agy login --no-browser` (CLI 1.5.28 or later, untested here). WordPerch relays only the one-time code to that reader's container.
 
 **Disclosure.** Show this before connecting and on first use, on the connect screen and in Intelligence settings. Require an explicit acknowledgement, record it in the reader's receipts and ask again when the text changes.
 
@@ -198,7 +199,7 @@ The owner chose to keep the Antigravity connection in their Google Account after
 
 **Terms.** Google's [terms, section 6](https://antigravity.google/terms/) expressly permit running the unmodified harness through its supported interfaces. They include a third-party interface over ACP, calling it from another harness and headless use. They prohibit using its credentials outside the official runtime, modifying or bypassing the runtime, using it as a "raw model proxy for an external agent loop or inference backend", and sharing or pooling entitlements across users. A per-reader server route fits the permitted pattern: each reader's own account and profile, their own requests, no pooling and the official runtime intact. The terms say nothing about where the CLI runs. They also don't define "raw model proxy". Fixed, single-turn Explain prompts with every tool refused could be read either way. Antigravity is also unavailable under 18. **This question remains unclear.** The first implementation is therefore limited to what is clearly allowed: reader-initiated, interactive Explain on the reader's own account through ACP, adults only, with a new session in that reader's profile for each request. It excludes scheduled or background jobs, batch fan-out, other tasks, system-prompt replacement, custom models and any exposed endpoint. Widen it only after Google clarifies the term, for example through its [Antigravity forum](https://discuss.ai.google.dev/c/antigravity/64).
 
-**Removal.** Turn off the operator switch, then sign each reader out to delete their local credential and profile. Readers revoke at Google themselves. Recheck on a new CLI version, a terms change or any change to retention or sign-out behavior. Before #156 ships, rerun the revocation check on its managed version. Keep the disclosure unless that check shows that sign-out revokes the grant at Google.
+**Removal.** Turn off the operator switch, then disconnect each reader. That runs the CLI's own logout in their container and deletes their volume. Readers revoke at Google themselves. Recheck on a new CLI version, a terms change or any change to retention or sign-out behavior. Before #156 ships, rerun the revocation check on its managed version. Keep the disclosure unless that check shows that sign-out revokes the grant at Google.
 
 ### Harness evaluation
 
