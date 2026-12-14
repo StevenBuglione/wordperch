@@ -36,6 +36,22 @@ import kotlinx.serialization.Serializable
     val health: ServerHealth = ServerHealth(),
 )
 
+/** The container engine the server found: `podman` or `docker`, and whether it runs rootless. */
+@Serializable data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean)
+
+/** One agent program: `ready`, `update_available`, `not_installed` or `needs_engine`. */
+@Serializable data class HarnessReadiness(
+    val id: String, val label: String, val version: String, val installed: String? = null, val state: String,
+)
+
+/** The agent runtime's status for the owner (#178). [warning] is set for a rootful engine. */
+@Serializable data class AgentRuntimeStatus(
+    val engine: ContainerEngine? = null,
+    val warning: String? = null,
+    val unavailable: String? = null,
+    val harnesses: List<HarnessReadiness> = emptyList(),
+)
+
 @Serializable data class AdminDevice(val id: String, val name: String, val expiresAt: Long)
 @Serializable data class AdminReader(
     val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice> = emptyList(),

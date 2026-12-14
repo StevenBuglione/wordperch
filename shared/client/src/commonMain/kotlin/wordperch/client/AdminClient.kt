@@ -38,6 +38,8 @@ suspend fun WordPerchClient.identity(): SessionIdentity? {
 /** The admin overview; it answers only the owner, so it also tells whether this is the owner. */
 suspend fun WordPerchClient.adminOverview(): AdminOverview = http.get("api/v2/admin/overview").expect()
 
+suspend fun WordPerchClient.agentRuntime(): AgentRuntimeStatus = http.get("api/v2/admin/agent-runtime").expect()
+
 suspend fun WordPerchClient.configureLibrary(origin: String, authKey: String): LibraryConfigured =
     change(HttpMethod.Post, "api/v2/admin/library") { json(LibraryConfiguration(origin.trim(), authKey.trim())) }.expect()
 

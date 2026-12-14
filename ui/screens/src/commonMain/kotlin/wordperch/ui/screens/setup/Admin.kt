@@ -57,6 +57,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import wordperch.client.AdminOverview
+import wordperch.client.AgentRuntimeStatus
+import wordperch.client.HarnessReadiness
+import wordperch.client.agentRuntime
 import wordperch.client.AdminPlugin
 import wordperch.client.AdminReader
 import wordperch.client.ReaderPermissions
@@ -948,6 +951,7 @@ private fun AiPage(model: AppModel) {
     val target = selection ?: models.value?.firstOrNull()?.id
     val grants = rememberLive(client, target) { client.providerGrants(target) }
     val jobs = rememberLive(client) { client.adminJobs() }
+    val runtime = rememberLive(client) { client.agentRuntime() }
     val actions = rememberActions()
     var list by remember(client, target) { mutableStateOf<List<LocalProviderGrant>?>(null) }
     LaunchedEffect(grants.value) { grants.value?.let { list = it } }
@@ -962,8 +966,11 @@ private fun AiPage(model: AppModel) {
         }
     } ?: "Recaps and X-Ray from your server's own AI model. Nothing it reads leaves your server."
     PageHeader("AI and X-Ray", summary) {
-        WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
+        WpButton("Refresh", { models.reload(); grants.reload(); jobs.reload(); runtime.reload() }, kind = ButtonKind.SECONDARY, icon = WpIcons.refreshCw)
     }
+    // Agent programs run only in containers, so their engine comes first: one calm status block.
+    AgentContainers(runtime)
+    Spacer(Modifier.height(36.dp))
     JobsTable(jobs, actions, client)
     Spacer(Modifier.height(36.dp))
     PrepareBooks(model, onStarted = jobs.reload)
@@ -1001,6 +1008,41 @@ private fun AiPage(model: AppModel) {
     }
     Note(actions.message)
     WpText("Scheduled work runs while the reader is away, such as preparing recaps for a whole book.", 13f, c.text3, Modifier.padding(top = 14.dp))
+}
+
+/** The container engine and the agent programs, read-only (#178). */
+@Composable
+private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
+    val c = wp.colors
+    SectionLabel("Agent programs")
+    val value = status.value
+    if (value == null) { Pending(status.problem, status.reload); return }
+    SettingLine("Containers", containerEngine(value))
+    value.warning?.let { WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), lineHeight = 20f / 14f) }
+    for (harness in value.harnesses) SettingLine(harness.label, harnessState(harness))
+    containersNote(value)?.let { WpText(it, 13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f) }
+}
+
+/** "Podman (rootless)", "Docker (rootful)" or "Not available". */
+internal fun containerEngine(status: AgentRuntimeStatus): String = status.engine?.let {
+    (if (it.kind == "podman") "Podman" else "Docker") + if (it.rootless) " (rootless)" else " (rootful)"
+} ?: "Not available"
+
+internal fun harnessState(harness: HarnessReadiness): String = when (harness.state) {
+    "ready" -> "Ready"
+    "update_available" -> "Update available"
+    "not_installed" -> "Not installed"
+    else -> "Needs Docker or Podman"
+}
+
+/** One sentence when no agent program can run, so the owner knows what still works. */
+internal fun containersNote(status: AgentRuntimeStatus): String? = when {
+    status.harnesses.any { it.state == "ready" || it.state == "update_available" } -> null
+    status.engine == null -> listOfNotNull(
+        status.unavailable?.takeIf { it != "Needs Docker or Podman on your server" }?.let { "$it." },
+        "Tasks that use tools need Docker or Podman on your server. Everything else still works.",
+    ).joinToString(" ")
+    else -> "No agent program is installed yet, so tasks that use tools can’t run. Everything else still works."
 }
 
 /** Why a job stopped, in words. */

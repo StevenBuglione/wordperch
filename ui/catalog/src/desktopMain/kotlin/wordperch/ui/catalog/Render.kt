@@ -238,6 +238,10 @@ private val shots = listOf(
     Shot("oidc-sign-in-not-linked", signedIn = false) { it.signInResult = "oidc_not_linked" },
     Shot("oidc-account-link") { it.tour = "settings:Account" },
     Shot("oidc-admin-permissions", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
+    // The owner's AI page with the container engine and agent programs (#178): rootless, rootful, and none.
+    Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
+    Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
+    Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     // The owner turned off Intelligence, downloads and uploads for this reader: compare with home, search, settings,
     // the reader's controls and the book menu, which offer them.
     Shot("limits-home"),
@@ -441,7 +445,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport = false
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview == "oidc-admin-permissions"
+    override val canAdminister get() = preview == "oidc-admin-permissions" || preview.startsWith("admin-containers-")
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -504,7 +508,8 @@ fun main(args: Array<String>) {
         proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
-        limitsFixture = shot.key.startsWith("limits-"))
+        limitsFixture = shot.key.startsWith("limits-"),
+        containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -515,7 +520,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -530,7 +535,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)

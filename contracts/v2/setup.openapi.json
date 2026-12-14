@@ -1973,6 +1973,20 @@
         }
       }
     },
+    "/api/v2/admin/agent-runtime": {
+      "get": {
+        "operationId": "adminAgentRuntime",
+        "description": "The container engine and each agent program WordPerch supplies a recipe for. It names no socket path, image id or account.",
+        "responses": {
+          "200": {
+            "description": "The agent runtime's status, for the server's owner",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentRuntimeStatus"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/readers": {
       "get": {
         "operationId": "adminReaders",
@@ -7983,6 +7997,39 @@
           "pluginsWaiting": {"type": "integer"},
           "signInCovers": {"type": "integer"},
           "health": {"$ref": "#/components/schemas/ServerHealth"}
+        }
+      },
+      "AgentRuntimeStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["engine", "warning", "unavailable", "harnesses"],
+        "properties": {
+          "engine": {"oneOf": [{"$ref": "#/components/schemas/ContainerEngine"}, {"type": "null"}]},
+          "warning": {"type": ["string", "null"], "description": "Set when the engine runs as root"},
+          "unavailable": {"type": ["string", "null"], "description": "Why no engine can be used, when none can"},
+          "harnesses": {"type": "array", "items": {"$ref": "#/components/schemas/HarnessReadiness"}}
+        }
+      },
+      "ContainerEngine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "version", "rootless"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["podman", "docker"]},
+          "version": {"type": "string"},
+          "rootless": {"type": "boolean"}
+        }
+      },
+      "HarnessReadiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "version", "installed", "state"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "version": {"type": "string", "description": "The version the recipe expects"},
+          "installed": {"type": ["string", "null"]},
+          "state": {"type": "string", "enum": ["ready", "update_available", "not_installed", "needs_engine"]}
         }
       },
       "AdminDevice": {

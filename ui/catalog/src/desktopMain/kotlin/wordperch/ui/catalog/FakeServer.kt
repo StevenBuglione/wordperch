@@ -105,6 +105,8 @@ class FakeServer(
     private val oidcFixture: Boolean = false,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
     private val limitsFixture: Boolean = false,
+    /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, or none. */
+    private val containersFixture: String? = null,
 ) {
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
 
@@ -324,10 +326,23 @@ class FakeServer(
                         """{"id":"admin:1","kind":"admin","title":"From your server's admin","body":"The library moves to the new disk tonight.","at":${now - 7200},"unread":false}],"unread":1}""")
                 }
             }
+            containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
+                "ready" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready"}]}"""
+                "rootful" -> """{"engine":{"kind":"docker","version":"28.0.1","rootless":false},
+                    "warning":"The container engine runs as root. Anyone who can use it controls this computer. Agent programs still run as an unprivileged user without capabilities, but prefer rootless Podman or Docker.","unavailable":null,
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.2.9","state":"update_available"}]}"""
+                else -> """{"engine":null,"warning":null,"unavailable":"Needs Docker or Podman on your server",
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":null,"state":"needs_engine"}]}"""
+            })
+            containersFixture != null && path.endsWith("/admin/intelligence") -> ok("[]")
+            containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
+            containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
+            containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
-            oidcFixture && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || containersFixture != null) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             oidcFixture && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")

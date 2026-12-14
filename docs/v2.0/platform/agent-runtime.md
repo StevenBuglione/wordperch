@@ -14,6 +14,7 @@
 | Local images (`AgentRuntime.buildImage`, `Tar.kt`) | Builds an image `FROM scratch` through the engine's `/build`, from files WordPerch hands it in a tar archive, with `pull=0`. Nothing is pulled. The tag must be under `localhost/`. |
 | Volume import (`AgentRuntime.importVolume`) | Fills a new reader volume from a tar archive. Unpacking runs inside an agent container, as the agent's user, with no network. A failed import removes the volume. |
 | Egress proxy (`Egress.kt`) | Starts the proxy as its own container and logs every request (see [Egress proxy](#egress-proxy)). |
+| Status (`RuntimeStatus.kt`, [#178](https://github.com/StevenBuglione/wordperch/issues/178)) | Read-only. Reports the engine (kind, version, rootless), the rootful warning, and for each harness whether its recipe's version is installed. It only lists images that carry the `dev.wordperch.harness` label, and reads their `dev.wordperch.harness.version` label. It never creates, pulls or starts anything. The report names no socket path, image id or account. |
 | Process adapter (`ContainerProcess.kt`) | Presents a started container as a `java.lang.Process`: standard input in, the engine's multiplexed output split back into standard output and standard error, and the exit code. The container is removed when it stops. `destroy` kills and removes it. Output is held in bounded pipes, so a stalled reader holds the container back instead of filling the server's memory. |
 
 ## The sandbox
@@ -95,6 +96,18 @@ On the same day, the Claude lab's `--check` passed on both engines without an ac
 
 Claude then reported `SIGNED_OUT` in a new empty volume. One `--status` on rootless Podman moved the kept lab sign-in into its volume and reported `PLAN` with no new sign-in. No plan request was made.
 
+## Owner status
+
+The server answers `GET /api/v2/admin/agent-runtime` for the owner only. It looks for an engine at the standard sockets, at most every 10 seconds. A rootful engine is reported with its warning; whether agents may use it stays the runtime's decision.
+
+The owner's **AI and X-Ray** page in the browser starts with an **Agent programs** block:
+- **Containers:** "Podman (rootless)", "Docker (rootless)", "Docker (rootful)" (or Podman), or "Not available".
+- **The rootful warning**, in plain words, when it applies.
+- **One row per harness:** Ready, Update available, Not installed, or Needs Docker or Podman.
+- **When no harness can run,** one sentence: tasks that use tools need Docker or Podman (or an installed program), and everything else still works.
+
+The Playground scenes `admin-containers-ready`, `admin-containers-rootful` and `admin-containers-unavailable` render the three states. Readers and TVs do not see this block.
+
 ## Verification
 
 ```sh
@@ -115,6 +128,6 @@ WORDPERCH_CLAUDE_ENGINE=docker tools/dev/claude_reader_lab.py --check
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
 2. The egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). The runtime side above is done. Still to do: a managed proxy image for servers, and receipts built from the proxy log.
 3. Build recipe images from a `HarnessRecipe`, with verification, update and rollback.
-4. Add the Settings status for the engine and each harness, with the rootful warning.
+4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images must carry the two harness labels.
 5. Check engines on macOS and Windows.
 6. Move the OpenCode lab launcher onto the runtime.

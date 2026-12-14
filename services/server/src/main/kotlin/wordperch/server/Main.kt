@@ -20,6 +20,7 @@ import wordperch.server.providers.*
 import wordperch.server.plugins.*
 import wordperch.plugin.host.PluginHost
 import wordperch.server.admin.adminRoutes
+import wordperch.server.admin.agentRuntimeRoutes
 import wordperch.server.reading.*
 import wordperch.server.study.*
 
@@ -268,6 +269,7 @@ internal fun Application.wordperch(
     demo: RuntimeBroker? = null,
     oidc: wordperch.server.auth.OpenIdConnect? = null,
     providerSessions: wordperch.server.auth.ProviderSessions? = oidc?.let { wordperch.server.auth.ProviderSessions(store, it, { setup?.active }) },
+    agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
 ) {
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
@@ -361,7 +363,7 @@ internal fun Application.wordperch(
             }
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions)
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -421,6 +423,7 @@ internal fun Application.wordperch(
             pluginRoutes(ctx)
             vaultRoutes(ctx)
             adminRoutes(ctx)
+            agentRuntimeRoutes(ctx)
             accountRoutes(ctx)
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
@@ -469,4 +472,6 @@ internal class ServerContext(
     /** The owner's identity provider, when one is configured. */
     val oidc: wordperch.server.auth.OpenIdConnect? = null,
     val providerSessions: wordperch.server.auth.ProviderSessions? = null,
+    /** The container engine and agent programs, for the owner's status (#178). */
+    val agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
 )
