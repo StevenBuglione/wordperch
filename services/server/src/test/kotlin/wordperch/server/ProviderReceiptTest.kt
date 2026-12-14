@@ -24,14 +24,20 @@ import kotlin.test.*
 class ProviderReceiptTest {
     private val fake = FakeProvider()
     private var next: (suspend (TaskRequest) -> TaskResult)? = null
+    /** What the stand-in provider's own records hold, by reference, and what it was asked. */
+    private val records = java.util.concurrent.ConcurrentHashMap<String, Usage>()
+    private val lookups = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val scripted = object : IntelligenceProvider by fake {
         override suspend fun run(request: TaskRequest): TaskResult = next?.also { next = null }?.invoke(request) ?: fake.run(request)
+        override suspend fun usage(reader: String, reference: String): Usage? { lookups += "$reader:$reference"; return records[reference] }
     }
     private val readers = ReaderProviders(scripted, Provider.CLAUDE) { 1_000L }
 
     /** Records what core told it, in order. */
-    private class Recording(val gate: CompletableDeferred<Unit>? = null, val limit: Boolean = false) : TaskReceipt {
-        val events = mutableListOf<String>()
+    private class Recording(val gate: CompletableDeferred<Unit>? = null, val limit: Boolean = false,
+                            override val ceiling: Long? = null) : TaskReceipt {
+        val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+        override fun reference(id: String) { events += "reference:$id" }
         override suspend fun sending() {
             gate?.await()
             if (limit) throw ReaderFailure("intelligence_limit_daily")
@@ -41,6 +47,7 @@ class ProviderReceiptTest {
             events += when (outcome) {
                 is TaskReceipt.Outcome.Finished -> "finished:${outcome.usage.model}:${outcome.usage.cost}"
                 is TaskReceipt.Outcome.Rejected -> "rejected:${outcome.usage.model}:${outcome.usage.cost}"
+                is TaskReceipt.Outcome.Reconciled -> "reconciled:${outcome.usage.reference}:${outcome.usage.cost}"
                 TaskReceipt.Outcome.REFUSED -> "refused"
                 TaskReceipt.Outcome.UNSENT -> "unsent"
                 TaskReceipt.Outcome.UNKNOWN -> "unknown"
@@ -119,6 +126,51 @@ class ProviderReceiptTest {
         val receipt = Recording()
         assertEquals("fake_unavailable", assertFailsWith<ReaderFailure> { runBlocking { readers.run("reader-a", request(), receipt) } }.reason)
         assertEquals(listOf("sending", "unknown"), receipt.events)
+    }
+
+    /** #17: the provider names its request first; a cancelled task is then billed as the provider recorded it. */
+    @Test fun aCancelledTaskIsBilledAsTheProviderRecordedIt() = runBlocking {
+        signIn()
+        val named = CompletableDeferred<Unit>()
+        next = { request ->
+            request.onReference("gen-17")
+            request.onReference("gen-other")
+            named.complete(Unit)
+            kotlinx.coroutines.awaitCancellation()
+        }
+        records["gen-17"] = Usage(model = "fake-2", inputUnits = 97, outputUnits = 25, cost = 0, currency = "USD", reference = "gen-17")
+        val receipt = Recording()
+        val task = async(Dispatchers.Default) { runCatching { readers.run("reader-a", request(), receipt) } }
+        named.await()
+        readers.cancel("reader-a")
+        assertEquals("fake_cancelled", (task.await().exceptionOrNull() as ReaderFailure).reason)
+        // Only the first reference counts; the record is read once, and nothing is sent again.
+        assertEquals(listOf("sending", "reference:gen-17", "reconciled:gen-17:0"), receipt.events)
+        assertEquals(listOf("reader-a:gen-17"), lookups)
+    }
+
+    @Test fun aCancelledTaskWithoutARecordYetStaysUnknown() = runBlocking {
+        signIn()
+        val named = CompletableDeferred<Unit>()
+        next = { request -> request.onReference("gen-late"); named.complete(Unit); kotlinx.coroutines.awaitCancellation() }
+        val receipt = Recording()
+        val task = async(Dispatchers.Default) { runCatching { readers.run("reader-a", request(), receipt) } }
+        named.await()
+        readers.cancel("reader-a")
+        task.await()
+        assertEquals(listOf("sending", "reference:gen-late", "unknown"), receipt.events)
+    }
+
+    /** #17: the reader's per-request bound, reserved by the receipt, reaches the provider as its price limit. */
+    @Test fun theReservedCeilingReachesTheProvider() {
+        signIn()
+        var bound: Long? = -1
+        next = { request -> bound = request.maxCost; fake.run(request) }
+        runBlocking { readers.run("reader-a", request(), Recording(ceiling = 20_000)) }
+        assertEquals(20_000L, bound)
+        next = { request -> bound = request.maxCost; fake.run(request) }
+        runBlocking { readers.run("reader-a", request(), Recording()) }
+        assertEquals(null, bound)
     }
 
     @Test fun aBusyReaderWritesNoSecondReceipt() = runBlocking {

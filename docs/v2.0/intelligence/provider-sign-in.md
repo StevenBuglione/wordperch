@@ -40,6 +40,9 @@ Each reader signs in to an AI provider with their own account, from any of their
 | `POST /api/v2/me/ai/{provider}/handoff` | Reader or TV | Makes a QR reference. |
 | `POST /api/v2/me/ai/{provider}/handoff/redeem` | Reader's phone | Redeems the reference and starts the sign-in there. |
 | `DELETE /api/v2/me/ai/{provider}` | Reader | Signs out and removes the token on the server. |
+| `GET /api/v2/me/ai/{provider}/consent` | Reader | What allowing a reader-key provider means, and the consent given, if any ([#17](implementation.md#usage-limits-and-uncertain-charges)). |
+| `PUT /api/v2/me/ai/{provider}/consent` | Reader | Allows it once, or changes the spend bounds. `{"perTask":20000,"daily":200000,"revision":1}`, in millionths of a dollar; no bounds for a provider that reports no cost. |
+| `DELETE /api/v2/me/ai/{provider}/consent` | Reader | Withdraws consent. The key still works at the provider. |
 
 Every route acts for the caller alone and names no other reader. Mutations need a trusted origin.
 

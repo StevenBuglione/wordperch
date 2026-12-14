@@ -319,6 +319,9 @@ private val shots = listOf(
     Shot("accounts-detail", clicks = listOf("OpenRouter API key")) { it.tour = "settings:Connected accounts" },
     Shot("accounts-replace", clicks = listOf("Kavita account", "Replace")) { it.tour = "settings:Connected accounts" },
     Shot("accounts-remove", clicks = listOf("OpenRouter API key", "Remove")) { it.tour = "settings:Connected accounts" },
+    // The one-time consent before a key sends text off the server (#17): with spend bounds, and without for OpenAI.
+    Shot("accounts-consent", clicks = listOf("OpenRouter API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
+    Shot("accounts-consent-openai", clicks = listOf("OpenAI API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
     // With Intelligence off for the reader, their AI key is out of sight too.
     Shot("limits-accounts") { it.tour = "settings:Connected accounts" },
     Shot("limits-reader") { it.tour = "reader:75:controls" },

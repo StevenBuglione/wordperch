@@ -131,25 +131,52 @@ internal object Intelligence {
     /**
      * Writes the receipt just before a request is sent, after checking the reader's limits in the same transaction.
      * [charge] is what the route costs if it runs: `none`, `allowance` or `unknown` until the provider reports usage.
+     *
+     * A provider that sends text off the server on the reader's own key needs their consent first, and a metered one
+     * reserves the reader's per-request bound against their daily bound (#17). Returns that reserved ceiling, or null.
      */
     fun record(db: Connection, reader: String, book: String, task: String, model: String, now: Long,
                id: String = UUID.randomUUID().toString(), state: String = "started", destination: String = "local",
-               provider: String? = null, charge: String = defaultCharge(destination)) {
+               provider: String? = null, charge: String = defaultCharge(destination)): Long? {
         require(charge in charges)
         val summary = summary(db, reader, now)
-        summary.stoppedBy?.let { throw ReaderFailure("intelligence_limit_$it") }
+        // Request counts stop every request; a provider's spend bound stops only requests through it, below.
+        summary.copy(spend = emptyList()).stoppedBy?.let { throw ReaderFailure("intelligence_limit_$it") }
+        val ceiling = if (provider != null && SpendConsents.required(provider)) SpendConsents.reserve(db, reader, provider, now - DAY) else null
         db.prepareStatement("""
-            INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge)
-            VALUES(?,?,?,?,?,?,?,?,?,?)
+            INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge,ceiling)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)
         """).use {
             it.setString(1, reader); it.setString(2, id); it.setString(3, book); it.setString(4, task)
             it.setString(5, model); it.setString(6, destination); it.setString(7, state); it.setLong(8, now)
-            it.setString(9, provider); it.setString(10, charge)
+            it.setString(9, provider); it.setString(10, charge); it.setObject(11, ceiling)
             if (it.executeUpdate() != 1) throw ReaderFailure("intelligence_conflict")
         }
         db.prepareStatement("DELETE FROM ai_operation WHERE principal_id=? AND started_at<?").use {
             it.setString(1, reader); it.setLong(2, now - RETENTION); it.executeUpdate()
         }
+        return ceiling
+    }
+
+    /** Keeps the provider's reference for a request as soon as it is known, before the request ends (#17). */
+    fun reference(db: Connection, reader: String, id: String, reference: String) {
+        db.prepareStatement("UPDATE ai_operation SET reference=? WHERE principal_id=? AND id=? AND reference IS NULL").use {
+            it.setString(1, reference.take(200)); it.setString(2, reader); it.setString(3, id)
+            it.executeUpdate()
+        }
+    }
+
+    /**
+     * The provider and reference of an unknown request that can still be checked with the provider: unknown, on a paid
+     * route, not marked not charged by the reader, and with a reference the provider gave (#17).
+     */
+    fun reconcilable(db: Connection, reader: String, id: String): Pair<String, String>? = db.prepareStatement("""
+        SELECT provider,reference FROM ai_operation
+        WHERE principal_id=? AND id=? AND state='unknown' AND charge='unknown' AND resolution IS NULL
+            AND provider IS NOT NULL AND reference IS NOT NULL
+    """).use {
+        it.setString(1, reader); it.setString(2, id)
+        it.executeQuery().use { r -> if (r.next()) r.getString(1) to r.getString(2) else null }
     }
 
     /** A ChatGPT plan request draws on the plan's allowance; everything else that runs here costs nothing. */
@@ -304,7 +331,7 @@ internal object Intelligence {
             it.executeQuery().use { r ->
                 r.next()
                 UsageSummary(r.getInt(1), r.getInt(2), UsageLimits(permissions.dailyRequests, permissions.monthlyRequests),
-                    r.getInt(3), costs(db, reader, now), r.getInt(4))
+                    r.getInt(3), costs(db, reader, now), r.getInt(4), SpendConsents.windows(db, reader, now - DAY))
             }
         }
     }

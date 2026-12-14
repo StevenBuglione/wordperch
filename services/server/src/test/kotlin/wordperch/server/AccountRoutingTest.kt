@@ -55,6 +55,11 @@ class AccountRoutingTest {
             change = IntelligenceChange(state.revision, state.settings.copy(tasks = state.settings.tasks + (task to id))))
     }
 
+    /** The reader's one-time consent to their own OpenRouter key, with the default spend bounds (#17). */
+    private fun IntelligenceFixture.allow() = store.transaction { db ->
+        wordperch.server.providers.SpendConsents.accept(db, "one", "openrouter", wordperch.study.ConsentChange(20_000, 200_000), 1_700_000_000)
+    }
+
     private suspend fun IntelligenceFixture.explain() =
         library.study(reader, false, "book", StudyRequest("explain", noteId = "none"), models).complete()
 
@@ -68,6 +73,12 @@ class AccountRoutingTest {
         assertEquals("ready", option.status)
         assertEquals(StandInRouter.MODEL, option.label)
         f.choose("explain", "account:openrouter")
+
+        // Nothing leaves the server until the reader allows their key, once (#17).
+        assertEquals("remote_provider_consent_required", assertFailsWith<ReaderFailure> { f.explain() }.reason)
+        assertTrue(router.sent.isEmpty())
+        assertTrue(f.calls.isEmpty(), "no fallback to this server's model")
+        f.allow()
 
         router.meaning = "Mara left the iron key with Jory."
         val page = f.explain()
@@ -94,6 +105,7 @@ class AccountRoutingTest {
     @Test fun aSignedOutAccountSaysSoAndNeverFallsBack() = scenario { f ->
         connect()
         f.choose("explain", "account:openrouter")
+        f.allow()
         provider.disconnect("one")
         val failure = assertFailsWith<ReaderFailure> { f.explain() }
         assertEquals("openrouter_signed_out", failure.reason)

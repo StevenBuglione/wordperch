@@ -136,8 +136,30 @@ class FakeServer(
     private val vault = mutableListOf(
         Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300),
         Triple("openrouter", "needs_relink", System.currentTimeMillis() / 1000 - 2 * 86_400),
+        Triple("openai", "linked", System.currentTimeMillis() / 1000 - 3_600),
     )
-    private val vaultTitles = mapOf("kavita" to ("library" to "Kavita account"), "openrouter" to ("intelligence" to "OpenRouter API key"))
+    private val vaultTitles = mapOf("kavita" to ("library" to "Kavita account"), "openrouter" to ("intelligence" to "OpenRouter API key"),
+        "openai" to ("intelligence" to "OpenAI API key"))
+
+    /**
+     * The one-time consent before a reader's own key sends text off the server (#17): OpenRouter reports a cost per
+     * request, so it has spend bounds; OpenAI doesn't, so its sheet points to OpenAI's own limits page instead.
+     */
+    private val consents = java.util.concurrent.ConcurrentHashMap<String, wordperch.study.SpendConsent>()
+    private fun consentTerms(provider: String) = when (provider) {
+        "openrouter" -> wordperch.study.ConsentTerms("openrouter", "OpenRouter", listOf("openrouter.ai"),
+            "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied and zero data " +
+                "retention required. Your key stays in your vault on this server.",
+            "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining limit before " +
+                "sending, and refuses a key without a credit limit.",
+            "https://openrouter.ai/settings/keys", consent = consents["openrouter"])
+        "openai" -> wordperch.study.ConsentTerms("openai", "OpenAI API", listOf("api.openai.com"),
+            "The passage goes to OpenAI's API with storage off. Your API organization's data settings apply.",
+            "Billed to your own OpenAI API account at OpenAI's prices. WordPerch and your household pay nothing.",
+            "https://platform.openai.com/api-keys", metered = false,
+            limitsPage = "https://platform.openai.com/settings/organization/limits", consent = consents["openai"])
+        else -> null
+    }
     private fun vaultEntry(provider: String, state: String, used: Long): String {
         val (kind, title) = vaultTitles.getValue(provider)
         return """{"handle":"$provider","kind":"$kind","provider":"$provider","method":"api_key","title":"$title","state":"$state",""" +
@@ -418,6 +440,21 @@ class FakeServer(
         return when {
             // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
             path.endsWith("/me/credentials") -> ok(vaultJson())
+            path.contains("/me/ai/") && path.endsWith("/consent") -> {
+                val provider = path.substringAfter("/me/ai/").substringBefore('/')
+                when (request.method) {
+                    io.ktor.http.HttpMethod.Delete -> { consents.remove(provider); respond("", HttpStatusCode.NoContent) }
+                    io.ktor.http.HttpMethod.Put -> {
+                        val change = json.decodeFromString<wordperch.study.ConsentChange>(request.body.toByteArray().decodeToString())
+                        val consent = wordperch.study.SpendConsent(provider, change.perTask, change.daily, acceptedAt = 1765000000,
+                            revision = (change.revision ?: 0) + 1)
+                        consents[provider] = consent
+                        ok(json.encodeToString(consent))
+                    }
+                    else -> consentTerms(provider)?.let { ok(json.encodeToString(it)) }
+                        ?: respond("""{"code":"ai_provider_not_found"}""", HttpStatusCode.NotFound, type)
+                }
+            }
             path.contains("/me/credentials/") && request.method == io.ktor.http.HttpMethod.Delete -> {
                 val handle = path.substringAfterLast('/')
                 synchronized(vault) { vault.removeAll { it.first == handle } }
@@ -795,7 +832,7 @@ class FakeServer(
             path.endsWith("/exchange") -> respond("""{"code":"display_pairing_pending"}""", HttpStatusCode.Conflict, type)
             request.method == io.ktor.http.HttpMethod.Post && Regex("/books/[^/]+/notes$").containsMatchIn(path) -> {
                 val input = json.decodeFromString(wordperch.client.ReaderNoteInput.serializer(),
-                    (request.body as io.ktor.http.content.TextContent).text)
+                    request.body.toByteArray().decodeToString())
                 val noteId = input.id ?: java.util.UUID.randomUUID().toString()
                 addedNotes += noteId
                 ok(json.encodeToString(wordperch.client.ReaderNote.serializer(), wordperch.client.ReaderNote(noteId, id.orEmpty(),
@@ -804,7 +841,7 @@ class FakeServer(
             request.method == io.ktor.http.HttpMethod.Post && Regex("/books/[^/]+/note-drafts$").containsMatchIn(path) -> {
                 draftGate?.await()
                 val input = json.decodeFromString(wordperch.client.ReaderNoteInput.serializer(),
-                    (request.body as io.ktor.http.content.TextContent).text)
+                    request.body.toByteArray().decodeToString())
                 sentDrafts += input.body
                 ok(json.encodeToString(wordperch.client.NoteDraft.serializer(), wordperch.client.NoteDraft(input.id ?: "d1", id.orEmpty(),
                     input.href, input.start, input.end, input.quote, input.body, input.chapter, null, 0)))

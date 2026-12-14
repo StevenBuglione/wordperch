@@ -280,7 +280,9 @@ internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
                 db.prepareStatement("SELECT id,name FROM library_reader WHERE connection_id=? ORDER BY name COLLATE NOCASE,id").use {
                     it.setString(1, source.id)
                     it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1) to rows.getString(2)) } }
-                }.map { (id, name) -> wordperch.study.ReaderUsage(id, name, wordperch.server.providers.Intelligence.summary(db, id, now)) }
+                }.map { (id, name) -> wordperch.study.ReaderUsage(id, name,
+                    // A reader's spend on their own key is theirs alone (#17).
+                    wordperch.server.providers.Intelligence.summary(db, id, now).copy(spend = emptyList())) }
             }
         }
         call.privateResponse()

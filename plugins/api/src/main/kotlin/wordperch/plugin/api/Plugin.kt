@@ -17,8 +17,10 @@ object PluginApi {
      * 5: [SignIn.finished], so a device-code sign-in's screen can say it was refused or expired (#101).
      * 6: [ProviderDeclaration.deviceSignIn], a provider's declared device sign-in endpoints and client (#101).
      * 7: [PluginManifest.apiMinor], so a plugin names the minor it needs and an older server refuses it plainly (#110).
+     * 8: [TaskRequest.onReference], [TaskRequest.maxCost] and [IntelligenceProvider.usage], so a cancelled or unclear
+     *    task is billed only as the provider reports and a request is held to the reader's spend bound.
      */
-    const val MINOR: Int = 7
+    const val MINOR: Int = 8
 }
 
 /**

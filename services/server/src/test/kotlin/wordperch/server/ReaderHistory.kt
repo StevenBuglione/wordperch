@@ -166,6 +166,9 @@ internal object ReaderHistory {
             "INSERT INTO plugin_reader_choice VALUES('alice', 'plugin.example', 1700001702)",
         ),
         64 to listOf("INSERT INTO offline_access VALUES('alice', 'harbor', 'Harbor Lights', 1700001500)"),
+        // #17: a reader's one-time consent to their own key, with spend bounds where the provider reports a cost.
+        65 to listOf("""INSERT INTO reader_spend_consent(principal_id, provider, per_task, daily, currency, accepted_at, revision)
+            VALUES('alice', 'openrouter', 20000, 200000, 'USD', 1700001500, 2), ('bob', 'openai', NULL, NULL, 'USD', 1700001501, 1)"""),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -254,6 +257,7 @@ internal object ReaderHistory {
         Fact("plugins from registries", 63, "SELECT * FROM plugin_registry_install ORDER BY 1"),
         Fact("readers' plugin choices", 63, "SELECT * FROM plugin_reader_choice ORDER BY 1, 2"),
         Fact("offline access", 64, "SELECT * FROM offline_access ORDER BY 1, 2"),
+        Fact("provider consents", 65, "SELECT * FROM reader_spend_consent ORDER BY 1, 2"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

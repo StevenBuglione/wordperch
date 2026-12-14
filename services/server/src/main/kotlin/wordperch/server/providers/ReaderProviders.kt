@@ -216,14 +216,22 @@ internal class ReaderProviders(
             var recorded = false
             var called = false
             var settled = false
+            // The provider's own reference for the request, once it names one: how a cancelled task is billed (#17).
+            val reference = java.util.concurrent.atomic.AtomicReference<String?>()
             val work = async(start = CoroutineStart.LAZY) {
                 // Finish writing the receipt even if cancelled meanwhile, so it is settled below rather than left open.
                 withContext(NonCancellable) { receipt.sending() }
                 recorded = true
                 ensureActive()
                 called = true
+                val bounded = request.bounded(receipt.ceiling ?: request.maxCost) { id ->
+                    if (reference.compareAndSet(null, id)) {
+                        receipt.reference(id)
+                        request.onReference(id)
+                    }
+                }
                 val result = try {
-                    provider.run(request)
+                    provider.run(bounded)
                 } catch (failure: ProviderFailure) {
                     // The provider says it never ran the task, so nothing can have been charged.
                     if (failure.problem in refusals) withContext(NonCancellable) {
@@ -262,14 +270,31 @@ internal class ReaderProviders(
             } finally {
                 running.remove(reader, work)
                 if (recorded && !settled) withContext(NonCancellable) {
-                    // Before the call nothing was sent. After it, a cancelled or failed task may still have run.
-                    receipt.settle(if (called) TaskReceipt.Outcome.UNKNOWN else TaskReceipt.Outcome.UNSENT)
+                    // Before the call nothing was sent. After it, a cancelled or failed task may still have run: bill it
+                    // as the provider's own record says if it has one yet, otherwise leave it unknown. Never send again.
+                    val billed = reference.get()?.takeIf { called }?.let { usage(reader, it) }
+                    receipt.settle(when {
+                        billed != null -> TaskReceipt.Outcome.Reconciled(billed)
+                        called -> TaskReceipt.Outcome.UNKNOWN
+                        else -> TaskReceipt.Outcome.UNSENT
+                    })
                 }
             }
         }
     }
 
     fun cancel(reader: String) { running[reader]?.cancel() }
+
+    /**
+     * The provider's own record of a request it already sent for [reader], read without sending anything (#17). Null
+     * when it has none yet, keeps none, or can't be asked now: the receipt then stays unknown.
+     */
+    suspend fun usage(reader: String, reference: String): wordperch.plugin.api.Usage? {
+        connection(reader)
+        return try {
+            kotlinx.coroutines.withTimeoutOrNull(RECONCILE_MILLIS) { provider.usage(reader, reference) }
+        } catch (_: ProviderFailure) { null }
+    }
 
     private fun shared(modality: Modality) = SharedModality.valueOf(modality.name)
 
@@ -278,6 +303,8 @@ internal class ReaderProviders(
         val refusals = setOf(ProviderProblem.SIGNED_OUT, ProviderProblem.ACCOUNT, ProviderProblem.UNSUPPORTED,
             ProviderProblem.CREDIT, ProviderProblem.QUOTA)
         const val SIGN_IN_SECONDS = 600L
+        /** One read of a provider's record. Reading it again later is the receipt's "Check again". */
+        const val RECONCILE_MILLIS = 15_000L
         const val HANDOFF_SECONDS = 300L
     }
 }
@@ -291,12 +318,23 @@ internal interface TaskReceipt {
     suspend fun sending()
     suspend fun settle(outcome: Outcome)
 
+    /** The most this request may cost, reserved by [sending] from the reader's spend bound (#17), or null. */
+    val ceiling: Long? get() = null
+
+    /**
+     * The provider's reference for the request, kept as soon as it is known so a crash or restart mid-task still leaves
+     * it behind to reconcile later. Called at most once, after [sending], on the provider's thread.
+     */
+    fun reference(id: String) = Unit
+
     sealed interface Outcome {
         class Finished(val usage: wordperch.plugin.api.Usage) : Outcome
         /** The provider ran and reported [usage], but core rejected its draft. */
         class Rejected(val usage: wordperch.plugin.api.Usage) : Outcome
         /** The provider said it did not run the task. */
         data object REFUSED : Outcome
+        /** Cancelled or unclear after the call, and billed as the provider's own record reports [usage] (#17). */
+        class Reconciled(val usage: wordperch.plugin.api.Usage) : Outcome
         /** Stopped before the provider was called. */
         data object UNSENT : Outcome
         /** Stopped or failed after the call: it may have run and may have been charged. */

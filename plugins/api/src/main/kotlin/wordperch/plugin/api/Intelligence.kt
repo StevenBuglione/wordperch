@@ -334,9 +334,19 @@ class TaskRequest(
      * It carries no text.
      */
     val onReference: (String) -> Unit = {},
+    /**
+     * The most this request may cost, in millionths of a US dollar, from the reader's own spend bound (#17). A provider
+     * that prices a request before sending refuses one whose ceiling is higher with [ProviderProblem.QUOTA]. Null when
+     * no bound applies.
+     */
+    val maxCost: Long? = null,
 ) {
-    init { require(passages.isNotEmpty()) }
+    init { require(passages.isNotEmpty() && (maxCost == null || maxCost > 0)) }
     override fun toString() = "TaskRequest($task)"
+
+    /** The same request with core's spend bound and reference callback (#17). */
+    fun bounded(maxCost: Long?, onReference: (String) -> Unit) = TaskRequest(reader, task, passages, language, model, locator,
+        question, previous, subject, word, translateTo, study, progress, onReference, maxCost)
 }
 
 /** A study set: which [mode], how much and, for Explain, through which lens. */

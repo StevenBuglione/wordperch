@@ -191,6 +191,8 @@ private class SettingsUi {
     /** The Connect sheet for an AI account (#101), and a count that reloads the accounts after a change. */
     var ai by mutableStateOf<AiSheetRequest?>(null)
     var aiReload by mutableStateOf(0)
+    /** The provider whose consent sheet is open (#17). */
+    var consentFor by mutableStateOf<String?>(null)
 
     fun beforeLeaving(model: AppModel, departure: Departure, finish: () -> Unit) {
         if (review != null) return
@@ -769,6 +771,69 @@ private fun CredentialSlot.purpose() = when (provider) {
 
 private fun CredentialStatus.slot() = CredentialSlot(kind, provider, method, title)
 
+/** Providers that send passages off this server on the reader's own key, so ask first (#17). */
+internal val CONSENT_PROVIDERS = setOf("openrouter", "openai")
+
+/** Whether the reader allowed this key to be used, and their spend limits, on the key's own page. */
+@Composable
+private fun ConsentRow(client: WordPerchClient, ui: SettingsUi, provider: String) {
+    val loaded = rememberLoad(client, provider, ui.consentFor, ui.vault) { client.consentTerms(provider) }
+    val terms = (loaded.state as? Load.Ready)?.value
+    val given = terms?.consent
+    val detail = when {
+        terms == null -> null
+        given == null -> "WordPerch sends nothing with this key until you allow it."
+        given.perTask != null && given.daily != null ->
+            "Up to ${wordperch.study.spendText(given.perTask!!, given.currency)} a request, ${wordperch.study.spendText(given.daily!!, given.currency)} a day."
+        else -> "Set a spending limit on your ${terms.label} account."
+    }
+    Group(null) {
+        Option("Sending your text", if (terms == null) Trailing.None
+            else Trailing.Next { ui.consentFor = provider }, detail ?: if (loaded.state is Load.Failed) "Couldn't check. Try again later." else "Checking…")
+    }
+}
+
+@Composable
+private fun ConsentOverlay(model: AppModel, client: WordPerchClient, ui: SettingsUi, provider: String, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val loaded = rememberLoad(client, provider) { client.consentTerms(provider) }
+    var busy by remember(provider) { mutableStateOf(false) }
+    var message by remember(provider) { mutableStateOf<String?>(null) }
+    val close = { if (!busy) ui.consentFor = null }
+    when (val state = loaded.state) {
+        is Load.Ready -> ProviderConsentSheet(state.value, busy, message,
+            onAccept = { change ->
+                busy = true
+                scope.launch {
+                    runCatching { client.allowProvider(provider, change) }
+                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = if (state.value.consent == null) "Allowed." else "Limits saved." }
+                        .onFailure { e ->
+                            message = when ((e as? ApiException)?.code) {
+                                "intelligence_conflict" -> "This changed on another device. Close this and open it again."
+                                else -> failure(e).message
+                            }
+                        }
+                    busy = false
+                }
+            },
+            onWithdraw = {
+                busy = true
+                scope.launch {
+                    runCatching { client.withdrawProvider(provider) }
+                        .onSuccess { ui.consentFor = null; ui.vault++; ui.note = "WordPerch won't send anything with this key." }
+                        .onFailure { e -> message = failure(e).message }
+                    busy = false
+                }
+            },
+            onDismiss = close, openUrl = { model.platform.openUrl(it) }, modifier = modifier)
+        is Load.Failed -> WpSheet("Couldn't check", modifier, onDismiss = close) {
+            WpText(state.message, if (wp.isTv) 22f else 15f, wp.colors.text2, Modifier.fillMaxWidth())
+            WpButton("Try again", { loaded.retry() }, Modifier.fillMaxWidth())
+        }
+        is Load.Loading -> WpSheet("Checking…", modifier, onDismiss = close) { wordperch.ui.kit.WpSkeleton(Modifier.fillMaxWidth().height(120.dp)) }
+    }
+}
+
 @Composable
 private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
     val client = model.client ?: return
@@ -815,6 +880,7 @@ private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialSt
         Option("Last used", Trailing.Value(usedAgo(secret.lastUsedAt)?.replaceFirstChar(Char::uppercase) ?: "Not yet"))
         secret.label?.let { Option("Name", Trailing.Value(it)) }
     }
+    if (secret.provider in CONSENT_PROVIDERS) ConsentRow(client, ui, secret.provider)
     Group(null) {
         if (replaceable) Option("Replace", Trailing.Next { ui.secretFor = secret.slot() })
         Option("Remove", Trailing.Next {
@@ -1893,8 +1959,10 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         }
     }
     val review = ui.review
-    if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && !ui.planInfo && review == null && ui.ai == null) return
-    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.planInfo = false; ui.review = null; ui.ai = null }
+    if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && ui.consentFor == null && !ui.planInfo &&
+        review == null && ui.ai == null) return
+    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.consentFor = null; ui.planInfo = false
+        ui.review = null; ui.ai = null }
     val checking = review != null && !review.opened && review.items == null
     if (review != null && review.selected == null) {
         LaunchedEffect(review) {
@@ -1920,9 +1988,19 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         ui.ai?.let { request ->
             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             if (client != null) key(request) {
+                var linked by remember { mutableStateOf(false) }
+                val provider = request.connection.provider
                 AiConnectSheet(request, client, model.server.orEmpty(), aiSurface(wp.isPhone, wp.device == wordperch.ui.tokens.Device.TABLET),
                     scope, { model.platform.openUrl(it) }, { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
-                    sheet, { if (ui.ai === request) ui.ai = null }, { ui.aiReload++ })
+                    sheet, {
+                        if (ui.ai === request) {
+                            ui.ai = null
+                            // A new key sends nothing until the reader allows it, once (#17).
+                            if (linked && provider in CONSENT_PROVIDERS) scope.launch {
+                                if (runCatching { client.consentTerms(provider).consent == null }.getOrDefault(false)) ui.consentFor = provider
+                            }
+                        }
+                    }, { ui.aiReload++; linked = request.connection.method == "api_key" })
             }
         }
         if (ui.planInfo) WpSheet("ChatGPT connected", sheet) {
@@ -1973,6 +2051,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                 }
             }
         }
+        ui.consentFor?.let { provider -> if (client != null) ConsentOverlay(model, client, ui, provider, sheet) }
         ui.secretFor?.let { slot ->
             val text = rememberTextFieldState()
             var busy by remember(slot) { mutableStateOf(false) }
@@ -1993,7 +2072,13 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                         busy = true
                         scope.launch {
                             runCatching { client?.linkCredential(slot.kind, slot.provider, text.text.toString().trim()) }
-                                .onSuccess { done(); ui.page = null; ui.vault++; ui.note = "Saved. WordPerch won't show it again." }
+                                .onSuccess {
+                                    done(); ui.page = null; ui.vault++
+                                    // A new key sends nothing until the reader allows it, once (#17).
+                                    val ask = slot.provider in CONSENT_PROVIDERS &&
+                                        runCatching { client?.consentTerms(slot.provider)?.consent == null }.getOrDefault(false)
+                                    if (ask) ui.consentFor = slot.provider else ui.note = "Saved. WordPerch won't show it again."
+                                }
                                 .onFailure { e ->
                                     error = when ((e as? ApiException)?.code) {
                                         "invalid_credential" -> "That wasn't accepted. Check it and try again."

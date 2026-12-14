@@ -2500,6 +2500,8 @@ internal class Library(
         var committed = false
         // The receipt is written at the dispatch boundary, after the last checks: limits stop a task here (#52).
         val account = choice.account
+        // The reader's per-request spend bound, reserved with the receipt (#17), or null.
+        var reserved: Long? = null
         val authorize: suspend () -> Unit = {
             withBook(grant, book) { _, _, _, access ->
                 if (publication != null && !access.canDownload) throw ReaderFailure("download_denied")
@@ -2510,7 +2512,7 @@ internal class Library(
                     evidence(db)
                     val now = clock.instant().epochSecond
                     if (account == null) Intelligence.record(db, grant.id, book, task, choice.model, now, operation)
-                    else Intelligence.record(db, grant.id, book, task, choice.model, now, operation,
+                    else reserved = Intelligence.record(db, grant.id, book, task, choice.model, now, operation,
                         destination = account.id, provider = account.id, charge = account.charge)
                 }
                 started = true
@@ -2524,12 +2526,18 @@ internal class Library(
             // reports what it charged. This receipt stays open until the result is published, as for this server's models.
             val receipt = object : TaskReceipt {
                 override suspend fun sending() = authorize()
+                override val ceiling: Long? get() = reserved
+                override fun reference(id: String) {
+                    store.transaction { db -> Intelligence.reference(db, grant.id, operation, id) }
+                }
                 override suspend fun settle(outcome: TaskReceipt.Outcome) = withContext(NonCancellable + Dispatchers.IO) {
                     store.transaction { db ->
                         val now = clock.instant().epochSecond
                         when (outcome) {
                             is TaskReceipt.Outcome.Finished -> Intelligence.reportOpen(db, grant.id, operation, outcome.usage.reported())
                             is TaskReceipt.Outcome.Rejected -> Intelligence.report(db, grant.id, operation, "failed", now, outcome.usage.reported())
+                            // Cancelled or unclear, and billed as the provider's own record says (#17).
+                            is TaskReceipt.Outcome.Reconciled -> Intelligence.report(db, grant.id, operation, "failed", now, outcome.usage.reported())
                             TaskReceipt.Outcome.REFUSED -> Intelligence.refuse(db, grant.id, operation, now)
                             TaskReceipt.Outcome.UNSENT -> Intelligence.withdraw(db, grant.id, operation)
                             TaskReceipt.Outcome.UNKNOWN -> Intelligence.settle(db, grant.id, operation, "unknown", now)
@@ -3292,6 +3300,26 @@ internal class Library(
     suspend fun modelReceipt(token: String?, id: String, expectedReader: String? = null) = account(token, false) { db, g ->
         if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
         Intelligence.receipt(db, g.id, id) ?: throw ReaderFailure("intelligence_receipt_not_found")
+    }
+
+    /**
+     * "Check again" for one receipt (#17). An unknown request that the provider named is first looked up in the
+     * provider's own record through [lookup], which sends nothing to a model; a record bills it as reported. A receipt
+     * the reader marked not charged, or one with nothing to look up, is only read again.
+     */
+    suspend fun checkReceipt(token: String?, id: String, expectedReader: String? = null,
+                             lookup: suspend (reader: String, provider: String, reference: String) -> wordperch.plugin.api.Usage?): ModelReceipt {
+        val (reader, target) = account(token, false) { db, g ->
+            if (expectedReader != null && g.id != expectedReader) throw ReaderFailure("checkpoint_reader_changed")
+            g.id to Intelligence.reconcilable(db, g.id, id)
+        }
+        val billed = target?.let { (provider, reference) -> lookup(reader, provider, reference) }
+        if (billed != null) account(token, false, write = true) { db, g ->
+            if (g.id == reader) Intelligence.report(db, g.id, id, "failed", clock.instant().epochSecond,
+                billed.let { usage -> wordperch.server.providers.ReportedUsage(usage.model, usage.inputUnits, usage.outputUnits,
+                    usage.cost, usage.currency, usage.estimated, usage.reference) })
+        }
+        return modelReceipt(token, id, expectedReader)
     }
 
     suspend fun resolveReceipt(token: String?, id: String, resolution: wordperch.study.ReceiptResolution,

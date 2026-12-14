@@ -872,6 +872,17 @@ class WordPerchClient(
             mutation(); contentType(ContentType.Application.Json); setBody(CredentialInput(secret, label))
         }.ok()
     suspend fun removeCredential(handle: String) { http.delete("api/v2/me/credentials/$handle") { mutation() }.ok<Unit>() }
+
+    private fun aiProvider(id: String) = id.also { require(it.matches(Regex("[a-z0-9-]{1,40}"))) }
+    /** What allowing [provider] on the reader's own key means, and the consent they gave, if any (#17). */
+    suspend fun consentTerms(provider: String): ConsentTerms = http.get("api/v2/me/ai/${aiProvider(provider)}/consent").ok()
+    /** Allows [provider] once, or changes its spend bounds. Sends nothing to the provider. */
+    suspend fun allowProvider(provider: String, change: ConsentChange): SpendConsent =
+        http.put("api/v2/me/ai/${aiProvider(provider)}/consent") {
+            mutation(); contentType(ContentType.Application.Json); setBody(change)
+        }.ok()
+    /** Withdraws the consent: nothing more is sent through [provider] until the reader allows it again. */
+    suspend fun withdrawProvider(provider: String) { http.delete("api/v2/me/ai/${aiProvider(provider)}/consent") { mutation() }.ok<Unit>() }
     suspend fun deleteProfile() { http.delete("api/v2/me") { mutation() }.ok<Unit>() }
 
     suspend fun pluginViews(slot: String, bookId: String? = null): List<PluginViewOut> =

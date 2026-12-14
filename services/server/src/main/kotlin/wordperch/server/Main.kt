@@ -25,6 +25,7 @@ import wordperch.server.plugins.*
 import wordperch.plugin.host.PluginHost
 import wordperch.server.admin.adminRoutes
 import wordperch.server.admin.agentRuntimeRoutes
+import wordperch.server.providers.aiConsentRoutes
 import wordperch.server.providers.aiSignInRoutes
 import wordperch.server.reading.*
 import wordperch.server.study.*
@@ -458,6 +459,7 @@ internal fun Application.wordperch(
             adminRoutes(ctx)
             agentRuntimeRoutes(ctx)
             aiSignInRoutes(ctx)
+            aiConsentRoutes(ctx)
             accountRoutes(ctx)
             readingAppRoutes(ctx)
             opdsRoutes(ctx)

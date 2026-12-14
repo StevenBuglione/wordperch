@@ -224,6 +224,17 @@ class OpenRouterProviderTest {
         assertEquals("needs_relink", bench.state("reader-a"))
     }
 
+    /** #17: a price ceiling above the reader's own bound for one request sends nothing. */
+    @Test fun aCeilingAboveTheReadersBoundSendsNothing() {
+        connect()
+        val tight = request().bounded(1) { references += it }
+        assertEquals(ProviderProblem.QUOTA, failure(tight).problem)
+        assertEquals(0, router.posts())
+        // The default bound of two cents covers the stand-in route.
+        run(request().bounded(20_000) { references += it })
+        assertEquals(1, router.posts())
+    }
+
     @Test fun lowCreditSendsNothing() {
         connect()
         router.limitRemaining = "0.00001"

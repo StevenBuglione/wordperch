@@ -278,6 +278,11 @@ internal class OpenRouterProvider(
         // A token covers at least one byte, so the packet's size bounds the prompt tokens.
         val ceiling = endpoint.prompt * inputBound.toBigDecimal() + endpoint.completion * MAX_OUTPUT.toBigDecimal()
         if (ceiling > route.ceilingUsd) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the endpoint's price is above the route's ceiling")
+        // The reader's own bound for one request, in millionths of a dollar (#17).
+        request.maxCost?.let { bound ->
+            if (ceiling.movePointRight(6) > bound.toBigDecimal())
+                throw ProviderFailure(ProviderProblem.QUOTA, "the task's price ceiling is above the reader's bound for one request")
+        }
         if (remaining < ceiling) throw ProviderFailure(ProviderProblem.CREDIT, "the key's remaining limit is below the task's price ceiling")
 
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.

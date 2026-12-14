@@ -66,12 +66,15 @@ data class UsageSummary(
     val uncertain: Int = 0,
     val costs: List<UsageCost> = emptyList(),
     val unpriced: Int = 0,
+    /** The reader's own spend bounds for providers they pay with their own key (#17). Only the reader sees these. */
+    val spend: List<UsageSpend> = emptyList(),
 ) {
     private fun ratio(used: Int, limit: Int?) = if (limit == null) 0.0 else used.toDouble() / limit
 
     /** `stopped` at a limit, `warning` from 80 %, otherwise `ok`. */
     val level: String get() {
-        val worst = maxOf(ratio(day, limits.daily), ratio(month, limits.monthly))
+        val worst = maxOf(ratio(day, limits.daily), ratio(month, limits.monthly), spend.maxOfOrNull { it.ratio } ?: 0.0,
+            if (spend.any { it.stopped }) 1.0 else 0.0)
         return when {
             worst >= 1.0 -> "stopped"
             worst >= WARNING -> "warning"
@@ -79,16 +82,28 @@ data class UsageSummary(
         }
     }
 
-    /** `daily` or `monthly`: the limit that stops requests now, if any. */
+    /** `daily`, `monthly` or `spend`: the limit that stops requests now, if any. */
     val stoppedBy: String? get() = when {
         limits.daily != null && day >= limits.daily -> "daily"
         limits.monthly != null && month >= limits.monthly -> "monthly"
+        spend.any { it.stopped } -> "spend"
         else -> null
     }
 
     companion object {
         const val WARNING = 0.8
     }
+}
+
+/**
+ * One provider's spend in the last 24 hours against the reader's own bounds, in millionths of [currency] (#17).
+ * [spent] counts reported costs, and each request whose cost isn't confirmed at its reserved ceiling.
+ */
+@Serializable
+data class UsageSpend(val provider: String, val currency: String, val spent: Long, val perTask: Long, val daily: Long) {
+    val ratio get() = if (daily <= 0) 1.0 else spent.toDouble() / daily
+    /** One more request at the per-request bound would pass the daily bound. */
+    val stopped get() = spent + perTask > daily
 }
 
 /** What the owner sees for one reader: totals only, never tasks, books, models or times. */

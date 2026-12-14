@@ -5620,6 +5620,12 @@
       "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
       "delete": {"operationId": "disconnectAiProvider", "description": "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.", "responses": {"200": {"description": "Disconnected; removed is false when the provider could not confirm sign-out", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiDisconnected"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
     },
+    "/api/v2/me/ai/{provider}/consent": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "get": {"operationId": "getAiConsent", "description": "The terms for sending text off this server through the reader's own key, and their consent if given (#17). Readers only; a TV gets 403. Sends nothing to the provider.", "responses": {"200": {"description": "Terms", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsentTerms"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}},
+      "put": {"operationId": "allowAiProvider", "description": "Allows the provider once, or changes the spend bounds. Bounds outside the range, or bounds for a provider that reports no cost, are intelligence_spend_invalid (422); a stale revision is intelligence_conflict.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsentChange"}}}}, "responses": {"200": {"description": "Allowed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SpendConsent"}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "415": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"operationId": "withdrawAiProvider", "description": "Withdraws consent: nothing more is sent through the provider until the reader allows it again. The key still works at the provider.", "responses": {"204": {"description": "Withdrawn"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
     "/api/v2/me/ai/{provider}/sign-in": {
       "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
       "post": {"operationId": "beginAiSignIn", "description": "Starts the provider's own sign-in for this reader on this device (web, phone, tablet or desktop; the X-WordPerch-Surface header names which). A device-code provider returns userCode and finishes by itself; otherwise the reader pastes the provider's code back. A TV gets 403.", "responses": {"200": {"description": "Started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInStarted"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
@@ -7295,7 +7301,70 @@
           "uncertain": {"type": "integer", "description": "Requests whose outcome and charge are unknown"},
           "costs": {"type": "array", "items": {"type": "object", "required": ["currency", "amount"], "properties": {
             "currency": {"type": "string"}, "amount": {"type": "integer", "description": "Millionths of the currency"}, "estimated": {"type": "boolean"}}}},
-          "unpriced": {"type": "integer", "description": "Requests whose cost the provider didn't report. Never counted as free."}
+          "unpriced": {"type": "integer", "description": "Requests whose cost the provider didn't report. Never counted as free."},
+          "spend": {"type": "array", "description": "The reader's own spend in the last 24 hours against each bound they set for a provider they pay with their own key (#17). Never shown to the owner.", "items": {"$ref": "#/components/schemas/UsageSpend"}}
+        }
+      },
+      "UsageSpend": {
+        "type": "object",
+        "description": "One provider's spend against the reader's bounds, in millionths of the currency. A request whose cost isn't confirmed counts at its reserved ceiling.",
+        "required": ["provider", "currency", "spent", "perTask", "daily"],
+        "properties": {
+          "provider": {"type": "string"},
+          "currency": {"type": "string"},
+          "spent": {"type": "integer"},
+          "perTask": {"type": "integer"},
+          "daily": {"type": "integer"}
+        }
+      },
+      "SpendBounds": {
+        "type": "object",
+        "description": "Most per request and per day, in millionths of a US dollar.",
+        "required": ["perTask", "daily"],
+        "properties": {
+          "perTask": {"type": "integer"},
+          "daily": {"type": "integer"}
+        }
+      },
+      "SpendConsent": {
+        "type": "object",
+        "description": "The reader's one-time consent to a provider that sends text off this server on their own key. Bounds are null for a provider that reports no cost per request.",
+        "required": ["provider", "perTask", "daily", "acceptedAt", "revision"],
+        "properties": {
+          "provider": {"type": "string"},
+          "perTask": {"type": ["integer", "null"]},
+          "daily": {"type": ["integer", "null"]},
+          "currency": {"type": "string"},
+          "acceptedAt": {"type": "integer"},
+          "revision": {"type": "integer"}
+        }
+      },
+      "ConsentTerms": {
+        "type": "object",
+        "description": "What allowing a reader-key provider means: where the text goes, who pays and, where the provider reports a cost per request, the spend bounds.",
+        "required": ["provider", "label", "recipients", "dataHandling", "cost", "keysPage"],
+        "properties": {
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "recipients": {"type": "array", "items": {"type": "string"}},
+          "dataHandling": {"type": "string"},
+          "cost": {"type": "string"},
+          "keysPage": {"type": "string", "description": "Where the reader disables or deletes the key. WordPerch can't."},
+          "metered": {"type": "boolean", "description": "The provider reports a cost per request, so spend bounds apply"},
+          "limitsPage": {"type": ["string", "null"], "description": "Where to set a spending limit at a provider that reports no cost per request"},
+          "currency": {"type": "string"},
+          "defaults": {"$ref": "#/components/schemas/SpendBounds"},
+          "consent": {"oneOf": [{"$ref": "#/components/schemas/SpendConsent"}, {"type": "null"}]}
+        }
+      },
+      "ConsentChange": {
+        "type": "object",
+        "description": "Allows a provider, or changes its bounds: both bounds for a provider that reports a cost, neither for one that doesn't. revision is the consent the reader saw, null for a first consent.",
+        "required": [],
+        "properties": {
+          "perTask": {"type": ["integer", "null"]},
+          "daily": {"type": ["integer", "null"]},
+          "revision": {"type": ["integer", "null"]}
         }
       },
       "ReaderUsage": {

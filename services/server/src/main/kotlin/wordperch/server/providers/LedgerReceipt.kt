@@ -21,10 +21,17 @@ internal class LedgerReceipt(
     private val now: () -> Long,
     val id: String = UUID.randomUUID().toString(),
 ) : TaskReceipt {
+    @Volatile override var ceiling: Long? = null
+        private set
+
     override suspend fun sending() = withContext(Dispatchers.IO) {
-        store.transaction { db ->
+        ceiling = store.transaction { db ->
             Intelligence.record(db, reader, book, task, model, now(), id, destination = provider, provider = provider, charge = charge)
         }
+    }
+
+    override fun reference(id: String) {
+        store.transaction { db -> Intelligence.reference(db, reader, this.id, id) }
     }
 
     override suspend fun settle(outcome: TaskReceipt.Outcome) {
@@ -33,6 +40,7 @@ internal class LedgerReceipt(
                 when (outcome) {
                     is TaskReceipt.Outcome.Finished -> Intelligence.report(db, reader, id, "completed", now(), outcome.usage.reported())
                     is TaskReceipt.Outcome.Rejected -> Intelligence.report(db, reader, id, "failed", now(), outcome.usage.reported())
+                    is TaskReceipt.Outcome.Reconciled -> Intelligence.report(db, reader, id, "failed", now(), outcome.usage.reported())
                     TaskReceipt.Outcome.REFUSED -> Intelligence.refuse(db, reader, id, now())
                     TaskReceipt.Outcome.UNSENT -> Intelligence.withdraw(db, reader, id)
                     TaskReceipt.Outcome.UNKNOWN -> Intelligence.settle(db, reader, id, if (charge == "none") "failed" else "unknown", now())

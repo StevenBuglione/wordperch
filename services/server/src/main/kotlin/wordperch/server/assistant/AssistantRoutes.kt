@@ -124,7 +124,10 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("intelligence_receipt_not_found")
         call.privateResponse()
-        call.respond(library.modelReceipt(call.request.cookies[readerCookie], id, call.request.headers["X-WordPerch-Reader"]))
+        // An unknown receipt the provider named is checked against the provider's own record, read-only (#17).
+        call.respond(library.checkReceipt(call.request.cookies[readerCookie], id, call.request.headers["X-WordPerch-Reader"]) { reader, named, reference ->
+            ctx.aiSignIns.entries.firstOrNull { it.id == named }?.connections?.usage(reader, reference)
+        })
     }
     put("/api/v2/me/intelligence/usage/{id}") {
         if (!call.trustedMutation(config)) return@put

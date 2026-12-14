@@ -103,5 +103,9 @@ internal fun UsageSummary.limitNote(): String? = when (level) {
 internal fun limitMessage(code: String?): String? = when (code) {
     "intelligence_limit_daily" -> "You’ve reached your daily limit for AI requests. Nothing was sent. You can still use the original passages."
     "intelligence_limit_monthly" -> "You’ve reached your monthly limit for AI requests. Nothing was sent. You can still use the original passages."
+    "intelligence_limit_spend" -> "This request could take you past the spending limit you set for today. Nothing was sent. " +
+        "You can raise the limit in Settings or try again tomorrow."
+    "remote_provider_consent_required" -> "Allow your AI key in Settings, under Connected accounts, before WordPerch sends it any text. " +
+        "Nothing was sent."
     else -> null
 }
