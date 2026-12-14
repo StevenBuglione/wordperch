@@ -35,7 +35,7 @@ import wordperch.plugin.api.Draft
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.ProviderContract
 import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
 import wordperch.server.library.initializeKey
@@ -156,6 +156,13 @@ class OpenAiKeyProviderContractTest : ProviderContract() {
         override val goodCode = GOOD
         override val refusedCode = "sk-" + "r".repeat(40)
         override fun stallNextRun() { api.next = StandInOpenAi.Reply.STALL }
+        override val sent get() = api.responses.size
+        override fun ungroundNextAnswer() { api.next = StandInOpenAi.Reply.UNGROUNDED }
+        override fun interruptNextAnswer() { api.next = StandInOpenAi.Reply.SERVER_ERROR }
+        override fun revoke(reader: String) { api.valid -= GOOD }
+        override val configuredHosts = listOf("127.0.0.1")
+        override val waived = mapOf(Steer.LIMITED to
+            "OpenAI's API lists no output limit or structured-output support to check before sending, and the model is fixed")
         override fun close() = api.close()
     }
 

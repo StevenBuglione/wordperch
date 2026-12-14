@@ -706,6 +706,8 @@ internal class OpenRouterProvider(
                 signIn = "Create a key with a credit limit on OpenRouter and paste it here. Removing it here doesn't " +
                     "disable it on OpenRouter: do that on OpenRouter's keys page.",
             ),
+            // The one host it reaches: its default address's (#71).
+            hosts = listOf("openrouter.ai"),
         )
     }
 }

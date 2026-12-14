@@ -48,6 +48,7 @@ dependencies {
     testImplementation(libs.logback)
     testImplementation(libs.ktor.test)
     testImplementation(testFixtures(project(":plugins:api")))
+    testImplementation(project(":plugins:testing:provider-contract"))
     testImplementation(testFixtures(project(":shared:intelligence")))
     // A real MCP client for the /mcp contract tests (#109); the server side is WordPerch's own.
     testImplementation(libs.mcp.client)

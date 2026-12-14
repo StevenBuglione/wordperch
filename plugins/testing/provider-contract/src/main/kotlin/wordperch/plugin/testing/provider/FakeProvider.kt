@@ -1,4 +1,4 @@
-package wordperch.plugin.api.testing
+package wordperch.plugin.testing.provider
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -12,6 +12,7 @@ import wordperch.plugin.api.Disclosure
 import wordperch.plugin.api.Disconnection
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
+import wordperch.plugin.api.Grounding
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.ProviderDeclaration
 import wordperch.plugin.api.ProviderFailure
@@ -33,13 +34,24 @@ class FakeProvider(
     private val code: String = GOOD_CODE,
 ) : IntelligenceProvider, ReaderAccounts {
     private val signedIn = ConcurrentHashMap.newKeySet<String>()
+    private val revoked = ConcurrentHashMap.newKeySet<String>()
     private val stall = AtomicBoolean()
-    /** Every task request the fake ran, by reader, for tests that check who ran what. */
-    val ran = mutableListOf<String>()
+    private val unground = AtomicBoolean()
+    private val interrupt = AtomicBoolean()
+    /** True while the "model" can't write the declared formats, so every task is refused before it is sent. */
+    @Volatile var limited = false
+    /** Every task request that reached the fake's "model", by reader, for tests that check who ran what. */
+    val ran: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     override val accounts: ReaderAccounts? get() = if (declaration.account.perReader) this else null
 
     fun stallNextRun() = stall.set(true)
+    /** The next answer quotes text that isn't in the passage. */
+    fun ungroundNextAnswer() = unground.set(true)
+    /** The next request is taken and then lost before its answer, so its outcome is unknown. */
+    fun interruptNextAnswer() = interrupt.set(true)
+    /** Withdraws [reader]'s sign-in at the "provider": the next task finds it gone. */
+    fun revoke(reader: String) { revoked += reader }
 
     override suspend fun status(reader: String) = if (reader in signedIn) AccountStatus.CONNECTED else AccountStatus.SIGNED_OUT
 
@@ -67,23 +79,36 @@ class FakeProvider(
 
     override suspend fun disconnect(reader: String): Disconnection {
         signedIn -= reader
+        revoked -= reader
         return Disconnection.REMOVED
     }
 
     override suspend fun run(request: TaskRequest): TaskResult {
+        // Everything that can be refused is refused before the "model" sees the request.
         if (declaration.tasks.none { it.task == request.task }) throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        if (request.model != null && request.model != MODEL) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
+        if (declaration.account.perReader && request.reader in revoked) {
+            signedIn -= request.reader
+            revoked -= request.reader
+        }
         if (declaration.account.perReader && request.reader !in signedIn) throw ProviderFailure(ProviderProblem.SIGNED_OUT)
+        if (limited) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "the model can't write this format")
         if (stall.compareAndSet(true, false)) awaitCancellation()
         ran += request.reader
+        val reference = "fake-${ran.size}"
+        request.onReference(reference)
+        if (interrupt.compareAndSet(true, false)) throw ProviderFailure(ProviderProblem.OUTCOME_UNKNOWN, "the reply was lost")
         val passage = request.passages.first()
-        val evidence = passage.substringBefore('.').take(80).trim()
-        val usage = Usage(model = "fake-1")
+        val evidence = if (unground.compareAndSet(true, false)) "words that are not there" else passage.substringBefore('.').take(80).trim()
+        val usage = Usage(model = MODEL, reference = reference, destinations = listOf(
+            if (declaration.destination == Destination.LOCAL) LOCAL_HOST else HOST))
         val cited = listOf(Citation(0, "Where it happens"))
         val study = request.study
         return when {
             study != null -> TaskResult(Draft.StudySet(listOf(StudyItem(0, "Recap", "In plain words: $evidence.",
                 if (study.mode == "quiz") "What happens first?" else "", evidence))), usage)
-            request.task == "explain" -> TaskResult(Draft.Explanation("In plain words: $evidence.", evidence), usage)
+            request.task == "explain" ->
+                TaskResult(Grounding.check(request, Draft.Explanation("In plain words: $evidence.", evidence)), usage)
             request.task == "ask" && request.question != null ->
                 TaskResult(Draft.Answer(evidence, because = "In plain words: $evidence.", citations = cited), usage)
             request.task == "xray" && request.subject != null ->
@@ -98,6 +123,11 @@ class FakeProvider(
         const val GOOD_CODE = "fake-code-123"
         const val REFUSED_CODE = "fake-code-456"
         const val PASSAGE = "Mara left the old iron key with Jory beside the river. Then she walked home."
+        const val MODEL = "fake-1"
+        /** The host the fake says it reached, which [DECLARATION] declares. */
+        const val HOST = "provider.example"
+        /** Where a local fake says it ran: the address a household model is configured with. */
+        const val LOCAL_HOST = "127.0.0.1"
 
         val DECLARATION = ProviderDeclaration(
             id = "fake",
@@ -114,6 +144,7 @@ class FakeProvider(
                 licensing = "Part of WordPerch's tests.",
                 signIn = "A stand-in sign-in with one accepted code.",
             ),
+            hosts = listOf(HOST),
         )
     }
 }

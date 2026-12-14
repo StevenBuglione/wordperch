@@ -5,7 +5,7 @@ plugins {
 
 dependencies {
     // The AI provider contract suite.
-    testImplementation(testFixtures(project(":plugins:api")))
+    testImplementation(project(":plugins:testing:provider-contract"))
     // The kit's manifest check, which ManifestTest runs.
     testImplementation(project(":plugins:kit"))
 }

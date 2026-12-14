@@ -257,6 +257,8 @@ internal class OpenAiKeyProvider(
                 licensing = "OpenAI's API terms and usage policies apply to your account.",
                 signIn = "Create a key on OpenAI's own page and paste it here. It's kept only in your vault on this server.",
             ),
+            // The one host it reaches: its default address's (#71).
+            hosts = listOf("api.openai.com"),
         )
     }
 }

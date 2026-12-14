@@ -55,6 +55,12 @@ data class ProviderDeclaration(
      * they live on, and how this household gets a client. Only for [AccountModel.READER_SIGN_IN].
      */
     val deviceSignIn: DeviceSignInEndpoints? = null,
+    /**
+     * Every host a remote in-process provider contacts, such as `openrouter.ai`; `*.` covers subdomains (#71). Each host
+     * a task reports in [Usage.destinations] must be one of these. A harness lists its hosts in [HarnessRecipe.egress]
+     * instead, and a local provider reaches only the address its owner configured.
+     */
+    val hosts: List<String> = emptyList(),
 ) {
     /** The reasons this declaration cannot be registered; empty when it is valid. */
     fun problems(): List<String> = buildList {
@@ -75,11 +81,29 @@ data class ProviderDeclaration(
             Execution.IN_PROCESS -> if (recipe != null) add("only a harness has a recipe")
         }
         if (destination == Destination.LOCAL && account == AccountModel.READER_SIGN_IN) add("a local model has no reader sign-in")
+        for (host in hosts) if (!HOST.matches(host)) add("host '$host' is invalid")
+        if (hosts.toSet().size != hosts.size) add("hosts repeat")
+        when {
+            execution == Execution.HARNESS && hosts.isNotEmpty() -> add("a harness lists its hosts in its recipe's egress")
+            destination == Destination.LOCAL && hosts.isNotEmpty() -> add("a local provider reaches only its configured address")
+            execution == Execution.IN_PROCESS && destination == Destination.REMOTE && hosts.isEmpty() ->
+                add("a remote provider declares the hosts it contacts")
+        }
     }
+
+    /** Whether [host], as a task reported it, is one this provider declared: in [hosts], its recipe's egress or sign-in. */
+    fun declares(host: String): Boolean = (hosts + recipe?.egress.orEmpty()).any { within(it, host) } ||
+        deviceSignIn?.within(host) == true
 
     companion object {
         private val ID = Regex("[a-z][a-z0-9-]{1,39}")
         private val WORD = Regex("[a-z][a-z0-9-]{0,39}")
+        private val HOST = Regex("(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
+
+        private fun within(declared: String, host: String): Boolean {
+            val name = host.lowercase()
+            return if (declared.startsWith("*.")) name.endsWith(declared.substring(1)) else name == declared
+        }
     }
 }
 
@@ -155,14 +179,32 @@ data class TaskCapability(
     val live: Boolean = false,
 ) {
     fun problems(): List<String> = buildList {
-        if (task !in TASKS) add("unknown task '$task'")
+        if (task !in TASKS && task !in MODALITY_TASKS) add("unknown task '$task'")
         if (input.isEmpty() || output.isEmpty()) add("task '$task' needs an input and an output")
         if (live && (Modality.VOICE !in input || Modality.VOICE !in output)) add("a live task '$task' needs voice both ways")
+        // Describing an image is image input. Making one is not a capability any task has, so it stays unavailable.
+        if (Modality.IMAGE in output) add("task '$task' can't make images")
+        MODALITY_TASKS[task]?.let { (from, to) ->
+            if (input.toSet() != from || output.toSet() != to || live) add("task '$task' takes ${from.sorted()} and gives ${to.sorted()}")
+        }
     }
 
     companion object {
-        /** The task names core knows. They match the shared `IntelligenceTask` wire names. */
+        /** The reading task names core knows. They match the shared `IntelligenceTask` wire names. */
         val TASKS = setOf("explain", "ask", "recap", "quiz", "xray", "word", "study_prompt", "chapter_summary", "conversation")
+
+        /**
+         * The modality tasks (#71), each with the exact input and output it takes: speech for Listen (#104), transcription
+         * for dictation and image description for figures (#72). Each has its own provider interface, in Modalities.kt.
+         */
+        val MODALITY_TASKS: Map<String, Pair<Set<Modality>, Set<Modality>>> = mapOf(
+            SPEECH to (setOf(Modality.TEXT) to setOf(Modality.VOICE)),
+            TRANSCRIPTION to (setOf(Modality.VOICE) to setOf(Modality.TEXT)),
+            IMAGE_DESCRIPTION to (setOf(Modality.TEXT, Modality.IMAGE) to setOf(Modality.TEXT)),
+        )
+        const val SPEECH = "speech"
+        const val TRANSCRIPTION = "transcription"
+        const val IMAGE_DESCRIPTION = "image_description"
     }
 }
 

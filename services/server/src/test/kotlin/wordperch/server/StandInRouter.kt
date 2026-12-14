@@ -97,6 +97,11 @@ internal class StandInRouter : AutoCloseable {
         }
     }
 
+    /** The next completion only answers as [mode]; the ones after it follow [completion] again. */
+    fun nextCompletion(mode: Completion) { once = mode }
+
+    @Volatile private var once: Completion? = null
+
     /** The next completion sends its first event, naming its generation, then waits for the client to close. */
     fun stallNextCompletion() {
         closed = CountDownLatch(1)
@@ -131,20 +136,35 @@ internal class StandInRouter : AutoCloseable {
             method == "POST" && path == "/api/v1/chat/completions" -> {
                 val packet = Json.parseToJsonElement(body).jsonObject
                 sent += packet
-                when (completion) {
-                    Completion.DROP -> return
-                    Completion.SERVER_ERROR -> 502 to """{"error":{"code":502}}"""
-                    Completion.TIMEOUT -> 408 to """{"error":{"code":408}}"""
-                    Completion.NO_CREDIT -> 402 to """{"error":{"code":402,"message":"Insufficient credits"}}"""
-                    Completion.KEY_REFUSED -> 401 to """{"error":{"code":401}}"""
-                    Completion.RATE_LIMITED -> 429 to """{"error":{"code":429}}"""
-                    Completion.NO_ENDPOINT -> 503 to """{"error":{"code":503}}"""
-                    Completion.BAD_REQUEST -> 400 to """{"error":{"code":400}}"""
-                    else -> return stream(packet, input, out)
+                once?.let { mode ->
+                    once = null
+                    val usual = completion
+                    completion = mode
+                    try { return serveCompletion(packet, input, out) } finally { completion = usual }
                 }
+                return serveCompletion(packet, input, out)
             }
             else -> 404 to """{"error":{"code":404}}"""
         }
+        reply(out, status, reply)
+    }
+
+    private fun serveCompletion(packet: JsonObject, input: InputStream, out: OutputStream) {
+        val (status, reply) = when (completion) {
+            Completion.DROP -> return
+            Completion.SERVER_ERROR -> 502 to """{"error":{"code":502}}"""
+            Completion.TIMEOUT -> 408 to """{"error":{"code":408}}"""
+            Completion.NO_CREDIT -> 402 to """{"error":{"code":402,"message":"Insufficient credits"}}"""
+            Completion.KEY_REFUSED -> 401 to """{"error":{"code":401}}"""
+            Completion.RATE_LIMITED -> 429 to """{"error":{"code":429}}"""
+            Completion.NO_ENDPOINT -> 503 to """{"error":{"code":503}}"""
+            Completion.BAD_REQUEST -> 400 to """{"error":{"code":400}}"""
+            else -> return stream(packet, input, out)
+        }
+        reply(out, status, reply)
+    }
+
+    private fun reply(out: OutputStream, status: Int, reply: String) {
         val bytes = reply.encodeToByteArray()
         out.write(("HTTP/1.1 $status X\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\n" +
             "Connection: close\r\n\r\n").encodeToByteArray())

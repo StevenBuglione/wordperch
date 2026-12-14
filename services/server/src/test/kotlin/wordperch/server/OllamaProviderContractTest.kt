@@ -29,7 +29,7 @@ import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
 import wordperch.plugin.api.TaskResult
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.ProviderContract
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ContractTasks
 import wordperch.server.providers.LocalReadingProvider
@@ -50,9 +50,15 @@ internal class StandInOllama : AutoCloseable {
     @Volatile var evidence: String? = null
     val chats = java.util.concurrent.atomic.AtomicInteger()
     private val stall = AtomicBoolean()
+    private val unground = AtomicBoolean()
+    private val drop = AtomicBoolean()
     private val released = CountDownLatch(1)
 
     fun stallNextChat() = stall.set(true)
+    /** The next answer quotes text that isn't in the passage. */
+    fun ungroundNextChat() = unground.set(true)
+    /** The next chat is read and then dropped without an answer, as when Ollama stops mid-reply. */
+    fun dropNextChat() = drop.set(true)
 
     init {
         // A stalled answer holds its own thread, so the next request is still served.
@@ -63,8 +69,9 @@ internal class StandInOllama : AutoCloseable {
                 "/api/chat" -> {
                     val request = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
                     chats.incrementAndGet()
+                    if (drop.getAndSet(false)) return@createContext exchange.close()
                     if (stall.getAndSet(false)) released.await(10, TimeUnit.SECONDS)
-                    val reply = answer(request)
+                    val reply = answer(request, unground.getAndSet(false))
                     if (replaceAfterChat) installed = "e".repeat(64)
                     """{"model":"$MODEL","done":true,"done_reason":"stop","prompt_eval_count":42,"eval_count":17,""" +
                         """"message":{"role":"assistant","content":${Json.encodeToString(reply)}}}"""
@@ -82,11 +89,11 @@ internal class StandInOllama : AutoCloseable {
         server.start()
     }
 
-    private fun answer(request: JsonObject): String {
+    private fun answer(request: JsonObject, ungrounded: Boolean): String {
         val passage = request["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
         val required = request["format"]!!.jsonObject["required"]!!.jsonArray.map { it.jsonPrimitive.content }
         val first = passage.substringBefore(". ") + "."
-        val quote = evidence ?: "the old iron key"
+        val quote = if (ungrounded) "a key nobody found" else evidence ?: "the old iron key"
         return when {
             "moments" in required -> """{"title":"Mara","subtitle":"Leaves the key","facts":["Mara left the key with Jory."],""" +
                 """"because":"Mara leaves the old iron key with Jory.","moments":[{"excerpt":0,"label":"Mara hands over the key"}],""" +
@@ -124,6 +131,12 @@ class OllamaProviderContractTest : ProviderContract() {
             override val goodCode: String? = null
             override val refusedCode: String? = null
             override fun stallNextRun() = ollama.stallNextChat()
+            override val sent get() = ollama.chats.get()
+            override fun ungroundNextAnswer() = ollama.ungroundNextChat()
+            // Another model under the pinned name: the provider checks the digest before every chat.
+            override fun limitUpstream() { ollama.installed = "e".repeat(64) }
+            override fun interruptNextAnswer() = ollama.dropNextChat()
+            override val configuredHosts = listOf("127.0.0.1")
             override fun close() = ollama.close()
         }
     }

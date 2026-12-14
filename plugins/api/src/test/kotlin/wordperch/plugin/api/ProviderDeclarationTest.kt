@@ -4,32 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import wordperch.plugin.api.testing.FakeProvider
-import wordperch.plugin.api.testing.ProviderContract
-
-/** The fake provider passes the same contract every provider runs. */
-class FakeProviderContractTest : ProviderContract() {
-    override fun subject() = object : Subject {
-        override val provider = FakeProvider()
-        override val passage = FakeProvider.PASSAGE
-        override val goodCode = FakeProvider.GOOD_CODE
-        override val refusedCode = FakeProvider.REFUSED_CODE
-        override fun stallNextRun() = provider.stallNextRun()
-    }
-}
-
-/** A household model with no accounts passes the contract too: the per-reader checks don't apply. */
-class HouseholdFakeContractTest : ProviderContract() {
-    override fun subject() = object : Subject {
-        override val provider = FakeProvider(FakeProvider.DECLARATION.copy(
-            destination = Destination.LOCAL, recipient = "local", payer = "local", account = AccountModel.NONE,
-            disclosure = FakeProvider.DECLARATION.disclosure.copy(signIn = null)))
-        override val passage = FakeProvider.PASSAGE
-        override val goodCode = null
-        override val refusedCode = null
-        override fun stallNextRun() = provider.stallNextRun()
-    }
-}
+import wordperch.plugin.testing.provider.FakeProvider
 
 /** Declarations that would let a provider claim more than it qualified for are refused before registration. */
 class ProviderDeclarationTest {
@@ -40,7 +15,7 @@ class ProviderDeclarationTest {
         launch = LaunchMode.ACP, egress = listOf("api.vendor.example", "*.vendor.example"),
         tools = listOf("wordperch:passage", "files:/work"), signIn = SignInMethod.DEVICE_CODE,
     )
-    private val harness = valid.copy(execution = Execution.HARNESS, recipe = recipe)
+    private val harness = valid.copy(execution = Execution.HARNESS, recipe = recipe, hosts = emptyList())
 
     private fun refused(declaration: ProviderDeclaration, because: String) =
         assertTrue(declaration.problems().any { because in it }, "${declaration.problems()} should mention '$because'")
@@ -61,6 +36,38 @@ class ProviderDeclarationTest {
         refused(valid.copy(tasks = listOf(TaskCapability("explain"), TaskCapability("explain"))), "repeat")
         refused(valid.copy(tasks = listOf(TaskCapability("conversation", live = true))), "voice both ways")
         refused(valid.copy(tasks = listOf(TaskCapability("explain", input = emptyList()))), "input and an output")
+        // Describing an image is input; no task makes one, so image generation stays unavailable.
+        refused(valid.copy(tasks = listOf(TaskCapability("explain", output = listOf(Modality.TEXT, Modality.IMAGE)))), "can't make images")
+    }
+
+    /** Each modality task takes exactly its own modalities, so speech, transcription and image input can't blur (#71). */
+    @Test fun eachModalityTaskTakesExactlyItsOwnModalities() {
+        val speech = TaskCapability(TaskCapability.SPEECH, input = listOf(Modality.TEXT), output = listOf(Modality.VOICE))
+        val transcription = TaskCapability(TaskCapability.TRANSCRIPTION, input = listOf(Modality.VOICE), output = listOf(Modality.TEXT))
+        val description = TaskCapability(TaskCapability.IMAGE_DESCRIPTION, input = listOf(Modality.TEXT, Modality.IMAGE))
+        for (task in listOf(speech, transcription, description)) assertEquals(emptyList(), task.problems(), task.task)
+        // Text out isn't speech, speech in isn't transcription, and a description takes the image with its context.
+        assertTrue(TaskCapability(TaskCapability.SPEECH).problems().isNotEmpty())
+        assertTrue(transcription.copy(output = listOf(Modality.VOICE)).problems().isNotEmpty())
+        assertTrue(description.copy(input = listOf(Modality.IMAGE)).problems().isNotEmpty())
+        assertTrue(description.copy(output = listOf(Modality.IMAGE)).problems().isNotEmpty())
+        // Real-time voice is the conversation's alone.
+        assertTrue(speech.copy(input = listOf(Modality.VOICE, Modality.TEXT), output = listOf(Modality.VOICE), live = true).problems().isNotEmpty())
+        assertTrue(TaskCapability("draw", output = listOf(Modality.IMAGE)).problems().isNotEmpty())
+    }
+
+    /** A remote in-process provider names every host it contacts; a harness uses its egress and a local one its address. */
+    @Test fun hostsAreDeclaredWhereTheyApply() {
+        refused(valid.copy(hosts = emptyList()), "declares the hosts it contacts")
+        refused(valid.copy(hosts = listOf("https://provider.example")), "is invalid")
+        refused(valid.copy(hosts = listOf("provider.example", "provider.example")), "hosts repeat")
+        refused(harness.copy(hosts = listOf("provider.example")), "recipe's egress")
+        refused(valid.copy(destination = Destination.LOCAL, account = AccountModel.NONE, recipient = "local", payer = "local",
+            disclosure = valid.disclosure.copy(signIn = null)), "configured address")
+        val wildcard = valid.copy(hosts = listOf("*.provider.example"))
+        assertTrue(wildcard.declares("api.provider.example") && !wildcard.declares("provider.example.evil"))
+        assertTrue(valid.declares("provider.example") && !valid.declares("other.example"))
+        assertTrue(harness.declares("api.vendor.example") && harness.declares("x.vendor.example") && !harness.declares("provider.example"))
     }
 
     @Test fun eachReadersAccountNeedsADescribedSignIn() {

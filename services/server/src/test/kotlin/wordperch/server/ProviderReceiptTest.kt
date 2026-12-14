@@ -12,7 +12,7 @@ import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
 import wordperch.plugin.api.TaskResult
 import wordperch.plugin.api.Usage
-import wordperch.plugin.api.testing.FakeProvider
+import wordperch.plugin.testing.provider.FakeProvider
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ReaderProviders
 import wordperch.server.providers.TaskReceipt
@@ -66,7 +66,8 @@ class ProviderReceiptTest {
         next = { TaskResult(fake.run(it).draft, Usage(model = "fake-2", inputUnits = 120, outputUnits = 40, cost = 900, currency = "USD")) }
         val receipt = Recording()
         readers.run("reader-a", request(), receipt)
-        assertEquals(listOf("sending", "finished:fake-2:900"), receipt.events)
+        // The fake reports its reference as soon as it has one, as a provider that bills later does (#17).
+        assertEquals(listOf("sending", "reference:fake-1", "finished:fake-2:900"), receipt.events)
     }
 
     @Test fun aLimitStopsTheTaskBeforeTheProviderIsCalled() {

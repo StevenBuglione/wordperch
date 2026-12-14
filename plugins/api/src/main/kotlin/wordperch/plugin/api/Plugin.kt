@@ -22,8 +22,10 @@ object PluginApi {
      * 9: [ExtensionPoint.Hooks], [ReaderEvent] and the `events:<kind>` permissions, for readers' automations (#108).
      * 10: [ViewNode.ActionButton], [ViewNode.Toggle], [ViewNode.Choice], [PluginView.actions], [PluginView.act] and
      *     [ViewSlot.READER], for plugin UI that round-trips its actions to the server (#107).
+     * 11: [ProviderDeclaration.hosts], and the experimental speech, transcription and image description providers
+     *     ([ExperimentalModalities]), each with its own contract suite (#71).
      */
-    const val MINOR: Int = 10
+    const val MINOR: Int = 11
 }
 
 /**

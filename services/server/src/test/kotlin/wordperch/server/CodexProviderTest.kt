@@ -45,7 +45,7 @@ import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.SignInMethod
 import wordperch.plugin.api.TaskRequest
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.ProviderContract
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.CodexProvider
 import wordperch.server.providers.ReaderProviders
@@ -68,6 +68,9 @@ internal class CodexStandIn : AutoCloseable {
     private val image = "sha256:" + "e".repeat(64)
     private val prepare = "sha256:" + "f".repeat(64)
     private val issued = AtomicInteger()
+
+    /** Revokes every refresh token the stand-in issued, as when the reader signs out of ChatGPT everywhere. */
+    fun revokeAll() { for (n in 1..issued.get()) revoked += "rt-$n" }
 
     @Volatile var login = Login.APPROVE
     @Volatile var exec = Exec.ANSWER
@@ -193,6 +196,13 @@ class CodexProviderContractTest : ProviderContract() {
         override val refusedCode: String? = null
         override fun stallNextRun() { codex.exec = CodexStandIn.Exec.STALL }
         override fun refuseNextSignIn() { codex.login = CodexStandIn.Login.DENY }
+        override val sent get() = codex.runs.size
+        override fun ungroundNextAnswer() { codex.exec = CodexStandIn.Exec.UNGROUNDED }
+        override fun revoke(reader: String) = codex.revokeAll()
+        override val waived = mapOf(
+            Steer.LIMITED to "Codex picks its model inside the program, which reports no output limit before a turn starts",
+            Steer.INTERRUPTED to "the stand-in program can't cut a turn short in the middle; a stalled one is cancelled instead",
+        )
         override fun close() = codex.close()
     }
 }

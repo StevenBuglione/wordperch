@@ -21,8 +21,8 @@ import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Modality
 import wordperch.plugin.api.TaskCapability
 import wordperch.plugin.api.TaskRequest
-import wordperch.plugin.api.testing.FakeProvider
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.FakeProvider
+import wordperch.plugin.testing.provider.ProviderContract
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeProvider
 import wordperch.server.providers.ClaudeVolumes
@@ -40,6 +40,9 @@ class ClaudeProviderContractTest : ProviderContract() {
     private class ClaudeSubject : Subject {
         private val root = Files.createTempDirectory("claude-contract-")
         private val stall = AtomicBoolean()
+        private val unground = AtomicBoolean()
+        private val tasks = java.util.concurrent.atomic.AtomicInteger()
+        private val markers = java.util.concurrent.ConcurrentHashMap.newKeySet<Path>()
         private val binary = root.resolve("claude").also {
             Files.writeString(it, "#!/bin/sh\nexit 0\n")
             Files.setPosixFilePermissions(it, PosixFilePermissions.fromString("rwxr-xr-x"))
@@ -52,14 +55,15 @@ class ClaudeProviderContractTest : ProviderContract() {
             when {
                 "status" in command -> Files.writeString(out, """{"loggedIn":${Files.exists(marker)},"authMethod":"claude.ai","apiProvider":"firstParty"}""")
                 "logout" in command -> Files.deleteIfExists(marker)
-                "login" in command -> Unit
+                "login" in command -> markers.add(marker)
                 else -> Files.writeString(out, listOf(
                     """{"type":"system","subtype":"init","cwd":"/work","session_id":"s","tools":["StructuredOutput"],"mcp_servers":[],""" +
                         """"model":"claude-haiku-5-5","permissionMode":"dontAsk","slash_commands":[],"skills":[],"apiKeySource":"none",""" +
                         """"claude_code_version":"9.9.9","plugins":[],"additional_directories":[]}""",
                     """{"type":"result","subtype":"success","is_error":false,"session_id":"s","permission_denials":[],""" +
-                        """"structured_output":{"meaning":"Mara left the iron key with Jory beside the river.","evidence":"left the old iron key with Jory"}}""",
-                ).joinToString("\n"))
+                        """"structured_output":{"meaning":"Mara left the iron key with Jory beside the river.","evidence":"${
+                            if (unground.getAndSet(false)) "a key nobody found" else "left the old iron key with Jory"}"}}""",
+                ).joinToString("\n")).also { tasks.incrementAndGet() }
             }
             when {
                 "login" in command -> ProcessBuilder("sh", "-c",
@@ -78,6 +82,14 @@ class ClaudeProviderContractTest : ProviderContract() {
         override val goodCode = "good-code-123"
         override val refusedCode = "wrong-code-456"
         override fun stallNextRun() = stall.set(true)
+        override val sent get() = tasks.get()
+        override fun ungroundNextAnswer() = unground.set(true)
+        // Signing out everywhere at claude.ai leaves the program logged out.
+        override fun revoke(reader: String) { markers.forEach(Files::deleteIfExists) }
+        override val waived = mapOf(
+            Steer.LIMITED to "Claude Code picks its model inside the program, which reports no output limit before a task starts",
+            Steer.INTERRUPTED to "the stand-in program can't cut a task short in the middle; a stalled one is cancelled instead",
+        )
         override fun close() { root.toFile().deleteRecursively() }
     }
 }

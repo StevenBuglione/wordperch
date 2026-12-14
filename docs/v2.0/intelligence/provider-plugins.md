@@ -146,9 +146,52 @@ Readers reach it only when the operator lists it, and only for the features they
 
 ## Adding a provider (#71)
 
-1. Start from [`FakeProvider`](../../../plugins/api/src/testFixtures/kotlin/wordperch/plugin/api/testing/FakeProvider.kt) and write the declaration first. Declare only tasks and modalities you have qualified. Unknown or conflicting capabilities are refused.
-2. Implement `run` and, for per-reader accounts, `ReaderAccounts` with the provider's own sign-in. Map every failure to a `ProviderProblem`, and keep passage text, output and codes out of `detail`.
+Every provider runs one suite, in [`:plugins:testing:provider-contract`](../../../plugins/testing/provider-contract). Extend `ProviderContract` in the provider's own tests, with a stand-in for its program or service and synthetic text. OpenRouter, Ollama, Claude, Codex, the OpenAI key, [`FakeProvider`](../../../plugins/testing/provider-contract/src/main/kotlin/wordperch/plugin/testing/provider/FakeProvider.kt) and the [`hello-provider`](../../../plugins/samples/hello-provider) sample all pass it. Every scaffold from `tools/plugin-kit/new provider` starts wired to it.
+
+Some checks steer the stand-in. They count what reached it, make it answer with a quote that isn't in the passage, limit it, cut off a reply, or revoke a key. A subject drives each of these checks, or waives it in `Subject.waived` with the reason its stand-in can't drive it. `everySteeredCheckIsDrivenOrWaived` fails a subject that does neither, so a new provider can't skip a check silently. Claude and Codex waive the limited-upstream and interrupted-reply checks, and the OpenAI key waives the limited-upstream check, each with its reason. [`TheSuiteCatchesTest`](../../../plugins/testing/provider-contract/src/test/kotlin/wordperch/plugin/testing/provider/TheSuiteCatchesTest.kt) shows the suite failing a provider that logs a key, one whose subject skips a check without a reason, one that sends before refusing another model, and a voice provider that sends what it can't read.
+
+**Steps**
+
+1. Start from `FakeProvider`, or scaffold with `tools/plugin-kit/new provider`, and write the declaration first. Declare only tasks and modalities you have qualified.
+2. Implement `run` and, for per-reader accounts, `ReaderAccounts` with the provider's own sign-in. Map every failure to a `ProviderProblem`.
 3. For an agent program, write the `HarnessRecipe`. It runs only in core's container sandbox (#154); there is no host launch path.
-4. Extend `ProviderContract` in the provider's tests with a stand-in upstream, and add provider-specific cases.
+4. Extend `ProviderContract` with a stand-in that drives every steered check, and add provider-specific cases beside it.
 5. Qualify the inference path in `shared/core` (`InferencePath`, `ReaderConnection`) with the evidence from [qualification](qualification.md). Until then core refuses every task.
 6. Register the provider with `ReaderProviders` or the registry, and add its failure reasons to `http/FailureStatus.kt`.
+
+**Checklist.** Each rule names the test that fails when it is broken.
+
+| Rule | Enforced by |
+| --- | --- |
+| The declaration is valid: id, tasks, disclosure, reader accounts exactly when each reader has one. A text provider declares reading tasks only. | `ProviderContract.theDeclarationIsCompleteAndConsistent`, `ProviderDeclarationTest` |
+| Unknown or conflicting capabilities are refused: an unknown task, a live task without voice both ways, any task that makes images, a modality task without exactly its modalities. | `ProviderDeclarationTest.unknownOrConflictingCapabilitiesAreRefused`, `eachModalityTaskTakesExactlyItsOwnModalities` |
+| A remote in-process provider declares every host it contacts (`ProviderDeclaration.hosts`, plugin API 1.11). A harness uses its recipe's egress, and a local provider its configured address. | `ProviderDeclarationTest.hostsAreDeclaredWhereTheyApply` |
+| Usage names the model, reports a reference at most once and matching the result, gives a cost with its currency, and names only declared hosts. | `usageIsReportedForTheReceipt` |
+| An undeclared task, or a model the provider doesn't serve, is refused as `UNSUPPORTED` before anything is sent. | `anUndeclaredTaskIsRefusedBeforeAnythingRuns`, `aModelTheProviderDoesNotServeIsRefusedBeforeAnythingRuns` |
+| An upstream that can't write the format sends nothing: an output limit that is too short, no structured output, or a model that isn't the pinned one or isn't ready. | `anUpstreamThatCannotWriteTheFormatSendsNothing` |
+| Every declared format comes back as its own draft and passes `Grounding` with nothing removed. A study set comes back as one, or is refused and sends nothing. | `eachDeclaredFormatIsGroundedInThePassage`, `anExplanationCitesThePassage` |
+| An answer that quotes text not in the passage fails. | `anUngroundedAnswerFails` |
+| A signed-out reader runs nothing. Each reader uses only their own account, and disconnecting one leaves the others. A malformed or refused code never connects. | `aSignedOutReaderRunsNothing`, `eachReaderUsesOnlyTheirOwnAccount`, `aSecondLineOrRefusedCodeNeverConnectsAndIsNeverRepeated` |
+| A key or sign-in revoked at the provider ends every task as `SIGNED_OUT`. | `aRevokedAccountRunsNoTask` |
+| A reply cut off after sending ends the task without a draft, and is never sent again. | `anInterruptedReplyIsNeverRetried` |
+| Cancelling stops the upstream request and leaves the provider usable. | `cancellingStopsTheTaskAndLeavesTheProviderUsable` |
+| The reader's spend bound (#17) holds: refused with `QUOTA` and nothing sent, or no dearer than the bound. | `theReadersSpendBoundHolds` |
+| Core asks for the reader's consent and checks their limits before any provider runs. | `AccountRoutingTest`, `ProviderReceiptTest` (server) |
+| No failure repeats the passage. No code, key or token reaches a log (SLF4J, java.util.logging, standard output), a failure, usage or a draft. | `failuresCarryNoTextOrSecret`, and the secrets check after every test |
+
+**Modalities.** Speech for Listen (#104), transcription for dictation, and image description for figures (#72) each have their own experimental interface in [`Modalities.kt`](../../../plugins/api/src/main/kotlin/wordperch/plugin/api/Modalities.kt), behind the `@ExperimentalModalities` opt-in. Each also has a contract (`SpeechContract`, `TranscriptionContract`, `ImageDescriptionContract`) and a stand-in that passes it (`StandInSpeech`, `StandInTranscription`, `StandInImageDescription`). A provider for one modality never receives another's input. Audio and images leave the server only in a request built from the reader's own `ReaderChoice` of that modality, which the request types require. Every modality contract checks:
+
+- one declared task with exactly its modalities;
+- an `UNSUPPORTED` refusal, with nothing sent, for an unknown voice or language, an overlong segment, an audio or image type the provider doesn't take, or an image over its size;
+- the spend bound, cancellation and declared hosts;
+- failures without text, and no secret in logs.
+
+Each modality then adds its own checks:
+
+- Speech returns standard audio, with word timings in order inside the text, or `null` timings for core to estimate.
+- Transcription returns the recording's words.
+- Image description cites only the approved context it was given.
+
+Real-time voice stays the conversation task's alone, and no task makes images.
+
+**Deferred.** Model discovery and branding in Settings, real-time voice providers, and actions beyond the harness tool list.

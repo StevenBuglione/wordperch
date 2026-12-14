@@ -29,7 +29,7 @@ import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
 import wordperch.plugin.api.TaskResult
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.ProviderContract
 import wordperch.server.http.readerFailureStatus
 import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
@@ -84,6 +84,16 @@ class OpenRouterProviderContractTest : ProviderContract() {
         override val goodCode = bench.router.good
         override val refusedCode = bench.router.refused
         override fun stallNextRun() = bench.router.stallNextCompletion()
+        override val sent get() = bench.router.sent.size
+        override fun ungroundNextAnswer() = bench.router.nextCompletion(StandInRouter.Completion.UNGROUNDED)
+        // An endpoint without structured outputs can't write any format, so nothing is sent.
+        override fun limitUpstream() {
+            bench.router.listing = StandInRouter.listing(StandInRouter.endpoint(parameters = """"max_tokens","temperature","response_format""""))
+        }
+        override fun interruptNextAnswer() = bench.router.nextCompletion(StandInRouter.Completion.DROP_MID_STREAM)
+        // The stand-in gives every reader the same synthetic key, so revoking it at "OpenRouter" revokes it for all.
+        override fun revoke(reader: String) { bench.router.expired += bench.router.good }
+        override val configuredHosts = listOf("127.0.0.1")
         override fun close() = bench.close()
     }
 }

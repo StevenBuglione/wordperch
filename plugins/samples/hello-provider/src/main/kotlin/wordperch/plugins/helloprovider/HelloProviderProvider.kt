@@ -36,6 +36,9 @@ class HelloProviderProvider(private val model: HelloProviderModel) : Intelligenc
         if (declaration.tasks.none { it.task == request.task } || request.study != null || request.passages.isEmpty())
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         if (request.task == "ask" && request.question.isNullOrBlank()) throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        if (request.model != null && request.model != model.name) throw ProviderFailure(ProviderProblem.UNSUPPORTED, "another model")
+        // A model that can't answer now is sent nothing.
+        if (!model.ready()) throw ProviderFailure(ProviderProblem.UNAVAILABLE)
         val passage = request.passages.first()
         val reply = ask(instructions(request), passage)
         val draft = when (request.task) {

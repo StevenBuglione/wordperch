@@ -4,13 +4,16 @@ import kotlinx.coroutines.runBlocking
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
 import wordperch.plugin.api.TaskRequest
-import wordperch.plugin.api.testing.ProviderContract
+import wordperch.plugin.testing.provider.ProviderContract
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 
-/** Hello Provider passes the AI provider contract against the stand-in model. Every provider runs this suite unchanged. */
+/**
+ * Hello Provider passes the AI provider contract against the stand-in model. Every provider runs this suite unchanged, and
+ * drives each check that steers its stand-in: a subject that leaves one out fails until it drives it or says why not.
+ */
 class HelloProviderContractTest : ProviderContract() {
     override fun subject() = object : Subject {
         val model = StandInModel()
@@ -19,6 +22,10 @@ class HelloProviderContractTest : ProviderContract() {
         override val goodCode: String? = null
         override val refusedCode: String? = null
         override fun stallNextRun() = model.stallNext()
+        override val sent get() = model.calls.get()
+        override fun ungroundNextAnswer() = model.ungroundNext()
+        override fun limitUpstream() { model.offline = true }
+        override fun interruptNextAnswer() = model.dropNext()
     }
 }
 

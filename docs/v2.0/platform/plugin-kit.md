@@ -26,7 +26,7 @@ fixes what fails, so every rule is in a file it can open and a test it can run.
 |---|---|---|
 | `assistant` (`ReadingAssistant`) | `ReadingAssistantContract` | **Yes.** The JAR installs in Admin → Plugins. After the owner approves `text:read`, it appears among the reading providers. `PluginKitSamplesTest` installs the sample on the real plugin host. |
 | `library` (`LibraryProvider`) | `LibraryProviderContract`, 19 checks | **Installs and starts.** Setup connects libraries only through the built-in kinds until the connection model lands ([#90](https://github.com/StevenBuglione/wordperch/issues/90)). |
-| `provider` (`IntelligenceProvider`) | `ProviderContract` | **Installs and starts.** Registering AI providers from plugins waits for [#191](https://github.com/StevenBuglione/wordperch/issues/191) and the Wasm host ([#94](https://github.com/StevenBuglione/wordperch/issues/94)). |
+| `provider` (`IntelligenceProvider`) | `ProviderContract` in `plugins/testing/provider-contract`, 17 checks ([#71](../intelligence/provider-plugins.md#adding-a-provider-71)) | **Installs and starts.** Registering AI providers from plugins waits for [#191](https://github.com/StevenBuglione/wordperch/issues/191) and the Wasm host ([#94](https://github.com/StevenBuglione/wordperch/issues/94)). |
 
 Each guide says this plainly, so an agent doesn't promise more than the server does.
 
@@ -90,7 +90,7 @@ tools/plugin-kit/check plugins/samples/hello-library
 
 - `hello-library` passes `LibraryProviderContract` (19 checks), its failure test and its manifest test, as
   generated.
-- `hello-provider` passes `ProviderContract` and its failure tests.
+- `hello-provider` passes `ProviderContract`, and its stand-in drives every steered check. It also passes its failure tests.
 - `hello-assistant` passes `ReadingAssistantContract`, and `PluginKitSamplesTest` installs all three on the real
   plugin host. The assistant answers there only after the owner approves `text:read`.
 - `ManifestCheckTest` covers each kind of manifest mistake.

@@ -65,6 +65,12 @@ The plan is `docs/v2.0/intelligence/provider-plugins.md`. In short:
   `CREDIT` or `FAILED`. Its detail never carries passage text, model output, a code or a credential.
 - **Usage.** Return the model's name in `Usage`, and token counts when the model reports them. Set `estimated` when
   you guessed them. Receipts show this to the reader.
+- **Hosts.** A provider that sends passages off this server lists every host it contacts in `declaration.hosts`, and
+  reports the ones it reached in `Usage.destinations`.
+- **The stand-in.** The contract (`plugins/testing/provider-contract`) steers the stand-in: it counts what reached the
+  model, makes it answer with a quote that isn't in the passage, takes it offline, and drops a reply. Keep
+  `StandInModel` able to do each one. If a real model can't be steered that way, waive the check in the subject's
+  `waived` with the reason, and expect review to ask about it.
 
 ## Forbidden
 
@@ -111,11 +117,19 @@ The contract and review catch most of these. Never write code that does them:
 The contract suite enforces these. Each line names the test that fails when the rule is broken.
 
 - [ ] The declaration is complete and consistent: valid id, tasks and disclosure; reader accounts exactly when each reader has one (`theDeclarationIsCompleteAndConsistent`).
-- [ ] An undeclared task is refused before anything runs (`anUndeclaredTaskIsRefusedBeforeAnythingRuns`).
+- [ ] The stand-in drives every steered check, or the subject waives it with a reason (`everySteeredCheckIsDrivenOrWaived`).
+- [ ] An undeclared task or another model is refused before anything is sent (`anUndeclaredTaskIsRefusedBeforeAnythingRuns`, `aModelTheProviderDoesNotServeIsRefusedBeforeAnythingRuns`).
+- [ ] A model that can't write the format is sent nothing (`anUpstreamThatCannotWriteTheFormatSendsNothing`).
 - [ ] With reader accounts: a signed-out reader runs nothing, and each reader uses only their own account (`aSignedOutReaderRunsNothing`, `eachReaderUsesOnlyTheirOwnAccount`). A malformed or refused code never connects and is never repeated (`aSecondLineOrRefusedCodeNeverConnectsAndIsNeverRepeated`).
 - [ ] An explanation cites the passage exactly (`anExplanationCitesThePassage`).
 - [ ] Each declared format comes back as its own draft, grounded in the passage (`eachDeclaredFormatIsGroundedInThePassage`).
+- [ ] An answer with a quote that isn't in the passage fails (`anUngroundedAnswerFails`).
+- [ ] A reply cut off after sending ends the task and is never sent again (`anInterruptedReplyIsNeverRetried`).
+- [ ] Usage names the model, a reference reported at most once, and only declared hosts (`usageIsReportedForTheReceipt`).
+- [ ] The reader's spend bound holds: refused with `QUOTA` and nothing sent, or no dearer than the bound (`theReadersSpendBoundHolds`).
+- [ ] With reader accounts, a key or sign-in revoked at the provider runs no task (`aRevokedAccountRunsNoTask`).
 - [ ] Cancelling stops the task and leaves the provider usable (`cancellingStopsTheTaskAndLeavesTheProviderUsable`).
+- [ ] No failure repeats the passage, and no code, key or token reaches a log, a failure or a result (`failuresCarryNoTextOrSecret`, checked after every test).
 - [ ] plugin.json passes `tools/plugin-kit/check` (`ManifestTest`).
 
 Beyond the suite, check these yourself:
