@@ -1305,6 +1305,11 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                         },
                         onDelete = existing?.let { n -> { removeNote(n) { sheet = null; picked = null } } },
                         onClose = { sheet = null; picked = null; word = null },
+                        onAi = if (model.canAsk && model.aiChats != null) { mode ->
+                            val quote = (existing?.quote ?: passage.text).trim()
+                            sheet = null; picked = null
+                            model.askAboutPassage(quote, bookId, title, map.section(passage.href)?.chapter, mode)
+                        } else null,
                         onShare = {
                             val words = (existing?.quote ?: passage.text).trim()
                             // Only a passage the reader has read can be shared (F-18), so a quote never spoils it for anyone.
@@ -1703,6 +1708,8 @@ private fun ThemeSwatch(t: PageTheme, on: Boolean, modifier: Modifier, onClick: 
 private fun NoteSheet(
     model: AppModel, forms: Map<StudyForm, List<StudyField>>, quote: String, existing: ReaderNote?, chapter: Int?, onSave: (String) -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit,
     onShare: (() -> Unit)? = null, people: List<String> = emptyList(), tags: List<String> = emptyList(),
+    /** Ask about or explain the passage in a chat over the page (#211): "ask" or "explain". */
+    onAi: ((String) -> Unit)? = null,
 ) {
     val c = wp.colors
     val editor = rememberStudyEditor(existing?.body.orEmpty())
@@ -1729,7 +1736,11 @@ private fun NoteSheet(
             if (!typing) chapter?.let { WpText("Chapter $it", 13f, c.text3, maxLines = 1) }
             StudyFields(editor, forms, people, tags, autoFocus = wp.device == wordperch.ui.tokens.Device.WEB)
             // Remove and Share sit on their own row, so Cancel and Save always have room, even on a phone.
-            if (onDelete != null || onShare != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onDelete != null || onShare != null || onAi != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                onAi?.let { ai ->
+                    WpButton("Ask", { ai("ask") }, kind = ButtonKind.DIMMED, icon = WpIcons.sparkles, compact = true)
+                    WpButton("Explain", { ai("explain") }, kind = ButtonKind.DIMMED, icon = WpIcons.textQuote, compact = true)
+                }
                 onDelete?.let { WpButton("Remove", it, kind = ButtonKind.DIMMED, icon = WpIcons.trash2, compact = true) }
                 onShare?.let { WpButton("Share", it, kind = ButtonKind.DIMMED, icon = WpIcons.share, compact = true) }
             }

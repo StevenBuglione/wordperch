@@ -162,6 +162,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
             is Route.Reader -> "#/reader/${enc(route.id)}"
             is Route.Shelf -> "#/shelf/${route.kind}/${enc(route.id.ifEmpty { "0" })}" + if (route.name.isNotEmpty()) "/${enc(route.name)}" else ""
             is Route.Ask -> "#/ask" + (route.bookId?.let { "/${enc(it)}" } ?: "")
+            is Route.Chat -> "#/chats" + (route.thread?.let { "/${enc(it)}" } ?: "")
             is Route.Finished -> "#/finished/${enc(route.id)}"
             Route.Setup -> "#/setup"
             is Route.FinishOnWeb -> "#/setup"
@@ -188,6 +189,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 is Route.Reader -> route.title.ifEmpty { "Reading" }
                 is Route.Shelf -> route.name.ifEmpty { when { route.kind.startsWith("series") -> "Series"; route.kind == "upnext" -> "Up next"; route.kind == "list" -> "Reading list"; else -> "Authors" } }
                 is Route.Ask -> "Ask"
+                is Route.Chat -> "Chats"
                 is Route.Finished -> "Finished"
                 Route.Setup -> "Set up your server"
                 is Route.FinishOnWeb -> "Finish setting up"
@@ -204,7 +206,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
             return if (name == null) "WordPerch" else "$name · WordPerch"
         }
 
-        private val tabs = setOf("home", "library", "series", "authors", "search", "notebook", "settings", "inbox")
+        private val tabs = setOf("home", "library", "series", "authors", "search", "notebook", "settings", "inbox", "chats")
 
         /** The [AppModel.tour] spec for a hash address, or null for none or an unknown one. */
         fun tourFor(hash: String): String? {
@@ -218,6 +220,8 @@ class WebRouter(private val model: AppModel, private val server: String) {
                     parts[0] == "search" && !query["q"].isNullOrBlank() -> "search:${query["q"]}"
                     // "#/settings/privacy" opens Settings at that section.
                     parts[0] == "settings" && parts.size > 1 -> "settings:${parts[1]}"
+                    // "#/chats/<thread>" reopens one conversation.
+                    parts[0] == "chats" && parts.size > 1 -> "chat:${parts[1]}"
                     else -> parts[0]
                 }
                 "book" -> parts.getOrNull(1)?.let { "book:$it" }

@@ -200,6 +200,14 @@ sealed interface Route {
     data class Shelf(val kind: String, val id: String, val name: String) : Route
     /** A question about a book ([bookId] null: the one being read), already asked when [question] is set. */
     data class Ask(val bookId: String?, val title: String, val question: String? = null) : Route
+    /**
+     * A conversation (#211): [thread] to reopen one, or null for a new chat in [mode] about [book] up to [upTo],
+     * asked at once when [question] is set.
+     */
+    data class Chat(val thread: String? = null, val book: String? = null, val bookTitle: String = "", val mode: String = "ask",
+                    val upTo: Int? = null, val question: String? = null,
+                    /** Opened full screen from the chat beside the page, so its header offers Done back to the page. */
+                    val expanded: Boolean = false) : Route
     /** A book the reader just finished. */
     data class Finished(val id: String, val title: String, val mark: Boolean = true) : Route
     /** First-run setup (claim, connect Kavita), or the owner's sign-in. Browser only. */
@@ -514,11 +522,33 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             if (askPaneMode == "bar") askPaneMode = askPaneOpen
             return
         }
+        // With chats, Ask is a conversation like every other AI feature, kept in Chats.
+        if (aiChats != null) { open(Route.Chat(book = id, bookTitle = name, question = question)); return }
         open(Route.Ask(id, name, question))
     }
 
-    /** Ask beside the open book: what it's about, and the question it opened with. */
-    class AskPane(val bookId: String, val title: String, val question: String?)
+    /**
+     * Ask about or explain a passage the reader selected (#211): a half sheet over the page that expands to a full
+     * chat and is kept in Chats. [mode] is "ask" or "explain"; Explain asks at once, Ask waits for the question.
+     */
+    fun askAboutPassage(quote: String, bookId: String, title: String, chapter: Int?, mode: String) {
+        if (!canAsk) { notice = INTELLIGENCE_OFF; return }
+        val question = if (mode == "explain") "Explain this passage" else null
+        if (aiChats == null) { ask(if (mode == "explain") "Explain this passage: “${quote.take(400)}”" else null, bookId, title); return }
+        if (isTv || route !is Route.Reader) {
+            open(Route.Chat(book = bookId, bookTitle = title, mode = mode, question = question?.let { "$it: “${quote.take(400)}”" }))
+            return
+        }
+        askPane = AskPane(bookId, title, question, mode, quote, chapter)
+        if (askPaneMode == "bar") askPaneMode = askPaneOpen
+    }
+
+    /**
+     * Ask beside the open book: what it's about, and the question it opened with. With chats (#211) it can also start
+     * from a passage the reader selected, to ask about or explain, and keeps the conversation in Chats.
+     */
+    class AskPane(val bookId: String, val title: String, val question: String?, val mode: String = "ask",
+                  val quote: String? = null, val chapter: Int? = null)
     var askPane by mutableStateOf<AskPane?>(null)
     /** "docked" beside the page, "floating" over it, or "bar", minimised; a phone shows a sheet for either of the first two. */
     var askPaneMode by mutableStateOf(platform.store.get("ask.pane")?.takeIf { it == "docked" || it == "floating" } ?: "docked")
@@ -826,6 +856,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      * Null until it is connected; the indicator and Activity show nothing until then.
      */
     var aiActivity: wordperch.ui.screens.ai.AiActivityFeed? by mutableStateOf(null)
+    /** The reader's conversations (#211). Null where there is no reader, as on a fresh install. */
+    var aiChats: wordperch.ui.screens.ai.AiChats? by mutableStateOf(null)
     /** Activity is open over the screen. */
     var aiActivityOpen by mutableStateOf(false)
     /** When the reader last looked at Activity, in epoch milliseconds: the indicator's "Done" is for what finished since. */
@@ -939,6 +971,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             }
             // "search:dune" opens Search already asking.
             "search" -> { heard = parts.getOrNull(1); tab("search") }
+            // "chat:<thread>" reopens a conversation over Chats.
+            "chat" -> { reset(Route.Home("chats")); open(Route.Chat(parts.drop(1).joinToString(":"))) }
             // "ask:<book>:<question>" opens Ask about a book, already asking.
             "ask" -> { reset(Route.Home()); open(Route.Ask(parts[1].ifBlank { null }, "", parts.drop(2).joinToString(":").ifBlank { null })) }
             // "settings:Privacy" opens Settings at one of its sections.

@@ -167,6 +167,16 @@ private val shots = listOf(
     // #211: the activity indicator beside the Inbox, and Activity open over Home.
     Shot("ai-indicator") { it.withAiActivity() },
     Shot("ai-activity") { it.withAiActivity(open = true) },
+    Shot("chats") { it.withChats(); it.tab("chats") },
+    Shot("reader-explain") {
+        it.withChats(); it.open(Route.Reader("75", "The River Gate"))
+        it.askPane = wordperch.ui.screens.AppModel.AskPane("75", "The River Gate", "Explain this passage", "explain",
+            "She ran her finger down the tide lines, counting the hours the way her mother had taught her.", 7)
+    },
+    Shot("chat-answer") { it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
+    Shot("chat-expanded") { it.withChats(); it.open(Route.Reader("75", "The River Gate")); it.open(Route.Chat("t-key", expanded = true)) },
+    Shot("chat-streaming") { it.withChats(streaming = true); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
+    Shot("chat-models", clicks = listOf("Claude · Opus 5.5")) { it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("library") { it.tab("library") },
     // A 20,000-book library scrolled far down (#77): pages load ahead as the reader nears the end, no book twice.
     Shot("library-long") { it.tab("library") },

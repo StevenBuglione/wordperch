@@ -20,11 +20,15 @@ interface AiActivityFeed {
 
     /** Stops a running task or takes a waiting one out of the queue, on the server. */
     suspend fun cancel(id: String)
+
+    /** A task's answer as it streams, all the text so far. Empty until the first words arrive. */
+    fun answer(id: String): kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.flowOf("")
 }
 
 /** The server's task stream for the signed-in reader (#212). */
 class StreamedAiActivity(private val activity: wordperch.client.AiActivity) : AiActivityFeed {
     override val tasks: StateFlow<List<AiTask>> = activity.tasks
+    override fun answer(id: String) = activity.answer(id)
 
     /** A task that ended or went away meanwhile needs no Stop: the stream already says how it ended. */
     override suspend fun cancel(id: String) {
@@ -39,9 +43,18 @@ class StreamedAiActivity(private val activity: wordperch.client.AiActivity) : Ai
 }
 
 /** A fixed list, for the Playground and tests. Stop marks the task stopped here; nothing reaches a server. */
-class FixedAiActivity(tasks: List<AiTask>, private val now: () -> Long = ::epochMillis) : AiActivityFeed {
+class FixedAiActivity(
+    tasks: List<AiTask>,
+    /** Text a running task has written so far, by task id. */
+    private val texts: Map<String, String> = emptyMap(),
+    private val now: () -> Long = ::epochMillis,
+) : AiActivityFeed {
     private val state = MutableStateFlow(tasks)
     override val tasks: StateFlow<List<AiTask>> = state.asStateFlow()
+    override fun answer(id: String) = kotlinx.coroutines.flow.flowOf(texts[id].orEmpty())
+
+    /** Adds or replaces tasks, as the stream would when one starts or changes. */
+    fun put(task: AiTask) = state.update { list -> listOf(task) + list.filterNot { it.id == task.id } }
 
     override suspend fun cancel(id: String) = state.update { list ->
         list.map { if (it.id == id && it.running) it.copy(status = AiTaskStatus.STOPPED, finishedAt = now(), cancellable = false) else it }

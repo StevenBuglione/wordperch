@@ -107,7 +107,7 @@ internal fun AiIndicator(model: AppModel, modifier: Modifier = Modifier) {
 
 /** A turning ring for work under way. Like a system activity indicator, it keeps turning under Reduce Motion (#75). */
 @Composable
-private fun Spinner(size: Float, tint: Color, modifier: Modifier = Modifier) {
+internal fun Spinner(size: Float, tint: Color, modifier: Modifier = Modifier) {
     val turn by rememberInfiniteTransition().animateFloat(0f, 360f,
         infiniteRepeatable(tween(Motion.SPIN, easing = LinearEasing), RepeatMode.Restart))
     WpIconView(WpIcons.loaderCircle, size, tint, modifier.graphicsLayer { rotationZ = turn })

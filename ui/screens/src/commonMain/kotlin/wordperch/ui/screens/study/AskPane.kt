@@ -88,7 +88,9 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
         val conversation = remember(pane) {
             movableContentOf { h: AskPaneHost ->
                 CompositionLocalProvider(LocalAskPane provides h) {
-                    WpCompact { AskBookScreen(model, AskBook(pane.bookId, pane.title), pane.question) }
+                    val chats = model.aiChats
+                    if (chats != null) WpCompact { wordperch.ui.screens.ai.PaneChat(model, chats, pane, h) }
+                    else WpCompact { AskBookScreen(model, AskBook(pane.bookId, pane.title), pane.question) }
                 }
             }
         }

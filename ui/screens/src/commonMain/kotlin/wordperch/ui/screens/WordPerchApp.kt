@@ -341,6 +341,7 @@ private fun Screen(model: AppModel, route: Route) {
         is Route.Reader -> ReaderWithAsk(model) { ReaderScreen(model, route) }
         is Route.Shelf -> ShelfScreen(model, route)
         is Route.Ask -> AskScreen(model, route)
+        is Route.Chat -> wordperch.ui.screens.ai.ChatScreen(model, route)
         is Route.Finished -> FinishedScreen(model, route)
         Route.Setup -> SetupScreen(model)
         is Route.FinishOnWeb -> FinishOnWebScreen(model, route.address)
@@ -357,6 +358,7 @@ private fun Screen(model: AppModel, route: Route) {
             route.tab == "settings" -> SettingsScreen(model)
             route.tab == "inbox" -> InboxScreen(model)
             route.tab == "notebook" -> NotebookScreen(model)
+            route.tab == "chats" -> wordperch.ui.screens.ai.ChatsScreen(model)
             route.tab == "series" -> SeriesScreen(model)
             route.tab == "authors" -> AuthorsScreen(model)
             model.isTv && route.tab == "library" -> LibraryScreen(model)
