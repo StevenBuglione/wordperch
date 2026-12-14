@@ -21,6 +21,7 @@ import wordperch.server.plugins.*
 import wordperch.plugin.host.PluginHost
 import wordperch.server.admin.adminRoutes
 import wordperch.server.admin.agentRuntimeRoutes
+import wordperch.server.providers.aiSignInRoutes
 import wordperch.server.reading.*
 import wordperch.server.study.*
 
@@ -273,6 +274,7 @@ internal fun Application.wordperch(
     providerSessions: wordperch.server.auth.ProviderSessions? = oidc?.let { wordperch.server.auth.ProviderSessions(store, it, { setup?.active }) },
     agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
+    aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
 ) {
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
@@ -366,7 +368,7 @@ internal fun Application.wordperch(
             }
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages)
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -427,6 +429,7 @@ internal fun Application.wordperch(
             vaultRoutes(ctx)
             adminRoutes(ctx)
             agentRuntimeRoutes(ctx)
+            aiSignInRoutes(ctx)
             accountRoutes(ctx)
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
@@ -479,4 +482,6 @@ internal class ServerContext(
     val agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     /** The agent images' update schedule and its results (#154). */
     val agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
+    /** The AI providers readers sign in to with their own accounts (#101). None are on by default. */
+    val aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
 )

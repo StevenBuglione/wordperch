@@ -46,6 +46,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "chapter_not_read" -> HttpStatusCode.Conflict
     "invalid_completion" -> HttpStatusCode.UnprocessableEntity
     // Claude subscription sign-in and reading. Claude's own signed-out state is not a WordPerch session failure.
+    // AI provider sign-in for each reader (#101): an unknown or switched-off provider, and any step a TV may not take.
+    "ai_provider_not_found" -> HttpStatusCode.NotFound
+    "ai_sign_in_on_tv" -> HttpStatusCode.Forbidden
     "claude_busy", "claude_sign_in_busy" -> HttpStatusCode.TooManyRequests
     "claude_sign_in_on_tv", "claude_handoff_other_reader", "claude_account" -> HttpStatusCode.Forbidden
     "claude_handoff_invalid", "claude_sign_in_invalid" -> HttpStatusCode.NotFound

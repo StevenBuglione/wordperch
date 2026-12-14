@@ -5503,6 +5503,30 @@
         }
       }
     },
+    "/api/v2/me/ai": {
+      "get": {"operationId": "listAiConnections", "description": "Each AI provider this reader may sign in to with their own account, and whether they are connected. A paired TV sees the same, read-only. Only providers the operator turned on are listed. No token is ever returned.", "responses": {"200": {"description": "Connections", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiConnections"}}}}, "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/me/ai/{provider}": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "delete": {"operationId": "disconnectAiProvider", "description": "Signs this reader out of the provider and removes the token held on the server. Readers only; a TV gets 403.", "responses": {"200": {"description": "Disconnected; removed is false when the provider could not confirm sign-out", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiDisconnected"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/me/ai/{provider}/sign-in": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "post": {"operationId": "beginAiSignIn", "description": "Starts the provider's own sign-in for this reader on this device (web, phone, tablet or desktop; the X-WordPerch-Surface header names which). A device-code provider returns userCode and finishes by itself; otherwise the reader pastes the provider's code back. A TV gets 403.", "responses": {"200": {"description": "Started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInStarted"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/me/ai/{provider}/sign-in/{flow}": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}, {"name": "flow", "in": "path", "required": true, "schema": {"type": "string", "minLength": 16, "maxLength": 128}}],
+      "post": {"operationId": "completeAiSignIn", "description": "Passes the provider's one-time code once to this reader's sign-in. For a device-code sign-in the code is empty, and the answer waits until the provider has approved or refused. Only the account category comes back.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiCode"}}}}, "responses": {"200": {"description": "Signed in", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiAccount"}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "415": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"operationId": "cancelAiSignIn", "responses": {"204": {"description": "Cancelled, or not this reader's"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/me/ai/{provider}/handoff": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "post": {"operationId": "startAiHandoff", "description": "A single-use, short-lived reference for the Scan to sign in QR code. It carries no token, code or personal data and is bound to this reader.", "responses": {"200": {"description": "Reference", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiHandoff"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/me/ai/{provider}/handoff/redeem": {
+      "parameters": [{"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "post": {"operationId": "redeemAiHandoff", "description": "The phone that scanned the QR code starts the provider's sign-in there. A different reader, a reused or expired reference, or a TV is refused.", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiHandoffRedeem"}}}}, "responses": {"200": {"description": "Started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AiSignInStarted"}}}}, "400": {"$ref": "#/components/responses/Error"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "415": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}
+    },
     "/api/v2/me/credentials": {
       "get": {
         "operationId": "listCredentials",
@@ -8220,6 +8244,46 @@
           "updatedAt": {"type": "integer"},
           "lastUsedAt": {"type": ["integer", "null"]}
         }
+      },
+      "AiConnection": {
+        "type": "object",
+        "required": ["provider", "label", "domain", "state"],
+        "properties": {"provider": {"type": "string"}, "label": {"type": "string"}, "domain": {"type": "string"}, "state": {"type": "string", "enum": ["signed_out", "connected", "other_account", "unavailable"]}}
+      },
+      "AiConnections": {
+        "type": "object",
+        "required": ["connections", "signInHere"],
+        "properties": {"connections": {"type": "array", "items": {"$ref": "#/components/schemas/AiConnection"}}, "signInHere": {"type": "boolean", "description": "False on a TV, which shows Connect from your phone instead."}}
+      },
+      "AiSignInStarted": {
+        "type": "object",
+        "required": ["flow", "authorizeUrl", "domain", "expiresAt"],
+        "properties": {"flow": {"type": "string"}, "authorizeUrl": {"type": "string", "description": "The provider's own page"}, "domain": {"type": "string"}, "expiresAt": {"type": "integer", "format": "int64"}, "userCode": {"type": ["string", "null"], "description": "For a device-code sign-in: the code the reader enters on the provider's page."}}
+      },
+      "AiHandoff": {
+        "type": "object",
+        "required": ["reference", "expiresAt"],
+        "properties": {"reference": {"type": "string"}, "expiresAt": {"type": "integer", "format": "int64"}}
+      },
+      "AiAccount": {
+        "type": "object",
+        "required": ["provider", "state"],
+        "properties": {"provider": {"type": "string"}, "state": {"type": "string", "enum": ["signed_out", "connected", "other_account"]}}
+      },
+      "AiDisconnected": {
+        "type": "object",
+        "required": ["provider", "removed"],
+        "properties": {"provider": {"type": "string"}, "removed": {"type": "boolean"}}
+      },
+      "AiCode": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {"code": {"type": "string", "maxLength": 2048}}
+      },
+      "AiHandoffRedeem": {
+        "type": "object",
+        "required": ["reference"],
+        "properties": {"reference": {"type": "string", "maxLength": 256}}
       },
       "CredentialList": {
         "type": "object",

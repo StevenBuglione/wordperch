@@ -83,4 +83,4 @@ As a mutation check, a planted debug log of the secret fails two of its tests. R
 ## Dependencies
 
 - **Blocked by** #89 (contract, `ReaderLink`) and #138 (reader identity in core), both on `main`.
-- **Blocks** #172, #101 and #109.
+- **Blocks** #172, #101 and #109. #101 stores device-code sign-ins here; see [Signing in to AI providers](../intelligence/provider-sign-in.md).
