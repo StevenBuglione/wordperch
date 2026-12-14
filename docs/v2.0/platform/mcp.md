@@ -76,6 +76,10 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - for a card, the card itself.
 
   The thread turns these into steps. Turn tokens write nothing to the `agent_activity` log, which belongs to the reader's own tokens.
+- **Failures.** A turn tool's failure codes answer with deliberate HTTP statuses, never 401, so a client never takes them for an expired sign-in:
+  - `invalid_query` and `invalid_card` answer 422;
+  - `book_not_in_turn` and `permission_denied` answer 403;
+  - `turn_budget_used` answers 429.
 - **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Harness wiring for turn tokens (the Claude agent runtime, Codex and OpenCode) comes in its own slice.
 
 `AgentMcpTest` covers each turn tool with synthetic books:
