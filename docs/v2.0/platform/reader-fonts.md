@@ -14,6 +14,10 @@ Settings → Reading → **Your fonts** on a phone, tablet or the web adds TTF, 
 | Sync | `GET /api/v2/me/fonts` and `GET /api/v2/display/me/fonts` list them. `…/fonts/{id}` serves the bytes as `font/ttf` or `font/otf` with `Cache-Control: no-store`. Each device builds a font family from a reader's files that share a family name, so Regular, Italic and Bold upload as one typeface. |
 | Change | `PUT /api/v2/me/fonts/{id}` renames the typeface (every file in the family). `DELETE` removes one file. A TV can list and read in the fonts but has no route to change them. |
 
+A phone, tablet or browser keeps each font file it has read, with the reader's list of fonts, among the books it keeps for reading offline ([#93](https://github.com/StevenBuglione/wordperch/issues/93)). An offline page is still set in the typeface it was chosen in. A file's ID always names the same bytes, so a kept copy never goes stale, and files removed on the server go from the device at the next refresh. A TV keeps no books, so it keeps no fonts either.
+
+A book keeps its typeface by name and by its files' IDs. A renamed typeface stays chosen on every device and in every book, and a new typeface that later takes the old name isn't mistaken for it. When all of a typeface's files are gone, its books are set in Newsreader again.
+
 Each device turns the bytes into a Compose font. Web, iOS and the desktop Playground use Skia's `Font(identity, bytes)`. Android writes the file to the app's cache, because Android draws fonts from files.
 
 ### Licences and privacy

@@ -244,7 +244,9 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     var ownLook by mutableStateOf(keep.hasOwn()); private set
     var theme by mutableStateOf(pageThemes.firstOrNull { it.id == store.get("reader.theme") } ?: pageThemes[0]); private set
     /** "newsreader", "inter", or "font:" and the name of one of the reader's own typefaces (#144). */
-    var font by mutableStateOf(store.get("reader.font") ?: "newsreader"); private set
+    private var chosenFont by mutableStateOf(store.get("reader.font") ?: "newsreader")
+    /** The typeface as it's called now, following the reader's renames (#144). */
+    val font: String get() = ReaderTypefaces.current(chosenFont)
     /** Serif unless Inter: the reader's own typefaces fall back to Newsreader until they load. */
     val serif: Boolean get() = font != "inter"
     /** The reader's own typeface this page is set in, if it is. */
@@ -265,7 +267,7 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
 
     fun theme(t: PageTheme) { theme = t; keep.put("reader.theme", t.id) ; ownLook = keep.hasOwn() }
     fun serif(on: Boolean) = typeface(if (on) "newsreader" else "inter")
-    fun typeface(id: String) { font = id; keep.put("reader.font", id) ; ownLook = keep.hasOwn() }
+    fun typeface(id: String) { val kept = ReaderTypefaces.stamp(id); chosenFont = kept; keep.put("reader.font", kept); ownLook = keep.hasOwn() }
     fun hyphens(on: Boolean) { hyphens = on; keep.put("reader.hyphens", if (on) "on" else "off") ; ownLook = keep.hasOwn() }
     /** What [control] is set to: a preset's id, a custom number, or null for its default. */
     fun stored(control: LayoutControl): String? = when (control.key) {
@@ -331,7 +333,7 @@ internal class ReaderLook(private val device: KeyValueStore, book: String? = nul
     fun useDefault() { keep.forget(); ownLook = false; reload() }
     private fun reload() {
         theme = pageThemes.firstOrNull { it.id == store.get("reader.theme") } ?: pageThemes[0]
-        font = store.get("reader.font") ?: "newsreader"
+        chosenFont = store.get("reader.font") ?: "newsreader"
         scale = store.get(SCALE_KEY)?.toFloatOrNull()?.takeIf { it in 0.5f..2f } ?: 1f
         spacing = store.get("reader.spacing") ?: "normal"
         margins = store.get("reader.margins") ?: "normal"

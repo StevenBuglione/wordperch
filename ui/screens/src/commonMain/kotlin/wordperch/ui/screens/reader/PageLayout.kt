@@ -13,8 +13,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.serialization.json.Json
 import wordperch.reader.ReaderFonts
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.Session
+import kotlin.io.encoding.Base64
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -123,32 +126,97 @@ internal object ReaderTypefaces {
     var fonts by mutableStateOf<ReaderFonts?>(null); private set
     private val families = mutableStateMapOf<String, FontFamily>()
     private val pending = HashSet<String>()
+    /** Whose fonts these are: another reader signing in, or the app starting again, starts again. */
+    private var owner: String? = null
+    private var app: AppModel? = null
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** The reader signed in here, whose fonts this device keeps for reading offline; none on a TV, which keeps no books (#93). */
+    private fun keeper(model: AppModel, display: Boolean) = if (display) null else (model.session as? Session.Reader)?.profile?.id
+
+    private fun forOwner(model: AppModel, display: Boolean) {
+        val who = (model.session as? Session.Reader)?.profile?.id ?: if (display) "display" else null
+        if (who != owner || model !== app) { owner = who; app = model; fonts = null; families.clear() }
+    }
 
     suspend fun refresh(model: AppModel, display: Boolean): ReaderFonts? {
-        val client = model.client ?: return fonts
-        val now = runCatching { client.fonts(display) }.getOrNull() ?: return fonts
-        // A renamed or removed typeface is built again from what the server has now.
+        forOwner(model, display)
+        val keeper = keeper(model, display)
+        val files = model.platform.files
+        val now = model.client?.let { c -> runCatching { c.fonts(display) }.getOrNull() }
+        if (now == null) {
+            // Offline: the list this device kept, so a page still finds the typeface it's set in.
+            if (fonts == null && keeper != null) fonts = files.load(listFile(keeper))?.let { runCatching { json.decodeFromString<ReaderFonts>(it) }.getOrNull() }
+            return fonts
+        }
         val before = fonts
         fonts = now
+        // A renamed or removed typeface is built again from what the server has now.
         for (name in families.keys.toList()) if (before?.families?.get(name)?.map { it.id } != now.families[name]?.map { it.id }) families.remove(name)
+        if (keeper != null) {
+            files.store(listFile(keeper), json.encodeToString(now))
+            // Files removed on the server go from this device too.
+            val ids = now.fonts.map { it.id }.toSet()
+            val kept = keptIds(model, keeper)
+            for (id in kept - ids) files.delete(fontFile(id))
+            if ((kept - ids).isNotEmpty()) keep(model, keeper, kept intersect ids)
+        }
         return now
     }
 
     suspend fun load(model: AppModel, display: Boolean, name: String) {
+        forOwner(model, display)
         if (name in families || !pending.add(name)) return
         try {
-            val client = model.client ?: return
             val list = fonts?.takeIf { name in it.families } ?: refresh(model, display) ?: return
-            val faces = list.families[name].orEmpty().mapNotNull { f ->
-                runCatching { client.fontFile(f.id, display) }.getOrNull()?.let { model.platform.font(f.id, it, f.weight, f.italic) }
-            }
+            val keeper = keeper(model, display)
+            val faces = list.families[name].orEmpty().mapNotNull { f -> bytes(model, display, keeper, f.id)?.let { model.platform.font(f.id, it, f.weight, f.italic) } }
             if (faces.isNotEmpty()) families[name] = FontFamily(faces)
         } finally {
             pending.remove(name)
         }
     }
 
+    /**
+     * A font file's bytes: kept on this device once read, so the typeface a page is set in works offline (#93). A file's
+     * id never names other bytes, so a kept copy is always current.
+     */
+    private suspend fun bytes(model: AppModel, display: Boolean, keeper: String?, id: String): ByteArray? {
+        val files = model.platform.files
+        if (keeper != null) files.load(fontFile(id))?.let { kept -> runCatching { Base64.decode(kept) }.getOrNull()?.let { return it } }
+        val read = model.client?.let { c -> runCatching { c.fontFile(id, display) }.getOrNull() } ?: return null
+        if (keeper != null && files.store(fontFile(id), Base64.encode(read))) keep(model, keeper, keptIds(model, keeper) + id)
+        return read
+    }
+
+    private fun listFile(reader: String) = "fonts-$reader.json"
+    private fun fontFile(id: String) = "$id.font"
+    private fun keptIds(model: AppModel, reader: String) = model.platform.store.get("fonts.kept.$reader").orEmpty().split(',').filter { it.isNotBlank() }.toSet()
+    private fun keep(model: AppModel, reader: String, ids: Set<String>) = model.platform.store.put("fonts.kept.$reader", ids.sorted().joinToString(","))
+
     fun family(name: String): FontFamily? = families[name]
+
+    /**
+     * A typeface choice as it's called now. A choice of the reader's own keeps its files' ids ("font:" name "|" ids), so a
+     * book set in a typeface follows it when it's renamed, on this device or another, and never picks up a new typeface
+     * that later takes the old name (#144). A typeface whose files are all gone is Newsreader again, as removing promises.
+     */
+    fun current(choice: String): String {
+        if (!choice.startsWith("font:")) return choice
+        val name = choice.removePrefix("font:").substringBefore('|')
+        val ids = choice.substringAfter('|', "").split(',').filter { it.isNotEmpty() }
+        val list = fonts ?: return "font:$name"
+        if (ids.isEmpty()) return "font:$name"
+        return ids.firstNotNullOfOrNull { id -> list.fonts.firstOrNull { it.id == id }?.family }?.let { "font:$it" } ?: "newsreader"
+    }
+
+    /** The choice to keep for [choice]: one of the reader's own typefaces with its files' ids, so renames find it. */
+    fun stamp(choice: String): String {
+        if (!choice.startsWith("font:")) return choice
+        val name = current(choice).removePrefix("font:")
+        val ids = fonts?.families?.get(name)?.map { it.id }.orEmpty()
+        return if (ids.isEmpty()) choice else "font:$name|${ids.joinToString(",")}"
+    }
 }
 
 /** The page's fine layout, for the views that set the book's text (scroll, pages and the TV); Focus and Listen keep their own. */
