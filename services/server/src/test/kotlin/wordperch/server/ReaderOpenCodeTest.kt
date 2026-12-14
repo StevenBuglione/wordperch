@@ -83,12 +83,15 @@ class ReaderOpenCodeTest {
             send("PUT", "/api/v2/admin/settings", owner, body)
 
         /** The reader adds [key], which OpenRouter checks, and allows it with the default spend limits. */
-        suspend fun addKey(key: String = router.good) {
+        suspend fun addKey(key: String = router.good, allow: Boolean = true) {
             val flow = obj(send("POST", "/api/v2/me/ai/openrouter/sign-in", reader))["flow"]!!.jsonPrimitive.content
             val added = obj(send("POST", "/api/v2/me/ai/openrouter/sign-in/$flow", reader, """{"code":"$key"}"""))
             assertEquals("connected", added["state"]!!.jsonPrimitive.content)
-            obj(send("PUT", "/api/v2/me/ai/openrouter/consent", reader, """{"perTask":20000,"daily":200000}"""))
+            if (allow) allowKey()
         }
+
+        /** The reader's one-time approval of their key, with spend limits (#17). */
+        suspend fun allowKey() = obj(send("PUT", "/api/v2/me/ai/openrouter/consent", reader, """{"perTask":20000,"daily":200000}"""))
 
         suspend fun intelligence() = json.decodeFromString<IntelligenceState>(send("GET", "/api/v2/me/intelligence", reader).bodyAsText())
 
@@ -275,6 +278,51 @@ class ReaderOpenCodeTest {
         val zeroRetention = router.sent.last()
         assertEquals(paid, zeroRetention["model"]!!.jsonPrimitive.content)
         assertEquals(true, zeroRetention["provider"]!!.jsonObject["zdr"]!!.jsonPrimitive.boolean)
+    }
+
+    /**
+     * The owner's iPhone on build 222: add a key, accept the free models' terms, then Explain, through the study route
+     * that writes the receipt. Free models only asks for that one acceptance; a separate approval with spend limits
+     * on a route that costs nothing left them refused in a loop. Turned off, the paid route still needs that approval.
+     */
+    @Test fun onThePhoneAddingAKeyAndAcceptingTheFreeTermsIsEnoughToExplain() = household(openCode = true, listed = mapOf(
+        "WORDPERCH_AI_PROVIDERS" to "openrouter", "WORDPERCH_OPENROUTER_MODEL" to DEFAULT_FREE_MODEL,
+        "WORDPERCH_OPENROUTER_ENDPOINT" to "meta", "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")) {
+        router.model = DEFAULT_FREE_MODEL
+        router.free = true
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("meta",
+            pricing = """"prompt":"0","completion":"0","request":"0","image":"0""""), DEFAULT_FREE_MODEL)
+        router.meaning = "Mara left the iron key with Jory."
+        addKey(allow = false)
+        choose { it.copy(tasks = it.tasks + ("explain" to "account:openrouter")) }
+        f.library.accounts = setup.accounts
+        suspend fun explain() = f.library.study(f.reader, false, "book",
+            wordperch.study.StudyRequest("explain", noteId = "none"), f.models).complete()
+        suspend fun refused() = kotlin.runCatching { explain() }.exceptionOrNull().let { (it as wordperch.server.library.ReaderFailure).reason }
+
+        // Before accepting, the free models' terms are what the reader is asked for, and nothing is sent.
+        assertEquals(ReaderOpenCode.FREE_TERMS_REQUIRED, refused())
+        assertTrue(router.sent.isEmpty())
+        // Accepted on the phone: Explain runs, at no cost, with no other approval.
+        choose { it.copy(openRouterFreeAcceptedAt = 1) }
+        val page = explain()
+        assertEquals("Mara left the iron key with Jory.", page.blocks.single { it.ai && it.kind == "Meaning" }.text)
+        assertEquals(1, router.sent.size)
+        assertEquals(DEFAULT_FREE_MODEL, router.sent.single()["model"]!!.jsonPrimitive.content)
+
+        // Free models only off: the reader's key may now spend, so it waits for their approval and limits (#17).
+        choose { it.copy(openRouterFreeOnly = false) }
+        f.library.accounts = setup.accounts
+        val paid = DEFAULT_FREE_MODEL.removeSuffix(":free")
+        router.model = paid
+        router.free = false
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("z-cheap"), paid)
+        router.meaning = "Jory promised to keep the lantern lit."
+        assertEquals("remote_provider_consent_required", refused())
+        assertEquals(1, router.sent.size)
+        allowKey()
+        explain()
+        assertEquals(paid, router.sent.last()["model"]!!.jsonPrimitive.content)
     }
 
     @Test fun anAcceptanceOfOlderWordingIsAskedAgain() = household {

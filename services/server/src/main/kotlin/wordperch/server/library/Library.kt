@@ -3161,7 +3161,8 @@ internal class Library(
                     val now = clock.instant().epochSecond
                     if (account == null) Intelligence.record(db, grant.id, book, task, choice.model, now, operation, compares = compares)
                     else reserved = Intelligence.record(db, grant.id, book, task, choice.model, now, operation,
-                        destination = account.id, provider = account.id, charge = account.charge, compares = compares)
+                        destination = account.id, provider = account.id, charge = account.charge, compares = compares,
+                        freeTerms = account.freeTerms)
                 }
                 started = true
                 ticket?.dispatched = true

@@ -27,6 +27,12 @@ internal class AccountRoute(
      * a one-item set, which core grounds again like any other.
      */
     val explainsOnly: Boolean = false,
+    /**
+     * Readers' OpenRouter keys through OpenCode (#157, #207): while a reader's Free models only is on, their acceptance
+     * of the free models' terms is their consent to send, and a free request spends nothing, so no spend approval
+     * applies. Turned off, the route may spend and their approval with its limits does (#17).
+     */
+    val freeTerms: Boolean = false,
 ) {
     val id get() = entry.id
     val choiceId get() = PREFIX + entry.id
@@ -294,7 +300,7 @@ internal class AccountRoutes(
             return AccountRoute(AiSignIns.Entry("openrouter", "OpenRouter", "openrouter.ai",
                 ReaderProviders(provider, Provider.OPENROUTER, precheck = check, explain = explain), method = "api_key",
                 slot = VaultSlot.OPENROUTER, harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA),
-                owner().freeModel, charge = "unknown")
+                owner().freeModel, charge = "unknown", freeTerms = true)
         }
 
         /** Free models are busy: a rate limit, or no free endpoint up. Nothing ran. */

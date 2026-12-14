@@ -828,6 +828,16 @@ private fun CredentialStatus.slot() = CredentialSlot(kind, provider, method, tit
 /** Providers that send passages off this server on the reader's own key, so ask first (#17). */
 internal val CONSENT_PROVIDERS = setOf("openrouter", "openai")
 
+/**
+ * Whether a key needs the reader's approval with spend limits now (#17). OpenRouter's Free models only spends nothing
+ * and asks only for the free models' terms (#157, #207); the approval waits until the reader turns it off.
+ */
+internal suspend fun needsKeyApproval(client: WordPerchClient, provider: String, readerId: String?): Boolean = runCatching {
+    provider in CONSENT_PROVIDERS &&
+        !(provider == "openrouter" && client.intelligence(false, null, readerId).settings.openRouterFreeOnly) &&
+        client.consentTerms(provider).consent == null
+}.getOrDefault(false)
+
 /** Whether the reader allowed this key to be used, and their spend limits, on the key's own page. */
 @Composable
 private fun ConsentRow(client: WordPerchClient, ui: SettingsUi, provider: String) {
@@ -1449,7 +1459,9 @@ private fun KeyAccount(model: AppModel, ui: SettingsUi, provider: String) {
         }
     }
     // The spending limits WordPerch holds the key to (#17), once there's a key to hold.
-    if (connection.provider in CONSENT_PROVIDERS && connection.state != "signed_out") ConsentRow(client, ui, connection.provider)
+    // OpenRouter's shows under Free models, only while that is off: a free request spends nothing (#157).
+    if (connection.provider in CONSENT_PROVIDERS && connection.provider != "openrouter" && connection.state != "signed_out")
+        ConsentRow(client, ui, connection.provider)
     AccountFeatures(model, ui, connection)
     Group(null) {
         connection.cost?.let { Option("Who pays", Trailing.None, it) }
@@ -1496,7 +1508,13 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
             }
         }
         Group("Free models", if (free) wordperch.ui.screens.setup.FREE_TRADE_OFF else ZERO_RETENTION) {
-            Option("Free models only", Trailing.Toggle(free) { on -> save(state.settings.copy(openRouterFreeOnly = on)) },
+            Option("Free models only", Trailing.Toggle(free) { on ->
+                save(state.settings.copy(openRouterFreeOnly = on))
+                // Off, the key may spend: it waits for the reader's approval and limits, asked for here (#17).
+                if (!on) scope.launch {
+                    if (runCatching { client.consentTerms("openrouter").consent == null }.getOrDefault(false)) ui.consentFor = "openrouter"
+                }
+            },
                 if (free) "Never a paid model, whatever credit your key has." else "Zero-retention models only, billed to your own key.")
             if (free) {
                 Option("Free models’ terms", if (accepted != null)
@@ -1514,6 +1532,8 @@ private fun AccountFeatures(model: AppModel, ui: SettingsUi, connection: AiConne
                 })
             }
         }
+        // Off, the key may spend: the reader's approval and spending limits (#17).
+        if (!free && connection.state != "signed_out") ConsentRow(client, ui, connection.provider)
     }
     // A service OpenCode runs has features once the server can answer with it (#157); until then, the key waits.
     val option = state.models.firstOrNull { it.id == choice }
@@ -2615,7 +2635,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                             ui.ai = null
                             // A new key sends nothing until the reader allows it, once (#17).
                             if (linked && provider in CONSENT_PROVIDERS) scope.launch {
-                                if (runCatching { client.consentTerms(provider).consent == null }.getOrDefault(false)) ui.consentFor = provider
+                                if (needsKeyApproval(client, provider, (model.session as? Session.Reader)?.profile?.id)) ui.consentFor = provider
                             }
                         }
                     }, { ui.aiReload++; linked = request.connection.method == "api_key" })
@@ -2694,8 +2714,8 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                                 .onSuccess {
                                     done(); ui.page = null; ui.vault++
                                     // A new key sends nothing until the reader allows it, once (#17).
-                                    val ask = slot.provider in CONSENT_PROVIDERS &&
-                                        runCatching { client?.consentTerms(slot.provider)?.consent == null }.getOrDefault(false)
+                                    val ask = client != null &&
+                                        needsKeyApproval(client, slot.provider, (model.session as? Session.Reader)?.profile?.id)
                                     if (ask) ui.consentFor = slot.provider else ui.note = "Saved. WordPerch won't show it again."
                                 }
                                 .onFailure { e ->

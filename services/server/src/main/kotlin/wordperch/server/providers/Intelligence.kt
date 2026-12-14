@@ -152,13 +152,20 @@ internal object Intelligence {
      */
     fun record(db: Connection, reader: String, book: String, task: String, model: String, now: Long,
                id: String = UUID.randomUUID().toString(), state: String = "started", destination: String = "local",
-               provider: String? = null, charge: String = defaultCharge(destination), compares: String? = null): Long? {
+               provider: String? = null, charge: String = defaultCharge(destination), compares: String? = null,
+               freeTerms: Boolean = false): Long? {
         require(charge in charges)
         val summary = summary(db, reader, now)
         // Request counts stop every request; a provider's spend bound stops only requests through it, below.
         summary.copy(spend = emptyList()).stoppedBy?.let { throw ReaderFailure("intelligence_limit_$it") }
-        val ceiling = if (provider != null && SpendConsents.required(provider))
-            SpendConsents.reserve(db, reader, provider, now - DAY, compares) else null
+        val free = if (freeTerms) preferences(db, reader).settings.takeIf { it.openRouterFreeOnly } else null
+        val ceiling = when {
+            provider == null || !SpendConsents.required(provider) -> null
+            // Free models only (#157, #207): the free models' terms are the one thing this reader accepts first.
+            free != null -> if (free.openRouterFreeAcceptedAt == null)
+                throw ReaderFailure(wordperch.server.admin.ReaderOpenCode.FREE_TERMS_REQUIRED) else null
+            else -> SpendConsents.reserve(db, reader, provider, now - DAY, compares)
+        }
         db.prepareStatement("""
             INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge,ceiling,compares)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
