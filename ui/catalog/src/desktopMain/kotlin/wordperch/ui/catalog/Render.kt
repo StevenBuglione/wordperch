@@ -263,6 +263,13 @@ private val shots = listOf(
     Shot("limits-home"),
     Shot("limits-search", type = mapOf("phone" to "dun", "tablet" to "dun", "tv" to "andy")) { it.tab("search") },
     Shot("limits-settings") { it.tab("settings") },
+    // The reader's accounts on their server (#91): the list (read-only on TV), one account's page, and its sheets.
+    Shot("accounts") { it.tour = "settings:Connected accounts" },
+    Shot("accounts-detail", clicks = listOf("OpenRouter API key")) { it.tour = "settings:Connected accounts" },
+    Shot("accounts-replace", clicks = listOf("Kavita account", "Replace")) { it.tour = "settings:Connected accounts" },
+    Shot("accounts-remove", clicks = listOf("OpenRouter API key", "Remove")) { it.tour = "settings:Connected accounts" },
+    // With Intelligence off for the reader, their AI key is out of sight too.
+    Shot("limits-accounts") { it.tour = "settings:Connected accounts" },
     Shot("limits-reader") { it.tour = "reader:75:controls" },
     Shot("limits-book-menu") { it.tour = "book:75:menu" },
     Shot("errors", state = ServerState.UNREACHABLE),
@@ -568,7 +575,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
+                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -583,7 +590,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)

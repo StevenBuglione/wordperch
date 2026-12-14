@@ -96,10 +96,25 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
 - that signing in with the same key makes no second copy, and a restart has nothing left to move;
 - that a refused key turns into `needs_relink`, and signing in with a new key for the same account links it again.
 
+## Connected accounts in Settings (third slice)
+
+**Settings → Connected accounts → On your server** lists one row per secret the reader keeps. Each row gives the provider's name, its state (Linked, Needs relinking or Expired) and when it was last used. The value and the handle never appear.
+
+- **Phone, tablet and web.** A row opens a page with its status, last use and what WordPerch uses it for, plus **Replace** and **Remove**:
+  - **Replace** opens a sheet with a masked field. The field is cleared when the sheet closes.
+  - **Remove** asks first in a sheet. Removing the Kavita account says it signs the reader out everywhere. Removing an AI key says it isn't cancelled at the provider.
+  - A slot with nothing in it offers **Link**.
+- **TV.** The list comes from `GET /api/v2/display/me/credentials`. It is read-only, with the line "Manage on your phone or the web."
+- **Intelligence off.** AI keys are hidden when the owner has turned Intelligence off for the reader, as in #166.
+
+**Verification.**
+- The Playground renders `accounts`, `accounts-detail`, `accounts-replace` and `accounts-remove` on phone and tablet, `accounts` on TV, and `limits-accounts` on all three. The `limits-accounts` scene shows no AI key.
+- `ConnectedAccountsTest` covers each row's wording.
+- `CredentialVaultTest` checks the TV list and that another TV token can't reach it.
+
 ## Next slices
 
-1. **Settings.** A Compose "Connected accounts" list over these routes for phone, tablet and web. On the TV it is read-only.
-2. **#172** reads the OpenRouter slot ([done](../intelligence/provider-plugins.md#openrouter-in-process-provider): a refused key marks it `needs_relink`, and disconnecting removes it). **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
+1. **#172** reads the OpenRouter slot ([done](../intelligence/provider-plugins.md#openrouter-in-process-provider): a refused key marks it `needs_relink`, and disconnecting removes it). **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
 
 ## Dependencies
 

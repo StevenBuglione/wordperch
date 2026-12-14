@@ -457,3 +457,19 @@ sealed class ViewNode {
 /** A chapter the reader completed: when (Unix seconds; 0 for one read through before completions were kept) and how. */
 @Serializable data class CompletedChapter(val href: String, val at: Long = 0, val mode: String)
 @Serializable data class CompletedChapters(val chapters: List<CompletedChapter> = emptyList())
+
+/** A secret the reader keeps on their server, without its value. [handle] identifies it; never show it. */
+@Serializable data class CredentialStatus(
+    val handle: String, val kind: String, val provider: String, val method: String, val title: String,
+    val label: String? = null,
+    /** "linked", "needs_relink" (the provider refused it) or "expired". */
+    val state: String,
+    val expiresAt: Long? = null, val createdAt: Long = 0, val updatedAt: Long = 0, val lastUsedAt: Long? = null,
+)
+/** A kind of secret the reader may keep: a library account or an AI key. */
+@Serializable data class CredentialSlot(val kind: String, val provider: String, val method: String, val title: String)
+@Serializable data class CredentialList(val slots: List<CredentialSlot> = emptyList(), val credentials: List<CredentialStatus> = emptyList())
+/** A secret on its way to the server. */
+@Serializable class CredentialInput(val secret: String, val label: String? = null) {
+    override fun toString() = "CredentialInput(redacted)"
+}

@@ -112,6 +112,23 @@ class FakeServer(
     /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, Docker Desktop ("vm"), or none. */
     private val containersFixture: String? = null,
 ) {
+    /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
+    private val vault = mutableListOf(
+        Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300),
+        Triple("openrouter", "needs_relink", System.currentTimeMillis() / 1000 - 2 * 86_400),
+    )
+    private val vaultTitles = mapOf("kavita" to ("library" to "Kavita account"), "openrouter" to ("intelligence" to "OpenRouter API key"))
+    private fun vaultEntry(provider: String, state: String, used: Long): String {
+        val (kind, title) = vaultTitles.getValue(provider)
+        return """{"handle":"$provider","kind":"$kind","provider":"$provider","method":"api_key","title":"$title","state":"$state",""" +
+            """"createdAt":1765000000,"updatedAt":1765000000,"lastUsedAt":$used}"""
+    }
+    private fun vaultJson(): String {
+        val slots = vaultTitles.entries.joinToString(",") { (p, k) -> """{"kind":"${k.first}","provider":"$p","method":"api_key","title":"${k.second}"}""" }
+        val kept = synchronized(vault) { vault.toList() }.joinToString(",") { (p, state, used) -> vaultEntry(p, state, used) }
+        return """{"slots":[$slots],"credentials":[$kept]}"""
+    }
+
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
 
     /** While true, the "down" Inbox fixture answers like a server that cannot be reached. */
@@ -316,6 +333,19 @@ class FakeServer(
         val chapter = current().chapter ?: 1
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         return when {
+            // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
+            path.endsWith("/me/credentials") -> ok(vaultJson())
+            path.contains("/me/credentials/") && request.method == io.ktor.http.HttpMethod.Delete -> {
+                val handle = path.substringAfterLast('/')
+                synchronized(vault) { vault.removeAll { it.first == handle } }
+                respond("", HttpStatusCode.NoContent)
+            }
+            path.contains("/me/credentials/") && request.method == io.ktor.http.HttpMethod.Put -> {
+                val provider = path.substringAfterLast('/')
+                val now = System.currentTimeMillis() / 1000
+                synchronized(vault) { vault.replaceAll { if (it.first == provider) Triple(it.first, "linked", now) else it } }
+                ok(vaultEntry(provider, "linked", now))
+            }
             noteConflict && path.endsWith("/books/75/notes") -> {
                 val note = wordperch.client.ReaderNote("parallel", "75", "c7.xhtml", 0, 26,
                     "Behind him the door opened.", "The door opens before he can decide whether to turn around. I want to watch for that pause again.",

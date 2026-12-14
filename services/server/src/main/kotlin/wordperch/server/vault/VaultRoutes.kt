@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import wordperch.server.ServerContext
+import wordperch.server.http.displayCookie
 import wordperch.server.http.privateResponse
 import wordperch.server.http.readerCookie
 import wordperch.server.http.sourceRequest
@@ -39,6 +40,13 @@ internal fun Route.vaultRoutes(ctx: ServerContext) {
 
     get("/api/v2/me/credentials") {
         val principal = call.principal()
+        val vault = vault()
+        call.privateResponse()
+        call.respond(withContext(Dispatchers.IO) { CredentialList(vault.slots(), vault.statuses(principal)) })
+    }
+    // A paired TV shows the reader's list to look at; it can't change it.
+    get("/api/v2/display/me/credentials") {
+        val principal = active().displayReaderId(call.request.cookies[displayCookie])
         val vault = vault()
         call.privateResponse()
         call.respond(withContext(Dispatchers.IO) { CredentialList(vault.slots(), vault.statuses(principal)) })

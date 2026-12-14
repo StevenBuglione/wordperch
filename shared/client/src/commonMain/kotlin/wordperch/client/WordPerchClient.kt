@@ -765,6 +765,15 @@ class WordPerchClient(
     }.ok()
     suspend fun forgetBook(id: String) { http.delete("api/v2/me/books/$id") { mutation() }.ok<Unit>() }
     suspend fun clearAskHistory() { http.delete("api/v2/me/ask-history") { mutation() }.ok<Unit>() }
+
+    /** The reader's secrets on their server, without values; on a paired TV, the reader's, to look at only. */
+    suspend fun credentials(display: Boolean = false): CredentialList = http.get("${me(display)}/credentials").ok()
+    /** Links a secret in a slot, or replaces the one there. The server never sends it back. */
+    suspend fun linkCredential(kind: String, provider: String, secret: String, label: String? = null): CredentialStatus =
+        http.put("api/v2/me/credentials/$kind/$provider") {
+            mutation(); contentType(ContentType.Application.Json); setBody(CredentialInput(secret, label))
+        }.ok()
+    suspend fun removeCredential(handle: String) { http.delete("api/v2/me/credentials/$handle") { mutation() }.ok<Unit>() }
     suspend fun deleteProfile() { http.delete("api/v2/me") { mutation() }.ok<Unit>() }
 
     suspend fun pluginViews(slot: String, bookId: String? = null): List<PluginViewOut> =

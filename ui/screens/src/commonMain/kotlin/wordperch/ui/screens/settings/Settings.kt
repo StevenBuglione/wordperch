@@ -70,6 +70,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import wordperch.client.AiReadEntry
 import wordperch.client.ApiException
+import wordperch.client.CredentialSlot
+import wordperch.client.CredentialStatus
 import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
@@ -178,6 +180,10 @@ private class SettingsUi {
     var planSample by mutableStateOf(false)
     var feedback by mutableStateOf<String?>(null)
     var note by mutableStateOf<String?>(null)
+    /** The secret the reader is typing in, to link or replace; never kept once the sheet closes. */
+    var secretFor by mutableStateOf<CredentialSlot?>(null)
+    /** Changes when a secret is linked, replaced or removed, so the list loads again. */
+    var vault by mutableStateOf(0)
 
     fun beforeLeaving(model: AppModel, departure: Departure, finish: () -> Unit) {
         if (review != null) return
@@ -588,10 +594,7 @@ fun SettingsScreen(model: AppModel) {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
         })
         add(Category("Connected accounts", WpIcons.link, if (reader == null || !asks) "Kavita" else "Kavita and AI") {
-            Group("Your library", "WordPerch adds nothing to Kavita and never changes its files.") {
-                Option("Kavita", Trailing.Value("Connected"), reader?.let { "Signed in as ${it.profile.name.trimEnd('.')}. Your books and Kavita reading progress come from here." }
-                    ?: "This TV shows the library of the reader who paired it.")
-            }
+            ServerAccounts(model, ui)
             // AI accounts are Intelligence.
             if (asks) ProviderSettings(model, ui, connectedAccounts = true)
         })
@@ -702,6 +705,112 @@ fun SettingsScreen(model: AppModel) {
 
 /** A private build may supply a local voice preview. Ordinary clients have no voice bridge. */
 val LocalVoicePreview = androidx.compose.runtime.staticCompositionLocalOf<(@Composable (WordPerchClient, String, () -> Unit) -> Unit)?> { null }
+
+/* The accounts and keys the reader keeps on their server (#91): one row per secret, never its value or handle. */
+
+internal fun CredentialStatus.stateLabel() = when (state) {
+    "needs_relink" -> "Needs relinking"
+    "expired" -> "Expired"
+    else -> "Linked"
+}
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun nowSeconds() = kotlin.time.Clock.System.now().epochSeconds
+
+/** When a secret was last used, as "5 min ago"; null when it never was. */
+internal fun usedAgo(at: Long?, now: Long = nowSeconds()): String? {
+    if (at == null) return null
+    val s = (now - at).coerceAtLeast(0)
+    return when {
+        s < 60 -> "just now"
+        s < 3600 -> "${s / 60} min ago"
+        s < 86_400 -> "${s / 3600} h ago"
+        s < 2 * 86_400 -> "yesterday"
+        else -> "${s / 86_400} days ago"
+    }
+}
+
+/** A row's second line: "Linked · Last used 5 min ago". */
+internal fun CredentialStatus.summary(now: Long = nowSeconds()) =
+    "${stateLabel()} · ${usedAgo(lastUsedAt, now)?.let { "Last used $it" } ?: "Not used yet"}"
+
+/** What the reader is told a secret is for, on its page and when they type it in. */
+private fun CredentialSlot.purpose() = when (provider) {
+    "kavita" -> "WordPerch reads your library as you with your Kavita Auth Key. You'll find it in Kavita under Settings, Account."
+    "openrouter" -> "WordPerch uses your OpenRouter key only for your own requests. Create one in your OpenRouter account."
+    "openai" -> "WordPerch uses your OpenAI API key only for your own requests. Create one in your OpenAI account."
+    "codex" -> "Codex's own sign-in keeps this for you. To change it, sign in to Codex again under Intelligence."
+    else -> "WordPerch uses this only on your behalf."
+}
+
+private fun CredentialStatus.slot() = CredentialSlot(kind, provider, method, title)
+
+@Composable
+private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val tv = model.isTv
+    val display = model.session is Session.Display
+    val loaded = rememberLoad(client, display, ui.vault) { client.credentials(display) }
+    // Intelligence keys are Intelligence: out of sight when the owner turned it off.
+    fun shown(kind: String) = kind != "intelligence" || model.canAsk
+    val footer = if (tv) "Manage on your phone or the web." else "Your server keeps these encrypted and never shows them again, to you or its owner."
+    Group("On your server", footer) {
+        when (val state = loaded.state) {
+            is Load.Loading -> Option("Loading…", Trailing.None)
+            is Load.Failed -> Option(state.message, if (tv) Trailing.None else Trailing.Action("Try again") { loaded.retry() })
+            is Load.Ready -> {
+                val list = state.value
+                list.credentials.filter { shown(it.kind) }.forEach { secret ->
+                    val detail = secret.summary()
+                    if (tv) Option(secret.title, Trailing.None, detail)
+                    else Option(secret.title, Trailing.Next {
+                        ui.page = Page(secret.title) {
+                            // A slot only its provider's own sign-in writes, such as Codex's, can't be pasted into.
+                            CredentialPage(model, ui, secret, replaceable = list.slots.any { it.kind == secret.kind && it.provider == secret.provider })
+                        }
+                    }, detail)
+                }
+                if (!tv) list.slots.filter { slot -> shown(slot.kind) && list.credentials.none { it.kind == slot.kind && it.provider == slot.provider } }
+                    .forEach { slot -> Option(slot.title, Trailing.Action("Link") { ui.secretFor = slot }, "Not linked") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialStatus, replaceable: Boolean) {
+    val client = model.client ?: return
+    val kavita = secret.provider == "kavita"
+    val footer = when {
+        replaceable && secret.state == "needs_relink" -> "${secret.title.substringBefore(' ')} stopped accepting this. Replace it to keep using it."
+        replaceable && secret.state == "expired" -> "This has expired. Replace it to keep using it."
+        else -> secret.slot().purpose()
+    }
+    Group(null, footer) {
+        Option("Status", Trailing.Value(secret.stateLabel()))
+        Option("Last used", Trailing.Value(usedAgo(secret.lastUsedAt)?.replaceFirstChar(Char::uppercase) ?: "Not yet"))
+        secret.label?.let { Option("Name", Trailing.Value(it)) }
+    }
+    Group(null) {
+        if (replaceable) Option("Replace", Trailing.Next { ui.secretFor = secret.slot() })
+        Option("Remove", Trailing.Next {
+            ui.confirm = if (kavita) Confirm("Remove your Kavita account?",
+                "WordPerch can't reach your library without it, so you'll be signed out on every device. Sign in with Kavita to link it again.",
+                "Remove") {
+                client.removeCredential(secret.handle)
+                ui.page = null
+                model.signOut()
+            } else Confirm("Remove your ${secret.title}?",
+                "WordPerch stops using it right away. This doesn't cancel it at ${secret.title.substringBefore(' ')}; do that there if you no longer need it.",
+                "Remove") {
+                client.removeCredential(secret.handle)
+                ui.page = null
+                ui.vault++
+                ui.note = "Removed."
+            }
+        }, danger = true)
+    }
+}
 
 @Composable
 private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts: Boolean = false) {
@@ -1640,8 +1749,8 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         }
     }
     val review = ui.review
-    if (ui.pick == null && ui.confirm == null && ui.feedback == null && !ui.planInfo && review == null) return
-    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.planInfo = false; ui.review = null }
+    if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && !ui.planInfo && review == null) return
+    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.planInfo = false; ui.review = null }
     val checking = review != null && !review.opened && review.items == null
     if (review != null && review.selected == null) {
         LaunchedEffect(review) {
@@ -1709,6 +1818,40 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                             busy = false
                         }
                     }, Modifier.weight(1f), enabled = !busy)
+                }
+            }
+        }
+        ui.secretFor?.let { slot ->
+            val text = rememberTextFieldState()
+            var busy by remember(slot) { mutableStateOf(false) }
+            var error by remember(slot) { mutableStateOf<String?>(null) }
+            fun done() { text.edit { replace(0, length, "") }; ui.secretFor = null }
+            WpSheet(slot.title, sheet, onDismiss = { if (!busy) done() }, editing = shortTyping()) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WpText(slot.purpose(), if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                    WpField(text, if (slot.provider == "kavita") "Kavita Auth Key" else "API key", Modifier.fillMaxWidth(), icon = null,
+                        secret = true, autoFocus = true)
+                    WpText("Your server keeps it encrypted. WordPerch won't show it again.", if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
+                    error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Cancel", { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
+                    WpButton(if (busy) "Checking…" else "Save", {
+                        busy = true
+                        scope.launch {
+                            runCatching { client?.linkCredential(slot.kind, slot.provider, text.text.toString().trim()) }
+                                .onSuccess { done(); ui.page = null; ui.vault++; ui.note = "Saved. WordPerch won't show it again." }
+                                .onFailure { e ->
+                                    error = when ((e as? ApiException)?.code) {
+                                        "invalid_credential" -> "That wasn't accepted. Check it and try again."
+                                        "upstream_identity_changed" -> "That key belongs to another Kavita account. Use the one for the account you signed in with."
+                                        else -> failure(e).message
+                                    }
+                                }
+                            busy = false
+                        }
+                    }, Modifier.weight(1f), enabled = !busy && text.text.isNotBlank())
                 }
             }
         }

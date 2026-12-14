@@ -5538,6 +5538,17 @@
         }
       }
     },
+    "/api/v2/display/me/credentials": {
+      "get": {
+        "operationId": "listDisplayCredentials",
+        "description": "On a paired TV, the reader's secrets without their values, to look at only.",
+        "responses": {
+          "200": {"description": "Slots and secrets", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialList"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/credentials/{kind}/{provider}": {
       "parameters": [
         {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["library", "intelligence"]}},

@@ -171,6 +171,12 @@ class CredentialVaultTest {
                     // A paired TV holds no reader session, so it can neither link nor list.
                     assertEquals(HttpStatusCode.Unauthorized, link("""{"secret":"$secret"}""", cookie = "$displayCookie=${f.tv}").status)
                     assertEquals(HttpStatusCode.Unauthorized, list("$displayCookie=${f.tv}").status)
+                    // It has a list of its own to look at, which another TV token doesn't reach.
+                    suspend fun tvList(token: String) =
+                        client.get("/api/v2/display/me/credentials") { header(HttpHeaders.Cookie, "$displayCookie=$token") }.seen()
+                    val shown = Json.parseToJsonElement(tvList(f.tv).bodyAsText()).jsonObject["credentials"]!!.jsonArray
+                    assertEquals(listOf("kavita"), shown.map { it.jsonObject["provider"]!!.jsonPrimitive.content })
+                    assertEquals(HttpStatusCode.Unauthorized, tvList("z".repeat(43)).status)
 
                     val linked = link("""{"secret":"  $secret  ","label":"Personal"}""")
                     assertEquals(HttpStatusCode.OK, linked.status)
@@ -189,6 +195,7 @@ class CredentialVaultTest {
                     val vault = CredentialVault(f.store, { setup.active!!.vaultKey })
                     assertEquals(replacement, vault.use("one", VaultSlot.OPENROUTER) { it.reveal() })
                     assertEquals(handle, list().openRouter().single().jsonObject["handle"]!!.jsonPrimitive.content)
+                    assertEquals(handle, tvList(f.tv).openRouter().single().jsonObject["handle"]!!.jsonPrimitive.content)
 
                     // Another reader sees nothing of it and can't remove it.
                     assertTrue(list("$readerCookie=${f.other}").openRouter().isEmpty())

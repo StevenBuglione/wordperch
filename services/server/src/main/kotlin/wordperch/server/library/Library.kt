@@ -3146,8 +3146,11 @@ internal class Library(
     }
 
     /** Deletes the reader's WordPerch profile. Their Kavita account, its progress and every book stay as they are. */
-    /** The signed-in reader's WordPerch ID, for the credential vault. A paired TV has none. */
+    /** The signed-in reader's WordPerch ID, for the credential vault. */
     suspend fun readerId(token: String?): String = grant(token).id
+
+    /** The ID of the reader who paired this TV, so it can show their accounts without changing them. */
+    suspend fun displayReaderId(token: String?): String = displayGrant(token).second.id
 
     /** The installation key, which wraps each reader's vault key. */
     internal val vaultKey: Aead get() = cipher
