@@ -63,7 +63,10 @@ def saved_study(*, with_position=False, keep_place=True):
                     body={"href": href, "offset": 21})
                 assert position["offset"] == 21 and position["revision"] == 1
             questions = started["questions"]
-            pending = next(i for i, q in enumerate(questions) if i > 0 and len(q["options"]) == 1)
+            # Stop before the first typed answer, which a pick can't grade. Missing words now offer a
+            # word bank (#112), so a quiz may have none: then grade all but the last question.
+            pending = next((i for i, q in enumerate(questions) if i > 0 and len(q["options"]) == 1), len(questions) - 1)
+            assert pending > 0, "The synthetic quiz needs at least two questions"
             for index in range(pending):
                 wp.request(f"books/{book}/study", body=dict(mode="grade", session=started["session"],
                            index=index, picks=questions[index]["correct"]), session=reader, binary=True)
