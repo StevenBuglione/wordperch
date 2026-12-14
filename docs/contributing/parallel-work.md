@@ -30,6 +30,8 @@ tools/dev/task finish 63                       # removes the worktree once its c
 
 On one workstation, run about one Gradle-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
 
+Never run `gradlew --stop`, `pkill java` or `pkill -f gradle`, and never kill a Gradle or Java process you didn't start. `--stop` stops every daemon of that Gradle version for the whole user, so it ends other worktrees' builds and tests with exit 143. To stop your own run, end only the processes your command started.
+
 If builds start swapping or a render shard fails with an out-of-memory error, stop a task, not a shard. `tools/dev/task list` shows what is running on this machine.
 
 ### Split the screen render
