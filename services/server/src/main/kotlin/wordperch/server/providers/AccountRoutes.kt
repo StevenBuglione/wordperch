@@ -39,8 +39,11 @@ internal class AccountRoute(val entry: AiSignIns.Entry, val model: String, val c
  * Settings, by its `account:<id>` choice: "auto" stays on this server's own models, and nothing falls back from an
  * account to another provider or the other way round.
  */
-internal class AccountRoutes(val routes: List<AccountRoute> = emptyList()) {
-    val signIns = AiSignIns(routes.map { it.entry })
+internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList()) {
+    val signIns = AiSignIns(listed.map { it.entry })
+
+    /** The routes readers may use now: the operator's list, less any the owner switched off, such as Claude (#155). */
+    val routes: List<AccountRoute> get() = listed.filter { signIns.allowed(it.id) }
 
     fun choice(id: String): AccountRoute? = routes.firstOrNull { it.choiceId == id }
 

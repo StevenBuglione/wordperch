@@ -16,11 +16,19 @@ internal data class ServerSettingsBody(
     val offlineCacheUsed: Long = 0,
     /** Readers may lend books to each other (#100). Turning it off ends every loan. */
     val lending: Boolean = true,
+    /**
+     * Readers may connect their own Claude plan (#155). Off until the owner turns it on, after reviewing the open
+     * questions in `providers.md#claude-subscription`, Anthropic's terms for their own use among them.
+     */
+    val claudeReaders: Boolean = false,
+    /** Whether this server can run Claude for readers at all: its agent runtime and Claude's image (#175). Read only. */
+    val claudeOffered: Boolean = false,
 )
 
 /** A change to the owner's choices: each one left out stays as it is. */
 @Serializable
-internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null)
+internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null,
+    val claudeReaders: Boolean? = null)
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
 internal const val DEFAULT_OFFLINE_CACHE_GB = 5
@@ -33,6 +41,7 @@ internal object ServerSettings {
     private const val NAME = "server_name"
     private const val OFFLINE_CACHE = "offline_cache_gb"
     private const val LENDING = "lending"
+    private const val CLAUDE_READERS = "ai.claude_readers"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
@@ -40,6 +49,7 @@ internal object ServerSettings {
         offlineCacheGb = offlineCacheGb(store),
         offlineCacheUsed = store.dataSource.connection.use { wordperch.server.library.OfflineCopies.used(it) },
         lending = lending(store),
+        claudeReaders = claudeReaders(store),
     )
 
     /** Applies [change], or returns false when a value in it isn't allowed. */
@@ -50,6 +60,7 @@ internal object ServerSettings {
         change.offlineCacheGb?.let { put(store, OFFLINE_CACHE, it.toString()) }
         change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
         name?.let { put(store, NAME, it) }
+        change.claudeReaders?.let { put(store, CLAUDE_READERS, it.toString()) }
         change.lending?.let { on ->
             put(store, LENDING, on.toString())
             // Turning lending off ends every loan; the borrowers keep their own notes and places.
@@ -61,6 +72,15 @@ internal object ServerSettings {
     fun name(store: Store): String = value(store, NAME) ?: DEFAULT_SERVER_NAME
 
     fun lending(store: Store): Boolean = value(store, LENDING)?.toBooleanStrictOrNull() ?: true
+
+    /** Whether readers may connect their own Claude plan (#155): off unless the owner turned it on. */
+    fun claudeReaders(store: Store): Boolean = value(store, CLAUDE_READERS)?.toBooleanStrictOrNull() ?: false
+
+    /**
+     * Whether readers may use the AI provider [id] now. Only Claude has an owner's switch of its own; the others are
+     * offered as the operator listed them.
+     */
+    fun aiAllowed(store: Store, id: String): Boolean = id != "claude" || claudeReaders(store)
 
     /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
     fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()

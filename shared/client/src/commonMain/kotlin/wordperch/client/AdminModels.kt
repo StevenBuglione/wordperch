@@ -194,6 +194,10 @@ class AgentRollbackRefused(val detail: String) : Exception(detail)
     val offlineCacheUsed: Long? = null,
     /** Readers may lend books to each other (#100); turning it off ends every loan. */
     val lending: Boolean? = null,
+    /** Readers may connect their own Claude plan (#155); off until the owner turns it on. */
+    val claudeReaders: Boolean? = null,
+    /** Whether this server can run Claude for readers at all; read only. */
+    val claudeOffered: Boolean? = null,
 )
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */

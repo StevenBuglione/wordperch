@@ -112,6 +112,8 @@ class DeviceSignInTest {
                     val accounts = DeviceCodeAccounts(provider.authorization(), VaultKeys(vault, VaultSlot.OPENROUTER), minimumInterval = 1, second = 20, sweepEvery = null)
                     val signIns = AiSignIns(listOf(AiSignIns.Entry("claude", "Stand-in", "provider.example.test",
                         ReaderProviders(Adapter(accounts), Provider.CLAUDE))))
+                    // The stand-in is listed as Claude, which waits for the owner's switch (#155).
+                    wordperch.server.admin.ServerSettings.write(f.store, wordperch.server.admin.ServerSettingsChange(claudeReaders = true))
                     application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, aiSignIns = signIns) }
                     val seen = StringBuilder()
                     suspend fun HttpResponse.kept() = also { seen.append(bodyAsText()).append('\n') }

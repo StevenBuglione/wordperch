@@ -423,7 +423,9 @@ class FakeServer(
     }
 
     /** Whether the scene's Claude sign-in has finished, so the accounts reload as connected. */
-    @Volatile private var claudeConnected = false
+    @Volatile private var claudeConnected = aiFixture == "ai-claude-plan"
+    /** "ai-claude…" scenes (#155): Claude signs in with a pasted code, as each reader's own plan. */
+    private val claudePlan = aiFixture?.startsWith("ai-claude") == true
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
 
     // What each fixture provider declares for consent screens (#27). Synthetic wording, in the shape real providers use.
@@ -455,10 +457,14 @@ class FakeServer(
                 val openai = if (scene != "ai-consent-openai") "" else """,
                     {"provider":"openai","label":"OpenAI","domain":"platform.openai.com","state":"connected","method":"api_key","credential":"intelligence/openai","lastUsedAt":${now - 3 * 86_400},"tasks":["explain"],$OPENAI_SAYS}"""
                 ok to """{"signInHere":${!tv},"connections":[
-                    {"provider":"claude","label":"Claude","domain":"claude.ai",$claude,"method":"device_code","tasks":["explain"],$CLAUDE_SAYS},
+                    {"provider":"claude","label":"Claude","domain":"claude.ai",$claude,"method":"${if (claudePlan) "paste_code" else "device_code"}","tasks":["explain"],$CLAUDE_SAYS},
                     {"provider":"chatgpt","label":"ChatGPT","domain":"auth.openai.com","state":"connected","method":"device_code","lastUsedAt":${now - 86_400},"tasks":["conversation"],$CHATGPT_SAYS},
                     {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai","state":"needs_sign_in","method":"api_key","credential":"intelligence/openrouter","lastUsedAt":${now - 9 * 86_400},"tasks":["explain","recap","quiz"],$ROUTER_SAYS}$openai]}"""
             }
+            path.endsWith("/sign-in") && method == "POST" && claudePlan ->
+                ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://claude.ai/oauth/authorize?code=true&state=synthetic","domain":"claude.ai","expiresAt":${now + 600}}"""
+            path.endsWith("/handoff/redeem") && method == "POST" ->
+                ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://claude.ai/oauth/authorize?code=true&state=synthetic","domain":"claude.ai","expiresAt":${now + 600}}"""
             path.endsWith("/sign-in") && method == "POST" ->
                 ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://claude.ai/device","domain":"claude.ai","expiresAt":${now + 600},"userCode":"WDJB-MJHT"}"""
             path.contains("/sign-in/") && method == "GET" -> {
@@ -992,7 +998,7 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/agent-runtime/claude/rollback") ->
                 ok("""{"status":"rolled_back","image":"sha256:9b7e2d4c1a0f8e6d5c4b3a29180716f5e4d3c2b1a09f8e7d6c5b4a3928170615"}""")
             containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
-                "ready" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
+                "ready", "claude" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready",
                     "lastCheck":{"at":1765700000,"outcome":"unchanged"},
                     "image":{"digest":"sha256:4f1c9a07d2e83b56c0a1f9e2d7b4c3a8e6f5d4c3b2a1908f7e6d5c4b3a291807","version":"2.3.0","revision":"8c2e41f0","programSha256":"${"a".repeat(64)}","verified":true},
@@ -1024,6 +1030,8 @@ class FakeServer(
             path.contains("/me/ai") -> aiAnswer(path, request.method.value, tv)?.let { (status, body) -> respond(body, status, type) }
                 ?: ok("""{"connections":[],"signInHere":${!tv}}""")
             containersFixture != null && path.endsWith("/admin/intelligence") -> ok("[]")
+            // The owner's Claude switch (#155): this server can run Claude, and readers may not connect it yet.
+            containersFixture == "claude" && path.endsWith("/admin/settings") -> ok("""{"claudeReaders":false,"claudeOffered":true}""")
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
             containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")

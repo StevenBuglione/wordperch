@@ -1350,6 +1350,8 @@ private fun AiPage(model: AppModel) {
     // Agent programs run only in containers, so their engine comes first: one calm status block.
     AgentContainers(runtime, client)
     Spacer(Modifier.height(36.dp))
+    ClaudeReaders(client)
+    Spacer(Modifier.height(36.dp))
     JobsTable(jobs, actions, client)
     Spacer(Modifier.height(36.dp))
     PrepareBooks(model, onStarted = jobs.reload)
@@ -2362,6 +2364,71 @@ private fun OfflineCopies(client: wordperch.client.WordPerchClient, settings: Li
 private fun gbLabel(bytes: Long): String = when {
     bytes >= 1_000_000_000 -> "${(bytes / 100_000_000) / 10.0} GB".replace(".0 GB", " GB")
     else -> "${bytes / 1_000_000} MB"
+}
+
+/**
+ * The open questions the owner reviews before readers may connect their own Claude plan (#155), from
+ * `providers.md#claude-subscription`. WordPerch can't answer them for the owner.
+ */
+internal val claudeReaderQuestions = listOf(
+    "Anthropic’s terms. Running Claude in a hosted service may need Anthropic’s Commercial Terms. You run this server, so you decide whether they apply to your own use.",
+    "The one-time code. Each reader’s device passes Claude’s sign-in code once to their own sign-in on your server. WordPerch never keeps or reads it.",
+    "Plan sign-in only. Console, API key and cloud sign-ins are refused, because only plan sign-in has been reviewed.",
+    "Ordinary use. Claude answers one Explain at a time here, with its tools, settings and memory off.",
+    "Your trust. Each reader’s Claude sign-in is kept in their own volume on your server. Anyone who controls the server or its backups could read it.",
+)
+
+/**
+ * AI and X-Ray → Readers' own Claude plans (#155): off until the owner turns it on, and only after confirming the open
+ * questions. Turning it off hides Claude everywhere and stops its tasks; readers' sign-ins stay until they sign out.
+ */
+@Composable
+private fun ClaudeReaders(client: WordPerchClient) {
+    val c = wp.colors
+    val settings = rememberLive(client) { client.serverSettings() }
+    val actions = rememberActions()
+    var on by remember { mutableStateOf<Boolean?>(null) }
+    var confirming by remember { mutableStateOf(false) }
+    LaunchedEffect(settings.value) { settings.value?.let { on = it.claudeReaders ?: false } }
+    fun set(next: Boolean) = actions.run("claude") {
+        on = client.changeServerSettings(ServerSettings(claudeReaders = next)).claudeReaders ?: next
+        confirming = false
+        settings.reload()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("Readers’ own Claude plans")
+        val now = on
+        if (now == null) { Pending(settings.problem, settings.reload); return@Column }
+        val offered = settings.value?.claudeOffered == true
+        Row(Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" },
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText("Allow readers to connect their own Claude plan", 15f, c.text1, weight = FontWeight.Medium)
+                WpText(when {
+                    !offered -> "Needs Claude on your server’s agent containers first."
+                    now -> "On. Each reader signs in to their own plan in Settings. No one uses another reader’s plan."
+                    else -> "Off. Each reader would sign in to their own plan, and Explain would use it. Review the questions below first."
+                }, 13f, c.text3, lineHeight = 18f / 13f)
+            }
+            Toggle(now || confirming, "Allow readers to connect their own Claude plan", actions.busy == null && (offered || now)) { next ->
+                when {
+                    !next -> { confirming = false; if (now) set(false) }
+                    else -> confirming = true
+                }
+            }
+        }
+        // The open questions are always in view, so the owner sees what they agreed to.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (question in claudeReaderQuestions) WpText("· $question", 13f, c.text2, lineHeight = 18f / 13f)
+        }
+        if (confirming && !now) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WpButton("I’ve reviewed these, and Anthropic’s terms apply to my own use. Turn on", { set(true) },
+                enabled = actions.busy == null)
+            WpButton("Not now", { confirming = false }, kind = ButtonKind.SECONDARY)
+        }
+        Note(actions.message)
+    }
 }
 
 /** Settings → Lending (#100): whether readers may lend books to each other. Turning it off ends every loan. */

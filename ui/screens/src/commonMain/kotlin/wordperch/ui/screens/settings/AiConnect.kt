@@ -65,14 +65,32 @@ import wordperch.ui.kit.WpText
 import wordperch.ui.kit.wp
 
 /**
- * The Connect sheet for one AI provider (#101). [tv] shows only the QR code, which the reader's phone scans to sign in
- * there. [reference] is a scanned QR code's handoff, redeemed here to start the provider's sign-in on this device.
+ * The Connect sheet for one AI provider (#101). [qrOnly] shows only the QR code, which the reader's phone scans to sign
+ * in there: always on a TV, and from Scan to sign in elsewhere. [reference] is a scanned QR code's handoff. The phone
+ * first shows who is signing in, to what and where ([reader]), and redeems it only when the reader continues (#155).
  * The provider's token stays on the server: this sheet only ever holds a code the reader types at the provider.
  */
-internal class AiSheetRequest(val connection: AiConnection, val tv: Boolean = false, val reference: String? = null)
+internal class AiSheetRequest(
+    val connection: AiConnection, val qrOnly: Boolean = false, val reference: String? = null, val reader: String? = null,
+)
 
 /** Where the sheet is. Every step has its own words, and none of them is a dead end. */
-internal enum class AiStep { STARTING, CODE, PASTE, KEY, QR, DONE, EXPIRED, REFUSED, CANCELLED, FAILED }
+internal enum class AiStep { STARTING, CONFIRM, CODE, PASTE, KEY, QR, DONE, EXPIRED, REFUSED, CANCELLED, FAILED }
+
+/** What a sign-in account is, by category only, never an email or a name (#155). */
+internal fun aiAccountCategory(connection: AiConnection): String = when (connection.state) {
+    "connected" -> if (connection.method == "paste_code") "${connection.label} plan" else "Connected"
+    "other_account" -> "Another kind of ${connection.label} account"
+    "needs_sign_in" -> "Needs sign-in again"
+    "unavailable" -> "Can’t check right now"
+    else -> "Not signed in"
+}
+
+/** What the phone says before it continues a QR sign-in: the reader, the provider and where they sign in (#155). */
+internal fun aiHandoffCheck(connection: AiConnection, reader: String?): String =
+    (if (reader != null) "You’re signing in to ${connection.label} as $reader" else "You’re signing in to ${connection.label}") +
+        ", at ${connection.domain}. Continue only if you scanned this code yourself, on your own screen."
+
 
 /** The sign-in surface the server is told about: where the reader is. A TV never signs in. */
 internal fun aiSurface(phone: Boolean, tablet: Boolean): String = when {
@@ -136,6 +154,8 @@ internal fun AiConnectSheet(
     var qrExpires by remember { mutableStateOf(0L) }
     var problem by remember { mutableStateOf<String?>(null) }
     var copied by remember { mutableStateOf(false) }
+    // A scanned QR code waits until the reader has seen whose sign-in it starts.
+    var confirmed by remember { mutableStateOf(request.reference == null) }
     val finish by rememberUpdatedState(connected)
     val done by rememberUpdatedState(close)
 
@@ -147,12 +167,13 @@ internal fun AiConnectSheet(
     }
 
     // Start (and start again): the QR code on a TV, the key field, or the provider's own sign-in.
-    LaunchedEffect(attempt) {
+    LaunchedEffect(attempt, confirmed) {
         if (initial != null && attempt == 0 && initial != AiStep.STARTING) return@LaunchedEffect
         problem = null
+        if (!confirmed) { step = AiStep.CONFIRM; return@LaunchedEffect }
         try {
             when {
-                request.tv -> showQr()
+                request.qrOnly -> showQr()
                 connection.method == "api_key" -> step = AiStep.KEY
                 else -> {
                     val begun = request.reference?.takeIf { attempt == 0 }
@@ -217,7 +238,16 @@ internal fun AiConnectSheet(
     val title = when (step) {
         AiStep.DONE -> "Connected"
         AiStep.QR -> if (tv) "Connect ${connection.label}" else "Scan to sign in"
-        else -> "Connect ${connection.label}"
+        else -> if (connection.method == "paste_code") "Sign in to ${connection.label}" else "Connect ${connection.label}"
+    }
+    // Leaves this sign-in for a QR code another device scans.
+    fun scanInstead() {
+        val gone = started
+        started = null
+        scope.launch {
+            gone?.let { runCatching { client.cancelAiSignIn(connection.provider, it.flow) } }
+            runCatching { showQr() }.onFailure { step = AiStep.FAILED }
+        }
     }
     val body = if (tv) 24f else 15f
     WpSheet(title, modifier) {
@@ -226,6 +256,13 @@ internal fun AiConnectSheet(
             verticalArrangement = Arrangement.spacedBy(wp.metrics.sheetGap.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (step) {
             AiStep.STARTING -> Waiting("Starting sign-in…")
+            AiStep.CONFIRM -> {
+                WpText(aiHandoffCheck(connection, request.reader), body, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton("Continue", { confirmed = true }, Modifier.weight(1f))
+                }
+            }
             AiStep.CODE -> {
                 val flow = started
                 WpText("Enter this code at ${flow?.domain ?: connection.domain} to connect your account.", body, c.text2,
@@ -237,14 +274,8 @@ internal fun AiConnectSheet(
                 WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), icon = WpIcons.externalLink)
                 Waiting("Waiting for you to finish signing in…")
                 Disclosure(connection)
-                WpButton("Scan to sign in on another device", {
-                    val gone = started
-                    started = null
-                    scope.launch {
-                        gone?.let { runCatching { client.cancelAiSignIn(connection.provider, it.flow) } }
-                        runCatching { showQr() }.onFailure { step = AiStep.FAILED }
-                    }
-                }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.smartphone)
+                WpButton("Scan to sign in on another device", ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                    icon = WpIcons.smartphone)
             }
             AiStep.PASTE -> {
                 val flow = started
@@ -269,6 +300,8 @@ internal fun AiConnectSheet(
                     }
                 }, Modifier.fillMaxWidth(), enabled = !sending && code.text.isNotBlank())
                 Disclosure(connection)
+                WpButton("Scan to sign in on another device", ::scanInstead, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                    icon = WpIcons.smartphone)
             }
             AiStep.KEY -> {
                 val key = rememberTextFieldState()
@@ -334,6 +367,8 @@ internal fun aiProblem(code: String): String? = when {
     code.endsWith("_sign_in_code_format") -> "That doesn’t look like the code. Copy it again and paste it here."
     code.endsWith("_sign_in_invalid") -> "That sign-in ended. Start again to get a new one."
     code.endsWith("_handoff_invalid") -> "That QR code was already used or has expired. Show a new one and scan again."
+    code.endsWith("_handoff_other_reader") -> "That QR code is for someone else. Sign in to WordPerch as them on this phone, or show a new code from your own screen."
+    code.endsWith("_sign_in_failed") -> "That code didn’t work. Nothing was saved. Start again to get a new one."
     code == "ai_provider_not_found" -> "Your server’s owner turned this provider off."
     code.startsWith("credential_") -> "Couldn’t save the key. Check it and try again."
     else -> null

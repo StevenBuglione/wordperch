@@ -354,6 +354,13 @@ private val shots = listOf(
     Shot("ai-key", clicks = listOf("Replace key")) { it.tour = "settings:Intelligence" },
     Shot("ai-disconnect", clicks = listOf("Disconnect")) { it.tour = "settings:Intelligence" },
     Shot("ai-tv-qr", clicks = listOf("Show QR")) { it.tour = "settings:Intelligence" },
+    // Each reader's own Claude plan (#155): its page signed out and signed in, the pasted code, Scan to sign in, and
+    // the phone's check after scanning another screen's QR code. The TV shows the page and its QR code only.
+    Shot("ai-claude", clicks = listOf("Claude")) { it.tour = "settings:Intelligence" },
+    Shot("ai-claude-plan", clicks = listOf("Claude")) { it.tour = "settings:Intelligence" },
+    Shot("ai-claude-paste", clicks = listOf("Claude", "Sign in")) { it.tour = "settings:Intelligence" },
+    Shot("ai-claude-scan", clicks = listOf("Claude", "Scan to sign in")) { it.tour = "settings:Intelligence" },
+    Shot("ai-claude-confirm") { it.tour = "settings:Intelligence"; it.pendingAiHandoff = "claude" to "qr-" + "7".repeat(40) },
     // #27: what one account may run, who pays and what it receives; and a kept key the server no longer offers.
     Shot("ai-permissions", clicks = listOf("May run Explain, Recaps and Quizzes · Needs sign-in again")) { it.tour = "settings:Intelligence" },
     Shot("ai-leftover", clicks = listOf("OpenAI API key")) { it.tour = "settings:Intelligence" },
@@ -366,6 +373,7 @@ private val shots = listOf(
     Shot("admin-libraries-remove", clicks = listOf("Remove")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-libraries-none", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
+    Shot("admin-containers-claude", scrollTo = "Prepare books") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     // Docker Desktop on a Mac: its own virtual machine, so no rootful warning (#179).
@@ -542,6 +550,7 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "swipe-book", "swipe-reader", "swipe-settings" -> device == Device.TV || device == Device.WEB
     // A TV signs in to nothing: it shows the accounts and a QR code. Phones, tablets and the web never show the TV's.
     "ai-tv-qr" -> device != Device.TV
+    "ai-claude-paste", "ai-claude-confirm" -> device == Device.TV
     "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect",
     "ai-permissions", "ai-leftover", "ai-consent", "ai-consent-openai" -> device == Device.TV
     // Agent tokens too (#109).

@@ -352,6 +352,19 @@ internal fun StudyMeter(index: Int, count: Int) {
     }
 }
 
+/**
+ * What a request runs on while it runs, with Stop beside it: the server's own model, or the reader's own plan, such as
+ * "Explain with Claude" and "Uses your Claude plan" (#155). [scope] is "1 passage" or "3 passages".
+ */
+internal fun studyRoute(plan: PreparedStudy?, scope: String): Pair<String, String> = when {
+    plan == null -> "Preparing with AI…" to scope
+    plan.billing.endsWith("-plan") ->
+        (if (plan.task == "explain") "Explain with ${plan.recipient}" else "${plan.recipient}${plan.model?.let { " · $it" }.orEmpty()}") to
+            "Uses your ${plan.recipient} plan · $scope"
+    plan.destination in setOf("local", "source") -> (plan.model?.let { "Ollama · $it" } ?: "Preparing with AI…") to "Local · $scope · Free"
+    else -> "${plan.recipient}${plan.model?.let { " · $it" }.orEmpty()}" to "Your ${plan.recipient} account · $scope"
+}
+
 @Composable
 private fun StudyProgress(plan: PreparedStudy?, page: StudyPage, stop: () -> Unit) {
     val c = wp.colors
@@ -364,9 +377,9 @@ private fun StudyProgress(plan: PreparedStudy?, page: StudyPage, stop: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            WpText(plan?.model?.let { "Ollama · $it" } ?: "Preparing with AI…",
-                16f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
-            WpText(if (plan == null) scope else "Local · $scope · Free", 14f * k, c.text2)
+            val (title, detail) = studyRoute(plan, scope)
+            WpText(title, 16f * k, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
+            WpText(detail, 14f * k, c.text2)
         }
         WpButton("Stop", stop, Modifier.focusRequester(focus).heightIn(min = 44.dp)
             .semantics { contentDescription = "Stop generation and use passages" },

@@ -438,6 +438,8 @@ internal fun Application.wordperch(
             }
         }
     }
+    // Claude for readers waits for the owner's own switch (#155); the other providers are on as the operator listed them.
+    aiSignIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) }
     val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns,
         automations, jobs, agentEgress, agentRuns)
     install(ContentNegotiation) { json() }

@@ -256,6 +256,8 @@ class DeviceTokenRefreshTest {
                         VaultKeys(vault, VaultSlot.CODEX), now = { now }, minimumInterval = 1, second = 10, jitter = { 0 }, sweepEvery = null)
                     val signIns = AiSignIns(listOf(AiSignIns.Entry("claude", "Stand-in", "provider.example.test",
                         ReaderProviders(Adapter(accounts), Provider.CLAUDE), slot = VaultSlot.CODEX)))
+                    // The stand-in is listed as Claude, which waits for the owner's switch (#155).
+                    wordperch.server.admin.ServerSettings.write(f.store, wordperch.server.admin.ServerSettingsChange(claudeReaders = true))
                     application { wordperch(f.store, WebConfig(setOf("http://127.0.0.1:12121"), "", root), setup, aiSignIns = signIns) }
                     suspend fun state() = Json.parseToJsonElement(
                         client.get("/api/v2/me/ai") { header(HttpHeaders.Cookie, "$readerCookie=${f.reader}") }.bodyAsText()

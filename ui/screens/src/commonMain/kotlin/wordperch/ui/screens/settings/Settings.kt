@@ -996,7 +996,7 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         if (tv) return@LaunchedEffect
         val connection = state.connections.connections.firstOrNull { it.provider == provider }
         if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
-        else ui.ai = AiSheetRequest(connection, reference = reference)
+        else ui.ai = AiSheetRequest(connection, reference = reference, reader = reader?.name)
     }
     val routes = deviceRoutes(device, overview)
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
@@ -1015,9 +1015,16 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
                 val view = state.value
                 for (connection in view.connections.connections) {
                     val key = connection.method == "api_key"
+                    // A plan the reader signs in to at the provider has its own page (#155), on a TV too.
+                    if (connection.method == "paste_code") {
+                        Option(connection.label, Trailing.Next(aiAccountCategory(connection)) {
+                            ui.page = Page(connection.label) { AiAccountPage(model, ui, connection.provider) }
+                        }, aiRowNote(connection, now, tv))
+                        continue
+                    }
                     val trailing = when {
                         tv && connection.state == "connected" -> Trailing.None
-                        tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, tv = true) }
+                        tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
                         connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
                         connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
                         connection.state == "needs_sign_in" -> Trailing.Action(if (key) "Replace key" else "Sign in again", ButtonKind.PRIMARY) {
@@ -1050,10 +1057,58 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
     }
 }
 
+/**
+ * One plan's own page, such as Claude's (#155): what kind of account is signed in, never its email or name; Sign in
+ * and Sign out; Scan to sign in, which a TV offers too; and the provider's own site. It reads the account again after
+ * every change, so it always shows what the server holds.
+ */
+@Composable
+private fun AiAccountPage(model: AppModel, ui: SettingsUi, provider: String) {
+    val client = model.client ?: return
+    val load = rememberAiOverview(model, ui) ?: return
+    val overview = (load.state as? Load.Ready)?.value
+    val connection = overview?.connections?.connections?.firstOrNull { it.provider == provider }
+    val tv = model.isTv || overview?.connections?.signInHere == false
+    val reader = (model.session as? Session.Reader)?.profile?.name
+    if (connection == null) {
+        Group(null) {
+            when (load.state) {
+                is Load.Loading -> Option("Loading…", Trailing.None)
+                is Load.Failed -> Option("Account unavailable", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry))
+                else -> Option("Not offered", Trailing.None, "Your server’s owner turned this off.")
+            }
+        }
+        return
+    }
+    val signedIn = connection.state in setOf("connected", "other_account")
+    Group(null, if (tv) "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
+        else "Your sign-in stays on your server. WordPerch shows what kind of account it is, never your email.") {
+        Option("Account", Trailing.Value(aiAccountCategory(connection)),
+            if (connection.state == "other_account") "Sign out, then sign in with the account that has your ${connection.label} plan." else null)
+        if (!tv) {
+            if (signedIn) Option("Sign out of ${connection.label}", Trailing.Action("Sign out", ButtonKind.DIMMED) {
+                confirmDisconnect(client, ui, connection)
+            }, "On all your devices.")
+            else Option("Sign in to ${connection.label}", Trailing.Action("Sign in", ButtonKind.PRIMARY) {
+                ui.ai = AiSheetRequest(connection, reader = reader)
+            }, "You sign in at ${connection.domain} and paste its code here once.")
+        }
+        if (!signedIn) Option("Scan to sign in", Trailing.Next { ui.ai = AiSheetRequest(connection, qrOnly = true) },
+            if (tv) "Sign in on your phone with a QR code." else "Sign in on another phone or tablet with a QR code.")
+        if (!tv) Option("Open ${connection.label}", Trailing.Action("Open") { model.platform.openUrl("https://${connection.domain}") },
+            connection.domain)
+    }
+    if (connection.cost != null || connection.dataHandling != null) Group("What it uses") {
+        connection.cost?.let { Option("Who pays", Trailing.None, it) }
+        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
+    }
+}
+
 private fun confirmDisconnect(client: WordPerchClient, ui: SettingsUi, connection: AiConnection) {
-    ui.confirm = Confirm("Disconnect ${connection.label}?",
+    val plan = connection.method == "paste_code"
+    ui.confirm = Confirm(if (plan) "Sign out of ${connection.label}?" else "Disconnect ${connection.label}?",
         "This removes your ${connection.label} sign-in from your server, on all your devices. " +
-            "To end it at ${connection.domain} too, sign out there.", "Disconnect") {
+            "To end it at ${connection.domain} too, sign out there.", if (plan) "Sign out" else "Disconnect") {
         val gone = client.disconnectAi(connection.provider)
         ui.aiReload++
         if (!gone.removed) ui.note = "Couldn’t confirm sign-out at ${connection.domain}. Sign out there to finish."
@@ -2151,7 +2206,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                 var linked by remember { mutableStateOf(false) }
                 val provider = request.connection.provider
                 AiConnectSheet(request, client, model.server.orEmpty(), aiSurface(wp.isPhone, wp.device == wordperch.ui.tokens.Device.TABLET),
-                    scope, { model.platform.openUrl(it) }, { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                    scope, { model.platform.openSignIn(it) }, { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
                     sheet, {
                         if (ui.ai === request) {
                             ui.ai = null

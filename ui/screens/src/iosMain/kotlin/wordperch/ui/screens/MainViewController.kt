@@ -104,6 +104,22 @@ class IosPlatform : Platform {
         UIApplication.sharedApplication.openURL(target, emptyMap<Any?, Any?>(), null)
     }
 
+    // The provider's sign-in page in ASWebAuthenticationSession (#155). Nothing comes back through it: the reader copies
+    // the provider's code and closes the page, so there is no callback scheme. It shares Safari's cookies, so a reader
+    // already signed in at the provider isn't asked again.
+    private var signIn: platform.AuthenticationServices.ASWebAuthenticationSession? = null
+    private val signInAnchor = SignInAnchor()
+
+    override fun openSignIn(url: String) {
+        if (!url.startsWith("https://")) return
+        val target = NSURL.URLWithString(url) ?: return
+        signIn?.cancel()
+        val session = platform.AuthenticationServices.ASWebAuthenticationSession(target, null) { _, _ -> signIn = null }
+        session.presentationContextProvider = signInAnchor
+        signIn = session
+        if (!session.start()) { signIn = null; openUrl(url) }
+    }
+
     // Saved books live in Application Support, one file each, written whole or not at all.
     @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
     override val files: FileStore = object : FileStore {
@@ -154,6 +170,12 @@ class IosPlatform : Platform {
 }
 
 /** Alerts are raised while WordPerch is open, so iOS is asked to show them in the foreground too. */
+/** The window a provider's sign-in page is shown over: the app's own key window. */
+private class SignInAnchor : NSObject(), platform.AuthenticationServices.ASWebAuthenticationPresentationContextProvidingProtocol {
+    override fun presentationAnchorForWebAuthenticationSession(session: platform.AuthenticationServices.ASWebAuthenticationSession) =
+        UIApplication.sharedApplication.keyWindow ?: platform.UIKit.UIWindow()
+}
+
 private class ShowWhileOpen : NSObject(), UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,

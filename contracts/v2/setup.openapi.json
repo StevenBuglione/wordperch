@@ -9775,7 +9775,9 @@
             "description": "The most the server keeps of prepared books for reading while the library is down, in GB. Least recently read books go first, never one a reader is in the middle of."
           },
           "offlineCacheUsed": {"type": "integer", "minimum": 0, "readOnly": true, "description": "Bytes of prepared books kept now."},
-          "lending": {"type": "boolean", "default": true, "description": "Readers may lend books to each other (#100). Turning it off ends every loan; borrowers keep their own notes and places."}
+          "lending": {"type": "boolean", "default": true, "description": "Readers may lend books to each other (#100). Turning it off ends every loan; borrowers keep their own notes and places."},
+          "claudeReaders": {"type": "boolean", "default": false, "description": "Readers may connect their own Claude plan (#155). Off until the owner turns it on, after reviewing the open questions, Anthropic's terms for their own use among them. Off hides Claude from every reader and stops its tasks; readers' sign-ins stay until they sign out."},
+          "claudeOffered": {"type": "boolean", "default": false, "readOnly": true, "description": "Whether this server can run Claude for readers at all: its agent runtime and Claude's image (#175)."}
         }
       },
       "BorrowedLoan": {

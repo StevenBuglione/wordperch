@@ -30,6 +30,12 @@ import wordperch.study.providers.SignInSurface
  */
 internal class AiSignIns(entries: List<Entry> = emptyList()) {
     /**
+     * Whether readers may use a provider the operator lists, now: the owner's own switch, such as Claude's (#155),
+     * checked on every request. A provider that isn't allowed is neither listed nor reachable by any route.
+     */
+    @Volatile var allowed: (String) -> Boolean = { true }
+
+    /**
      * One provider: its name, the domain the reader signs in at, and core's side of its reader accounts. [method] is
      * how the reader signs in: `device_code`, `paste_code` or `api_key`. [slot] is where the vault keeps this reader's
      * token or key, when it keeps one, for "last used" and "needs sign-in again". An `api_key` provider's key is
@@ -46,9 +52,12 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
     }
 
     private val byId = entries.associateBy { it.id }
-    val entries: List<Entry> get() = byId.values.toList()
+    val entries: List<Entry> get() = byId.values.filter { allowed(it.id) }
 
-    operator fun get(id: String): Entry = byId[id] ?: throw ReaderFailure("ai_provider_not_found")
+    /** Whether the operator lists [id] at all, allowed now or not: for the owner's switch. */
+    fun offers(id: String): Boolean = id in byId
+
+    operator fun get(id: String): Entry = byId[id]?.takeIf { allowed(it.id) } ?: throw ReaderFailure("ai_provider_not_found")
 }
 
 /**

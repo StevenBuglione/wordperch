@@ -192,14 +192,14 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
     get("/api/v2/admin/settings") {
         call.owner(ctx) ?: return@get
         call.privateResponse()
-        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store) })
+        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude")) })
     }
     put("/api/v2/admin/settings") {
         call.sourceOwner(store, ctx.config) ?: return@put
         val body = call.sourceRequest<ServerSettingsChange>("invalid_settings") ?: return@put
         if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
         call.privateResponse()
-        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store) })
+        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude")) })
     }
 }
 

@@ -178,6 +178,16 @@ class AndroidPlatform(private val context: Context) : Platform {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    // A Custom Tab (#155): the Custom Tabs protocol is only these intent extras, so no library is needed. A browser
+    // without Custom Tabs opens the page as a normal view.
+    override fun openSignIn(url: String) {
+        if (!url.startsWith("https://")) return
+        val tab = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtras(android.os.Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+            .putExtra("android.support.customtabs.extra.SHARE_STATE", 2)
+        runCatching { context.startActivity(tab) }.onFailure { openUrl(url) }
+    }
+
     // Saved books live in the app's own folder, one file each; a half-written file never replaces a whole one.
     override val files: FileStore = object : FileStore {
         private val dir = File(context.filesDir, "saved").apply { mkdirs() }

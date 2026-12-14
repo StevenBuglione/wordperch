@@ -86,6 +86,8 @@ class AiSignInRoutesTest {
             val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null).also { it.load() }
             val provider = StandIn(token)
             val signIns = AiSignIns(listOf(AiSignIns.Entry("claude", "Claude", "claude.ai", ReaderProviders(provider, Provider.CLAUDE))))
+            // The stand-in is listed as Claude, which waits for the owner's switch (#155).
+            wordperch.server.admin.ServerSettings.write(f.store, wordperch.server.admin.ServerSettingsChange(claudeReaders = true))
             application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, aiSignIns = signIns) }
             Scope(client, f, provider).check()
         }

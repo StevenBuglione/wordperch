@@ -79,10 +79,36 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
 - `AiConnectTest`: each row's state, each ending's words and the server's refusals in plain words.
 - **Playground renders** (`WP_LIVE=1 WP_PARITY_ONLY=ai-… :ui:catalog:renderParallel`). They cover phone, phone landscape, tablet, web and TV: the account list; and, off the TV, the code, the QR code, done, expired, refused, cancelled, the key field and Disconnect. On the TV they cover the list and Show QR.
 
+## Each reader's own Claude plan
+
+[#155](https://github.com/StevenBuglione/wordperch/issues/155) turns on the paste-code route for Claude, which [#69](providers.md#claude-subscription) designed. [#175](https://github.com/StevenBuglione/wordperch/issues/175) runs it in the agent runtime.
+
+- **Owner's switch.** Admin → AI and X-Ray → **Readers' own Claude plans** has "Allow readers to connect their own Claude plan". It is off by default (`claudeReaders` in `/api/v2/admin/settings`, stored as `ai.claude_readers`).
+  - The five open questions from [providers.md](providers.md#claude-subscription) are always in view. The first is whether Anthropic's Commercial Terms apply to the owner's own use.
+  - Turning it on takes a second press that says the owner has reviewed them.
+  - It can be turned on only when the server can run Claude at all (`claudeOffered`).
+  - While it is off, Claude is in no reader's list. Every `/api/v2/me/ai/claude/...` route answers `ai_provider_not_found`, and no study task can choose `account:claude`. Readers' sign-ins stay in their volumes, and turning it back on finds them.
+- **Routes.** The routes above, for the signed-in reader's own profile only: status, begin, complete, cancel, disconnect, and the QR handoff. The owner's admin session is no reader, so it can't act for anyone.
+- **Settings → Intelligence → Your AI accounts → Claude.** A page of its own, on a TV too:
+  - **Account** shows the category only: Claude plan, Another kind of Claude account, or Not signed in. It never shows an email or a token.
+  - **Sign in to Claude** opens Claude's own `claude.ai/oauth/authorize` page in the platform's sign-in browser: `ASWebAuthenticationSession` on iPhone and iPad, a Custom Tab on Android, a new tab on the web. The reader pastes Claude's one-time code back once.
+  - **Sign out of Claude** asks first.
+  - **Scan to sign in** shows the QR code. It is on every sign-in screen, the TV included.
+  - **Open Claude** opens `claude.ai` as an ordinary link.
+- **The phone that scans.** Before it starts anything, it shows the reader's name, Claude and `claude.ai`, and asks the reader to continue. The server refuses another reader's phone. The screen that showed the code turns Connected, or Expired.
+- **While Explain runs.** The request card reads "Explain with Claude" and "Uses your Claude plan · 1 passage", with Stop beside it.
+- **Verified with a stand-in Claude** in a fake engine (`ClaudeSignInRoutesTest`), with no real account:
+  - the switch is off by default and hides every route;
+  - each of readers A and B signs in to their own profile only;
+  - a wrong code ends the sign-in;
+  - the owner's session is refused;
+  - the TV may only show a QR code, which only its reader's phone redeems, once and in time.
+- **Screens.** `ClaudePlanTest` and `StudyRouteTest` check the wording. The Playground renders `ai-claude`, `ai-claude-plan`, `ai-claude-paste`, `ai-claude-scan`, `ai-claude-confirm` and `admin-containers-claude` at phone, phone landscape, tablet, web and TV sizes. The paste and confirm scenes are not rendered on TV.
+
 ## Still to do
 
 - **Live check.** Run a real device-code sign-in in the browser and on a phone once a provider is turned on.
-- **Providers.** Each one is turned on with its operator switch and qualification: Claude (#155) and ChatGPT and Codex (#170). Each device-code provider then declares its real endpoints and client in its manifest, once its terms allow it.
+- **Providers.** Each one is turned on with its operator switch and qualification: Claude's switch is in (#155), and its live sign-in, Explain, cancel and sign-out wait for the owner's own plan on a disposable library; ChatGPT and Codex wait for #170. Each device-code provider then declares its real endpoints and client in its manifest, once its terms allow it.
 - **An owner-entered client id**, for providers that only issue clients to a registered app owner.
 - **Receipts.** Every sign-in and sign-out is recorded in the reader's receipts. Today the vault records them for tokens it holds, but not for providers whose sign-in lives in a sandbox volume.
 - **Research questions** in #101: which flows each provider offers and allows, client registration for self-hosted servers, and the app-relayed redirect on each platform.

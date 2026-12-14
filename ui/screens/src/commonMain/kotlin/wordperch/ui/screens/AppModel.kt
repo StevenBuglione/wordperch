@@ -88,6 +88,12 @@ interface Platform {
     val canExport: Boolean get() = true
     fun openUrl(url: String)
     /**
+     * Opens an AI provider's own sign-in page, such as `claude.ai/oauth/authorize` (#155), in the platform's sign-in
+     * browser: ASWebAuthenticationSession on an iPhone or iPad, a Custom Tab on Android and a new tab on the web. The
+     * reader copies the provider's code there and comes back to paste it; nothing is read from the page.
+     */
+    fun openSignIn(url: String) = openUrl(url)
+    /**
      * Whether this app can sign in with the owner's identity provider: the sign-in has to run in the same browser
      * that keeps the session, so only the web reader offers it for now.
      */
