@@ -91,14 +91,54 @@ def recognized(text):
     return "command" if command(text) else "withdrawal" if withdrawal(text) else "other"
 
 
+def keep_signin():
+    """Opt-in only. Without it every run uses an empty temporary profile and signs out."""
+    return os.environ.get("WORDPERCH_LAB_KEEP_SIGNIN") == "1"
+
+
+def kept_profile(create=True):
+    """The developer's own kept Codex lab profile on this workstation. Never read its files."""
+    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+    require(Path(state).is_absolute(), "XDG_STATE_HOME must be absolute")
+    path = Path(state) / "wordperch/lab/codex"
+    if create and not path.exists() and not path.is_symlink():
+        Path(state).mkdir(parents=True, exist_ok=True)
+        for folder in (path.parent.parent, path.parent, path):
+            folder.mkdir(mode=0o700, exist_ok=True)
+    require(not any(p.is_symlink() for p in (path, path.parent, path.parent.parent)),
+            "The kept lab profile must not be a symlink")
+    if not path.exists():
+        return path
+    info = path.lstat()
+    require(path.is_dir() and info.st_uid == os.getuid() and info.st_mode & 0o777 == 0o700,
+            "The kept lab profile must be a 0700 directory owned by you")
+    require(not path.resolve().is_relative_to(ROOT.resolve()), "The kept lab profile must be outside the repository")
+    return path
+
+
+def seal(profile):
+    # Codex writes its own files. Keep them private without opening them.
+    for item in profile.rglob("*"):
+        if item.is_symlink():
+            continue
+        item.chmod(0o700 if item.is_dir() else 0o600)
+
+
 def check_active(cancelled):
     if cancelled and cancelled():
         raise VoiceStopped("Voice stopped")
 
 
 class Client:
-    def __init__(self, online):
+    def __init__(self, online, keep=False):
+        require(not keep or online, "A kept sign-in is only for live runs")
+        self.profile = kept_profile() if keep else None
         cmd = sandbox()
+        if keep:
+            # Replace the empty profile directory with the kept one. Nothing else is shared.
+            pos = cmd.index("/home/check/.codex")
+            require(cmd[pos-1] == "--dir", "Unexpected sandbox layout")
+            cmd[pos-1:pos+1] = ["--bind", str(self.profile), "/home/check/.codex"]
         # Same digest-checked executable and empty private tmpfs as the offline test.
         # Expose DNS, public roots and networking for Codex's own managed sign-in and transport.
         pos = cmd.index("--clearenv")
@@ -109,7 +149,13 @@ class Client:
         cmd += ["app-server", "--listen", "stdio://", "--disable", "shell_tool",
                 "-c", 'web_search="disabled"', "-c", 'cli_auth_credentials_store="file"',
                 "-c", 'analytics.enabled=false']
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        mask = os.umask(0o077)
+        try:
+            self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        finally:
+            os.umask(mask)
+        self.keep = keep
+        self.had_session = False
         self.events = queue.Queue(512)
         self.backlog = []
         self.number = 0
@@ -189,12 +235,21 @@ class Client:
     def account(self):
         return self.call("account/read", {"refreshToken": False})["account"]
 
-    def initialize(self):
+    def initialize(self, any_account=False):
         self.call("initialize", {"clientInfo":{"name":"wordperch", "title":"WordPerch", "version":APP_VERSION},
                                  "capabilities":{"experimentalApi":True}})
         self.send({"method":"initialized"})
-        require(self.account() is None, "Refused an inherited account")
-        report("Isolated Codex App Server ready. Empty account verified.")
+        account = self.account()
+        if account is None:
+            report("Isolated Codex App Server ready. Empty account verified.")
+            return
+        require(self.keep, "Refused an inherited account")
+        if any_account:
+            return
+        # Only the kept managed plan session. Never an API key or another account type.
+        require(account.get("type") == "chatgpt", "The kept profile holds another account type. Run --sign-out")
+        self.logged_in = self.had_session = True
+        report("Kept managed ChatGPT sign-in found. Skipping browser sign-in.")
 
     def login(self, cancelled):
         check_active(cancelled)
@@ -295,7 +350,11 @@ class Client:
                 except Exception:
                     report("Realtime stop unconfirmed. Closing isolated process.")
             self.logged_in = False
-            if self.login_requested:
+            kept = self.keep and (self.login_completed or self.had_session)
+            if kept:
+                # The managed session stays for the next run. --sign-out ends it.
+                report("Managed sign-in kept for the next lab run.")
+            elif self.login_requested:
                 cancelled = self.login_completed
                 if self.login_id and not self.login_completed:
                     try:
@@ -309,7 +368,7 @@ class Client:
                 require(self.account() is None, "Local logout unconfirmed")
                 require(cancelled, "Sign-in cancellation unconfirmed")
                 report("Managed logout acknowledged. App Server account is empty.")
-            self.logout_verified = True
+            self.logout_verified = not kept
             require(self.stopped, "Realtime stop unconfirmed")
         finally:
             try:
@@ -321,6 +380,38 @@ class Client:
             except subprocess.TimeoutExpired:
                 self.p.kill()
                 self.p.wait()
+            if self.profile and self.profile.is_dir():
+                seal(self.profile)
+
+
+def sign_out():
+    """End the kept lab session: log out, verify an empty account, then remove the profile."""
+    profile = kept_profile(create=False)
+    if not profile.exists():
+        report("No kept lab profile.")
+        return
+    client = Client(online=True, keep=True)
+    removed = False
+    try:
+        client.initialize(any_account=True)
+        if client.account() is not None:
+            client.call("account/logout", {}, 12)
+        require(client.account() is None, "Logout unconfirmed. Disconnect at ChatGPT, then delete the profile")
+        report("Managed logout acknowledged. App Server account is empty.")
+        removed = True
+    finally:
+        try:
+            client.p.stdin.close()
+        except OSError:
+            pass
+        try:
+            client.p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            client.p.kill()
+            client.p.wait()
+    if removed:
+        shutil.rmtree(profile)
+        report("Removed the kept lab profile.")
 
 
 @contextmanager
@@ -947,7 +1038,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                         wpVoice.account===(ok ? 'ended' : 'unknown')""", confirmed) and not mutations,
                     "Late completion or unexpected audio after exit")
 
-        client = shared or Client(online=mode != "offline")
+        client = shared or Client(online=mode != "offline", keep=mode != "offline" and keep_signin())
         check_after_shutdown = False
 
         def no_write_check():
@@ -1146,7 +1237,8 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                         TRACE.update(stopped=shared.stopped, estimate=shared.estimate)
                 else:
                     client.close()
-                    confirmed = True
+                    # A kept sign-in is not a sign-out. The reader sees it as unconfirmed.
+                    confirmed = client.logout_verified
                     TRACE.update(stopped=client.stopped)
             finally:
                 try:
@@ -1185,7 +1277,7 @@ def live_suite(batch, output=None):
     Stops on the conditions frozen in tests/fixtures/voice-suite.json before any live run."""
     plan = SUITE["live"]["batches"][batch]
     results, streak, stop, logout = [], 0, None, False
-    client = Client(online=True)
+    client = Client(online=True, keep=keep_signin())
     try:
         client.initialize()
         for number, name in enumerate(plan, 1):
@@ -1224,7 +1316,8 @@ def live_suite(batch, output=None):
         except Exception as exc:
             report("Close failed: " + (str(exc) if type(exc) is RuntimeError else type(exc).__name__))
         report("SUMMARY " + json.dumps(dict(batch=batch, planned=len(plan), turns=len(results), stop=stop,
-                                            logout=logout and client.logout_verified, results=results),
+                                            logout=logout and client.logout_verified, kept=client.keep and logout,
+                                            results=results),
                                        sort_keys=True))
     return results
 
@@ -1236,6 +1329,12 @@ if __name__ == "__main__":
                "--offline-mismatch":"offline", "--offline-late":"offline",
                "--live-bookmark":"sample", "--try-sample":"sample", "--try-voice":"mic"}
     try:
+        if "--keep-signin" in sys.argv[1:]:
+            sys.argv.remove("--keep-signin")
+            os.environ["WORDPERCH_LAB_KEEP_SIGNIN"] = "1"
+        if sys.argv[1:] == ["--sign-out"]:
+            sign_out()
+            sys.exit(0)
         if len(sys.argv) in (3, 4) and sys.argv[1] == "--live-suite":
             require(sys.argv[2] in SUITE["live"]["batches"], "Choose a frozen live batch")
             results = live_suite(sys.argv[2], Path(sys.argv[3]) if len(sys.argv) == 4 else None)

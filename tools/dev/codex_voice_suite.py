@@ -2,7 +2,8 @@
 """Run the frozen synthetic voice suite and tally redacted turn records.
 
   codex_voice_suite.py --offline            every offline fault, no account or network
-  codex_voice_suite.py --live A|B           one approved live batch (uses plan allowance)
+  codex_voice_suite.py --live A|B [--keep-signin]
+                                            one approved live batch (uses plan allowance)
   codex_voice_suite.py --tally LOG...       recount saved lab output
 
 Records hold classes, flags, timings and counters only. Keep raw logs private.
@@ -10,6 +11,7 @@ Records hold classes, flags, timings and counters only. Keep raw logs private.
 from collections import Counter
 from pathlib import Path
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -107,6 +109,10 @@ def tally(turns, batches):
 
 
 if __name__ == "__main__":
+    if "--keep-signin" in sys.argv[1:]:
+        # Reuse the developer's kept lab sign-in. See provider-lab.md.
+        sys.argv.remove("--keep-signin")
+        os.environ["WORDPERCH_LAB_KEEP_SIGNIN"] = "1"
     if sys.argv[1:] == ["--offline"]:
         sys.exit(0 if offline() else 1)
     if len(sys.argv) == 3 and sys.argv[1] == "--live" and sys.argv[2] in SUITE["live"]["batches"]:

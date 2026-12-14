@@ -1,5 +1,7 @@
 """No credentials, network, provider calls, microphone or audio permissions."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import os
 import queue
 import runpy
 from unittest.mock import Mock, patch
@@ -37,6 +39,8 @@ class VoiceAccounts(unittest.TestCase):
         client.login_requested = client.login_completed = client.logged_in = client.active = False
         client.backlog = []
         client.retired = set()
+        client.keep = client.had_session = False
+        client.profile = None
         client.events = queue.Queue()
         client.account = Mock(return_value=None)
         client.call = Mock()
@@ -250,6 +254,108 @@ class VoiceBoundaries(unittest.TestCase):
         lab["Client"].speak(sender)
         self.assertEqual(sender.calls, [("thread/realtime/appendSpeech",
                           {"threadId": "isolated-test", "text": lab["VERIFIED"]})])
+
+
+class KeptSignIn(unittest.TestCase):
+    """The opt-in lab profile. No token is created, read or printed here."""
+
+    def setUp(self):
+        self.state = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state)}))
+        self.enterContext(patch.dict(lab["Client"].login.__globals__, {"report": Mock()}))
+        self.profile = self.state / "wordperch/lab/codex"
+
+    def client(self, account):
+        sandbox = ["bwrap", "--clearenv", "--dir", "/home/check/.codex", "--dir", "/work", "/bin/codex"]
+        with patch.dict(lab["Client"].__init__.__globals__, {"sandbox": Mock(return_value=sandbox),
+                                                              "Thread": Mock()}), \
+                patch("subprocess.Popen") as popen:
+            client = lab["Client"](online=True, keep=True)
+        command = popen.call_args.args[0]
+        self.assertIn(str(self.profile), command)
+        self.assertNotIn("/home/check/.codex", command[:command.index(str(self.profile))])
+        client.call = Mock(return_value={})
+        client.account = Mock(side_effect=account)
+        return client
+
+    def test_profile_is_a_private_directory_outside_the_repository(self):
+        self.assertEqual(self.profile, lab["kept_profile"]())
+        self.assertEqual(0o700, self.profile.stat().st_mode & 0o777)
+        self.profile.chmod(0o755)
+        with self.assertRaisesRegex(RuntimeError, "0700 directory"):
+            lab["kept_profile"]()
+        self.profile.rmdir()
+        target = self.state / "elsewhere"
+        target.mkdir(mode=0o700)
+        self.profile.symlink_to(target)
+        with self.assertRaisesRegex(RuntimeError, "symlink"):
+            lab["kept_profile"]()
+        self.profile.unlink()
+        self.profile.write_text("")
+        with self.assertRaisesRegex(RuntimeError, "0700 directory"):
+            lab["kept_profile"]()
+        with TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as inside, \
+                patch.dict(os.environ, {"XDG_STATE_HOME": inside}):
+            with self.assertRaisesRegex(RuntimeError, "outside the repository"):
+                lab["kept_profile"]()
+        with patch.dict(os.environ, {"XDG_STATE_HOME": "relative"}):
+            with self.assertRaisesRegex(RuntimeError, "absolute"):
+                lab["kept_profile"]()
+
+    def test_default_run_still_refuses_any_inherited_account(self):
+        client = object.__new__(lab["Client"])
+        client.keep = False
+        client.call, client.send = Mock(return_value={}), Mock()
+        client.account = Mock(return_value={"type": "chatgpt"})
+        with self.assertRaisesRegex(RuntimeError, "inherited account"):
+            client.initialize()
+        self.assertFalse(lab["keep_signin"]())
+
+    def test_kept_managed_account_skips_sign_in_and_stays_signed_in(self):
+        client = self.client([{"type": "chatgpt"}])
+        client.initialize()
+        self.assertTrue(client.logged_in)
+        with patch("subprocess.Popen") as opener:
+            # A run checks logged_in before it would ever ask for a browser sign-in.
+            self.assertTrue(client.logged_in)
+        opener.assert_not_called()
+        client.close()
+        self.assertNotIn("account/login/start", [c.args[0] for c in client.call.call_args_list])
+        self.assertNotIn("account/logout", [c.args[0] for c in client.call.call_args_list])
+        self.assertFalse(client.logout_verified)
+
+    def test_first_kept_sign_in_is_not_logged_out_by_close(self):
+        client = self.client([None])
+        client.initialize()
+        client.login_requested = client.login_completed = client.logged_in = True
+        client.close()
+        self.assertNotIn("account/logout", [c.args[0] for c in client.call.call_args_list])
+        self.assertFalse(client.logout_verified)
+
+    def test_kept_profile_never_carries_an_api_key_or_other_account(self):
+        for account in ({"type": "apiKey"}, {"type": "unknown"}, {}):
+            with self.subTest(account=account):
+                client = self.client([account])
+                with self.assertRaisesRegex(RuntimeError, "another account type"):
+                    client.initialize()
+                self.assertFalse(client.logged_in)
+
+    def test_sign_out_verifies_an_empty_account_then_removes_the_profile(self):
+        lab["kept_profile"]()
+        client = self.client([{"type": "chatgpt"}, {"type": "chatgpt"}, None])
+        with patch.dict(lab["sign_out"].__globals__, {"Client": Mock(return_value=client), "report": Mock()}):
+            lab["sign_out"]()
+        self.assertEqual(["initialize", "account/logout"], [c.args[0] for c in client.call.call_args_list])
+        self.assertFalse(self.profile.exists())
+
+    def test_unconfirmed_sign_out_keeps_the_profile_for_manual_revocation(self):
+        lab["kept_profile"]()
+        client = self.client([{"type": "chatgpt"}, {"type": "chatgpt"}, {"type": "chatgpt"}])
+        with patch.dict(lab["sign_out"].__globals__, {"Client": Mock(return_value=client), "report": Mock()}), \
+                self.assertRaisesRegex(RuntimeError, "Logout unconfirmed"):
+            lab["sign_out"]()
+        self.assertTrue(self.profile.is_dir())
+        client.p.stdin.close.assert_called_once()
 
 
 class FrozenSuite(unittest.TestCase):
