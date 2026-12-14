@@ -147,7 +147,8 @@ fun rememberCover(model: AppModel, bookId: String?): ImageBitmap? {
 @Composable
 fun BoxScope.CoverArt(model: AppModel, bookId: String) {
     rememberCover(model, bookId)?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-    if (model.saved.has(bookId)) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
+    // A TV keeps no books of its own.
+    if (!model.isTv && model.saved.has(bookId)) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
         if (maxWidth < 72.dp) return@BoxWithConstraints
         val badge = if (maxWidth >= 160.dp) 26.dp else 20.dp
         Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(badge).clip(CircleShape)

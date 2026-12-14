@@ -1,5 +1,6 @@
 package wordperch.ui.screens.library
 
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
@@ -234,6 +235,23 @@ private fun LibraryOffline(modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         wordperch.ui.kit.WpIconView(WpIcons.cloudOff, 16f, wp.colors.text2)
         WpText("Library offline. Opened books still read.", 14f, wp.colors.text1, maxLines = 2)
+    }
+}
+
+/** The TV's [LibraryOffline]: focusable so the remote can reach and read it, lit while focused, with nothing to press. */
+@Composable
+private fun TvLibraryOffline(modifier: Modifier = Modifier) {
+    val i = wordperch.ui.kit.rememberInteraction()
+    val c = wp.colors
+    val lit = i.focused
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    Row(modifier.wpTap(i, null).focusable(interactionSource = i.source).clip(shape)
+        .background(if (lit) c.primary else c.popover.compositeOver(c.raised)).border(2.dp, if (lit) c.primary else c.popoverEdge, shape)
+        .semantics(mergeDescendants = true) {}.padding(horizontal = 28.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        val ink = if (lit) c.textOnPrimary else c.text1
+        wordperch.ui.kit.WpIconView(WpIcons.cloudOff, 26f, if (lit) c.textOnPrimary else c.text2)
+        WpText("Library offline. Opened books still read.", 24f, ink, maxLines = 1)
     }
 }
 
@@ -674,6 +692,8 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, s
     if (hero) Box(Modifier.onFocusChanged { if (it.hasFocus && scroll.value > 0) scope.launch { scroll.animateScrollTo(0) } }) {
         TvHero(model, home, featured, first)
     }
+    // The library is down (#93): said quietly under the book, reachable with the remote but never focused first.
+    if (home.libraryOffline && !search) TvLibraryOffline(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = if (hero) 36.dp else 0.dp))
     if (home.books.isEmpty()) {
         WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
             if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())

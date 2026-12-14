@@ -451,8 +451,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-agents", "ai-agents-made" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
     "plugins-registry", "plugins-reader" -> device == Device.TV
-    // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93).
-    "offline-details", "offline-kept", "offline-covers", "offline-library-down", "offline-settings" -> device == Device.TV
+    // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93); it does say when the library is down.
+    "offline-details", "offline-kept", "offline-covers", "offline-settings" -> device == Device.TV
     else -> false
 }
 
@@ -1440,6 +1440,15 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertDoesNotExist()
             }
             "account-limits" -> onAllNodes(androidx.compose.ui.test.hasText("Input only")).onFirst().assertExists()
+            // The library is down (#93): Home says so. On a TV the remote can reach the banner, but the book keeps first focus.
+            "offline-library-down" -> {
+                val banner = onAllNodes(androidx.compose.ui.test.hasText("Library offline. Opened books still read.")).onFirst().fetchSemanticsNode()
+                if (model.isTv) {
+                    check(SemanticsProperties.Focused in banner.config) { "The TV's library-offline banner can't be reached with the remote" }
+                    check(!banner.config[SemanticsProperties.Focused]) { "The TV's library-offline banner took the first focus" }
+                    onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Continue reading")).assertExists()
+                }
+            }
             "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
             "account-claude" -> {
                 visible("Open Claude")
