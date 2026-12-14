@@ -48,7 +48,7 @@ class WorkMatchingTest {
      * The first library lists The Lantern (101) under X and Riverside Tales (111) under Y. The second, with text IDs,
      * lists The Lantern under X too, Riverside Tales with no ISBN, and both Riverside Tales and Old Ledger (121) under Z.
      */
-    private fun scenario(test: suspend (World) -> Unit) = runBlocking {
+    private fun scenario(before: (Store) -> Unit = {}, test: suspend (World) -> Unit) = runBlocking {
         val root = directory.root.toPath()
         val store = Store(root.resolve("db"), root.resolve("assets"))
         val origin = "http://127.0.0.1:9"
@@ -56,6 +56,7 @@ class WorkMatchingTest {
         store.transaction { db ->
             db.prepareStatement("INSERT INTO library_connection(id, generation, base_url) VALUES('member-shelf', NULL, 'folder:/srv/shared')").use { it.executeUpdate() }
         }
+        before(store)
         val key = root.resolve("fixture.tink")
         initializeKey(key)
         val home = InMemoryLibraryProvider(isbnOf = { mapOf(101 to x, 111 to y)[it.id] })
@@ -65,12 +66,13 @@ class WorkMatchingTest {
             provider = home, members = listOf(member)).use { test(World(it, store)) }
     }
 
-    private suspend fun Library.syncedShelf(token: String, expected: Int): Shelf {
+    /** The shelf once both catalogs have read their libraries: up to 30 s, for a busy machine. */
+    private suspend fun Library.syncedShelf(token: String, vararg expected: Int): Shelf {
         var last: Shelf? = null
-        repeat(200) {
+        repeat(600) {
             val shelf = shelf(token, ShelfAsk(), null)
             last = shelf
-            if (shelf.syncing == null && shelf.books.size == expected && shelf.nextCursor?.startsWith("live.") != true) return shelf
+            if (shelf.syncing == null && shelf.books.size in expected && shelf.nextCursor?.startsWith("live.") != true) return shelf
             delay(50)
         }
         error("The catalogs didn't finish reading the libraries: ${last?.books?.map { it.title }}")
@@ -92,7 +94,7 @@ class WorkMatchingTest {
         }
         assertEquals(2, copies.size)
         assertEquals(setOf("origin", "identifier"), copies.map { it.second }.toSet(), "the copy found second joined as identifier")
-        // The first library comes first: the book opens from it, as it did before.
+        // The first library in the owner's order comes first: the book opens from it.
         assertEquals(ContractLibrary.series.single { it.id == 10 }.books.first().sha256, library.prepare(token, work).sourceSha256)
 
         // Two works in one library with the same ISBN stay apart, and no third copy joins either of them.
@@ -101,17 +103,14 @@ class WorkMatchingTest {
         assertTrue(shelf.books.any { it.title == "Old Ledger" })
         assertEquals(0, query(world.store, "SELECT count(*) FROM library_copy WHERE link='identifier' AND work_id<>'$work'") { r -> r.next(); r.getInt(1) })
 
-        // The owner sees the automatic link and the likely pairs, strongest first.
-        val names = mapOf("library" to "Library", "member-shelf" to "Shared shelf")
-        val matches = world.store.dataSource.connection.use { db ->
-            val connection = query(world.store, "SELECT connection_id FROM library_copy WHERE work_id='$work' AND link='origin'") { r -> r.next(); r.getString(1) }
-            WorkMatches.matches(db, mapOf(connection to "Library") + names.filterKeys { it.startsWith("member-") })
-        }
+        // The owner sees the automatic link and the likely pairs, strongest first. Which copy joined depends on which
+        // library the catalog read first.
+        val home = query(world.store, "SELECT id FROM library_connection WHERE id<>'member-shelf'") { r -> r.next(); r.getString(1) }
+        val matches = world.store.dataSource.connection.use { db -> WorkMatches.matches(db, mapOf(home to "Library", "member-shelf" to "Shared shelf")) }
         val link = matches.links.single()
         assertEquals("The Lantern", link.title)
         assertEquals("identifier", link.link)
-        assertEquals("Shared shelf", link.library)
-        assertEquals("Library", link.joined)
+        assertEquals(setOf("Library", "Shared shelf"), setOf(link.library, link.joined))
         val sameLibrary = matches.suggestions.single { it.reason == "isbn" }
         assertTrue(sameLibrary.sameLibrary, "two works one library lists under one ISBN are suggested, marked as one library's")
         assertEquals(setOf("Riverside Tales", "Old Ledger"), setOf(sameLibrary.a.title, sameLibrary.b.title))
@@ -119,6 +118,50 @@ class WorkMatchingTest {
             "the same title and writer across libraries is only a suggestion")
         assertTrue(matches.suggestions.any { it.a.title == "The Iron Key" && it.b.title == "The Iron Key" })
         assertEquals(matches.suggestions.sortedBy { listOf("isbn", "title_and_author", "title").indexOf(it.reason) }, matches.suggestions)
+    }
+
+    @Test fun aSeriesListedBeforeTheCatalogReadItStillJoinsByIsbn() = scenario(before = { store ->
+        // A live listing gave the second library's The Lantern series a work of its own before the catalog read its books.
+        store.transaction { db ->
+            db.prepareStatement("INSERT INTO library_series(id) VALUES('live-work')").use { it.executeUpdate() }
+            db.prepareStatement("""
+                INSERT INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at)
+                VALUES('live-work', 'live-work', 'member-shelf', 'item-α10', '0', 'origin', 1)
+            """).use { it.executeUpdate() }
+        }
+    }) { world ->
+        val library = world.library
+        val token = library.signIn(ContractLibrary.reader.secret, null)
+        // Whichever library the catalog reads first, The Lantern ends as one work with one copy joined as identifier.
+        val lantern = library.syncedShelf(token, 6).books.single { it.title == "The Lantern" }.id
+        assertEquals(lantern, query(world.store, "SELECT work_id FROM library_copy WHERE id='live-work'") { r -> r.next(); r.getString(1) })
+        assertEquals(listOf("identifier", "origin"), query(world.store, "SELECT link FROM library_copy WHERE work_id='$lantern' ORDER BY link") { r ->
+            buildList { while (r.next()) add(r.getString(1)) }
+        })
+        if (lantern != "live-work") {
+            assertEquals(0, query(world.store, "SELECT count(*) FROM library_series WHERE id='live-work'") { r -> r.next(); r.getInt(1) }, "the unused work is gone")
+        }
+    }
+
+    @Test fun aLiveWorkSomeoneAlreadyUsedKeepsItsOwnId() = scenario(before = { store ->
+        store.transaction { db ->
+            db.prepareStatement("INSERT INTO library_series(id) VALUES('live-work')").use { it.executeUpdate() }
+            db.prepareStatement("""
+                INSERT INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at)
+                VALUES('live-work', 'live-work', 'member-shelf', 'item-α10', '0', 'origin', 1)
+            """).use { it.executeUpdate() }
+            // A decision already names it, so it isn't free to join another work.
+            db.prepareStatement("INSERT INTO library_series(id) VALUES('other')").use { it.executeUpdate() }
+            db.prepareStatement("INSERT INTO work_link_decision(work_a, work_b, decision, decided_by, decided_at) VALUES('live-work', 'other', 'different', NULL, 1)").use { it.executeUpdate() }
+        }
+    }) { world ->
+        val library = world.library
+        val token = library.signIn(ContractLibrary.reader.secret, null)
+        // It never joins another work. When the first library is read after it, that library's new copy joins it instead.
+        val lanterns = library.syncedShelf(token, 6, 7).books.count { it.title == "The Lantern" }
+        assertEquals("live-work", query(world.store, "SELECT work_id FROM library_copy WHERE id='live-work'") { r -> r.next(); r.getString(1) })
+        val joined = query(world.store, "SELECT count(*) FROM library_copy WHERE work_id='live-work' AND link='identifier'") { r -> r.next(); r.getInt(1) }
+        assertEquals(if (lanterns == 1) 1 else 0, joined)
     }
 
     @Test fun aReaderWhoCantSeeTheFirstLibrarysCopyReadsTheSecondOnes() = scenario { world ->

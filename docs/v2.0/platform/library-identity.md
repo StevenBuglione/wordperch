@@ -55,7 +55,7 @@ When a catalog sync finds a copy the mirror has not seen, core asks whether it i
   - Merging two works the owner says are the same is #137's, as described under [Merging two works](#merging-two-works).
 - **Splitting** moves a copy to a new work of its own. A reader's notes and reading stay with the work they were made on.
 - **Within one library** nothing changes: Kavita's series and chapters still decide books, and an identifier links a copy only to a work that has no copy in the same library.
-- **What is built (#187, first part).** Catalog sync stores each entry's checked ISBN-13 (`catalog_book.isbn13`, filled once for entries stored before it), and links a new copy as `identifier` when exactly one work has that ISBN-13. Lists, Search and Home show one entry per work, from the first library in the owner's order that the reader sees, and opening a book tries its copies in that order. Hash links at prepare time come next.
+- **What is built (#187, first part).** Catalog sync stores each entry's checked ISBN-13 (`catalog_book.isbn13`, filled once for entries stored before it), and links a new copy as `identifier` when exactly one work has that ISBN-13. Lists, Search and Home show one entry per work, from the first library in the owner's order that the reader sees, and opening a book tries its copies in that order. A series listed live before the catalog read it already has a work of its own; the first time the catalog lists that copy, it joins the identified work too, provided no row anywhere refers to its own work yet.
 
 ### Merging two works
 

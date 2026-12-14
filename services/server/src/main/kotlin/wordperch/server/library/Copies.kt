@@ -73,6 +73,36 @@ internal object Copies {
     }
 
     /** Moves a copy to another book of its series, when a series' only book turns out to be one of several. */
+    /**
+     * Moves [copy], its work's only copy, to work [joined] as `identifier`, when nothing at all refers to its own work:
+     * no edition, mark, note, list or any other row names it. The unused work is then removed. False when it stays.
+     */
+    fun join(db: Connection, copy: LibraryCopy, joined: String, clock: Clock): Boolean {
+        val own = setOf("library_copy", "library_series", "catalog_book")
+        val tables = db.prepareStatement("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { st ->
+            st.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1)) } }
+        }
+        val names = setOf("book_id", "work_id", "series_id", "work_a", "work_b", "alias")
+        for (table in tables) {
+            val columns = db.prepareStatement("SELECT name FROM pragma_table_info(?)").use { st ->
+                st.setString(1, table); st.executeQuery().use { r -> buildList { while (r.next()) r.getString(1).takeIf { it in names }?.let(::add) } }
+            }
+            for (column in columns) {
+                if (table in own && column != "work_id" && column != "book_id") continue
+                val where = if (table == "library_copy") "$column=? AND id<>?" else "$column=?"
+                val used = db.prepareStatement("SELECT 1 FROM \"$table\" WHERE $where LIMIT 1").use {
+                    it.setString(1, copy.work); if (table == "library_copy") it.setString(2, copy.id); it.executeQuery().use { r -> r.next() }
+                }
+                if (used && !(table == "catalog_book")) return false
+            }
+        }
+        db.prepareStatement("UPDATE library_copy SET work_id=?, link='identifier', linked_at=? WHERE id=?").use {
+            it.setString(1, joined); it.setLong(2, clock.instant().epochSecond); it.setString(3, copy.id); it.executeUpdate()
+        }
+        db.prepareStatement("DELETE FROM library_series WHERE id=?").use { it.setString(1, copy.work); it.executeUpdate() }
+        return true
+    }
+
     fun moveTo(db: Connection, copy: String, chapter: String) {
         db.prepareStatement("UPDATE library_copy SET upstream_chapter=? WHERE id=?").use { it.setString(1, chapter); it.setString(2, copy); it.executeUpdate() }
     }

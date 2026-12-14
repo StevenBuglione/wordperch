@@ -427,14 +427,27 @@ internal class Catalog(
         fun find(chapter: String) = Copies.at(db, connection, series, chapter)
         // A copy the library didn't list before joins the work another library has under the same identifier (#187).
         fun create(chapter: String, book: String = chapter) = Copies.findOrCreate(db, connection, series, chapter, clock) { identified(book) }
-        if (single) return mapOf(chapters.single() to create(WHOLE_SERIES, chapters.single()))
+        // A series listed live before the catalog read it already has a copy, as a work of its own (Library.seriesId).
+        // The first time the catalog lists that copy, it joins the identified work too, if nothing refers to its own yet.
+        fun adopt(copy: LibraryCopy, book: String): LibraryCopy {
+            val listed = db.prepareStatement("SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1").use {
+                it.setString(1, copy.work); it.executeQuery().use { r -> r.next() }
+            }
+            if (listed) return copy
+            val joined = identified(book)?.takeIf { it != copy.work } ?: return copy
+            return if (Copies.join(db, copy, joined, clock)) copy.copy(work = joined) else copy
+        }
+        if (single) return mapOf(chapters.single() to create(WHOLE_SERIES, chapters.single()).let { adopt(it, chapters.single()) })
         find(WHOLE_SERIES)?.let { whole ->
             // Which book the series' only-book copy stood for: the one the catalog had, or before the catalog, the first.
             val was = db.prepareStatement("SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?").use {
                 it.setString(1, whole.id); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
             }
             val target = was?.takeIf { it != WHOLE_SERIES && it in chapters } ?: chapters.first().takeIf { was == null || was == WHOLE_SERIES }
-            if (target != null && find(target) == null) Copies.moveTo(db, whole.id, target)
+            if (target != null && find(target) == null) {
+                Copies.moveTo(db, whole.id, target)
+                if (was == null) adopt(whole, target)
+            }
         }
         return chapters.associateWith { create(it) }
     }
