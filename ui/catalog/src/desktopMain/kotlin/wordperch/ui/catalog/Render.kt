@@ -45,6 +45,7 @@ import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -1158,11 +1159,13 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             }
         }
         if (device == "tablet" && shot.key == "intelligence") {
+            // A control's own size, not the slice left showing: the sidebar scrolls once it has more sections than fit.
             fun target(label: String): androidx.compose.ui.geometry.Rect {
                 val text = androidx.compose.ui.test.hasText(label)
-                return onAllNodes(androidx.compose.ui.test.hasClickAction() and
+                val node = onAllNodes(androidx.compose.ui.test.hasClickAction() and
                     (text or androidx.compose.ui.test.hasAnyDescendant(text)))
-                    .onFirst().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                    .onFirst().assertIsDisplayed().fetchSemanticsNode()
+                return androidx.compose.ui.geometry.Rect(node.positionInRoot, node.size.toSize())
             }
             val sidebar = target("Connected accounts")
             val account = target("ChatGPT")
