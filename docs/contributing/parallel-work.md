@@ -26,6 +26,21 @@ tools/dev/task finish 63                       # removes the worktree once its c
 - **Setup.** Each worktree gets the `.android-sdk` link that `tools/dev/gradlew` needs. Gradle and Kotlin daemons start per worktree.
 - **Publishing.** Rebase on `origin/main` just before pushing. If the push is rejected because `main` moved, fetch, rebase and rerun the checks your change touches. Never force-push.
 
+### Check before and after pushing
+
+One gate checks `main`, so task lanes don't each run the full suite.
+
+- **Before pushing,** after a clean rebase, run:
+  - compilation for every target your change touches (desktop, Wasm, Android, and iOS when shared UI changes);
+  - the tests of the modules you changed;
+  - renders of only the scenes you changed (`WP_PARITY_ONLY=...`).
+
+  A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to `tools/release` still runs its full household checks first.
+- **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
+  - suite: every `test` and `desktopTest`, `verifyWebDistribution` and the Android debug build;
+  - results: one line per commit in `~/.cache/wordperch/main-gate.log`.
+- **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
+
 ### How many at once
 
 On one workstation, run about one Gradle-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
@@ -100,7 +115,7 @@ tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradle
 - SSH forwards the relay to the machine's loopback port `relay_port`.
 - `https_proxy` and `JAVA_TOOL_OPTIONS` point Gradle, the SDK manager and Python at it.
 
-Such a machine runs one job at a time. Nothing on the machine's own network settings changes.
+Each slot gets its own relay port (relay_port, then the next ports up), so its slots run at once. Nothing on the machine's own network settings changes.
 
 | Machine role | Use it for | Never |
 | --- | --- | --- |

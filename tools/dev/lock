@@ -56,11 +56,39 @@ def held(name, label, wait=True):
                 sys.exit(f"{name} is held: {holder(path)}")
             print(f"Waiting for {name}, held: {holder(path)}", file=sys.stderr)
             fcntl.flock(f, fcntl.LOCK_EX)
-        f.seek(0)
-        f.truncate()
-        f.write(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {label[:120]}\n")
-        f.flush()
+        _claim(f, label)
         yield
+
+
+@contextlib.contextmanager
+def any_free(names, label):
+    """Hold the first free lock of several, such as a machine's job slots, waiting until one frees up.
+    Yields the index of the lock it holds."""
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    waiting = False
+    while True:
+        for index, name in enumerate(names):
+            f = open(LOCKS / f"{name}.lock", "a+")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                f.close()
+                continue
+            with f:
+                _claim(f, label)
+                yield index
+            return
+        if not waiting:
+            print(f"Waiting for one of {', '.join(names)}", file=sys.stderr)
+            waiting = True
+        time.sleep(5)
+
+
+def _claim(f, label):
+    f.seek(0)
+    f.truncate()
+    f.write(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {label[:120]}\n")
+    f.flush()
 
 
 def main():

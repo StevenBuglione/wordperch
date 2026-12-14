@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Run the full check once for each new commit on origin/main, on a builder, so that task lanes push
+# after their targeted checks instead of each running the full suite. See docs/contributing/parallel-work.md.
+#
+#   tools/dev/main-gate [machine]          # keep checking each new main commit (default machine: venus)
+#   tools/dev/main-gate --once [machine]   # check the current main commit, then stop
+#
+# One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
+#   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed tasks>
+# and the full output to main-gate-<commit>.out beside it. The gate's checkout is ~/.cache/wordperch/main-gate.
+set -uo pipefail
+once=
+if [[ ${1:-} == --once ]]; then once=1; shift; fi
+machine=${1:-venus}
+repo=$(git rev-parse --show-toplevel)
+home=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
+gate=$home/main-gate
+log=$home/main-gate.log
+mkdir -p "$home"
+git -C "$repo" fetch -q origin main
+[[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main
+tasks=(--continue test desktopTest :apps:web-kmp:verifyWebDistribution :apps:android:assembleDebug)
+while :; do
+  git -C "$gate" fetch -q origin main
+  head=$(git -C "$gate" rev-parse FETCH_HEAD)
+  if [[ $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
+    git -C "$gate" checkout -q --detach "$head"
+    out=$home/main-gate-${head:0:8}.out
+    start=$SECONDS
+    if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}") >"$out" 2>&1; then
+      result=PASS
+    else
+      result=FAIL
+    fi
+    failed=$(grep -oE "Execution failed for task '[^']+'" "$out" | sed -E "s/.*'(.*)'/\1/" | sort -u | tr '\n' ' ')
+    printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \
+      "$(git -C "$gate" log -1 --format=%s "$head" | cut -c1-80)" "$failed" >>"$log"
+  fi
+  [[ -n $once ]] && break
+  sleep 60
+done

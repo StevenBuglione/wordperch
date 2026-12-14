@@ -10,13 +10,15 @@ WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies thi
 tracked and untracked (not ignored) files to the machine with rsync, runs the command there over
 key-only SSH, and copies any --back paths home. Only machines with the "build" role, or the role
 the command asks for with --role, accept work. A machine with one slot is locked while in use.
+A machine with several slots runs that many jobs at once.
 
     tools/dev/remote setup builder --accept-android-license   # install the JDK and Android SDK there
 
 A machine marked `relay = true` has no internet of its own. Its HTTPS downloads (Gradle, Maven,
 the Android SDK) then go through this computer for the length of the job: a relay here accepts only
-HTTPS tunnels, and SSH forwards it to the machine's loopback port relay_port (default 18443). Such a
-machine runs one job at a time. See docs/contributing/parallel-work.md.
+HTTPS tunnels, and SSH forwards it to the machine's loopback port relay_port (default 18443). Each of
+its slots has its own port (relay_port, relay_port + 1, ...), so slots run at once there too.
+See docs/contributing/parallel-work.md.
 """
 import argparse
 import contextlib
@@ -96,13 +98,13 @@ class Relay(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
-def relayed(m):
+def relayed(m, slot=0):
     """Start a relay for a machine without internet; return the forward, and the shell prefix the job needs."""
     if not m.get("relay"):
         return None, ""
     server = Relay(("127.0.0.1", 0), Tunnel)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    port = int(m.get("relay_port", 18443))
+    port = int(m.get("relay_port", 18443)) + slot
     proxy = f"http://127.0.0.1:{port}"
     java = (f"-Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort={port} -Dhttp.proxyHost=127.0.0.1 "
             f"-Dhttp.proxyPort={port} -Dhttp.nonProxyHosts=localhost|127.*|[::1]")
@@ -117,9 +119,16 @@ def relayed(m):
 def execute(name, m, remote, stdin=None):
     """Run a shell command on the machine, with its relay and lock, and return the exit code."""
     tty = ["-t"] if sys.stdout.isatty() and stdin is None else []
-    single = m.get("slots", 1) == 1 or m.get("relay")
-    with LOCK.held(f"machine-{name}", f"{m['ssh']}: {remote}") if single else contextlib.nullcontext():
-        forward, env = relayed(m)
+    slots, label = m.get("slots", 1), f"{m['ssh']}: {remote}"
+    if slots == 1:
+        guard = LOCK.held(f"machine-{name}", label)
+    elif m.get("relay"):
+        # Each slot of a relayed machine is locked on its own, with its own relay port.
+        guard = LOCK.any_free([f"machine-{name}-{i}" for i in range(slots)], label)
+    else:
+        guard = contextlib.nullcontext()
+    with guard as slot:
+        forward, env = relayed(m, slot or 0)
         # The relay gets its own SSH connection. On the job's connection, a Gradle daemon's idle
         # keep-alive tunnel would keep SSH (and the machine's lock) open after the job had finished.
         tunnel = forward and subprocess.Popen([*SSH, "-N", "-o", "ExitOnForwardFailure=yes", "-R", forward, m["ssh"]],
