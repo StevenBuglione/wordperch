@@ -21,6 +21,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.IOException
@@ -623,6 +624,44 @@ class FakeServer(
             fixture.books.firstOrNull { it.title == n.bookTitle }?.let { put("bookId", it.id) }
         }
     })
+
+    /** The Highlights view's sample (#143): original passages in three of the fixture's books, filtered as the server does. */
+    private fun highlights(q: io.ktor.http.Parameters): JsonObject {
+        val books = fixture.books.take(3)
+        val samples = listOf(
+            Triple(0, "The lamps along the quay came on one at a time, as if someone were walking ahead of us lighting them.", "The quay scene mirrors the opening. #lightbringer #structure"),
+            Triple(0, "She kept the letter folded in her coat for a week before she read it.", ""),
+            Triple(1, "Every map is a decision about what to leave out.", "Good line for the essay on attention. #maps #essay"),
+            Triple(1, "The river had moved twice in living memory, and the town had followed it both times.", "#maps"),
+            Triple(2, "He learned the names of the stars by learning which ones vanished first at dawn.", "Inversion: knowing by absence. #structure"),
+            Triple(0, "Nobody on the island said goodbye; they said see you at the tide.", ""),
+            Triple(2, "The workshop smelled of cedar and of the cold coming in under the door.", "#setting"),
+        )
+        val all = samples.mapIndexed { i, (b, quote, note) ->
+            val book = books[b % books.size]
+            buildJsonObject {
+                put("id", "hl$i"); put("bookId", book.id); put("bookTitle", book.title); put("chapter", 2 + i)
+                put("href", "c${2 + i}.xhtml#${40 * i}"); put("quote", quote); put("note", note)
+                put("tags", JsonArray(Regex("#([a-z]+)").findAll(note).map { JsonPrimitive(it.groupValues[1]) }.toList()))
+                put("createdAt", 1_765_000_000L - i * 190_000L); put("updatedAt", 1_765_000_000L - i * 190_000L)
+            }
+        }
+        val words = q["q"].orEmpty().lowercase().split(' ').filter { it.isNotBlank() }
+        val shown = all.filter { h ->
+            val text = h.toString().lowercase()
+            (q["book"] == null || h["bookId"]?.jsonPrimitive?.content == q["book"]) &&
+                (q["tag"] == null || h["tags"].toString().contains("\"${q["tag"]}\"")) &&
+                (q["from"]?.toLongOrNull()?.let { from -> h["createdAt"]!!.jsonPrimitive.long >= from } ?: true) &&
+                words.all { it.removePrefix("#") in text }
+        }
+        return buildJsonObject {
+            put("highlights", JsonArray(shown)); put("total", shown.size)
+            put("books", JsonArray(books.map { book ->
+                buildJsonObject { put("id", book.id); put("title", book.title); put("count", all.count { it["bookId"]?.jsonPrimitive?.content == book.id }) }
+            }))
+            put("tags", JsonArray(listOf("structure", "maps", "essay", "lightbringer", "setting").map(::JsonPrimitive)))
+        }
+    }
 
     private fun home(tv: Boolean, query: String = ""): JsonObject {
         // Signed in, but the reader's Kavita account sees no library (#196).
@@ -1345,6 +1384,8 @@ class FakeServer(
                 val grade = json.decodeFromString<CardGrade>(request.body.toByteArray().decodeToString())
                 ok(json.encodeToString(review.after(grade.recalled, 100)))
             }
+            path.endsWith("/highlights/export-link") -> ok(buildJsonObject { put("path", "api/v2/highlights/export?ticket=sample") })
+            path.endsWith("/highlights") -> ok(highlights(request.url.parameters))
             path.endsWith("/notebook") -> ok(buildJsonObject { put("notes", notes()) })
             path.endsWith("/home") -> ok(home(tv, request.url.parameters["query"].orEmpty()))
             // Search has its own route: the best match on top, the rest below, from the same fixture books.

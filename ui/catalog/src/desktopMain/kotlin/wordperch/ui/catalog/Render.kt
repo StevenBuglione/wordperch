@@ -206,6 +206,9 @@ private val shots = listOf(
     Shot("cards-answer", clicks = listOf("Review due flashcards", "Reveal answer")) { it.tab("notebook") },
     Shot("cards-done", clicks = listOf("Review due flashcards", "Reveal answer", "Got it  ·  3 days")) { it.tab("notebook") },
     Shot("note-options", clicks = listOf("Note options")) { it.tab("notebook") },
+    Shot("highlights", clicks = listOf("Highlights")) { it.tab("notebook") },
+    Shot("highlights-book", clicks = listOf("Highlights", "All books")) { it.tab("notebook") },
+    Shot("highlights-export", clicks = listOf("Highlights", "Export highlights")) { it.tab("notebook") },
     Shot("personalize") { it.tour = "settings:Personalize" },
     Shot("settings-about", scrollTo = "Connected to") { it.tour = "settings:About" },
     Shot("book") { it.open(Route.Book("75", "Dune")) },
@@ -623,6 +626,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "reading-stats-book" -> device == Device.TV
     // A TV's Display steps through presets with the remote; Custom is on touch screens and the web (#144).
     "page-display-custom" -> device == Device.TV
+    // A TV lists and filters highlights but exports nothing (#143).
+    "highlights-export" -> device == Device.TV
     "talk-keys" -> frame !in setOf("tablet", "web")
     // Select zooms a PDF page only on a TV; a TV has no Details tab or original file to download (#124).
     "reader-pdf-zoom" -> device != Device.TV
@@ -807,7 +812,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override fun voice(scope: CoroutineScope) = talkScript?.let { wordperch.ui.screens.voice.SimulatedVoice(scope, it).also { v -> simulated = v } }
     override val deviceName = "Living room TV"
     // Only the Details scene shows the original file to download (#124); real devices can download.
-    override val canExport get() = preview == "book-details"
+    override val canExport get() = preview == "book-details" || preview.startsWith("highlights")
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
     override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "oidc-admin-sign-in", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "admin-opencode" || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"

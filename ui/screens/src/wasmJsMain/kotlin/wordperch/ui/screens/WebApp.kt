@@ -259,6 +259,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 "remote" -> parts.getOrNull(1)?.let { "remote:$it" }
                 "finish-note" -> parts.getOrNull(1)?.let { "finish-note:$it" }
                 "note-suggestions" -> "note-suggestions"
+                "highlights" -> "highlights"
                 "export" -> "export"
                 "debrief" -> if (parts.size >= 3) "debrief:${parts[1]}:${parts[2]}" else null // i18n-ignore: tour spec
                 "note-history" -> parts.getOrNull(1)?.let { "note-history:$it" }

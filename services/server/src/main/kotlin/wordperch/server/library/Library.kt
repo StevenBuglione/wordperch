@@ -2010,6 +2010,55 @@ internal class Library(
         }
     }
 
+    /** The reader's own highlights across every book (#143), searched and filtered here, a page at a time. */
+    suspend fun highlights(token: String?, display: Boolean, filter: HighlightFilter, cursor: String?): HighlightPage {
+        val who = if (display) displayGrant(token).second else grant(token)
+        val checked = filter.checked()
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, who)) throw ReaderFailure("sign_in_required")
+                HighlightStore.page(db, who.id, checked, cursor)
+            }
+        }
+    }
+
+    /** The highlights [request] picks, as a Markdown or CSV file: for the reader's own devices, never a shared TV. */
+    suspend fun highlightExport(token: String?, request: HighlightExportRequest): ExportFile = highlightFile(grant(token).id, request.checked())
+
+    // As for the account export: a browser or phone downloads through a five-minute, one-use link.
+    private val highlightTickets = java.util.concurrent.ConcurrentHashMap<String, Triple<String, Long, HighlightExportRequest>>()
+
+    suspend fun highlightExportTicket(token: String?, request: HighlightExportRequest): String {
+        val checked = request.checked()
+        val grant = grant(token)
+        val now = clock.instant().epochSecond
+        highlightTickets.entries.removeIf { it.value.second < now }
+        val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+        val ticket = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        highlightTickets[ticket] = Triple(grant.id, now + 300, checked)
+        return ticket
+    }
+
+    suspend fun highlightExportByTicket(ticket: String): ExportFile {
+        val (principal, expires, request) = highlightTickets.remove(ticket) ?: throw ReaderFailure("sign_in_required")
+        if (expires < clock.instant().epochSecond) throw ReaderFailure("sign_in_required")
+        return highlightFile(principal, request)
+    }
+
+    private suspend fun highlightFile(principal: String, request: HighlightExportRequest): ExportFile = withContext(Dispatchers.IO) {
+        store.dataSource.connection.use { db ->
+            val active = db.prepareStatement("SELECT 1 FROM library_reader WHERE id=? AND active=1").use {
+                it.setString(1, principal); it.executeQuery().use { r -> r.next() }
+            }
+            if (!active) throw ReaderFailure("sign_in_required")
+            val now = clock.instant().epochSecond
+            val rows = HighlightStore.matching(db, principal, request.filter)
+            val day = java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC)
+            if (request.format == "csv") ExportFile(HighlightStore.csv(rows).encodeToByteArray(), "WordPerch highlights $day.csv", false)
+            else ExportFile(HighlightStore.markdown(rows, request.filter, now).encodeToByteArray(), "WordPerch highlights $day.md", false)
+        }
+    }
+
     /**
      * [wpm] is the reader's Reading speed on the asking device, for Home's short reads (#99). [utcOffset] is its clock's
      * minutes ahead of UTC, so "the same all day" follows the reader's day; without it, the server's.

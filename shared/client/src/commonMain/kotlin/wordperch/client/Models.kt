@@ -270,6 +270,25 @@ import kotlinx.serialization.json.JsonElement
     val revision: Int? = null,
     val review: wordperch.study.CardReview? = null,
 )
+/** One of the reader's own highlights, with the words they wrote on it (#143). */
+@Serializable data class Highlight(
+    val id: String, val bookId: String, val bookTitle: String, val chapter: Int? = null,
+    /** resource#offset of the passage; null while it waits for its passage in a changed file. */
+    val href: String? = null,
+    val quote: String, val note: String = "", val tags: List<String> = emptyList(), val createdAt: Long, val updatedAt: Long,
+)
+@Serializable data class HighlightBook(val id: String, val title: String, val count: Int)
+/** A page of highlights; [books] and [tags] come with the first page only. */
+@Serializable data class HighlightPage(
+    val highlights: List<Highlight> = emptyList(), val next: String? = null, val total: Int = 0,
+    val books: List<HighlightBook> = emptyList(), val tags: List<String> = emptyList(),
+)
+/** What the Highlights view asks for: every word of [q] (a `#word` is a tag), one book, one tag, and [from]..[to] in epoch seconds. */
+@Serializable data class HighlightFilter(
+    val q: String = "", val book: String? = null, val tag: String? = null, val from: Long? = null, val to: Long? = null,
+)
+/** [format] is "markdown" or "csv". */
+@Serializable data class HighlightExportRequest(val format: String, val filter: HighlightFilter = HighlightFilter())
 @Serializable data class NotebookPage(val notes: List<DisplayNote>, val more: Boolean = false, val forms: Map<String, List<String>> = emptyMap())
 /** A place the reader marked to come back to, with the words it starts on. */
 @Serializable data class ReaderBookmark(

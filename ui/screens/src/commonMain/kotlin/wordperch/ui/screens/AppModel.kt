@@ -359,6 +359,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
     }
     internal var notebookShortcut by mutableStateOf<NotebookShortcut?>(null)
+    /** Which of the Notebook's views is showing: "notes", or "highlights" across every book (#143). */
+    var notebookView by mutableStateOf("notes")
     /** The notes selected in Notes for a suggestion. Held in memory only, never in navigation state. */
     internal var noteSelection: wordperch.ui.screens.notebook.NoteSelection? = null
     /** What drafts a suggestion from selected notes; WordPerch's own, on the device, unless replaced. */
@@ -1058,6 +1060,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             "remote" -> { reset(Route.Home()); open(Route.Remote(parts[1])) }
             "finish-note" -> { reset(Route.Home()); open(Route.FinishNote(parts[1])) }
             "note-suggestions" -> { reset(Route.Home()); open(Route.NoteSuggestions) }
+            "highlights" -> { notebookView = "highlights"; tab("notebook") }
             "export" -> { reset(Route.Home()); open(Route.Export()) }
             "debrief" -> { reset(Route.Home()); open(Route.Debrief(parts[1], "", parts[2].toInt())) }
             "note-history" -> { reset(Route.Home()); open(Route.NoteHistory(parts[1])) }

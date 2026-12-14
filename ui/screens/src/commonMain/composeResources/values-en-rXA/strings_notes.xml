@@ -455,4 +455,52 @@
     <string name="notes_status_refused">⟦Ñöţ åþþļîéđ ŏñé⟧</string>
     <string name="notes_status_undone">⟦Ûñđöñé ŏñ⟧</string>
     <string name="notes_status_kept">⟦Ļéƒţ åš îţ ŵåš ŏñé⟧</string>
+    <string name="notes_highlights_across">⟦Åçŕöšš ýöûŕ ƀööķš ŏñé ţ⟧</string>
+    <plurals name="notes_highlights_count">
+        <item quantity="one">⟦%1$d ĥîĝĥļîĝĥţ ŏñé⟧</item>
+        <item quantity="other">⟦%1$d ĥîĝĥļîĝĥţš ŏñé⟧</item>
+    </plurals>
+    <plurals name="notes_highlights_books">
+        <item quantity="one">⟦%1$d ƀööķ ŏñ⟧</item>
+        <item quantity="other">⟦%1$d ƀööķš ŏñ⟧</item>
+    </plurals>
+    <string name="notes_highlights_line">⟦%1$s îñ %2$s ŏ⟧</string>
+    <plurals name="notes_highlights_found">
+        <item quantity="one">⟦%1$d ĥîĝĥļîĝĥţ ƒöûñđ ŏñé ţ⟧</item>
+        <item quantity="other">⟦%1$d ĥîĝĥļîĝĥţš ƒöûñđ ŏñé ţ⟧</item>
+    </plurals>
+    <string name="notes_highlights_no_matches">⟦Ñö ɱåţçĥéš ŏñé⟧</string>
+    <string name="notes_highlights_none_yet">⟦Ñöñé ýéţ ŏñ⟧</string>
+    <string name="notes_highlights_export_label">⟦Éхþöŕţ ĥîĝĥļîĝĥţš ŏñé ţ⟧</string>
+    <string name="notes_highlights_search">⟦Šéåŕçĥ þåššåĝéš, ñöţéš öŕ ƀööķš ŏñé ţŵŏ ţ⟧</string>
+    <string name="notes_highlights_all_tags">⟦Åļļ ţåĝš ŏñ⟧</string>
+    <string name="notes_highlights_empty_title">⟦Ñö ĥîĝĥļîĝĥţš ýéţ ŏñé ţ⟧</string>
+    <string name="notes_highlights_empty">⟦Ĥöļđ å þåššåĝé ŵĥîļé ýöû ŕéåđ ţö ĥîĝĥļîĝĥţ îţ. Éʋéŕý ĥîĝĥļîĝĥţ ƒŕöɱ éʋéŕý ƀööķ ĝåţĥéŕš ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧</string>
+    <string name="notes_highlights_empty_tv">⟦Ĥîĝĥļîĝĥţš ýöû ɱåķé ŵĥîļé ŕéåđîñĝ öñ ýöûŕ þĥöñé, ţåƀļéţ öŕ çöɱþûţéŕ ĝåţĥéŕ ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="notes_highlights_no_match_title">⟦Ñö ɱåţçĥîñĝ ĥîĝĥļîĝĥţš ŏñé ţŵŏ⟧</string>
+    <string name="notes_highlights_no_match">⟦Ţŕý åñöţĥéŕ ŵöŕđ, öŕ šĥöŵ éʋéŕý ĥîĝĥļîĝĥţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
+    <string name="notes_highlights_loading_more">⟦Ļöåđîñĝ ɱöŕé… ŏñé⟧</string>
+    <string name="notes_highlights_more_failed">⟦Çöûļđñ’ţ ļöåđ ɱöŕé ĥîĝĥļîĝĥţš. %1$s ŏñé ţŵŏ ţ⟧</string>
+    <string name="notes_highlights_sheet_book">⟦Ɓööķ ŏ⟧</string>
+    <string name="notes_highlights_sheet_tag">⟦Ţåĝ ŏ⟧</string>
+    <string name="notes_highlights_sheet_when">⟦Ŵĥéñ ŏ⟧</string>
+    <string name="notes_highlights_tagged">⟦Šĥöŵ ĥîĝĥļîĝĥţš ţåĝĝéđ %1$s ŏñé ţŵŏ⟧</string>
+    <string name="notes_highlights_waiting">⟦Ŵåîţîñĝ ƒöŕ îţš þļåçé îñ å çĥåñĝéđ ƀööķ ŏñé ţŵŏ ţĥŕé⟧</string>
+    <plurals name="notes_highlights_export_some">
+        <item quantity="one">⟦Ţĥé %1$d ĥîĝĥļîĝĥţ ţĥåţ ɱåţçĥéš ŵĥåţ ýöû çĥöšé. ŏñé ţŵŏ ţĥŕéé⟧</item>
+        <item quantity="other">⟦Ţĥé %1$d ĥîĝĥļîĝĥţš ţĥåţ ɱåţçĥ ŵĥåţ ýöû çĥöšé. ŏñé ţŵŏ ţĥŕéé⟧</item>
+    </plurals>
+    <plurals name="notes_highlights_export_all">
+        <item quantity="one">⟦Ýöûŕ %1$d ĥîĝĥļîĝĥţ, ĝŕöûþéđ ƀý ƀööķ. ŏñé ţŵŏ ţĥ⟧</item>
+        <item quantity="other">⟦Åļļ %1$d öƒ ýöûŕ ĥîĝĥļîĝĥţš, ĝŕöûþéđ ƀý ƀööķ. ŏñé ţŵŏ ţĥŕé⟧</item>
+    </plurals>
+    <string name="notes_highlights_markdown_about">⟦Ƒöŕ å ñöţéš åþþ šûçĥ åš Öƀšîđîåñ: éåçĥ þåššåĝé ǫûöţéđ, ŵîţĥ ýöûŕ ñöţéš åñđ ţåĝš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
+    <string name="notes_highlights_csv_about">⟦Ƒöŕ å šþŕéåđšĥééţ: öñé ŕöŵ å ĥîĝĥļîĝĥţ, ŵîţĥ îţš ƀööķ, çĥåþţéŕ, ñöţé, ţåĝš åñđ đåţéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šî⟧</string>
+    <string name="notes_highlights_share">⟦Šĥåŕé ŏñ⟧</string>
+    <string name="notes_highlights_downloading">⟦Ýöûŕ ĥîĝĥļîĝĥţš åŕé đöŵñļöåđîñĝ. ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="notes_highlights_copied">⟦Ĥîĝĥļîĝĥţš çöþîéđ. ŏñé ţ⟧</string>
+    <string name="notes_highlights_any_time">⟦Åñý ţîɱé ŏñ⟧</string>
+    <string name="notes_highlights_past_week">⟦Þåšţ ŵééķ ŏñé⟧</string>
+    <string name="notes_highlights_past_month">⟦Þåšţ ɱöñţĥ ŏñé⟧</string>
+    <string name="notes_highlights_past_year">⟦Þåšţ ýéåŕ ŏñé⟧</string>
 </resources>

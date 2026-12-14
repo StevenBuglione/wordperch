@@ -346,6 +346,33 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.notebook(call.readerToken(), false, query["before"], query["afterId"]))
     }
+    // The reader's own highlights across every book (#143): searched, filtered and paged here, and exported.
+    get("/api/v2/highlights") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val q = call.request.queryParameters
+        call.privateResponse()
+        call.respond(library.highlights(call.readerToken(), false, highlightFilter(q), q["cursor"]))
+    }
+    post("/api/v2/highlights/export-link") {
+        if (!call.trustedMutation(config)) return@post
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val request = call.sourceRequest<HighlightExportRequest>("invalid_export", 2_000) ?: return@post
+        val ticket = library.highlightExportTicket(call.readerToken(), request)
+        call.privateResponse()
+        call.respond(ExportLink("api/v2/highlights/export?ticket=$ticket"))
+    }
+    get("/api/v2/highlights/export") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val q = call.request.queryParameters
+        val ticket = q["ticket"]?.takeIf { it.length == 43 }
+        val file = if (ticket != null) library.highlightExportByTicket(ticket)
+            else library.highlightExport(call.readerToken(), HighlightExportRequest(q["format"] ?: "markdown", highlightFilter(q)))
+        call.privateResponse()
+        call.response.header(HttpHeaders.ContentDisposition,
+            io.ktor.http.ContentDisposition.Attachment.withParameter(io.ktor.http.ContentDisposition.Parameters.FileName, file.name).toString())
+        call.respondBytes(file.bytes, if (file.name.endsWith(".csv")) ContentType.Text.CSV.withParameter("charset", "utf-8")
+            else ContentType("text", "markdown").withParameter("charset", "utf-8"))
+    }
     get("/api/v2/home") {
         val library = setup?.active
         val query = call.request.queryParameters["query"].orEmpty().trim()
@@ -419,3 +446,8 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
     }
 }
 
+/** A highlights filter (#143) from a request's query: q, book, tag, and from and to in epoch seconds. */
+internal fun highlightFilter(q: io.ktor.http.Parameters): HighlightFilter {
+    fun seconds(name: String) = q[name]?.let { it.toLongOrNull() ?: throw ReaderFailure("invalid_highlight_query") }
+    return HighlightFilter(q["q"].orEmpty(), q["book"]?.takeIf { it.isNotEmpty() }, q["tag"]?.takeIf { it.isNotEmpty() }, seconds("from"), seconds("to"))
+}

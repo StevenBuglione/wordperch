@@ -96,6 +96,10 @@ internal val LocalNoteTop = staticCompositionLocalOf { WindowInsets(0) }
 
 @Composable
 fun NotebookScreen(model: AppModel) {
+    if (model.notebookView == "highlights") {
+        HighlightsView(model)
+        return
+    }
     val owner = model.noteOwner()
     val book = rememberLoad(model.client, owner) { model.loadNotebook() }
     when (val st = book.state) {
@@ -414,6 +418,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
             .widthIn(max = if (tv) 1920.dp else 1500.dp).fillMaxSize().padding(horizontal = margin).padding(top = top)
         Column(frame, verticalArrangement = Arrangement.spacedBy(if (tv) 22.dp else if (short) 4.dp else 14.dp)) {
             if (!inspect) {
+                NotebookViews(model)
                 head()
                 val pending = model.cardQueue.waiting.size
                 if (pending > 0) WpText(pluralStringResource(Res.plurals.notes_reviews_waiting, pending, pending),

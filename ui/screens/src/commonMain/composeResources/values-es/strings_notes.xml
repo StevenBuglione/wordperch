@@ -484,4 +484,54 @@
     <string name="notes_status_refused">No aplicado</string>
     <string name="notes_status_undone">Deshecho</string>
     <string name="notes_status_kept">Se dejó como estaba</string>
+
+    <!-- Highlights across every book (#143) -->
+    <string name="notes_highlights_across">En todos tus libros</string>
+    <plurals name="notes_highlights_count">
+        <item quantity="one">%1$d resaltado</item>
+        <item quantity="other">%1$d resaltados</item>
+    </plurals>
+    <plurals name="notes_highlights_books">
+        <item quantity="one">%1$d libro</item>
+        <item quantity="other">%1$d libros</item>
+    </plurals>
+    <string name="notes_highlights_line">%1$s en %2$s</string>
+    <plurals name="notes_highlights_found">
+        <item quantity="one">%1$d resaltado encontrado</item>
+        <item quantity="other">%1$d resaltados encontrados</item>
+    </plurals>
+    <string name="notes_highlights_no_matches">Sin resultados</string>
+    <string name="notes_highlights_none_yet">Aún ninguno</string>
+    <string name="notes_highlights_export_label">Exportar resaltados</string>
+    <string name="notes_highlights_search">Busca pasajes, notas o libros</string>
+    <string name="notes_highlights_all_tags">Todas las etiquetas</string>
+    <string name="notes_highlights_empty_title">Aún no hay resaltados</string>
+    <string name="notes_highlights_empty">Mantén pulsado un pasaje mientras lees para resaltarlo. Aquí se reúnen los resaltados de todos tus libros.</string>
+    <string name="notes_highlights_empty_tv">Aquí se reúnen los resaltados que haces al leer en tu teléfono, tableta u ordenador.</string>
+    <string name="notes_highlights_no_match_title">Ningún resaltado coincide</string>
+    <string name="notes_highlights_no_match">Prueba con otra palabra o muestra todos los resaltados.</string>
+    <string name="notes_highlights_loading_more">Cargando más…</string>
+    <string name="notes_highlights_more_failed">No se pudieron cargar más resaltados. %1$s</string>
+    <string name="notes_highlights_sheet_book">Libro</string>
+    <string name="notes_highlights_sheet_tag">Etiqueta</string>
+    <string name="notes_highlights_sheet_when">Cuándo</string>
+    <string name="notes_highlights_tagged">Mostrar resaltados con la etiqueta %1$s</string>
+    <string name="notes_highlights_waiting">Esperando su lugar en un libro que cambió</string>
+    <plurals name="notes_highlights_export_some">
+        <item quantity="one">El %1$d resaltado que coincide con lo que elegiste.</item>
+        <item quantity="other">Los %1$d resaltados que coinciden con lo que elegiste.</item>
+    </plurals>
+    <plurals name="notes_highlights_export_all">
+        <item quantity="one">Tu %1$d resaltado, agrupado por libro.</item>
+        <item quantity="other">Tus %1$d resaltados, agrupados por libro.</item>
+    </plurals>
+    <string name="notes_highlights_markdown_about">Para una app de notas como Obsidian: cada pasaje citado, con tus notas y etiquetas.</string>
+    <string name="notes_highlights_csv_about">Para una hoja de cálculo: una fila por resaltado, con su libro, capítulo, nota, etiquetas y fechas.</string>
+    <string name="notes_highlights_share">Compartir</string>
+    <string name="notes_highlights_downloading">Tus resaltados se están descargando.</string>
+    <string name="notes_highlights_copied">Resaltados copiados.</string>
+    <string name="notes_highlights_any_time">Cualquier fecha</string>
+    <string name="notes_highlights_past_week">Última semana</string>
+    <string name="notes_highlights_past_month">Último mes</string>
+    <string name="notes_highlights_past_year">Último año</string>
 </resources>

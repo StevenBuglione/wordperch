@@ -168,6 +168,12 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.notebook(call.request.cookies[displayCookie], true, query["before"], query["afterId"]))
     }
+    get("/api/v2/display/highlights") {
+        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+        val q = call.request.queryParameters
+        call.privateResponse()
+        call.respond(library.highlights(call.request.cookies[displayCookie], true, wordperch.server.content.highlightFilter(q), q["cursor"]))
+    }
     get("/api/v2/display/home") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches)

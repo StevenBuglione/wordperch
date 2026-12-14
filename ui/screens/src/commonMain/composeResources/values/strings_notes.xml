@@ -484,4 +484,54 @@
     <string name="notes_status_refused">Not applied</string>
     <string name="notes_status_undone">Undone</string>
     <string name="notes_status_kept">Left as it was</string>
+
+    <!-- Highlights across every book (#143) -->
+    <string name="notes_highlights_across">Across your books</string>
+    <plurals name="notes_highlights_count">
+        <item quantity="one">%1$d highlight</item>
+        <item quantity="other">%1$d highlights</item>
+    </plurals>
+    <plurals name="notes_highlights_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="notes_highlights_line">%1$s in %2$s</string>
+    <plurals name="notes_highlights_found">
+        <item quantity="one">%1$d highlight found</item>
+        <item quantity="other">%1$d highlights found</item>
+    </plurals>
+    <string name="notes_highlights_no_matches">No matches</string>
+    <string name="notes_highlights_none_yet">None yet</string>
+    <string name="notes_highlights_export_label">Export highlights</string>
+    <string name="notes_highlights_search">Search passages, notes or books</string>
+    <string name="notes_highlights_all_tags">All tags</string>
+    <string name="notes_highlights_empty_title">No highlights yet</string>
+    <string name="notes_highlights_empty">Hold a passage while you read to highlight it. Every highlight from every book gathers here.</string>
+    <string name="notes_highlights_empty_tv">Highlights you make while reading on your phone, tablet or computer gather here.</string>
+    <string name="notes_highlights_no_match_title">No matching highlights</string>
+    <string name="notes_highlights_no_match">Try another word, or show every highlight.</string>
+    <string name="notes_highlights_loading_more">Loading more…</string>
+    <string name="notes_highlights_more_failed">Couldn’t load more highlights. %1$s</string>
+    <string name="notes_highlights_sheet_book">Book</string>
+    <string name="notes_highlights_sheet_tag">Tag</string>
+    <string name="notes_highlights_sheet_when">When</string>
+    <string name="notes_highlights_tagged">Show highlights tagged %1$s</string>
+    <string name="notes_highlights_waiting">Waiting for its place in a changed book</string>
+    <plurals name="notes_highlights_export_some">
+        <item quantity="one">The %1$d highlight that matches what you chose.</item>
+        <item quantity="other">The %1$d highlights that match what you chose.</item>
+    </plurals>
+    <plurals name="notes_highlights_export_all">
+        <item quantity="one">Your %1$d highlight, grouped by book.</item>
+        <item quantity="other">All %1$d of your highlights, grouped by book.</item>
+    </plurals>
+    <string name="notes_highlights_markdown_about">For a notes app such as Obsidian: each passage quoted, with your notes and tags.</string>
+    <string name="notes_highlights_csv_about">For a spreadsheet: one row a highlight, with its book, chapter, note, tags and dates.</string>
+    <string name="notes_highlights_share">Share</string>
+    <string name="notes_highlights_downloading">Your highlights are downloading.</string>
+    <string name="notes_highlights_copied">Highlights copied.</string>
+    <string name="notes_highlights_any_time">Any time</string>
+    <string name="notes_highlights_past_week">Past week</string>
+    <string name="notes_highlights_past_month">Past month</string>
+    <string name="notes_highlights_past_year">Past year</string>
 </resources>

@@ -3976,6 +3976,79 @@
         }
       }
     },
+    "/api/v2/highlights": {
+      "get": {
+        "operationId": "readerHighlights",
+        "parameters": [
+          {"name": "q", "in": "query", "schema": {"type": "string"}, "description": "Every word must match the passage, the note, the book title or the chapter; a #word is a tag."},
+          {"name": "book", "in": "query", "schema": {"type": "string"}, "description": "One book's id."},
+          {"name": "tag", "in": "query", "schema": {"type": "string"}, "description": "One tag, without #."},
+          {"name": "from", "in": "query", "schema": {"type": "integer"}, "description": "Created at or after, in epoch seconds."},
+          {"name": "to", "in": "query", "schema": {"type": "integer"}, "description": "Created before, in epoch seconds."},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}, "description": "The page before's next."}
+        ],
+        "responses": {
+          "200": {"description": "Up to fifty of the reader's own highlights, newest first; the first page also lists their books and tags.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HighlightPage"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/highlights": {
+      "get": {
+        "operationId": "displayHighlights",
+        "parameters": [
+          {"name": "q", "in": "query", "schema": {"type": "string"}, "description": "Every word must match the passage, the note, the book title or the chapter; a #word is a tag."},
+          {"name": "book", "in": "query", "schema": {"type": "string"}, "description": "One book's id."},
+          {"name": "tag", "in": "query", "schema": {"type": "string"}, "description": "One tag, without #."},
+          {"name": "from", "in": "query", "schema": {"type": "integer"}, "description": "Created at or after, in epoch seconds."},
+          {"name": "to", "in": "query", "schema": {"type": "integer"}, "description": "Created before, in epoch seconds."},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}, "description": "The page before's next."}
+        ],
+        "responses": {
+          "200": {"description": "The TV's reader's highlights, as for the reader's own devices.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HighlightPage"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/highlights/export-link": {
+      "post": {
+        "operationId": "readerHighlightExportLink",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HighlightExportRequest"}}}},
+        "responses": {
+          "200": {"description": "A one-use link to the highlights export", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportLink"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/highlights/export": {
+      "get": {
+        "operationId": "readerHighlightExport",
+        "parameters": [
+          {"name": "format", "in": "query", "schema": {"type": "string", "enum": ["markdown", "csv"]}},
+          {"name": "q", "in": "query", "schema": {"type": "string"}, "description": "Every word must match the passage, the note, the book title or the chapter; a #word is a tag."},
+          {"name": "book", "in": "query", "schema": {"type": "string"}, "description": "One book's id."},
+          {"name": "tag", "in": "query", "schema": {"type": "string"}, "description": "One tag, without #."},
+          {"name": "from", "in": "query", "schema": {"type": "integer"}, "description": "Created at or after, in epoch seconds."},
+          {"name": "to", "in": "query", "schema": {"type": "integer"}, "description": "Created before, in epoch seconds."},
+          {"name": "ticket", "in": "query", "required": false, "schema": {"type": "string", "minLength": 43, "maxLength": 43}}
+        ],
+        "responses": {
+          "200": {"description": "The highlights as Markdown or CSV, as an attachment", "content": {"text/markdown": {"schema": {"type": "string"}}, "text/csv": {"schema": {"type": "string"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/notebook": {
       "get": {
         "operationId": "readerNotebook",
@@ -14242,6 +14315,53 @@
         "type": "object",
         "required": ["state"],
         "properties": {"state": {"type": "string", "enum": ["new", "read", "done"]}}
+      },
+      "HighlightEntry": {
+        "type": "object",
+        "required": ["id", "bookId", "bookTitle", "quote", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "bookId": {"type": "string"},
+          "bookTitle": {"type": "string"},
+          "chapter": {"type": ["integer", "null"], "description": "The chapter's number in reading order."},
+          "href": {"type": ["string", "null"], "description": "resource#offset of the passage; absent while it waits for its passage in a changed file."},
+          "quote": {"type": "string"},
+          "note": {"type": "string", "description": "The reader's own words on it; empty for a plain highlight."},
+          "tags": {"type": "array", "items": {"type": "string"}, "description": "The note's #tags, lower-cased."},
+          "createdAt": {"type": "integer"},
+          "updatedAt": {"type": "integer"}
+        }
+      },
+      "HighlightBookCount": {
+        "type": "object",
+        "required": ["id", "title", "count"],
+        "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "count": {"type": "integer"}}
+      },
+      "HighlightPage": {
+        "type": "object",
+        "required": ["highlights"],
+        "properties": {
+          "highlights": {"type": "array", "items": {"$ref": "#/components/schemas/HighlightEntry"}},
+          "next": {"type": ["string", "null"], "description": "Pass back as cursor for the next page; absent on the last."},
+          "total": {"type": "integer", "description": "Every highlight the filter matches, on all pages."},
+          "books": {"type": "array", "items": {"$ref": "#/components/schemas/HighlightBookCount"}, "description": "First page only."},
+          "tags": {"type": "array", "items": {"type": "string"}, "description": "First page only, most used first."}
+        }
+      },
+      "HighlightFilter": {
+        "type": "object",
+        "properties": {
+          "q": {"type": "string"}, "book": {"type": ["string", "null"]}, "tag": {"type": ["string", "null"]},
+          "from": {"type": ["integer", "null"]}, "to": {"type": ["integer", "null"]}
+        }
+      },
+      "HighlightExportRequest": {
+        "type": "object",
+        "required": ["format"],
+        "properties": {
+          "format": {"type": "string", "enum": ["markdown", "csv"]},
+          "filter": {"$ref": "#/components/schemas/HighlightFilter"}
+        }
       },
       "ExportLink": {
         "type": "object",

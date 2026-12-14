@@ -48,7 +48,7 @@ internal object ApiRoutes {
         for (path in listOf("/api/v2/home", "/api/v2/books", "/api/v2/books/{id}", "/api/v2/books/{id}/cover", "/api/v2/books/{id}/detail",
             "/api/v2/books/{id}/next-issue", "/api/v2/series", "/api/v2/series/{id}", "/api/v2/authors", "/api/v2/authors/{id}", "/api/v2/search"))
             add(rule(get, path, ApiScope.LIBRARY_READ))
-        for (path in listOf("/api/v2/books/{id}/notes", "/api/v2/books/{id}/bookmarks", "/api/v2/notebook", "/api/v2/notes/search",
+        for (path in listOf("/api/v2/books/{id}/notes", "/api/v2/books/{id}/bookmarks", "/api/v2/notebook", "/api/v2/notes/search", "/api/v2/highlights", "/api/v2/highlights/export",
             "/api/v2/notes/{note}/revisions"))
             add(rule(get, path, ApiScope.NOTES_READ))
         add(rule(HttpMethod.Post, "/api/v2/books/{id}/notes", ApiScope.NOTES_WRITE))

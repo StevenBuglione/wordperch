@@ -216,6 +216,30 @@ class WordPerchClient(
             mutation(); contentType(ContentType.Application.Json); setBody(grade)
         }.ok()
 
+    /** The reader's own highlights across books (#143), newest first, a page at a time; a TV asks for its reader's. */
+    suspend fun highlights(display: Boolean, filter: HighlightFilter, cursor: String? = null): HighlightPage =
+        http.get("api/v2/" + (if (display) "display/" else "") + "highlights") {
+            highlightParameters(filter)
+            if (cursor != null) parameter("cursor", cursor)
+        }.ok()
+    /** A link a browser can download the highlights export from, once, in the next five minutes. */
+    suspend fun highlightExportLink(request: HighlightExportRequest): String = "$baseUrl/" + http.post("api/v2/highlights/export-link") {
+        mutation(); contentType(ContentType.Application.Json); setBody(request)
+    }.ok<ExportLink>().path
+    /** The highlights export itself, as text, for a phone's share sheet. */
+    suspend fun highlightExport(request: HighlightExportRequest): String = http.get("api/v2/highlights/export") {
+        parameter("format", request.format)
+        highlightParameters(request.filter)
+    }.let { if (it.status.isSuccess()) it.body<ByteArray>().decodeToString() else it.ok<String>() }
+
+    private fun io.ktor.client.request.HttpRequestBuilder.highlightParameters(filter: HighlightFilter) {
+        if (filter.q.isNotBlank()) parameter("q", filter.q.trim())
+        filter.book?.let { parameter("book", it) }
+        filter.tag?.let { parameter("tag", it) }
+        filter.from?.let { parameter("from", it) }
+        filter.to?.let { parameter("to", it) }
+    }
+
     /** A page across books, ordered by the last change and note id. */
     suspend fun notebook(display: Boolean, after: DisplayNote? = null): NotebookPage =
         http.get("api/v2/" + (if (display) "display/" else "") + "notebook") {
