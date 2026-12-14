@@ -1,5 +1,8 @@
 package wordperch.server
 
+import wordperch.intelligence.sandbox.TurnBridge
+import wordperch.intelligence.sandbox.TurnTools
+
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,6 +110,71 @@ class OpenCodeAllowlistTest {
             assertEquals("OpenCode used a tool outside the allowlist", failure.detail, "$agent")
         }
         assertTrue(bench.router.sent.isEmpty(), "nothing reached OpenRouter")
+        settle()
+        assertEquals(0, openCode.alive)
+    }
+
+    /** A chat turn (#215): WordPerch's turn tools on the server through the turn's bridge, with the turn's token alone. */
+    @Test fun aChatTurnReachesOnlyWordPerchsTurnToolsWithTheTurnsToken() {
+        val token = "wpt_" + "T".repeat(43)
+        val turn = TurnTools("http://10.89.0.9:8090/mcp", token, "10.89.0.9")
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+        openCode.turnServer = { auth, body -> seen += auth to body; 200 to """{"jsonrpc":"2.0","id":7,"result":{"isError":false}}""" }
+        openCode.agent = OpenCodeStandIn.Agent.TURN_TOOL
+        val outcome = openCode.containers.run(bench.router.good, StandInRouter.ROUTE.model, pinned, "What has happened so far?", 20, turn = turn)
+        assertEquals("[wordperch_list_chapters:completed]", outcome.calls.toString())
+        assertEquals("Bearer $token", seen.single().first)
+        assertTrue("list_chapters" in seen.single().second)
+
+        // Two containers: no tools of its own and nothing staged; OpenCode reaches the bridge directly.
+        val (_, agent) = openCode.created.also { assertEquals(2, it.size) }
+        assertEquals("localhost,127.0.0.1,::1,10.89.0.9", env(agent)["NO_PROXY"])
+        val config = Json.parseToJsonElement(env(agent).getValue("OPENCODE_CONFIG_CONTENT")).jsonObject
+        val server = config["mcp"]!!.jsonObject["servers"]!!.jsonObject.also { assertEquals(setOf("wordperch"), it.keys) }["wordperch"]!!.jsonObject
+        assertEquals("http://10.89.0.9:8090/mcp", server["url"]!!.jsonPrimitive.content)
+        assertEquals("Bearer $token", server["headers"]!!.jsonObject["Authorization"]!!.jsonPrimitive.content)
+        // Only WordPerch's tools are allowed: no read, since a turn has no staged files.
+        val allowed = config["permissions"]!!.jsonArray.map { it.jsonObject }.filter { it["effect"]!!.jsonPrimitive.content == "allow" }
+        assertEquals(listOf("wordperch_*"), allowed.map { it["action"]!!.jsonPrimitive.content })
+        assertTrue(config["policies"]!!.jsonArray.any { it.jsonObject["action"]!!.jsonPrimitive.content == "tool.use" &&
+            it.jsonObject["resource"]!!.jsonPrimitive.content == "read*" && it.jsonObject["effect"]!!.jsonPrimitive.content == "deny" })
+        assertTrue(openCode.engine.calls.none { it.method == "PUT" }, "nothing is staged")
+
+        // A read, an allowlist tool or a shell is outside a turn's tools and stops it.
+        for (agentKind in listOf(OpenCodeStandIn.Agent.TOOL, OpenCodeStandIn.Agent.PASSAGE_TOOL, OpenCodeStandIn.Agent.SHELL)) {
+            openCode.agent = agentKind
+            val failure = assertFailsWith<OpenCodeFailure>("$agentKind") {
+                openCode.containers.run(bench.router.good, StandInRouter.ROUTE.model, pinned, "What has happened so far?", 20, turn = turn)
+            }
+            assertEquals(OpenCodeProblem.TOOL, failure.problem, "$agentKind")
+        }
+        settle()
+        assertEquals(0, openCode.alive)
+    }
+
+    /** The bridge (#215) passes a turn's calls to the server's handler and its answers back, and goes when closed. */
+    @Test fun aTurnsBridgeCarriesItsCallsToTheServerAndBack() {
+        val seen = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+        val bridge = TurnBridge.start(openCode.runtime, openCode.toolsImage, "opencode", "http://10.89.0.3:3128") { auth, body ->
+            seen += auth to body
+            200 to """{"jsonrpc":"2.0","id":7,"result":{"isError":false}}"""
+        }
+        val spec = openCode.created.single()
+        assertEquals(listOf("-bridge", "-listen", ":8090"), spec["Cmd"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(env(spec).keys.none { "TOKEN" in it || "OPENCODE" in it }, "nothing of the turn in its settings")
+        val token = "wpt_" + "B".repeat(43)
+        val turn = bridge.tools(token)
+        assertEquals("http://${bridge.address}:8090/mcp", turn.url)
+
+        openCode.agent = OpenCodeStandIn.Agent.TURN_TOOL
+        val outcome = openCode.containers.run(bench.router.good, StandInRouter.ROUTE.model, pinned, "Who is Jory?", 20, turn = turn)
+        assertEquals("[wordperch_list_chapters:completed]", outcome.calls.toString())
+        assertEquals("Bearer $token", seen.single().first)
+        // A failure in the server's handler is a gateway error, never an answer.
+        val failing = TurnBridge.start(openCode.runtime, openCode.toolsImage, "opencode", "http://10.89.0.3:3128") { _, _ -> error("down") }
+        assertEquals(502, openCode.bridgeCall("Bearer $token", "{}").first)
+        failing.close()
+        bridge.close()
         settle()
         assertEquals(0, openCode.alive)
     }

@@ -55,6 +55,7 @@ import wordperch.server.mcp.BookTools
 import wordperch.server.mcp.Mcp
 import wordperch.server.mcp.TurnBudget
 import wordperch.server.mcp.TurnTokens
+import wordperch.server.mcp.turnAnswer
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
@@ -555,5 +556,31 @@ class AgentMcpTest {
         assertEquals("book_private_from_ai", running.tool("get_chapter", "chapter" to 1).refused())
         assertEquals("book_private_from_ai", running.tool("list_notes").refused())
         TurnTokens.revoke("turn-d")
+    }
+
+    /** A harness in its sandbox reaches the turn tools only through the turn's bridge (#215), with the turn's token. */
+    @Test fun aTurnsBridgeAnswersOnlyALiveTurnToken() = scenario { world ->
+        assertEquals(Mcp.TURN_TOOLS.map { it.name }, wordperch.intelligence.sandbox.TurnTools.NAMES, "the harnesses allow the server's turn tools")
+        val (_, own) = token(alice)
+        val lantern = agent(own).find("The Lantern Road")
+        read(world, alice, "alice", lantern, secondRead = 500)
+        val library = world.setup.active
+        val turn = TurnTokens.mint("alice", lantern, "turn-bridge")
+        val list = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""
+
+        val (status, body) = turnAnswer(library, "Bearer ${turn.secret}", list)
+        assertEquals(200, status)
+        val names = Json.parseToJsonElement(body).jsonObject["result"]!!.jsonObject["tools"]!!.jsonArray.map { it.jsonObject["name"]!!.jsonPrimitive.content }
+        assertEquals(Mcp.TURN_TOOLS.map { it.name }, names)
+        val past = """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_chapter","arguments":{"chapter":3}}}"""
+        assertTrue("passage_not_read" in turnAnswer(library, "Bearer ${turn.secret}", past).second)
+        // A notification gets no body.
+        assertEquals(202 to "", turnAnswer(library, "Bearer ${turn.secret}", """{"jsonrpc":"2.0","method":"notifications/initialized"}"""))
+
+        // The reader's own token, anything else, or the turn once it ends: nothing.
+        assertEquals(401, turnAnswer(library, "Bearer $own", list).first)
+        assertEquals(401, turnAnswer(library, "", list).first)
+        TurnTokens.revoke("turn-bridge")
+        assertEquals(401, turnAnswer(library, "Bearer ${turn.secret}", list).first)
     }
 }

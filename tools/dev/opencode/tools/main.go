@@ -211,8 +211,16 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	listen := ":8090"
-	if len(os.Args) == 3 && os.Args[1] == "-listen" {
-		listen = os.Args[2]
+	args := os.Args[1:]
+	if len(args) > 0 && args[0] == "-bridge" {
+		if len(args) == 3 && args[1] == "-listen" {
+			listen = args[2]
+		}
+		runBridge(listen)
+		return
+	}
+	if len(args) == 2 && args[0] == "-listen" {
+		listen = args[1]
 	}
 	b, err := readBundle(os.Stdin)
 	if err != nil {

@@ -25,6 +25,7 @@ import wordperch.intelligence.sandbox.SandboxRole
 import wordperch.intelligence.sandbox.RuntimeStatus
 import wordperch.intelligence.sandbox.SandboxRun
 import wordperch.intelligence.sandbox.TarEntry
+import wordperch.intelligence.sandbox.TurnTools
 import wordperch.intelligence.PassagePlan
 
 /*
@@ -218,6 +219,36 @@ object ClaudeProcess {
         "--system-prompt", PassagePlan.instructions, "--json-schema", schema,
     )
 
+    /**
+     * One chat turn (#215): as [explainArguments], but with WordPerch's MCP server for this turn as the only server and
+     * its tools as the only ones allowed. Built-in tools stay off (`--tools ""`), and `dontAsk` refuses anything else.
+     * The turn's token goes only in that server's header.
+     */
+    fun turnArguments(model: ClaudeModel, tools: TurnTools, instructions: String): List<String> {
+        require(instructions.isNotBlank() && instructions.length <= 20_000) { "instructions" }
+        val servers = buildJsonObject {
+            putJsonObject("mcpServers") {
+                putJsonObject(TurnTools.SERVER) {
+                    put("type", "http"); put("url", tools.url)
+                    putJsonObject("headers") { put("Authorization", tools.bearer) }
+                }
+            }
+        }
+        return listOf(
+            "--print", "--input-format", "text", "--output-format", "stream-json", "--verbose",
+            "--tools", "", "--strict-mcp-config", "--mcp-config", servers.toString(),
+            "--allowedTools", turnTools.joinToString(","),
+            "--setting-sources", "", "--settings", """{"disableAllHooks":true}""",
+            "--disable-slash-commands", "--no-session-persistence", "--no-chrome",
+            "--permission-mode", "dontAsk", "--permission-prompts", "none",
+            "--model", model.alias, "--effort", "low",
+            "--system-prompt", instructions,
+        )
+    }
+
+    /** The names Claude gives WordPerch's turn tools: `mcp__<server>__<tool>`. */
+    val turnTools: List<String> = TurnTools.NAMES.map { "mcp__${TurnTools.SERVER}__$it" }
+
     val statusArguments = listOf("auth", "status", "--json")
     val signInArguments = listOf("auth", "login", "--claudeai")
     val signOutArguments = listOf("auth", "logout")
@@ -246,6 +277,9 @@ interface ClaudeRuntime {
     /** The qualified version this runtime starts, checked against the session's own report. */
     val version: String
     fun start(arguments: List<String>): ClaudeRun
+    /** A chat turn's run, which reaches WordPerch's tools for that turn directly at [tools]' address (#215). */
+    fun start(arguments: List<String>, tools: TurnTools): ClaudeRun =
+        throw ClaudeFailure(ClaudeProblem.SANDBOX, "This Claude can't reach WordPerch's tools")
 }
 
 /**
@@ -284,8 +318,9 @@ class ClaudeContainers(
      * Claude through the image's launcher on a copy of it that goes with the container (#175). [nonce] marks the
      * launcher's report of a refreshed sign-in, which only WordPerch reads.
      */
-    fun sandboxRun(volume: String, arguments: List<String>, nonce: String = newNonce()): SandboxRun = sandboxed {
-        val network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy())
+    fun sandboxRun(volume: String, arguments: List<String>, nonce: String = newNonce(), direct: List<String> = emptyList()): SandboxRun = sandboxed {
+        // A chat turn's tools (#215) are reached directly on the internal network; everything else goes through the proxy.
+        val network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy(), direct)
         if (writes(arguments)) SandboxRun(SandboxRole.AGENT, image, arguments, entrypoint = listOf(ClaudeImage.BINARY),
             environment = ClaudeProcess.environment, volume = volume, network = network,
             memoryMiB = 2048, processes = 256, provider = PROVIDER)
@@ -300,7 +335,7 @@ class ClaudeContainers(
      */
     fun recorded(version: String, sha256: String, volume: String): ClaudeRuntime = RecordedClaude(version, sha256, volume, this)
 
-    internal fun start(sha256: String, volume: String, arguments: List<String>): ClaudeRun = sandboxed {
+    internal fun start(sha256: String, volume: String, arguments: List<String>, direct: List<String> = emptyList()): ClaudeRun = sandboxed {
         val labels = runtime.labels(image)
         if (labels[ClaudeImage.LABEL] != sha256) throw ClaudeFailure(ClaudeProblem.SANDBOX, "The Claude image does not hold the verified program")
         if (writes(arguments)) {
@@ -310,7 +345,7 @@ class ClaudeContainers(
         if (labels[ClaudeImage.LAUNCH_LABEL] == null)
             throw ClaudeFailure(ClaudeProblem.SANDBOX, "This Claude image can't keep sign-ins read-only. Update it from Admin")
         val nonce = newNonce()
-        val process = ReportingProcess(runtime.start(sandboxRun(volume, arguments, nonce)), nonce) { report ->
+        val process = ReportingProcess(runtime.start(sandboxRun(volume, arguments, nonce, direct)), nonce) { report ->
             if (report != null) {
                 val problem = report.problem()
                 if (problem != null) credentials(CredentialsOutcome.REJECTED, problem)
@@ -448,6 +483,8 @@ class ContainerClaude(
     override val version get() = install.version
     override fun toString() = "ContainerClaude(redacted)"
     override fun start(arguments: List<String>): ClaudeRun = containers.start(install.sha256, volume, arguments)
+    override fun start(arguments: List<String>, tools: TurnTools): ClaudeRun =
+        containers.start(install.sha256, volume, arguments, listOf(tools.address))
 }
 
 /** The program recorded for a verified recipe image, in [ClaudeContainers] with one reader's volume. */
@@ -459,6 +496,7 @@ private class RecordedClaude(
 ) : ClaudeRuntime {
     override fun toString() = "RecordedClaude(redacted)"
     override fun start(arguments: List<String>): ClaudeRun = containers.start(sha256, volume, arguments)
+    override fun start(arguments: List<String>, tools: TurnTools): ClaudeRun = containers.start(sha256, volume, arguments, listOf(tools.address))
 }
 
 /** Every Claude program for one reader, each run separate. */
@@ -819,6 +857,88 @@ private fun isolated(init: JsonObject, version: String, workingDirectory: String
 }
 
 private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** What one chat turn's Claude run said, and each of WordPerch's tools it called, by name, in order. */
+class ClaudeTurnAnswer(val text: String, val calls: List<String>)
+
+/**
+ * Reads a chat turn's event stream (#215) as it arrives, one line at a time. The session must have WordPerch's turn
+ * server connected as its only MCP server and the turn's tools as its only tools, no skill or command, no API key and
+ * the qualified build. A call to any other tool, a permission denial or an unknown event stops the turn.
+ */
+class ClaudeTurnGuard(private val version: String, private val model: ClaudeModel, private val workingDirectory: String) {
+    private var session: String? = null
+    private var actual: String? = null
+    private val calls = ArrayList<String>()
+    private val asked = mutableSetOf<String>()
+    var answer: ClaudeTurnAnswer? = null
+        private set
+
+    /** One line of the stream; returns the event once it has passed. */
+    fun accept(line: String): JsonObject {
+        if (answer != null) throw ClaudeFailure(ClaudeProblem.RESPONSE)
+        val event = guarded(ClaudeProblem.RESPONSE) { Json.parseToJsonElement(line).jsonObject }
+        val type = event.text("type")
+        if (type != "system") {
+            if (session == null) throw ClaudeFailure(ClaudeProblem.ISOLATION)
+            if (event.text("session_id") != session) throw ClaudeFailure(ClaudeProblem.RESPONSE)
+        }
+        when (type) {
+            "system" -> when (val subtype = event.text("subtype")) {
+                "init" -> {
+                    if (session != null) throw ClaudeFailure(ClaudeProblem.RESPONSE)
+                    turnIsolated(event)
+                    actual = event.text("model")
+                    if (actual == null || !actual!!.startsWith("claude-") || model.family !in actual!!) throw ClaudeFailure(ClaudeProblem.MODEL)
+                    session = event.text("session_id")?.takeIf { it.isNotBlank() } ?: throw ClaudeFailure(ClaudeProblem.RESPONSE)
+                }
+                else -> if (subtype == null || listOf("hook", "tool", "plugin", "mcp", "file", "permission").any { it in subtype })
+                    throw ClaudeFailure(ClaudeProblem.ISOLATION)
+            }
+            "assistant" -> {
+                val message = event.getValue("message").jsonObject
+                if (message.text("model") == "<synthetic>") throw ClaudeFailure(ClaudeProblem.SIGNED_OUT)
+                if (message.text("model") != actual) throw ClaudeFailure(ClaudeProblem.MODEL)
+                for (part in message["content"]?.jsonArray.orEmpty().map { it.jsonObject }) when (part.text("type")) {
+                    "text", "thinking", "redacted_thinking" -> Unit
+                    "tool_use" -> {
+                        val name = part.text("name")
+                        if (name !in ClaudeProcess.turnTools) throw ClaudeFailure(ClaudeProblem.ISOLATION)
+                        asked += part.text("id") ?: throw ClaudeFailure(ClaudeProblem.RESPONSE)
+                        calls += name!!
+                    }
+                    else -> throw ClaudeFailure(ClaudeProblem.ISOLATION)
+                }
+            }
+            "user" -> {
+                val parts = event.getValue("message").jsonObject["content"]?.jsonArray.orEmpty().map { it.jsonObject }
+                if (parts.isEmpty() || parts.any { it.text("type") != "tool_result" || it.text("tool_use_id") !in asked })
+                    throw ClaudeFailure(ClaudeProblem.ISOLATION)
+            }
+            "rate_limit_event" -> Unit
+            "result" -> {
+                if (event["permission_denials"]?.jsonArray?.isNotEmpty() == true) throw ClaudeFailure(ClaudeProblem.ISOLATION)
+                if (event.text("subtype") != "success" || event["is_error"]?.jsonPrimitive?.booleanOrNull != false)
+                    throw ClaudeFailure(ClaudeProblem.RESPONSE)
+                answer = ClaudeTurnAnswer(event.text("result") ?: throw ClaudeFailure(ClaudeProblem.RESPONSE), calls.toList())
+            }
+            else -> throw ClaudeFailure(ClaudeProblem.ISOLATION)
+        }
+        return event
+    }
+
+    private fun turnIsolated(init: JsonObject) {
+        fun list(name: String) = init[name]?.jsonArray?.map { it.jsonPrimitive.content } ?: throw ClaudeFailure(ClaudeProblem.ISOLATION)
+        val servers = (init["mcp_servers"] as? JsonArray)?.map { it as? JsonObject }
+        val ok = init.text("claude_code_version") == version &&
+            list("tools").toSet() == ClaudeProcess.turnTools.toSet() && list("slash_commands").isEmpty() && list("skills").isEmpty() &&
+            servers?.size == 1 && servers.single()?.text("name") == TurnTools.SERVER && servers.single()?.text("status") == "connected" &&
+            init.text("apiKeySource") == "none" && init.text("permissionMode") == "dontAsk" &&
+            init.text("cwd") == workingDirectory && (init["additional_directories"] as? JsonArray).isNullOrEmpty() &&
+            init["plugins"]?.jsonArray?.all { (it as? JsonObject)?.text("path") == "builtin" } != false
+        if (!ok) throw ClaudeFailure(ClaudeProblem.ISOLATION)
+    }
+}
 
 private inline fun <T> guarded(problem: ClaudeProblem, action: () -> T): T = try {
     action()

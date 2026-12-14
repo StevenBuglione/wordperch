@@ -47,12 +47,14 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         ANSWER, TOOL, PERMISSION, OTHER_MODEL, SWITCH, TWO, NONE, STALL, WRONG_MODEL_REQUEST,
         /** Allowlist tasks (#157): read a passage with WordPerch's tools, propose a note, call a tool outside the list, or update a call never announced. */
         PASSAGE_TOOL, PROPOSE, SHELL, UNANNOUNCED,
+        /** A chat turn (#215): call one of WordPerch's turn tools on the server, through the turn's bridge. */
+        TURN_TOOL,
     }
 
     val engine = FakeEngine(EngineKind.PODMAN)
     private val image = "sha256:" + "c".repeat(64)
     private val relayImage = "sha256:" + "d".repeat(64)
-    private val toolsImage = "sha256:" + "e".repeat(64)
+    val toolsImage = "sha256:" + "e".repeat(64)
     /** WordPerch's tools for each running task, by the path only that task knows. */
     private val tools = ConcurrentHashMap<String, Tools>()
     /** What each task's tools read on standard input: its path, and the reader's book. */
@@ -65,6 +67,12 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
     val keys = CopyOnWriteArrayList<String>()
     /** OpenCode's environment, for each run. */
     val environments = CopyOnWriteArrayList<Map<String, String>>()
+    /** The server's `/mcp` for chat turns, as the turn's bridge reaches it: `Authorization` and body in, status and body out. */
+    @Volatile var turnServer: ((String, String) -> Pair<Int, String>)? = null
+    /** Each chat turn's bridge (#215) started in this engine. A turn's OpenCode reaches the server through the latest. */
+    private val bridges = CopyOnWriteArrayList<Bridge>()
+    /** A call through the latest bridge, as a harness on the internal network makes it. */
+    fun bridgeCall(authorization: String, body: String) = bridges.last().call(authorization, body)
     /** What the client answered to each permission request. */
     val answers = CopyOnWriteArrayList<JsonObject>()
     /** Each prompt OpenCode was sent. */
@@ -93,7 +101,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         val env = spec["Env"]!!.jsonArray.map { it.jsonPrimitive.content }.associate { it.substringBefore('=') to it.substringAfter('=') }
         return when (command.first()) {
             OpenCodeRelay.BINARY -> Relay(command).also { relay = it }
-            OpenCodeTools.BINARY -> Tools()
+            OpenCodeTools.BINARY -> if (command.getOrNull(1) == "-bridge") Bridge().also { bridges += it } else Tools()
             OpenCodeImage.BINARY -> {
                 environments += env
                 OpenCode(env)
@@ -216,6 +224,36 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         }
     }
 
+    /**
+     * A chat turn's bridge (#215): as the tools binary's bridge mode, passes each request out on standard output and
+     * gives back the answer that comes in on standard input. It refuses what isn't a turn token, as the real one does.
+     */
+    private inner class Bridge : StandIn() {
+        private val waiting = ConcurrentHashMap<Long, CompletableFuture<JsonObject>>()
+        private val serial = java.util.concurrent.atomic.AtomicLong()
+
+        init {
+            thread(isDaemon = true) {
+                line(buildJsonObject { put("event", "start") })
+                runCatching {
+                    stdin.input.bufferedReader().forEachLine { text ->
+                        val answer = Json.parseToJsonElement(text).jsonObject
+                        waiting.remove(answer["request"]!!.jsonPrimitive.content.toLong())?.complete(answer)
+                    }
+                }
+            }
+        }
+
+        fun call(authorization: String, body: String): Pair<Int, String> {
+            if (!Regex("Bearer wpt_[A-Za-z0-9_-]{43}").matches(authorization)) return 401 to ""
+            val id = serial.incrementAndGet()
+            val answer = CompletableFuture<JsonObject>().also { waiting[id] = it }
+            line(buildJsonObject { put("request", id); put("authorization", authorization); put("body", body) })
+            val reply = runCatching { answer.get(10, TimeUnit.SECONDS) }.getOrNull() ?: return 504 to ""
+            return reply["status"]!!.jsonPrimitive.content.toInt() to reply["body"]!!.jsonPrimitive.content
+        }
+    }
+
     /** OpenCode speaking ACP: one session, pinned to the model its settings name, and one prompt. */
     private inner class OpenCode(env: Map<String, String>) : StandIn() {
         private val config = Json.parseToJsonElement(env.getValue("OPENCODE_CONFIG_CONTENT")).jsonObject
@@ -223,6 +261,8 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         /** The path of WordPerch's tools in an allowlist task's settings. */
         private val toolsPath = (config["mcp"] as? JsonObject)?.get("servers")?.jsonObject?.get("wordperch")?.jsonObject
             ?.get("url")?.jsonPrimitive?.content?.substringAfterLast('/')
+        private val turnAuthorization = (config["mcp"] as? JsonObject)?.get("servers")?.jsonObject?.get("wordperch")?.jsonObject
+            ?.get("headers")?.jsonObject?.get("Authorization")?.jsonPrimitive?.content
         private val waiting = ConcurrentHashMap<Long, CompletableFuture<JsonObject>>()
         private var serial = 1000L
 
@@ -302,6 +342,19 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
                     update(buildJsonObject {
                         put("sessionUpdate", "tool_call_update"); put("toolCallId", "t1")
                         put("status", if (result != null) "completed" else "failed")
+                    })
+                }
+                Agent.TURN_TOOL -> {
+                    update(buildJsonObject {
+                        put("sessionUpdate", "tool_call"); put("toolCallId", "t1"); put("name", "wordperch_list_chapters")
+                        put("title", "wordperch_list_chapters"); put("kind", "other"); put("status", "pending")
+                    })
+                    val call = """{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_chapters","arguments":{}}}"""
+                    val (status, reply) = bridges.lastOrNull()?.takeIf { it.isAlive }?.call(turnAuthorization.orEmpty(), call)
+                        ?: turnServer?.invoke(turnAuthorization.orEmpty(), call) ?: (401 to "")
+                    val ok = status == 200 && !reply.contains("\"isError\":true")
+                    update(buildJsonObject {
+                        put("sessionUpdate", "tool_call_update"); put("toolCallId", "t1"); put("status", if (ok) "completed" else "failed")
                     })
                 }
                 Agent.SHELL -> update(buildJsonObject {

@@ -35,6 +35,7 @@ import wordperch.intelligence.sandbox.SandboxRole
 import wordperch.intelligence.sandbox.SandboxRun
 import wordperch.intelligence.sandbox.Tar
 import wordperch.intelligence.sandbox.TarEntry
+import wordperch.intelligence.sandbox.TurnTools
 
 /**
  * OpenCode, the harness readers' OpenRouter keys run through (#157), on the agent runtime (#154). Each task runs two
@@ -110,6 +111,8 @@ object OpenCodeTools {
     const val SERVER = "wordperch"
     /** The tools OpenCode may call in an allowlist task: reading a staged file, and WordPerch's own. */
     val ALLOWED = setOf("read", "wordperch_get_passage", "wordperch_search_passages", "wordperch_list_notes", "wordperch_propose_note")
+    /** What a chat turn (#215) may call: WordPerch's turn tools on the server's own `/mcp`, and no read. */
+    val TURN_ALLOWED = TurnTools.NAMES.mapTo(LinkedHashSet()) { "${TurnTools.SERVER}_$it" }
 
     /** One line the tools wrote: their start, a refused request, or a call with its outcome. Never a passage or a note, except a proposal's own text. */
     class Line(val json: JsonObject) {
@@ -183,15 +186,18 @@ object OpenCodeConfig {
      * match wins, so the deny-all comes first; `external_directory`, which it denies, keeps reads inside `/work`.
      * Policies are the hard layer under them: a denied policy removes the capability whatever the rules say.
      */
-    fun config(model: String, relay: String, tools: String? = null): JsonObject {
+    fun config(model: String, relay: String, tools: String? = null, turn: TurnTools? = null): JsonObject {
         require(MODEL.matches(model)) { "model" }
         require(RELAY.matches(relay)) { "the relay is reached only at its internal address" }
         require(tools == null || TOOLS.matches(tools)) { "WordPerch's tools are reached only at their internal address" }
+        require(tools == null || turn == null) { "a task has an allowlist or a chat turn's tools, not both" }
+        // A chat turn (#215) is the allowlist without reads: WordPerch's turn tools on the server, nothing else.
+        val served = tools ?: turn?.url
         return buildJsonObject {
             put("model", sessionModel(model))
             putJsonArray("permissions") {
                 addJsonObject { put("action", "*"); put("resource", "*"); put("effect", "deny") }
-                if (tools != null) listOf("read", "${OpenCodeTools.SERVER}_*").forEach { action ->
+                if (served != null) listOfNotNull("read".takeIf { turn == null }, "${OpenCodeTools.SERVER}_*").forEach { action ->
                     addJsonObject { put("action", action); put("resource", "*"); put("effect", "allow") }
                 }
             }
@@ -214,26 +220,32 @@ object OpenCodeConfig {
             putJsonArray("policies") {
                 // With tools, `tool.use` is denied per tool and `mcp.use` per server instead; denying
                 // `experimental.tool.auto` would turn every allowed tool into an approval prompt.
-                val actions = if (tools == null) DENIED else DENIED - setOf("tool.use", "mcp.use", "experimental.tool.auto")
+                val actions = if (served == null) DENIED else DENIED - setOf("tool.use", "mcp.use", "experimental.tool.auto")
                 actions.forEach { action -> addJsonObject { put("action", action); put("resource", "*"); put("effect", "deny") } }
                 // The model provider is itself an integration: deny-all would leave no model.
                 addJsonObject { put("action", "integration.use"); put("resource", PROVIDER); put("effect", "allow") }
-                if (tools != null) {
+                if (served != null) {
                     addJsonObject { put("action", "mcp.use"); put("resource", "*"); put("effect", "deny") }
                     addJsonObject { put("action", "mcp.use"); put("resource", OpenCodeTools.SERVER); put("effect", "allow") }
-                    DENIED_TOOLS.forEach { tool -> addJsonObject { put("action", "tool.use"); put("resource", "$tool*"); put("effect", "deny") } }
+                    (DENIED_TOOLS + listOfNotNull("read".takeIf { turn != null })).forEach { tool ->
+                        addJsonObject { put("action", "tool.use"); put("resource", "$tool*"); put("effect", "deny") }
+                    }
                 }
             }
-            if (tools != null) putJsonObject("mcp") {
+            if (served != null) putJsonObject("mcp") {
                 putJsonObject("servers") {
-                    putJsonObject(OpenCodeTools.SERVER) { put("type", "remote"); put("url", tools); put("oauth", false); put("codemode", false) }
+                    putJsonObject(OpenCodeTools.SERVER) {
+                        put("type", "remote"); put("url", served); put("oauth", false); put("codemode", false)
+                        // The turn's own token, for WordPerch's server only. Never one of the reader's tokens.
+                        turn?.let { t -> putJsonObject("headers") { put("Authorization", t.bearer) } }
+                    }
                 }
             }
         }
     }
 
     /** Inside the container. Nothing is inherited; the sandbox adds the proxy, which is the relay. */
-    fun environment(model: String, relay: String, tools: String? = null): Map<String, String> = linkedMapOf(
+    fun environment(model: String, relay: String, tools: String? = null, turn: TurnTools? = null): Map<String, String> = linkedMapOf(
         "HOME" to "/tmp",
         "XDG_CONFIG_HOME" to "/tmp/.config",
         "XDG_DATA_HOME" to "/tmp/.local/share",
@@ -251,7 +263,7 @@ object OpenCodeConfig {
         "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS" to "1",
         "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT" to "1",
         "OPENCODE_DISABLE_FILEWATCHER" to "1",
-        "OPENCODE_CONFIG_CONTENT" to config(model, relay, tools).toString(),
+        "OPENCODE_CONFIG_CONTENT" to config(model, relay, tools, turn).toString(),
     )
 }
 
@@ -369,10 +381,10 @@ class OpenCodeContainers(
      * OpenCode's container, whose only proxy is the relay at [relay]. With [tools], WordPerch's tools for one task at
      * [toolsAddress] on the same internal network, reached directly: the relay forwards nothing but completions.
      */
-    fun agentRun(model: String, relay: String, tools: String? = null, toolsAddress: String? = null): SandboxRun = guarded {
+    fun agentRun(model: String, relay: String, tools: String? = null, toolsAddress: String? = null, turn: TurnTools? = null): SandboxRun = guarded {
         SandboxRun(SandboxRole.AGENT, image, listOf("acp"), entrypoint = listOf(OpenCodeImage.BINARY),
-            environment = OpenCodeConfig.environment(model, "$relay/api/v1", tools),
-            network = SandboxNetwork.Internal(runtime.internalNetwork(provider), relay, listOfNotNull(toolsAddress)),
+            environment = OpenCodeConfig.environment(model, "$relay/api/v1", tools, turn),
+            network = SandboxNetwork.Internal(runtime.internalNetwork(provider), relay, listOfNotNull(toolsAddress, turn?.address)),
             memoryMiB = 1024, processes = 256, provider = provider)
     }
 
@@ -395,7 +407,8 @@ class OpenCodeContainers(
      * opens, and OpenCode may call only [OpenCodeTools.ALLOWED].
      */
     fun run(key: String, model: String, body: JsonObject, prompt: String, seconds: Long, allowlist: OpenCodeAllowlist? = null,
-            stop: () -> Boolean = { false }): OpenCodeOutcome {
+            turn: TurnTools? = null, stop: () -> Boolean = { false }): OpenCodeOutcome {
+        require(allowlist == null || turn == null) { "a task has an allowlist or a chat turn's tools, not both" }
         val lines = CopyOnWriteArrayList<OpenCodeRelay.Line>()
         val toolLines = CopyOnWriteArrayList<OpenCodeTools.Line>()
         var relay: ContainerProcess? = null
@@ -445,7 +458,7 @@ class OpenCodeContainers(
                 throw OpenCodeFailure(OpenCodeProblem.RELAY, "The key relay did not start")
             val address = guarded { runtime.addresses(started.container)[runtime.internalNetwork(provider)] }
                 ?.takeIf { IPV4.matches(it) } ?: throw OpenCodeFailure(OpenCodeProblem.RELAY, "The key relay has no internal address")
-            val process = guarded { runtime.start(agentRun(model, "http://$address:${OpenCodeRelay.PORT}", served?.second, served?.first)) }
+            val process = guarded { runtime.start(agentRun(model, "http://$address:${OpenCodeRelay.PORT}", served?.second, served?.first, turn)) }
                 .also { agent = it }
             allowlist?.work?.takeIf { it.isNotEmpty() }?.let { files ->
                 // Read-only regular files by plain name: nothing staged can point outside /work.
@@ -455,7 +468,8 @@ class OpenCodeContainers(
             val busy = { lines.any { it.completion && it.status == 429L } }
             val calls = ArrayList<OpenCodeToolCall>()
             val text = try {
-                Acp(process, if (allowlist != null) OpenCodeTools.ALLOWED else emptySet()).use { acp ->
+                val allowed = when { allowlist != null -> OpenCodeTools.ALLOWED; turn != null -> OpenCodeTools.TURN_ALLOWED; else -> emptySet() }
+                Acp(process, allowed).use { acp ->
                     try { acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds) { stop() || busy() } } finally { calls += acp.calls() }
                 }
             } catch (failure: OpenCodeFailure) {

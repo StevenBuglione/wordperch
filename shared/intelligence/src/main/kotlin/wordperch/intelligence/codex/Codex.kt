@@ -29,6 +29,7 @@ import wordperch.intelligence.sandbox.SandboxRole
 import wordperch.intelligence.sandbox.SandboxRun
 import wordperch.intelligence.sandbox.Tar
 import wordperch.intelligence.sandbox.TarEntry
+import wordperch.intelligence.sandbox.TurnTools
 
 /**
  * OpenAI's unmodified Codex CLI on the agent runtime (#170, #154). Each reader's sign-in is Codex's own device sign-in;
@@ -83,6 +84,29 @@ object CodexProcess {
         "--ignore-user-config", "--ignore-rules", "--output-schema", CodexImage.SCHEMA, "-C", "/work",
     ) + store + listOf("-c", "web_search=\"disabled\"", "-c", "features.shell_tool=false") +
         (model?.let { require(MODEL.matches(it)) { "model id" }; listOf("-m", it) } ?: emptyList()) + "-"
+
+    /** The variable that holds a chat turn's token inside the container: never on the command line. */
+    const val TURN_TOKEN = "WORDPERCH_TURN_TOKEN"
+
+    /**
+     * One chat turn (#215): as [explainArguments] without the answer schema, with WordPerch's MCP server for this turn as
+     * the only server and only the turn's tools enabled on it. The shell tool and web search stay off and the sandbox
+     * stays read-only. The token comes from [TURN_TOKEN] in [turnEnvironment].
+     */
+    fun turnArguments(model: String?, tools: TurnTools): List<String> {
+        val server = "mcp_servers.${TurnTools.SERVER}"
+        return listOf(
+            "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
+            "--ignore-user-config", "--ignore-rules", "-C", "/work",
+        ) + store + listOf("-c", "web_search=\"disabled\"", "-c", "features.shell_tool=false",
+            "-c", "$server.url=\"${tools.url}\"",
+            "-c", "$server.bearer_token_env_var=\"$TURN_TOKEN\"",
+            "-c", "$server.enabled_tools=[${TurnTools.NAMES.joinToString(",") { "\"$it\"" }}]",
+            "-c", "$server.required=true") +
+            (model?.let { require(MODEL.matches(it)) { "model id" }; listOf("-m", it) } ?: emptyList()) + "-"
+    }
+
+    fun turnEnvironment(tools: TurnTools): Map<String, String> = environment + (TURN_TOKEN to tools.token)
 
     fun prompt(passage: String) = PassagePlan.instructions + "\n\nExcerpt:\n" + passage
 
@@ -173,17 +197,18 @@ class CodexContainers(
     fun removeVolume(reader: String) = sandboxed { if (runtime.hasVolume(PROVIDER, reader)) runtime.removeVolume(PROVIDER, reader) }
 
     /** The exact container one step uses. Nothing here comes from a reader or the model. */
-    fun sandboxRun(volume: String, arguments: List<String>): SandboxRun = sandboxed {
+    fun sandboxRun(volume: String, arguments: List<String>, tools: TurnTools? = null): SandboxRun = sandboxed {
         SandboxRun(SandboxRole.AGENT, image, arguments, entrypoint = listOf(CodexImage.BINARY),
-            environment = CodexProcess.environment, volume = volume,
-            network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy()),
+            environment = tools?.let(CodexProcess::turnEnvironment) ?: CodexProcess.environment, volume = volume,
+            // A chat turn's tools (#215) are reached directly on the internal network; everything else goes through the proxy.
+            network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), proxy(), listOfNotNull(tools?.address)),
             memoryMiB = 1024, processes = 256, provider = PROVIDER)
     }
 
-    fun start(volume: String, arguments: List<String>): ContainerProcess = sandboxed {
+    fun start(volume: String, arguments: List<String>, tools: TurnTools? = null): ContainerProcess = sandboxed {
         if (runtime.labels(image)[RuntimeStatus.PROGRAM_LABEL] != PROVIDER)
             throw CodexFailure(CodexProblem.SANDBOX, "The image is not a Codex recipe image")
-        runtime.start(sandboxRun(volume, arguments))
+        runtime.start(sandboxRun(volume, arguments, tools))
     }
 
     private inline fun <T> sandboxed(action: () -> T): T = try {
@@ -311,4 +336,49 @@ object CodexStream {
     }
 
     private val THREAD = Regex("[A-Za-z0-9_-]{1,120}")
+
+    /** What one chat turn's Codex run said, and each of WordPerch's tools it called, in order. */
+    class Turn(val text: String, val calls: List<String>, val thread: String?, val inputTokens: Long?, val outputTokens: Long?)
+
+    /**
+     * Reads a chat turn's events (#215). Replies, reasoning and calls to WordPerch's turn tools on its own server may
+     * appear; a command, a file change, a web search or any other server's or tool's call stops the turn.
+     */
+    fun turn(stream: String): Turn {
+        var thread: String? = null
+        var completed: JsonObject? = null
+        var message: String? = null
+        val calls = ArrayList<String>()
+        for (line in stream.lineSequence().filter(String::isNotBlank)) {
+            val event = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull()
+                ?: throw CodexFailure(CodexProblem.FAILED, "Codex printed a line that is not an event")
+            val type = event["type"]?.jsonPrimitive?.contentOrNull
+            if (type !in EVENTS) throw CodexFailure(CodexProblem.FAILED, "Codex printed an unexpected event")
+            when (type) {
+                "thread.started" -> thread = event["thread_id"]?.jsonPrimitive?.contentOrNull?.takeIf { THREAD.matches(it) }
+                "turn.failed" -> throw classify((event["error"] as? JsonObject)?.get("message")?.jsonPrimitive?.contentOrNull.orEmpty())
+                "error" -> throw classify(event["message"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                "turn.completed" -> completed = event
+                "item.started", "item.updated", "item.completed" -> {
+                    val item = event["item"] as? JsonObject ?: throw CodexFailure(CodexProblem.FAILED, "an item without a body")
+                    when ((item["type"] ?: item["item_type"])?.jsonPrimitive?.contentOrNull) {
+                        "error" -> throw classify(item["message"]?.jsonPrimitive?.contentOrNull.orEmpty())
+                        "agent_message" -> if (type == "item.completed") message = item["text"]?.jsonPrimitive?.contentOrNull
+                        "reasoning" -> Unit
+                        "mcp_tool_call" -> {
+                            val server = item["server"]?.jsonPrimitive?.contentOrNull
+                            val tool = item["tool"]?.jsonPrimitive?.contentOrNull
+                            if (server != TurnTools.SERVER || tool !in TurnTools.NAMES)
+                                throw CodexFailure(CodexProblem.TOOL, "Codex called a tool outside WordPerch's turn tools")
+                            if (type == "item.started") calls += tool!!
+                        }
+                        else -> throw CodexFailure(CodexProblem.TOOL, "Codex used something other than a reply or WordPerch's tools")
+                    }
+                }
+            }
+        }
+        val usage = completed?.get("usage") as? JsonObject ?: throw CodexFailure(CodexProblem.FAILED, "the turn did not complete")
+        val text = message?.takeIf { it.isNotBlank() } ?: throw CodexFailure(CodexProblem.FAILED, "the turn had no answer")
+        return Turn(text, calls, thread, usage["input_tokens"]?.jsonPrimitive?.longOrNull, usage["output_tokens"]?.jsonPrimitive?.longOrNull)
+    }
 }

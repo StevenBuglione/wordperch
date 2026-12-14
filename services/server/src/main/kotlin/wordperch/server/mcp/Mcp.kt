@@ -303,43 +303,53 @@ private suspend fun ApplicationCall.handleMcp(ctx: ServerContext) {
         return
     }
     val bytes = receiveChannel().readRemaining(Mcp.MAX_BODY + 1).readByteArray()
-    if (bytes.size > Mcp.MAX_BODY) {
-        rpc(HttpStatusCode.PayloadTooLarge, failure(null, Mcp.INVALID_REQUEST, "The request is too large."))
-        return
+    val (status, body) = answer(bytes) { method, params ->
+        if (turn != null) dispatchTurn(library, turn, method, params) else dispatch(library, access!!, method, params)
     }
+    if (body == null) respond(status) else rpc(status, body)
+}
+
+/**
+ * One JSON-RPC message's answer: the status, and the body, or null for a notification or a client's own answer.
+ * Both `/mcp` and a chat turn's bridge (#215) answer through here.
+ */
+private suspend fun answer(bytes: ByteArray, dispatch: suspend (String, JsonObject) -> JsonElement): Pair<HttpStatusCode, JsonElement?> {
+    if (bytes.size > Mcp.MAX_BODY) return HttpStatusCode.PayloadTooLarge to failure(null, Mcp.INVALID_REQUEST, "The request is too large.")
     val message = try {
         Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true))
     } catch (_: Exception) {
-        rpc(HttpStatusCode.BadRequest, failure(null, Mcp.PARSE_ERROR, "The body isn't JSON."))
-        return
+        return HttpStatusCode.BadRequest to failure(null, Mcp.PARSE_ERROR, "The body isn't JSON.")
     }
-    if (message is JsonArray) {
-        rpc(HttpStatusCode.BadRequest, failure(null, Mcp.INVALID_REQUEST, "Batches aren't supported."))
-        return
-    }
+    if (message is JsonArray) return HttpStatusCode.BadRequest to failure(null, Mcp.INVALID_REQUEST, "Batches aren't supported.")
     val obj = message as? JsonObject
     val id = obj?.get("id")?.takeIf { it is JsonPrimitive && it !is JsonNull }
     val method = (obj?.get("method") as? JsonPrimitive)?.contentOrNull
-    if (obj == null || (obj["jsonrpc"] as? JsonPrimitive)?.contentOrNull != "2.0" || (method == null && id == null)) {
-        rpc(HttpStatusCode.BadRequest, failure(id, Mcp.INVALID_REQUEST, "Not a JSON-RPC 2.0 message."))
-        return
-    }
+    if (obj == null || (obj["jsonrpc"] as? JsonPrimitive)?.contentOrNull != "2.0" || (method == null && id == null))
+        return HttpStatusCode.BadRequest to failure(id, Mcp.INVALID_REQUEST, "Not a JSON-RPC 2.0 message.")
     // A notification, or a client's answer to a request: nothing to send back.
-    if (id == null || method == null) {
-        respond(HttpStatusCode.Accepted)
-        return
-    }
+    if (id == null || method == null) return HttpStatusCode.Accepted to null
     val params = obj["params"] as? JsonObject ?: JsonObject(emptyMap())
     val body = try {
         buildJsonObject {
             put("jsonrpc", "2.0")
             put("id", id)
-            put("result", if (turn != null) dispatchTurn(library, turn, method, params) else dispatch(library, access!!, method, params))
+            put("result", dispatch(method, params))
         }
     } catch (error: RpcError) {
         failure(id, error.code, error.message)
     }
-    rpc(HttpStatusCode.OK, body)
+    return HttpStatusCode.OK to body
+}
+
+/**
+ * A chat turn's MCP request as its bridge passed it on (#215): the harness's `Authorization` value and body, answered
+ * with the HTTP status and body. Only a live turn token opens it; the reader's own agent tokens never do.
+ */
+internal suspend fun turnAnswer(library: Library?, authorization: String, body: String): Pair<Int, String> {
+    val turn = TurnTokens.bearer(authorization)?.let(TurnTokens::grant)
+    if (library == null || turn == null) return 401 to """{"error":"This turn has ended."}"""
+    val (status, reply) = answer(body.encodeToByteArray()) { method, params -> dispatchTurn(library, turn, method, params) }
+    return status.value to (reply?.let { Mcp.json.encodeToString(JsonElement.serializer(), it) } ?: "")
 }
 
 private suspend fun dispatch(library: Library, access: AgentAccess, method: String, params: JsonObject): JsonElement = when (method) {

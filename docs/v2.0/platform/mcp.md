@@ -76,7 +76,22 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - for a card, the card itself.
 
   The thread turns these into steps. Turn tokens write nothing to the `agent_activity` log, which belongs to the reader's own tokens.
-- **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Harness wiring for turn tokens (the Claude agent runtime, Codex and OpenCode) comes in its own slice.
+- **Harnesses.** A harness in its sandbox has no route to the server, so each turn gets a bridge. [`TurnTokens.bridge`](../../../services/server/src/main/kotlin/wordperch/server/mcp/TurnTokens.kt) starts it as the tools image's [bridge mode](../../../tools/dev/opencode/tools/bridge.go), a container on the provider's internal network.
+  - It has no volume, no book and no token in its settings.
+  - It listens at `http://<address>:8090/mcp` and passes each request to the server over its standard streams, with the request's bearer token. The server answers through `turnAnswer`.
+  - Like every agent on that network it is given the egress proxy, and it never dials out.
+  - It refuses anything but a `POST` to `/mcp` with a `wpt_` token, a body of up to 64 KB, and an answer within 60 seconds.
+
+  The harness reaches the bridge directly, through `NO_PROXY` for its address alone. Everything else still goes through the egress proxy.
+
+  | Harness | How it gets the turn's tools | What stops anything else |
+  | --- | --- | --- |
+  | Claude | `ClaudeProcess.turnArguments`: the turn server as the only `--mcp-config` server (`--strict-mcp-config`), with the token in its `Authorization` header. `--allowedTools` names the seven `mcp__wordperch__*` tools; built-in tools are off (`--tools ""`) and `dontAsk` refuses everything else. | `ClaudeTurnGuard` requires exactly those tools and that one connected server at `init`. It stops the turn at any other tool, a permission denial or an unknown event. |
+  | Codex | `CodexProcess.turnArguments`: `mcp_servers.wordperch` with the bridge URL and `enabled_tools`. The token comes from `WORDPERCH_TURN_TOKEN` (`bearer_token_env_var`), never the command line. The read-only sandbox stays, with the shell tool and web search off. | `CodexStream.turn` allows replies, reasoning and `mcp_tool_call`s to `wordperch`'s turn tools. A command, a file change, a web search or any other server or tool stops the turn. |
+  | OpenCode | `OpenCodeContainers.run(turn = …)`: the allowlist configuration without reads. Its only MCP server is `wordperch` at the bridge, with the token in `headers`. Only `wordperch_*` is permitted, and `read` is denied like the shell, edit and web tools. | The ACP client stops the task at any tool outside `OpenCodeTools.TURN_ALLOWED`. |
+
+  The turn loop itself (steps, cards, the budget's clock and Stop) belongs to #212. The loop starts a bridge, mints the token, runs the harness with `bridge.tools(token.secret)`, reads its stream through the guard, and revokes the token and closes the bridge at the end.
+- **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Claude and Codex turns have not run against a real account, because tests never use real sign-ins. Their MCP settings follow each program's documented flags, and the guards refuse anything else if a flag behaves differently. A Claude turn runs without `--safe-mode`, because that mode may also turn off MCP servers; the `init` check holds the same isolation.
 
 `AgentMcpTest` covers each turn tool with synthetic books:
 - what a turn token lists, and the reader's tools it can't call;
@@ -87,7 +102,13 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - revocation;
 - the call budget, and the outline when the characters left are too few;
 - another reader's turn on a book they can't see;
-- a book made private while a turn runs.
+- a book made private while a turn runs;
+- the bridge's entry `turnAnswer`, which opens only for a live turn token.
+
+The harness tests are these:
+- `TurnToolsTest` checks Claude's and Codex's turn arguments and their stream guards against tools, servers and events outside the turn.
+- `OpenCodeAllowlistTest` checks an OpenCode turn and the bridge end to end in the stand-in engine.
+- The Go tests check that the bridge passes only turn requests on.
 
 ## Alternatives considered
 

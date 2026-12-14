@@ -106,6 +106,17 @@ internal object TurnTokens {
         return header.substring(7).trim().takeIf(TOKEN::matches)
     }
 
+    /**
+     * A chat turn's bridge (#215) on [provider]'s internal network, from the tools image: a harness started with
+     * `bridge.tools(token.secret)` reaches this server's turn tools through it, and nothing else of the server. Close it
+     * when the turn ends, after [revoke].
+     */
+    fun bridge(runtime: wordperch.intelligence.sandbox.AgentRuntime, toolsImage: String, provider: String, proxy: String,
+               library: () -> wordperch.server.library.Library?): wordperch.intelligence.sandbox.TurnBridge =
+        wordperch.intelligence.sandbox.TurnBridge.start(runtime, toolsImage, provider, proxy) { authorization, body ->
+            kotlinx.coroutines.runBlocking { turnAnswer(library(), authorization, body) }
+        }
+
     private fun sweep() { grants.entries.removeIf { !it.value.live } }
 
     private fun digest(secret: String) = MessageDigest.getInstance("SHA-256").digest(secret.encodeToByteArray())
