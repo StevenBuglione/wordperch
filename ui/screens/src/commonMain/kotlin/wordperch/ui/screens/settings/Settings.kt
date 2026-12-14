@@ -1087,6 +1087,24 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         ui.freeTermsAsked = true
         ui.freeTerms = true
     }
+    // A provider chosen in the chat's Connect an account (#211): open it where its sign-in or key lives.
+    LaunchedEffect(model.pendingAiConnect, overview) {
+        val provider = model.pendingAiConnect ?: return@LaunchedEffect
+        val state = overview ?: return@LaunchedEffect
+        model.pendingAiConnect = null
+        if (tv) return@LaunchedEffect
+        val connection = state.connections.connections.firstOrNull { it.provider == provider }
+        when {
+            connection == null -> ui.note = "Your server no longer offers that account."
+            connection.harness == OPENCODE -> {
+                val parent = openCodePage(model, ui)
+                ui.page = Page(connection.label, parent = parent) { KeyAccount(model, ui, connection.provider) }
+            }
+            connection.method == "paste_code" -> ui.page = Page(connection.label) { AiAccountPage(model, ui, connection.provider) }
+            connection.method == "api_key" -> ui.page = Page(connection.label) { KeyAccount(model, ui, connection.provider) }
+            connection.state != "connected" && connection.state != "not_for_you" -> ui.ai = AiSheetRequest(connection, reader = reader?.name)
+        }
+    }
     val routes = deviceRoutes(device, overview)
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
     val none = overview != null && overview.connections.connections.isEmpty() && overview.leftover().isEmpty() &&

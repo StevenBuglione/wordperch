@@ -117,6 +117,14 @@ internal fun ChatConversation(
     var picked by remember(threadId) { mutableStateOf<AiModelChoice?>(null) }
     val choice = picked ?: thread?.choice ?: models.defaults[mode]
     var picking by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
+    // The free-model notice comes before the first answer from a free model; this is what waits on it.
+    var afterNotice by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val noticeKey = freeNoticeKey((model.session as? wordperch.ui.screens.Session.Reader)?.profile?.id)
+    fun freeFirst(next: AiModelChoice?, then: () -> Unit) {
+        val free = models.resolve(next)?.first?.free == true
+        if (free && model.platform.store.get(noticeKey) == null) afterNotice = then else then()
+    }
     var bookChip by remember(threadId) { mutableStateOf(true) }
     val live = thread?.liveTask
     val liveTask = live?.let(byId::get)
@@ -133,14 +141,15 @@ internal fun ChatConversation(
     fun send(text: String) {
         val q = text.trim()
         if (q.length < 2 || live != null) return
-        scope.launch {
+        freeFirst(choice) { scope.launch {
             try {
                 val id = threadId ?: chats.create(mode, start.book, start.bookTitle, choice).id.also { threadId = it; onThread(it) }
                 chats.send(id, q, context, picked)
                 picked = null
             } catch (e: CancellationException) { throw e }
+            catch (e: wordperch.client.ApiException) { model.notice = sendRefusal(e.code); if (e.code == "ai_model_required" && !tv) connecting = true }
             catch (_: Throwable) { model.notice = "Couldn’t reach your server. Nothing was sent." }
-        }
+        } }
     }
     var asked by remember(initial) { mutableStateOf(false) }
     LaunchedEffect(first) { if (!asked && first != null && initial == null) { asked = true; send(first) } }
@@ -190,11 +199,25 @@ internal fun ChatConversation(
             placeholder = if (messages.isEmpty()) placeholderFor(mode, start.bookTitle) else "Ask a follow-up",
         )
     }
-    if (picking) ModelSheet(models, choice, onClose = { picking = false }, onConnect = { picking = false; model.connectAiAccount() }) { next ->
+    if (picking) ModelSheet(models, choice, onClose = { picking = false }, onConnect = { picking = false; connecting = true }) { next ->
         picking = false
-        picked = next
-        threadId?.let { id -> scope.launch { runCatching { chats.choose(id, next) } } }
+        freeFirst(next) {
+            picked = next
+            threadId?.let { id -> scope.launch { runCatching { chats.choose(id, next) } } }
+        }
     }
+    if (connecting) ProviderPicker(model) { connecting = false }
+    afterNotice?.let { then ->
+        FreeModelNotice(onUse = { model.platform.store.put(noticeKey, "seen"); afterNotice = null; then() }, onCancel = { afterNotice = null })
+    }
+}
+
+/** Why the server didn't take a question, in the reader's words. Nothing was sent in any of them. */
+internal fun sendRefusal(code: String): String = when (code) {
+    "ai_model_required" -> "Connect an AI account to ask. Nothing was sent."
+    "ai_thread_busy" -> "This chat is still answering. Ask again when it’s done."
+    "ai_thread_mode_unsupported" -> "This kind of chat can’t take new questions yet. Nothing was sent."
+    else -> "Your server didn’t take the question. Nothing was sent."
 }
 
 private fun placeholderFor(mode: String, book: String?) = when (mode) {

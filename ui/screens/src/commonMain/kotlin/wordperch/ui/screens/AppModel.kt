@@ -845,11 +845,15 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      * Opens Settings at Intelligence, where a reader adds an AI account (#207). Back returns to where they asked.
      * A TV can't add one, so it doesn't go anywhere.
      */
-    internal fun connectAiAccount() {
+    internal fun connectAiAccount(provider: String? = null) {
         if (isTv) return
+        pendingAiConnect = provider
         requestedSettingsSection = "Intelligence"
         open(Route.Home("settings"))
     }
+
+    /** A provider chosen in the chat's Connect an account (#211), opened at its sign-in or key in Settings → Intelligence. */
+    var pendingAiConnect by mutableStateOf<String?>(null)
 
     /**
      * Every AI task the reader has running, waiting or recently finished (#211), from the server's task stream.
