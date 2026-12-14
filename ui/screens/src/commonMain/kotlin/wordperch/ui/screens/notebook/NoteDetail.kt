@@ -133,6 +133,7 @@ internal fun NoteDetail(model: AppModel, index: NoteIndex, n: DisplayNote, pins:
         .background(if (split) c.raised else c.canvas)
         .background(Brush.verticalGradient(listOf(tint?.copy(alpha = 0.24f) ?: c.fill1, Color.Transparent)))
         .then(if (split) Modifier.border(1.dp, c.hairline, shape) else Modifier)
+        .windowInsetsPadding(LocalNoteTop.current)
         .padding(horizontal = pad)) {
         Row(Modifier.fillMaxWidth().padding(top = if (tv && split) 30.dp else if (split) pad else if (compact) 4.dp else 12.dp,
             bottom = if (compact) 6.dp else 18.dp),

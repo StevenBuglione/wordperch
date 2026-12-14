@@ -217,6 +217,9 @@ private fun App(model: AppModel) {
                             // These screens host a bottom sheet outside their inset content.
                             wp.isPhone && (current is Route.Book || current is Route.Home && current.tab == "settings") ->
                                 Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Top))
+                            // An open note draws its tint up to the top edge and keeps its own content clear of the status bar.
+                            wp.isPhone && current is Route.Home && current.tab == "notebook" && model.hideNavigation ->
+                                Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal))
                             wp.isPhone && record -> Modifier.windowInsetsPadding(safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                             else -> insets
                         }

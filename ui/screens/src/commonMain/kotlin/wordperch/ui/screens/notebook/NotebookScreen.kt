@@ -44,6 +44,10 @@ import wordperch.ui.screens.rememberLoad
 import wordperch.ui.screens.settings.NoteOrder
 import wordperch.ui.screens.study.dueCards
 
+
+/** Top inset an open note or editor pads inside its own background on a phone (see NotebookScreen). */
+internal val LocalNoteTop = staticCompositionLocalOf { WindowInsets(0) }
+
 @Composable
 fun NotebookScreen(model: AppModel) {
     val owner = model.noteOwner()
@@ -185,6 +189,9 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
         val margin = if (tv) 96.dp else if (phone) 20.dp else 40.dp
         val inspect = !split && expanded && selected != null
         val overlay = panel.isNotEmpty() || inspect
+        // On a phone the app frame leaves the status bar to an open note or editor (once the tab bar is hidden,
+        // in the same frame), so its background reaches the top edge while its content stays below the inset.
+        val noteTop = if (phone && overlay && model.hideNavigation) safe.only(WindowInsetsSides.Top) else WindowInsets(0)
         val anchor = remember { FocusRequester() }
         val top = if (phone) (if (short) 6.dp else 18.dp) else pageTop() + if (tv) 6.dp else 16.dp
         val bottom = if (phone) 20.dp else if (tv) 60.dp else 32.dp
@@ -215,7 +222,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
             val density = LocalDensity.current
             val spec = if (tv) remember(density) { with(density) { TvScrollSpec(24.dp.toPx(), 24.dp.toPx()) } }
                        else LocalBringIntoViewSpec.current
-            CompositionLocalProvider(LocalShortPhone provides compact, LocalBringIntoViewSpec provides spec) {
+            CompositionLocalProvider(LocalShortPhone provides compact, LocalBringIntoViewSpec provides spec, LocalNoteTop provides noteTop) {
                 NoteDetail(model, index, note, pins, split, refresh = { selectedId = note.id; reload() },
                     onStudy = { selectedId = note.id; expanded = true },
                     onBack = { expanded = false }, onEdit = { panel = "edit" },
@@ -224,7 +231,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
             }
         }
         if (panel.isNotEmpty()) {
-            NoteWorkspace(model, panel, selected, visible, index, scopeNote, reload, practiceAll = { panel = "review" },
+            CompositionLocalProvider(LocalNoteTop provides noteTop) { NoteWorkspace(model, panel, selected, visible, index, scopeNote, reload, practiceAll = { panel = "review" },
                 close = { panel = "" }, selectSource = { scope = it; category = "all"; panel = ""; expanded = false },
                 selectNote = ::jump, category = category, choices = base, chooseCategory = { category = it; panel = ""; expanded = false },
                 onTag = { clear(); search.setTextAndPlaceCursorAtEnd("#$it"); panel = ""; expanded = false }, onSaved = { id ->
@@ -233,7 +240,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                     clear()
                     // A change kept on this device is already shown; the server can't be asked yet.
                     if (model.waitingNotes.waiting.none { it.id == id }) reload()
-                }, fallback = { selected?.let { detail(it) } })
+                }, fallback = { selected?.let { detail(it) } }) }
             return@BoxWithConstraints
         }
         val action: (String) -> Unit = { panel = it }

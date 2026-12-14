@@ -80,7 +80,8 @@ internal fun NoteWorkspace(model: AppModel, panel: String, selected: DisplayNote
     val back = remember { FocusRequester() }
     val backAction = { model.back(); Unit }
     if (tv && panel != "due") LaunchedEffect(panel) { back.requestFocus() }
-    Column(Modifier.fillMaxSize().imePadding().pullToDismiss(backAction).padding(horizontal = if (tv) 100.dp else 20.dp)
+    Column(Modifier.fillMaxSize().windowInsetsPadding(LocalNoteTop.current).imePadding().pullToDismiss(backAction)
+        .padding(horizontal = if (tv) 100.dp else 20.dp)
         .padding(top = if (typing) 4.dp else if (tv) 76.dp else 12.dp, bottom = if (typing) 6.dp else if (tv) 72.dp else if (LocalShortPhone.current) 12.dp else 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = if (tv) 1140.dp else 680.dp).fillMaxSize(),

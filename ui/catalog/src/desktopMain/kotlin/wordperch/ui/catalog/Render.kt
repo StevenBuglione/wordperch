@@ -141,6 +141,7 @@ private val shots = listOf(
     Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
     Shot("cards-home"),
     Shot("saved-study", clicks = listOf("Saved explanation")),
+    Shot("note-edit", clicks = listOf("Saved explanation", "Edit note")),
     Shot("cited-words", clicks = listOf("Saved explanation", "Read passage")),
     Shot("cited-changed", clicks = listOf("Saved explanation", "Read passage")),
     // The TV Inbox panel while loading, after loading failed, and with no news (TV only).
@@ -457,7 +458,7 @@ fun main(args: Array<String>) {
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
-        savedStudy = shot.key in setOf("saved-study", "saved-passage") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
+        savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
         noteConflict = shot.key in setOf("note-conflict", "note-later"),
@@ -473,7 +474,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -488,7 +489,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
@@ -1168,6 +1169,26 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 remote(Key.DirectionUp)
                 check(focused().id != result.id) { "$name: Up from the first result should leave the results" }
             }
+        }
+        if (device == "phone" && shot.key == "note-edit" && size.width < size.height) {
+            val top = safeArea(size).getTop(Density(1f))
+            val back = visible("Back").fetchSemanticsNode().boundsInRoot
+            check(back.top >= top) { "$name draws the editor's Back under the status bar (top ${back.top}, inset $top)" }
+        }
+        if (device == "phone" && shot.key == "saved-study" && size.width < size.height) {
+            // An open note's tint runs up under the status bar (#118). A frame that pads the note below the
+            // inset leaves a flat band whose colour jumps at the inset line; the note's gradient changes smoothly.
+            val top = safeArea(size).getTop(Density(1f))
+            fun channels(rgb: Int) = listOf(rgb shr 16 and 255, rgb shr 8 and 255, rgb and 255)
+            for (x in listOf(4, size.width / 2, size.width - 5)) {
+                val above = channels(image.getRGB(x, top - 2))
+                val below = channels(image.getRGB(x, top + 2))
+                check(above.zip(below).all { (a, b) -> kotlin.math.abs(a - b) <= 3 }) {
+                    "$name leaves a band under the status bar at x=$x: $above above the inset, $below below"
+                }
+            }
+            val back = visible("Back to notes").fetchSemanticsNode().boundsInRoot
+            check(back.top >= top) { "$name draws Back to notes under the status bar (top ${back.top}, inset $top)" }
         }
         if (device == "phone" && (shot.key.startsWith("word-") || shot.key.startsWith("xray-") ||
                 shot.key in setOf("passage-note", "book-confirm", "book-report", "account-signed-in"))) {
