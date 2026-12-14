@@ -234,15 +234,23 @@ internal class StandInRouter : AutoCloseable {
     /** A streamed answer in OpenRouter's server-sent events, following [completion]. */
     private fun stream(packet: JsonObject, input: InputStream, out: OutputStream) {
         val id = if (completion == Completion.NO_ID) null else "gen-standin-${serial.incrementAndGet()}"
-        val format = packet.getValue("response_format").jsonObject.getValue("json_schema").jsonObject
-        val schema = format.getValue("name").jsonPrimitive.content
+        // A prose answer (#215) asks for no schema: plain Markdown that cites passages as [1].
+        val format = (packet["response_format"] as? JsonObject)?.getValue("json_schema")?.jsonObject
+        val schema = format?.getValue("name")?.jsonPrimitive?.content
         val quote = if (completion == Completion.UNGROUNDED) "a sentence nowhere in the passage" else EVIDENCE
+        val thinking = if (schema == null && (packet["reasoning"] as? JsonObject)?.get("exclude")?.jsonPrimitive?.content == "false")
+            "Passage 1 says who has the key." else null
         val content = when {
+            schema == null -> when (completion) {
+                Completion.EMPTY_ANSWER -> "   "
+                Completion.UNGROUNDED -> "Jory has the key [7], as the river shows [12]."
+                else -> "**Jory** has it. Mara left the old iron key with him beside the river [1], then walked home before the rain [1]."
+            }
             completion == Completion.NOT_JSON -> "Mara left a key."
             schema == "explanation" -> buildJsonObject { put("meaning", meaning); put("evidence", quote) }.toString()
             schema == "question" -> buildJsonObject { put("question", "Who did Mara leave the key with?"); put("quote", quote) }.toString()
             schema == "summary" -> buildJsonObject { put("summary", "Mara leaves the key with Jory, then walks home."); put("quote", quote) }.toString()
-            else -> formatted(schema, format.getValue("schema").jsonObject, packet, quote).toString()
+            else -> formatted(schema, format!!.getValue("schema").jsonObject, packet, quote).toString()
         }
         val cost = cost(INPUT, OUTPUT)
         val provider = if (completion == Completion.OTHER_PROVIDER) "Elsewhere" else PROVIDER
@@ -255,6 +263,7 @@ internal class StandInRouter : AutoCloseable {
         out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".encodeToByteArray())
         out.write(": OPENROUTER PROCESSING\n\n".encodeToByteArray())
         val half = content.length / 2
+        thinking?.let { out.write(event(chunk("""{"role":"assistant","content":"","reasoning":${JsonPrimitive(it)}}""", null))) }
         out.write(event(chunk("""{"role":"assistant","content":${JsonPrimitive(content.take(half))}}""", null)))
         out.flush()
         if (stallNext.getAndSet(false)) {

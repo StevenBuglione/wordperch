@@ -13,6 +13,7 @@ import wordperch.study.AiScope
 import wordperch.study.AiThread
 
 private val cards = Json { encodeDefaults = false }
+private val MARKERS = Regex("""\s*\[\d{1,3}]""")
 
 /**
  * How a conversation's modes answer (#211): each runs the feature its screen already runs, for the reader the token
@@ -58,6 +59,16 @@ internal fun explained(text: String, question: AiMessage): String {
 
 /** An Ask answer as parts: its words, its OpenUI view, the moments it cites, the whole card and what to ask next. */
 internal fun askParts(answer: AskAnswer): AiAnswer {
+    // In the model's own words (#215): the Markdown, then each passage its [n] markers cite.
+    answer.prose?.let { prose ->
+        val parts = buildList {
+            add(AiPart.Text(prose))
+            answer.moments.forEachIndexed { i, m -> add(AiPart.Citation(m.label, m.chapter, m.quote, m.href, m.start, m.end, n = i + 1)) }
+        }
+        val line = prose.lineSequence().map { it.replace(MARKERS, "").replace("**", "").trim().trimStart('#', '-', '*', ' ') }
+            .firstOrNull { it.isNotEmpty() }?.take(160)
+        return AiAnswer(parts, AiScope(answer.upTo), line)
+    }
     // The answer in the model's words. The card's title is the subject asked about, or else the question itself, which
     // is never repeated back as the answer.
     val asked = answer.question.trim().removeSuffix("?").trim()

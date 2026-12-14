@@ -170,6 +170,9 @@ class AiThreadTest {
                     withTimeout(10_000) { f.store.aiTasks.events("one").filterIsInstance<AiTaskEvent.Message>().first { it.message.role == AiRole.ASSISTANT } }
                 }
                 val operation = UUID.randomUUID().toString()
+                val streamed = async(start = CoroutineStart.UNDISPATCHED) {
+                    withTimeout(10_000) { f.store.aiTasks.events("one").filterIsInstance<AiTaskEvent.Text>().first { it.id == operation } }
+                }
                 val sent = read<AiSendResult>(send("POST", "$base/${thread.id}/messages",
                     """{"text":"Who has the iron key?","operationId":"$operation",
                     "context":[{"kind":"selection","label":"Selection · Chapter 1","quote":"the old iron key","locator":"c1.xhtml#10"}]}"""))
@@ -182,13 +185,20 @@ class AiThreadTest {
                 val page = read<AiThreadPage>(send("GET", "$base/${thread.id}"))
                 assertEquals(listOf(AiRole.READER, AiRole.ASSISTANT), page.messages.map { it.role })
                 val answer = page.messages.last()
-                assertTrue(answer.parts.first() is AiPart.Text, answer.parts.toString())
-                assertEquals("ask", (answer.parts.single { it is AiPart.Card } as AiPart.Card).kind)
+                // OpenRouter answers a conversation in prose (#215): the model's words, streamed as they came, and the
+                // passage its [1] cites, never a schema it has to follow.
                 val said = (answer.parts.first() as AiPart.Text).text
-                assertTrue(said.startsWith("The old iron key"), said)
-                assertEquals(AiPart.FollowUps(listOf("Why did Mara walk home?")), answer.parts.last())
+                assertEquals("**Jory** has it. Mara left the old iron key with him beside the river [1], then walked home before the rain [1].", said)
+                val cited = answer.parts.filterIsInstance<AiPart.Citation>().single()
+                assertEquals(1, cited.n)
+                assertEquals(1, cited.chapter)
+                assertTrue(cited.quote!!.contains("iron key"), cited.quote)
+                assertTrue(answer.parts.none { it is AiPart.Card || it is AiPart.Problem }, answer.parts.toString())
+                assertTrue(streamed.await().delta.isNotEmpty(), "the answer streamed onto the task")
+                assertTrue(router.sent.last().toString().let { "response_format" !in it && "cite the passage" in it })
                 assertEquals(account, page.thread.choice?.account, "the default account answered, and is the thread's from now on")
-                assertEquals("Ask · " + said.lineSequence().first(), page.thread.preview)
+                assertEquals("Ask · Jory has it. Mara left the old iron key with him beside the river, then walked home before the rain.",
+                    page.thread.preview)
                 assertNull(page.thread.liveTask)
                 assertEquals(2, page.thread.messages)
                 // The model ran, so the answer names its task, and the task names the thread and the message.
@@ -208,7 +218,7 @@ class AiThreadTest {
 
                 // The model's answer comes back, never the question: a reply with nothing the passages back up, or that
                 // isn't an answer at all, fails its task and says so (#211), rather than echo the reader's words as done.
-                for (mode in listOf(StandInRouter.Completion.EMPTY_ANSWER, StandInRouter.Completion.NOT_JSON)) {
+                for (mode in listOf(StandInRouter.Completion.EMPTY_ANSWER, StandInRouter.Completion.UNGROUNDED)) {
                     router.nextCompletion(mode)
                     val attempt = UUID.randomUUID().toString()
                     read<AiSendResult>(send("POST", "$base/${thread.id}/messages",

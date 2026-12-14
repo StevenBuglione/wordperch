@@ -56,6 +56,13 @@ import java.sql.Connection
     /** OpenUI Lang, limited to the read-only WordPerch components below. */
     val openUi: String? = null,
     val components: List<String> = emptyList(),
+    /**
+     * A conversation's answer in the model's own words (#215): Markdown citing [moments] as `[1]`, `[2]`, in order.
+     * Only a conversation asks for it; the Ask screen's answer never carries it.
+     */
+    @kotlinx.serialization.Transient val prose: String? = null,
+    /** The model's own reasoning for [prose], as its provider returned it. */
+    @kotlinx.serialization.Transient val reasoning: String? = null,
 )
 
 /** One passage in the reader's scope: a paragraph of the book with where it is. */
@@ -349,12 +356,51 @@ internal suspend fun answerInConversation(
     write: suspend (AskBrief) -> AskDraft?,
 ): AskAnswer = answerQuestion(scope, question, previous, write, strict = true)
 
+/**
+ * A conversation's Ask in prose (#215): the model answers in its own words over the passages Ask finds, citing them by
+ * number. Its markers are renumbered from 1 in the order they first appear, and each becomes a moment. An answer that
+ * says nothing, or only says the question back, is [UNANSWERED].
+ */
+internal suspend fun answerInProse(
+    scope: AskScope,
+    question: String,
+    previous: String?,
+    write: suspend (AskBrief) -> wordperch.server.providers.ContractTasks.Prose,
+): AskAnswer = answerQuestion(scope, question, previous, null, strict = true) { q, subjects, passages, focus ->
+    val excerpts = passages.map { excerptOf(it, focus) }
+    val draft = write(AskBrief(q, previous, excerpts.map { it.first }))
+    val order = LinkedHashMap<Int, Int>()
+    // "[1, 2]" reads as "[1][2]"; a marker past the passages is dropped with the space before it.
+    val joined = LIST_MARKER.replace(draft.text) { m -> m.groupValues[1].split(',').joinToString("") { "[${it.trim()}]" } }
+    val text = SPACED.replace(joined) { m ->
+        val i = m.groupValues[2].toInt()
+        if (i !in 1..passages.size) "" else m.groupValues[1] + "[" + order.getOrPut(i) { order.size + 1 } + "]"
+    }.trim()
+    val bare = text.replace(SPACED, "").trim().removeSuffix("?").trim()
+    if (bare.isEmpty() || bare.equals(q.trim().removeSuffix("?").trim(), ignoreCase = true))
+        throw wordperch.server.library.ReaderFailure(UNANSWERED)
+    val moments = order.keys.map { i ->
+        val p = passages[i - 1]
+        val quote = sentenceWith(p.text, focus)
+        val at = p.text.indexOf(quote.removeSuffix("…").take(40)).coerceAtLeast(0)
+        AskMoment(p.chapter, "Chapter ${p.chapter}", quote, p.href, p.start + at,
+            (p.start + at + quote.removeSuffix("…").length).coerceAtMost(p.end))
+    }
+    AskAnswer(q, upTo = scope.upTo, title = subjects.firstOrNull() ?: q.removeSuffix("?"), moments = moments,
+        chapters = moments.map { it.chapter }.distinct(), written = true, prose = text, reasoning = draft.reasoning.ifBlank { null })
+}
+
+private val SPACED = Regex("""(\s*)\[(\d{1,3})]""")
+private val LIST_MARKER = Regex("""\[(\d{1,3}(?:\s*,\s*\d{1,3})+)]""")
+
 private suspend fun answerQuestion(
     scope: AskScope,
     question: String,
     previous: String?,
     write: (suspend (AskBrief) -> AskDraft?)?,
     strict: Boolean,
+    /** Writes the answer from what was found, instead of the structured answer. */
+    compose: (suspend (q: String, subjects: List<String>, passages: List<AskPassage>, focus: List<String>) -> AskAnswer)? = null,
 ): AskAnswer {
     val q = question.trim()
     if (scope.upTo == null) return AskAnswer(q, upTo = null, title = "Start reading first",
@@ -376,6 +422,7 @@ private suspend fun answerQuestion(
             empty = if (name != null) "$name doesn't come up in what you've read, up to Chapter ${scope.upTo}."
             else "Nothing in what you've read answers that yet, up to Chapter ${scope.upTo}.")
     }
+    compose?.let { return it(q, subjects, passages, focus) }
     return composeAnswer(scope, q, previous, subjects, passages, focus, note, write, strict)
 }
 

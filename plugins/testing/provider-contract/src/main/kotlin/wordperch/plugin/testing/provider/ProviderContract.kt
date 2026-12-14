@@ -367,7 +367,10 @@ abstract class ProviderContract {
         connect("reader-a")
         val requests = declaration.tasks.mapNotNull { formatRequest("reader-a", it.task) } +
             listOfNotNull(TaskRequest("reader-a", "explain", listOf(passage), study = StudySpec("explain", 2, lens = "meaning"))
-                .takeIf { declaration.tasks.any { it.task == "explain" } })
+                .takeIf { declaration.tasks.any { it.task == "explain" } },
+                // Ask in prose, where the provider offers it (#215).
+                TaskRequest("reader-a", "ask", listOf(passage), question = "What happens here?", prose = true)
+                    .takeIf { declaration.tasks.any { it.task == "ask" && it.prose } })
         for (request in requests) {
             // Study sets are optional; a provider without them refuses before anything runs.
             val draft = if (request.study == null) runTask(request).draft else {
@@ -399,6 +402,11 @@ abstract class ProviderContract {
                 is Draft.Definition -> {
                     assertEquals("word", request.task, label)
                     assertTrue(draft.definition.isNotBlank(), label)
+                }
+                is Draft.Prose -> {
+                    assertTrue(request.prose, "$label answers in prose only when asked")
+                    assertTrue(draft.text.isNotBlank(), label)
+                    assertEquals(draft.text.trim(), (grounded as Draft.Prose).text, "$label cites only real passages")
                 }
                 is Draft.StudySet -> {
                     assertTrue(request.study != null, label)

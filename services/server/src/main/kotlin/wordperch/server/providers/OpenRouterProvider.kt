@@ -336,7 +336,8 @@ internal class OpenRouterProvider(
     override suspend fun run(request: TaskRequest): TaskResult {
         val prepared = prepare(request)
         // Sent: from here on, anything that can't be confirmed is an unknown outcome, never retried.
-        val answer = complete(request.reader, prepared.key, prepared.packet, prepared.endpoint, prepared.task.budget, request.onReference)
+        val answer = complete(request.reader, prepared.key, prepared.packet, prepared.endpoint, prepared.task.budget, request.onReference,
+            if (prepared.task.prose) request.onText else { _ -> }, if (prepared.task.prose) request.onReasoning else { _ -> })
         return settle(prepared, answer)
     }
 
@@ -347,7 +348,7 @@ internal class OpenRouterProvider(
             "OpenRouter's record of ${answer.id} doesn't match its reply")
         if (record.cost > prepared.ceiling) throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} cost more than the route's ceiling")
         // Every draft passes core's one grounding check here too: a quote that isn't in the passages fails the task.
-        val draft = prepared.task.draft(answer.content)?.let { Grounding.check(prepared.request, it) }
+        val draft = prepared.task.draft(answer.content, answer.reasoning)?.let { Grounding.check(prepared.request, it) }
             ?: throw ProviderFailure(ProviderProblem.FAILED, "${answer.id} didn't follow the schema")
         return TaskResult(draft, record.usage())
     }
@@ -515,7 +516,10 @@ internal class OpenRouterProvider(
         put("temperature", 0)
         putJsonObject("usage") { put("include", true) }
         // A reasoning model spent 555 of the 600 tokens thinking in #17's live run. Keep it brief, and out of the reply.
-        if (endpoint.reasons) putJsonObject("reasoning") { put("effort", "minimal"); put("exclude", true) }
+        // A prose answer shows the model's own reasoning, as OpenRouter returns it (#215), kept short.
+        if (endpoint.reasons) putJsonObject("reasoning") {
+            put("effort", if (task.prose) "low" else "minimal"); put("exclude", !task.prose)
+        }
         putJsonArray("messages") {
             addJsonObject {
                 put("role", "system")
@@ -528,7 +532,7 @@ internal class OpenRouterProvider(
                     (task.ask?.let { "\n\n$it" } ?: ""))
             }
         }
-        putJsonObject("response_format") {
+        if (task.schema != null) putJsonObject("response_format") {
             put("type", "json_schema")
             putJsonObject("json_schema") {
                 put("name", task.name)
@@ -554,7 +558,8 @@ internal class OpenRouterProvider(
         }
     }
 
-    internal class Answer(val id: String, val content: String, val input: Long, val output: Long, val cost: BigDecimal)
+    internal class Answer(val id: String, val content: String, val input: Long, val output: Long, val cost: BigDecimal,
+                          val reasoning: String = "")
 
     /** The streamed answer, as OpenRouter's server-sent events report it. */
     private class Events {
@@ -562,6 +567,7 @@ internal class OpenRouterProvider(
         var provider: String? = null
         var model: String? = null
         val content = StringBuilder()
+        val reasoning = StringBuilder()
         var finish: String? = null
         var usage: JsonObject? = null
         var unclear: String? = null
@@ -573,7 +579,8 @@ internal class OpenRouterProvider(
      * first event names it. Cancelling closes the stream, and with it the connection.
      */
     private suspend fun complete(reader: String, key: String, packet: JsonObject, endpoint: Endpoint, budget: Int,
-                                 onReference: (String) -> Unit): Answer {
+                                 onReference: (String) -> Unit, onText: (String) -> Unit = {},
+                                 onReasoning: (String) -> Unit = {}): Answer {
         val response = try {
             head(http.sendAsync(post("chat/completions", key, packet), HttpResponse.BodyHandlers.ofInputStream()))
         } catch (lost: IOException) {
@@ -596,7 +603,7 @@ internal class OpenRouterProvider(
         val events = Events()
         try {
             coroutineScope {
-                val reading = async(Dispatchers.IO) { read(input, events, onReference) }
+                val reading = async(Dispatchers.IO) { read(input, events, onReference, onText, onReasoning) }
                 try { reading.await() } catch (stopped: CancellationException) {
                     // Closing the stream before its end closes the connection to OpenRouter.
                     input.close()
@@ -611,7 +618,8 @@ internal class OpenRouterProvider(
         return answer(events, endpoint, budget)
     }
 
-    private fun read(input: InputStream, events: Events, onReference: (String) -> Unit) {
+    private fun read(input: InputStream, events: Events, onReference: (String) -> Unit, onText: (String) -> Unit = {},
+                     onReasoning: (String) -> Unit = {}) {
         val lines = BufferedReader(InputStreamReader(input, Charsets.UTF_8))
         var size = 0
         while (true) {
@@ -642,7 +650,9 @@ internal class OpenRouterProvider(
                 if (delta.present("tool_calls") || delta.present("function_call") || delta.present("refusal")) {
                     events.unclear = "not a plain answer"; return
                 }
-                delta.text("content")?.let { events.content.append(it) }
+                delta.text("content")?.let { events.content.append(it); if (it.isNotEmpty()) onText(it) }
+                // OpenRouter's own reasoning field, only when the model returns it.
+                delta.text("reasoning")?.let { events.reasoning.append(it); if (it.isNotEmpty()) onReasoning(it) }
             }
             choice.text("finish_reason")?.let { events.finish = it }
         }
@@ -661,7 +671,7 @@ internal class OpenRouterProvider(
         val output = usage["completion_tokens"]?.let(::count) ?: unclear("no completion tokens")
         val cost = usage["cost"]?.let(::decimal) ?: unclear("no cost")
         if (usage["is_byok"] == JsonPrimitive(true) || output > budget) unclear("usage outside the route")
-        return Answer(id, events.content.toString(), input, output, cost)
+        return Answer(id, events.content.toString(), input, output, cost, events.reasoning.toString())
     }
 
     private inner class Record(val id: String, val json: JsonObject) {
@@ -759,7 +769,8 @@ internal class OpenRouterProvider(
             recipient = "openrouter",
             payer = "personal-credits",
             account = AccountModel.READER_KEY,
-            tasks = TASKS.map { TaskCapability(it) },
+            // Ask also answers in prose, for a conversation (#215).
+            tasks = TASKS.map { TaskCapability(it, prose = it == "ask") },
             disclosure = Disclosure(
                 cost = "Each task spends your own OpenRouter credits. WordPerch checks the price and your key's remaining " +
                     "limit before sending, and refuses a key without a credit limit.",

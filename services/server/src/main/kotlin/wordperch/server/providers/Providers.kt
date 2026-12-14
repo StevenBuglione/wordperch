@@ -149,6 +149,21 @@ internal object ContractTasks {
 
     private fun moment(citation: Citation) = AskDraftMoment(citation.passage, citation.label)
 
+    /** Ask in prose (#215): the model's own words, citing [brief]'s excerpts by number, and its reasoning if it gave any. */
+    class Prose(val text: String, val reasoning: String)
+
+    /**
+     * Ask in prose, for a conversation (#215). [onText] gets the answer as it streams, where the provider streams it.
+     * An answer that says nothing, or cites only passages it wasn't given, is [empty].
+     */
+    suspend fun prose(reader: String, brief: AskBrief, empty: String, unavailable: String, run: suspend (TaskRequest) -> TaskResult,
+                      onText: (String) -> Unit = {}, onReasoning: (String) -> Unit = {}): Prose {
+        val request = TaskRequest(reader, "ask", brief.excerpts, question = brief.question, previous = brief.previous,
+            prose = true, onText = onText, onReasoning = onReasoning)
+        val draft = draft(empty, unavailable, request, run) as? Draft.Prose ?: throw ReaderFailure(empty)
+        return Prose(draft.text, draft.reasoning)
+    }
+
     /** Word: [word] as it is used in [sentence], or its translation into [language]. */
     suspend fun word(reader: String, word: String, sentence: String, language: String?, unavailable: String,
                      run: suspend (TaskRequest) -> TaskResult): WordDraft {

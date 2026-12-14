@@ -27,10 +27,15 @@ internal class RouterFormat private constructor(
     val instruction: String,
     /** What follows the numbered passages in the reader's message: the question, word or subject. */
     val ask: String?,
-    val schema: JsonObject,
+    /** The JSON schema the reply follows, or null for a prose answer, which is plain text. */
+    val schema: JsonObject?,
     private val parse: (JsonObject) -> Draft?,
 ) {
-    fun draft(content: String): Draft? {
+    /** A prose answer (#215): plain Markdown, no schema, with the model's reasoning shown where it returns any. */
+    val prose get() = schema == null
+
+    fun draft(content: String, reasoning: String = ""): Draft? {
+        if (schema == null) return content.trim().takeIf { it.isNotEmpty() && it.length <= PROSE_CHARS }?.let { Draft.Prose(it, reasoning) }
         val fields = runCatching { Json.parseToJsonElement(content) as? JsonObject }.getOrNull() ?: return null
         if (fields.keys != (schema["properties"] as JsonObject).keys) return null
         return runCatching { parse(fields) }.getOrNull()
@@ -38,6 +43,8 @@ internal class RouterFormat private constructor(
 
     companion object {
         const val SINGLE = 600
+        /** The most a prose answer may say, in characters. */
+        const val PROSE_CHARS = 6000
         private const val TEXT = 1200
         private const val QUOTE = 600
         private const val LINE = 300
@@ -57,7 +64,7 @@ internal class RouterFormat private constructor(
                 "recap" -> single("summary", "summary", "quote",
                     "For summary, recap the passages in two to four plain sentences, in order. For quote, copy the exact words " +
                         "from one passage that anchor the recap, character for character.") { t, q -> Draft.Summary(t, q) }
-                "ask" -> request.question?.takeIf { it.isNotBlank() }?.let { answer(request, n) }
+                "ask" -> request.question?.takeIf { it.isNotBlank() }?.let { if (request.prose) prose(request) else answer(request, n) }
                 "xray" -> request.subject?.takeIf { it.isNotBlank() }?.let { entity(request, it, n) }
                 "word" -> request.word?.takeIf { it.isNotBlank() }?.let { word(request, it) }
                 else -> null
@@ -90,6 +97,22 @@ internal class RouterFormat private constructor(
                 fields.lines("facts") ?: return@RouterFormat null, because,
                 fields.citations("citations", n) ?: return@RouterFormat null, fields.lines("followUps") ?: return@RouterFormat null)
         }
+
+        /**
+         * Ask in prose, for a conversation (#215): the answer in the model's own words, which a small model writes far more
+         * reliably than a schema. Passages are cited with their numbers in brackets, which core turns into citations.
+         */
+        private fun prose(request: TaskRequest) = RouterFormat("prose", 1600,
+            "Answer the reader's question from the passages only, in plain prose. Be direct: start with the answer, in " +
+                "a few short paragraphs at most. You may use Markdown lists and bold. After each claim, cite the passage it " +
+                "comes from by its number in brackets, such as [2]. If the passages don't answer it, say so in one sentence. " +
+                "Never repeat the question.",
+            buildString {
+                request.previous?.takeIf { it.isNotBlank() }?.let { append("Earlier question: ").append(it).append('\n') }
+                append("Question: ").append(request.question)
+            },
+            null,
+        ) { null }
 
         private fun entity(request: TaskRequest, subject: String, n: Int) = RouterFormat("entity", 800,
             "Describe one person or place from the passages only. For name, copy \"$subject\" exactly. For role, say who " +

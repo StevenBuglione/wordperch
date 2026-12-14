@@ -88,7 +88,7 @@ sealed interface AiPart {
 
     /**
      * A passage the answer used: "Ch. 6 · Duncan returns". [quote] is at [href] from [start] to [end] (UTF-16) in the
-     * current edition, where the reader can open it.
+     * current edition, where the reader can open it. [n] is its marker in the answer's text, such as `[2]` (#215).
      */
     @Serializable @SerialName("citation")
     data class Citation(
@@ -98,6 +98,7 @@ sealed interface AiPart {
         val href: String? = null,
         val start: Int? = null,
         val end: Int? = null,
+        val n: Int? = null,
     ) : AiPart
 
     /** A server-checked OpenUI Lang program, limited to the closed WordPerch catalog named in [components]. */

@@ -172,7 +172,7 @@ internal class OpenCodeProvider(
             recipient = "openrouter",
             payer = "personal-credits",
             account = AccountModel.READER_KEY,
-            tasks = OpenRouterProvider.DECLARATION.tasks.map { TaskCapability(it.task) },
+            tasks = OpenRouterProvider.DECLARATION.tasks.map { TaskCapability(it.task, prose = it.prose) },
             disclosure = Disclosure(
                 cost = "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. " +
                     "Turned off, a zero-retention endpoint answers from your own credits, within the limits you set. " +

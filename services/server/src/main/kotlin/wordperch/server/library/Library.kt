@@ -3278,6 +3278,27 @@ internal class Library(
             throw ReaderFailure("invalid_question")
     }
 
+    /** Whether [choice]'s provider answers Ask in prose (#215). */
+    private fun prose(choice: LocalChoice) =
+        choice.account?.connections?.declaration?.tasks?.any { it.task == "ask" && it.prose } == true
+
+    /**
+     * A conversation's answer in prose (#215), as one model call within the conversation's task: its words stream onto
+     * the task as they arrive. A reply that didn't follow its form, or says nothing, is no answer.
+     */
+    private fun proseWriter(grant: Grant, book: String, choice: LocalChoice, scope: AskScope, operation: String?):
+        suspend (wordperch.server.assistant.AskBrief) -> ContractTasks.Prose = { brief ->
+        runLocal(grant, book, "ask", choice, { db -> checkScope(db, grant, book, scope, null) }, operation, title = brief.question) { run ->
+            val handle = wordperch.server.intelligence.AiTaskStore.current()
+            try {
+                ContractTasks.prose(grant.id, brief, wordperch.server.assistant.UNANSWERED, "local_provider_unavailable", run,
+                    onText = { handle?.text(it) })
+            } catch (failure: ReaderFailure) {
+                throw if (failure.reason == "openrouter_failed") ReaderFailure(wordperch.server.assistant.UNANSWERED) else failure
+            }
+        }
+    }
+
     private fun writer(grant: Grant, book: String, task: String, choice: LocalChoice?, scope: AskScope, note: String? = null,
                        operation: String? = null, subject: String? = null):
         (suspend (AskBrief) -> AskDraft?)? = choice?.let {
@@ -3328,7 +3349,10 @@ internal class Library(
         } else if (strict && choice != null && write != null) {
             store.aiTasks.within(grant.id, input.operationId ?: java.util.UUID.randomUUID().toString(), AiTaskKind.ASK,
                 question, book = id, provider = AiTaskProviders.of(choice)) {
-                wordperch.server.assistant.answerInConversation(scope, question, previous, write)
+                // In the model's own words where its provider writes prose (#215); a structured answer otherwise.
+                if (prose(choice)) wordperch.server.assistant.answerInProse(scope, question, previous,
+                    proseWriter(grant, id, choice, scope, input.operationId))
+                else wordperch.server.assistant.answerInConversation(scope, question, previous, write)
             }
         } else wordperch.server.assistant.answerQuestion(scope, question, previous, write))
             .copy(bookTitle = title, parts = parts)

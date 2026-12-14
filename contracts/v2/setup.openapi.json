@@ -12880,7 +12880,7 @@
       },
       "AiPart": {
         "type": "object",
-        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer) or problem (code, message, retryable).",
+        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer) or problem (code, message, retryable).",
         "required": [
           "type"
         ],
@@ -12917,6 +12917,10 @@
           },
           "end": {
             "type": "integer"
+          },
+          "n": {
+            "type": "integer",
+            "description": "A citation's marker in the answer's text, such as [2]."
           },
           "program": {
             "type": "string"

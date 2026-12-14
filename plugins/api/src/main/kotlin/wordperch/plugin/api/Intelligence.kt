@@ -204,11 +204,17 @@ data class TaskCapability(
     val input: List<Modality> = listOf(Modality.TEXT),
     val output: List<Modality> = listOf(Modality.TEXT),
     val live: Boolean = false,
+    /**
+     * Ask only: the provider also answers in prose when [TaskRequest.prose] is set, as a [Draft.Prose] in plain Markdown
+     * with numbered markers for the passages it uses. A conversation asks for prose wherever it is offered (#211, #215).
+     */
+    val prose: Boolean = false,
 ) {
     fun problems(): List<String> = buildList {
         if (task !in TASKS && task !in MODALITY_TASKS) add("unknown task '$task'")
         if (input.isEmpty() || output.isEmpty()) add("task '$task' needs an input and an output")
         if (live && (Modality.VOICE !in input || Modality.VOICE !in output)) add("a live task '$task' needs voice both ways")
+        if (prose && task != "ask") add("only Ask answers in prose, not '$task'")
         // A live conversation is the only live task, and the conversation is only ever live voice (#202).
         if (live && task != CONVERSATION) add("only the conversation is live, not '$task'")
         // Describing an image is image input. Making one is not a capability any task has, so it stays unavailable.
@@ -539,13 +545,25 @@ class TaskRequest(
      * no bound applies.
      */
     val maxCost: Long? = null,
+    /**
+     * Ask: answer in prose, a [Draft.Prose], rather than a structured [Draft.Answer]. Only a provider whose Ask
+     * capability declares [TaskCapability.prose] is sent one.
+     */
+    val prose: Boolean = false,
+    /** Prose: each piece of the answer's text as the provider streams it, if it streams. Core shows it at once. */
+    val onText: (String) -> Unit = {},
+    /**
+     * Prose: each piece of the model's own reasoning as the provider returns it (a reasoning summary or thinking), if it
+     * returns any. Never made up: a provider without it never calls this.
+     */
+    val onReasoning: (String) -> Unit = {},
 ) {
-    init { require(passages.isNotEmpty() && (maxCost == null || maxCost > 0)) }
+    init { require(passages.isNotEmpty() && (maxCost == null || maxCost > 0) && (!prose || task == "ask")) }
     override fun toString() = "TaskRequest($task)"
 
     /** The same request with core's spend bound and reference callback (#17). */
     fun bounded(maxCost: Long?, onReference: (String) -> Unit) = TaskRequest(reader, task, passages, language, model, locator,
-        question, previous, subject, word, translateTo, study, progress, onReference, maxCost)
+        question, previous, subject, word, translateTo, study, progress, onReference, maxCost, prose, onText, onReasoning)
 }
 
 /** A study set: which [mode], how much and, for Explain, through which lens. */
@@ -614,6 +632,12 @@ sealed interface Draft {
 
     /** Recap, quiz and Explain with a lens: items, each from one passage. */
     class StudySet(val items: List<StudyItem>) : Draft
+
+    /**
+     * Ask in prose ([TaskRequest.prose]): the answer in plain Markdown, citing passages with markers such as `[2]`,
+     * numbered from 1 as the passages were given. [reasoning] is the model's own, only as the provider returned it.
+     */
+    class Prose(val text: String, val reasoning: String = "") : Draft
 }
 
 /**
@@ -623,6 +647,10 @@ sealed interface Draft {
  * passage contains it (ignoring case and outer spaces), the same test the study page applies.
  */
 object Grounding {
+    /** A prose answer's marker for one passage, numbered from 1: `[2]`. */
+    val MARKER = Regex("""\[(\d{1,3})]""")
+    private val SPACED_MARKER = Regex("""(\s*)\[(\d{1,3})]""")
+
     /** [draft] with what cannot be grounded removed. Throws [ProviderFailure] with [ProviderProblem.FAILED] otherwise. */
     fun check(request: TaskRequest, draft: Draft): Draft {
         val passages = request.passages
@@ -638,6 +666,14 @@ object Grounding {
             is Draft.Entity -> if (draft.name.isBlank()) refuse() else Draft.Entity(draft.name, draft.role, draft.description,
                 draft.facts, cited(draft.citations))
             is Draft.Definition -> draft
+            // Prose must say something. A marker for a passage that wasn't given is removed; prose whose every marker
+            // names one is ungrounded. Prose with no markers at all stands, such as "The passages don't say".
+            is Draft.Prose -> {
+                val markers = MARKER.findAll(draft.text).map { it.groupValues[1].toInt() }.toList()
+                if (markers.isNotEmpty() && markers.none { it in 1..passages.size }) refuse()
+                val text = SPACED_MARKER.replace(draft.text) { m -> if (m.groupValues[2].toInt() in 1..passages.size) m.value else "" }.trim()
+                if (text.isBlank()) refuse() else Draft.Prose(text, draft.reasoning.trim())
+            }
             is Draft.StudySet -> Draft.StudySet(draft.items.filter { it.passage in passages.indices }.map { item ->
                 val kept = item.quote.trim().takeIf { it.isNotEmpty() && passages[item.passage].contains(it, ignoreCase = true) }
                 if (kept != null || item.quote.isEmpty()) item else StudyItem(item.passage, item.kind, item.point, item.prompt)
