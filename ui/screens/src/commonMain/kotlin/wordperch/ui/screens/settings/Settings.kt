@@ -982,6 +982,8 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             }
         })
     }
+    // Personal totals only for the reader themself, never on a shared screen.
+    if (model.session is Session.Reader && !model.isTv) state.usage?.let { UsageGroup(it) }
     if (state.pairingAvailable) Group("Personal computer") {
         val title = if (state.planTrialAvailable) "Personal connections" else "Try the connector"
         Option(title, Trailing.Next {
@@ -1019,6 +1021,38 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     }
 }
 
+/**
+ * The reader's own totals and limits. Calm at every level: a warning from 80 % and a plain stop at the limit, each
+ * saying what still works. Shared screens never get here: the server sends no totals to a paired TV.
+ */
+@Composable
+private fun UsageGroup(usage: UsageSummary) {
+    val limited = usage.limits.daily != null || usage.limits.monthly != null
+    Group("Usage", usage.limitNote() ?: if (limited) "Your server owner sets these limits. A request counts once it’s sent to a model."
+        else "Requests sent to a model. Questions, passages and answers aren’t kept here.") {
+        @Composable fun window(label: String, n: Int, limit: Int?) {
+            val bar: (@Composable () -> Unit)? = limit?.let { { LimitBar(n.toFloat() / it) } }
+            Option(label, Trailing.Value(used(n, limit)), below = bar)
+        }
+        window("Last 24 hours", usage.day, usage.limits.daily)
+        window("Last 30 days", usage.month, usage.limits.monthly)
+        if (usage.costs.isNotEmpty()) Option("Reported cost", Trailing.Value(usage.costs.joinToString(", ") { it.label() }),
+            "Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.")
+        if (usage.unpriced > 0) Option("Cost unknown", Trailing.Value(count(usage.unpriced.toLong())),
+            "The provider didn’t report a cost. These may still have been charged.")
+    }
+}
+
+@Composable
+private fun LimitBar(fraction: Float) {
+    val c = wp.colors
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp).height(if (wp.isTv) 6.dp else 4.dp)
+        .clip(RoundedCornerShape(3.dp)).background(c.control)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(3.dp))
+            .background(if (fraction >= 1f) c.text2 else c.position))
+    }
+}
+
 @Composable
 private fun RecentActivity(model: AppModel) {
     val client = model.client ?: return
@@ -1038,11 +1072,30 @@ private fun RecentActivity(model: AppModel) {
                     usage.refresh()
                 }
             }
+            val scope = rememberCoroutineScope()
+            var busy by remember { mutableStateOf<String?>(null) }
+            var note by remember { mutableStateOf<String?>(null) }
+            fun act(receipt: ModelReceipt, work: suspend () -> ModelReceipt) {
+                if (busy != null) return
+                busy = receipt.id
+                scope.launch {
+                    note = try {
+                        val after = work()
+                        usage.refresh()
+                        if (after.uncertain) "Still unconfirmed. Check with ${after.providerLabel()} before trying again." else null
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Throwable) { "Couldn’t reach your server. Nothing was sent to a model." }
+                    finally { busy = null }
+                }
+            }
+            // Checking reads the server's receipt again; neither action sends anything to a model.
+            val actions = ReceiptActions({ r -> act(r) { client.modelReceipt(r.id, reader) } },
+                { r, notCharged -> act(r) { client.resolveReceipt(r.id, notCharged, reader) } }, busy)
             val (review, recent) = receipts.partition { it.needsPlanReview }
             if (receipts.any { it.destination == "openai" }) {
                 Group(if (review.isEmpty()) "ChatGPT plan" else "ChatGPT plan · Unconfirmed",
                     if (review.isEmpty()) null else "WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.") {
-                    PlanActivity(review) { model.platform.openUrl("https://chatgpt.com/settings/usage") }
+                    PlanActivity(review, actions) { model.platform.openUrl("https://chatgpt.com/settings/usage") }
                 }
             }
             if (recent.isNotEmpty() || receipts.isEmpty()) {
@@ -1050,10 +1103,11 @@ private fun RecentActivity(model: AppModel) {
                 Group(if (local) "On this server" else "Study requests",
                     "Up to 20 requests from the last 30 days. Book text and answers are omitted.") {
                     if (recent.isEmpty()) Option("No recent requests", Trailing.None)
-                    else ActivityRows(recent)
+                    else ActivityRows(recent, actions = actions)
                 }
             }
-            if (recent.any { it.state == "unknown" }) Group(null) {
+            note?.let { Group(null) { Option(it, Trailing.None) } }
+            if (recent.any { it.state == "unknown" && it.charge == "none" }) Group(null) {
                 Option("Outcome unknown", Trailing.None,
                     "The model may have run. WordPerch won’t retry automatically.")
             }

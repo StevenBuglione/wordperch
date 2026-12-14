@@ -26,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -267,6 +268,7 @@ private fun App(model: AppModel) {
                 }
                 model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }
                 if (model.isTv && model.tvInbox) TvInboxPopover(model)
+                model.aboutAnswer?.let { id -> key(id) { wordperch.ui.screens.study.AboutAnswer(model, id) } }
                 wordperch.ui.kit.ReturnFocus(model.layers, model.route)
                 model.notice?.let { NoticeBar(it, { model.notice = null }, Modifier.align(Alignment.BottomCenter).then(insets)) }
             }

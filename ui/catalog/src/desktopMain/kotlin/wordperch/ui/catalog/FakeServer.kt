@@ -111,6 +111,12 @@ class FakeServer(
     private val limitsFixture: Boolean = false,
     /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, Docker Desktop ("vm"), or none. */
     private val containersFixture: String? = null,
+    /**
+     * A "usage-…" scene (#52): stand-in receipts and totals. "warning" is at 80 % of a daily limit, "stopped" at it,
+     * "activity" lists provider receipts with an unconfirmed one, "about" opens an answer's receipt, "admin" is the
+     * owner's view. Every provider, model, token count and cost is made up.
+     */
+    private val usageFixture: String? = null,
 ) {
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
@@ -308,6 +314,26 @@ class FakeServer(
                 tasks = mapOf("explain" to "local:gone"), favorites = listOf("local:gone")) else intelligence.settings,
         )
     }
+    private val now = System.currentTimeMillis() / 1000
+    private val usageReceipts = mutableListOf(
+        ModelReceipt("u-claude", "explain", "Sample Sonnet", "claude", "completed", now - 600, provider = "claude",
+            charge = "allowance", inputTokens = 1840, outputTokens = 212),
+        ModelReceipt("u-router", "ask", "Sample Router 2", "openrouter", "completed", now - 2400, provider = "openrouter",
+            charge = "confirmed", inputTokens = 2210, outputTokens = 348, cost = 4_200, currency = "USD"),
+        ModelReceipt("u-lost", "explain", "Sample Router 2", "openrouter", "unknown", now - 5400, provider = "openrouter",
+            charge = "unknown"),
+        ModelReceipt("u-mismatch", "recap", "Sample Router 3", "openrouter", "completed", now - 9000, provider = "openrouter",
+            charge = "estimate", inputTokens = 5120, outputTokens = 610, cost = 31_000, currency = "USD", requestedModel = "Sample Router 2"),
+        ModelReceipt("u-local", "explain", "Qwen 2.5", "local", "completed", now - 12000),
+    )
+    private fun usageSummary() = when (usageFixture) {
+        "stopped" -> UsageSummary(20, 212, UsageLimits(20, 600), 1, listOf(UsageCost("USD", 1_240_000)), 1)
+        else -> UsageSummary(16, 148, UsageLimits(20, 600), usageReceipts.count { it.uncertain },
+            listOf(UsageCost("USD", 420_000), UsageCost("USD", 31_000, estimated = true)), usageReceipts.count { it.uncertain })
+    }
+    init {
+        if (usageFixture != null) intelligence = intelligence.copy(recent = usageReceipts, usage = usageSummary())
+    }
     val savedModelSettings get() = intelligence.settings
     private val privacy = mutableMapOf<String, BookPrivacy>()
 
@@ -384,13 +410,17 @@ class FakeServer(
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
-            (oidcFixture || containersFixture != null) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
-            oidcFixture && path.endsWith("/admin/readers") -> ok("""{"readers":[
+            (oidcFixture || containersFixture != null || usageFixture == "admin") && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")
             oidcFixture && path.endsWith("/permissions") -> ok("""{"reader":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}",
                 "permissions":{"libraries":[1],"download":true,"upload":false,"metadata":true,"intelligence":false},
                 "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true}""")
+            usageFixture == "admin" && path.endsWith("/permissions") -> ok("""{"reader":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}",
+                "permissions":{"dailyRequests":20,"monthlyRequests":600},
+                "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true,
+                "usage":${json.encodeToString(usageSummary())}}""")
             !signedIn && (path.endsWith("/me") || path.endsWith("/api/v2/display")) ->
                 respond("""{"code":"sign_in_required"}""", HttpStatusCode.Unauthorized, type)
             path.endsWith("/me") -> ok("""{"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","role":"reader"$limits}""")
@@ -423,7 +453,23 @@ class FakeServer(
             trial && path.endsWith("/intelligence/devices") -> ok("[]")
             trial && path.endsWith("/intelligence/pairings") ->
                 ok(json.encodeToString(LinkCode("SAMPLEONLY42", 2000000000L, "28 51 06")))
-            path.endsWith("/intelligence/usage") -> ok(json.encodeToString(intelligence.recent))
+            path.endsWith("/intelligence/usage") -> ok(json.encodeToString(if (usageFixture != null) usageReceipts else intelligence.recent))
+            usageFixture != null && path.contains("/intelligence/usage/") -> {
+                val id = path.substringAfterLast('/')
+                val known = usageReceipts.indexOfFirst { it.id == id }
+                if (request.method.value == "PUT") {
+                    val input = json.decodeFromString<ReceiptResolution>(request.body.toByteArray().decodeToString())
+                    usageReceipts[known] = usageReceipts[known].copy(resolution = if (input.notCharged) "not_charged" else null)
+                    intelligence = intelligence.copy(recent = usageReceipts.toList(), usage = usageSummary())
+                    ok(json.encodeToString(usageReceipts[known]))
+                } else ok(json.encodeToString(if (known >= 0) usageReceipts[known]
+                    // Any study answer in this scene: a stand-in receipt the provider answered late.
+                    else ModelReceipt(id, "explain", "Sample Router 2", "openrouter", "unknown", now - 30, provider = "openrouter",
+                        charge = "unknown", inputTokens = 1210)))
+            }
+            usageFixture == "admin" && path.endsWith("/admin/intelligence/usage") -> ok(json.encodeToString(listOf(
+                ReaderUsage("7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11", fixture.reader, usageSummary()),
+                ReaderUsage("3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b", "Sam", UsageSummary(2, 9)))))
             path.endsWith("/intelligence") && id != null -> {
                 val input = json.decodeFromString<BookPrivacy>(request.body.toByteArray().decodeToString())
                 val update = input.copy(revision = input.revision + 1)

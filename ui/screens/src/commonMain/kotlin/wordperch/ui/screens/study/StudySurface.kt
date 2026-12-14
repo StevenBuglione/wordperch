@@ -34,6 +34,7 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.CoverArt
 import wordperch.ui.screens.LocalShortPhone
 import wordperch.ui.screens.Route
+import wordperch.ui.screens.Session
 import wordperch.ui.screens.notebook.HighlightReview
 import wordperch.ui.screens.notebook.SaveParagraphButton
 import wordperch.ui.screens.notebook.SaveStudyCard
@@ -139,6 +140,7 @@ internal fun StudySurface(
                     "intelligence_confirmation_required" -> "This model needs approval before it can use your passages."
                     "intelligence_conflict" -> "Your reading or model settings changed. Start again to use the latest version."
                     "study_unchecked" -> "This answer didn’t pass WordPerch’s checks, so it isn’t shown. You can still use the original passages."
+                    "intelligence_limit_daily", "intelligence_limit_monthly" -> wordperch.ui.screens.settings.limitMessage((e as wordperch.client.ApiException).code)
                     else -> null
                 }
                 failed = true
@@ -490,6 +492,9 @@ private fun StudyStory(
                 }
                 WpText(status, 14f * k, c.text2, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, weight = FontWeight.SemiBold)
                 if (paragraphs.size > 1) WpText("${cursor + 1} / ${paragraphs.size}", 14f * k, c.text2)
+                // The receipt behind this answer: provider, model, tokens and cost. Only the reader who asked sees it.
+                val receipt = plan?.operationId?.takeIf { !tv && paragraphs.any { it.ai } && model.session is Session.Reader }
+                if (receipt != null) WpIconButton(WpIcons.info, "About this answer", { audio.pause(); model.aboutAnswer = receipt })
             }
             if (!page.preparing) ModelPicker(model, request.mode, request.choice, { id -> change(request.copy(choice = id)) },
                 plan?.takeIf { paragraphs.any { it.ai } }, request.excerptCount(page),

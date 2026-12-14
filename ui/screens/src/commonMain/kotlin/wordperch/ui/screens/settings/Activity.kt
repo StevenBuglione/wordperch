@@ -14,7 +14,7 @@ import wordperch.study.providers.Provider
 import wordperch.ui.kit.*
 import wordperch.ui.screens.setup.startedAgo
 
-internal val ModelReceipt.needsPlanReview get() = destination == "openai" && state == "unknown"
+internal val ModelReceipt.needsPlanReview get() = destination == "openai" && state == "unknown" && resolution == null
 
 internal fun ModelReceipt.processingLabel() = when (destination) {
     "openai" -> "ChatGPT plan"
@@ -30,6 +30,7 @@ internal fun ModelReceipt.outcome() = when (state) {
     "sources" -> "Sources only"
     "unknown" -> "Outcome unknown"
     "failed" -> "Failed"
+    "refused" -> "Not sent"
     else -> "Incomplete"
 }
 
@@ -40,7 +41,7 @@ internal fun ModelReceipt.planTime(): String {
 }
 
 @Composable
-internal fun PlanActivity(review: List<ModelReceipt>, manage: () -> Unit) {
+internal fun PlanActivity(review: List<ModelReceipt>, actions: ReceiptActions? = null, manage: () -> Unit) {
     val c = wp.colors
     val tap = rememberInteraction()
     Row(Modifier.fillMaxWidth().wpTap(tap, manage)
@@ -56,12 +57,15 @@ internal fun PlanActivity(review: List<ModelReceipt>, manage: () -> Unit) {
         }
         WpIconView(WpIcons.externalLink, 18f, c.text2)
     }
-    if (review.isNotEmpty()) ActivityRows(review, reviewing = true)
+    if (review.isNotEmpty()) ActivityRows(review, reviewing = true, actions = actions)
 }
+
+/** What a reader can do about an uncertain receipt. Neither action sends anything to a model. */
+internal class ReceiptActions(val check: (ModelReceipt) -> Unit, val resolve: (ModelReceipt, Boolean) -> Unit, val busy: String? = null)
 
 /** Keep request state separate from billing. No disclosure or refresh dispatches another request. */
 @Composable
-internal fun ActivityRows(receipts: List<ModelReceipt>, reviewing: Boolean = false) {
+internal fun ActivityRows(receipts: List<ModelReceipt>, reviewing: Boolean = false, actions: ReceiptActions? = null) {
     val c = wp.colors
     val mixed = receipts.any { it.destination != "local" }
     for ((index, r) in receipts.withIndex()) key(r.id) {
@@ -70,22 +74,33 @@ internal fun ActivityRows(receipts: List<ModelReceipt>, reviewing: Boolean = fal
             "completed" -> WpIcons.circleCheck to c.position
             "started" -> WpIcons.history to c.position
             "sources" -> WpIcons.bookOpen to c.text2
-            "cancelled" -> WpIcons.x to c.text3
+            "cancelled", "refused" -> WpIcons.x to c.text3
             "failed" -> WpIcons.circleAlert to c.error
             else -> WpIcons.circleQuestionMark to c.text1
         }
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpIconView(icon, 20f, tint)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    WpText(taskName(r.task), 16f, c.text1, Modifier.padding(end = 8.dp), weight = FontWeight.Medium)
-                    WpText(if (r.destination == "openai") r.planTime() else startedAgo(r.time), 14f, c.text3)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpIconView(icon, 20f, tint)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        WpText(taskName(r.task), 16f, c.text1, Modifier.padding(end = 8.dp), weight = FontWeight.Medium)
+                        WpText(if (r.destination == "openai") r.planTime() else startedAgo(r.time), 14f, c.text3)
+                    }
+                    WpText(r.receiptLine(mixed && !reviewing), 14f, c.text2, lineHeight = 1.32f)
+                    if (r.uncertain && actions != null) WpText(UNCERTAIN, 14f, c.text1, lineHeight = 1.32f)
                 }
-                val destination = if (mixed && !reviewing) r.processingLabel() + " · " else ""
-                WpText(destination + r.model + " · " + r.outcome(), 14f, c.text2, lineHeight = 1.32f)
+            }
+            if (actions != null && (r.uncertain || r.resolution == "not_charged")) Row(Modifier.padding(start = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val busy = actions.busy == r.id
+                if (r.uncertain) {
+                    WpButton(if (busy) "Checking…" else "Check again", { actions.check(r) }, kind = ButtonKind.SECONDARY,
+                        compact = true, enabled = !busy)
+                    WpButton("Mark as not charged", { actions.resolve(r, true) }, kind = ButtonKind.SECONDARY,
+                        compact = true, enabled = !busy)
+                } else WpButton("Undo", { actions.resolve(r, false) }, kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
             }
         }
     }

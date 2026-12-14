@@ -3,6 +3,7 @@ package wordperch.ui.screens.setup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -68,6 +69,9 @@ import wordperch.client.agentRuntime
 import wordperch.client.AdminPlugin
 import wordperch.client.AdminReader
 import wordperch.client.ReaderPermissions
+import wordperch.study.UsageSummary
+import wordperch.ui.screens.settings.label
+import wordperch.ui.screens.settings.used
 import wordperch.client.changeReaderPermissions
 import wordperch.client.readerPermissions
 import wordperch.client.ApiException
@@ -734,6 +738,8 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     val c = wp.colors
     val client = model.client ?: return
     val readers = rememberLive(client, ui.inviting) { client.adminReaders() }
+    // Totals only: counts and reported costs. What each reader asked about stays theirs.
+    val totals = rememberLive(client, ui.permissionsFor) { client.readerUsage() }.value?.associateBy { it.reader }.orEmpty()
     val list = readers.value?.readers
     val devices = list.orEmpty().flatMap { r -> r.devices.map { it to r.name } }
     PageHeader("Readers and devices", list?.let { "${plural(it.size, "reader", "readers")}, ${plural(devices.size, "paired TV", "paired TVs")}." }) {
@@ -741,7 +747,7 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
     }
     if (list == null) { Pending(readers.problem, readers.reload); return }
     SectionLabel("Readers")
-    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "Sign-in" to 1.2f, "TVs" to .6f, "" to 1.1f)
+    if (!wp.isPhone && list.isNotEmpty()) TableHead("Reader" to 2f, "Status" to 1.4f, "Sign-in" to 1.2f, "TVs" to .6f, "AI, 30 days" to 1.2f, "" to 1.1f)
     if (list.isEmpty()) TableRow { WpText("No readers yet. Invite someone, or sign in to read yourself.", 15f, c.text3) }
     list.forEach { reader ->
         if (wp.isPhone) TableRow {
@@ -749,6 +755,7 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
                 WpText(reader.name, 17f, c.text1, weight = FontWeight.SemiBold)
                 val status = if (!reader.active) "Removed" else if (reader.signedIn) "Signed in" else "Signed out"
                 WpText("$status  ·  ${signInWith(reader)}  ·  ${plural(reader.devices.size, "paired TV", "paired TVs")}", 14f, c.text2)
+                totals[reader.id]?.usage?.let { WpText(usageLine(it), 14f, c.text2) }
                 WpButton("Permissions", { ui.permissionsFor = reader }, Modifier.padding(top = 6.dp), kind = ButtonKind.SECONDARY, compact = true)
             }
         } else TableRow {
@@ -759,6 +766,7 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
             }
             WpText(signInWith(reader), 15f, c.text2, Modifier.weight(1.2f), maxLines = 1)
             WpText("${reader.devices.size}", 15f, c.text2, Modifier.weight(.6f))
+            WpText(totals[reader.id]?.usage?.let { shortUsage(it) } ?: "–", 15f, c.text2, Modifier.weight(1.2f), maxLines = 1)
             Box(Modifier.weight(1.1f), contentAlignment = Alignment.CenterEnd) {
                 WpButton("Permissions", { ui.permissionsFor = reader }, kind = ButtonKind.SECONDARY, compact = true)
             }
@@ -786,6 +794,20 @@ private fun ReadersPage(model: AppModel, ui: AdminUi) {
 }
 
 private fun signInWith(reader: AdminReader) = if (reader.oidcLinked) "Kavita or ID" else "Kavita"
+
+/** "37 requests" or "37 of 300", the owner's view of one reader's last 30 days. */
+private fun shortUsage(u: UsageSummary) = used(u.month, u.limits.monthly) +
+    if (u.limits.monthly == null) (if (u.month == 1) " request" else " requests") else ""
+
+/** One reader's totals for the owner, in a sentence. */
+private fun usageLine(u: UsageSummary): String = listOfNotNull(
+    "AI: ${shortUsage(u)} in 30 days",
+    u.costs.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.label() },
+    if (u.uncertain > 0) "${u.uncertain} unconfirmed" else null,
+).joinToString("  ·  ")
+
+private val dailyChoices = listOf(null, 10, 25, 50, 100)
+private val monthlyChoices = listOf(null, 100, 300, 600, 1000)
 
 /**
  * One reader's permissions, in the side panel: which of their Kavita libraries they see and what they may do.
@@ -847,11 +869,28 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                 PermissionRow("Upload files", "Import reading archives and metadata files.", current.upload) { draft = current.copy(upload = it) }
                 PermissionRow("Edit metadata", "Change book details and run metadata jobs.", current.metadata) { draft = current.copy(metadata = it) }
                 PermissionRow("Intelligence", "Ask, study, recaps and the other AI features.", current.intelligence) { draft = current.copy(intelligence = it) }
+                if (current.intelligence) {
+                    SectionLabel("AI request limits", Modifier.padding(top = 22.dp))
+                    LimitChoice("Each day", dailyChoices, current.dailyRequests) { draft = current.copy(dailyRequests = it) }
+                    LimitChoice("Each month", monthlyChoices, current.monthlyRequests) { draft = current.copy(monthlyRequests = it) }
+                    WpText("A request counts once it’s sent to a model. ${reader.name} sees a gentle note at 80 % and can still use books, notes and sources at the limit.",
+                        13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
+                    loaded.usage?.let { u ->
+                        SectionLabel("Usage", Modifier.padding(top = 22.dp))
+                        UsageFact("Last 24 hours", used(u.day, u.limits.daily))
+                        UsageFact("Last 30 days", used(u.month, u.limits.monthly))
+                        if (u.costs.isNotEmpty()) UsageFact("Reported cost", u.costs.joinToString(", ") { it.label() })
+                        if (u.unpriced > 0) UsageFact("Cost unknown", "${u.unpriced}")
+                        if (u.uncertain > 0) UsageFact("Unconfirmed", "${u.uncertain}")
+                        WpText("Totals only. What ${reader.name} asked about, and which books, stays private to them.",
+                            13f, c.text3, Modifier.padding(top = 4.dp), lineHeight = 18f / 13f)
+                    }
+                }
                 WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
                     13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
             }
             DraftPrompt(draftGuard, "Discard your changes?", "Keep editing", close)
-            ProblemLine(problem)
+            ProblemLine(problem ?: if (limitsValid(current)) null else "The daily limit can’t be more than the monthly limit.")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                 WpButton("Cancel", close, kind = ButtonKind.SECONDARY)
                 WpButton(if (busy) "Saving…" else "Save", {
@@ -868,9 +907,38 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                         }
                         busy = false
                     }
-                }, enabled = !busy && current != loaded.permissions)
+                }, enabled = !busy && current != loaded.permissions && limitsValid(current))
             }
         }
+    }
+}
+
+private fun limitsValid(p: ReaderPermissions): Boolean {
+    val daily = p.dailyRequests
+    val monthly = p.monthlyRequests
+    return daily == null || monthly == null || daily <= monthly
+}
+
+@Composable
+private fun LimitChoice(label: String, choices: List<Int?>, value: Int?, set: (Int?) -> Unit) {
+    val c = wp.colors
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WpText(label, 16f, c.text1, weight = FontWeight.Medium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A limit set elsewhere (the API) sits in order among the usual ones, after "No limit".
+            (listOf<Int?>(null) + (choices.filterNotNull() + listOfNotNull(value)).distinct().sorted()).forEach { n ->
+                WpChip(n?.toString() ?: "No limit", n == value, { set(n) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsageFact(label: String, value: String) {
+    val c = wp.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        WpText(label, 15f, c.text2, Modifier.weight(1f))
+        WpText(value, 15f, c.text1, weight = FontWeight.Medium)
     }
 }
 

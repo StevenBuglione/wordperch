@@ -174,6 +174,12 @@ A receipt ([#52](https://github.com/StevenBuglione/wordperch/issues/52)) is the 
   - `UsageSummary.level` is `warning` from 80 % and `stopped` at the limit.
 - **Privacy.** `IntelligenceState.usage` carries the reader's own totals. A paired TV gets none and no recent activity. The owner's `GET /api/v2/admin/intelligence/usage` and the Permissions page show counts and reported costs per reader, never tasks, books, models or times.
 - **Tests.** `IntelligenceUsageTest` uses deterministic records for known, late, mismatched and missing receipts. It also covers limits, privacy and counts across a restart. `ProviderReceiptTest` covers cancellation before and after the call, quota exhaustion, failures and busy readers.
+- **Screens.** These are in the shared Compose UI.
+  - Settings → Intelligence has a Usage group with the last 24 hours and 30 days against the limits, the reported cost, estimates and the number of requests whose cost is unknown. It shows a calm note at 80 % and at the limit. It appears for the reader themself, never on a paired TV.
+  - Recent activity shows each request's provider, model, tokens and charge. A request whose charge is unconfirmed offers **Check again** and **Mark as not charged**, and a marked one offers **Undo**.
+  - A study result answered by a model has an **About this answer** sheet with the same receipt and actions. It isn't shown on TV.
+  - In the owner's Permissions panel, the owner sets daily and monthly limits and sees the reader's totals. The readers table adds an "AI, 30 days" column.
+  - The Playground scenes are `usage-warning` (which also checks that the TV shows no totals), `usage-stopped`, `usage-activity`, `usage-about` and `usage-admin`. They use stand-in providers and costs.
 
 ## Data and rollback
 

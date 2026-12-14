@@ -209,6 +209,13 @@ private val shots = listOf(
     Shot("model-missing") { it.tour = "settings:Intelligence" },
     Shot("model-override", clicks = listOf("By feature", "Explain", "Gemma 3")) { it.tour = "settings:Intelligence" },
     Shot("activity", clicks = listOf("Recent activity")) { it.tour = "settings:Intelligence" },
+    // Usage, limits and uncertain charges (#52), all with stand-in providers and costs: a reader at 80 % of a daily
+    // limit and at it, provider receipts with an unconfirmed one, an answer's receipt, and the owner's limits.
+    Shot("usage-warning") { it.tour = "settings:Intelligence" },
+    Shot("usage-stopped") { it.tour = "settings:Intelligence" },
+    Shot("usage-activity", clicks = listOf("Recent activity", "Mark as not charged")) { it.tour = "settings:Intelligence" },
+    Shot("usage-about", clicks = listOf("Explain", "About this answer")) { it.tab("notebook") },
+    Shot("usage-admin", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
     Shot("account-leave", clicks = listOf("Sign out")) { it.tour = "settings:Account" },
     Shot("account-leave-large", clicks = listOf("Sign out")) { it.tour = "settings:Account" },
     Shot("account-leave-detail", clicks = listOf("Sign out", "ChatGPT · Account 2")) { it.tour = "settings:Account" },
@@ -497,7 +504,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport = false
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-")
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-") || preview == "usage-admin"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -572,7 +579,8 @@ fun main(args: Array<String>) {
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
         limitsFixture = shot.key.startsWith("limits-"),
-        containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"))
+        containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
+        usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -583,7 +591,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
+                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -598,7 +606,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick"))) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
@@ -721,7 +729,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
-            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector")) {
+            } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector") || shot.key == "usage-activity") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 val fixedAction = shot.key.startsWith("account-leave") &&
                     label in listOf("Back to accounts", "Cancel", "Review deletion", "Continue")
@@ -768,7 +776,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 mainClock.advanceTimeBy(270)
                 waitForIdle()
-            } else if (shot.key.startsWith("cited-") || shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("activity", "connector", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study", "saved-passage")) {
+            } else if (shot.key.startsWith("cited-") || shot.key.startsWith("xray-") || shot.key.startsWith("word-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("usage-") || shot.key in setOf("activity", "connector", "recap-stopped", "explain-preparing", "cards-prompt", "cards-done", "explain-saved", "saved-study", "saved-passage")) {
                 repeat(8) {
                     Thread.sleep(40)
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
@@ -779,6 +787,12 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()
+        fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true)).onFirst().also {
+            // Only inside a scrolling list; a short sheet shows everything at once.
+            runCatching { it.performScrollTo() }
+            mainClock.advanceTimeBy(300)
+            waitForIdle()
+        }.assertIsDisplayed()
         if (shot.key in setOf("recap-people", "recap-people-large", "explain-people")) {
             if (shot.key in largeTextPreviews) check(model.reduceMotion)
             for (label in listOf("People", "Later passage")) {
@@ -1292,6 +1306,41 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             "plan-choices" -> visible("Sample B")
             "plan-pending" -> visible("Approve on your computer")
             "plan-answer" -> visible("Mara left the key in Jory’s care by the river.")
+            "usage-warning" -> {
+                if (model.isTv) {
+                    // A paired TV is a shared screen: no personal totals, even if a server sent some.
+                    check(onAllNodes(androidx.compose.ui.test.hasText("Last 24 hours")).fetchSemanticsNodes().isEmpty())
+                } else {
+                    shown("You’ve used 16 of 20 AI requests for the last 24 hours.")
+                    shown("16 of 20")
+                    shown("About $0.03")
+                }
+                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            }
+            "usage-stopped" -> {
+                shown("You’ve used today’s 20 AI requests. More open up as earlier ones pass 24 hours. Your books, notes and sources still work.")
+                shown("20 of 20")
+            }
+            "usage-activity" -> {
+                // The unconfirmed request was marked; it offers Undo and sent nothing to a model.
+                shown("Undo")
+                shown("Sample Router 3")
+                check(onAllNodes(androidx.compose.ui.test.hasText("Mark as not charged")).fetchSemanticsNodes().isEmpty())
+                check(server.log.any { it.contains("/intelligence/usage/u-lost") })
+                check(server.log.none { it.endsWith("/intelligence/run") || it.endsWith("/ask") })
+            }
+            "usage-about" -> {
+                visible("About this answer")
+                shown("We couldn’t confirm whether this was charged.")
+                shown("1,210 in")
+                shown("Cost unknown")
+                shown("Check again")
+            }
+            "usage-admin" -> {
+                shown("AI request limits")
+                shown("Each day")
+                shown("asked about, and which books, stays private to them.")
+            }
             "activity" -> {
                 visible("Manage usage")
                 visible("Explain")

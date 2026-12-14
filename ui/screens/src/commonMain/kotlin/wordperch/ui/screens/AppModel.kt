@@ -437,6 +437,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     internal var homeScrolled by mutableStateOf(false)
     internal var playbackKey: ((androidx.compose.ui.input.key.Key) -> Boolean)? = null
     internal var closeOverlay by mutableStateOf<(() -> Boolean)?>(null)
+    /** The request whose receipt the "About this answer" sheet shows, by operation ID. */
+    internal var aboutAnswer by mutableStateOf<String?>(null)
 
     /** Direct passage links always open on the page. Casual opens resume the chosen mode. */
     internal fun initialPanel(id: String, passage: Boolean): String? {

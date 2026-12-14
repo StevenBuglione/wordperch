@@ -82,6 +82,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
         "download_denied" -> Load.Failed("Your library account can't open books for reading. Ask the owner to allow downloads.")
         "pdf_without_text", "unsupported_pdf_encryption", "invalid_pdf", "pdf_text_limit" -> bookProblem(e.code)!!
         "permission_denied" -> Load.Failed("The server's owner hasn't allowed this for your account. Ask them if you need it.")
+        "intelligence_limit_daily", "intelligence_limit_monthly" -> Load.Failed(wordperch.ui.screens.settings.limitMessage(e.code)!!)
         "upstream_key_rejected" -> Load.Failed("Your library key changed. Sign in again with the new key.", signedOut = true)
         "upstream_unavailable", "upstream_contract", "upstream_version" -> Load.Failed("Your server can't reach the library right now. Try again in a moment.")
         // A bare status (http_503) means the server itself is down or restarting, not that something is wrong with the book.
