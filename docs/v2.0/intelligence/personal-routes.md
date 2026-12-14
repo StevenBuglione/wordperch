@@ -11,6 +11,7 @@ This record decides where a reader's own ChatGPT plan may fund a WordPerch reque
 3. **Native phones and tablets: deferred.** Account controls stay in debug previews. There is no native inference or voice until OpenAI documents an eligible open-source mobile route.
 4. **Web and TV as requesters: deferred.** A browser tab or paired TV may later ask the reader's own desktop to run one request ([#51](https://github.com/StevenBuglione/wordperch/issues/51)), approved there each time. Today only the simulated practice runs.
 5. **Managed Codex voice: deferred beyond the isolated preview.** It needs a separate login, has a separate cost and unresolved eligibility. It never reuses the text grant.
+6. **Kept developer lab sign-ins stay on the developer's own workstation.** They are an opt-in lab profile and never a reader route. See [developer lab credentials](#developer-lab-credentials).
 
 Denial, a missing runtime or an unavailable provider leaves reading, saved notes and source-only study (passages, citations, quiz progress and grading) unchanged.
 
@@ -133,6 +134,28 @@ These are WordPerch's reading of public documents, with no OpenAI approval or ve
 | Support wording | “TV: reading, sources and household models. Personal accounts stay on your phone or computer.” |
 | Rollback | Unset the three switches and restart. Links are held in memory only. |
 
+## Developer lab credentials
+
+Added December 13, 2026 for the live lab runs in [#54](https://github.com/StevenBuglione/wordperch/issues/54). The owner wants a test sign-in kept between lab runs so that each run doesn't need a new browser approval. Keeping it is a developer exception, not a reader route. Every reader surface above is unchanged.
+
+| Field | Record |
+| --- | --- |
+| Where it may live | Only on the developer's own workstation, under the opt-in Codex lab profile `~/.local/state/wordperch/lab/codex`. The directory is mode `0700` and owned by that user. Never on the household server, remote builders, a shared screen, browser storage, the repository, a backup of WordPerch state or CI. |
+| Who owns it | The developer's own ChatGPT account, signed in through the managed App Server browser flow. Never a reader's account, a shared login or a WordPerch service identity. |
+| What it may do | Only explicitly started lab commands on synthetic material and disposable books. Never a real library, a scheduled or CI run, or a reader request. The voice route keeps its separate login and never reuses the text grant. |
+| Refresh | Codex refreshes its own managed session inside the profile. WordPerch never reads, copies, prints or logs the token. A lab run that finds the account missing or expired asks for a fresh sign-in, with no fallback account or API key. |
+| Revoke | The lab's separate `--sign-out` command sends `account/logout` and then verifies an empty account. If that is unconfirmed, disconnect at ChatGPT **Settings → Security and login → Login connections**, or use **Settings → Usage**, then delete the profile directory. Do this before lending, repairing or retiring the workstation, or on any suspicion of exposure. |
+| Isolation | The profile is opt-in per command, and the default lab run still uses a fresh temporary home. Only `tools/dev` lab scripts start App Server. The server, web bundle, Android, iOS and TV builds contain no App Server launcher, and the server ignores `WORDPERCH_CODEX_CLI_BIN`. Lab servers get a temporary `HOME`. Voice needs `WORDPERCH_VOICE_TRIAL=1` on loopback, which a household configuration cannot satisfy (`PreviewSwitchTest`). The household update refuses preview builds (`test_household.py`). |
+| Conditions for #54 | The lab must refuse a profile that is not a `0700` directory owned by the current user, or that is a symlink or inside the repository. It must never pass the profile path to a WordPerch server process. It must keep provider diagnostics, account IDs and callback URLs out of logs. Add a test for each refusal and for `--sign-out` with the profile change. |
+
+**Provider statements on keeping tokens locally,** retrieved December 13, 2026:
+
+- The [Sign in with ChatGPT terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) (effective November 4, 2026) allow persistent token storage only if it is local and under the user's control.
+- [Profiles and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) (no date shown) asks for protected local or self-hosted runtime storage, kept out of browser storage, source control, logs and analytics, with one owner-only credential record per client and account.
+- [App Server](https://learn.chatgpt.com/docs/app-server) (no date shown) says managed `chatgpt` login lets Codex store and refresh the tokens itself, without saying where. Local or open-source integrations may keep using it; commercial or hosted services may not.
+
+None of these pages addresses a kept developer test profile specifically. This exception relies on the general local-storage rules above.
+
 ## Denied combinations and their tests
 
 | Denied combination | Test |
@@ -145,6 +168,7 @@ These are WordPerch's reading of public documents, with no OpenAI approval or ve
 | Voice without opt-in. A voice grant moving between sessions. | [`VoiceBookmarksTest`](../../../services/server/src/test/kotlin/wordperch/server/VoiceBookmarksTest.kt) `trialRequiresOptInAndStrictlyTypedRequests`, `permissionDoesNotTransferEvenBetweenSessionsOfOneReader` |
 | A second tab, reader or cross-origin page driving the desktop account bridge. | [`PersonalDesktopTest`](../../../apps/connector/src/test/kotlin/wordperch/connector/PersonalDesktopTest.kt) |
 | A debug or account-preview binary reaching the household iPhone, or any preview reaching a household release. | [`test_household.py`](../../../tests/integration/test_household.py) `test_phone_rejects_simulator_debug_and_account_preview_binaries`, `test_previews_are_rejected_before_staging_a_release_or_browser_patch` |
+| A kept developer lab sign-in reaching a server, release or household build. Lab servers get a temporary `HOME`. The server ignores a host Codex CLI. Voice is off without its loopback switch. The household update refuses previews. | [`PreviewSwitchTest`](../../../services/server/src/test/kotlin/wordperch/server/PreviewSwitchTest.kt), [`test_household.py`](../../../tests/integration/test_household.py). Profile refusal and `--sign-out` tests arrive with the #54 profile. |
 | Reading and source-only study after the personal route is switched off. | [`personal_passage.py`](../../../tests/integration/personal_passage.py) after-disconnect run, [`intelligence_demo.py --trial`](../../../tests/integration/intelligence_demo.py) |
 
 **Not automated.** The Android `accounts()` gate for release builds and TV, and the browser offer check in [`WebAccounts.kt`](../../../ui/screens/src/wasmJsMain/kotlin/wordperch/ui/screens/WebAccounts.kt), are enforced in code and covered by the [dashboard checks](personal-accounts.md#dashboard-checks). Neither has a dedicated unit test.
