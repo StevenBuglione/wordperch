@@ -183,7 +183,7 @@ class CatalogTest {
                             launch { catalog.sync("alice", "kv-key", setOf("1")) }
                         }
                     }
-                    val (all, total) = catalog.books(listOf("1"), null, BookQuery(sort = "title"))
+                    val (all, total) = catalog.books(listOf("1"), null, BookQuery(sort = "title", counted = true))
                     assertEquals(7, total, "no sync removed what the other had just written")
                     assertEquals(7, all.size)
                 }
@@ -240,14 +240,14 @@ class CatalogTest {
                     assertEquals(listOf("Winter"), dune.first().tags)
                     assertEquals(1969, dune[1].year)
 
-                    val (all, total) = catalog.books(mine, null, BookQuery(sort = "title"))
+                    val (all, total) = catalog.books(mine, null, BookQuery(sort = "title", counted = true))
                     assertEquals(4, total)
                     val ragtime = all.single { it.title == "Ragtime" }
                     assertNull(ragtime.seriesName, "a series' only book is a book, not a series")
                     assertEquals("E. L. Doctorow", ragtime.author)
 
                     // The other library is not this reader's; a name with no letters is not a writer.
-                    assertEquals(1, catalog.books(listOf("2"), null, BookQuery()).second)
+                    assertEquals(1, catalog.books(listOf("2"), null, BookQuery(counted = true)).total)
                     assertTrue(catalog.authors(listOf("2"), null).isEmpty())
 
                     val authors = catalog.authors(mine, null)
@@ -255,11 +255,11 @@ class CatalogTest {
                     assertEquals(3 to 1, authors.last().books to authors.last().series)
 
                     // Kavita's age limit hides Ragtime (rated 10) from a reader limited to 5, and unrated books when asked.
-                    assertEquals(0, catalog.books(mine, AgeLimit(5, includeUnrated = false), BookQuery()).second)
-                    assertEquals(3, catalog.books(mine, AgeLimit(5, includeUnrated = true), BookQuery()).second)
+                    assertEquals(0, catalog.books(mine, AgeLimit(5, includeUnrated = false), BookQuery(counted = true)).total)
+                    assertEquals(3, catalog.books(mine, AgeLimit(5, includeUnrated = true), BookQuery(counted = true)).total)
 
                     // News names only books the reader may see: the other library's book and an over-age book are left out.
-                    val other = catalog.books(listOf("2"), null, BookQuery()).first.single().id
+                    val other = catalog.books(listOf("2"), null, BookQuery()).rows.single().id
                     val everything = all.map { it.id } + other
                     assertEquals(all.map { it.id }.toSet(), catalog.visibleBooks(mine, null, everything))
                     assertEquals(setOf(other), catalog.visibleBooks(listOf("2"), null, everything))
@@ -267,8 +267,8 @@ class CatalogTest {
                         catalog.visibleBooks(mine, AgeLimit(5, includeUnrated = true), everything))
                     assertTrue(catalog.visibleBooks(emptyList(), null, everything).isEmpty())
 
-                    assertEquals(listOf("Dune"), catalog.books(mine, null, BookQuery(text = "dune", sort = "title")).first.take(1).map { it.title })
-                    assertEquals(listOf("Ragtime"), catalog.books(mine, null, BookQuery(text = "doctorow")).first.map { it.title })
+                    assertEquals(listOf("Dune"), catalog.books(mine, null, BookQuery(text = "dune", sort = "title")).rows.take(1).map { it.title })
+                    assertEquals(listOf("Ragtime"), catalog.books(mine, null, BookQuery(text = "doctorow")).rows.map { it.title })
 
                     val progress = catalog.kavitaProgress("alice")
                     assertEquals(100 to 100, progress.getValue("old-dune").let { it.pagesRead to it.pages })
@@ -289,7 +289,7 @@ class CatalogTest {
                     assertEquals(ragtime.id, rag.first().id, "the book keeps its ID when its series gains another")
                     assertNotEquals(ragtime.id, rag.last().id)
                     assertEquals(listOf("Dune", "Ragtime"), catalog.series(mine, null).map { it.name })
-                    assertEquals(0, catalog.books(listOf("2"), null, BookQuery()).second)
+                    assertEquals(0, catalog.books(listOf("2"), null, BookQuery(counted = true)).total)
                     assertEquals(null, catalog.syncState("alice")?.failure)
                     assertTrue(catalog.ready("alice"))
                 }

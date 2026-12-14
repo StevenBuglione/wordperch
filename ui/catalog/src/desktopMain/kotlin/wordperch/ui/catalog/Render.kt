@@ -30,6 +30,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertCountEquals
@@ -146,6 +147,8 @@ private val largeTextPreviews = setOf("account-leave-large", "account-switch-lar
 private val shots = listOf(
     Shot("home"),
     Shot("library") { it.tab("library") },
+    // A 20,000-book library scrolled far down (#77): pages load ahead as the reader nears the end, no book twice.
+    Shot("library-long") { it.tab("library") },
     Shot("search", type = mapOf("phone" to "dun", "tablet" to "dun", "tv" to "andy")) { it.tab("search") },
     Shot("notebook") { it.tab("notebook") },
     Shot("note-review", clicks = listOf("Review notes")) { it.tab("notebook") },
@@ -789,6 +792,7 @@ fun main(args: Array<String>) {
         comicGap = shot.key == "reader-comic-end-gap",
         seriesNote = shot.key == "home-curated-series-gap",
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
+        longShelf = shot.key == "library-long",
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
         librariesFixture = shot.key.takeIf { it.startsWith("admin-libraries") }?.let { if (it == "admin-libraries-none") "none" else "list" },
@@ -1614,6 +1618,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertDoesNotExist()
             }
             "account-limits" -> onAllNodes(androidx.compose.ui.test.hasText("Input only")).onFirst().assertExists()
+            // A long shelf (#77): scrolled far down, the grid has loaded the pages ahead by itself, each book once.
+            "library-long" -> {
+                val grid = onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+                repeat(6) { step ->
+                    grid.performScrollToIndex(30 * (step + 1))
+                    repeat(4) { Thread.sleep(30); mainClock.advanceTimeBy(200); waitForIdle() }
+                }
+                // Each page holds 30 books, so reaching the 181st means the grid fetched five more pages without a tap.
+                val target = "Lantern of Sable Island 2"
+                onAllNodes(androidx.compose.ui.test.hasText(target, substring = true) or androidx.compose.ui.test.hasContentDescription(target, substring = true))
+                    .onFirst().assertExists()
+            }
             // The library is down (#93): Home says so. On a TV the remote can reach the banner, but the book keeps first focus.
             "offline-library-down" -> {
                 val banner = onAllNodes(androidx.compose.ui.test.hasText("Library offline. Opened books still read.")).onFirst().fetchSemanticsNode()

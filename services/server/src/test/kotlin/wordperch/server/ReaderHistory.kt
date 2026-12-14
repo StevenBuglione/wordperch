@@ -316,7 +316,8 @@ internal object ReaderHistory {
                 "study_prompt_job", "dictation_intake", "ai_operation", "assistant_turn"),
             "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
             "an automation's queue and its recent results; a restore drops them so old sends cannot replay" to listOf("automation_event", "automation_delivery"),
-            "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync"),
+            "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync",
+                "catalog_search", "catalog_search_config", "catalog_search_content", "catalog_search_data", "catalog_search_docsize", "catalog_search_idx"),
             "which prepared originals are on disk and when each was last read, reconciled with the files" to listOf("offline_original"),
             "a day's Home edition, what it featured and the model's tags, made again from the catalog and the calendar" to listOf(
                 "home_edition", "home_featured", "home_book_tags"),

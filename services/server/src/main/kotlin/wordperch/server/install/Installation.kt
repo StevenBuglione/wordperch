@@ -65,7 +65,7 @@ internal class Store(
     internal val statePath: Path = state
     /** Where the originals live, for a backup that copies them. */
     internal val assetsPath: Path = assets
-    internal val dataSource: SQLiteDataSource
+    internal val dataSource: PooledDataSource
     private val writer = ReentrantLock(true)
 
     init {
@@ -81,7 +81,7 @@ internal class Store(
             setJournalMode(SQLiteConfig.JournalMode.WAL)
             setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE)
         }
-        dataSource = openDataSource(config).apply { url = "jdbc:sqlite:${state.resolve("wordperch.sqlite3")}" }
+        dataSource = PooledDataSource(openDataSource(config).apply { url = "jdbc:sqlite:${state.resolve("wordperch.sqlite3")}" })
         synchronized(migrationLock) {
             FileChannel.open(state.resolve(".schema.lock"), CREATE, WRITE).use { channel ->
                 channel.lock().use {

@@ -63,7 +63,7 @@ internal object HomeShelves {
     /** The themed rows from the calendar alone over [books]: what Home shows when the server has no edition. */
     fun calendarThemes(day: LocalDate, books: List<Book>): List<Theme> = HomeCalendar.active(day, emptyList()).mapNotNull { a ->
         val ids = books.filter { HomeCalendar.matches(a.words, a.tag, it.genres) }.map { it.id }
-        if (ids.size < MIN_BOOKS) null else Theme(a.id, a.title, a.why, a.accent, ids.sortedBy { key("$day|$it") }, a.lead)
+        if (ids.size < MIN_BOOKS) null else Theme(a.id, a.title, a.why, a.accent, ids.map { it to key("$day|$it") }.sortedBy { it.second }.map { it.first }, a.lead)
     }
 
     fun curate(
@@ -77,7 +77,8 @@ internal object HomeShelves {
         val bySeries = books.filter { it.seriesBooks > 1 }.groupBy { it.series }
             .mapValues { (_, b) -> b.sortedWith(compareBy({ it.number == null }, { it.number }, { it.position })) }
         // The same reader on the same day gets the same picks in the same order.
-        fun daily(ids: Collection<String>) = ids.sortedBy { key("$reader|$day|$it") }
+        // Each book's key is worked out once: a sort compares each book many times, and a large library has thousands (#77).
+        fun daily(ids: Collection<String>) = ids.map { it to key("$reader|$day|$it") }.sortedBy { it.second }.map { it.first }
         val used = HashSet<String>(history.taken)
         fun untouched(b: Book) = b.id !in history.finished && b.id !in history.started && b.id !in used
         // A book that opens what the reader hasn't begun: a single book, or the first of a series they haven't started.
@@ -125,7 +126,8 @@ internal object HomeShelves {
                 val labels = seed.genres.map { it.lowercase() }.toSet()
                 val near = books.filter { b -> b.series != seed.series && b.writers.none { it in seed.writers } && untouched(b) && opening(b) }
                     .map { it to it.genres.count { g -> g.lowercase() in labels } }.filter { it.second > 0 }
-                    .sortedWith(compareByDescending<Pair<Book, Int>> { it.second }.thenBy { key("$reader|$day|${it.first.id}") })
+                    .map { Triple(it.first, it.second, key("$reader|$day|${it.first.id}")) }.sortedWith(compareByDescending<Triple<Book, Int, Long>> { it.second }.thenBy { it.third })
+                    .map { it.first to it.second }
                     .map { it.first.id }
                 take(near)?.let { Row("because", "Because you read ${seed.title}", it, "${seed.genres.first()}, like the last book you finished") }
             }

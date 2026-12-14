@@ -87,7 +87,7 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         val library = setup?.active
         val ask = shelfAsk(call.request.queryParameters)
         val cursor = call.request.queryParameters["cursor"]
-        if (ask == null || (cursor?.length ?: 0) > 200) {
+        if (ask == null || (cursor?.length ?: 0) > wordperch.server.library.MAX_CURSOR) {
             call.error(HttpStatusCode.UnprocessableEntity, "invalid_catalog_query")
             return@get
         }

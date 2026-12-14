@@ -118,6 +118,9 @@ internal fun grid() = when {
 /** The library's reading-state filters, as the prototype's chips name them. */
 private val views = listOf("all" to "All", "reading" to "Reading", "unread" to "Not started", "finished" to "Finished")
 
+/** How many covers from the end of the shelf the next page starts loading. */
+private const val AHEAD = 18
+
 /** The orders the library can be in, as its sort control names them. */
 private val sorts = listOf("added" to "Recently added", "title" to "Title", "author" to "Author")
 
@@ -162,7 +165,8 @@ fun LibraryScreen(model: AppModel) {
                 val shelf = if (tv) client.displayShelf(next, status = view, sort = sort) else client.shelf(next, status = view, sort = sort)
                 kotlin.coroutines.coroutineContext.ensureActive()
                 val more = shelf.books.map { it.item() }
-                books = if (first) more else books + more
+                // A book never shows twice, even if the library changed between pages: the grid keys covers by book.
+                books = if (first) more.distinctBy { it.id } else (books + more).distinctBy { it.id }
                 if (first) { counts = shelf.counts ?: counts; total = shelf.total }
                 syncing = shelf.syncing
                 cursor = shelf.nextCursor
@@ -182,6 +186,16 @@ fun LibraryScreen(model: AppModel) {
     LaunchedEffect(client, view == "shelves", shelvesAttempt) {
         shelvesFailed = null
         runCatching { client.shelves(display = tv) }.onSuccess { shelves = it }.onFailure { if (shelves == null) shelvesFailed = failure(it) }
+    }
+    // A large library loads its next page as the reader nears the end of this one (#77), so scrolling never stops at
+    // a button; "Show more" stays for when a page fails.
+    LaunchedEffect(gridState, view) {
+        snapshotFlow {
+            val layout = gridState.layoutInfo
+            // Read with the cursor and load state, so a page that arrives while the end is still near asks for the next.
+            val near = layout.totalItemsCount > 0 && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= layout.totalItemsCount - AHEAD
+            near && cursor != null && state is Load.Ready
+        }.collect { ready -> if (ready && view != "lists" && view != "saved") page(false) }
     }
 
     val focus = remember { FocusRequester() }

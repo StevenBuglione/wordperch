@@ -70,6 +70,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import wordperch.plugin.api.EventBook
 import wordperch.plugin.api.ReaderEvents
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonArray
 import java.net.URI
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -417,8 +424,8 @@ internal class Library(
      * [withBook] for reading a book: the library's answer renews the reader's offline access to it, and its refusal
      * (the book gone from what they may see, or downloads off) removes it.
      */
-    private suspend fun <T> withReadableBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T = try {
-        withBook(grant, id) { source, row, label, account ->
+    private suspend fun <T> withReadableBook(grant: Grant, id: String, order: Boolean = false, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T = try {
+        withBook(grant, id, order) { source, row, label, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
             withContext(Dispatchers.IO) { rememberAccess(grant.id, id, row.name) }
             action(source, row, label, account)
@@ -481,7 +488,7 @@ internal class Library(
         val view = readerView(grant)
         if (!view.ready) return null
         val books = withContext(Dispatchers.IO) {
-            catalog.books(view.libraries.keys, view.age, BookQuery(series = book.upstreamSeries, sort = "series", limit = 500)).first
+            catalog.books(view.libraries.keys, view.age, BookQuery(series = book.upstreamSeries, sort = "series", limit = 500)).rows
         }
         val at = books.indexOfFirst { it.id == id }
         return if (at < 0) null else books.getOrNull(at + 1)?.id
@@ -857,7 +864,9 @@ internal class Library(
         val view = readerView(grant)
         if (!view.ready) return null
         val scope = ask.cursorScope(bound, "catalog")
-        val page = if (cursor == null) 1 else decodeCursor(cursor, grant, scope)
+        // A cursor carries the last book's place in the order and the shelf's count (#77): later pages continue after
+        // that book, so a book added or removed meanwhile neither repeats nor skips one, and nothing is counted again.
+        val at = cursor?.let { decodeShelfCursor(it, grant, scope) }
         return withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
@@ -868,24 +877,26 @@ internal class Library(
                 // A collection or smart shelf (#135) narrows the catalog as it is now; its books have no reading tabs.
                 val base = ask.shelf?.let { shelfQuery(db, grant, it, asked, reading, finished, ask.wpm) } ?: asked
                 val libs = view.libraries.keys
-                val (rows, total) = when (if (ask.shelf != null) "all" else ask.status) {
-                    // The books being read come most recent first, as Home has them.
-                    "reading" -> catalog.books(libs, view.age, base.copy(only = reading, limit = 1000)).let { (all, n) ->
-                        all.sortedByDescending { states[it.id]?.recency ?: 0 }.drop((page - 1) * pageSize).take(pageSize) to n
-                    }
-                    "finished" -> catalog.books(libs, view.age, base.copy(only = finished, offset = (page - 1) * pageSize, limit = pageSize))
-                    "unread" -> catalog.books(libs, view.age, base.copy(except = reading + finished, offset = (page - 1) * pageSize, limit = pageSize))
-                    else -> catalog.books(libs, view.age, base.copy(offset = (page - 1) * pageSize, limit = pageSize))
-                }
-                val counts = if (page == 1) {
-                    val all = if (ask.status == "all") total else catalog.books(libs, view.age, base.copy(limit = 0)).second
-                    val r = catalog.books(libs, view.age, base.copy(only = reading, limit = 0)).second
-                    val f = catalog.books(libs, view.age, base.copy(only = finished, limit = 0)).second
+                // A shelf's books have no reading tabs (#135).
+                val status = if (ask.shelf != null) "all" else ask.status
+                val counts = if (at != null) null else catalog.counts(libs, view.age, base, listOf(reading, finished)).let { (all, r, f) ->
                     ShelfCounts(all, r, (all - r - f).coerceAtLeast(0), f)
-                } else null
-                val more = page * pageSize < total && page < 1000
+                }
+                val total = at?.total ?: when (status) { "reading" -> counts!!.reading; "finished" -> counts!!.finished; "unread" -> counts!!.unread; else -> counts!!.all }
+                val (rows, next) = if (status == "reading") {
+                    // The books being read come most recent first, as Home has them; there are few, so they page by number.
+                    val page = at?.page ?: 1
+                    val all = catalog.books(libs, view.age, base.copy(only = reading, limit = 1000)).rows.sortedByDescending { states[it.id]?.recency ?: 0 }
+                    val more = page * pageSize < all.size && page < 1000
+                    all.drop((page - 1) * pageSize).take(pageSize) to if (more) ShelfCursor(page + 1, total, null) else null
+                } else {
+                    val query = when (status) { "finished" -> base.copy(only = finished); "unread" -> base.copy(except = reading + finished); else -> base }
+                    // One more than a page says whether another follows.
+                    val found = catalog.books(libs, view.age, query.copy(after = at?.after, limit = pageSize + 1))
+                    found.rows.take(pageSize) to if (found.rows.size > pageSize) ShelfCursor((at?.page ?: 1) + 1, total, found.keys[pageSize - 1]) else null
+                }
                 Shelf(view.libraries.values.sorted(), rows.map { shelfBook(it, view.libraries, states[it.id]) },
-                    if (more) encodeCursor(grant, scope, page + 1) else null, total, counts, syncing(view))
+                    next?.let { encodeShelfCursor(grant, scope, it) }, total, counts, syncing(view))
             }
         }
     }
@@ -928,8 +939,8 @@ internal class Library(
                 val states = readingStates(db, grant.id)
                 val query = rulesQuery(rules, grant.id, BookQuery(limit = 6), states.filterValues { it.status == "reading" }.keys,
                     states.filterValues { it.status == "finished" }.keys, wpm)
-                val (rows, total) = catalog.books(view.libraries.keys, view.age, query)
-                wordperch.reader.ShelfPreview(total, rows.map { it.id })
+                val page = catalog.books(view.libraries.keys, view.age, query.copy(counted = true))
+                wordperch.reader.ShelfPreview(page.total ?: 0, page.rows.map { it.id })
             }
         }
     }
@@ -939,17 +950,19 @@ internal class Library(
         val view = readerView(grant)
         if (!view.ready) return null
         return withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db ->
-                val states = readingStates(db, grant.id)
-                val bySeries = catalog.seriesOf(states.keys)
-                catalog.series(view.libraries.keys, view.age).map { s ->
-                    val mine = bySeries.filterValues { it == s.id }.keys.mapNotNull { id -> states[id]?.let { id to it } }
-                    val read = mine.count { it.second.status == "finished" }
-                    val current = mine.filter { it.second.status == "reading" }.maxByOrNull { it.second.recency }
-                    SeriesGroup(s.id, s.name, s.books, s.author, current?.first ?: s.firstBook, s.firstYear, s.lastYear, read,
-                        when { read >= s.books -> "finished"; current != null || read > 0 -> "reading"; else -> "unread" })
-                }
-            }
+            store.dataSource.connection.use { db -> catalogSeriesOf(readingStates(db, grant.id), catalog.series(view.libraries.keys, view.age)) }
+        }
+    }
+
+    /** [series] with where the reader is in each. */
+    private fun catalogSeriesOf(states: Map<String, BookState>, series: List<CatalogSeries>): List<SeriesGroup> {
+        val bySeries = catalog.seriesOf(states.keys).entries.groupBy({ it.value }, { it.key })
+        return series.map { s ->
+            val mine = bySeries[s.id].orEmpty().mapNotNull { id -> states[id]?.let { id to it } }
+            val read = mine.count { it.second.status == "finished" }
+            val current = mine.filter { it.second.status == "reading" }.maxByOrNull { it.second.recency }
+            SeriesGroup(s.id, s.name, s.books, s.author, current?.first ?: s.firstBook, s.firstYear, s.lastYear, read,
+                when { read >= s.books -> "finished"; current != null || read > 0 -> "reading"; else -> "unread" })
         }
     }
 
@@ -964,7 +977,7 @@ internal class Library(
             store.dataSource.connection.use { db ->
                 val states = readingStates(db, grant.id)
                 hide = ReaderAccountStore.hidesMissing(db, grant.id)
-                val rows = inSeriesOrder(catalog.books(view.libraries.keys, view.age, BookQuery(series = id, sort = "series", limit = 500)).first)
+                val rows = inSeriesOrder(catalog.books(view.libraries.keys, view.age, BookQuery(series = id, sort = "series", limit = 500)).rows)
                 if (rows.isEmpty()) throw ReaderFailure("series_not_found")
                 val books = rows.map { shelfBook(it, view.libraries, states[it.id]) }
                 val author = rows.flatMap { it.writers }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -1108,42 +1121,64 @@ internal class Library(
             val shelf = kavitaShelf(grant, ShelfAsk(query = q), null, "")
             return SearchResults(q, shelf.books.firstOrNull(), shelf.books)
         }
-        val series = catalogSeries(grant).orEmpty().filter { it.name.contains(q, ignoreCase = true) || it.author?.contains(q, ignoreCase = true) == true }.take(8)
+        // Books, series and writers come from the search index (#77): only what matches is read, never the whole library.
         val (found, started) = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 val states = readingStates(db, grant.id)
+                val series = catalogSeriesOf(states, catalog.series(view.libraries.keys, view.age, Catalog.ftsQuery(q, "series writers"))).take(8)
                 val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(text = q, sort = "title", limit = 30))
                 val books = rows.map { shelfBook(it, view.libraries, states[it.id]) }
-                val authors = catalog.authors(view.libraries.keys, view.age).filter { it.name.contains(q, ignoreCase = true) }
+                val authors = catalog.authorsMatching(view.libraries.keys, view.age, q)
                     .sortedByDescending { it.books }.take(8).map { Author(it.id, it.name, it.books, it.series, it.cover) }
                 // Nothing matched: offer the nearest spelling among what this reader can see.
                 val suggestion = if (books.isEmpty() && series.isEmpty() && authors.isEmpty() && q.length >= 3) {
-                    val (all, _) = catalog.books(view.libraries.keys, view.age, BookQuery(sort = "title", limit = 5000))
-                    nearestSpelling(q, all.flatMap { listOfNotNull(it.title, it.author, it.seriesName) })
+                    nearestSpelling(q, catalog.names(view.libraries.keys, view.age))
                 } else null
                 SearchResults(q, books.firstOrNull(), books, series, authors, suggestion) to
                     states.filterValues { it.status != "unread" }.entries.sortedByDescending { it.value.recency }.map { it.key }
             }
         }
-        return found.copy(people = peopleNamed(grant, q, started))
+        return found.copy(people = peopleNamed(grant, q, started, view))
     }
 
     /**
      * People and places whose names match, from the books this reader has started, each counted only up to
      * where they are in that book (F-04): someone met past their place is left out, and so is their count.
      */
-    private suspend fun peopleNamed(grant: Grant, q: String, started: List<String>): List<PersonResult> {
+    private suspend fun peopleNamed(grant: Grant, q: String, started: List<String>, view: ReaderView): List<PersonResult> {
         if (q.length < 3) return emptyList()
-        val hits = mutableListOf<PersonResult>()
-        for (id in started.take(6)) {
-            val found = runCatching {
-                val title = withBook(grant, id) { _, row, _, _ -> row.name }
-                val scope = readScope(grant, id)
-                withContext(Dispatchers.Default) { peopleMatching(scope, q, id, title) }
-            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
-            hits += found
+        // The books are searched at once (#77). A book the catalog lists is checked against the reader's libraries and age
+        // limit there, as search's own books are; only one it doesn't know is checked with the library itself.
+        val hits = coroutineScope {
+            started.take(6).map { id ->
+                async {
+                    runCatching {
+                        val (title, scope) = catalogScope(grant, id, view) ?: run {
+                            withBook(grant, id) { _, row, _, _ -> row.name } to readScope(grant, id)
+                        }
+                        withContext(Dispatchers.Default) { peopleMatching(scope, q, id, title) }
+                    }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
+                }
+            }.awaitAll().flatten()
         }
         return hits.sortedByDescending { it.mentions }.take(8)
+    }
+
+    /**
+     * A started book's title and what the reader has read of it, when the catalog lists the book and it has a prepared
+     * copy; null when the library itself must be asked. A book outside the reader's libraries or age limit is refused.
+     */
+    private suspend fun catalogScope(grant: Grant, id: String, view: ReaderView): Pair<String, wordperch.server.assistant.AskScope>? {
+        if (!view.ready) return null
+        return withContext(Dispatchers.IO) {
+            val listed = catalog.book(id) ?: return@withContext null
+            if (!catalog.allows(listed, view.libraries.keys, view.age)) throw ReaderFailure("book_not_found")
+            store.dataSource.connection.use { db ->
+                val edition = loadEditionSummaries(db, grant.id, listOf(id))[id]?.editionId ?: return@use null
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                listed.title to wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
+            }
+        }
     }
 
     /** The catalog's facts about one book, for its detail page: its series and what Kavita read from its file. */
@@ -1167,6 +1202,37 @@ internal class Library(
         val deadline = clock.instant().epochSecond + 15 * 60
         return Base64.getUrlEncoder().withoutPadding()
             .encodeToString(cipher.encrypt("$page:$deadline".encodeToByteArray(), cursorContext(grant, query)))
+    }
+
+    /** Where a catalog shelf continues: the next page's number, the shelf's count, and the last book's place in the order. */
+    private data class ShelfCursor(val page: Int, val total: Int, val after: List<Any>?)
+
+    private fun encodeShelfCursor(grant: Grant, query: String, cursor: ShelfCursor): String {
+        val deadline = clock.instant().epochSecond + 15 * 60
+        val keys = cursor.after?.let { JsonArray(it.map { v -> if (v is Number) JsonPrimitive(v) else JsonPrimitive(v.toString()) }) }
+        val body = buildJsonObject { put("p", cursor.page); put("t", cursor.total); keys?.let { put("k", it) } }
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(cipher.encrypt("$deadline:$body".encodeToByteArray(), cursorContext(grant, query)))
+    }
+
+    private fun decodeShelfCursor(value: String, grant: Grant, query: String): ShelfCursor {
+        if (!value.matches(Regex("[A-Za-z0-9_-]{24,$MAX_CURSOR}"))) throw ReaderFailure("invalid_catalog_cursor")
+        val text = try {
+            cipher.decrypt(Base64.getUrlDecoder().decode(value), cursorContext(grant, query)).decodeToString()
+        } catch (_: GeneralSecurityException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        } catch (_: IllegalArgumentException) {
+            throw ReaderFailure("invalid_catalog_cursor")
+        }
+        val deadline = text.substringBefore(':').toLongOrNull()
+        if (deadline == null || deadline <= clock.instant().epochSecond) throw ReaderFailure("invalid_catalog_cursor")
+        return try {
+            val body = Json.parseToJsonElement(text.substringAfter(':')).jsonObject
+            val page = body.getValue("p").jsonPrimitive.int
+            if (page !in 2..1000) throw ReaderFailure("invalid_catalog_cursor")
+            val after = (body["k"] as? JsonArray)?.map { v -> val p = v.jsonPrimitive; if (p.isString) p.content else p.longOrNull ?: p.double }
+            ShelfCursor(page, body.getValue("t").jsonPrimitive.int, after)
+        } catch (e: ReaderFailure) { throw e } catch (_: Exception) { throw ReaderFailure("invalid_catalog_cursor") }
     }
 
     private fun decodeCursor(value: String, grant: Grant, query: String): Int {
@@ -1241,10 +1307,31 @@ internal class Library(
 
     suspend fun prepare(token: String?, id: String): ReadingCopy = prepareForGrant(grant(token), id)
 
+    /** A book's file as last fetched and checked: its edition and digest, its series' revision then, and when. */
+    private data class VerifiedCopy(val edition: String, val digest: String, val revision: String, val at: Long)
+
+    /** The books opened since the server started, by book ID, each as its file was last fetched. */
+    private val verifiedCopies = java.util.concurrent.ConcurrentHashMap<String, VerifiedCopy>()
+
+    /** The edition of book [id] prepared from the file with [digest], as text read the current way; null if there is none. */
+    private fun preparedFrom(id: String, digest: String): String? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?").use {
+            it.setString(1, id); it.setString(2, digest); it.setString(3, EPUB_TEXT_VERSION)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+    }
+
     private suspend fun prepareForGrant(grant: Grant, id: String, next: Boolean = true): ReadingCopy {
-        val staged = try { withReadableBook(grant, id) { source, row, _, account ->
+        val staged = try { withReadableBook(grant, id, order = true) { source, row, _, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
-            val files = source.provider.readingOrder(source.link, row.id).map { upstreamId(it.id) }
+            // Resuming a book (#77): while the catalog's revision of its series is the one its file was fetched at, and
+            // for an hour at most, the copy prepared then is the book. A changed series is fetched and checked again.
+            val revision = if (source.own) withContext(Dispatchers.IO) { catalog.revision(row.id) } else null
+            verifiedCopies[id]?.takeIf { v ->
+                revision != null && v.revision == revision && clock.instant().epochSecond - v.at < VERIFIED_SECONDS &&
+                    withContext(Dispatchers.IO) { Files.isRegularFile(staging.resolve("originals").resolve("${v.digest}.epub"), NOFOLLOW_LINKS) }
+            }?.let { v -> return@withReadableBook Staged(v.digest, row.name, null, EPUB_TEXT_VERSION, existing = v.edition, revision = revision, reused = true) }
+            val files = source.readingOrder(row.id).map { upstreamId(it.id) }
             // A book is one Kavita chapter. Chapter "0" is a series' only book; an ID from before the catalog that names
             // a series with several books reads its first until the catalog gives each book its own ID.
             val pick = when {
@@ -1267,6 +1354,12 @@ internal class Library(
                     val isPdf = Pdf.isPdf(path)
                     val isComic = !isPdf && Comic.kind(path) != null
                     if (!isComic && Files.size(path) > MAX_EPUB_BYTES) throw ReaderFailure(LibraryFailure.TOO_LARGE)
+                    // Reopening a book (#77): the EPUB Kavita sent is the one already prepared, so its text, blocks and
+                    // original are all in place, and it needs no second reading.
+                    if (!isPdf && !isComic) preparedFrom(id, digest)?.let { edition ->
+                        val kept = staging.resolve("originals").resolve("$digest.epub")
+                        if (Files.isRegularFile(kept, NOFOLLOW_LINKS)) return@withContext Staged(digest, title, null, EPUB_TEXT_VERSION, existing = edition, revision = revision)
+                    }
                     val pdf = if (isPdf) Pdf.read(path) else null
                     val comic = if (isComic) Comic.read(path, Files.createDirectories(pageCache(digest).resolve("src"))) else null
                     val publication = pdf?.publication ?: comic?.publication ?: Epub.readPublication(path)
@@ -1282,7 +1375,7 @@ internal class Library(
                     val layout = pdf?.layout ?: comic?.layout
                     layout?.let { keepLayout(digest, it) }
                     val version = when { pdf != null -> PDF_TEXT_VERSION; comic != null -> COMIC_TEXT_VERSION; else -> EPUB_TEXT_VERSION }
-                    Staged(digest, title, publication, version, layout)
+                    Staged(digest, title, publication, version, layout, revision = revision)
                 } finally {
                     // A cancelled client still releases its private temporary bytes.
                     withContext(NonCancellable + Dispatchers.IO) { Files.deleteIfExists(path) }
@@ -1293,53 +1386,61 @@ internal class Library(
             if (e.reason !in OfflineCopies.DOWN) throw e
             return offlineCopy(grant, id) ?: throw e
         }
-        val blockDescriptors = withContext(Dispatchers.Default) { readingBlocks(staged.publication.resources) }
+        val blockDescriptors = staged.publication?.let { withContext(Dispatchers.Default) { readingBlocks(it.resources) } }.orEmpty()
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 val textVersion = staged.textVersion
-                db.prepareStatement("INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)").use {
-                    it.setString(1, UUID.randomUUID().toString())
-                    it.setString(2, id)
-                    it.setString(3, staged.digest)
-                    it.setString(4, textVersion)
-                    it.executeUpdate()
+                // The original read again counts as read now, in the same transaction as the rest.
+                if (staged.existing != null) staging.resolve("originals").resolve("${staged.digest}.epub").let { kept ->
+                    OfflineCopies.kept(db, staged.digest, Files.size(kept), clock.instant().epochSecond)
                 }
-                val edition = db.prepareStatement("""
-                    SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?
-                """).use {
-                    it.setString(1, id)
-                    it.setString(2, staged.digest)
-                    it.setString(3, textVersion)
-                    it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
-                }
-                db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
-                    for (resource in staged.publication.resources) {
-                        insert.setString(1, edition)
-                        insert.setString(2, resource.href)
-                        insert.setString(3, resource.text)
-                        insert.setString(4, resource.textSha256)
-                        insert.addBatch()
+                val edition = staged.existing ?: run {
+                    val publication = requireNotNull(staged.publication)
+                    db.prepareStatement("INSERT OR IGNORE INTO reading_edition VALUES(?,?,?,?)").use {
+                        it.setString(1, UUID.randomUUID().toString())
+                        it.setString(2, id)
+                        it.setString(3, staged.digest)
+                        it.setString(4, textVersion)
+                        it.executeUpdate()
                     }
-                    insert.executeBatch()
-                }
-                db.prepareStatement("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)").use { insert ->
-                    for (block in blockDescriptors) {
-                        insert.setString(1, edition)
-                        insert.setString(2, block.id)
-                        insert.setString(3, block.href)
-                        insert.setInt(4, block.spineIndex)
-                        insert.setInt(5, block.start)
-                        insert.setInt(6, block.end)
-                        insert.setString(7, block.sha256)
-                        insert.addBatch()
+                    val inserted = db.prepareStatement("""
+                        SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?
+                    """).use {
+                        it.setString(1, id)
+                        it.setString(2, staged.digest)
+                        it.setString(3, textVersion)
+                        it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
                     }
-                    insert.executeBatch()
-                }
-                db.prepareStatement("INSERT OR IGNORE INTO edition_metadata VALUES(?,?)").use {
-                    it.setString(1, edition)
-                    it.setString(2, Json.encodeToString(staged.publication.metadata))
-                    it.executeUpdate()
+                    db.prepareStatement("INSERT OR IGNORE INTO reading_resource VALUES(?,?,?,?)").use { insert ->
+                        for (resource in publication.resources) {
+                            insert.setString(1, inserted)
+                            insert.setString(2, resource.href)
+                            insert.setString(3, resource.text)
+                            insert.setString(4, resource.textSha256)
+                            insert.addBatch()
+                        }
+                        insert.executeBatch()
+                    }
+                    db.prepareStatement("INSERT OR IGNORE INTO reading_block VALUES(?,?,?,?,?,?,?)").use { insert ->
+                        for (block in blockDescriptors) {
+                            insert.setString(1, inserted)
+                            insert.setString(2, block.id)
+                            insert.setString(3, block.href)
+                            insert.setInt(4, block.spineIndex)
+                            insert.setInt(5, block.start)
+                            insert.setInt(6, block.end)
+                            insert.setString(7, block.sha256)
+                            insert.addBatch()
+                        }
+                        insert.executeBatch()
+                    }
+                    db.prepareStatement("INSERT OR IGNORE INTO edition_metadata VALUES(?,?)").use {
+                        it.setString(1, inserted)
+                        it.setString(2, Json.encodeToString(publication.metadata))
+                        it.executeUpdate()
+                    }
+                    inserted
                 }
                 // A replaced file: the reader's notes follow their passages into it, or wait for them to review.
                 NoteCarryOver.carryOver(db, grant.id, id, edition, clock.instant().epochSecond)
@@ -1347,8 +1448,14 @@ internal class Library(
                 ReadingCopy(edition, staged.title, staged.digest, textVersion, staged.layout?.let { layoutName(it) })
             }
         }.also { copy ->
-            if (next) prepareNext(grant, id)
-            inBackground { evictOriginals(keep = copy.sourceSha256) }
+            // A fresh fetch starts the hour again; reusing the copy doesn't.
+            if (copy.textVersion == EPUB_TEXT_VERSION && staged.revision != null) {
+                val at = verifiedCopies[id]?.takeIf { staged.reused }?.at ?: clock.instant().epochSecond
+                verifiedCopies[id] = VerifiedCopy(copy.editionId, copy.sourceSha256, staged.revision, at)
+            }
+            // A copy reused within the hour (#77) wrote no file, and the open that verified it already fetched the next book.
+            if (next && !staged.reused) prepareNext(grant, id)
+            if (staged.existing == null) inBackground { evictOriginals(keep = copy.sourceSha256) }
         }
     }
 
@@ -1673,11 +1780,10 @@ internal class Library(
 
     suspend fun readCheckpoint(token: String?, edition: String): Checkpoint? {
         val grant = grant(token)
-        val book = withContext(Dispatchers.IO) { store.dataSource.connection.use { db -> bookOfEdition(db, edition) } }
-        val live = book?.let { kavitaLive(grant, it) }
-        return withEdition(grant, edition) { db, user ->
+        // Kavita's live place is read in the same check of the reader's access as the edition itself (#77).
+        return withCheckedEdition(grant, edition, live = true) { db, user, _, live ->
             val ours = checkpoint(db, user, edition)
-            val place = openingPlace(db, user, edition, live) ?: return@withEdition ours
+            val place = openingPlace(db, user, edition, live) ?: return@withCheckedEdition ours
             // Kavita's place carries this device's revision, so the next save still checks it.
             if (ours != null && ours.href == place.href && ours.offset == place.offset) ours
             else Checkpoint(place.href, place.offset, ours?.revision ?: 0)
@@ -1856,9 +1962,20 @@ internal class Library(
                 }
             }
         }
+        // Once the reader's catalog is in, Home's newest series and those being read come from it (#77): Kavita is asked
+        // only who the reader is and what they may see, and the snapshot keeps itself fresh in the background.
+        val snapshot = trimmed.isEmpty() && withContext(Dispatchers.IO) { catalog.ready(grant.id) }
         val (upstream, authors, ageOf) = try { withUpstream(grant) { key, libraries, account ->
+            var known: Map<String, String?>? = null
             val rows = when {
                 libraries.isEmpty() -> emptyList()
+                snapshot -> withContext(Dispatchers.IO) {
+                    val recent = catalog.newestSeries(libraries.keys, account.ageLimit, 48)
+                    val missing = inProgress.filter { id -> recent.none { it.first.id == id } }
+                    val reading = catalog.newestSeries(libraries.keys, account.ageLimit, missing.size, only = missing)
+                        .sortedBy { missing.indexOf(it.first.id) }
+                    (reading + recent).filter { it.first.libraryId in libraries }.also { all -> known = all.associate { it.first.id to it.second } }.map { it.first }
+                }
                 trimmed.isEmpty() -> {
                     val link = ReaderLink(key)
                     val recent = provider.series(link, PageRequest(1, 48)).rows.map { it.upstream() }.filter { it.libraryId in libraries }
@@ -1869,7 +1986,7 @@ internal class Library(
                 }
                 else -> provider.search(ReaderLink(key), trimmed).map { it.upstream() }.filter { it.libraryId in libraries }.take(48)
             }
-            Triple(Triple(libraries, rows, account.canDownload), writersOf(key, rows.map { it.id }), account.ageLimit)
+            Triple(Triple(libraries, rows, account.canDownload), known ?: writersOf(key, rows.map { it.id }), account.ageLimit)
         } } catch (e: LibraryFailure) {
             // The library can't be reached: Home shows what the reader can still read here.
             if (e.reason !in OfflineCopies.DOWN || trimmed.isNotEmpty()) throw e
@@ -1894,15 +2011,17 @@ internal class Library(
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 // A Kavita series of several books stands for each of its books, in series order, once the catalog knows them.
                 val ready = catalog.ready(grant.id)
+                val (listedById, listedBySeries) = if (ready) catalog.snapshotIndex() else emptyMap<String, CatalogBook>() to emptyMap()
                 val paired = upstream.second.flatMap { row ->
                     val first = seriesId(db, row.id)
-                    val all = if (!ready) emptyList() else catalog.books(upstream.first.keys, ageOf, BookQuery(series = row.id, sort = "series", limit = 60)).first.map { it.id }
+                    val all = listedBySeries[ids.qualify(connection, row.id)].orEmpty().asSequence()
+                        .filter { catalog.allows(it, upstream.first.keys, ageOf) }.take(60).map { it.id }.toList()
                     (if (all.size > 1) all else listOf(first)).map { it to row }
                 }.distinctBy { it.first }
                 val summaries = loadEditionSummaries(db, grant.id, paired.map { it.first })
                 val books = paired.map { (sid, row) ->
                     // Each book under its own title, not the series'.
-                    val title = catalog.book(sid)?.title?.takeIf { it.isNotBlank() } ?: row.name
+                    val title = (listedById[sid] ?: if (ready) null else catalog.book(sid))?.title?.takeIf { it.isNotBlank() } ?: row.name
                     val book = cinemaBook(sid, title, upstream.first.getValue(row.libraryId), summaries[sid], coverPath(sid, device))
                     if (book.author == null) book.copy(author = authors[row.id]) else book
                 }
@@ -1939,7 +2058,6 @@ internal class Library(
                 val leaveOff = ReaderAccountStore.marked(db, grant.id, "finished").toSet() + ReaderAccountStore.marked(db, grant.id, "hidden")
                 // Home's curated rows (#99): plain rules over the reader's own library and history.
                 val curated = if (trimmed.isNotEmpty() || !ready) emptyList() else {
-                    val all = catalog.books(upstream.first.keys, ageOf, BookQuery(sort = "series", limit = 5000)).first
                     val finished = ReaderAccountStore.marked(db, grant.id, "finished").toSet() +
                         kavitaRead.filter { (_, p) -> p.pages > 0 && p.pagesRead >= p.pages }.keys
                     val touched = (started + kavitaOnly).associate { it.first.id to it.second }
@@ -1949,15 +2067,19 @@ internal class Library(
                     // The book finished last: from the reader's own finishes, else Kavita's last reading of a finished book.
                     val lastFinished = ReaderAccountStore.finishes(db, grant.id).lastOrNull { it.first in finished }?.first
                         ?: finished.filter { kavitaTime(kavitaRead[it]?.lastReadAt) > 0 }.maxByOrNull { kavitaTime(kavitaRead[it]?.lastReadAt) }
-                    val byId = all.associateBy { it.id }
-                    HomeShelves.curate(
-                        grant.id, day, clock.instant().epochSecond,
-                        wpm ?: HomeShelves.DEFAULT_WPM,
-                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title, it.number) },
-                        HomeShelves.History(finished, touched.keys, touched,
-                            ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next"), lastFinished),
-                        themes, missingNotes = !ReaderAccountStore.hidesMissing(db, grant.id),
-                    ).map { row -> row to row.books.mapNotNull(byId::get) }
+                    val missingNotes = !ReaderAccountStore.hidesMissing(db, grant.id)
+                    val history = HomeShelves.History(finished, touched.keys, touched,
+                        ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next"), lastFinished)
+                    val now = clock.instant().epochSecond
+                    // The rows are worked out again only when something they depend on changed (#77): a reader coming back to
+                    // Home with the same library, history, day and hour gets the rows it was shown, without a pass over every book.
+                    val inputs = CuratedInputs(Catalog.version.get(), upstream.first.keys, ageOf, day, now / 3600, wpm, history, themes, missingNotes)
+                    curatedRows[grant.id]?.takeIf { it.first == inputs }?.second ?: run {
+                        val (byId, books) = homeBooks(upstream.first.keys, ageOf)
+                        HomeShelves.curate(grant.id, day, now, wpm ?: HomeShelves.DEFAULT_WPM, books, history, themes, missingNotes = missingNotes)
+                            .map { row -> row to row.books.mapNotNull(byId::get) }
+                            .also { curatedRows[grant.id] = inputs to it }
+                    }
                 }
                 // Books back on the shelf leave Continue reading for their own row.
                 val shelved = curated.firstOrNull { it.first.id == "shelf" }?.first?.books.orEmpty().toSet()
@@ -2018,6 +2140,29 @@ internal class Library(
                 )
             }
         }
+    }
+
+    /** What Home's curated rows were worked out from, so the same reader with the same inputs gets them again. */
+    private data class CuratedInputs(
+        val catalog: Long, val libraries: Set<String>, val age: AgeLimit?, val day: java.time.LocalDate, val hour: Long, val wpm: Int?,
+        val history: HomeShelves.History, val themes: List<HomeShelves.Theme>, val missingNotes: Boolean,
+    )
+
+    /** Each reader's last curated rows and what they came from. */
+    private val curatedRows = java.util.concurrent.ConcurrentHashMap<String, Pair<CuratedInputs, List<Pair<HomeShelves.Row, List<CatalogBook>>>>>()
+
+    /** Every book readers with these libraries and age limit may see, and the same as Home's rules read them, kept per catalog version. */
+    private val homeBookSets = java.util.concurrent.ConcurrentHashMap<Pair<Set<String>, AgeLimit?>, Triple<Long, Map<String, CatalogBook>, List<HomeShelves.Book>>>()
+
+    private fun homeBooks(libraries: Set<String>, age: AgeLimit?): Pair<Map<String, CatalogBook>, List<HomeShelves.Book>> {
+        val version = Catalog.version.get()
+        homeBookSets[libraries to age]?.takeIf { it.first == version }?.let { return it.second to it.third }
+        val all = catalog.everyBook().filter { catalog.allows(it, libraries, age) }
+        val books = all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title, it.number) }
+        if (homeBookSets.size > 32) homeBookSets.clear()
+        val byId = all.associateBy { it.id }
+        homeBookSets[libraries to age] = Triple(version, byId, books)
+        return byId to books
     }
 
     /**
@@ -4545,7 +4690,24 @@ internal class Library(
     private suspend fun <T> withEdition(grant: Grant, edition: String, action: (Connection, String) -> T): T =
         withNamedEdition(grant, edition) { db, user, _ -> action(db, user) }
 
-    private suspend fun <T> withNamedEdition(grant: Grant, edition: String, action: (Connection, String, String) -> T): T {
+    private suspend fun <T> withNamedEdition(grant: Grant, edition: String, action: (Connection, String, String) -> T): T =
+        withCheckedEdition(grant, edition, live = false) { db, user, title, _ -> action(db, user, title) }
+
+    /** Kavita's live position in [book], read while its access is checked; null when it has none or can't be reached. */
+    private suspend fun kavitaLiveIn(source: BookSource, book: String): ProgressLocator? = try {
+        if (!source.own) null else withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db -> Copies.of(db, connection, book)?.chapter }?.takeIf { c -> c != WHOLE_SERIES }
+                ?: catalog.book(book)?.upstreamChapter?.takeIf { it != WHOLE_SERIES }
+        }?.let { c -> source.provider.progress(source.link, c) }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
+    /**
+     * Runs [action] on [edition] once the reader may read its book. With [live], Kavita's live place in the book is asked for
+     * in that same check and reaches [action] (null when it has none or the library is down).
+     */
+    private suspend fun <T> withCheckedEdition(
+        grant: Grant, edition: String, live: Boolean, action: (Connection, String, String, ProgressLocator?) -> T,
+    ): T {
         val id = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
@@ -4554,31 +4716,31 @@ internal class Library(
                 }
             }
         } ?: throw ReaderFailure("book_not_found")
-        val title = try {
-            withReadableBook(grant, id) { _, row, _, _ -> row.name }
+        val (title, extra) = try {
+            withReadableBook(grant, id) { source, row, _, _ -> row.name to (if (live) kavitaLiveIn(source, id) else null) }
         } catch (e: LibraryFailure) {
             // The library can't be reached: a book the reader may still read offline reads from its kept copy.
             if (e.reason !in OfflineCopies.DOWN) throw e
-            offlineTitle(grant, id) ?: throw e
+            (offlineTitle(grant, id) ?: throw e) to (null as ProgressLocator?)
         }
         return withContext(Dispatchers.IO) {
             store.transaction { db ->
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                action(db, grant.id, title)
+                action(db, grant.id, title, extra)
             }
         }
     }
 
     private suspend fun <T> withBook(token: String?, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T =
-        withBook(grant(token), id, action)
+        withBook(grant(token), id, action = action)
 
     /**
      * Runs [action] with the library that holds the book. A book another reader lent this one is read through the
      * lender's access (#100); any other through [ownBook].
      */
-    private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+    private suspend fun <T> withBook(grant: Grant, id: String, order: Boolean = false, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
         val loan = withContext(Dispatchers.IO) { store.transaction { db -> Loans.open(db, grant.id, id, clock.instant().epochSecond) } }
-        return if (loan == null) ownBook(grant, id, action) else withLoan(grant, loan, action)
+        return if (loan == null) ownBook(grant, id, order, action) else withLoan(grant, loan, action)
     }
 
     /**
@@ -4596,7 +4758,7 @@ internal class Library(
         }
         val result = try {
             ownBook(lender, loan.book) { source, row, label, account ->
-                action(BookSource(source.provider, source.link, own = false, loan = loan.id), row, label, account)
+                action(BookSource(source.provider, source.link, own = false, loan = loan.id, order = source.order), row, label, account)
             }
         } catch (e: ReaderFailure) {
             if (e.reason == "book_not_found" || e.reason == "download_denied") withContext(NonCancellable + Dispatchers.IO) { lost() }
@@ -4611,18 +4773,24 @@ internal class Library(
      * Runs [action] with the library that holds the book: this one with the reader's own link, or another library with
      * the owner's. The reader must be allowed that library's section and the book's age rating.
      */
-    private suspend fun <T> ownBook(grant: Grant, id: String, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
+    private suspend fun <T> ownBook(grant: Grant, id: String, order: Boolean = false, action: suspend (BookSource, UpstreamSeries, String, LinkedAccount) -> T): T {
         val copy = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db -> Copies.of(db, connection, id) ?: members.firstNotNullOfOrNull { Copies.of(db, it.connection, id) } }
         } ?: throw ReaderFailure("book_not_found")
         val (upstreamId, chapter) = copy.series to copy.chapter
         val member = members.firstOrNull { it.connection == copy.connection }
         val listed = withContext(Dispatchers.IO) { catalog.book(id) }
-        val result = try {
+        val result = try { coroutineScope {
+            // The series, and with [order] its files, are asked for alongside the reader's account (#77): one round trip,
+            // not three. Their answers are read only once the account is confirmed.
+            val link = member?.link ?: ReaderLink(keyOf(grant))
+            val from = member?.provider ?: provider
+            val detail = async { runCatching { from.seriesDetail(link, upstreamId) } }
+            val files = if (order) async { runCatching { from.readingOrder(link, upstreamId) } } else null
             withUpstream(grant) { key, libraries, account ->
-                val source = member?.let { BookSource(it.provider, it.link, own = false) } ?: BookSource(provider, ReaderLink(key), own = true)
+                val source = member?.let { BookSource(it.provider, it.link, own = false, order = files) } ?: BookSource(provider, ReaderLink(key), own = true, order = files)
                 val row = try {
-                    source.provider.seriesDetail(source.link, upstreamId).upstream()
+                    detail.await().getOrThrow().upstream()
                 } catch (error: LibraryFailure) {
                     // Some item-level access checks return 401 even for a valid current key.
                     if (error.reason in setOf("upstream_key_rejected", "upstream_access_denied", "upstream_not_found")) {
@@ -4635,8 +4803,8 @@ internal class Library(
                 if (listed != null && !catalog.allows(listed, libraries.keys, account.ageLimit)) throw ReaderFailure("book_not_found")
                 val book = if (chapter != WHOLE_SERIES) row.copy(name = listed?.title ?: row.name, chapter = chapter) else row.copy(name = listed?.title ?: row.name)
                 action(source, book, label, account)
-            }
-        } catch (error: LibraryFailure) {
+            }.also { files?.cancel() }
+        } } catch (error: LibraryFailure) {
             if (error.reason == "upstream_not_found") throw ReaderFailure("book_not_found")
             throw error
         }
@@ -4649,7 +4817,13 @@ internal class Library(
         val key = keyOf(grant)
         val link = ReaderLink(key)
         try {
-            val account = provider.account(link)
+            // The account and its libraries are asked for at once (#77): one round trip to Kavita, not two. The
+            // libraries' answer is used only once the account is confirmed, and the account's failure is the one reported.
+            val (account, listed) = coroutineScope {
+                val sections = async { runCatching { provider.libraries(link) } }
+                val account = try { provider.account(link) } catch (e: Throwable) { sections.cancel(); throw e }
+                account to sections.await()
+            }
             if (upstreamId(account.id) != grant.upstreamId) throw LibraryFailure(LibraryFailure.KEY_REJECTED)
             val created = account.createdAt
             if (grant.created != null && grant.created != created) throw ReaderFailure("upstream_identity_changed")
@@ -4669,7 +4843,7 @@ internal class Library(
             }
             // The owner can narrow what the Kavita account allows: fewer libraries, or no downloads.
             val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
-            val own = provider.libraries(link).associate { ids.qualify(connection, upstreamId(it.id)) to it.name }
+            val own = listed.getOrThrow().associate { ids.qualify(connection, upstreamId(it.id)) to it.name }
             // The other libraries have no accounts here: the owner's permissions alone decide which sections a reader sees.
             val libraries = permissions.narrow(own + sharedSections())
             val allowed = if (permissions.download) account else account.copy(canDownload = false)
@@ -5234,6 +5408,8 @@ internal fun nearestSpelling(query: String, names: List<String>): String? {
     val counts: ShelfCounts? = null, val syncing: CatalogProgress? = null,
 )
 internal class ReaderFailure(val reason: String) : Exception(reason)
+/** The longest shelf cursor a client may send back: one carries the last book's place in the order (#77). */
+internal const val MAX_CURSOR = 1024
 /** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
 internal data class ShelfAsk(
     val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added",
@@ -5295,7 +5471,15 @@ internal fun comicIssueNumber(book: CatalogBook, series: String): Double? {
 }
 
 /** A verified book on its way into the database, with the reading text version its format uses. */
-private class Staged(val digest: String, val title: String, val publication: EpubPublication, val textVersion: String, val layout: PdfLayout? = null)
+private class Staged(
+    val digest: String, val title: String, val publication: EpubPublication?, val textVersion: String, val layout: PdfLayout? = null,
+    /** The edition already prepared from these same verified bytes, which needs no second reading. */
+    val existing: String? = null,
+    /** The series' revision in the catalog when its file was fetched, which a later open compares. */
+    val revision: String? = null,
+    /** The copy checked earlier stood for the book, without fetching its file this time. */
+    val reused: Boolean = false,
+)
 
 /** A drawn PDF page: no [bytes] when the reader already has the one [tag] names. */
 /** A scanned PDF's or comic's page as a chapter: `pdf-page-0001` (#124) or `comic-page-0001` (#125) and on. */
@@ -5309,6 +5493,9 @@ internal const val PDF_PAGES_JOB = "pdf_pages"
 internal class PageImage(val tag: String, val type: String, val bytes: ByteArray?)
 
 internal const val EPUB_TEXT_VERSION = "wp-epub-text-1"
+
+/** How long a book's checked file stands for it without being fetched again while its series is unchanged (#77). */
+private const val VERIFIED_SECONDS = 3600L
 internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"
 
 /** What a reading copy's pages are, for the reader: see [wordperch.server.content.ReadingCopy.layout]. */
@@ -5335,5 +5522,14 @@ internal fun renewReaderSession(db: Connection, verifier: ByteArray, now: Long):
     }
 
 /** The library holding a book and the link to reach it with. Only the reader's [own] link has their progress. */
-/** Where a book is read from. [loan] names the loan when the reader borrowed it from another reader (#100). */
-internal class BookSource(val provider: LibraryProvider, val link: ReaderLink, val own: Boolean, val loan: String? = null)
+/**
+ * Where a book is read from. [loan] names the loan when the reader borrowed it from another reader (#100); [order] is the
+ * series' reading order, asked for alongside the reader's account when the caller will need it (#77).
+ */
+internal class BookSource(
+    val provider: LibraryProvider, val link: ReaderLink, val own: Boolean, val loan: String? = null,
+    val order: kotlinx.coroutines.Deferred<Result<List<wordperch.plugin.api.library.BookRef>>>? = null,
+) {
+    /** The series' files in reading order: the answer already asked for, or a new request. */
+    suspend fun readingOrder(series: String): List<wordperch.plugin.api.library.BookRef> = order?.await()?.getOrThrow() ?: provider.readingOrder(link, series)
+}

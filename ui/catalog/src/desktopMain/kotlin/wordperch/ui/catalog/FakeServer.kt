@@ -170,6 +170,8 @@ class FakeServer(
     private val comicGap: Boolean = false,
     /** Next in your series says what it skips for its first book (#136). */
     private val seriesNote: Boolean = false,
+    /** A "library-long" scene (#77): a 20,000-book library paged 30 at a time by cursor. Every title and name is made up. */
+    private val longShelf: Boolean = false,
 ) {
     // The reader's shelves as a server keeps them between the scene's requests (#135).
     private val shelfRules = wordperch.reader.ShelfRules(genres = listOf("Science fiction"), states = listOf("unread"), maxHours = 12.0)
@@ -209,6 +211,34 @@ class FakeServer(
         "shelf-trip" -> listOf(7, 9, 3)
         "shelf-family" -> listOf(5, 2, 0, 7)
         else -> emptyList()
+    }
+
+    /** One of the long shelf's made-up books: titles and writers from short word lists, a colour pair from its number. */
+    private fun longBook(n: Int): FixtureBook {
+        val words = listOf("Lantern", "Harbor", "Ember", "Willow", "Copper", "Falcon", "Orchard", "Meridian", "Thistle", "Compass", "Beacon", "Cinder")
+        val places = listOf("Kestrel Bay", "the Low Fields", "Ashgrove", "Callow Point", "Brightwater", "Fen Hollow", "Oldmere", "Sable Island")
+        val people = listOf("Ada Marlow", "Bram Quint", "Cleo Fallow", "Dara Lindqvist", "Eli Varga", "Fen Castellan", "Gwen Hartwell", "Iris Penrose")
+        val palette = listOf("#3B4A6B" to "#B9C4DD", "#6B3B3B" to "#E3B5A4", "#2F5D50" to "#A9D3C0", "#5B4A2E" to "#E2CFA0", "#4A3B6B" to "#C7B9E0", "#2E4F5B" to "#A0CFE2")
+        val (primary, secondary) = palette[n % palette.size]
+        return FixtureBook(String.format("long-%05d", n), "${words[n % words.size]} of ${places[(n / words.size) % places.size]} ${n / 96 + 1}",
+            people[(n * 7) % people.size], primary, secondary)
+    }
+
+    /** A page of the long shelf: the cursor is the page number, as a real cursor would be opaque. */
+    private fun longShelfPage(cursor: String?): JsonObject {
+        val page = cursor?.removePrefix("p")?.toIntOrNull() ?: 1
+        val total = 20_000
+        val from = (page - 1) * 30
+        return buildJsonObject {
+            put("libraries", JsonArray(listOf(JsonPrimitive("Books"))))
+            put("books", JsonArray((from until minOf(from + 30, total)).map { n ->
+                val b = longBook(n)
+                buildJsonObject { put("id", b.id); put("title", b.title); put("library", "Books"); put("author", b.author); put("progressPercent", 0) }
+            }))
+            put("total", total)
+            if (page == 1) put("counts", buildJsonObject { put("all", total); put("reading", 0); put("unread", total); put("finished", 0) })
+            put("nextCursor", if (from + 30 < total) JsonPrimitive("p${page + 1}") else JsonNull)
+        }
     }
 
     // Loans as a server keeps them between the scene's requests (#100).
@@ -1183,6 +1213,7 @@ class FakeServer(
             path.endsWith("/home") -> ok(home(tv, request.url.parameters["query"].orEmpty()))
             // Search has its own route: the best match on top, the rest below, from the same fixture books.
             path.endsWith("/search") -> ok(search(tv, request.url.parameters["query"].orEmpty()))
+            longShelf && (path.endsWith("/api/v2/books") || path.endsWith("/api/v2/display/books")) -> ok(longShelfPage(request.url.parameters["cursor"]))
             path.endsWith("/api/v2/books") || path.endsWith("/api/v2/display/books") -> ok(buildJsonObject {
                 put("libraries", JsonArray(listOf(JsonPrimitive("Books"))))
                 put("books", JsonArray(fixture.books.map {
@@ -1199,7 +1230,7 @@ class FakeServer(
                         try { coverGate.await() } finally { waiting.decrementAndGet() }
                     }
                     // A book only a scene's own series has (#136) has no cover here, and shows its typeset title.
-                    fixture.books.firstOrNull { it.id == id }?.let { respond(cover(it), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png")) }
+                    (id?.takeIf { it.startsWith("long-") }?.removePrefix("long-")?.toIntOrNull()?.let(::longBook) ?: fixture.books.firstOrNull { it.id == id })?.let { respond(cover(it), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png")) }
                         ?: respond("""{"code":"not_found"}""", HttpStatusCode.NotFound, type)
                 }
             }

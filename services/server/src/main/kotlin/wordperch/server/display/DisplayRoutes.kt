@@ -174,7 +174,7 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
             ?: throw ReaderFailure("sign_in_required")
         val cursor = call.request.queryParameters["cursor"]
         val ask = shelfAsk(call.request.queryParameters)
-        if ((cursor?.length ?: 0) > 200 || ask == null) {
+        if ((cursor?.length ?: 0) > wordperch.server.library.MAX_CURSOR || ask == null) {
             call.error(HttpStatusCode.UnprocessableEntity, "invalid_catalog_query")
             return@get
         }

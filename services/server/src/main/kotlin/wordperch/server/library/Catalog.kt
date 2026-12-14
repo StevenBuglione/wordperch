@@ -282,7 +282,7 @@ internal class Catalog(
             upsert.executeBatch(); upsert.close()
             progress.executeBatch(); progress.close()
             stale
-        }
+        }.also { version.incrementAndGet() }
         update(principal) { db ->
             db.prepareStatement("UPDATE catalog_sync SET series_total=?, series_done=? WHERE principal_id=? AND connection_id=?").use {
                 it.setInt(1, listed.size); it.setInt(2, listed.size - stale.size); it.setString(3, principal); it.setString(4, connection); it.executeUpdate()
@@ -304,7 +304,7 @@ internal class Catalog(
                         }
                     }
                 }.awaitAll().forEach { (id, books) ->
-                    if (books != null) store.transaction { db -> storeBooks(db, principal, byId.getValue(id), books) }
+                    if (books != null) store.transaction { db -> storeBooks(db, principal, byId.getValue(id), books) }.also { version.incrementAndGet() }
                 }
                 done += chunk.size
                 update(principal) { db ->
@@ -323,7 +323,7 @@ internal class Catalog(
             db.prepareStatement("UPDATE catalog_sync SET finished_at=?, series_done=series_total WHERE principal_id=? AND connection_id=?").use {
                 it.setLong(1, clock.instant().epochSecond); it.setString(2, principal); it.setString(3, connection); it.executeUpdate()
             }
-        }
+        }.also { version.incrementAndGet() }
         log.info("Catalog sync finished: {} series, {} read again", listed.size, stale.size)
     }
 
@@ -397,8 +397,16 @@ internal class Catalog(
             wordperch.server.automation.Automations.emitToAll(db, wordperch.plugin.api.ReaderEvents.BOOK_ADDED, work, work,
                 kotlinx.serialization.json.JsonObject(emptyMap()), clock.instant().epochSecond)
         progress.executeBatch(); progress.close()
-        db.prepareStatement("UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at WHERE connection_id=? AND upstream_id=?").use {
-            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setString(4, seriesId); it.executeUpdate()
+        // The writer of most of the series' books, earliest named first on a tie, as the series list shows it.
+        val named = books.flatMap { c ->
+            c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
+                .mapIndexed { at, (person, name) -> Triple(person, name, at) }
+        }
+        val author = named.groupBy { it.first }.entries.sortedWith(compareByDescending<Map.Entry<String, List<Triple<String, String, Int>>>> { it.value.size }
+            .thenBy { e -> e.value.minOf { it.third } }).firstOrNull()?.value?.first()?.second
+        db.prepareStatement("UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at, first_book=?, author=? WHERE connection_id=? AND upstream_id=?").use {
+            it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, books.firstOrNull()?.let { b -> ids[upstreamId(b.id)]?.work })
+            it.setString(4, author); it.setString(5, connection); it.setString(6, seriesId); it.executeUpdate()
         }
     }
 
@@ -495,58 +503,178 @@ internal class Catalog(
         }
     }
 
-    /** A page of books the reader may see, narrowed and ordered as [query] says, with how many there are in all. */
-    fun books(libraries: Collection<String>, age: AgeLimit?, query: BookQuery): Pair<List<CatalogBook>, Int> =
-        store.dataSource.connection.use { db ->
-            val where = StringBuilder(visible(libraries, age))
-            val args = ArrayList<Any>()
-            // A writer or series ID names one library's writer or series.
-            query.author?.let { id ->
-                val (from, person) = ids.parse(id) ?: ("" to "")
-                where.append(" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)")
-                args += from; args += person
-            }
-            query.series?.let { id ->
-                val (from, series) = ids.parse(id) ?: ("" to "")
-                where.append(" AND b.connection_id=? AND b.upstream_series=?"); args += from; args += series
-            }
-            query.only?.let { ids -> where.append(" AND b.book_id IN (${ids.joinToString(",") { "?" }.ifEmpty { "NULL" }})"); args.addAll(ids) }
-            query.except?.takeIf { it.isNotEmpty() }?.let { ids -> where.append(" AND b.book_id NOT IN (${ids.joinToString(",") { "?" }})"); args.addAll(ids) }
-            query.rules?.let { r -> where.append(" AND (").append(r.sql).append(")"); args.addAll(r.args) }
-            val text = query.text?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            var rank = ""
-            val rankArgs = ArrayList<String>()
-            if (text != null) {
-                val like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-                where.append("""
-                    AND (lower(b.title) LIKE ? ESCAPE '\' OR lower(s.name) LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM catalog_writer w
-                        WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
-                        AND lower(w.name) LIKE ? ESCAPE '\'))
-                """)
-                args += like; args += like; args += like
-                val prefix = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-                rank = "CASE WHEN lower(b.title)=? THEN 0 WHEN lower(b.title) LIKE ? ESCAPE '\\' THEN 1 WHEN lower(s.name) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END, "
-                rankArgs += text; rankArgs += prefix; rankArgs += prefix
-            }
-            val order = rank + when (query.sort) {
-                "title" -> "b.sort_title, length(b.upstream_series), b.upstream_series, b.position"
-                "author" -> "(SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1) IS NULL, (SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), b.sort_title"
-                "series" -> "b.position, b.number"
-                // A collection's own order (#135); a book it no longer holds can't be listed, so none sorts last by accident.
-                "shelf" -> "(SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=${sqlList(listOfNotNull(query.collection))} AND k.book_id=b.book_id), b.book_id"
-                else -> "s.added_at DESC, length(b.upstream_series) DESC, b.upstream_series DESC, b.position"
-            }
-            val from = "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series WHERE $where"
-            fun bind(st: java.sql.PreparedStatement) = args.forEachIndexed { i, a -> if (a is Int) st.setInt(i + 1, a) else st.setString(i + 1, a.toString()) }
-            val total = db.prepareStatement("SELECT count(*) $from").use { st -> bind(st); st.executeQuery().use { r -> r.next(); r.getInt(1) } }
-            val rows = db.prepareStatement("SELECT $bookColumns $from ORDER BY $order LIMIT ? OFFSET ?").use { st ->
-                bind(st)
-                rankArgs.forEachIndexed { i, a -> st.setString(args.size + i + 1, a) }
-                st.setInt(args.size + rankArgs.size + 1, query.limit); st.setInt(args.size + rankArgs.size + 2, query.offset)
-                st.executeQuery().use { r -> buildList { while (r.next()) add(readBook(r)) } }
-            }
-            rows to total
+    /** SQL built a piece at a time, with each piece's arguments in the order they bind. */
+    private class Sql {
+        val text = StringBuilder()
+        val args = ArrayList<Any>()
+        fun add(sql: String, vararg values: Any): Sql { text.append(sql); args.addAll(values); return this }
+        fun bind(st: java.sql.PreparedStatement) = args.forEachIndexed { i, a ->
+            when (a) { is Int -> st.setInt(i + 1, a); is Long -> st.setLong(i + 1, a); is Double -> st.setDouble(i + 1, a); else -> st.setString(i + 1, a.toString()) }
         }
+    }
+
+    /** One part of a shelf's order: an expression that is never null, and whether it runs high to low. */
+    private class OrderPart(val sql: String, val descending: Boolean = false, val args: List<Any> = emptyList())
+
+    /**
+     * The order of [sort], made total by the book's series and place in it, so a cursor can continue after any book.
+     * A search ranks exact and leading title matches, then series matches, first ([rank]).
+     */
+    private fun orderOf(sort: String, rank: OrderPart?, collection: String? = null): List<OrderPart> {
+        val place = listOf(OrderPart("length(b.upstream_series)"), OrderPart("b.upstream_series"), OrderPart("b.position"), OrderPart("b.connection_id"))
+        val parts = when (sort) {
+            "title" -> listOf(OrderPart("b.sort_title")) + place
+            "author" -> listOf(OrderPart("(b.author_key IS NULL)"), OrderPart("COALESCE(b.author_key, '')"), OrderPart("b.sort_title")) + place
+            "series" -> listOf(OrderPart("b.position"), OrderPart("COALESCE(b.number, 0)"), OrderPart("b.connection_id"), OrderPart("b.upstream_series"))
+            // A collection's own order (#135). Its books are the only ones listed; one it no longer holds sorts last.
+            "shelf" -> listOf(OrderPart("COALESCE((SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=? AND k.book_id=b.book_id), 2147483647)",
+                args = listOf(collection ?: "")), OrderPart("b.book_id"), OrderPart("b.connection_id"))
+            else -> listOf(OrderPart("s.added_at", true), OrderPart("length(b.upstream_series)", true), OrderPart("b.upstream_series", true),
+                OrderPart("b.position"), OrderPart("b.connection_id"))
+        }
+        return listOfNotNull(rank) + parts
+    }
+
+    private fun Sql.part(p: OrderPart) = add(p.sql, *p.args.toTypedArray())
+
+    /** Only the books after [after] in the order [parts]: a tuple comparison that runs high to low where a part does. */
+    private fun Sql.after(parts: List<OrderPart>, after: List<Any>) {
+        add(" AND (")
+        parts.forEachIndexed { i, p ->
+            if (i > 0) add(" OR ")
+            add("(")
+            for (j in 0 until i) { part(parts[j]); add(" IS ? AND ", after[j]) }
+            part(p); add(if (p.descending) " < ?" else " > ?", after[i])
+            add(")")
+        }
+        add(")")
+    }
+
+    private val joined = "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series"
+
+    /** The SQL condition for [query]'s books among those the reader may see, or null when it can match none. */
+    private fun conditionOf(libraries: Collection<String>, age: AgeLimit?, query: BookQuery): Sql? {
+        val where = Sql().add(visible(libraries, age))
+        // A writer or series ID names one library's writer or series.
+        query.author?.let { id ->
+            val (from, person) = ids.parse(id) ?: ("" to "")
+            where.add(" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)", from, person)
+        }
+        query.series?.let { id ->
+            val (from, series) = ids.parse(id) ?: ("" to "")
+            where.add(" AND b.connection_id=? AND b.upstream_series=?", from, series)
+        }
+        query.only?.let { only -> where.add(" AND b.book_id IN (${only.joinToString(",") { "?" }.ifEmpty { "NULL" }})", *only.toTypedArray()) }
+        query.except?.takeIf { it.isNotEmpty() }?.let { except -> where.add(" AND b.book_id NOT IN (${except.joinToString(",") { "?" }})", *except.toTypedArray()) }
+        // A smart shelf's rules (#135).
+        query.rules?.let { r -> where.add(" AND (${r.sql})", *r.args.toTypedArray()) }
+        query.text?.trim()?.takeIf { it.isNotEmpty() }?.let { text ->
+            val match = ftsQuery(text) ?: return null
+            where.add(" AND b.rowid IN (SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?)", match)
+        }
+        return where
+    }
+
+    private fun rankOf(query: BookQuery): OrderPart? {
+        val text = query.text?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+        val prefix = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        return OrderPart("CASE WHEN lower(b.title)=? THEN 0 WHEN lower(b.title) LIKE ? ESCAPE '\\' THEN 1 WHEN lower(s.name) LIKE ? ESCAPE '\\' THEN 2 ELSE 3 END",
+            args = listOf(text, prefix, prefix))
+    }
+
+    /**
+     * A page of books the reader may see, narrowed and ordered as [query] says: from the start, or after the book whose
+     * place in the order is [BookQuery.after]. The order is sorted on its keys alone; each book's facts are read for the
+     * page only. [BookPage.total] counts them all when [BookQuery.counted].
+     */
+    fun books(libraries: Collection<String>, age: AgeLimit?, query: BookQuery): BookPage = store.dataSource.connection.use { db ->
+        val where = conditionOf(libraries, age, query) ?: return@use BookPage(emptyList(), if (query.counted) 0 else null, emptyList())
+        val total = if (!query.counted) null else Sql().add("SELECT count(*) $joined WHERE ").add(where.text.toString(), *where.args.toTypedArray()).let { sql ->
+            db.prepareStatement(sql.text.toString()).use { st -> sql.bind(st); st.executeQuery().use { r -> r.next(); r.getInt(1) } }
+        }
+        if (query.limit <= 0) return@use BookPage(emptyList(), total, emptyList())
+        val parts = orderOf(query.sort, rankOf(query), query.collection)
+        val page = Sql().add("SELECT b.rowid")
+        parts.forEach { page.add(", "); page.part(it) }
+        page.add(" $joined WHERE ").add(where.text.toString(), *where.args.toTypedArray())
+        query.after?.let { page.after(parts, it) }
+        page.add(" ORDER BY ")
+        parts.forEachIndexed { i, p -> if (i > 0) page.add(", "); page.part(p); if (p.descending) page.add(" DESC") }
+        page.add(" LIMIT ? OFFSET ?", query.limit, query.offset)
+        val keys = db.prepareStatement(page.text.toString()).use { st ->
+            page.bind(st)
+            st.executeQuery().use { r -> buildList { while (r.next()) add(r.getLong(1) to List(parts.size) { i -> r.getObject(i + 2) }) } }
+        }
+        if (keys.isEmpty()) return@use BookPage(emptyList(), total, emptyList())
+        val byRow = db.prepareStatement("SELECT $bookColumns, b.rowid, b.age_rating $joined WHERE b.rowid IN (${keys.joinToString(",") { "?" }})").use { st ->
+            keys.forEachIndexed { i, (row, _) -> st.setLong(i + 1, row) }
+            st.executeQuery().use { r -> buildMap { while (r.next()) put(r.getLong(22), readBook(r).copy(ageRating = r.getInt(23))) } }
+        }
+        // A book removed between the two reads is left out, with its place.
+        val kept = keys.filter { it.first in byRow }
+        BookPage(kept.map { byRow.getValue(it.first) }, total, kept.map { (_, key) -> key.map { v -> if (v is Int) v.toLong() else v } })
+    }
+
+    /** How many of [query]'s books there are, and how many of them are in each of [groups]. */
+    fun counts(libraries: Collection<String>, age: AgeLimit?, query: BookQuery, groups: List<Collection<String>>): List<Int> =
+        store.dataSource.connection.use { db ->
+            val where = conditionOf(libraries, age, query) ?: return@use List(groups.size + 1) { 0 }
+            val sql = Sql().add("SELECT count(*)")
+            for (g in groups) sql.add(", COALESCE(sum(b.book_id IN (${g.joinToString(",") { "?" }.ifEmpty { "NULL" }})), 0)", *g.toTypedArray())
+            sql.add(" $joined WHERE ").add(where.text.toString(), *where.args.toTypedArray())
+            db.prepareStatement(sql.text.toString()).use { st -> sql.bind(st); st.executeQuery().use { r -> r.next(); List(groups.size + 1) { r.getInt(it + 1) } } }
+        }
+
+    /**
+     * Every book in every library with what Home picks from (#99): titles, series, places, lengths, genres, tags and
+     * writers, but no summaries. Built once for each version of the catalog, then narrowed to each reader with [allows].
+     */
+    fun everyBook(): List<CatalogBook> {
+        val now = version.get()
+        snapshot?.takeIf { it.first == now }?.let { return it.second }
+        val built = store.dataSource.connection.use { db ->
+            val writers = HashMap<String, MutableList<CatalogPerson>>()
+            db.prepareStatement("SELECT connection_id, upstream_series, upstream_chapter, person_id, name FROM catalog_writer ORDER BY position").use { st ->
+                st.executeQuery().use { r -> while (r.next()) writers.getOrPut(r.getString(1) + '\u001f' + r.getString(2) + '\u001f' + r.getString(3)) { ArrayList(1) }
+                    .add(CatalogPerson(ids.qualify(r.getString(1), r.getString(4)), r.getString(5))) }
+            }
+            fun list(raw: String?) = if (raw == null || raw == "[]") emptyList() else runCatching { json.decodeFromString(ListSerializer(String.serializer()), raw) }
+                .getOrDefault(emptyList()).mapNotNull { genreName(it) }
+            db.prepareStatement("""
+                SELECT b.book_id, b.title, b.upstream_series, b.upstream_chapter, b.number, b.position, b.genres, b.release_year, b.word_count, b.pages,
+                    b.readable, b.added_at, s.name, s.book_count, s.library_id, b.connection_id, b.tags, b.age_rating, b.language
+                $joined ORDER BY b.position, COALESCE(b.number, 0), b.connection_id, b.upstream_series
+            """).use { st ->
+                st.executeQuery().use { r -> buildList { while (r.next()) {
+                    val from = r.getString(16)
+                    val count = r.getInt(14)
+                    add(CatalogBook(
+                        id = r.getString(1), title = r.getString(2), upstreamSeries = ids.qualify(from, r.getString(3)), upstreamChapter = r.getString(4),
+                        number = r.getDouble(5).takeIf { !r.wasNull() }, position = r.getInt(6), summary = null, genres = list(r.getString(7)),
+                        year = r.getInt(8).takeIf { !r.wasNull() }, language = r.getString(19), isbn = null, wordCount = r.getLong(9), pages = r.getInt(10),
+                        readable = r.getInt(11) == 1, addedAt = r.getString(12), seriesName = r.getString(13).takeIf { count > 1 }, seriesBooks = count,
+                        libraryId = ids.qualify(from, r.getString(15)), writers = writers[from + '\u001f' + r.getString(3) + '\u001f' + r.getString(4)].orEmpty(),
+                        ageRating = r.getInt(18), connection = from, tags = list(r.getString(17)),
+                    ))
+                } } }
+            }
+        }
+        snapshot = now to built
+        return built
+    }
+
+    @Volatile private var snapshot: Pair<Long, List<CatalogBook>>? = null
+    @Volatile private var indexed: Triple<Long, Map<String, CatalogBook>, Map<String, List<CatalogBook>>>? = null
+
+    /** The snapshot's books by ID, and by series in each series' own order: Home's rows look books up here, not one query each (#77). */
+    fun snapshotIndex(): Pair<Map<String, CatalogBook>, Map<String, List<CatalogBook>>> {
+        val now = version.get()
+        indexed?.takeIf { it.first == now }?.let { return it.second to it.third }
+        val all = everyBook()
+        val built = Triple(now, all.associateBy { it.id }, all.groupBy { it.upstreamSeries })
+        indexed = built
+        return built.second to built.third
+    }
 
     /**
      * A smart shelf's rules (#135), apart from read state, as one SQL condition: every rule must match, and a rule matches
@@ -626,36 +754,105 @@ internal class Catalog(
         return if (book.ageRating <= 0) age.includeUnrated else book.ageRating <= limit
     }
 
-    /** Kavita series with more than one book the reader may see, A to Z. */
-    fun series(libraries: Collection<String>, age: AgeLimit?): List<CatalogSeries> = store.dataSource.connection.use { db ->
+    /**
+     * Kavita series with more than one book the reader may see, A to Z. With [match], a full-text query, only series
+     * whose name or writers it matches.
+     */
+    /** The revision Kavita last gave [series], as the catalog stored it; null when the catalog doesn't list the series. */
+    fun revision(series: String): String? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT changed_at FROM catalog_series WHERE connection_id=? AND upstream_id=?").use {
+            it.setString(1, connection); it.setString(2, series)
+            it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+        }
+    }
+
+    /**
+     * This library's newest series the reader may see, newest first as Kavita lists them, each with its main writer: Home's
+     * own shelf, read from the snapshot rather than asked of Kavita on every visit (#77). With [only], just those series.
+     */
+    fun newestSeries(libraries: Collection<String>, age: AgeLimit?, limit: Int, only: Collection<String>? = null): List<Pair<UpstreamSeries, String?>> {
+        if (only != null && only.isEmpty()) return emptyList()
+        return store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT s.upstream_id, s.library_id, s.name, s.author FROM catalog_series s
+                WHERE s.connection_id=? ${if (only == null) "" else "AND s.upstream_id IN (${only.joinToString(",") { "?" }})"}
+                AND EXISTS (SELECT 1 FROM catalog_book b WHERE b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
+                    AND ${visible(libraries, age)})
+                ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT ?
+            """).use { st ->
+                var i = 0
+                st.setString(++i, connection)
+                only?.forEach { st.setString(++i, it) }
+                st.setInt(++i, limit)
+                st.executeQuery().use { r -> buildList {
+                    while (r.next()) add(UpstreamSeries(r.getString(1), ids.qualify(connection, r.getString(2)), r.getString(3)) to r.getString(4))
+                } }
+            }
+        }
+    }
+
+    fun series(libraries: Collection<String>, age: AgeLimit?, match: String? = null): List<CatalogSeries> = store.dataSource.connection.use { db ->
+        // Each series' first book and main writer are kept with it at sync (V77), so the list reads one row per book.
         db.prepareStatement("""
-            SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at,
-                (SELECT b2.book_id FROM catalog_book b2 WHERE b2.connection_id=s.connection_id AND b2.upstream_series=s.upstream_id ORDER BY b2.position LIMIT 1),
-                (SELECT w.name FROM catalog_writer w WHERE w.connection_id=s.connection_id AND w.upstream_series=s.upstream_id
-                    GROUP BY w.person_id ORDER BY count(*) DESC, min(w.position) LIMIT 1),
-                s.connection_id
+            SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND ${visible(libraries, age)}
+            ${if (match == null) "" else """AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
+                JOIN catalog_book m ON m.rowid = f.rowid WHERE catalog_search MATCH ?)"""}
             GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id=${sqlList(listOf(connection))} DESC
         """).use { st ->
+            match?.let { st.setString(1, it) }
             st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogSeries(ids.qualify(r.getString(9), r.getString(1)), r.getString(2), r.getInt(3), r.getString(8),
                 r.getInt(4).takeIf { !r.wasNull() }, r.getInt(5).takeIf { !r.wasNull() }, r.getString(6), r.getString(7))) } }
         }
     }
 
-    /** Writers of books the reader may see, A to Z by surname, with how many of their books there are. */
-    fun authors(libraries: Collection<String>, age: AgeLimit?): List<CatalogAuthor> = store.dataSource.connection.use { db ->
+    /**
+     * Writers of books the reader may see, A to Z by surname, with how many of their books there are. With [only],
+     * just those writers, by library and the library's person ID.
+     */
+    fun authors(libraries: Collection<String>, age: AgeLimit?, only: Collection<Pair<String, String>>? = null): List<CatalogAuthor> {
+        if (only != null && only.isEmpty()) return emptyList()
+        return store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id),
+                    w.connection_id
+                FROM catalog_writer w
+                JOIN catalog_book b ON b.connection_id=w.connection_id AND b.upstream_series=w.upstream_series AND b.upstream_chapter=w.upstream_chapter
+                JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
+                WHERE ${visible(libraries, age)}
+                ${if (only == null) "" else "AND (w.connection_id, w.person_id) IN (VALUES ${only.joinToString(",") { "(?,?)" }})"}
+                GROUP BY w.connection_id, w.person_id
+            """).use { st ->
+                only?.forEachIndexed { i, (from, person) -> st.setString(2 * i + 1, from); st.setString(2 * i + 2, person) }
+                st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogAuthor(ids.qualify(r.getString(6), r.getString(1)), r.getString(2), r.getInt(3), r.getInt(4), r.getString(5))) } }
+            }.sortedWith(compareBy({ surnameKey(it.name) }, { it.name.lowercase() }))
+        }
+    }
+
+    /** Writers whose own name has every word of [text], each as the start of a word, accents and case aside. */
+    fun authorsMatching(libraries: Collection<String>, age: AgeLimit?, text: String): List<CatalogAuthor> {
+        val match = ftsQuery(text, "writers") ?: return emptyList()
+        val terms = searchTerms(text).map(::folded)
+        // The index finds the books; each of their writers' own names must then have every word.
+        val people = store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT DISTINCT w.connection_id, w.person_id, w.name FROM catalog_search f JOIN catalog_book b ON b.rowid = f.rowid
+                JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+                WHERE catalog_search MATCH ?
+            """).use { st -> st.setString(1, match); st.executeQuery().use { r -> buildList { while (r.next()) add(Triple(r.getString(1), r.getString(2), r.getString(3))) } } }
+        }.filter { (_, _, name) -> val words = searchTerms(name).map(::folded); terms.all { t -> words.any { it.startsWith(t) } } }
+        return authors(libraries, age, people.map { it.first to it.second }.distinct())
+    }
+
+    /** The titles, series and writers the reader may see, for suggesting a spelling when a search finds nothing. */
+    fun names(libraries: Collection<String>, age: AgeLimit?): List<String> = store.dataSource.connection.use { db ->
+        val where = visible(libraries, age)
         db.prepareStatement("""
-            SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id),
-                w.connection_id
-            FROM catalog_writer w
-            JOIN catalog_book b ON b.connection_id=w.connection_id AND b.upstream_series=w.upstream_series AND b.upstream_chapter=w.upstream_chapter
-            JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
-            WHERE ${visible(libraries, age)}
-            GROUP BY w.connection_id, w.person_id
-        """).use { st ->
-            st.executeQuery().use { r -> buildList { while (r.next()) add(CatalogAuthor(ids.qualify(r.getString(6), r.getString(1)), r.getString(2), r.getInt(3), r.getInt(4), r.getString(5))) } }
-        }.sortedWith(compareBy({ surnameKey(it.name) }, { it.name.lowercase() }))
+            SELECT b.title $joined WHERE $where UNION SELECT s.name $joined WHERE $where
+            UNION SELECT w.name $joined JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
+                AND w.upstream_chapter=b.upstream_chapter WHERE $where
+        """).use { st -> st.executeQuery().use { r -> buildList { while (r.next()) add(r.getString(1)) } } }
     }
 
     /** The Kavita series of each of these books. */
@@ -728,7 +925,7 @@ internal class Catalog(
         }
     }
 
-    private fun update(principal: String, block: (Connection) -> Unit) = store.transaction { db -> block(db) }
+    private fun update(principal: String, block: (Connection) -> Unit) = store.transaction { db -> block(db) }.also { version.incrementAndGet() }
 
     override fun close() {
         // No background refresh may outlive its database or the Kavita client. A queued sync of this library's finds
@@ -744,7 +941,30 @@ internal class Catalog(
         /** 6: tags (#99). 7: each book's format, for smart shelves (#135). */
         const val FORMAT = 7
         /** A title's sort key: lower case, without a leading article. */
-        fun sortKey(title: String): String = title.lowercase().trim().replace(Regex("^(the|a|an)\\s+"), "")
+        fun sortKey(title: String): String = title.lowercase().trim().replace(Regex("^(the|a|an)\\s+"), "").take(SORT_KEY_CHARS)
+
+        /** How much of a title orders a shelf: titles alike this far are told apart by their series and place in it. */
+        const val SORT_KEY_CHARS = 80
+
+        /** Bumped whenever any catalog changes, so what is built from the whole catalog is built again. */
+        internal val version = java.util.concurrent.atomic.AtomicLong()
+
+        /** Accents and case left out, as the search index leaves them out. */
+        internal fun folded(text: String): String =
+            java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+        /** The words of a search, as the index splits them. */
+        internal fun searchTerms(text: String): List<String> = Regex("[\\p{L}\\p{N}]+").findAll(text).map { it.value }.take(8).toList()
+
+        /**
+         * A full-text query for [text]: every word, each as the start of a word, in [columns] or anywhere. Null when the
+         * text has no words to look for.
+         */
+        internal fun ftsQuery(text: String, columns: String? = null): String? {
+            val terms = searchTerms(text).takeIf { it.isNotEmpty() } ?: return null
+            val all = terms.joinToString(" AND ") { "\"$it\"*" }
+            return if (columns == null) all else "{$columns} : ($all)"
+        }
         /** "Frank Herbert" sorts under H; "Le Guin, Ursula K." already leads with the surname. */
         fun surnameKey(name: String): String {
             val n = name.trim().lowercase()
@@ -816,10 +1036,17 @@ internal data class BookQuery(
     val rules: RuleCondition? = null,
     /** A collection whose order "shelf" sorts by (#135). */
     val collection: String? = null,
+    /** The place in the order of the book to continue after, one of [BookPage.keys]. */
+    val after: List<Any>? = null,
+    /** Whether to count every book that matches, for [BookPage.total]. */
+    val counted: Boolean = false,
 )
 
 /** A smart shelf's rules as an SQL condition over `b` (catalog_book) and `s` (catalog_series), with its arguments. */
 internal data class RuleCondition(val sql: String, val args: List<Any>)
+
+/** A page of books, with each one's place in the order ([keys]) for continuing after it. */
+internal data class BookPage(val rows: List<CatalogBook>, val total: Int?, val keys: List<List<Any>>)
 
 /**
  * A title as a reader would write it: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir". Libraries name

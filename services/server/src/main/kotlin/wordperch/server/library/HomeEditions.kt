@@ -256,7 +256,8 @@ internal class HomeEditions(
         val pinned = s.pinned?.let { HomeCalendar.pinned(it, day, owner) }
         return (listOfNotNull(pinned) + active).mapNotNull { a ->
             val matched = all.filter { HomeCalendar.matches(a.words, a.tag, it.genres + it.tags, tags[it.id].orEmpty()) }
-                .sortedWith(compareBy<CatalogBook> { recent[it.id] ?: "" }.thenBy { HomeShelves.key("$day|${a.id}|${it.id}") })
+                .map { it to HomeShelves.key("$day|${a.id}|${it.id}") }
+                .sortedWith(compareBy<Pair<CatalogBook, Long>> { recent[it.first.id] ?: "" }.thenBy { it.second }).map { it.first }
             if (matched.size < HomeShelves.MIN_BOOKS) null else Candidate(a, a.id == s.pinned, matched)
         }
     }
