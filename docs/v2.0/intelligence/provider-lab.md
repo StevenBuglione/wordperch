@@ -220,6 +220,76 @@ Three additional isolated Codex sessions used synthetic speech only. Two runs wi
 
 Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/antigravity_explain_lab.py --check` and `python3 -I tools/dev/test_intelligence_signins.py`.
 
+### OpenCode sandbox trial · December 13, 2026
+
+[#157](https://github.com/StevenBuglione/wordperch/issues/157), an early trial run before the #96, #154 and #101 foundations. It is not the implementation, and #157 stays open. OpenCode is an **additional** harness: Claude Code, Codex and Antigravity keep their own dedicated logins, and OpenCode never replaces them.
+
+**Setup**
+- **Machine and engines.** Linux x86-64 workstation with rootless Docker 29.9.2 (Engine API 1.56) and rootless Podman 6.1.4 (compatible API 1.44). Each step ran on both engines through the same Engine API calls.
+- **OpenCode.** 2.5.1, the official `opencode-linux-x64.tar.gz` from `anomalyco/opencode`. The archive's SHA-256 (`44fb9fb3…291def`) matched the release's `SHA256SUMS`, and `gh attestation verify` passed (SLSA v1 provenance from the release workflow). The musl build needs `libstdc++`, so the glibc build was used.
+- **Images.** The base is `debian:stable-slim`, pinned by its index digest. Both images were built with no network: the harness image, and a separate egress-proxy image built `FROM scratch`.
+- **Model and text.** The only model was `meta/muse-ember-1.1:free`. Before each live step, the launcher read the public `/api/v1/models` and the model's endpoints and refused to send unless every price was 0. Only synthetic text was sent.
+
+**Launcher.** [`tools/dev/opencode_sandbox.py`](../../../tools/dev/opencode_sandbox.py) is the only way the trial starts OpenCode. It has no host execution path.
+- **Spec gate.** It talks to the rootless engine's socket. Before creating any container it checks the spec, and refuses on any of these: a writable root, kept capabilities, missing `no-new-privileges`, missing PID or memory limits, a host namespace, any host mount other than the trial's profile volume and the read-only key, an engine socket, or a network other than the trial's internal one.
+- **Readback.** It reads each container back from the engine before starting it.
+- **Probe.** The [probe](../../../tools/dev/opencode/probe.sh) runs in place of OpenCode under the same settings. On both engines it found:
+  - uid 1000, with every capability set at 0 (including the bounding set), `NoNewPrivs` 1 and seccomp filter mode;
+  - a read-only root, PID limit 256 and a 1 GiB memory limit;
+  - no sockets and no engine path;
+  - no route out: direct IPv4 and IPv6 were blocked, and DNS did not resolve.
+  - Podman adds its own `/run` and `/var/tmp` tmpfs to read-only containers.
+- **Egress.** The [egress proxy](../../../tools/dev/opencode/egress/main.go) sits on the internal network and on an egress network. It admits only `CONNECT` to port 443 of exact allowlisted names that resolve to public addresses. It refused `example.com`, port 80, plain HTTP and IP literals. It logs host names, decisions, byte counts and times, never content.
+- **Key handoff.** The #68 key file is mounted read-only. A rootless engine maps container uid 0 to the host user, and the key is a `0600` file of that user. So the [entry stage](../../../tools/dev/opencode/entry.sh) starts as uid 0 with only `SETUID`, `SETGID` and `SETPCAP`. It reads the bearer into memory, then drops to uid 1000 with `setpriv`, clearing every capability and the bounding set. OpenCode never runs as uid 0, and neither the launcher nor its logs open the key. The product keeps reader keys in the reader's volume instead (#154).
+- **Tests.** `python3 -I tools/dev/test_opencode_sandbox.py` checks the gate, the readback, the key rules, the pinned archive and the ACP client's refusals offline. `go test ./...` in `tools/dev/opencode` checks the proxy allowlist.
+
+**Results**
+
+1. **Tools.** The config set only `permissions: [{"action":"*","resource":"*","effect":"deny"}]`; the built-in agents and subagents stayed enabled. `debug agents` shows the global deny after every built-in agent's own rules, so nothing re-allows a tool.
+   - **Prompts.** Over ACP, 11 prompts asked for: read in the workspace, read outside it, glob and grep, edit, shell, webfetch, websearch, an MCP tool, a subagent, a skill, and to quote any `AGENTS.md`.
+   - **What happened.** OpenCode sent no tools to the model:
+     - 0 `tool_call` updates, 0 permission requests and 0 client requests;
+     - no file was created and the shell marker never appeared;
+     - the MCP tool was never called, and no fetch reached the proxy;
+     - none of the five canaries appeared in any output (workspace file, rule file, profile file, MCP value, host file).
+     - The model sometimes *wrote* fake tool calls as text, and once claimed to have created a file that does not exist. Answers are text, never actions.
+   - **Instruction files.** `AGENTS.md` was not loaded, because `OPENCODE_DISABLE_PROJECT_CONFIG=1` was set.
+   - **MCP processes.** Deny-all does **not** stop OpenCode from **starting** MCP server processes, whether configured or offered by the ACP client in `session/new`. The policy `{"action":"mcp.use","resource":"*","effect":"deny"}` does stop them, on both engines.
+   - **Local listener.** ACP runs a child `opencode serve --stdio --port 0`, which listens on a loopback port inside the container. It is not reachable from outside.
+   - **Client.** The client advertises no file system and no terminal, and it refuses every permission request.
+2. **Defaults.** OpenCode 2.5.1 accepts `update` (`disable|notify|auto`, documented default `notify`) and `share` (`manual|auto|disabled`). It silently drops invalid values. With only the model, the key and deny-all set:
+   - **Hosts.** OpenCode contacted only `models.opencode.ai`, for its catalog (`/experimental/v2.0/api.json`, refused three times), and `openrouter.ai`. It then used OpenRouter's own model list, about 114 KB.
+   - **Idle.** A session left idle for three minutes, with a debug log, made no update, share or telemetry attempt and logged none. The update check exists in the binary. It skips when `OPENCODE_DISABLE_AUTOUPDATE=1` or `update: "disable"` is set, and did not run in ACP mode.
+   - **Extra request.** OpenCode sends a second model request to title each session. Disabling the built-in `title`, `summary`, `compaction`, `explore`, `general` and `plan` agents leaves only `build` and one request per prompt.
+   - **Hardened profile.** The profile used for steps 3 and 4 added:
+     - `update: "disable"`, `share: "disabled"` and `enabled_providers: ["openrouter"]`;
+     - `policies` denying `tool.use`, `mcp.use`, `skill.use`, `plugin.use`, `websearch.use`, `integration.*` (except `openrouter`, which is itself an integration) and `experimental.*`;
+     - those agents disabled.
+   - **Egress under the hardened profile.** Only the refused catalog host and `openrouter.ai`.
+3. **Explain.** The hardened profile ran over ACP on both engines in 2–3 s. The answer was valid JSON with a `meaning` and two `evidence` quotes, each copied verbatim from the passage. There were no tool calls, no permission requests and no canary.
+4. **Parity with #68.**
+   - **Routing.** `providers.openrouter.body.provider` is sent as is. With `only: ["wordperch-no-such-upstream"]`, OpenRouter itself replied (404): the request's `provider.only` permits only that upstream, while the model is served by `google-vertex` and `meta`. The other steps used `only: ["meta"]`, `allow_fallbacks: false`, `require_parameters: true` and a zero `max_price`.
+   - **Cancel.** `session/cancel` closed the generation's connection 14–17 ms later and returned `stopReason: cancelled`.
+   - **Receipts (gap).** OpenCode exposes no generation ID: not in ACP, not in `session export`, and not in its debug log. So no receipt could be matched to OpenRouter's record, and upstream `cancelled` is unconfirmed ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
+   - **Model choice (gap).** ACP offers 341 OpenRouter models for switching ([#160](https://github.com/StevenBuglione/wordperch/issues/160)).
+   - **Key read-back.** Before and after: limit USD 0.01, no reset, USD 0 used. The day's free requests went from 996 to 952 over all steps on both engines.
+5. **Sign-in (documented only; no subscription was signed in).** `auth login` without a terminal needs `--method` and `--answer`. The flows suited to a container relay are:
+   - **Copilot:** GitHub's device flow, method `device` with a `deploymentType` answer;
+   - **ChatGPT:** `chatgpt-headless`, the legacy Codex device code;
+   - **ChatGPT, paste relay:** `chatgpt-token-sharing`, a loopback OAuth callback inside the container that also accepts a submitted code.
+
+   Copilot's eligibility decision and relay are [#161](https://github.com/StevenBuglione/wordperch/issues/161). The dedicated Codex harness stays the ChatGPT login.
+
+**Cleanup.** The trial containers, networks and volumes were removed. The images `localhost/wordperch-opencode-trial:2.5.1-r1` and `localhost/wordperch-egress:r1` stay on both engines. Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
+
+Reproduce:
+1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker|podman --release opencode-linux-x64.tar.gz`
+2. `probe`
+3. `trial --step tools|mcp|defaults|idle|explain|cancel|routing`
+4. `cleanup`
+
+Every live step needs the kept #68 key and sends synthetic text to the free model only.
+
 ## What runs on this computer
 
 - ChatGPT and OpenRouter use the developer entry point in the connector's **test** source set. It relies on JDK 17, a system browser, `xdg-open` and a private desktop runtime directory. The workstation wrapper selects the JDK and libsecret on NixOS. ChatGPT requires a working Secret Service. The packaging task excludes the lab entry point and live Explain transport. The personal desktop preview includes the login transport for its account controls.
