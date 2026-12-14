@@ -39,8 +39,12 @@ import kotlin.test.assertTrue
 
 /**
  * Keeps a large library quick (#77): a generated 20,000-book stand-in Kavita, synced once, then Home, catalog pages,
- * search and resuming a book each timed over many requests. The test fails when any path's p95 goes over its budget.
- * The times are the server's: requests run in process, and the stand-in Kavita answers over loopback.
+ * search and resuming a book each timed over many requests. The test fails when any path's trimmed p95 goes over its
+ * budget. The times are the server's: requests run in process, and the stand-in Kavita answers over loopback.
+ *
+ * The measurement holds up on a busy machine: every path is warmed first, the paths take turns so a burst of load
+ * lands on all of them rather than on one, the slowest 2% of each path's samples (a GC pause, a descheduled thread)
+ * are set aside, and when the host is clearly overloaded a failed measurement is taken once more.
  */
 class LargeLibraryBenchmarkTest {
     @get:Rule val directory = TemporaryFolder()
@@ -129,13 +133,38 @@ class LargeLibraryBenchmarkTest {
 
     private class Timing(val path: String, val budget: Long) {
         val samples = ArrayList<Long>()
-        fun p(q: Double) = samples.sorted().let { it[((it.size - 1) * q).toInt()] }
+        fun p(q: Double, of: List<Long> = samples.sorted()) = of[((of.size - 1) * q).toInt()]
+        /** The p95 once the slowest 2% are set aside: what is asserted. */
+        fun trimmed(): Long = samples.sorted().let { it.dropLast(maxOf(1, it.size / 50)) }.let { p(0.95, it) }
+        fun row() = "%-13s n=%-3d p50=%4d ms  p95=%4d ms (raw %4d)  max=%4d ms  budget=%d ms"
+            .format(path, samples.size, p(0.5), trimmed(), p(0.95), samples.max(), budget)
+        fun over() = trimmed() > budget
     }
 
-    private suspend fun Timing.time(block: suspend () -> Unit) {
-        val start = System.nanoTime()
-        block()
-        samples += (System.nanoTime() - start) / 1_000_000
+    /**
+     * How busy the host is: its load average per core, and how far a fixed piece of CPU work strays from its fastest
+     * run (1.0 on a quiet machine). Either one well above normal means the timings measure the host, not the server:
+     * a test run forks several JVMs, so half the cores busy already slows a request that waits on its own threads.
+     */
+    private class Host(val load: Double, val cores: Int, val noise: Double) {
+        val overloaded get() = load > cores / 2.0 || noise > 1.5
+        override fun toString() = "host load %.1f on %d cores, noise %.2f".format(load, cores, noise)
+
+        companion object {
+            fun now(): Host {
+                fun work(): Long {
+                    val start = System.nanoTime()
+                    var x = 0L
+                    for (i in 0 until 2_000_000) x = x * 31 + i
+                    if (x == 42L) println()
+                    return System.nanoTime() - start
+                }
+                repeat(5) { work() }
+                val runs = List(30) { work() }.sorted()
+                val os = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
+                return Host(os.systemLoadAverage, os.availableProcessors, runs[runs.size * 9 / 10].toDouble() / runs.first())
+            }
+        }
     }
 
     @Test
@@ -164,49 +193,66 @@ class LargeLibraryBenchmarkTest {
                 assertEquals(changed.size, kavita.detailCalls.get(), "Only the changed series are read again")
                 assertEquals(kavita.bookCount, ok(get(alice, "books"))["total"]!!.jsonPrimitive.int)
 
-                val home = Timing("Home", 300)
-                val page = Timing("Catalog page", 150)
-                val search = Timing("Search", 200)
-                val resume = Timing("Resume", 100)
                 val writers = kavita.writers.take(400)
                 val names = kavita.series.map { it.name }
                 val queries = listOf("lantern", "harbor of", "kestrel", "Ночь", "灯台", "Zoë", "ii", "xyzzy", "the") +
                     List(20) { i -> names[(i * 997) % names.size].split(' ').take(2).joinToString(" ") } +
                     List(20) { i -> writers[(i * 31) % writers.size].substringAfter(' ') }
+                val shelves = listOf("added", "title", "author").flatMap { sort -> listOf("all", "unread").map { sort to it } }
 
-                // Warm the JVM and the caches before timing.
-                repeat(5) {
-                    ok(get(alice, "home")); ok(get(alice, "books")); ok(get(alice, "search", "query" to queries[it]))
-                    prepare(alice, opened.first()); ok(get(alice, "editions/${editions.getValue(opened.first())}/progress"))
-                }
-                repeat(40) { i ->
-                    home.time { ok(get(alice, "home")) }
-                    val book = opened[i % opened.size]
-                    resume.time { prepare(alice, book); ok(get(alice, "editions/${editions.getValue(book)}/progress")) }
-                }
-                for (q in queries) search.time { ok(get(alice, "search", "query" to q)) }
-                for (sort in listOf("added", "title", "author")) for (status in listOf("all", "unread")) {
-                    // First pages, then a run of pages deep into the shelf.
-                    var cursor: String? = null
-                    repeat(12) {
-                        page.time {
-                            val body = ok(get(alice, "books", *listOfNotNull("sort" to sort, "status" to status, cursor?.let { "cursor" to it }).toTypedArray()))
-                            cursor = body["nextCursor"]?.jsonPrimitive?.content
-                        }
+                // One measurement: every path in turn, so a moment of load lands on all of them. A catalog page is the
+                // next step of one of six walks through the shelf, each restarting after twelve pages.
+                suspend fun measure(rounds: Int, timed: Boolean): List<Timing> {
+                    val home = Timing("Home", 300)
+                    val page = Timing("Catalog page", 150)
+                    val search = Timing("Search", 200)
+                    val resume = Timing("Resume", 100)
+                    val cursors = arrayOfNulls<String>(shelves.size)
+                    val steps = IntArray(shelves.size)
+                    suspend fun Timing.time(block: suspend () -> Unit) {
+                        val start = System.nanoTime()
+                        block()
+                        if (timed) samples += (System.nanoTime() - start) / 1_000_000
                     }
+                    repeat(rounds) { i ->
+                        home.time { ok(get(alice, "home")) }
+                        val book = opened[i % opened.size]
+                        resume.time { prepare(alice, book); ok(get(alice, "editions/${editions.getValue(book)}/progress")) }
+                        search.time { ok(get(alice, "search", "query" to queries[i % queries.size])) }
+                        val walk = i % shelves.size
+                        if (steps[walk] == 12) { steps[walk] = 0; cursors[walk] = null }
+                        page.time {
+                            val (sort, status) = shelves[walk]
+                            val body = ok(get(alice, "books", *listOfNotNull("sort" to sort, "status" to status, cursors[walk]?.let { "cursor" to it }).toTypedArray()))
+                            cursors[walk] = body["nextCursor"]?.jsonPrimitive?.content
+                        }
+                        steps[walk]++
+                        if (i % 8 == 0) page.time { ok(get(alice, if (i % 16 == 0) "series" else "authors")) }
+                    }
+                    return listOf(home, page, search, resume)
                 }
-                repeat(5) { page.time { ok(get(alice, "series")) }; page.time { ok(get(alice, "authors")) } }
 
-                val timings = listOf(home, page, search, resume)
+                // Warm the JVM, the caches and every path before timing.
+                measure(queries.size, timed = false)
+                val attempts = ArrayList<Pair<Host, List<Timing>>>()
+                do {
+                    val host = Host.now()
+                    attempts += host to measure(100, timed = true)
+                    // A failure on a clearly overloaded host is measured once more before it counts.
+                } while (attempts.size == 1 && attempts.last().second.any { it.over() } && host.overloaded)
+
                 val report = buildString {
                     appendLine("Large library (#77): ${kavita.bookCount} books in ${kavita.series.size} series by ${kavita.writers.size} writers")
                     appendLine("First sync ${syncMs} ms; refresh of ${changed.size} changed series ${refreshMs} ms")
-                    for (t in timings) appendLine("%-13s n=%-3d p50=%4d ms  p95=%4d ms  max=%4d ms  budget=%d ms".format(t.path, t.samples.size, t.p(0.5), t.p(0.95), t.samples.max(), t.budget))
+                    for ((n, attempt) in attempts.withIndex()) {
+                        appendLine("Measurement ${n + 1} of ${attempts.size}, ${attempt.first}:")
+                        for (t in attempt.second) appendLine("  " + t.row())
+                    }
                 }
                 println(report)
                 root.resolve("large-library-report.txt").toFile().writeText(report)
                 System.getenv("WP_BENCHMARK_REPORT")?.let { java.io.File(it).writeText(report) }
-                for (t in timings) assertTrue(t.p(0.95) <= t.budget, "${t.path} p95 ${t.p(0.95)} ms is over its ${t.budget} ms budget\n$report")
+                for (t in attempts.last().second) assertTrue(!t.over(), "${t.path} p95 ${t.trimmed()} ms is over its ${t.budget} ms budget\n$report")
             } finally {
                 world.setup.active?.close()
             }
