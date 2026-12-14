@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -74,8 +76,9 @@ func TestTheRelayRefusesOtherPathsMethodsAndModels(t *testing.T) {
 	if called != 0 {
 		t.Fatalf("%d refused requests reached the upstream", called)
 	}
+	// The catalogue is fetched (this stand-in answers it with nothing, which the relay won't pass on).
 	resp, _ := http.Get(rl.URL + "/api/v1/models")
-	if resp.StatusCode != 200 || called != 1 {
+	if resp.StatusCode != http.StatusBadGateway || called != 1 {
 		t.Fatalf("model list: %d, upstream calls %d", resp.StatusCode, called)
 	}
 }
@@ -105,5 +108,104 @@ func TestUpstreamTransportDialsOnlyItsHost(t *testing.T) {
 		if _, err := tr.DialContext(t.Context(), "tcp", addr); err == nil {
 			t.Errorf("dialed %s", addr)
 		}
+	}
+}
+
+const pinned = "meta/muse-ember-1.1:free"
+
+// #160: the agent's session can list and use only the pinned model, whatever key the relay holds.
+func TestTheCatalogueListsOnlyThePinnedModel(t *testing.T) {
+	rl, log := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		catalogue := `{"data":[{"id":"openai/some-paid-model","pricing":{"prompt":"0.00001"}},` +
+			`{"id":"` + pinned + `","pricing":{"prompt":"0"}},{"id":"meta/muse-ember-1.1"}]}`
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			// Like OpenRouter: compressed whenever it is asked for.
+			w.Header().Set("Content-Encoding", "gzip")
+			zw := gzip.NewWriter(w)
+			io.WriteString(zw, catalogue)
+			zw.Close()
+			return
+		}
+		io.WriteString(w, catalogue)
+	})
+	for _, path := range []string{"/api/v1/models?supported_parameters=tools", "/api/v1/models/user"} {
+		req, _ := http.NewRequest("GET", rl.URL+path, nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil || resp.StatusCode != 200 {
+			t.Fatalf("%s: %v %v", path, err, resp)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		var list struct {
+			Data []struct{ ID string } `json:"data"`
+		}
+		if err := json.Unmarshal(body, &list); err != nil || len(list.Data) != 1 || list.Data[0].ID != pinned {
+			t.Fatalf("%s kept %s", path, body)
+		}
+		if resp.Header.Get("Content-Encoding") != "" {
+			t.Fatal("the filtered catalogue still claims an encoding")
+		}
+	}
+	if !strings.Contains(log.String(), `"kept":1`) || !strings.Contains(log.String(), `"listed":3`) {
+		t.Fatalf("log: %s", log)
+	}
+}
+
+func TestAnUnreadableCatalogueIsNeverPassedOn(t *testing.T) {
+	rl, _ := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `not json, but it mentions openai/some-paid-model`)
+	})
+	resp, err := http.Get(rl.URL + "/api/v1/models")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusBadGateway || strings.Contains(string(body), "paid") {
+		t.Fatalf("%d %s", resp.StatusCode, body)
+	}
+}
+
+func TestAReadersOwnKeyCannotReachAModelTheyDidNotChoose(t *testing.T) {
+	// The relay's key has no ceiling here: nothing upstream would stop a paid model, so the relay must.
+	reached := []string{}
+	rl, log := relayTo(t, func(w http.ResponseWriter, r *http.Request) {
+		reached = append(reached, r.URL.Path)
+		io.WriteString(w, `{}`)
+	})
+	refused := []string{
+		`{"messages":[]}`,
+		`{"model":"openai/some-paid-model","messages":[]}`,
+		`{"model":"` + pinned + `","models":["` + pinned + `","openai/some-paid-model"],"messages":[]}`,
+		`{"model":"` + pinned + `","models":"openai/some-paid-model"}`,
+		`{"model":"` + pinned + `:online"}`,
+	}
+	for _, body := range refused {
+		resp, err := http.Post(rl.URL+"/api/v1/chat/completions", "application/json", strings.NewReader(body))
+		if err != nil || resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: %v %v", body, err, resp)
+		}
+	}
+	for _, path := range []string{"/api/v1/models/openai/some-paid-model/endpoints", "/api/v1/models/openai/some-paid-model"} {
+		resp, _ := http.Get(rl.URL + path)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: %d", path, resp.StatusCode)
+		}
+	}
+	if len(reached) != 0 {
+		t.Fatalf("refused requests reached the upstream: %v", reached)
+	}
+	if !strings.Contains(log.String(), `"model":"openai/some-paid-model","path":"/api/v1/chat/completions","reason":"model"`) {
+		t.Fatalf("a refused model isn't logged by name: %s", log)
+	}
+	// The chosen model still works, alone or as its own fallback, and its own endpoints page is allowed.
+	for _, body := range []string{`{"model":"` + pinned + `"}`, `{"model":"` + pinned + `","models":["` + pinned + `"]}`} {
+		resp, _ := http.Post(rl.URL+"/api/v1/chat/completions", "application/json", strings.NewReader(body))
+		if resp.StatusCode != 200 {
+			t.Errorf("%s: %d", body, resp.StatusCode)
+		}
+	}
+	if resp, _ := http.Get(rl.URL + "/api/v1/models/" + pinned + "/endpoints"); resp.StatusCode != 200 {
+		t.Errorf("pinned endpoints: %d", resp.StatusCode)
 	}
 }

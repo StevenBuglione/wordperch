@@ -293,7 +293,7 @@ Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/a
    - **Routing.** `providers.openrouter.body.provider` is sent as is. With `only: ["wordperch-no-such-upstream"]`, OpenRouter itself replied (404): the request's `provider.only` permits only that upstream, while the model is served by `google-vertex` and `meta`. The other steps used `only: ["meta"]`, `allow_fallbacks: false`, `require_parameters: true` and a zero `max_price`.
    - **Cancel.** `session/cancel` closed the generation's connection 14–17 ms later and returned `stopReason: cancelled`.
    - **Receipts (gap).** OpenCode exposes no generation ID: not in ACP, not in `session export`, and not in its debug log. So no receipt could be matched to OpenRouter's record, and upstream `cancelled` is unconfirmed ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
-   - **Model choice (gap).** ACP offers 341 OpenRouter models for switching ([#160](https://github.com/StevenBuglione/wordperch/issues/160)).
+   - **Model choice (gap, fixed in result 8).** ACP offered 341 OpenRouter models for switching ([#160](https://github.com/StevenBuglione/wordperch/issues/160)).
    - **Key read-back.** Before and after: limit USD 0.01, no reset, USD 0 used. The day's free requests went from 996 to 952 over all steps on both engines.
 5. **Sign-in (documented only; no subscription was signed in).** `auth login` without a terminal needs `--method` and `--answer`. The flows suited to a container relay are:
    - **Copilot:** GitHub's device flow, method `device` with a `deploymentType` answer;
@@ -362,12 +362,19 @@ Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/a
    - **Key read-back.** Limit USD 0.01, USD 0 used, read through the relay.
    - **Other mitigations checked.** Neither engine accepts `nosymfollow` on a tmpfs mount (Docker: `invalid tmpfs option`; Podman: `unknown mount option`).
 
-**Cleanup.** The trial containers, networks and volumes were removed. The images stay on both engines: `localhost/wordperch-opencode-trial:2.5.1-r3`, `localhost/wordperch-egress:r3` and `localhost/wordperch-trial-tools:r3` (and the superseded `r1` and `r2` builds). Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
+8. **Model pin ([#160](https://github.com/StevenBuglione/wordperch/issues/160), December 14, 2026).** Nothing in OpenCode 2.5.1's config limits the built-in `openrouter` provider's list: it comes from OpenCode's bundled catalog snapshot, not from OpenRouter, so filtering OpenRouter's lists at the relay left it at 341. The provider `whitelist` and `blacklist` keys are dropped as legacy, and policies have no `model.use`. What does work is a provider of WordPerch's own (`providers.wordperch`, package `@opencode/ai/providers/openrouter`, `models` holding only the chosen model, `enabled_providers: ["wordperch"]`). Every profile except `defaults` now uses it; `defaults` keeps the built-in provider to measure OpenCode's own behavior.
+   - **The relay** (recipe `r4`; only the egress image changes) refuses a completion that names no model, another model, a `models` fallback list naming another or that isn't a list of strings, and a variant such as `:online`. It answers `/api/v1/models` and `/api/v1/models/user` with the pinned model only, refuses other models' detail and endpoint pages, and logs each refusal with the model it named.
+   - **The ACP client** refuses a session whose `model` option isn't on the pinned model or offers another, refuses to send a model change (logged as `client-refused`), and cancels the turn and takes no more prompts if an update shows the agent on another model (`agent-switched`).
+   - **Stand-ins.** `go test ./...` covers the relay with a stand-in OpenRouter, including a gzipped catalog and an unreadable one (502, nothing passed on). `test_opencode_sandbox.py` covers the client over a socket pair and the profiles' single-model provider.
+   - **Live, `trial --step pin`, both engines.** Only `session/new`; no prompt reaches a model. The session offered exactly `wordperch/meta/muse-ember-1.1:free`. The client refused its own model change before sending it. Raw changes sent past the client, to `openrouter/openai/gpt-5` and `wordperch/openai/gpt-5`, were both rejected by OpenCode itself (`model not found`), so the relay had nothing to refuse and forwarded no request. Egress: only the refused `models.opencode.ai`.
+   - **Explain on the pinned provider** (Docker) returned valid JSON with both quotes verbatim; the relay logged one `POST` naming the free model. The price gate checked the route was still $0 before each run.
+
+**Cleanup.** The trial containers, networks and volumes were removed. The images stay on both engines: `localhost/wordperch-opencode-trial:2.5.1-r3`, `localhost/wordperch-egress:r4` and `localhost/wordperch-trial-tools:r3` (and the superseded `r1`, `r2` and `egress:r3` builds). Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
 
 Reproduce:
-1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker|podman --release opencode-linux-x64.tar.gz`
+1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker|podman --release opencode-linux-x64.tar.gz`, or `build --relay-only` to rebuild only the egress and relay image
 2. `probe`
-3. `trial --step tools|mcp|defaults|idle|explain|cancel|routing|allowlist|symlink`, adding `--upstream google-vertex` when the Meta endpoint is down
+3. `trial --step tools|mcp|defaults|idle|explain|cancel|routing|allowlist|symlink|pin`, adding `--upstream google-vertex` when the Meta endpoint is down
 4. `cleanup`
 
 Every live step needs the kept #68 key and sends synthetic text to the free model only.

@@ -324,6 +324,101 @@ class AcpClient(TestCase):
         self.assertEqual(by_id[10]["error"]["code"], -32601)
         self.assertEqual(len(client.permission_requests), 2)
 
+    def client(self):
+        ours, theirs = socket.socketpair()
+        stream = lab["Attached"](ours, b"")
+        client = lab["Acp"](stream, [])
+        self.addCleanup(stream.close)
+        self.addCleanup(theirs.close)
+        return client, theirs
+
+    def read(self, sock, count, wait=5):
+        replies, buffer, deadline = [], b"", time.time() + wait
+        sock.settimeout(0.5)
+        while len(replies) < count and time.time() < deadline:
+            try:
+                buffer += sock.recv(65536)
+            except socket.timeout:
+                continue
+            while b"\n" in buffer:
+                line, buffer = buffer.split(b"\n", 1)
+                replies.append(json.loads(line))
+        return replies
+
+    def test_the_client_never_sends_a_model_change(self):
+        """#160: a model switch is refused before it leaves the client, and recorded."""
+        client, theirs = self.client()
+        paid = "openrouter/openai/gpt-5"
+        for method, params in [
+            ("session/set_config_option", {"sessionId": "s", "configId": "model", "value": paid}),
+            ("session/set_model", {"sessionId": "s", "modelId": paid}),
+        ]:
+            with self.assertRaises(Refused):
+                client.request(method, params, timeout=1)
+        client.model_config_ids.add("llm")
+        with self.assertRaises(Refused):
+            client.request("session/set_config_option", {"sessionId": "s", "configId": "llm", "value": paid}, timeout=1)
+        self.assertEqual(self.read(theirs, 1, wait=1), [], "a model change reached the agent")
+        self.assertEqual([e["event"] for e in client.model_events], ["client-refused"] * 3)
+        self.assertEqual({e["value"] for e in client.model_events}, {paid})
+        # Other settings, such as effort, still go through.
+        def effort():
+            try:
+                client.request("session/set_config_option", {"sessionId": "s", "configId": "effort", "value": "low"},
+                               timeout=2)
+            except TimeoutError:
+                pass  # nobody answers here; only what was sent matters
+        __import__("threading").Thread(target=effort, daemon=True).start()
+        sent = self.read(theirs, 1)
+        self.assertEqual(sent[0]["params"]["configId"], "effort")
+
+    def test_an_agent_that_switches_models_is_stopped(self):
+        """#160: an update moving the session off the pinned model cancels the turn and blocks prompts."""
+        client, theirs = self.client()
+        update = {"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "s1", "update": {
+            "sessionUpdate": "config_option_update", "configOptions": [
+                {"id": "model", "category": "model", "type": "select", "currentValue": "openrouter/openai/gpt-5",
+                 "options": [{"value": "openrouter/openai/gpt-5", "name": "x"}]}]}}}
+        theirs.sendall(frame(1, json.dumps(update).encode() + b"\n"))
+        sent = self.read(theirs, 1)
+        self.assertEqual(sent, [{"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": "s1"}}])
+        self.assertTrue(client.tainted)
+        self.assertEqual(client.model_events[0]["event"], "agent-switched")
+        with self.assertRaises(Refused):
+            client.request("session/prompt", {"sessionId": "s1", "prompt": []}, timeout=1)
+        # An update that keeps the pinned model changes nothing.
+        calm, theirs2 = self.client()
+        update["params"]["update"]["configOptions"][0]["currentValue"] = lab["OPENCODE_MODEL"]
+        theirs2.sendall(frame(1, json.dumps(update).encode() + b"\n"))
+        self.assertEqual(self.read(theirs2, 1, wait=1), [])
+        self.assertFalse(calm.tainted)
+
+    def test_a_session_must_start_on_the_pinned_model_alone(self):
+        pinned = lab["OPENCODE_MODEL"]
+        check = lab["check_pinned_session"]
+
+        def new(current, values, grouped=False):
+            options = [{"value": v, "name": v} for v in values]
+            if grouped:
+                options = [{"group": "openrouter", "name": "OpenRouter", "options": options}]
+            return {"sessionId": "s", "configOptions": [
+                {"id": "effort", "category": "thought_level", "currentValue": "default", "options": []},
+                {"id": "model", "category": "model", "type": "select", "currentValue": current, "options": options}]}
+        self.assertEqual(check(new(pinned, [pinned]))["offered"], [pinned])
+        self.assertEqual(check(new(pinned, [pinned], grouped=True))["config_id"], "model")
+        for bad in (new("openrouter/openai/gpt-5", [pinned, "openrouter/openai/gpt-5"]),
+                    new(pinned, [pinned, "openrouter/openai/gpt-5"]),
+                    new(pinned, [pinned, "openrouter/openai/gpt-5"], grouped=True),
+                    {"sessionId": "s", "configOptions": []}):
+            with self.assertRaises(Refused):
+                check(bad)
+        # Without the relay (no key, so no model can answer) only the current model is checked.
+        self.assertEqual(len(check(new(pinned, [pinned, "openrouter/x"]), only=False)["offered"]), 2)
+
+    def test_the_relay_has_its_own_recipe(self):
+        self.assertTrue(lab["EGRESS_IMAGE"].endswith(":" + lab["RELAY_RECIPE"]))
+        self.assertNotEqual(lab["RELAY_RECIPE"], lab["RECIPE"])
+
     def test_the_client_offers_no_file_system_or_terminal(self):
         source = (HERE / "opencode_sandbox.py").read_text()
         self.assertIn('"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False', source)
@@ -375,13 +470,27 @@ class Staging(TestCase):
 
 
 class TrialRules(TestCase):
+    def test_wordperchs_sessions_have_one_model_to_choose_from(self):
+        """#160: every config WordPerch would use names its own provider with exactly one model."""
+        for kind in ("locked", "hardened", "reader"):
+            config = lab["opencode_config"](kind, relay_url="http://192.0.2.30:8080/api/v1")
+            provider = config["providers"]["wordperch"]
+            self.assertEqual(list(provider["models"]), ["meta/muse-ember-1.1:free"])
+            self.assertEqual(provider["package"], "@opencode/ai/providers/openrouter")
+            self.assertEqual(config["enabled_providers"], ["wordperch"])
+            self.assertNotIn("openrouter", json.dumps(config["policies"]))
+            if kind != "locked":  # `locked` denies tools only; the others deny every integration but this one
+                self.assertIn({"action": "integration.use", "resource": "wordperch", "effect": "allow"}, config["policies"])
+
     def test_configs_deny_everything_and_stay_on_the_free_model(self):
         for kind in ("defaults", "locked", "hardened"):
             config = lab["opencode_config"](kind)
             self.assertEqual(config["permissions"], [{"action": "*", "resource": "*", "effect": "deny"}])
-            self.assertEqual(config["model"], "openrouter/meta/muse-ember-1.1:free")
-            self.assertEqual(config["providers"]["openrouter"]["settings"], {"apiKey": lab["RELAY_PLACEHOLDER"]})
-            routing = config["providers"]["openrouter"]["body"]["provider"]
+            provider = "openrouter" if kind == "defaults" else "wordperch"
+            self.assertEqual(config["model"], f"{provider}/meta/muse-ember-1.1:free")
+            self.assertEqual(list(config["providers"]), [provider])
+            self.assertEqual(config["providers"][provider]["settings"], {"apiKey": lab["RELAY_PLACEHOLDER"]})
+            routing = config["providers"][provider]["body"]["provider"]
             self.assertEqual((routing["only"], routing["allow_fallbacks"], routing["require_parameters"]),
                              (["meta"], False, True))
         hardened = lab["opencode_config"]("hardened")
@@ -394,7 +503,7 @@ class TrialRules(TestCase):
 
     def test_opencode_reaches_openrouter_only_through_the_relay(self):
         config = lab["opencode_config"]("reader", relay_url="http://192.0.2.30:8080/api/v1")
-        self.assertEqual(config["providers"]["openrouter"]["settings"],
+        self.assertEqual(config["providers"]["wordperch"]["settings"],
                          {"apiKey": lab["RELAY_PLACEHOLDER"], "baseURL": "http://192.0.2.30:8080/api/v1"})
         self.assertNotIn("{env:", json.dumps(config))
         for url in ("https://openrouter.ai/api/v1", "http://192.0.2.30:9999/api/v1", "http://relay.example:8080/api/v1"):
@@ -417,7 +526,7 @@ class TrialRules(TestCase):
         # Nothing re-allows the external_directory boundary that keeps read inside /work.
         self.assertFalse(any(r["action"] in ("external_directory", "*") for r in rules[1:]))
         self.assertEqual(list(config["mcp"]["servers"]), ["wordperch"])
-        self.assertEqual(config["model"], "openrouter/meta/muse-ember-1.1:free")
+        self.assertEqual(config["model"], "wordperch/meta/muse-ember-1.1:free")
         policies = config["policies"]
         self.assertIn({"action": "mcp.use", "resource": "*", "effect": "deny"}, policies)
         self.assertLess(policies.index({"action": "mcp.use", "resource": "*", "effect": "deny"}),

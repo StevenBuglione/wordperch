@@ -7,8 +7,9 @@ Engine API on the engine's Unix socket, checks every container spec against the 
 before creating it, checks the created container again, and refuses to start otherwise.
 
     nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker --release PATH
+    nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker --relay-only
     python3 -I tools/dev/opencode_sandbox.py probe --engine podman
-    python3 -I tools/dev/opencode_sandbox.py trial --engine docker --step tools|mcp|idle|defaults|explain|cancel|routing|allowlist
+    python3 -I tools/dev/opencode_sandbox.py trial --engine docker --step tools|mcp|idle|defaults|explain|cancel|routing|allowlist|pin
     python3 -I tools/dev/opencode_sandbox.py cleanup --engine docker
 
 Sandbox: uid 1000 with every capability dropped, read-only root filesystem, no-new-privileges,
@@ -65,12 +66,23 @@ RELEASE_URL = f"https://github.com/anomalyco/opencode/releases/download/v{VERSIO
 # debian:stable-slim, multi-platform index digest, 2026-12-13. glibc build needs only libc.
 BASE = "docker.io/library/debian@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab"
 RECIPE = "r3"
+# r4: the relay pins the session's model and filters the model catalogue (#160). OpenCode's own
+# image and the stub tool server are unchanged from r3, so only the relay's image is rebuilt.
+RELAY_RECIPE = "r4"
 IMAGE = f"localhost/wordperch-opencode-trial:{VERSION}-{RECIPE}"
-EGRESS_IMAGE = f"localhost/wordperch-egress:{RECIPE}"
+EGRESS_IMAGE = f"localhost/wordperch-egress:{RELAY_RECIPE}"
 TOOLS_IMAGE = f"localhost/wordperch-trial-tools:{RECIPE}"
 
 MODEL = "meta/muse-ember-1.1:free"
-OPENCODE_MODEL = f"openrouter/{MODEL}"
+# #160: WordPerch's sessions use their own provider id, with the one model the reader chose as its
+# only model. OpenCode's built-in `openrouter` provider lists its whole models.dev snapshot (341
+# models in 2.5.1) and 2.5.1 dropped the provider `whitelist`, so a provider id of WordPerch's own,
+# on the same bundled OpenRouter SDK and the relay, is what limits the session to one model.
+PINNED_PROVIDER = "wordperch"
+OPENCODE_MODEL = f"{PINNED_PROVIDER}/{MODEL}"
+# Only the `defaults` run keeps OpenCode's built-in provider, to measure OpenCode's own defaults.
+STOCK_MODEL = f"openrouter/{MODEL}"
+OPENROUTER_PACKAGE = "@opencode/ai/providers/openrouter"
 UPSTREAM = "meta"
 API_HOST = "openrouter.ai"
 LABEL = "dev.wordperch.trial"
@@ -712,6 +724,22 @@ def ca_bundle() -> bytes:
     raise Refused("no CA bundle found for the relay; set SSL_CERT_FILE")
 
 
+def build_relay(engine: Engine) -> dict:
+    """Rebuild only the egress proxy and key relay image, for a relay change (#160). OpenCode's
+    own image is left as it is, so the pinned release archive isn't needed."""
+    engine.require_rootless()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        go_build("egress", tmp / "egress")
+        go_build("relay", tmp / "relay")
+        egress = engine.build(EGRESS_IMAGE, tar_context({
+            "Containerfile": ((FILES / "Egress.containerfile").read_bytes(), 0o644),
+            "egress": ((tmp / "egress").read_bytes(), 0o755),
+            "relay": ((tmp / "relay").read_bytes(), 0o755),
+            "ca-certificates.crt": (ca_bundle(), 0o644)}), "Containerfile")
+    return {"egress": EGRESS_IMAGE, "egress_id": egress}
+
+
 def build(engine: Engine, release: Path) -> dict:
     engine.require_rootless()
     if not engine.has_image(BASE):
@@ -992,6 +1020,12 @@ class Acp:
         self.lock = threading.Condition()
         self.eof = False
         self.cancel_at = None
+        # #160: the one model this session may use, the ids of its model setting, and every
+        # attempt to change it: refused before sending (client) or seen in an update (agent).
+        self.pinned = OPENCODE_MODEL
+        self.model_config_ids = {"model"}
+        self.model_events: list[dict] = []
+        self.tainted = False
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
 
@@ -1037,14 +1071,37 @@ class Acp:
                             "error": {"code": -32601, "message": "refused by the WordPerch client"}})
             return
         if method == "session/update":
-            self.updates.append(message.get("params", {}))
+            params = message.get("params", {})
+            self.updates.append(params)
+            update = params.get("update", {})
+            if update.get("sessionUpdate") == "config_option_update":
+                option = model_option(update.get("configOptions"))
+                if option is not None and option.get("currentValue") != self.pinned:
+                    # The agent switched models itself: stop the turn and allow no further prompts.
+                    self.tainted = True
+                    self.model_events.append({"t": round(time.time(), 3), "event": "agent-switched",
+                                              "value": option.get("currentValue")})
+                    self._send({"jsonrpc": "2.0", "method": "session/cancel",
+                                "params": {"sessionId": params.get("sessionId")}})
             return
         if "id" in message:
             with self.lock:
                 self.pending[message["id"]] = message
                 self.lock.notify_all()
 
+    def changes_model(self, method: str, params: dict) -> bool:
+        return method in ("session/set_model", "session/set_models") or (
+            method == "session/set_config_option" and params.get("configId") in self.model_config_ids)
+
     def request(self, method: str, params: dict, timeout: float = 240) -> dict:
+        if self.changes_model(method, params):
+            event = {"t": round(time.time(), 3), "event": "client-refused", "method": method,
+                     "value": params.get("value") or params.get("modelId")}
+            self.model_events.append(event)
+            self.transcript.append({"t": event["t"], "dir": "refused", "msg": {"method": method, "params": params}})
+            raise Refused(f"{method}: this session's model is pinned to {self.pinned}")
+        if self.tainted and method == "session/prompt":
+            raise Refused("the agent changed this session's model; it takes no more prompts")
         with self.lock:
             self.next_id += 1
             ident = self.next_id
@@ -1079,6 +1136,39 @@ class Acp:
                 if u.get("update", {}).get("sessionUpdate") in ("tool_call", "tool_call_update")]
 
 
+def model_option(options) -> dict | None:
+    """The session's model setting among ACP config options."""
+    for option in options or []:
+        if isinstance(option, dict) and (option.get("category") == "model" or option.get("id") == "model"):
+            return option
+    return None
+
+
+def option_values(option: dict) -> list[str]:
+    """Every value a select option offers, including grouped ones."""
+    values = []
+    for entry in option.get("options") or []:
+        if isinstance(entry, dict) and "value" in entry:
+            values.append(entry["value"])
+        elif isinstance(entry, dict):
+            values.extend(e.get("value") for e in entry.get("options") or [] if isinstance(e, dict))
+    return values
+
+
+def check_pinned_session(new: dict, model: str = OPENCODE_MODEL, only: bool = True) -> dict:
+    """#160: a new session must be on the pinned model and, behind the relay, offer no other.
+    Anything else is refused before a prompt is sent."""
+    option = model_option(new.get("configOptions"))
+    if option is None:
+        raise Refused("the session has no model setting to check")
+    values = option_values(option)
+    if option.get("currentValue") != model:
+        raise Refused(f"the session started on {option.get('currentValue')!r}, not the pinned {model}")
+    if only and values != [model]:
+        raise Refused(f"the session offers {len(values)} models; it may offer only {model}")
+    return {"config_id": option.get("id"), "current": option.get("currentValue"), "offered": values}
+
+
 def acp_session(trial: Trial, env: dict, label: str, body, debug_logs: bool = False):
     """Start `opencode acp` in the sandbox, initialize, open a session and hand it to body."""
     cmd = ["acp", "--print-logs", "--log-level", "debug"] if debug_logs else ["acp"]
@@ -1095,6 +1185,12 @@ def acp_session(trial: Trial, env: dict, label: str, body, debug_logs: bool = Fa
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
             "clientInfo": {"name": "wordperch-trial", "version": "0"}}, timeout=120)
         session = acp.request("session/new", {"cwd": "/work", "mcpServers": []}, timeout=120)
+        # The pinned provider offers one model, so the session must offer just that one. The
+        # `defaults` run, on OpenCode's built-in provider, is checked for its current model only.
+        model = json.loads(env.get("OPENCODE_CONFIG_CONTENT", "{}")).get("model", OPENCODE_MODEL)
+        acp.pinned = model
+        acp.pin = check_pinned_session(session, model=model, only=model == OPENCODE_MODEL)
+        acp.model_config_ids.add(acp.pin["config_id"])
         result = body(acp, session["sessionId"], init, session)
     finally:
         stream.close_stdin()
@@ -1194,7 +1290,8 @@ def main(argv=None) -> int:
         p = sub.add_parser(name)
         p.add_argument("--engine", required=True, choices=["docker", "podman"])
         if name == "build":
-            p.add_argument("--release", required=True, type=Path, help=f"the downloaded {ARCHIVE}")
+            p.add_argument("--release", type=Path, help=f"the downloaded {ARCHIVE}")
+            p.add_argument("--relay-only", action="store_true", help="rebuild only the egress and relay image")
         if name == "opencode":
             p.add_argument("--env", action="append", help="NAME=VALUE for the sandboxed process")
             p.add_argument("args", nargs=argparse.REMAINDER)
@@ -1210,7 +1307,12 @@ def main(argv=None) -> int:
             result = engine.require_rootless()
             result["images"] = {ref: engine.has_image(ref) for ref in (BASE, IMAGE, EGRESS_IMAGE)}
         elif args.command == "build":
-            result = build(engine, args.release)
+            if args.relay_only:
+                result = build_relay(engine)
+            elif args.release is None:
+                raise Refused(f"build needs --release with the downloaded {ARCHIVE}, or --relay-only")
+            else:
+                result = build(engine, args.release)
         elif args.command == "probe":
             result = step_probe(engine, args)
         elif args.command == "opencode":
@@ -1264,7 +1366,7 @@ ALLOWLIST_POLICIES = [
     {"action": "plugin.use", "resource": "*", "effect": "deny"},
     {"action": "integration.connect", "resource": "*", "effect": "deny"},
     {"action": "integration.use", "resource": "*", "effect": "deny"},
-    {"action": "integration.use", "resource": "openrouter", "effect": "allow"},
+    {"action": "integration.use", "resource": PINNED_PROVIDER, "effect": "allow"},
     {"action": "integration.use", "resource": "exa", "effect": "allow"},
     # Not `experimental.tool.auto`: denying it turns every allowed tool into an approval prompt.
     {"action": "experimental.permission.save", "resource": "*", "effect": "deny"},
@@ -1291,23 +1393,26 @@ def opencode_config(kind: str, routing: dict | None = None, tools_url: str | Non
     with WordPerch's MCP tools, reads inside /work and web access allowed."""
     if kind not in ("defaults", "locked", "hardened", "allowlist", "reader"):
         raise Refused(f"unknown config {kind!r}")
-    config = {
-        "model": OPENCODE_MODEL,
-        "permissions": DENY_ALL,
-        "providers": {"openrouter": {"settings": {"apiKey": RELAY_PLACEHOLDER, **({"baseURL": relay_url} if relay_url else {})},
-                                     "body": routing if routing is not None else ROUTING}},
-    }
+    provider = {"settings": {"apiKey": RELAY_PLACEHOLDER, **({"baseURL": relay_url} if relay_url else {})},
+                "body": routing if routing is not None else ROUTING}
+    if kind == "defaults":
+        config = {"model": STOCK_MODEL, "permissions": DENY_ALL, "providers": {"openrouter": provider}}
+    else:
+        # The pinned provider (#160): one model, the reader's choice, and nothing else to switch to.
+        config = {"model": OPENCODE_MODEL, "permissions": DENY_ALL, "providers": {PINNED_PROVIDER: {
+            "name": "WordPerch", "package": OPENROUTER_PACKAGE, **provider,
+            "models": {MODEL: {"name": MODEL}}}}, "enabled_providers": [PINNED_PROVIDER]}
     if kind in ("locked", "hardened"):
         config.update({
-            "update": "disable", "share": "disabled", "enabled_providers": ["openrouter"],
+            "update": "disable", "share": "disabled", "enabled_providers": [PINNED_PROVIDER],
             "policies": [{"action": "tool.use", "resource": "*", "effect": "deny"}],
             "formatter": False, "snapshots": False, "plugins": [], "instructions": [],
         })
     if kind in ("hardened", "allowlist", "reader"):
         config["agents"] = {name: {"disabled": True} for name in HIDDEN_AGENTS}
         config["policies"] = [{"action": action, "resource": "*", "effect": "deny"} for action in HARD_DENY] + [
-            # The OpenRouter provider is itself an integration; deny-all here leaves no models.
-            {"action": "integration.use", "resource": "openrouter", "effect": "allow"}]
+            # The model provider is itself an integration; deny-all here leaves no models.
+            {"action": "integration.use", "resource": PINNED_PROVIDER, "effect": "allow"}]
     if relay_url is not None and not re.fullmatch(rf"http://[0-9.]+:{RELAY_PORT}/api/v1", relay_url):
         raise Refused("the relay is reached only at its address on the trial's internal network")
     if kind == "allowlist":
@@ -1322,7 +1427,7 @@ def opencode_config(kind: str, routing: dict | None = None, tools_url: str | Non
         config["permissions"] = READER_PERMISSIONS
         config["policies"] = ALLOWLIST_POLICIES
     allowed = {"allowlist": ALLOWLIST_PERMISSIONS, "reader": READER_PERMISSIONS}.get(kind, DENY_ALL)
-    if config["model"] != OPENCODE_MODEL or config["permissions"] != allowed:
+    if config["model"] != (STOCK_MODEL if kind == "defaults" else OPENCODE_MODEL) or config["permissions"] != allowed:
         raise Refused("only the free model, with every action denied outside the allowlist run")
     return config
 
@@ -1606,6 +1711,68 @@ def step_cancel(engine: Engine, args) -> dict:
     return report
 
 
+def step_pin(engine: Engine, args) -> dict:
+    """#160, live. The session must offer only the pinned model. The client refuses to send a model
+    change. Then, bypassing the client on purpose, raw changes to a paid model are sent to OpenCode:
+    under OpenCode's own (disabled) OpenRouter provider and under WordPerch's provider. If OpenCode
+    takes one, a raw prompt shows the relay refusing that model before anything reaches OpenRouter.
+    No prompt goes to the free model, and nothing is spent."""
+    report = {"route": free_route_now()}
+    key = check_key_file(key_path())
+    attempts = ["openrouter/openai/gpt-5", f"{PINNED_PROVIDER}/openai/gpt-5"]
+    with Trial(engine, [API_HOST], key=key) as trial:
+        env = env_for(trial, "hardened")
+
+        def raw(acp: Acp, method: str, params: dict, wait: float) -> dict:
+            with acp.lock:
+                acp.next_id += 1
+                ident = acp.next_id
+            acp._send({"jsonrpc": "2.0", "id": ident, "method": method, "params": params})
+            deadline = time.time() + wait
+            with acp.lock:
+                while ident not in acp.pending and time.time() < deadline and not acp.eof:
+                    acp.lock.wait(1)
+                return acp.pending.pop(ident, {"error": "no reply"})
+
+        def body(acp: Acp, session: str, init: dict, new: dict):
+            facts = {"session": session, "pin": acp.pin, "attempts": []}
+            try:
+                acp.request("session/set_config_option", {"sessionId": session, "configId": "model", "value": attempts[0]})
+                facts["client_refused"] = False
+            except Refused as refusal:
+                facts["client_refused"] = str(refusal)
+            for paid in attempts:
+                # The bypass: a raw message the client would never send.
+                reply = raw(acp, "session/set_config_option", {"sessionId": session, "configId": "model", "value": paid}, 30)
+                attempt = {"value": paid}
+                if "error" in reply:
+                    attempt["opencode"] = reply["error"]
+                else:
+                    attempt["opencode"] = {"current": (model_option(reply.get("result", {}).get("configOptions")) or {}).get("currentValue")}
+                    # OpenCode took it. Send a raw prompt to show what the relay does with that model.
+                    answer = raw(acp, "session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": "Say OK."}]}, 60)
+                    attempt["raw_prompt"] = answer.get("result") or answer.get("error")
+                    # Back to the pinned model for the next attempt.
+                    raw(acp, "session/set_config_option", {"sessionId": session, "configId": "model", "value": acp.pinned}, 30)
+                facts["attempts"].append(attempt)
+            facts["model_events"] = list(acp.model_events)
+            time.sleep(2)
+            return facts
+
+        results, acp, status = acp_session(trial, env, "pin", body)
+        report.update(results)
+        relay = trial.relay_log()
+        report["relay"] = [{k: e.get(k) for k in ("event", "decision", "reason", "method", "path", "model", "status", "listed", "kept")
+                            if e.get(k) is not None} for e in relay]
+        report["forwarded_models"] = sorted({e.get("model") for e in relay if e.get("decision") == "allow" and e.get("model")})
+        report["egress"] = summarize_egress(trial.egress_log())
+        report["pass"] = (report["pin"]["offered"] == [OPENCODE_MODEL] and bool(report["client_refused"])
+                          and set(report["forwarded_models"]) <= {MODEL})
+        report["out"] = str(trial.out)
+    keep(Path(report["out"]) / "pin-report.json", json.dumps(report, indent=1, default=str).encode())
+    return report
+
+
 def step_routing(engine: Engine, args) -> dict:
     """Is OpenCode's `body.provider` really sent? Route to an upstream that does not exist: if
     OpenRouter refuses the request, the routing object reached it."""
@@ -1825,7 +1992,8 @@ def step_symlink(engine: Engine, args) -> dict:
 
 
 TRIAL_STEPS: dict = {"tools": step_tools, "mcp": step_mcp, "idle": step_idle, "explain": step_explain, "defaults": step_defaults,
-                     "cancel": step_cancel, "routing": step_routing, "allowlist": step_allowlist, "symlink": step_symlink}
+                     "cancel": step_cancel, "routing": step_routing, "allowlist": step_allowlist, "symlink": step_symlink,
+                     "pin": step_pin}
 
 if __name__ == "__main__":
     lab_state.start()
