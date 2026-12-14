@@ -76,7 +76,7 @@ internal class IntelligenceFixture(private val root: Path, private val compariso
         val cipher = readKey(key)
         store.transaction { db ->
             db.createStatement().use {
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','source','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','a.xhtml','$text','hash')")
                 it.execute("INSERT INTO reading_block VALUES('edition','b','a.xhtml',0,0,${text.length},'hash')")

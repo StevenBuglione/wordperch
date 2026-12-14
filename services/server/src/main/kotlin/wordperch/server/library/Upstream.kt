@@ -5,9 +5,9 @@ import wordperch.plugin.api.library.LibraryFailure
 import wordperch.plugin.api.library.SeriesRef
 
 /*
- * Core's side of the library contract. A provider names everything with strings; core's catalog mirror, reader links
- * and book IDs still key upstream items by integer, as Kavita's were, until #90 moves them to strings. Until then an
- * ID that isn't a decimal integer can't be stored, so it is refused here as a broken contract.
+ * Core's side of the library contract. A provider names everything with strings, and since V55 the database stores
+ * them as text (#90). Core's own types still carry them as integers, as Kavita's were, until the next part of #90 moves
+ * them to strings. Until then an ID that isn't a decimal integer is refused here as a broken contract.
  */
 
 /** An upstream ID as core stores it. */

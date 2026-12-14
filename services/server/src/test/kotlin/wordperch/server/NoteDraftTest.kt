@@ -23,7 +23,7 @@ class NoteDraftTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','${source.id}',1,'Ada',X'00',1),('bea','${source.id}',2,'Bea',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','hash','text-v1')")
             }
             db.prepareStatement("INSERT INTO reading_resource VALUES('edition','c1.xhtml',?,'h')").use { it.setString(1, text); it.executeUpdate() }

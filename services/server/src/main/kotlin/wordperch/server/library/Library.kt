@@ -490,10 +490,7 @@ internal class Library(
      * own Kavita key, so they show in Kavita's reader too. A paired TV only reads them.
      */
     private fun upstreamOf(id: String): Pair<Int, Int> = store.dataSource.connection.use { db ->
-        db.prepareStatement("SELECT upstream_id, upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
-            it.setString(1, id); it.setString(2, connection)
-            it.executeQuery().use { r -> if (r.next()) r.getInt(1) to r.getInt(2) else throw ReaderFailure("book_not_found") }
-        }
+        Copies.of(db, connection, id)?.let { upstreamId(it.series) to upstreamId(it.chapter) } ?: throw ReaderFailure("book_not_found")
     }
 
     /** Whether a Kavita list item is this book: the same series and, for a book in a series of several, the same chapter. */
@@ -527,10 +524,7 @@ internal class Library(
                     val states = readingStates(db, grant.id)
                     // Kavita lists books by series and chapter; WordPerch knows each book by either.
                     val byPlace = HashMap<Pair<Int, Int>, String>()
-                    db.prepareStatement("SELECT id, upstream_id, upstream_chapter FROM library_series WHERE connection_id=?").use {
-                        it.setString(1, connection)
-                        it.executeQuery().use { r -> while (r.next()) byPlace[r.getInt(2) to r.getInt(3)] = r.getString(1) }
-                    }
+                    Copies.all(db, connection).forEach { byPlace[upstreamId(it.series) to upstreamId(it.chapter)] = it.work }
                     val books = items.mapNotNull { item -> upstreamId(item.series).let { series -> byPlace[series to upstreamId(item.book)] ?: byPlace[series to 0] } }.distinct()
                         .mapNotNull { catalog.book(it) }.filter { catalog.allows(it, libraries.keys, account.ageLimit) }
                         .map { shelfBook(it, view.libraries, states[it.id]) }
@@ -967,13 +961,7 @@ internal class Library(
     /** Kavita's live position in a book, read from Kavita now; null when it has none or can't be reached. */
     private suspend fun kavitaLive(grant: Grant, book: String): ProgressLocator? = try {
         val chapter = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db ->
-                db.prepareStatement("SELECT upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
-                    it.setString(1, book)
-                    it.setString(2, connection)
-                    it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1).takeIf { c -> c > 0 } else null }
-                }
-            }
+            store.dataSource.connection.use { db -> Copies.of(db, connection, book)?.let { upstreamId(it.chapter) } }?.takeIf { c -> c > 0 }
         }
             // A book the catalog knows but the reader hasn't prepared has its Kavita chapter there.
             ?: withContext(Dispatchers.IO) { catalog.book(book)?.upstreamChapter?.takeIf { it > 0 } }
@@ -1115,15 +1103,15 @@ internal class Library(
         val inProgress = if (trimmed.isNotEmpty()) emptyList() else withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("""
-                    SELECT s.upstream_id FROM reading_checkpoint c
+                    SELECT s.upstream_series FROM reading_checkpoint c
                     JOIN reading_edition e ON e.id = c.edition_id
-                    JOIN library_series s ON s.id = e.series_id
+                    JOIN library_copy s ON s.work_id = e.series_id
                     WHERE c.principal_id = ? AND s.connection_id = ?
-                    GROUP BY s.upstream_id ORDER BY MAX(c.rowid) DESC LIMIT 12
+                    GROUP BY s.upstream_series ORDER BY MAX(c.rowid) DESC LIMIT 12
                 """).use {
                     it.setString(1, grant.id)
                     it.setString(2, connection)
-                    it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getInt(1)) } }
+                    it.executeQuery().use { rows -> buildList { while (rows.next()) add(upstreamId(rows.getString(1))) } }
                 }
             }
         }
@@ -3514,13 +3502,7 @@ internal class Library(
 
     private suspend fun <T> withBook(grant: Grant, id: String, action: suspend (String, UpstreamSeries, String, LinkedAccount) -> T): T {
         val (upstreamId, chapter) = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db ->
-                db.prepareStatement("SELECT upstream_id, upstream_chapter FROM library_series WHERE id=? AND connection_id=?").use {
-                    it.setString(1, id)
-                    it.setString(2, connection)
-                    it.executeQuery().use { rows -> if (rows.next()) rows.getInt(1) to rows.getInt(2) else null }
-                }
-            }
+            store.dataSource.connection.use { db -> Copies.of(db, connection, id)?.let { upstreamId(it.series) to upstreamId(it.chapter) } }
         } ?: throw ReaderFailure("book_not_found")
         val listed = withContext(Dispatchers.IO) { catalog.book(id) }
         val result = try {
@@ -3618,23 +3600,8 @@ internal class Library(
      * The WordPerch ID for a Kavita series listed live, before the catalog has read its books: the series' only book,
      * or when the catalog already split it into books, the first of them.
      */
-    private fun seriesId(db: Connection, upstreamId: Int): String {
-        fun first() = db.prepareStatement(
-            "SELECT id FROM library_series WHERE connection_id=? AND upstream_id=? ORDER BY upstream_chapter LIMIT 1",
-        ).use {
-            it.setString(1, connection)
-            it.setInt(2, upstreamId)
-            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
-        }
-        first()?.let { return it }
-        db.prepareStatement("INSERT OR IGNORE INTO library_series(id, connection_id, upstream_id, upstream_chapter) VALUES(?,?,?,0)").use {
-            it.setString(1, UUID.randomUUID().toString())
-            it.setString(2, connection)
-            it.setInt(3, upstreamId)
-            it.executeUpdate()
-        }
-        return checkNotNull(first())
-    }
+    private fun seriesId(db: Connection, upstreamId: Int): String =
+        (Copies.firstOf(db, connection, upstreamId.toString()) ?: Copies.findOrCreate(db, connection, upstreamId.toString(), "0", clock)).work
 
     suspend fun signOut(token: String?) {
         if (token == null) return

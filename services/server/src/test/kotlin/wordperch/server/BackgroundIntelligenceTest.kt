@@ -267,7 +267,7 @@ class BackgroundIntelligenceTest {
             val note = saveStudyNote(db, "one", "edition", prompt.id, now)
             db.createStatement().use {
                 it.execute("INSERT INTO legacy_note_receipt VALUES('test',X'00','${note.id}','[]')")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('keep','${source.id}',2)")
+                it.addBook("keep", "${source.id}", 2)
             }
             for (user in listOf("one", "two")) {
                 createMetadataSchedule(db, user, CreateMetadataScheduleRequest(

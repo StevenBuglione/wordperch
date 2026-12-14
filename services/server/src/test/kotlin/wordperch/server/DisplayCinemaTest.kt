@@ -28,7 +28,7 @@ class DisplayCinemaTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('bob','${src.id}',2,'Bob',X'00',1)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-1','${src.id}',101)")
+                sql.addBook("book-1", "${src.id}", 101)
                 sql.execute("INSERT INTO reading_edition VALUES('$editionId','book-1','${"d".repeat(64)}','wp-epub-text-1')")
                 sql.execute("INSERT INTO edition_metadata VALUES('$editionId','{\"title\":\"Harbor Dawn\",\"creators\":[\"Elena Voss\"]}')")
                 sql.execute("INSERT INTO reading_resource VALUES('$editionId','ch1.xhtml','$ch1','${sha256(ch1.encodeToByteArray())}')")
@@ -104,7 +104,7 @@ class DisplayCinemaTest {
             val src = installSource(db, 1, "https://fixtures.example/position", null)
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-2','${src.id}',102)")
+                sql.addBook("book-2", "${src.id}", 102)
                 sql.execute("INSERT INTO reading_edition VALUES('$edition','book-2','${"e".repeat(64)}','wp-epub-text-1')")
                 for ((href, text) in sections) {
                     sql.execute("INSERT INTO reading_resource VALUES('$edition','$href','$text','${sha256(text.encodeToByteArray())}')")
@@ -137,7 +137,7 @@ class DisplayCinemaTest {
         store.transaction { db ->
             val src = installSource(db, 1, "https://fixtures.example/passage", null)
             db.createStatement().use { sql ->
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book-3','${src.id}',103)")
+                sql.addBook("book-3", "${src.id}", 103)
                 sql.execute("INSERT INTO reading_edition VALUES('ed-p','book-3','${"f".repeat(64)}','wp-epub-text-1')")
                 sql.execute("INSERT INTO reading_resource VALUES('ed-p','c1.xhtml','$text','${sha256(text.encodeToByteArray())}')")
             }

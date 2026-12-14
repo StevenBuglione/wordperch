@@ -1,0 +1,127 @@
+# Several libraries: work, edition and copy
+
+[Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [Server map](../../../services/server/README.md)
+
+**Decision record · December 14, 2026 · [#90](https://github.com/StevenBuglione/wordperch/issues/90), building on [#89](https://github.com/StevenBuglione/wordperch/issues/89) and [#173](https://github.com/StevenBuglione/wordperch/issues/173).** This record covers how WordPerch tells books apart when several libraries are connected and the same book turns up in more than one. It sets the identity model, the matching rules, how notes and reading carry between editions, the database migration, and how the catalog shows duplicates. [#133](https://github.com/StevenBuglione/wordperch/issues/133) (folders without Kavita), [#91](https://github.com/StevenBuglione/wordperch/issues/91) (account links) and [#92](https://github.com/StevenBuglione/wordperch/issues/92) (sync) build on it. The owner delegated the decision to the planning session, which approved this record.
+
+## Decision
+
+1. **Three levels.**
+   - A **work** is the book as a title. Its ID is the WordPerch book ID that clients, notes, marks, ratings, study, Intelligence policy and the inbox already use.
+   - An **edition** is one exact text of a work: the work, the SHA-256 of its file, and the text version of core's parser.
+   - A **copy** is one file in one library: a connection plus the provider's series and book IDs.
+2. **Today's book ID becomes the work ID.** Every table keyed by `book_id` keeps its rows and meaning. The migration only adds copies; nothing is re-keyed.
+3. **Same file, same edition.** Two copies of one work with the same hash share an edition, and so share notes, position and confirmed reading, because all three are already keyed by edition or work.
+4. **Different editions meet through text anchors.** Notes and position move to another edition only when their passage is found word for word, as core already does when Kavita replaces a file (`NoteCarryOver`). Nothing moves on a guess.
+5. **A match core can't prove is a suggestion.** Matching identifiers link a copy to a work automatically, and any reader can split it. Matching title and author is only ever offered. Matching hashes link automatically while the work has no reading state yet.
+6. **Removing a library never removes a reader's books.** Its copies are marked missing. A work with no available copy shows as unavailable and keeps its notes and history.
+7. **Provider IDs are text.** Core's mirror stores provider identifiers as text, as the contract has always described them. Upgrading changes nothing for Kavita's integer IDs.
+
+## The model
+
+| Level | Table | Key | What hangs off it |
+| --- | --- | --- | --- |
+| Work | `library_series` (name kept from history) | `id`, the book ID | Notes (`reader_note.book_id`), marks, ratings, finishes, the inbox, study, Intelligence policy, feedback, Ask history |
+| Edition | `reading_edition` | `(series_id, source_sha256, text_version)` | Checkpoints, confirmed reading, blocks, resources, bookmarks, metadata, saved study |
+| Copy | `library_copy` (new) | `(connection_id, upstream_series, upstream_chapter)` | The catalog row (`catalog_book.copy_id`), the provider's progress, preparing and downloading the file |
+
+- A work has one or more copies. A copy belongs to exactly one work. A copy's link records why it belongs there: `origin`, `identifier`, `hash` or `confirmed`.
+- Opening a book prepares the file of one copy, hashes it, and finds or creates the edition `(work, hash, text version)`. Two libraries that hold the same file therefore lead to the same edition.
+- The catalog lists copies, which carry each library's metadata. The work card shows one entry per work (see [Duplicates in the catalog](#duplicates-in-the-catalog)).
+
+### Alternatives considered
+
+| Option | Verdict |
+| --- | --- |
+| **Book ID is the work; add copies** | **Chosen.** About 30 tables already key reader data by book or edition. None of them changes, and every existing ID stays valid, so clients and household data upgrade without a rewrite. |
+| Book ID is the copy; add works and re-key reader tables to `work_id` | Rewrites every reader table in one migration, invalidates the IDs clients cache, and still needs a work level for notes. Rejected. |
+| Book ID is the edition | Notes and marks belong to the book, not one file. A replaced file would orphan them, and that is the problem `NoteCarryOver` already solves at the work level. Rejected. |
+| One household-wide edition per hash, with no work level | Two copies of the same file in unrelated works would merge silently, and different editions of one book would have nothing to join on. Rejected. |
+
+## Matching the same book across libraries
+
+When a catalog sync finds a copy the mirror has not seen, core asks whether it is a copy of a work it already knows. It checks the signals in this order and stops at the first that decides:
+
+| Order | Signal | When it is available | Effect |
+| --- | --- | --- | --- |
+| 1 | **Identifier**: ISBN-13 (ISBN-10 converted, hyphens and spaces removed, check digit valid), or another identifier the provider reports with a scheme (for example `urn:uuid` from the package) | At catalog time, from the provider's metadata | Links the copy to the work with the same identifier, automatically, as `identifier`. An identifier shared by two or more existing works decides nothing and falls through to the next signal. |
+| 2 | **Normalized title and author**: Unicode NFKC, case-folded, leading articles and punctuation removed, series number kept; author family names compared as a set | At catalog time | Never links on its own. It creates a **suggestion** between the new copy's own work and the candidate. |
+| 3 | **File hash**: SHA-256 of the file core downloaded | When a copy is first prepared | If an edition with the same hash and text version exists under another work, and the new copy's work has no reading state yet (no checkpoint, note, mark, rating, study or confirmed reading), the copy moves to that work as `hash`. Otherwise it creates a suggestion. |
+
+- **Confirm and split.** The book page shows a suggestion as "This may be the same book as *Title* in *Library*", with **Same book** and **Different books**.
+  - **Same book** links the copies' works as `confirmed`. Their reading state then merges as described under [Merging two works](#merging-two-works).
+  - **Different books** records the pair so it is never suggested again.
+  - Any reader who can see both copies can answer, and also split an automatic `identifier` or `hash` link. The decision applies to the whole household, because works are shared, and it is recorded with who made it and when.
+  - The owner sees every decision in the server admin and can reverse one.
+- **Splitting** moves a copy to a new work of its own. A reader's notes and reading stay with the work they were made on. Notes made on an edition that only the split copy provides follow it.
+- **Within one library** nothing changes: Kavita's series and chapters still decide books, and matching runs only across connections.
+
+### Merging two works
+
+Confirming that two works are the same book keeps the older work's ID. The newer work's copies, editions and rows move to it in one transaction:
+
+- Editions with different hashes all stay: a work can have several.
+- When both works hold an edition with the same hash, the newer edition's checkpoint, notes and confirmed reading move onto the older edition. The later checkpoint wins, and confirmed ranges are joined.
+- Marks, ratings and finishes keep the newer of the two for each reader, and the inbox keeps both items.
+- The newer work's ID is kept as an alias, so links, offline queues and client caches that hold it still resolve.
+
+## Carrying notes and position between editions
+
+The first time a reader opens an edition that they have no checkpoint on, while they do have one on another edition of the same work:
+
+- **Position.** Core takes the passage at their latest checkpoint (up to 160 characters from the checkpoint's offset) and finds it word for word in the new edition, as `NoteCarryOver.locate` does: the same section first, then a single occurrence elsewhere. If it is found, the reader opens there. If it is not, they open at the start of the section whose title matches, else at the start, and are told "Your place was in another edition".
+- **Confirmed reading** is the spoiler fence for Ask, X-Ray and study. A confirmed range carries over only when both its ends are found word for word. Anything else stays on its own edition and doesn't widen what the fence lets through in the new one. Core never treats unmapped text as read.
+- **Notes** are always kept.
+  - A note whose passage is found word for word is shown on the new edition at that place.
+  - A note whose passage isn't found keeps its own edition and place and gets the state **anchored to another edition**. Notes lists it with that label, the new edition highlights nothing for it, and the reader can place it with the existing placement flow (`Route.PlaceNotes`) or leave it.
+  - Opening the original edition again shows the note in place as before.
+- Positions and anchors are computed by core from its own parsed text (`content/Epub.kt`, `ReadingBlocks.kt`), never by a provider. Each mapping rule gets an entry in `tests/fixtures/reading.json`, checked by `./tools/verify fixture-parity`, so every client agrees on it.
+
+## The migration
+
+`V55__work_copy_identity.sql`, the next unused version. Every applied migration stays as it is.
+
+1. Create `library_copy(id, work_id → library_series(id), connection_id → library_connection(id), upstream_series TEXT, upstream_chapter TEXT, link, linked_at, missing_since)`. It is unique on `(connection_id, upstream_series, upstream_chapter)`.
+2. Copy every `library_series` row into it with **the same ID** for the copy and the work, link `origin`. A single-library household then has one copy per book under unchanged IDs.
+3. Rebuild `library_series` as the work table: `id` only, with the upstream columns moved to `library_copy`. Rows referencing it (`catalog_book.book_id`, `reading_edition.series_id`) keep their values.
+4. Rebuild the mirror tables with provider IDs as `TEXT`: `catalog_series` (`upstream_id`, `library_id`), `catalog_book` (`upstream_series`, `upstream_chapter`, plus a new `copy_id` → `library_copy(id)`), `catalog_writer` (`person_id`), `catalog_progress` and `library_reader.upstream_id`. Integers become their decimal text, so Kavita's IDs read back the same. `catalog_book.book_id` stays the work and is no longer unique.
+5. Add `work_link_decision(work_a, work_b, decision, decided_by, decided_at)` for suggestions and splits, and `work_alias(alias, work_id)` for merged IDs.
+6. Run the same savepoint and `pragma_foreign_key_check` guard as V8 and V33, so a household database that would break doesn't upgrade halfway.
+
+Code moves from `library_series`'s upstream columns to `library_copy` in the same change. A household that upgrades sees the same books, IDs, notes and places.
+
+## Duplicates in the catalog
+
+- **One card per work.** Library, Search, Series, Authors and Home list works. When copies disagree on metadata, the card uses the copy from the first library in the owner's library order.
+- **The book page lists copies:** library name, format and size, and "Unavailable" for a missing copy. **Read** opens the copy whose edition the reader last read, else the first available one in library order. **Read from…** picks another.
+- **Suggestions** appear on the book page as described above, and in a "Possible duplicates" list in the server admin.
+- **Unavailable books** stay in Notes, Home's history and Search for the reader who read them, with their notes. Their book page says the library that had them is gone and offers any other copy. They don't appear in browsing lists.
+- A reader sees a copy only if their account on that library can see it, and the owner's per-reader permissions also allow it. A work that is visible through any one of its copies is visible.
+
+## What depends on #91
+
+Several libraries at once need each reader to have a link to each library. Today a reader is one account on one connection (`library_reader.connection_id`). #91 moves links into the credential vault under a WordPerch reader. Until then, a second library (such as #133's folders, which have no accounts of their own) is shown to readers through the owner's per-reader permissions. The identity model above does not depend on #91.
+
+## Deliverables
+
+1. **Schema and migration** (this change's first slice). V55 and the code moved to `library_copy`, with an upgrade test on a synthetic V54 database.
+2. **Text identifiers end to end.** Core's types carry provider IDs as strings, and `upstreamId` no longer refuses non-numeric IDs. `LibraryProviderContract` runs with string IDs.
+3. **Several active connections.** `library_active_source` becomes an ordered list of enabled libraries. A catalog runs per connection, and copies from each are matched as above.
+4. **Matching and decisions.** Identifier and hash linking, title-and-author suggestions, confirm, split and merge, with the admin list.
+5. **Editions.** Position and confirmed-reading carry-over, the "anchored to another edition" state, and fixtures.
+6. **Catalog.** One card per work, the copies on the book page, and unavailable books.
+
+## Acceptance criteria for the first deliverable
+
+- `V55__work_copy_identity.sql` upgrades a synthetic V54 database (one Kavita connection, single-book and multi-book series, editions, checkpoints, notes, marks, catalog rows and catalog progress). After the upgrade:
+  - every book ID, edition ID and checkpoint reads back unchanged;
+  - each book has exactly one copy with the same ID and link `origin`;
+  - `PRAGMA foreign_key_check` reports nothing.
+- A provider ID that isn't a number, such as `"series-α"`, round-trips through `library_copy` and the catalog tables at the storage level.
+- Catalog sync, preparing a book, the library's own position and source replacement read and write copies, and the whole `:services:server:test` suite passes. Tests change only where they insert books straight into the database, which now means a work and its copy.
+- `./tools/verify fixture-parity` passes.
+
+```
+tools/dev/gradlew :services:server:test
+./tools/verify fixture-parity
+```

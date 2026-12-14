@@ -458,12 +458,14 @@ def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=Fal
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         [(reader, source)] = db.execute("SELECT id,connection_id FROM library_reader").fetchall()
-        db.execute("INSERT INTO library_series(id,connection_id,upstream_id) VALUES(?,?,1)", (book, source))
+        db.execute("INSERT INTO library_series(id) VALUES(?)", (book,))
+        db.execute("INSERT INTO library_copy(id,work_id,connection_id,upstream_series,link,linked_at) VALUES(?,?,?,'1','origin',0)",
+                   (book, book, source))
         if open_book is not None:
             db.execute("""INSERT INTO catalog_series(connection_id,upstream_id,library_id,name,sort_name,added_at,changed_at,book_count,seen)
                          VALUES(?,1,1,'The Lantern','lantern','2026-01-01','2026-01-01',1,1)""", (source,))
-            db.execute("""INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,position,title,sort_title,added_at)
-                         VALUES(?,1,1,?,1,'The Lantern','lantern','2026-01-01')""", (source,book))
+            db.execute("""INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,copy_id,book_id,position,title,sort_title,added_at)
+                         VALUES(?,'1','1',?,?,1,'The Lantern','lantern','2026-01-01')""", (source,book,book))
             db.commit()
             edition = open_book(book)["editionId"]
             [(href, chapter)] = db.execute("SELECT href, text FROM reading_resource WHERE edition_id=?", (edition,)).fetchall()
@@ -492,8 +494,8 @@ def abandon_jobs(state, book):
     now = int(time.time())
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
-        [(source, edition)] = db.execute("""SELECT b.connection_id,e.id FROM library_series b
-            JOIN reading_edition e ON e.series_id=b.id WHERE b.id=?""", (book,)).fetchall()
+        [(source, edition)] = db.execute("""SELECT b.connection_id,e.id FROM library_copy b
+            JOIN reading_edition e ON e.series_id=b.work_id WHERE b.work_id=?""", (book,)).fetchall()
         db.execute("""INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
             VALUES(?,?,987654,'Offline fixture',X'00',1)""", (owner, source))
         db.execute("""INSERT INTO study_prompt_job(id,principal_id,owner_session,edition_id,href,profile,operation,

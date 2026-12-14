@@ -38,10 +38,10 @@ class EnrichmentWorkflowTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('bob','${src.id}',2,'Bob',X'00',1)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-a','${src.id}',101)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-b','${src.id}',102)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-c','${src.id}',103)")
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('series-d','${src.id}',104)")
+                sql.addBook("series-a", "${src.id}", 101)
+                sql.addBook("series-b", "${src.id}", 102)
+                sql.addBook("series-c", "${src.id}", 103)
+                sql.addBook("series-d", "${src.id}", 104)
             }
             changeProviderGrant(db, src.id, "alice", "local@pin", LocalProviderGrantUpdate(true), 1)
             src.id

@@ -35,19 +35,19 @@ import wordperch.server.install.Store
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Clock
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The reader's libraries as Kavita describes them, kept on this server so lists, series, authors and search answer
  * at once instead of asking Kavita once per book.
  *
- * Kavita keeps the books of a series as chapters of one series. Here each of those books is a book of its own, with a
- * WordPerch ID in `library_series` (chapter 0 for a series' only book, so IDs from before the catalog still work), and a
- * Kavita series with several books is a series. A sync runs with one reader's key: the whole series list each time
- * (one call per 200 series), and the books of each series only when Kavita says the series changed. Rows are shared by
- * every reader of the same Kavita; each query narrows them to the libraries and age rating the asking reader's
- * account allows, so a reader never sees a book their own Kavita account would hide.
+ * Kavita keeps the books of a series as chapters of one series. Here each of those books is a book of its own: a
+ * WordPerch work in `library_series` with this library's copy of it in `library_copy` (chapter "0" for a series' only
+ * book, so IDs from before the catalog still work). A Kavita series with several books is a series. A sync runs with
+ * one reader's key: the whole series list each time (one call per 200 series), and the books of each series only when
+ * Kavita says the series changed. Rows are shared by every reader of the same Kavita; each query narrows them to the
+ * libraries and age rating the asking reader's account allows, so a reader never sees a book their own Kavita account
+ * would hide.
  */
 internal class Catalog(
     private val store: Store,
@@ -232,8 +232,8 @@ internal class Catalog(
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """)
         val writer = db.prepareStatement("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")
         val progress = db.prepareStatement("""
@@ -248,7 +248,7 @@ internal class Catalog(
                 t?.trim()?.takeIf { it.any(Char::isLetter) && !it.matches(Regex("(?i)(vol(ume)?\\.?|book|chapter)?\\s*[0-9.]+")) }
             }?.let(::readerTitle)?.let { seriesSuffixFree(it, seriesName) } ?: c.number?.let { "$seriesName ${formatNumber(it)}" } ?: "$seriesName ${index + 1}"
             val chapterKey = if (single) 0 else chapter
-            insert.setString(1, connection); insert.setInt(2, seriesId); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(chapter))
+            insert.setString(1, connection); insert.setInt(2, seriesId); insert.setInt(3, chapterKey); insert.setString(4, ids.getValue(chapter).work)
             insert.setInt(5, index)
             c.number.let { n -> if (n != null) insert.setDouble(6, n) else insert.setNull(6, java.sql.Types.REAL) }
             insert.setString(7, title); insert.setString(8, sortKey(title))
@@ -263,6 +263,7 @@ internal class Catalog(
             insert.setLong(14, c.wordCount); insert.setInt(15, c.pages); insert.setInt(16, c.ageRating)
             insert.setInt(17, if (c.formats.isEmpty() || c.formats.any { it.equals(".epub", ignoreCase = true) }) 1 else 0)
             insert.setString(18, c.createdAt ?: series.createdAt)
+            insert.setString(19, ids.getValue(chapter).id)
             insert.addBatch()
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
             c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
@@ -284,31 +285,24 @@ internal class Catalog(
     }
 
     /**
-     * The WordPerch ID of each book in a series. A series' only book keeps the series' original ID (chapter 0). When a
-     * series that had one book gains more, that ID moves to the book it always was, so its reading stays with it.
+     * This library's copy of each book in a series, and through it the book's work. A series' only book keeps the
+     * series' original copy (chapter "0"). When a series that had one book gains more, that copy moves to the book it
+     * always was, so its reading stays with it.
      */
-    private fun bookIds(db: Connection, series: Int, chapters: List<Int>, single: Boolean): Map<Int, String> {
-        fun find(chapter: Int): String? = db.prepareStatement(
-            "SELECT id FROM library_series WHERE connection_id=? AND upstream_id=? AND upstream_chapter=?",
-        ).use { it.setString(1, connection); it.setInt(2, series); it.setInt(3, chapter); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null } }
-        fun create(chapter: Int): String {
-            db.prepareStatement("INSERT OR IGNORE INTO library_series(id, connection_id, upstream_id, upstream_chapter) VALUES(?,?,?,?)").use {
-                it.setString(1, UUID.randomUUID().toString()); it.setString(2, connection); it.setInt(3, series); it.setInt(4, chapter); it.executeUpdate()
-            }
-            return requireNotNull(find(chapter))
-        }
-        if (single) return mapOf(chapters.single() to (find(0) ?: create(0)))
+    private fun bookIds(db: Connection, series: Int, chapters: List<Int>, single: Boolean): Map<Int, LibraryCopy> {
+        val seriesKey = series.toString()
+        fun find(chapter: Int) = Copies.at(db, connection, seriesKey, chapter.toString())
+        fun create(chapter: Int) = Copies.findOrCreate(db, connection, seriesKey, chapter.toString(), clock)
+        if (single) return mapOf(chapters.single() to create(0))
         find(0)?.let { whole ->
-            // Which book the series' only-book ID stood for: the one the catalog had, or before the catalog, the first.
-            val was = db.prepareStatement("SELECT c.upstream_chapter FROM catalog_book c WHERE c.book_id=?").use {
-                it.setString(1, whole); it.executeQuery().use { r -> if (r.next()) r.getInt(1) else null }
+            // Which book the series' only-book copy stood for: the one the catalog had, or before the catalog, the first.
+            val was = db.prepareStatement("SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?").use {
+                it.setString(1, whole.id); it.executeQuery().use { r -> if (r.next()) upstreamId(r.getString(1)) else null }
             }
             val target = was?.takeIf { it != 0 && it in chapters } ?: chapters.first().takeIf { was == null || was == 0 }
-            if (target != null && find(target) == null) db.prepareStatement("UPDATE library_series SET upstream_chapter=? WHERE id=?").use {
-                it.setInt(1, target); it.setString(2, whole); it.executeUpdate()
-            }
+            if (target != null && find(target) == null) Copies.moveTo(db, whole.id, target.toString())
         }
-        return chapters.associateWith { find(it) ?: create(it) }
+        return chapters.associateWith { create(it) }
     }
 
     fun syncState(principal: String): SyncState? = store.dataSource.connection.use { db ->
@@ -402,10 +396,10 @@ internal class Catalog(
                 rankArgs += text; rankArgs += prefix; rankArgs += prefix
             }
             val order = rank + when (query.sort) {
-                "title" -> "b.sort_title, b.upstream_series, b.position"
+                "title" -> "b.sort_title, length(b.upstream_series), b.upstream_series, b.position"
                 "author" -> "(SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1) IS NULL, (SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), b.sort_title"
                 "series" -> "b.position, b.number"
-                else -> "s.added_at DESC, b.upstream_series DESC, b.position"
+                else -> "s.added_at DESC, length(b.upstream_series) DESC, b.upstream_series DESC, b.position"
             }
             val from = "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series WHERE $where"
             fun bind(st: java.sql.PreparedStatement) = args.forEachIndexed { i, a -> if (a is Int) st.setInt(i + 1, a) else st.setString(i + 1, a.toString()) }

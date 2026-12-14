@@ -34,7 +34,7 @@ class SharedReadingTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','${source.id}',1,'Reader',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('item','${source.id}',1)")
+                it.addBook("item", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','item','source','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','chapter.xhtml','A📖 red bird flew home','text')")
             }

@@ -47,9 +47,9 @@ internal fun installSource(db: Connection, generation: Int, origin: String, inst
 
 internal fun archiveCounts(db: Connection, source: String): SourceArchiveCounts = db.prepareStatement("""
     SELECT (SELECT count(*) FROM library_reader WHERE connection_id=?1),
-           (SELECT count(*) FROM library_series WHERE connection_id=?1),
+           (SELECT count(DISTINCT work_id) FROM library_copy WHERE connection_id=?1),
            (SELECT count(*) FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-               JOIN library_series s ON s.id=e.series_id WHERE s.connection_id=?1)
+               WHERE e.series_id IN (SELECT work_id FROM library_copy WHERE connection_id=?1))
 """).use {
     it.setString(1, source)
     it.executeQuery().use { rows ->

@@ -58,7 +58,8 @@ def run():
         with sqlite3.connect(active / "wordperch.sqlite3") as db:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("INSERT INTO library_connection(id, generation, base_url) VALUES('synthetic',1,'https://fixture.example')")
-            db.execute("INSERT INTO library_series(id,connection_id,upstream_id) VALUES('series','synthetic',1)")
+            db.execute("INSERT INTO library_series(id) VALUES('series')")
+            db.execute("INSERT INTO library_copy(id,work_id,connection_id,upstream_series,link,linked_at) VALUES('series','series','synthetic','1','origin',0)")
             db.execute("INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('edition','series',?,'text-v1')", (fingerprint,))
         paired = directory / "paired"
         bundle = json.loads(command("backup", "create-with-originals", paired))

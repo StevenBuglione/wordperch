@@ -213,7 +213,7 @@ class CatalogTest {
             db.createStatement().use { sql ->
                 sql.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('alice','${src.id}',1,'Alice',X'00',1)")
                 // Dune was opened before the catalog: its ID stood for the whole series and read its first book.
-                sql.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('old-dune','${src.id}',1)")
+                sql.addBook("old-dune", "${src.id}", 1)
             }
             src
         }

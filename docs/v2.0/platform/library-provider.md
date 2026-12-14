@@ -80,7 +80,7 @@ What this decided:
 | Choosing the provider (`library/LibraryWiring.kt`) | The only server file that names Kavita. It builds the provider and checks the library's URL and CA bundle. |
 | Setup, source replacement and password sign-in | Through the contract: `installation`, `libraries` and `exchange` (#89). |
 | Accounts, shelves, catalog sync, covers, preparing books, library progress and reading lists (`Library.kt`, `Catalog.kt`) | Through the contract (#173). Core hashes each downloaded book itself and refuses one whose length or hash differs from the provider's receipt. Reading lists are hidden when the provider doesn't declare `READING_LISTS`. |
-| Core's catalog mirror | Stores provider IDs in integer columns (`Upstream.kt` converts them), so until #90's migration only libraries with decimal integer IDs can be connected. Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
+| Core's catalog mirror | Stored provider IDs in integer columns until V55. Since #90's [work and copy migration](library-identity.md#the-migration) the columns are text, but `Upstream.kt` still converts IDs to integers for core's types, so only libraries with decimal integer IDs can be connected until #90's second deliverable. Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
 | `KavitaPlace.kt` | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. This departs from #88's plan to move it into `plugins/kavita`. |
 | Plugin boundary | The root build fails if any module under `plugins/` depends on one under `services/`. |
 
@@ -100,7 +100,7 @@ tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :s
 
 1. **Core reaches Kavita only through `LibraryProvider`** ([#173](https://github.com/StevenBuglione/wordperch/issues/173), done). `Library.kt` and `Catalog.kt` call the contract, and `LibraryWiring.kt` is the only server file that imports `wordperch.plugins.kavita`.
 2. **A native protocol client and conformance kit** ([#174](https://github.com/StevenBuglione/wordperch/issues/174)). Add a `LibraryProvider` that speaks `contracts/library/v1.openapi.json`, plus a reference server over `ContractLibrary`, so `LibraryProviderContract` runs over HTTP. That test becomes the conformance suite a library's developers run.
-3. String identifiers in core's mirror, and several libraries at once, are part of #90. Account links in the vault are #91. Progress and annotation write-back are #92.
+3. String identifiers in core's mirror, and several libraries at once, are part of #90; see [Several libraries: work, edition and copy](library-identity.md). Account links in the vault are #91. Progress and annotation write-back are #92.
 
 ## Dependencies
 

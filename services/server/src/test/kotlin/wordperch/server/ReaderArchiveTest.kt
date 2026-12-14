@@ -26,7 +26,7 @@ class ReaderArchiveTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 for (who in listOf("ada", "bea")) it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('$who','${source.id}',${if (who == "ada") 1 else 2},'$who',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('old','book','sha-old','text-v1')")
                 it.execute("INSERT INTO reading_edition VALUES('new','book','sha-new','text-v1')")
             }

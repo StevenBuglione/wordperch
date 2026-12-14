@@ -29,7 +29,7 @@ class ReadingEvidenceTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('first','${source.id}',1,'First',X'00',1),('other','${source.id}',2,'Other',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','hash','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','chapter.xhtml','A📖 red bird lands nearby','hash')")
             }
@@ -91,7 +91,7 @@ class ReadingEvidenceTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','${source.id}',1,'Ada',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','hash','text-v1')")
             }
             sections.forEachIndexed { n, (href, text) ->
@@ -145,7 +145,7 @@ class ReadingEvidenceTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','${source.id}',1,'Ada',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','hash','text-v1')")
                 it.execute("INSERT INTO reading_resource VALUES('edition','p.xhtml','$long','h'),('edition','c1.xhtml','Edda woke early.','h')")
                 it.execute("INSERT INTO reading_block VALUES('edition','b0','p.xhtml',0,0,${long.length},'h'),('edition','b1','c1.xhtml',1,0,16,'h')")
@@ -167,7 +167,7 @@ class ReadingEvidenceTest {
             val source = installSource(db, 1, "https://fixture.test", null)
             db.createStatement().use {
                 it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','${source.id}',1,'Ada',X'00',1)")
-                it.execute("INSERT INTO library_series(id, connection_id, upstream_id) VALUES('book','${source.id}',1)")
+                it.addBook("book", "${source.id}", 1)
                 it.execute("INSERT INTO reading_edition VALUES('edition','book','hash','text-v1')")
             }
             listOf("c1.xhtml", "c2.xhtml", "c3.xhtml").forEachIndexed { n, href ->
