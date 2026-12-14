@@ -33,7 +33,7 @@ The decision was to read Kindle books only through a pure-JVM parser under a com
 - **lib-mobi** (Java, Apache 2.0) reads MOBI and AZW3 header data only, not the text.
 - Libraries that convert KF8 fully are in other languages (libmobi in C under the LGPL, KindleUnpack in Python under the GPL, and Go, Dart and JavaScript parsers), so they can't run inside the server as pure JVM code.
 
-MOBI and AZW3 are therefore tracked separately. The likely path is a WordPerch-owned clean-room KF8 reader: Palm database records, PalmDOC and HUFF/CDIC decompression, KF8 skeleton and fragment reassembly, resource records and the `kindle:embed` and `kindle:pos:fid` links, written into an EPUB the same way as FB2. Until then a Kindle book is refused as one, so it never fails silently.
+MOBI and AZW3 are therefore tracked in [#210](https://github.com/StevenBuglione/wordperch/issues/210). The likely path is a WordPerch-owned clean-room KF8 reader: Palm database records, PalmDOC and HUFF/CDIC decompression, KF8 skeleton and fragment reassembly, resource records and the `kindle:embed` and `kindle:pos:fid` links, written into an EPUB the same way as FB2. Until then a Kindle book is refused as one, so it never fails silently.
 
 ## Fixtures and tests
 
@@ -55,5 +55,5 @@ MOBI and AZW3 are therefore tracked separately. The likely path is a WordPerch-o
 
 ## Not yet
 
-- MOBI and AZW3, as above.
+- MOBI and AZW3 ([#210](https://github.com/StevenBuglione/wordperch/issues/210)).
 - FB3, and FB2 inside other archives (`.fb2.7z`, `.fbz`).
