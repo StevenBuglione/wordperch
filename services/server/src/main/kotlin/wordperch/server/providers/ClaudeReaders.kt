@@ -22,16 +22,16 @@ import wordperch.study.providers.*
  * Sign-in is Claude's own `claude auth login`: the reader opens Claude's page on their own device, and the one-time
  * code it shows is passed once to that reader's login process. A TV can only show a QR reference that the same
  * reader redeems on another device ([SignInStep]). Nothing here stores, logs or returns a credential or code.
+ *
+ * Where each reader's profile lives and how Claude starts is [ClaudeHosting]: profile directories on this machine
+ * today ([HostClaudeProfiles]), one volume per reader in a managed container under #154.
  */
 internal class ClaudeReaders(
-    root: Path,
-    private val binaries: ClaudeBinaries,
+    private val hosting: ClaudeHosting,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
-    private val session: (ClaudeInstall, ClaudeProfile) -> ClaudeSession = { install, profile -> ClaudeSession(install, profile) },
     /** Developer lab only: the raw Explain stream for canary checks. Never set by the server. */
     private val transcript: ((String) -> Unit)? = null,
 ) {
-    private val root: Path = root.toAbsolutePath().normalize()
     private val flows = ConcurrentHashMap<String, Flow>()
     private val handoffs = ConcurrentHashMap<String, Handoff>()
     private val running = ConcurrentHashMap<String, ClaudeExplain>()
@@ -48,30 +48,13 @@ internal class ClaudeReaders(
         override fun toString() = "QrReference(redacted)"
     }
 
-    init {
-        Files.createDirectories(this.root, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
-        require(!Files.isSymbolicLink(this.root))
-        Files.setPosixFilePermissions(this.root, PosixFilePermissions.fromString("rwx------"))
-    }
-
-    /** One profile per reader, named by a digest so no reader identifier becomes a path. */
-    private fun directory(reader: String): Path {
+    /** This reader's session, or null when the reader has no profile and [create] is false. */
+    private fun session(reader: String, create: Boolean): ClaudeSession? {
         ReaderConnection(Provider.CLAUDE, reader)
-        val digest = MessageDigest.getInstance("SHA-256").digest("wordperch-claude-profile\u0000$reader".encodeToByteArray())
-        return root.resolve(digest.joinToString("") { "%02x".format(it) }.take(32))
-    }
-
-    private fun profile(reader: String, create: Boolean): ClaudeProfile? {
-        val path = directory(reader)
-        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
-            if (!create) return null
-            Files.createDirectory(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        if (!create && !hosting.has(reader)) return null
+        return try { ClaudeSession(hosting.runtime(reader)) } catch (_: ClaudeBinaryRefused) {
+            throw ReaderFailure("claude_unavailable")
         }
-        return ClaudeProfile(path)
-    }
-
-    private fun install(): ClaudeInstall = try { binaries.resolve() } catch (_: ClaudeBinaryRefused) {
-        throw ReaderFailure("claude_unavailable")
     }
 
     private fun prune() {
@@ -81,8 +64,7 @@ internal class ClaudeReaders(
     }
 
     fun status(reader: String): ClaudeAccount {
-        val profile = profile(reader, create = false) ?: return ClaudeAccount.SIGNED_OUT
-        return session(install(), profile).account()
+        return session(reader, create = false)?.account() ?: ClaudeAccount.SIGNED_OUT
     }
 
     /**
@@ -117,8 +99,8 @@ internal class ClaudeReaders(
         if (!SignInStep.OPEN_PROVIDER.allowedOn(surface)) throw ReaderFailure("claude_sign_in_on_tv")
         prune()
         flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
-        val profile = profile(reader, create = true)!!
-        val flow = try { session(install(), profile).beginSignIn() } catch (_: ClaudeFailure) {
+        val session = session(reader, create = true)!!
+        val flow = try { session.beginSignIn() } catch (_: ClaudeFailure) {
             throw ReaderFailure("claude_sign_in_failed")
         }
         val id = secretToken()
@@ -148,10 +130,10 @@ internal class ClaudeReaders(
     fun disconnect(reader: String): Boolean {
         flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
         running.remove(reader)?.cancel()
-        val profile = profile(reader, create = false) ?: return true
-        val after = runCatching { session(install(), profile).signOut() }.getOrNull()
+        val session = session(reader, create = false) ?: return true
+        val after = runCatching { session.signOut() }.getOrNull()
         if (after != ClaudeAccount.SIGNED_OUT) return false
-        profile.directory.toFile().deleteRecursively()
+        hosting.remove(reader)
         return true
     }
 
@@ -160,8 +142,8 @@ internal class ClaudeReaders(
         val connection = ReaderConnection(Provider.CLAUDE, reader)
         if (!connection.permits(reader, Capability.explain, textOnly, setOf(Capability.explain)))
             throw ReaderFailure("intelligence_conflict")
-        val profile = profile(reader, create = false) ?: throw ReaderFailure("claude_signed_out")
-        val request = session(install(), profile).explain(transcript = transcript)
+        val session = session(reader, create = false) ?: throw ReaderFailure("claude_signed_out")
+        val request = session.explain(transcript = transcript)
         if (running.putIfAbsent(reader, request) != null) throw ReaderFailure("claude_busy")
         try {
             return request.run(passage)
@@ -183,4 +165,50 @@ internal class ClaudeReaders(
         const val SIGN_IN_SECONDS = 600L
         const val HANDOFF_SECONDS = 300L
     }
+}
+
+/**
+ * Where each reader's Claude profile lives and how Claude starts in it. Every runtime is made for exactly one reader
+ * and can reach only that reader's profile. A managed container (#154) implements this with one volume per reader.
+ */
+internal interface ClaudeHosting {
+    /** Whether this reader has a profile. */
+    fun has(reader: String): Boolean
+    /** This reader's runtime, creating the profile if needed. Throws [ClaudeBinaryRefused] when the program is not qualified. */
+    fun runtime(reader: String): ClaudeRuntime
+    /** Deletes this reader's profile. Called only after Claude reports signed out. */
+    fun remove(reader: String)
+}
+
+/** Profile directories on this machine, `0700` under [root], with the verified host binary. */
+internal class HostClaudeProfiles(
+    root: Path,
+    private val binaries: ClaudeBinaries,
+    private val launch: ClaudeLauncher = HostClaude::startProcess,
+) : ClaudeHosting {
+    private val root: Path = root.toAbsolutePath().normalize()
+
+    init {
+        Files.createDirectories(this.root, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        require(!Files.isSymbolicLink(this.root))
+        Files.setPosixFilePermissions(this.root, PosixFilePermissions.fromString("rwx------"))
+    }
+
+    /** One profile per reader, named by a digest so no reader identifier becomes a path. */
+    private fun directory(reader: String): Path {
+        ReaderConnection(Provider.CLAUDE, reader)
+        val digest = MessageDigest.getInstance("SHA-256").digest("wordperch-claude-profile\u0000$reader".encodeToByteArray())
+        return root.resolve(digest.joinToString("") { "%02x".format(it) }.take(32))
+    }
+
+    override fun has(reader: String) = Files.exists(directory(reader), LinkOption.NOFOLLOW_LINKS)
+
+    override fun runtime(reader: String): ClaudeRuntime {
+        val path = directory(reader)
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+            Files.createDirectory(path, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        return HostClaude(binaries.resolve(), ClaudeProfile(path), launch)
+    }
+
+    override fun remove(reader: String) { directory(reader).toFile().deleteRecursively() }
 }

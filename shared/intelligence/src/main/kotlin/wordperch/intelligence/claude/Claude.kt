@@ -22,6 +22,10 @@ import wordperch.intelligence.PassagePlan
  * Sign-in and sign-out are Claude's own `claude auth login` and `claude auth logout`. WordPerch may pass the
  * reader's one-time code to that reader's own login process, and never reads, stores or logs a credential.
  * Reader-facing copy says "Claude". See docs/v2.0/intelligence/providers.md#claude-subscription.
+ *
+ * Where the program runs is one seam, [ClaudeRuntime]. [HostClaude] starts the verified binary as a host process with a
+ * profile directory. A managed container (#154) implements the same contract with an image built from Anthropic's
+ * installer and one reader's volume. The session, sign-in, Explain and answer checks do not change.
  */
 
 /** Reader-facing wording. Anthropic's terms forbid presenting this as Claude Code. */
@@ -197,8 +201,8 @@ object ClaudeProcess {
     )
 
     /** Every customization source off: built-in tools, MCP, hooks, skills and commands, settings files, memory. */
-    fun explainArguments(install: ClaudeInstall, model: ClaudeModel): List<String> = listOf(
-        install.binary.toString(), "--print", "--input-format", "text", "--output-format", "stream-json", "--verbose",
+    fun explainArguments(model: ClaudeModel): List<String> = listOf(
+        "--print", "--input-format", "text", "--output-format", "stream-json", "--verbose",
         "--tools", "", "--strict-mcp-config", "--mcp-config", """{"mcpServers":{}}""",
         "--setting-sources", "", "--settings", """{"disableAllHooks":true}""",
         "--safe-mode", "--disable-slash-commands", "--no-session-persistence", "--no-chrome",
@@ -207,29 +211,79 @@ object ClaudeProcess {
         "--system-prompt", PassagePlan.instructions, "--json-schema", schema,
     )
 
-    fun statusArguments(install: ClaudeInstall) = listOf(install.binary.toString(), "auth", "status", "--json")
-    fun signInArguments(install: ClaudeInstall) = listOf(install.binary.toString(), "auth", "login", "--claudeai")
-    fun signOutArguments(install: ClaudeInstall) = listOf(install.binary.toString(), "auth", "logout")
+    val statusArguments = listOf("auth", "status", "--json")
+    val signInArguments = listOf("auth", "login", "--claudeai")
+    val signOutArguments = listOf("auth", "logout")
+}
+
+/** One started Claude program. [workingDirectory] is its folder as Claude itself will report it. [close] cleans up. */
+class ClaudeRun(val process: Process, val workingDirectory: String, private val release: () -> Unit = {}) : AutoCloseable {
+    override fun close() { stop(process); release() }
+}
+
+/**
+ * Where one reader's Claude runs. Every implementation starts the qualified, unmodified program with Claude's own
+ * [arguments][ClaudeProcess] (never a program path), in a new empty working folder, with only this reader's profile
+ * and nothing inherited. A runtime is bound to one reader's profile when it is made and never switches.
+ */
+interface ClaudeRuntime {
+    /** The qualified version this runtime starts, checked against the session's own report. */
+    val version: String
+    fun start(arguments: List<String>): ClaudeRun
 }
 
 typealias ClaudeLauncher = (List<String>, Map<String, String>, Path) -> Process
 
-/** Every Claude process for one reader, each in a new empty folder with a cleared environment. */
-class ClaudeSession(
+/** The verified binary as a host process, with a profile directory and a fresh scratch folder per run. */
+class HostClaude(
     private val install: ClaudeInstall,
     private val profile: ClaudeProfile,
-    private val launch: ClaudeLauncher = ::start,
-) {
+    private val launch: ClaudeLauncher = ::startProcess,
+) : ClaudeRuntime {
+    override val version get() = install.version
+    override fun toString() = "HostClaude(redacted)"
+
+    override fun start(arguments: List<String>): ClaudeRun {
+        val root = Files.createTempDirectory("wordperch-claude-")
+        val clean = { root.toFile().deleteRecursively(); Unit }
+        try {
+            val home = Files.createDirectory(root.resolve("home"))
+            val work = Files.createDirectory(root.resolve("work"))
+            val temporary = Files.createDirectory(root.resolve("tmp"))
+            val empty = Files.createDirectory(root.resolve("bin"))
+            val env = ClaudeProcess.environment(profile, home, temporary, empty)
+            return ClaudeRun(launch(listOf(install.binary.toString()) + arguments, env, work), work.toRealPath().toString(), clean)
+        } catch (failure: Exception) {
+            clean()
+            throw failure
+        }
+    }
+
+    companion object {
+        fun startProcess(command: List<String>, env: Map<String, String>, work: Path): Process {
+            val builder = ProcessBuilder(command).directory(work.toFile())
+            builder.environment().clear()
+            builder.environment().putAll(env)
+            return builder.start()
+        }
+    }
+}
+
+/** Every Claude program for one reader, each run separate. */
+class ClaudeSession(private val runtime: ClaudeRuntime) {
+    constructor(install: ClaudeInstall, profile: ClaudeProfile, launch: ClaudeLauncher = HostClaude::startProcess) :
+        this(HostClaude(install, profile, launch))
+
     override fun toString() = "ClaudeSession(redacted)"
 
     /** Account category only. The status output may name the account, so nothing else leaves this function. */
-    fun account(): ClaudeAccount = scratch { work, env ->
-        val reply = Run(launch, null).exec(ClaudeProcess.statusArguments(install), env, work, null, 20)
+    fun account(): ClaudeAccount {
+        val (reply, _) = Run(runtime, null).exec(ClaudeProcess.statusArguments, null, 20)
         val status = guarded(ClaudeProblem.ACCOUNT) { Json.parseToJsonElement(reply).jsonObject }
         val loggedIn = status["loggedIn"]?.jsonPrimitive?.booleanOrNull == true
         val method = status["authMethod"]?.jsonPrimitive?.contentOrNull
         val provider = status["apiProvider"]?.jsonPrimitive?.contentOrNull
-        when {
+        return when {
             !loggedIn -> ClaudeAccount.SIGNED_OUT
             method == "claude.ai" && provider == "firstParty" -> ClaudeAccount.PLAN
             else -> ClaudeAccount.OTHER
@@ -237,29 +291,18 @@ class ClaudeSession(
     }
 
     /** Claude's own sign-out, then a fresh status check. Anything but signed out is unconfirmed. */
-    fun signOut(): ClaudeAccount = scratch { work, env ->
-        Run(launch, null).exec(ClaudeProcess.signOutArguments(install), env, work, null, 30)
-        account()
+    fun signOut(): ClaudeAccount {
+        Run(runtime, null).exec(ClaudeProcess.signOutArguments, null, 30)
+        return account()
     }
 
     /** Starts Claude's own `claude auth login`. See [ClaudeSignIn]. */
-    fun beginSignIn(seconds: Long = 20): ClaudeSignIn = ClaudeSignIn.start(this, install, profile, launch, seconds)
+    fun beginSignIn(seconds: Long = 20): ClaudeSignIn = ClaudeSignIn.start(this, runtime, seconds)
 
     /** One explanation request. Each call is a separate process. */
     fun explain(model: ClaudeModel = ClaudeModel.HAIKU, deadlineSeconds: Long = 90,
                 transcript: ((String) -> Unit)? = null): ClaudeExplain =
-        ClaudeExplain(this, install, profile, launch, model, deadlineSeconds, transcript)
-
-    internal fun <T> scratch(action: (Path, Map<String, String>) -> T): T = withScratch(profile, action)
-
-    companion object {
-        fun start(command: List<String>, env: Map<String, String>, work: Path): Process {
-            val builder = ProcessBuilder(command).directory(work.toFile())
-            builder.environment().clear()
-            builder.environment().putAll(env)
-            return builder.start()
-        }
-    }
+        ClaudeExplain(this, runtime, model, deadlineSeconds, transcript)
 }
 
 /**
@@ -269,8 +312,7 @@ class ClaudeSession(
  */
 class ClaudeSignIn private constructor(
     private val session: ClaudeSession,
-    private val process: Process,
-    private val root: Path,
+    private val run: ClaudeRun,
     val authorizeUrl: String,
 ) {
     private val used = AtomicBoolean()
@@ -278,6 +320,7 @@ class ClaudeSignIn private constructor(
 
     fun submit(code: String, seconds: Long = 60): ClaudeAccount {
         try {
+            val process = run.process
             if (!used.compareAndSet(false, true) || !process.isAlive) throw ClaudeFailure(ClaudeProblem.SIGN_IN)
             if (!validCode(code)) throw ClaudeFailure(ClaudeProblem.SIGN_IN)
             guarded(ClaudeProblem.SIGN_IN) {
@@ -292,10 +335,7 @@ class ClaudeSignIn private constructor(
 
     fun cancel() { used.set(true); close() }
 
-    private fun close() {
-        stop(process)
-        root.toFile().deleteRecursively()
-    }
+    private fun close() = run.close()
 
     companion object {
         /** Anthropic's code is letters, digits and a few URL-safe marks. Nothing else reaches the process. */
@@ -309,13 +349,11 @@ class ClaudeSignIn private constructor(
                 !uri.rawQuery.isNullOrEmpty() && text.none { it.isWhitespace() || it.isISOControl() }
         }.getOrDefault(false)
 
-        internal fun start(session: ClaudeSession, install: ClaudeInstall, profile: ClaudeProfile,
-                           launch: ClaudeLauncher, seconds: Long): ClaudeSignIn {
-            val root = Files.createTempDirectory("wordperch-claude-")
-            val (work, env) = prepare(root, profile)
-            val process = try { launch(ClaudeProcess.signInArguments(install), env, work) } catch (_: Exception) {
-                root.toFile().deleteRecursively(); throw ClaudeFailure(ClaudeProblem.BINARY)
+        internal fun start(session: ClaudeSession, runtime: ClaudeRuntime, seconds: Long): ClaudeSignIn {
+            val run = try { runtime.start(ClaudeProcess.signInArguments) } catch (_: Exception) {
+                throw ClaudeFailure(ClaudeProblem.BINARY)
             }
+            val process = run.process
             val found = LinkedBlockingQueue<String>(1)
             // Keep draining so the process never blocks. Only the first valid authorization line is kept.
             Thread {
@@ -336,11 +374,10 @@ class ClaudeSignIn private constructor(
                 .apply { isDaemon = true; start() }
             val url = found.poll(seconds, TimeUnit.SECONDS)
             if (url == null) {
-                stop(process)
-                root.toFile().deleteRecursively()
+                run.close()
                 throw ClaudeFailure(ClaudeProblem.SIGN_IN)
             }
-            return ClaudeSignIn(session, process, root, url)
+            return ClaudeSignIn(session, run, url)
         }
     }
 }
@@ -348,9 +385,7 @@ class ClaudeSignIn private constructor(
 /** One reader request in one empty temporary directory. Cancel stops the whole process tree. Runs once. */
 class ClaudeExplain internal constructor(
     private val session: ClaudeSession,
-    private val install: ClaudeInstall,
-    private val profile: ClaudeProfile,
-    private val launch: ClaudeLauncher,
+    private val runtime: ClaudeRuntime,
     private val model: ClaudeModel,
     private val deadlineSeconds: Long,
     /** Lab only: the raw event stream for canary checks. It holds model text, never account data. */
@@ -358,7 +393,7 @@ class ClaudeExplain internal constructor(
 ) {
     private val cancelled = AtomicBoolean()
     private val consumed = AtomicBoolean()
-    private val run = Run(launch, cancelled)
+    private val run = Run(runtime, cancelled)
     override fun toString() = "ClaudeExplain(redacted)"
 
     fun cancel() {
@@ -374,23 +409,23 @@ class ClaudeExplain internal constructor(
             ClaudeAccount.SIGNED_OUT -> throw ClaudeFailure(ClaudeProblem.SIGNED_OUT)
             ClaudeAccount.OTHER -> throw ClaudeFailure(ClaudeProblem.ACCOUNT)
         }
-        return withScratch(profile) { work, env ->
-            val output = run.exec(ClaudeProcess.explainArguments(install, model), env, work, passage, deadlineSeconds)
-            transcript?.invoke(output)
-            claudeAnswer(output, passage, install.version, model, work)
-        }
+        val (output, work) = run.exec(ClaudeProcess.explainArguments(model), passage, deadlineSeconds)
+        transcript?.invoke(output)
+        return claudeAnswer(output, passage, runtime.version, model, work)
     }
 }
 
 /** A single bounded process run with cancellation of the whole tree. */
-private class Run(private val launch: ClaudeLauncher, private val cancelled: AtomicBoolean?) {
+private class Run(private val runtime: ClaudeRuntime, private val cancelled: AtomicBoolean?) {
     private val running = AtomicReference<Process?>()
 
     fun cancel() { running.get()?.let(::stop) }
 
-    fun exec(command: List<String>, env: Map<String, String>, work: Path, input: String?, seconds: Long): String {
+    /** Returns the bounded output and the working folder as Claude reports it. */
+    fun exec(arguments: List<String>, input: String?, seconds: Long): Pair<String, String> {
         if (cancelled?.get() == true) throw ClaudeFailure(ClaudeProblem.CANCELLED)
-        val process = guarded(ClaudeProblem.BINARY) { launch(command, env, work) }
+        val started = guarded(ClaudeProblem.BINARY) { runtime.start(arguments) }
+        val process = started.process
         running.set(process)
         try {
             if (cancelled?.get() == true) throw ClaudeFailure(ClaudeProblem.CANCELLED)
@@ -402,9 +437,9 @@ private class Run(private val launch: ClaudeLauncher, private val cancelled: Ato
                 throw ClaudeFailure(if (cancelled?.get() == true) ClaudeProblem.CANCELLED else ClaudeProblem.TIMEOUT)
             }
             if (cancelled?.get() == true) throw ClaudeFailure(ClaudeProblem.CANCELLED)
-            return guarded(ClaudeProblem.RESPONSE) { output.get(5, TimeUnit.SECONDS) }
+            return guarded(ClaudeProblem.RESPONSE) { output.get(5, TimeUnit.SECONDS) } to started.workingDirectory
         } finally {
-            stop(process)
+            started.close()
             running.set(null)
         }
     }
@@ -423,29 +458,11 @@ private fun stop(process: Process) {
     process.destroyForcibly()
 }
 
-private fun prepare(root: Path, profile: ClaudeProfile): Pair<Path, Map<String, String>> {
-    val home = Files.createDirectory(root.resolve("home"))
-    val work = Files.createDirectory(root.resolve("work"))
-    val temporary = Files.createDirectory(root.resolve("tmp"))
-    val empty = Files.createDirectory(root.resolve("bin"))
-    return work to ClaudeProcess.environment(profile, home, temporary, empty)
-}
-
-private fun <T> withScratch(profile: ClaudeProfile, action: (Path, Map<String, String>) -> T): T {
-    val root = Files.createTempDirectory("wordperch-claude-")
-    try {
-        val (work, env) = prepare(root, profile)
-        return action(work, env)
-    } finally {
-        root.toFile().deleteRecursively()
-    }
-}
-
 /**
  * Validates the whole event stream before anything is shown. The session must have had no tool except the
  * structured-output channel, no MCP server, skill or command, only built-in plugins, no API key and the qualified build.
  */
-fun claudeAnswer(stream: String, passage: String, version: String, model: ClaudeModel, work: Path): PassagePlan.Answer {
+fun claudeAnswer(stream: String, passage: String, version: String, model: ClaudeModel, workingDirectory: String): PassagePlan.Answer {
     var initialized = false
     var session: String? = null
     var actual: String? = null
@@ -464,7 +481,7 @@ fun claudeAnswer(stream: String, passage: String, version: String, model: Claude
             "system" -> when (val subtype = event.text("subtype")) {
                 "init" -> {
                     if (initialized) throw ClaudeFailure(ClaudeProblem.RESPONSE)
-                    isolated(event, version, work)
+                    isolated(event, version, workingDirectory)
                     session = event.text("session_id")?.takeIf { it.isNotBlank() } ?: throw ClaudeFailure(ClaudeProblem.RESPONSE)
                     actual = event.text("model")
                     if (actual == null || !actual.startsWith("claude-") || model.family !in actual)
@@ -508,13 +525,13 @@ fun claudeAnswer(stream: String, passage: String, version: String, model: Claude
     return answer ?: throw ClaudeFailure(ClaudeProblem.RESPONSE)
 }
 
-private fun isolated(init: JsonObject, version: String, work: Path) {
+private fun isolated(init: JsonObject, version: String, workingDirectory: String) {
     fun list(name: String) = init[name]?.jsonArray?.map { it.jsonPrimitive.content } ?: throw ClaudeFailure(ClaudeProblem.ISOLATION)
     val ok = init.text("claude_code_version") == version &&
         list("tools") == listOf("StructuredOutput") && list("slash_commands").isEmpty() && list("skills").isEmpty() &&
         (init["mcp_servers"] as? JsonArray)?.isEmpty() == true &&
         init.text("apiKeySource") == "none" && init.text("permissionMode") == "dontAsk" &&
-        init.text("cwd") == work.toRealPath().toString() && (init["additional_directories"] as? JsonArray).isNullOrEmpty() &&
+        init.text("cwd") == workingDirectory && (init["additional_directories"] as? JsonArray).isNullOrEmpty() &&
         // Anthropic's built-in plugins only. No plugin from a directory, URL or marketplace.
         init["plugins"]?.jsonArray?.all { (it as? JsonObject)?.text("path") == "builtin" } != false
     if (!ok) throw ClaudeFailure(ClaudeProblem.ISOLATION)

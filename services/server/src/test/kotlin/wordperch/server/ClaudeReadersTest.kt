@@ -8,7 +8,9 @@ import kotlin.test.*
 import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
 import wordperch.server.library.ReaderFailure
+import wordperch.server.providers.ClaudeHosting
 import wordperch.server.providers.ClaudeReaders
+import wordperch.server.providers.HostClaudeProfiles
 import wordperch.study.providers.SignInSurface
 
 /** Server-held Claude connections, one per reader (#69). A stand-in binary keeps its state in each profile. */
@@ -23,6 +25,8 @@ class ClaudeReadersTest {
     private var logoutWorks = true
     /** Which profile each launch used, by action. */
     private val launches = mutableListOf<Pair<String, String>>()
+    /** The working folder a container's Claude would report, instead of the host folder. */
+    private var reportedCwd: String? = null
 
     private val launcher: ClaudeLauncher = { command, env, work ->
         val profile = env.getValue("CLAUDE_CONFIG_DIR")
@@ -34,7 +38,7 @@ class ClaudeReadersTest {
             "status" -> Files.writeString(out, """{"loggedIn":${Files.exists(marker)},"authMethod":"claude.ai","apiProvider":"firstParty"}""")
             "logout" -> if (logoutWorks) Files.deleteIfExists(marker)
             "explain" -> Files.writeString(out, listOf(
-                """{"type":"system","subtype":"init","cwd":"${work.toRealPath()}","session_id":"s","tools":["StructuredOutput"],"mcp_servers":[],""" +
+                """{"type":"system","subtype":"init","cwd":"${reportedCwd ?: work.toRealPath()}","session_id":"s","tools":["StructuredOutput"],"mcp_servers":[],""" +
                     """"model":"claude-haiku-5-5","permissionMode":"dontAsk","slash_commands":[],"skills":[],"apiKeySource":"none",""" +
                     """"claude_code_version":"9.9.9","plugins":[],"additional_directories":[]}""",
                 """{"type":"result","subtype":"success","is_error":false,"session_id":"s","permission_denials":[],""" +
@@ -47,8 +51,8 @@ class ClaudeReadersTest {
         else ProcessBuilder("sh", "-c", "cat >/dev/null; cat \"$1\"", "fake", out.toString()).directory(work.toFile()).start()
     }
 
-    private val readers = ClaudeReaders(root.resolve("state/claude"), ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)),
-        { clock }, session = { install, profile -> ClaudeSession(install, profile, launcher) })
+    private val readers = ClaudeReaders(HostClaudeProfiles(root.resolve("state/claude"),
+        ClaudeBinaries(binary, published = mapOf("9.9.9" to digest)), launcher), { clock })
 
     @AfterTest fun clean() { root.toFile().deleteRecursively() }
 
@@ -141,11 +145,49 @@ class ClaudeReadersTest {
     }
 
     @Test fun aModifiedOrMissingBinaryRunsNothing() {
-        val wrapped = ClaudeReaders(root.resolve("other"), ClaudeBinaries(binary, published = mapOf("9.9.9" to "0".repeat(64))),
-            { clock }, session = { install, profile -> ClaudeSession(install, profile, launcher) })
+        val wrapped = ClaudeReaders(HostClaudeProfiles(root.resolve("other"),
+            ClaudeBinaries(binary, published = mapOf("9.9.9" to "0".repeat(64))), launcher), { clock })
         assertEquals("claude_unavailable", failure { wrapped.begin("reader-a", SignInSurface.PHONE) })
-        assertEquals("claude_unavailable", failure { ClaudeReaders(root.resolve("none"), ClaudeBinaries(null)).begin("reader-a", SignInSurface.WEB) })
+        assertEquals("claude_unavailable", failure { ClaudeReaders(HostClaudeProfiles(root.resolve("none"), ClaudeBinaries(null))).begin("reader-a", SignInSurface.WEB) })
         assertTrue(launches.isEmpty())
         assertFails { readers.status("../reader-b") }
+    }
+
+    /** The seam #154 fills: one volume per reader and Claude's own folder inside a container, with no host binary. */
+    @Test fun aContainerHostServesEachReaderFromTheirOwnVolumeOnly() {
+        val volumes = root.resolve("volumes")
+        val started = mutableListOf<Pair<String, List<String>>>()
+        fun volume(reader: String) = volumes.resolve("claude-$reader")
+        val containers = object : ClaudeHosting {
+            override fun has(reader: String) = Files.isDirectory(volume(reader))
+            override fun runtime(reader: String) = object : ClaudeRuntime {
+                override val version = "9.9.9"
+                override fun start(arguments: List<String>): ClaudeRun {
+                    started += reader to arguments
+                    Files.createDirectories(volume(reader))
+                    val work = Files.createTempDirectory(root, "container-work")
+                    return ClaudeRun(launcher(arguments, mapOf("CLAUDE_CONFIG_DIR" to volume(reader).toString()), work), "/work") {
+                        work.toFile().deleteRecursively()
+                    }
+                }
+            }
+            override fun remove(reader: String) { volume(reader).toFile().deleteRecursively() }
+        }
+        val hosted = ClaudeReaders(containers, { clock })
+        reportedCwd = "/work"
+        val pending = hosted.begin("reader-a", SignInSurface.PHONE)
+        assertEquals(ClaudeAccount.PLAN, hosted.complete("reader-a", SignInSurface.PHONE, pending.id, "good-code-123"))
+        assertEquals("left the old iron key with Jory", hosted.explain("reader-a", Qualification.fixtureText).evidence)
+        assertEquals(ClaudeAccount.SIGNED_OUT, hosted.status("reader-b"))
+        assertEquals("claude_signed_out", failure { hosted.explain("reader-b", Qualification.fixtureText) })
+        // Claude's own arguments only: the runtime, not the caller, decides which program runs.
+        assertTrue(started.all { (_, arguments) -> arguments.none { it.endsWith("claude") } })
+        assertEquals(setOf(volume("reader-a").toString()), profiles("explain"))
+        assertTrue(hosted.disconnect("reader-a"))
+        assertFalse(Files.exists(volume("reader-a")))
+        // A container that reports a different folder than its runtime promised is refused.
+        assertEquals(ClaudeAccount.PLAN, hosted.complete("reader-c", SignInSurface.PHONE, hosted.begin("reader-c", SignInSurface.PHONE).id, "good-code-123"))
+        reportedCwd = "/elsewhere"
+        assertEquals("claude_failed", failure { hosted.explain("reader-c", Qualification.fixtureText) })
     }
 }

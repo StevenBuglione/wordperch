@@ -7,6 +7,7 @@ import wordperch.intelligence.Qualification
 import wordperch.intelligence.claude.*
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeReaders
+import wordperch.server.providers.HostClaudeProfiles
 import wordperch.study.providers.SignInSurface
 
 /**
@@ -26,7 +27,7 @@ internal object ClaudeLab {
         }
         println("Verified Anthropic's Claude ${install.version}")
         var raw = ""
-        val readers = ClaudeReaders(Path.of(directory), ClaudeBinaries(managed = install.binary), transcript = { raw = it })
+        val readers = ClaudeReaders(HostClaudeProfiles(Path.of(directory), ClaudeBinaries(managed = install.binary)), transcript = { raw = it })
         fun explain(passage: String) = readers.explain(READER, passage)
         when (mode) {
             "status" -> println("Account " + readers.status(READER))
