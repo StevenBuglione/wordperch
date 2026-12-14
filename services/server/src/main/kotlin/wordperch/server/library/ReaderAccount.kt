@@ -524,6 +524,8 @@ internal object ReaderAccountStore {
         "reader_inbox_item", "reader_finish_event", "note_draft", "reader_study",
         "reader_note_revision", "reader_note_absorbed", "note_suggestion", "note_operation",
         "reader_oidc_identity", "oidc_pending", "oidc_sign_in",
+        // The vault: deleting the reader's data key leaves any copy of their ciphertext unopenable. The audit stays.
+        "reader_credential", "reader_vault_key",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

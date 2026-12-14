@@ -1,5 +1,6 @@
 package wordperch.server
 
+import wordperch.server.vault.vaultRoutes
 import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
 
@@ -418,6 +419,7 @@ internal fun Application.wordperch(
             metadataRoutes(ctx)
             readingRoutes(ctx)
             pluginRoutes(ctx)
+            vaultRoutes(ctx)
             adminRoutes(ctx)
             accountRoutes(ctx)
             get("/reader") {

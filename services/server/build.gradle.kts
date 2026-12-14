@@ -35,6 +35,8 @@ dependencies {
     implementation(libs.flyway)
     runtimeOnly(libs.logback)
     testImplementation(kotlin("test"))
+    // The vault tests capture every log event to prove no secret is written.
+    testImplementation(libs.logback)
     testImplementation(libs.ktor.test)
     testImplementation(testFixtures(project(":plugins:api")))
     testImplementation(testFixtures(project(":shared:intelligence")))

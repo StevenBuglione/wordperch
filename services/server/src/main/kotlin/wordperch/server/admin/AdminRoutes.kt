@@ -44,7 +44,10 @@ import java.time.Instant
     val id: String, val name: String, val active: Boolean, val signedIn: Boolean, val devices: List<AdminDevice>,
     /** The reader linked an identity-provider account and can sign in with it. */
     val oidcLinked: Boolean = false,
+    /** The secrets the reader keeps in the credential vault: which ones and their state, never a value or handle. */
+    val credentials: List<AdminCredential> = emptyList(),
 )
+@Serializable internal data class AdminCredential(val kind: String, val provider: String, val state: String, val updatedAt: Long)
 @Serializable internal data class AdminReaders(val readers: List<AdminReader>)
 
 internal val serverVersion: String =
@@ -119,6 +122,7 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
                         buildList { while (rows.next()) add(rows.getString(2) to AdminDevice(rows.getString(1), rows.getString(3), rows.getLong(4))) }
                     }
                 }.groupBy({ it.first }, { it.second })
+                val credentials = wordperch.server.vault.CredentialVault.summaries(db, now)
                 db.prepareStatement("""
                     SELECT r.id,r.name,r.active,
                       EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.expiry>?),
@@ -131,7 +135,8 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
                         buildList {
                             while (rows.next()) {
                                 val id = rows.getString(1)
-                                add(AdminReader(id, rows.getString(2), rows.getInt(3) == 1, rows.getInt(4) == 1, devices[id].orEmpty(), rows.getInt(5) == 1))
+                                add(AdminReader(id, rows.getString(2), rows.getInt(3) == 1, rows.getInt(4) == 1, devices[id].orEmpty(), rows.getInt(5) == 1,
+                                    credentials[id].orEmpty()))
                             }
                         }
                     }

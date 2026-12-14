@@ -3042,6 +3042,12 @@ internal class Library(
     }
 
     /** Deletes the reader's WordPerch profile. Their Kavita account, its progress and every book stay as they are. */
+    /** The signed-in reader's WordPerch ID, for the credential vault. A paired TV has none. */
+    suspend fun readerId(token: String?): String = grant(token).id
+
+    /** The installation key, which wraps each reader's vault key. */
+    internal val vaultKey: Aead get() = cipher
+
     suspend fun deleteProfile(token: String?) {
         clearStudyMemory(grant(token).id)
         account(token, false, write = true) { db, g -> ReaderAccountStore.deleteProfile(db, g.id) }

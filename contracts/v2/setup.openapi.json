@@ -5477,6 +5477,52 @@
         }
       }
     },
+    "/api/v2/me/credentials": {
+      "get": {
+        "operationId": "listCredentials",
+        "description": "The slots this reader may fill and the secrets they keep, never their values. Readers only; a paired TV can't reach it.",
+        "responses": {
+          "200": {"description": "Slots and secrets", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialList"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/credentials/{kind}/{provider}": {
+      "parameters": [
+        {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["library", "intelligence"]}},
+        {"name": "provider", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z0-9_-]{1,40}$"}}
+      ],
+      "put": {
+        "operationId": "linkCredential",
+        "description": "Links a secret in this slot, or replaces the one there and keeps its handle. The secret is never returned.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialInput"}}}},
+        "responses": {
+          "200": {"description": "Linked", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialStatus"}}}},
+          "400": {"$ref": "#/components/responses/Error"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/credentials/{handle}": {
+      "parameters": [{"name": "handle", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "delete": {
+        "operationId": "removeCredential",
+        "responses": {
+          "204": {"description": "Removed"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/push/config": {
       "get": {
         "operationId": "pushConfig",
@@ -7962,7 +8008,71 @@
             "type": "array",
             "items": {"$ref": "#/components/schemas/AdminDevice"}
           },
-          "oidcLinked": {"type": "boolean"}
+          "oidcLinked": {"type": "boolean"},
+          "credentials": {
+            "type": "array",
+            "description": "The secrets the reader keeps in the credential vault: which ones and their state, never a value or handle.",
+            "items": {"$ref": "#/components/schemas/AdminCredential"}
+          }
+        }
+      },
+      "AdminCredential": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "provider", "state", "updatedAt"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["library", "intelligence"]},
+          "provider": {"type": "string"},
+          "state": {"type": "string", "enum": ["linked", "needs_relink", "expired"]},
+          "updatedAt": {"type": "integer"}
+        }
+      },
+      "CredentialSlot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "provider", "method", "title"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["library", "intelligence"]},
+          "provider": {"type": "string"},
+          "method": {"type": "string", "enum": ["api_key", "oauth", "password_exchange", "token"]},
+          "title": {"type": "string"}
+        }
+      },
+      "CredentialStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A secret the reader keeps in the vault, without its value.",
+        "required": ["handle", "kind", "provider", "method", "title", "state", "createdAt", "updatedAt"],
+        "properties": {
+          "handle": {"type": "string", "description": "Opaque. It stays the same when the secret is replaced."},
+          "kind": {"type": "string", "enum": ["library", "intelligence"]},
+          "provider": {"type": "string"},
+          "method": {"type": "string", "enum": ["api_key", "oauth", "password_exchange", "token"]},
+          "title": {"type": "string"},
+          "label": {"type": ["string", "null"]},
+          "state": {"type": "string", "enum": ["linked", "needs_relink", "expired"]},
+          "expiresAt": {"type": ["integer", "null"]},
+          "createdAt": {"type": "integer"},
+          "updatedAt": {"type": "integer"},
+          "lastUsedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "CredentialList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slots", "credentials"],
+        "properties": {
+          "slots": {"type": "array", "items": {"$ref": "#/components/schemas/CredentialSlot"}},
+          "credentials": {"type": "array", "items": {"$ref": "#/components/schemas/CredentialStatus"}}
+        }
+      },
+      "CredentialInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["secret"],
+        "properties": {
+          "secret": {"type": "string", "minLength": 8, "maxLength": 8192, "writeOnly": true, "description": "Kept encrypted on the server and never returned."},
+          "label": {"type": ["string", "null"], "maxLength": 60}
         }
       },
       "AdminReaders": {

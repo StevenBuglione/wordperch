@@ -11,6 +11,7 @@
 | Ask, Intelligence and provider calls | [assistant](src/main/kotlin/wordperch/server/assistant), [intelligence](src/main/kotlin/wordperch/server/intelligence), [providers](src/main/kotlin/wordperch/server/providers) |
 | Integration points | [plugins](src/main/kotlin/wordperch/server/plugins), [push](src/main/kotlin/wordperch/server/push) |
 | Library providers | [contract](../../docs/v2.0/platform/library-provider.md), [Kavita provider](../../plugins/kavita), [native protocol](../../docs/v2.0/platform/library-protocol.md) |
+| Readers' secrets: library accounts and AI keys | [vault](src/main/kotlin/wordperch/server/vault), [decision record](../../docs/v2.0/platform/credential-vault.md) |
 | Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 
 Preserve reader and edition scope across routes and storage. The [shared core](../../shared/core) defines the reading anchors and study types used by both sides of the API. Add a migration to [the schema history](src/main/resources/db/migration) for a persistent change. Keep applied migrations unchanged. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes and account deletion must clean up their records.
