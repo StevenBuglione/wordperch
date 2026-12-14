@@ -122,6 +122,8 @@ internal fun ListenPlayer(
     onChapterEnd: () -> Unit = {},
     /** The book's share and time left, for the right of the progress line. */
     bookLabel: String = "",
+    /** How the text looks, under Display (#73). */
+    display: List<MenuRow> = emptyList(),
 ) {
     val c = wp.colors
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -288,6 +290,7 @@ internal fun ListenPlayer(
         voices = { if (speaker != null) { resumeAfterVoice = playing; voices = true; playing = false } },
         focus = onFocus,
         close = { speaker?.stop(); onClose() },
+        display = display,
     )
     PlaybackKeys(model, controls.toggle, controls.back, controls.ahead)
     fun closeVoice() {
@@ -338,6 +341,7 @@ private class ListenControls(
     val target: SeekTarget?,
     val toggle: () -> Unit, val back: () -> Unit, val ahead: () -> Unit, val speed: () -> Unit, val setRate: (Float) -> Unit, val sleep: () -> Unit,
     val voices: () -> Unit, val focus: (() -> Unit)?, val close: () -> Unit,
+    val display: List<MenuRow> = emptyList(),
 )
 
 private fun status(st: ListenState) = when {
@@ -447,7 +451,7 @@ private fun TouchListen(model: AppModel, st: ListenState, ctl: ListenControls) {
                     onMode = { m -> when (m) { ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.PAGE -> ctl.close(); ReadMode.LISTEN -> Unit } },
                     fraction = st.fraction, ticks = emptyList(), leftLabel = st.left, rightLabel = if (st.sleep != 0) sleepLabel(st.sleep) else st.book,
                     target = ctl.target,
-                    settings = listenMenu(st, ctl),
+                    display = ctl.display, more = listenMenu(st, ctl),
                     transport = Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead),
                     pace = PaceSteps(listenRates.map(::rateLabel), listenRates.indexOf(st.rate).coerceAtLeast(0)) { ctl.setRate(listenRates[it]) },
                     note = status(st).takeIf { !st.canSpeak || st.ended })
@@ -503,7 +507,10 @@ private fun TvListen(model: AppModel, st: ListenState, ctl: ListenControls) {
         if (show) return@onPreviewKeyEvent false
         when (event.key) {
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> { ctl.toggle(); true }
-            Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Menu -> { visible = true; true }
+            // The same remote in every mode (#73): Left and Right step a sentence, Down brings the bar.
+            Key.DirectionLeft, Key.MediaRewind -> { ctl.back(); true }
+            Key.DirectionRight, Key.MediaFastForward -> { ctl.ahead(); true }
+            Key.DirectionUp, Key.DirectionDown, Key.Menu -> { visible = true; true }
             else -> false
         }
     }) {
@@ -514,9 +521,9 @@ private fun TvListen(model: AppModel, st: ListenState, ctl: ListenControls) {
             androidx.compose.runtime.CompositionLocalProvider(wordperch.ui.kit.LocalGlass provides glass) {
                 RemotePlayer(model, ReadMode.LISTEN, st.title, st.chapter,
                     { when (it) { ReadMode.PAGE -> ctl.close(); ReadMode.FOCUS -> ctl.focus?.invoke(); ReadMode.LISTEN -> Unit } },
-                    st.fraction, st.left, if (st.sleep != 0) sleepLabel(st.sleep) else st.book, listenMenu(st, ctl),
+                    st.fraction, st.left, if (st.sleep != 0) sleepLabel(st.sleep) else st.book, ctl.display,
                     Transport(st.playing, ctl.toggle, ctl.back, ctl.ahead), rateLabel(st.rate), ctl.speed,
-                    target = ctl.target, onTransportFocus = { transportFocused = it })
+                    more = listenMenu(st, ctl), target = ctl.target, onTransportFocus = { transportFocused = it })
             }
         }
     }

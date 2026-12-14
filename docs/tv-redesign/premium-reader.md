@@ -18,10 +18,10 @@ Start at **Focus**. Change device without changing the selected scene. **Focus a
 | Input | What to try |
 | --- | --- |
 | Phone | Tap to play or pause, swipe to skip a sentence, drag vertically on the right edge to change speed. Try the same actions in landscape. |
-| Tablet and desktop | Use the centered transport, the speed control and Settings. In a browser use Space to toggle playback and Left or Right to move by sentence. Page keeps keyboard scrolling. |
-| TV | Press Select to start or pause. Left and Right step by sentence while playing. Up and Down adjust pace. From Play, three steps right reach Settings. Back closes a submenu before the whole menu and returns focus to its trigger. In the Playground use arrows, Enter and Escape. |
+| Tablet and desktop | Use the centered transport, the speed control, More and Display. In a browser use Space to toggle playback and Left or Right to move by sentence. Page keeps keyboard scrolling. |
+| TV | Press Select to start or pause. Left and Right step back or ahead in every mode. Down brings the bar, pausing Focus. From Play, three steps right reach More and four reach Display. Back closes a submenu before the whole menu and returns focus to its trigger. In the Playground use arrows, Enter and Escape. |
 
-Back leaves the reader in one step and returns to the screen that opened it. An open menu or a seek preview gets the first Back. A fresh reader starts in **Page** unless they chose a different default. An explicit book preference takes priority. Change from Focus to Page and back without scrolling. The exact word should survive, even in the middle of a paragraph. Changing mode records the preference for this book and reader on the device. Direct links to passages open Page. After you start playback, Focus and Listen offer a ten-second continuation at chapter boundaries. The desktop preview times a silent voice locally. Native narration depends on the installed voice and browser support.
+Back leaves the reader in one step and returns to the screen that opened it, from every mode and with the bar showing ([one player](player-consistency.md)). An open menu or a seek preview gets the first Back. A fresh reader starts in **Page** unless they chose a different default. An explicit book preference takes priority. Change from Focus to Page and back without scrolling. The exact word should survive, even in the middle of a paragraph. Changing mode records the preference for this book and reader on the device. Direct links to passages open Page. After you start playback, Focus and Listen offer a ten-second continuation at chapter boundaries. The desktop preview times a silent voice locally. Native narration depends on the installed voice and browser support.
 
 ### Steps between modes
 
@@ -34,11 +34,11 @@ Back leaves the reader in one step and returns to the screen that opened it. An 
 | Focus to Listen, or either to Page | 1 |
 | Play, and pause | 1 each |
 | Focus or Listen to Home (Back, or Escape on desktop) | 1 |
-| Open and dismiss Settings over a paused player | 1 each, and playback stays paused |
+| Open and dismiss Display over a paused player | 1 each, and playback stays paused |
 
 Opening a book, resuming it from Home, reloading the browser, switching modes and closing a menu never start playback. A browser reload or saved link to a book opens the mode chosen for it, still paused. Only links to a passage open Page. While Focus or Listen is up, the page underneath is hidden from screen readers.
 
-The mode switch grows with the system text size, up to a third of the space between Back and Settings. Past that the labels stop growing, so they never truncate. The `focus-large` and `listen-large` render scenes check that Back, Play, the three modes and Settings stay inside the safe area without overlapping. They run on a phone in both orientations, a tablet, the web and TV.
+The mode switch grows with the system text size, up to a third of the space between Back and More. Past that the labels stop growing, so they never truncate. The `focus-large` and `listen-large` render scenes check that Back, Play, the three modes, More and Display stay inside the safe area without overlapping. They run on a phone in both orientations, a tablet, the web and TV.
 
 Device differences:
 
@@ -53,7 +53,7 @@ On Home, open the featured cover, return, then open Library. Check the cover tra
 
 ## Navigation, Notes and Ask
 
-Open **Personalize** in the Playground or use **Settings → Personalize** in the app. Pick Home, Library or Notes as the opening screen. Choose **Arrange tabs** and drag a tab across the preview or use the arrows. Check that the navigation and order list agree after a reload. Turn labels off, try compact player controls or hide the paused sentence, cover or ambient color. The switches vary with the device. A portrait phone uses one floating bar for tabs and the optional resume row. A short landscape phone moves the tabs to the side and leaves the bottom edge clear. Book actions, feedback and full-screen editing hide the app bar. On TV, directional focus stays visible without a pointer. The touch player puts Back and Settings at the edges, with the reading modes between them. The title and transport sit directly on a soft fade above a thin timeline. On TV the book title and playback actions share a row above the track. The mode choices sit below it.
+Open **Personalize** in the Playground or use **Settings → Personalize** in the app. Pick Home, Library or Notes as the opening screen. Choose **Arrange tabs** and drag a tab across the preview or use the arrows. Check that the navigation and order list agree after a reload. Turn labels off, try compact player controls or hide the paused sentence, cover or ambient color. The switches vary with the device. A portrait phone uses one floating bar for tabs and the optional resume row. A short landscape phone moves the tabs to the side and leaves the bottom edge clear. Book actions, feedback and full-screen editing hide the app bar. On TV, directional focus stays visible without a pointer. The touch player puts Back and More at the edges, with the reading modes between them, and Display at the end of the bar below ([one player](player-consistency.md)). The title and transport sit directly on a soft fade above a thin timeline. On TV the book title and playback actions share a row above the track. The mode choices sit below it.
 
 Layout preferences live on the device. The desktop Playground keeps them across screen changes for each live preview device during the current run. Note pins and pinned Ask views are scoped by server, account or paired display, and book where appropriate. Old book-only Ask pins are left untouched and are not silently attributed to a user.
 

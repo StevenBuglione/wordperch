@@ -1,5 +1,9 @@
 package wordperch.ui.screens.reader
 
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -162,13 +166,15 @@ internal fun ReaderControlLayer(
     leftLabel: String?,
     rightLabel: String?,
     target: SeekTarget?,
-    settings: List<MenuRow>,
+    /** How the text looks, under Display, unless [onDisplay] opens a fuller sheet of its own (#73). */
+    display: List<MenuRow>,
     modifier: Modifier = Modifier,
     onDisplay: (() -> Unit)? = null,
     transport: Transport? = null,
     pace: PaceSteps? = null,
     actions: List<PageAction> = emptyList(),
-    more: List<MenuRow>? = null,
+    /** How the mode reads, and the book's other places, under More (#73). */
+    more: List<MenuRow> = emptyList(),
     context: String? = null,
     pendingAction: PageAction? = null,
     /** A short line above the controls, such as why Listen can't read aloud. */
@@ -176,6 +182,8 @@ internal fun ReaderControlLayer(
     onHide: (() -> Unit)? = null,
     /** Whether what's under the controls dims; Focus keeps its word bright. */
     dim: Boolean = true,
+    /** How much of the screen's foot the bar covers, in pixels, so the page can step its own controls aside. */
+    onCover: (Float) -> Unit = {},
 ) {
     val c = wp.colors
     var menu by remember { mutableStateOf<String?>(null) }
@@ -195,8 +203,8 @@ internal fun ReaderControlLayer(
         val margin = when { short -> 22.dp; compact -> 24.dp; else -> (width * 0.052f).coerceAtMost(100.dp) }
         val side = if (compact) 12.dp else margin - 10.dp
         val bottom = when { short -> 8.dp; compact -> 16.dp; else -> (height * 0.055f).coerceAtMost(62.dp) }
-        val settingsIcon = if (mode == ReadMode.PAGE) WpIcons.type else WpIcons.settings
-        val settingsLabel = if (mode == ReadMode.PAGE) "Display" else "Settings"
+        val cover by androidx.compose.runtime.rememberUpdatedState(onCover)
+        LaunchedEffect(depth, bottom) { cover(depth + with(density) { bottom.toPx() }) }
         // Fade the page into the controls. The timeline and text are drawn straight onto the scene.
         if (dim) {
             val top = ((if (short) 52.dp else 72.dp) / height).coerceIn(0.04f, 0.2f)
@@ -214,10 +222,10 @@ internal fun ReaderControlLayer(
             .padding(horizontal = side, vertical = if (compact || short) 8.dp else 20.dp)
             .then(layers.top).pullToDismiss(onHide), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
+            // Every mode keeps the same three places: leave, change mode, and the mode's other options (#73).
             PlayerTool(WpIcons.chevronLeft, "Back", onBack)
             ModeSwitch(mode, onMode, narrow = width < 360.dp, room = width - side * 2 - 44.dp * 2 - 16.dp)
-            if (more != null) PlayerTool(WpIcons.ellipsis, "More", { menu = "more" })
-            else PlayerTool(settingsIcon, settingsLabel, { menu = "settings" })
+            if (more.isNotEmpty()) PlayerTool(WpIcons.ellipsis, "More", { menu = "more" }) else Spacer(Modifier.size(44.dp))
         }
         val heading: @Composable (Modifier) -> Unit = { area ->
             Row(area, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -232,7 +240,7 @@ internal fun ReaderControlLayer(
         val tools: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pace?.let { PaceChip(it) }
-                if (more != null) PlayerTool(settingsIcon, settingsLabel, onDisplay ?: { menu = "settings" })
+                PlayerTool(WpIcons.type, "Display", onDisplay ?: { menu = "display" })
             }
         }
         val lowerTransport = stacked && !short
@@ -275,16 +283,17 @@ internal fun ReaderControlLayer(
         }
         if (menu != null) Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.42f))
             .pointerInput(Unit) { detectTapGestures { menu = null } })
-        val fromTop = more == null
+        // Display opens above the bar it belongs to; More drops from the top row.
+        val fromTop = false
         val above = (with(density) { depth.toDp() } + bottom + 12.dp).coerceAtMost(height * 0.43f)
         val menuEdge = if (fromTop) side else margin
-        AnimatedVisibility(menu == "settings", Modifier.align(if (fromTop) Alignment.TopEnd else Alignment.BottomEnd)
+        AnimatedVisibility(menu == "display", Modifier.align(if (fromTop) Alignment.TopEnd else Alignment.BottomEnd)
             .padding(end = menuEdge, top = if (fromTop) 72.dp else 0.dp, bottom = if (fromTop) 0.dp else if (short) 14.dp else above),
             enter = if (still) fadeIn(tween(Motion.MICRO)) else fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.SETTLE, Motion.SELECTION), 0.78f, TransformOrigin(1f, if (fromTop) 0f else 1f)),
             exit = if (still) fadeOut(tween(Motion.MICRO)) else fadeOut(tween(Motion.EXIT)) + scaleOut(tween(Motion.EXIT), 0.88f, TransformOrigin(1f, if (fromTop) 0f else 1f))) {
-            GlassMenu(model, settings, { menu = null }, if (fromTop) minOf(490.dp, height - 84.dp) else if (short) height - 28.dp else minOf(490.dp, height - above - 12.dp))
+            GlassMenu(model, display, { menu = null }, if (fromTop) minOf(490.dp, height - 84.dp) else if (short) height - 28.dp else minOf(490.dp, height - above - 12.dp))
         }
-        if (more != null) AnimatedVisibility(menu == "more", Modifier.align(Alignment.TopEnd).padding(end = side, top = if (compact || short) 68.dp else 82.dp),
+        if (more.isNotEmpty()) AnimatedVisibility(menu == "more", Modifier.align(Alignment.TopEnd).padding(end = side, top = if (compact || short) 68.dp else 82.dp),
             enter = if (still) fadeIn(tween(Motion.MICRO)) else fadeIn(tween(Motion.QUICK)) + scaleIn(spring(Motion.SETTLE, Motion.SELECTION), 0.78f, TransformOrigin(1f, 0f)),
             exit = fadeOut(tween(Motion.EXIT))) {
             GlassMenu(model, more, { menu = null }, height - 94.dp)
@@ -523,8 +532,8 @@ private fun MenuLine(label: String, value: String?, icon: WpIcon?, chevron: Bool
 @Composable
 internal fun RemotePlayer(
     model: AppModel, mode: ReadMode, title: String, chapter: String?, choose: (ReadMode) -> Unit, progress: Float,
-    left: String?, right: String?, settings: List<MenuRow>, transport: Transport? = null, speed: String? = null,
-    onSpeed: (() -> Unit)? = null, actions: List<PageAction> = emptyList(), more: List<MenuRow>? = null, note: String? = null, target: SeekTarget? = null,
+    left: String?, right: String?, display: List<MenuRow>, transport: Transport? = null, speed: String? = null,
+    onSpeed: (() -> Unit)? = null, actions: List<PageAction> = emptyList(), more: List<MenuRow> = emptyList(), note: String? = null, target: SeekTarget? = null,
     onTransportFocus: (Boolean) -> Unit = {},
     /** The action that takes focus first, such as the one a closed panel was opened from. */
     focusAction: String? = null,
@@ -582,12 +591,12 @@ internal fun RemotePlayer(
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 20.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (speed != null && onSpeed != null) RemoteKey(speed, null, row, locked = locked, action = onSpeed)
-                        if (more != null) RemoteKey("More", WpIcons.ellipsis, row.focusRequester(options).focusProperties { this.left = lastAction }, locked = locked) {
+                        // The same keys as on touch, in every mode: More, then Display (#73).
+                        if (more.isNotEmpty()) RemoteKey("More", WpIcons.ellipsis, row.focusRequester(options).focusProperties { this.left = lastAction }, locked = locked) {
                             restore = options; menu = "more"
                         }
-                        RemoteKey(if (mode == ReadMode.PAGE) "Display" else "Settings",
-                            if (mode == ReadMode.PAGE) WpIcons.type else WpIcons.settings, row.focusRequester(gear), locked = locked) {
-                            restore = gear; menu = "settings"
+                        RemoteKey("Display", WpIcons.type, row.focusRequester(gear), locked = locked) {
+                            restore = gear; menu = "display"
                         }
                     }
                 }
@@ -610,7 +619,7 @@ internal fun RemotePlayer(
                     actions.forEachIndexed { index, item ->
                         RemoteKey(item.label, item.icon, lower
                             .then(if (index == actions.lastIndex) Modifier.focusRequester(lastAction)
-                                .focusProperties { this.right = if (more != null) options else gear } else Modifier)
+                                .focusProperties { this.right = if (more.isNotEmpty()) options else gear } else Modifier)
                             .then(if (item.label == focusAction || focusAction == null && index == 0) Modifier.focusRequester(main) else Modifier),
                             locked = locked, showLabel = true, action = item.onClick)
                     }
@@ -629,7 +638,7 @@ internal fun RemotePlayer(
                         scaleX = 0.86f + reveal.value * 0.14f
                         scaleY = scaleX
                     }) {
-                    GlassMenu(model, if (menu == "more") more.orEmpty() else settings, { menu = null }, 610.dp)
+                    GlassMenu(model, if (menu == "more") more else display, { menu = null }, 610.dp)
                 }
             }
         }
@@ -657,4 +666,18 @@ private fun RemoteKey(label: String, icon: WpIcon?, modifier: Modifier, locked: 
         icon?.let { PlayerGlyph(it, if (large) 44f else if (showLabel) 30f else 34f, ink) }
         if (showLabel || icon == null) WpText(label, 29f, ink, weight = FontWeight.SemiBold, maxLines = 1)
     }
+}
+
+/**
+ * A page control the player's bar has drawn over (#73). The bar takes the taps there and nearly hides it, so it
+ * leaves the screen reader and keyboard too, and only while it is covered: nothing reachable lies under the bar.
+ */
+@Composable
+internal fun Modifier.underBar(covered: Float): Modifier {
+    var under by remember { mutableStateOf(false) }
+    if (covered <= 0f) under = false
+    return this.onGloballyPositioned { c ->
+        val root = c.findRootCoordinates().size.height
+        under = covered > 0f && c.boundsInRoot().bottom > root - covered
+    }.then(if (under) Modifier.clearAndSetSemantics { }.focusProperties { onEnter = { cancelFocusChange() } } else Modifier)
 }

@@ -128,7 +128,9 @@ import wordperch.ui.screens.reader.SeekTarget
 import wordperch.ui.screens.reader.Transport
 import wordperch.ui.screens.reader.XrayPlace
 import wordperch.ui.screens.reader.epigraphSize
-import wordperch.ui.screens.reader.focusMenu
+import wordperch.ui.screens.reader.focusDisplay
+import wordperch.ui.screens.reader.focusOptions
+import wordperch.ui.screens.reader.themeRow
 import wordperch.ui.screens.reader.headingSize
 import wordperch.ui.screens.reader.pageMenu
 import wordperch.ui.screens.reader.pageThemes
@@ -224,7 +226,6 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
     val section = open.sections.getOrNull(index)
     // Chapter numbers come from the book's detail, which counts only real chapters, as the other devices do.
     val numbers = remember(book) { book.detail?.sections.orEmpty().mapNotNull { s -> s.chapter?.let { s.href to it } }.toMap() }
-    val chapters = open.sections.count { it.length > 0 }.coerceAtLeast(1)
     fun numberOf(i: Int): Int = open.sections.getOrNull(i)?.let { numbers[it.href] ?: it.chapter } ?: (open.sections.take(i + 1).count { it.length > 0 }).coerceAtLeast(1)
     val chapter = "Chapter ${numberOf(index)}"
     var busy by remember { mutableStateOf(false) }
@@ -284,7 +285,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         model.backStep = {
             when (panel) {
                 null -> stayHere[0]?.invoke() ?: false
-                "controls" -> { panel = null; true }
+                // The bar isn't a menu: Back leaves the reader from it, as it does from Focus and Listen (#73).
+                "controls" -> stayHere[0]?.invoke() ?: false
                 "xray" -> { if (xrayName != null) xrayName = null else panel = "controls"; true }
                 // Back ends the conversation; the remote lands on Talk, where it was opened.
                 "talk" -> { fromTalk = true; panel = "controls"; true }
@@ -495,7 +497,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                 onAt = ::report, hasNext = next != null, onNext = ::advance,
                 onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) },
                 remote = model.tvNow.commands, onPlaying = ::onPlaying,
-                onChapterEnd = { val at = href; scope.launch { complete(at, said = false) } }, bookLabel = bookLabel)
+                onChapterEnd = { val at = href; scope.launch { complete(at, said = false) } }, bookLabel = bookLabel,
+                display = listOf(themeRow(look)))
         } else {
             TvFocus(model, look, model.platform.screenReaderOn, bookId, open.title, chapter, ::selectMode,
                 href, paras, start, model.tvNow.commands, ::onPlaying, next != null, ::advance, ::report,
@@ -518,8 +521,10 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
             Modifier.fillMaxSize().wpGlassSource(glass).focusRequester(pageFocus).onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || panel != null) return@onKeyEvent false
                 when (event.key) {
-                    Key.DirectionDown, Key.DirectionRight, Key.PageDown, Key.MediaFastForward, Key.Spacebar -> { turn(true); true }
-                    Key.DirectionUp, Key.DirectionLeft, Key.PageUp, Key.MediaRewind -> { turn(false); true }
+                    // The same remote in every mode (#73): Left and Right step, Down brings the bar.
+                    Key.DirectionRight, Key.PageDown, Key.MediaFastForward, Key.Spacebar -> { turn(true); true }
+                    Key.DirectionLeft, Key.PageUp, Key.MediaRewind -> { turn(false); true }
+                    Key.DirectionDown -> { panel = "controls"; true }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         val there = further
                         when {
@@ -585,7 +590,8 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
         if (panel == "xray") Box(Modifier.fillMaxSize().background(Wash.of(c.canvas)))
         when (panel) {
             "controls" -> CompositionLocalProvider(LocalGlass provides glass) {
-                RemotePlayer(model, ReadMode.PAGE, open.title, "$chapter of $chapters", ::selectMode,
+                // The chapter is named the same way in every mode (#73).
+                RemotePlayer(model, ReadMode.PAGE, open.title, chapter, ::selectMode,
                     progress, chapterLine(progress, left), bookLabel,
                     // The scrubber covers this chapter only.
                     target = if (count == 0) null else SeekTarget(
@@ -596,7 +602,7 @@ private fun TvPages(model: AppModel, client: WordPerchClient, bookId: String, bo
                             scope.launch { list.scrollToItem(i) }
                         },
                     ),
-                    settings = pageMenu(look) { panel = "type" },
+                    display = pageMenu(look) { panel = "type" },
                     // Ask, X-Ray and Talk are Intelligence: gone when the owner turned it off for this reader.
                     actions = listOfNotNull(
                         PageAction(WpIcons.list, "Contents") { panel = "contents" },
@@ -1084,8 +1090,8 @@ private fun TvFocus(
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.Spacebar -> { playing = false; true }
             Key.DirectionLeft, Key.MediaRewind -> { back(); true }
             Key.DirectionRight, Key.MediaFastForward -> { ahead(); true }
-            Key.DirectionUp -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.last() }); true }
-            Key.DirectionDown -> { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) - 1) { look.speeds.first() }); true }
+            // Down brings the bar, as in Page and Listen (#73); the pace is on the bar.
+            Key.DirectionDown -> { playing = false; true }
             else -> false
         }
     }.focusable(playing)) {
@@ -1117,10 +1123,10 @@ private fun TvFocus(
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {
         CompositionLocalProvider(LocalGlass provides glass) {
             RemotePlayer(model, ReadMode.FOCUS, title, chapter, choose, shown, chapterLine(shown, minutes),
-                bookLabel, focusMenu(look, model.platform.speaker != null && !sentences), Transport(false, { playing = true }, ::back, ::ahead),
+                bookLabel, focusDisplay(look), Transport(false, { playing = true }, ::back, ::ahead),
                 "$wpm wpm", { look.pace(look.speeds.getOrElse(look.speeds.indexOf(wpm) + 1) { look.speeds.first() }) },
                 target = if (count <= 0) null else SeekTarget(
-                    label = { percent(it) + " of chapter" },
+                    label = { percent(it) + " of " + chapter },
                     move = { f ->
                         val (i, n) = destination(f)
                         at = i
@@ -1128,7 +1134,7 @@ private fun TvFocus(
                         seek++
                     },
                     preview = { preview = it?.let(::destination) },
-                ))
+                ), more = focusOptions(look, model.platform.speaker != null && !sentences))
         }
     }
     LaunchedEffect(playing) { if (playing) focus.requestFocus() }

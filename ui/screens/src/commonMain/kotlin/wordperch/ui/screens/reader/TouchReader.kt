@@ -515,6 +515,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     val xrayStart = remember { model.openXrayOn.also { model.openXrayOn = null }?.takeIf { model.canAsk } }
     // Listen and Focus open on their own; other panels open over the controls.
     var controls by remember { mutableStateOf(xrayStart != null || tourPanel != null && tourPanel !in setOf("listen", "focus", "note", "word", "end")) }
+    /** How much of the screen's foot the player's bar covers, in pixels, while it shows (#73). */
+    var covered by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var sheet by remember { mutableStateOf(tourPanel?.takeIf { it != "controls" && it != "end" } ?: xrayStart?.let { "xray" }) }
     var pluginView by remember { mutableStateOf<wordperch.client.PluginViewOut?>(null) }
     val playback = sheet == "listen" || sheet == "focus"
@@ -959,7 +961,8 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         LaunchedEffect(href) { href?.let { loadMarkup(it) } }
         ChapterEndStep(number, chapterTitle(blocks, range, href?.let { markup[it] }, texts), last = range.last == blocks.lastIndex,
             done = href in completed, busy = completing != null, onComplete = { finishChapter(range) },
-            onLookBack = if (number != null && model.canAsk) { { model.open(Route.Debrief(bookId, title, number)) } } else null)
+            onLookBack = if (number != null && model.canAsk) { { model.open(Route.Debrief(bookId, title, number)) } } else null,
+            modifier = Modifier.underBar(if (controls) covered else 0f))
     }
 
     // Another device reading on (the TV, a tablet) is noticed while this one sits open, not only when it saves.
@@ -1199,6 +1202,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
 
         if (controls && !drawer) {
             ReaderControlLayer(model, ReadMode.PAGE, title, chapterLabel, onBack = { model.back() }, onHide = { controls = false },
+                onCover = { covered = it },
                 onMode = { mode ->
                     cursor.value = aim ?: pagePosition()
                     controls = false
@@ -1211,7 +1215,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                     label = { f -> percent(f) + " of " + (chapterLabel ?: "this section") },
                     move = { f -> seekInChapter(blocks, chapterRange(blocks, current), f)?.let { (i, o) -> go(i, remember = true, offset = o) } },
                 ),
-                settings = emptyList(), onDisplay = { sheet = "type" },
+                display = emptyList(), onDisplay = { sheet = "type" },
                 pendingAction = if (deferred != null && pendingClash == deferred && !model.offline)
                     PageAction(WpIcons.notebookPen, "Compare note edits") { deferred = null } else null,
                 actions = listOfNotNull(
@@ -1359,7 +1363,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, remember { cursor.value }, texts,
                 chapterOf = { map.section(it)?.chapter }, onPosition = ::report, onPlaying = ::playbackChanged,
                 onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) },
-                onChapterEnd = { completeInPlayback(it, "listen") }, bookAt = ::bookAt)
+                onChapterEnd = { completeInPlayback(it, "listen") }, bookAt = ::bookAt, display = listOf(themeRow(look)))
             "focus" -> Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
                 FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
                     look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
@@ -1452,20 +1456,29 @@ private fun QuietFooter(place: Place, chapterShare: Float, modifier: Modifier) {
 
 /** Focus's compact settings: its pace, how many words at once, lingering at punctuation, and the page's theme. */
 @Composable
-internal fun focusMenu(look: ReaderLook, canSpeak: Boolean): List<MenuRow> = listOfNotNull(
+/** Focus's Display: how the word looks (#73). */
+internal fun focusDisplay(look: ReaderLook): List<MenuRow> = listOf(
     MenuRow("Typeface", if (look.focusSerif) "Newsreader" else "Inter", choices = {
         listOf(MenuChoice("Inter", !look.focusSerif) { look.focusSerif(false) }, MenuChoice("Newsreader", look.focusSerif) { look.focusSerif(true) })
     }),
+    MenuRow("Words at once", look.focusWords.toString(), choices = { (1..3).map { v -> MenuChoice(if (v == 1) "One" else if (v == 2) "Two" else "Three", v == look.focusWords) { look.focusWords(v) } } }),
+    themeRow(look),
+)
+
+/** Focus's More: how it reads (#73). */
+internal fun focusOptions(look: ReaderLook, canSpeak: Boolean): List<MenuRow> = listOfNotNull(
+    MenuRow("Speed", "${look.pace} wpm", choices = { look.speeds.map { v -> MenuChoice("$v words a minute", v == look.pace) { look.pace(v) } } }),
     if (canSpeak) MenuRow("Read aloud", if (look.focusVoice) "On" else "Off", choices = {
         listOf(MenuChoice("On", look.focusVoice) { look.focusVoice(true) }, MenuChoice("Off", !look.focusVoice) { look.focusVoice(false) })
     }) else null,
-    MenuRow("Speed", "${look.pace} wpm", choices = { look.speeds.map { v -> MenuChoice("$v words a minute", v == look.pace) { look.pace(v) } } }),
-    MenuRow("Words at once", look.focusWords.toString(), choices = { (1..3).map { v -> MenuChoice(if (v == 1) "One" else if (v == 2) "Two" else "Three", v == look.focusWords) { look.focusWords(v) } } }),
     MenuRow("Pause at punctuation", if (look.focusPause) "On" else "Off", choices = {
         listOf(MenuChoice("On", look.focusPause) { look.focusPause(true) }, MenuChoice("Off", !look.focusPause) { look.focusPause(false) })
     }),
-    MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } }),
 )
+
+/** The page's colours, the one Display choice every mode shares. */
+internal fun themeRow(look: ReaderLook) =
+    MenuRow("Theme", look.theme.label, choices = { pageThemes.map { t -> MenuChoice(t.label, t.id == look.theme.id) { look.theme(t) } } })
 
 /** Page mode's compact settings: the look of the page, each row showing its value; rarer ones are in the full Display sheet. */
 @Composable
@@ -1925,7 +1938,7 @@ private fun FocusReader(
                         move = { f -> axis.locate(f)?.let { (i, delta) -> jump(range.first + i, blocks[range.first + i].start + delta) } },
                         preview = { preview = it?.let(axis::locate)?.let { (i, delta) -> range.first + i to delta } },
                     ),
-                    settings = focusMenu(look, model.platform.speaker != null && !sentences),
+                    display = focusDisplay(look), more = focusOptions(look, model.platform.speaker != null && !sentences),
                     note = if (failed) "Couldn’t load this passage. Press Play to retry." else null,
                     transport = transport,
                     pace = PaceSteps(speeds.map { "$it wpm" }, speeds.indexOf(wpm).coerceAtLeast(0)) { look.pace(speeds[it]) },
@@ -2217,6 +2230,7 @@ private fun ReaderListen(
     from: Pair<Int, Int>, texts: MutableMap<String, String>, chapterOf: (String) -> Int?,
     onPosition: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onFocus: () -> Unit, onClose: () -> Unit,
     onChapterEnd: (String) -> Unit = {}, bookAt: (Int, Int) -> String = { _, _ -> "" },
+    display: List<MenuRow> = emptyList(),
 ) {
     var start by remember { mutableStateOf(from) }
     // Where the voice is, for the book's share on the progress line.
@@ -2246,7 +2260,7 @@ private fun ReaderListen(
         onAt = { p, a, b -> loaded?.second?.getOrNull(p)?.let { (i, base) -> here = i to base + a; onPosition(i, base + a, base + b) } },
         hasNext = next != null, onPlaying = onPlaying,
         onNext = { if (next == null) false else { start = next to blocks[next].start; true } },
-        onFocus = onFocus, onClose = onClose, onChapterEnd = { onChapterEnd(href) }, bookLabel = bookAt(here.first, here.second))
+        onFocus = onFocus, onClose = onClose, onChapterEnd = { onChapterEnd(href) }, bookLabel = bookAt(here.first, here.second), display = display)
 }
 
 internal fun endsSentence(w: String): Boolean = w.trimEnd('\'', '"', '’', '”', ')').let { it.endsWith('.') || it.endsWith('?') || it.endsWith('!') }

@@ -1,5 +1,11 @@
 package wordperch.ui.catalog
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onFirst
 import wordperch.ui.tokens.Motion
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -102,10 +108,32 @@ fun main(args: Array<String>) {
                 mainClock.autoAdvance = false
                 fun shot(): BufferedImage = onRoot().captureToImage().toAwtImage()
                 /** Runs [input] on the UI thread, then records frames until the screen has been still for [STILL] ms. */
-                fun journey(name: String, base: BufferedImage? = null, events: Map<Long, () -> Unit> = emptyMap(), input: () -> Unit): BufferedImage {
+                /** Lets the screen run for [ms] without recording it, between journeys. */
+                fun idle(ms: Long) {
+                    var t = 0L
+                    while (t < ms) {
+                        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                        mainClock.advanceTimeBy(FRAME); waitForIdle(); Thread.sleep(6); t += FRAME
+                    }
+                }
+                /** A control of the player, by its label, as a tap or a remote's Select would reach it. */
+                fun control(label: String) = onAllNodes(androidx.compose.ui.test.hasClickAction() and
+                    (androidx.compose.ui.test.hasText(label) or androidx.compose.ui.test.hasContentDescription(label)))
+                fun press(label: String) {
+                    control(label).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+                }
+                /** Brings the reader's bar: a tap on the page, or Select on a remote. */
+                fun bar() {
+                    if (model.isTv) onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.Enter) }
+                    else onRoot().performTouchInput { click(center) }
+                    idle(800)
+                }
+                fun journey(name: String, base: BufferedImage? = null, events: Map<Long, () -> Unit> = emptyMap(),
+                    /** Whether [input] drives the test harness, as [press] does, rather than the model. */
+                    harness: Boolean = false, input: () -> Unit): BufferedImage {
                     val before = shot()
                     val frames = mutableListOf(0L to before)
-                    runOnUiThread { input() }
+                    if (harness) input() else runOnUiThread { input() }
                     var t = 0L
                     var stillFor = 0L
                     while (t < 2_400 && stillFor < STILL) {
@@ -141,8 +169,27 @@ fun main(args: Array<String>) {
                 when (covers) {
                     null -> {
                         journey("open", input = open)
-                        journey("reader") { model.open(Route.Reader(book.id, book.title)) }
+                        val page = journey("reader") { model.open(Route.Reader(book.id, book.title)) }
+                        // One player for every mode (#73): a mode switch keeps the exact place, so Page comes back as it was.
+                        bar()
+                        journey("focus-in", harness = true) { press("Focus") }
+                        journey("focus-out", base = page, harness = true) { press("Page") }
+                        bar()
+                        journey("listen-in", harness = true) { press("Listen") }
+                        journey("listen-out", base = page, harness = true) { press("Page") }
                         journey("reader-back") { model.back() }
+                        // One Back leaves either playback mode for the book page it was opened from. That page then offers
+                        // Resume in the way last read, so it is checked by where Back lands rather than pixel for pixel.
+                        for (mode in listOf("Focus", "Listen")) {
+                            // The reader reopens in the way it was last read, where a paused player already shows its bar.
+                            runOnUiThread { model.open(Route.Reader(book.id, book.title)) }
+                            idle(900)
+                            if (control(mode).fetchSemanticsNodes().isEmpty()) bar()
+                            press(mode)
+                            idle(900)
+                            journey("${mode.lowercase()}-exit") { model.back() }
+                            check(model.route is Route.Book) { "$frame $mode: one Back should land on the book page, was ${model.route}" }
+                        }
                         journey("return", base = shelf) { model.back() }
                         journey("interrupt", base = shelf, events = mapOf(160L to { model.back() }), input = open)
                         // A double or triple tap opens the book once, and one Back returns to the shelf as it was.
@@ -180,6 +227,8 @@ internal fun violations(r: MotionRecord): List<String> = buildList {
         // Artwork that arrives late fades in (M12): no slower than a fade and the frame it arrives on.
         kind == "arrive" -> Motion.FADE + 2 * FRAME
         r.mode == "reduced" -> 240L
+        // Entering Focus or Listen reveals the bar's controls on their documented delay (#73).
+        kind == "focus-in" || kind == "listen-in" -> (Motion.TOOLS_DELAY + Motion.TOOLS_IN + 2 * FRAME).toLong()
         kind == "open" -> 560L
         kind == "return" -> 460L
         else -> 240L

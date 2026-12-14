@@ -424,7 +424,7 @@ private val shots = listOf(
     Shot("page-menu", tap = 0.5f to 0.45f, clicks = listOf("Display")) { it.tour = "reader:75:page" },
     Shot("page-menu-layout", tap = 0.5f to 0.45f, clicks = listOf("Display", "Layout")) { it.tour = "reader:75:page" },
     Shot("page-more", tap = 0.5f to 0.45f, clicks = listOf("More")) { it.tour = "reader:75:page" },
-    Shot("focus-menu", clicks = listOf("Settings")) { it.tour = "reader:75:focus" },
+    Shot("focus-menu", clicks = listOf("Display")) { it.tour = "reader:75:focus" },
     Shot("next-chapter") { it.tour = "reader:75:next" },
     // One chapter at a time (#181): Page stops at each chapter's end with Complete chapter; the bars cover the chapter.
     Shot("page-chapter-end") { it.tour = "reader:75:end" },
@@ -2364,8 +2364,9 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
             }
         }
-        // A paused player keeps every essential action on screen, apart from the others, and only its own.
-        if (shot.key in setOf("focus-paused", "listen", "focus-large", "listen-large")) {
+        // A paused player keeps every essential action on screen, apart from the others, and only its own. Page,
+        // Focus and Listen share one bar (#73): Back, the modes and More above; Play where it applies, and Display.
+        if (shot.key in setOf("focus-paused", "listen", "focus-large", "listen-large", "reader-controls")) {
             val screen = androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
             val insets = safeArea(size)
             val inside = androidx.compose.ui.geometry.Rect(
@@ -2373,14 +2374,19 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 size.width - insets.getRight(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr).toFloat(), size.height - insets.getBottom(Density(1f)).toFloat())
             fun node(label: String) = (onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = false)).fetchSemanticsNodes() +
                 onAllNodes(androidx.compose.ui.test.hasText(label, substring = false)).fetchSemanticsNodes()).firstOrNull()
-            val essentials = if (model.isTv) listOf("Play", "Focus", "Listen", "Page") else listOf("Back", "Play", "Focus", "Listen", "Page", "Settings")
+            val page = shot.key == "reader-controls"
+            val essentials = listOfNotNull(if (model.isTv) null else "Back", if (page) null else "Play", "Focus", "Listen", "Page", "More", "Display")
             for (label in essentials) {
                 val b = checkNotNull(node(label)) { "$name has no $label" }.boundsInRoot
                 check(b.width > 0 && b.left >= inside.left - 0.5f && b.top >= inside.top - 0.5f && b.right <= inside.right + 0.5f && b.bottom <= inside.bottom + 0.5f) {
                     "$name: $label at $b is outside the safe area $inside"
                 }
+                if (!model.isTv && label !in setOf("Focus", "Listen", "Page")) check(b.width >= 44f * density.density - 1 && b.height >= 44f * density.density - 1) {
+                    "$name: $label at $b is smaller than 44 × 44"
+                }
             }
-            for (label in listOf("Search in book", "Bookmark this page", "Remove bookmark", "About ")) {
+            check(node("Settings") == null) { "$name: the player's options are under More and Display, not Settings" }
+            if (!page) for (label in listOf("Search in book", "Bookmark this page", "Remove bookmark", "About ")) {
                 check(onAllNodes(androidx.compose.ui.test.hasContentDescription(label, substring = true)).fetchSemanticsNodes().none { it.boundsInRoot.overlaps(screen) }) {
                     "$name still offers the hidden page's $label"
                 }
@@ -2395,10 +2401,18 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 check(nested || o.width <= 1f || o.height <= 1f) { "$name: ${label(a)} and ${label(b)} overlap at $o" }
             }
         }
-        if (shot.key in setOf("focus", "focus-paused", "listen")) {
+        // The remote maps the same actions in every mode (#73): Down brings the bar, and the bar takes no Back.
+        if (model.isTv && shot.key in setOf("reader", "focus")) {
+            onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            mainClock.advanceTimeBy(600)
+            waitForIdle()
+            check(onAllNodes(androidx.compose.ui.test.hasContentDescription("Display") or androidx.compose.ui.test.hasText("Display"))
+                .fetchSemanticsNodes().isNotEmpty()) { "$name: Down should bring the bar" }
+        }
+        if (shot.key in setOf("focus", "focus-paused", "listen", "reader", "reader-controls")) {
             runOnUiThread {
                 check(model.back() && model.route is wordperch.ui.screens.Route.Home) {
-                    "One Back should leave playback. Landed on ${model.route}"
+                    "One Back should leave the reader, from any mode and with its bar showing. Landed on ${model.route}"
                 }
             }
         }

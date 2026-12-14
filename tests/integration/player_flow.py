@@ -47,6 +47,12 @@ class Flow:
 
     def press(self, name):
         target = self.named("tab", name) or self.named("button", name)
+        # A screen that is still opening, such as a reader fading in over its chapter's load, gets a moment.
+        waited = 0
+        while target is None and waited < 8000:
+            self.page.wait_for_timeout(250)
+            waited += 250
+            target = self.named("tab", name) or self.named("button", name)
         assert target is not None, f"{self.label}: no {name}"
         tap(target)
 
@@ -130,10 +136,11 @@ def check(engine, profile, origin, session, wp, edition, chapter, screens, deskt
         for hidden in ("Search in book", "Bookmark this page"):
             assert not flow.has(hidden), f"{label}: Focus still offers the page's {hidden}"
 
-        flow.step("open settings", [lambda: flow.press("Settings")], 900)
+        # Focus's look is under Display, as in every mode (#73).
+        flow.step("open display", [lambda: flow.press("Display")], 900)
         size = page.viewport_size
-        flow.step("dismiss settings", [lambda: page.mouse.click(size["width"] * 0.2, size["height"] * 0.5)], 900)
-        flow.paused("closing Settings by tapping outside")
+        flow.step("dismiss display", [lambda: page.mouse.click(size["width"] * 0.2, size["height"] * 0.5)], 900)
+        flow.paused("closing Display by tapping outside")
 
         if desktop:
             flow.step("space plays", [lambda: page.keyboard.press("Space")], 1500)

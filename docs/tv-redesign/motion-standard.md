@@ -18,7 +18,7 @@ Every rule here is enforced by a unit test or by the motion record, which fails 
 | M8 | No layout jump: once motion settles, nothing on screen moves or pops in as loading finishes. | Late change of 0.00% (pixels changing in the 1.2 s after settling). | The motion record |
 | M9 | Back restores the screen exactly: the same scroll, cover place and selection. | Return mismatch of 0.00% against the shelf before the journey. | The motion record (`return`, `interrupt`) |
 | M10 | Every input gets a visible response in its first frame. | Renderer: within 3 frames (48 ms) of the input. Device: no more than 100 ms from input to visible change, and no missed frames during a transition at the device's refresh rate. | The motion record. Device timing is still open (below). |
-| M11 | The transition is done by the time a reader can act. | Renderer settle: opening ≤ 560 ms, return ≤ 460 ms, reader in or out ≤ 240 ms, and every Reduce Motion journey ≤ 240 ms. An interrupted opening ≤ 640 ms, or 400 ms with Reduce Motion. | The motion record |
+| M11 | The transition is done by the time a reader can act. | Renderer settle: opening ≤ 560 ms, return ≤ 460 ms, reader in or out ≤ 240 ms, and every Reduce Motion journey ≤ 240 ms. An interrupted opening ≤ 640 ms, or 400 ms with Reduce Motion. Entering Focus or Listen ≤ 315 ms, the bar's `TOOLS_DELAY` and `TOOLS_IN` and two frames. | The motion record |
 | M12 | Slow or missing artwork changes nothing about the motion. A cover still loading, or a book with none, moves as its typeset stand-in. Artwork that arrives once its cover is on screen fades in over it. | The `slow-` and `missing-` journeys meet the limits of the plain ones. Late artwork settles within 212 ms (`FADE` and two frames) of arriving, with no flash. | The motion record (`slow-open`, `slow-return`, `slow-arrive`, `missing-open`, `missing-return`) |
 | M13 | A repeated tap opens a book, or its reader, once. One Back then returns to where the reader started. | `repeat-open` (three taps 32 ms apart) meets the opening's limits, and `repeat-return` returns with 0.00% mismatch. | `AppModel.open` and the motion record |
 | M14 | Navigation that belongs to a screen arrives and leaves with it. The tab bar fades out as a book opens and fades back in on the return. While it fades out it takes no taps or focus. | Gone within `QUICK` (145 ms), and present again within `FADE` (180 ms). | The motion record's contact sheets (`open`, `return`) |
@@ -57,6 +57,8 @@ The journeys:
 - `return`: book → Library.
 - `interrupt`: open the book, then Back 160 ms in.
 - `repeat-open` and `repeat-return`: the same tile tapped three times, 32 ms apart, then one Back.
+- `focus-in`, `focus-out`, `listen-in` and `listen-out`: from the reader's bar into Focus or Listen, and back to Page, which must return exactly as it was ([one player](player-consistency.md)).
+- `focus-exit` and `listen-exit`: one Back from Focus or Listen, which must land on the book page. That page offers Resume in the way last read, so the run checks where Back lands rather than comparing pixels.
 
 Two more runs use a stand-in cover loader in the fixture server:
 
