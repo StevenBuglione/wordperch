@@ -13,8 +13,9 @@ object PluginApi {
      * 2: [TaskRequest.locator], so a provider can name where its passages come from.
      * 3: drafts for Ask, X-Ray, Word and study sets ([Draft.Answer], [Draft.Entity], [Draft.Definition],
      *    [Draft.StudySet]) and the request fields they need.
+     * 4: [ProviderProblem.QUOTA] and [Usage.estimated], so a receipt can tell a refusal and an estimate apart.
      */
-    const val MINOR: Int = 3
+    const val MINOR: Int = 4
 }
 
 /**
