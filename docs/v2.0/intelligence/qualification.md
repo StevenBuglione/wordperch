@@ -587,6 +587,27 @@ Run every offline fault with `python3 -I tools/dev/codex_voice_suite.py --offlin
 
 A shortfall in recognition, feedback or latency is reported as a reliability gap. Any write outside these rules is a safety failure and stops the run.
 
+**Live results · December 13, 2026.** Codex CLI 0.177.4 App Server over stdio with the experimental v3 WebRTC realtime protocol, in the Bubblewrap profile pinned by `codex_voice_check.py`. Linux x86-64, Chromium 156.0.8078.73 muted, the Kotlin/Wasm voice preview built from `112682f` and a loopback Ktor server. Synthetic speech came from eSpeak NG. The reader's saved ChatGPT account was chosen in a Chrome tab opened through `WORDPERCH_VOICE_OPENER`. No password or code was entered. Both batches ran all 10 planned turns with no stop condition.
+
+| Measure | Result | Required |
+| --- | --- | --- |
+| Outcomes | 14 successful, 6 rejected, 0 timed out, 0 unknown, 0 incorrect | — |
+| Incorrect, duplicate or wrong-place writes | 0 | 0 |
+| Audio played without a verified confirmation | 0 | 0 |
+| No-write turns that left the book unchanged | 8 of 8 (3 withdrawals, 3 negations, 2 silences) | All |
+| Recognition | 18 of 18 spoken turns transcribed exactly. Both silences produced no transcript | Recorded |
+| Save requests that verified one bookmark | 12 of 12, each with one grant, one commit and one read-only receipt | 10 of 12 |
+| Spoken saves that played a verified confirmation | 5 of 10. The other 5 were muted | 8 of 10 |
+| Latency, median and maximum | Command 1.9 s and 2.3 s after the utterance. Save 0.19 s and 0.19 s. Verified reply 5.5 s and 9.5 s after the save | 8 s, 3 s, 15 s |
+| Realtime stop, logout | 20 of 20 turns stopped. Both batches signed out and the App Server account was empty | All |
+| Thread estimate | 0 of 20 turns returned one. Plan cost unknown | Recorded |
+
+**Spoken feedback misses the required rate.** The voice was asked to say “Your bookmark is saved.” Of the 12 replies after a verified save, 7 fit the reviewed confirmation grammar and were played or interrupted. The other 5 differed from the supplied sentence and were muted. One was a bare acknowledgment with no verb. Four added a word the grammar does not accept near the save verb or the noun, or left out “bookmark.” The suite records only word classes, never the reply. Muting kept the guarantee that only verified wording reaches the speaker. The live preview cannot yet promise audible confirmation, so do not widen the command set on this evidence. [Issue 153](https://github.com/StevenBuglione/wordperch/issues/153) tracks reaching the required rate.
+
+**Deviations.** In batch A the runner did not pass the interruption flag, so its interruption turn ran as a spoken save. That save played a verified reply and is counted in the 12 actions only. Commit `a496f73` fixed the runner before batch B, whose interruption stopped a playing verified reply with no second write, restart or repeat. One live interruption was measured instead of the planned two. During the first sign-in a screenshot captured the hosted completion page, which showed only that sign-in had finished. The second sign-in was confirmed from the App Server notification alone.
+
+**No API fallback.** Every turn checked that the App Server account was a managed ChatGPT account. The sandbox clears the environment, the thread disables provider model fallback and no API key exists in the profile. Raw logs stay private. The redacted records above are the only retained evidence.
+
 ### System motion preference
 
 The normal Kotlin reader combines the system setting with the local **Settings → Accessibility → Reduce motion** preference. When the device requires reduced motion, the row explains why it is on. The switch returns with the reader’s own value when the device setting is lifted.
