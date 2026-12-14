@@ -16,6 +16,8 @@ For a snapshot with the original EPUBs already imported by WordPerch (original P
 
 The installed CLI test verified matched database and EPUB bytes, ignored an unreferenced file, and refused an altered or missing original without publishing a destination. Use the SQLite-only format if original books can be recovered from Kavita separately.
 
+The owner can also start the same backup with originals from **Admin → Jobs → Back up now**. It goes to a new folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. See [server jobs](SERVER_JOBS.md).
+
 Back up the encryption key separately. Keep the original Kavita media and configuration, additional assets and recovery credentials available. A WordPerch snapshot alone cannot rebuild those services. See the [development install](../../deploy/README.md) for volume and transport details.
 
 ## Recover on a second host

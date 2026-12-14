@@ -54,6 +54,29 @@ import kotlinx.serialization.json.JsonElement
 
 /** What the server runs (#45). One household release builds the server and every app with one [build] number; 0 is a development build. */
 @Serializable data class ServerRelease(val version: String, val build: Int = 0)
+
+/**
+ * Long-running work on the server (#150): a Kavita sync, drawing a PDF's pages, a backup. [actions] are what the owner
+ * may do now (pause, resume, cancel, up, down); a reader's list has none and no [reader] names.
+ */
+@Serializable data class ServerJob(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val reader: String? = null,
+    val state: String,
+    val done: Long = 0,
+    val total: Long? = null,
+    val etaSeconds: Long? = null,
+    val failure: String? = null,
+    val advice: String? = null,
+    val actions: List<String> = emptyList(),
+    val createdAt: Long = 0,
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+)
+
+@Serializable data class ServerJobs(val jobs: List<ServerJob> = emptyList())
 /** A Kavita series with more than one book; [cover] is the ID of the book whose cover stands for it. */
 @Serializable data class SeriesGroup(
     val id: ProviderId, val name: String, val books: Int? = null, val author: String? = null, val cover: String? = null,

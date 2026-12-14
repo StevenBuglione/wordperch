@@ -687,6 +687,8 @@ fun SettingsScreen(model: AppModel) {
                 }, "What changed in each release.")
                 Option("Connected to", Trailing.Value(host))
             }
+            // Long-running work on the server (#150), read-only: the owner steers it from the admin in a browser.
+            Group("On your server") { ServerWork(model) }
         })
         if (reader != null || tvSession != null) add(Category(YOUR_READING, WpIcons.history, reading.summary(), heading = "Your reading") {
             YourReading(model, client, reading, ui)
@@ -3394,5 +3396,34 @@ private fun ColumnScope.FontFamilyPage(model: AppModel, ui: SettingsUi, look: Re
             }, compact = true)
         }
         error?.let { WpText(it, 13f, c.error, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+    }
+}
+
+/** This reader's jobs on the server and the server's own, as they run; a TV reads them for its reader (#150). */
+@Composable
+private fun ServerWork(model: AppModel) {
+    val client = model.client
+    val display = model.session is Session.Display
+    var jobs by remember(client) { mutableStateOf<List<wordperch.client.ServerJob>?>(null) }
+    LaunchedEffect(client, display) {
+        while (client != null) {
+            try {
+                jobs = client.serverJobs(display)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // The last list stays until the server answers again.
+            }
+            kotlinx.coroutines.delay(5_000)
+        }
+    }
+    val shown = jobs.orEmpty()
+    if (shown.isEmpty()) {
+        Option("Server work", Trailing.Value(if (jobs == null) "…" else "Nothing running"), "Library syncs, PDF pages and backups show here while they run.")
+        return
+    }
+    shown.forEach { job ->
+        val detail = if (job.state == "failed") "Your server's admin can see why and try it again." else wordperch.ui.screens.setup.jobProgress(job)
+        Option(job.title, Trailing.Value(wordperch.ui.screens.setup.jobState(job)), detail)
     }
 }

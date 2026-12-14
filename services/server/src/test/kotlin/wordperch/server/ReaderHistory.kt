@@ -299,6 +299,7 @@ internal object ReaderHistory {
             "a receipt that answers a retried request, not the data it wrote" to listOf("reading_checkpoint_receipt", "note_operation",
                 "metadata_import_receipt", "display_command_receipt", "shared_reading_receipt"),
             "an offer that expires within minutes" to listOf("checkpoint_recovery", "library_replacement_review"),
+            "the server's queue of work, which a restore empties; what it made is kept where each job wrote it" to listOf("server_job"),
             "a live reading or voice session; a restore ends it" to listOf("reading_evidence_writer", "shared_reading", "voice_bookmark_turn", "local_provider_grant"),
             "a paired TV and what it shows now; a restore unpairs TVs" to listOf("display_device", "display_pairing", "display_reader_session",
                 "display_now", "display_remote_command", "display_presentation", "audio_ticket"),

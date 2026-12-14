@@ -85,6 +85,10 @@ import wordperch.client.changeReaderPermissions
 import wordperch.client.readerPermissions
 import wordperch.client.ApiException
 import wordperch.client.FeedbackItem
+import wordperch.client.ServerJob
+import wordperch.client.adminServerJobs
+import wordperch.client.controlJob
+import wordperch.client.startBackup
 import wordperch.client.LocalProviderGrant
 import wordperch.client.LocalProviderGrantUpdate
 import wordperch.client.PluginRefused
@@ -188,6 +192,7 @@ private val places = listOf(
     AdminPlace("home", "Home", WpIcons.house),
     AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
     AdminPlace("plugins", "Plugins", WpIcons.puzzle),
+    AdminPlace("jobs", "Jobs", WpIcons.history),
     AdminPlace("feedback", "Feedback", WpIcons.messageCircle),
     AdminPlace("settings", "Settings", WpIcons.settings),
 )
@@ -303,6 +308,7 @@ private fun PageBody(model: AppModel, page: String, overview: Live<AdminOverview
                 "home" -> HomePage(model)
                 "plugins" -> PluginsPage(model, overview)
                 "feedback" -> FeedbackPage(model)
+                "jobs" -> JobsPage(model)
                 "settings" -> SettingsPage(model, overview)
                 else -> OverviewPage(model, overview, ui)
             }
@@ -2001,6 +2007,103 @@ private fun FeedbackReplyBox(item: FeedbackItem, enabled: Boolean, send: (String
             val upTo = chapter.text.toString().trim().toIntOrNull()?.takeIf { it in 1..999 }
             WpButton("Send reply", { send(body, upTo); open = false }, compact = true, enabled = enabled && body.isNotEmpty())
             WpButton("Cancel", { open = false }, kind = ButtonKind.SECONDARY, compact = true)
+        }
+    }
+}
+
+/* Jobs (#150). */
+
+@Composable
+private fun JobsPage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val jobs = rememberLive(client) { client.adminServerJobs() }
+    val actions = rememberActions()
+    // The list follows the server while the page is open; the work itself carries on without it.
+    LaunchedEffect(client) {
+        while (true) {
+            kotlinx.coroutines.delay(3_000)
+            jobs.reload()
+        }
+    }
+    val list = jobs.value
+    val backingUp = list?.any { it.kind == "backup" && jobOpen(it) } == true
+    PageHeader("Jobs", "Long-running work on your server: library syncs, PDF pages drawn ahead of readers, and backups. It carries on when you close this page.") {
+        WpButton(if (backingUp) "Backup queued" else "Back up now", {
+            actions.run("backup", "A backup is queued. It's written to a new folder in the server's backup folder.") {
+                try { client.startBackup() } finally { jobs.reload() }
+            }
+        }, kind = ButtonKind.SECONDARY, icon = WpIcons.download, enabled = actions.busy == null && list != null && !backingUp)
+    }
+    if (list == null) { Pending(jobs.problem, jobs.reload); return }
+    val act: (ServerJob, String) -> Unit = { job, action ->
+        actions.run(job.id + action) { try { client.controlJob(job.id, action) } finally { jobs.reload() } }
+    }
+    val failed = list.filter { it.state == "failed" }
+    val open = list.filter(::jobOpen)
+    val finished = list.filter { it.state == "done" || it.state == "cancelled" }
+    Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        if (failed.isNotEmpty()) JobSection("Needs attention", failed, actions.busy == null, act)
+        JobSection("Running and waiting", open, actions.busy == null, act,
+            empty = "Nothing is running. Syncs start when readers open WordPerch, and a PDF's pages are drawn when a reader opens it.")
+        if (finished.isNotEmpty()) JobSection("Finished this week", finished, actions.busy == null, act)
+    }
+    Note(actions.message)
+}
+
+@Composable
+private fun JobSection(label: String, jobs: List<ServerJob>, enabled: Boolean, act: (ServerJob, String) -> Unit, empty: String? = null) {
+    val c = wp.colors
+    Column {
+        SectionLabel(label)
+        if (jobs.isEmpty()) {
+            empty?.let { WpText(it, 15f, c.text3, lineHeight = 21f / 15f) }
+            return@Column
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2)) {
+            jobs.forEachIndexed { i, job ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
+                key(job.id) { JobRow(job, enabled, act) }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun JobRow(job: ServerJob, enabled: Boolean, act: (ServerJob, String) -> Unit) {
+    val c = wp.colors
+    val failed = job.state == "failed"
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                WpText(job.title, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 2)
+                val finishedAt = job.finishedAt
+                val line = listOfNotNull(job.reader?.let { "For $it" }, when {
+                    finishedAt != null && !jobOpen(job) -> "${jobState(job)} ${dateOf(finishedAt)}"
+                    job.state == "queued" -> "Queued ${dateOf(job.createdAt)}"
+                    else -> null
+                }).joinToString(" · ")
+                if (line.isNotEmpty()) WpText(line, 13f, c.text3, maxLines = 1)
+            }
+            Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(when (job.state) { "running" -> c.position; "failed" -> c.error; "queued" -> c.text2; else -> c.text4 })
+                WpText(jobState(job), 14f, if (failed) c.error else c.text2)
+            }
+        }
+        if (jobOpen(job)) jobFraction(job)?.let { fraction ->
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.control)
+                .semantics { contentDescription = "${(fraction * 100).toInt()} percent done" }) {
+                Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(if (job.state == "running") c.position else c.text3))
+            }
+        }
+        if (jobOpen(job)) jobProgress(job)?.let { WpText(it, 13f, c.text2) }
+        if (failed) job.advice?.let { WpText(it, 14f, c.text1, lineHeight = 20f / 14f) }
+        if (job.actions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            job.actions.forEach { action ->
+                WpButton(jobActionLabel(action, job), { act(job, action) },
+                    kind = if (action == "resume") ButtonKind.SECONDARY else ButtonKind.DIMMED, compact = true, enabled = enabled)
+            }
         }
     }
 }

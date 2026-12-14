@@ -63,6 +63,8 @@ internal class Store(
 ) {
     /** Where the database lives, so admin can show how full its disk is. */
     internal val statePath: Path = state
+    /** Where the originals live, for a backup that copies them. */
+    internal val assetsPath: Path = assets
     internal val dataSource: SQLiteDataSource
     private val writer = ReentrantLock(true)
 

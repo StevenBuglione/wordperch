@@ -11,6 +11,9 @@ import wordperch.plugin.api.library.SeriesListing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +35,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import wordperch.server.install.Store
+import wordperch.server.jobs.JobFailure
+import wordperch.server.jobs.JobKind
+import wordperch.server.jobs.JobRun
+import wordperch.server.jobs.Jobs
 import java.sql.Connection
 import java.sql.ResultSet
 import java.time.Clock
@@ -67,8 +74,37 @@ internal class Catalog(
     private val running = ConcurrentHashMap<String, Job>()
     private val json = Json
 
+    /**
+     * The server's job queue (#150). Once it is set, syncs run there: the owner sees each one in Admin → Jobs and can
+     * pause or cancel it, and a restart resumes one it interrupted.
+     */
+    @Volatile var jobs: Jobs? = null
+        set(value) {
+            field = value
+            value?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.put(connection, this)
+        }
+
+    /** What a reader's queued sync runs with: their key and libraries, kept only while their job is open. */
+    private class SyncInputs(val key: String, val libraries: Set<String>, val restricted: Boolean)
+    private val pending = ConcurrentHashMap<String, SyncInputs>()
+    /** Readers whose sync is asking the library for their key again (after a restart or a resume). */
+    private val wanting = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Asks the library for a reader's key and libraries again, for a sync a restart or a resume left without them:
+     * the library reaches Kavita for the reader, which calls [refresh] with them.
+     */
+    @Volatile internal var resolve: (suspend (String) -> Unit)? = null
+
+    private fun subject(principal: String) = "$connection/$principal"
+
     /** Starts a sync for this reader unless one is running or the last finished within [freshSeconds]. */
     fun refresh(principal: String, key: String, libraries: Set<String>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
+        val queue = jobs
+        if (queue != null && (principal in wanting || pending.containsKey(principal))) {
+            pending[principal] = SyncInputs(key, libraries, restricted)
+            return
+        }
         if (!scope.isActive || running[principal]?.isActive == true) return
         val last = syncState(principal)
         val now = clock.instant().epochSecond
@@ -76,7 +112,14 @@ internal class Catalog(
         val upgraded = formatChecked.add(principal) && outdated()
         if (!upgraded && last?.finishedAt != null && now - last.finishedAt < freshSeconds && last.failure == null) return
         // After a failure, try again only every two minutes, so an unreachable Kavita isn't asked on every request.
-        if (last?.failure != null && now - last.startedAt < 120) return
+        // A sync the owner cancelled waits as long as a finished one would.
+        if (last?.failure != null && now - last.startedAt < (if (last.failure == STOPPED_BY_OWNER) freshSeconds else 120)) return
+        if (queue != null) {
+            pending[principal] = SyncInputs(key, libraries, restricted)
+            // A sync already waiting or held back by the owner stays as it is.
+            queue.submit(CatalogSyncKind.ID, subject(principal), "Sync the library", principal)
+            return
+        }
         // Claimed atomically: two requests at once must not both sync, since each sync removes the series it
         // didn't see itself, and a second one running alongside would remove the first one's.
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -87,12 +130,7 @@ internal class Catalog(
             } catch (e: Exception) {
                 // A transport can report an interrupted request as an ordinary I/O failure.
                 coroutineContext.ensureActive()
-                val reason = (e as? LibraryFailure)?.reason ?: e.javaClass.simpleName
-                log.warn("Catalog sync stopped: {}", reason)
-                // The last finished sync, if any, keeps answering; a failed one leaves it alone.
-                update(principal) { it.prepareStatement("UPDATE catalog_sync SET failure=? WHERE principal_id=? AND connection_id=?").use { s ->
-                    s.setString(1, reason); s.setString(2, principal); s.setString(3, connection); s.executeUpdate()
-                } }
+                failed(principal, e)
             } finally {
                 running.remove(principal, coroutineContext[Job])
             }
@@ -112,17 +150,72 @@ internal class Catalog(
         }
     }
 
-    /** Waits for a running sync, for tests and the first page a reader opens. */
-    suspend fun awaitSync(principal: String) { running[principal]?.join() }
+    /** Records why a sync stopped; the last finished sync, if any, keeps answering. */
+    private fun failed(principal: String, e: Exception): String {
+        val reason = (e as? LibraryFailure)?.reason ?: e.javaClass.simpleName
+        log.warn("Catalog sync stopped: {}", reason)
+        stopped(principal, reason)
+        return reason
+    }
+
+    private fun stopped(principal: String, reason: String) =
+        update(principal) { it.prepareStatement("UPDATE catalog_sync SET failure=? WHERE principal_id=? AND connection_id=? AND (finished_at IS NULL OR started_at > finished_at)").use { s ->
+            s.setString(1, reason); s.setString(2, principal); s.setString(3, connection); s.executeUpdate()
+        } }
+
+    /** Waits for a running sync, for tests and the first page a reader opens. A sync the owner paused isn't waited for. */
+    suspend fun awaitSync(principal: String) {
+        jobs?.let { it.await(CatalogSyncKind.ID, subject(principal)); return }
+        running[principal]?.join()
+    }
+
+    /** Runs a sync from the job queue: with the key its reader's last request left, or one the library finds again. */
+    internal suspend fun runJob(job: JobRun) {
+        val principal = job.principal ?: throw JobFailure("library_changed")
+        try {
+            val inputs = pending[principal] ?: run {
+                wanting += principal
+                try {
+                    resolve?.invoke(principal)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ReaderFailure) {
+                    throw JobFailure("reader_signed_out", e)
+                } catch (e: LibraryFailure) {
+                    throw JobFailure(if (e.reason == LibraryFailure.KEY_REJECTED) e.reason else "library_unreachable", e)
+                } finally {
+                    wanting -= principal
+                }
+                pending[principal]
+            } ?: throw JobFailure("reader_signed_out")
+            try {
+                sync(principal, inputs.key, inputs.libraries, inputs.restricted) { done, total -> job.progress(done.toLong(), total.toLong()) }
+            } catch (e: CancellationException) {
+                // Paused, cancelled or the server stopping: readers stop seeing it as under way.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { stopped(principal, if (jobs?.openState(CatalogSyncKind.ID, subject(principal)) == null) STOPPED_BY_OWNER else "paused") }
+                }
+                throw e
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                val reason = failed(principal, e)
+                throw JobFailure(if (reason == LibraryFailure.KEY_REJECTED) reason else "library_unreachable", e)
+            }
+        } finally {
+            pending.remove(principal)
+        }
+    }
 
     /**
      * Brings the catalog up to date with what this reader's Kavita account can see in [libraries]. A series this reader
      * no longer sees there is gone from Kavita, unless an age limit ([restricted]) could be hiding it from them.
      */
-    suspend fun sync(principal: String, key: String, libraries: Set<String>, restricted: Boolean = false) =
-        syncing.computeIfAbsent(principal) { Mutex() }.withLock { syncNow(principal, key, libraries, restricted) }
+    suspend fun sync(
+        principal: String, key: String, libraries: Set<String>, restricted: Boolean = false,
+        progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> },
+    ) = syncing.computeIfAbsent(principal) { Mutex() }.withLock { syncNow(principal, key, libraries, restricted, progress) }
 
-    private suspend fun syncNow(principal: String, key: String, libraries: Set<String>, restricted: Boolean) {
+    private suspend fun syncNow(principal: String, key: String, libraries: Set<String>, restricted: Boolean, progress: suspend (Int, Int) -> Unit) {
         val generation = clock.millis()
         update(principal) { db ->
             db.prepareStatement("""
@@ -194,6 +287,7 @@ internal class Catalog(
                 it.setInt(1, listed.size); it.setInt(2, listed.size - stale.size); it.setString(3, principal); it.setString(4, connection); it.executeUpdate()
             }
         }
+        progress(listed.size - stale.size, listed.size)
         val byId = listed.associateBy { upstreamId(it.id) }
         val gate = Semaphore(6)
         var done = listed.size - stale.size
@@ -217,6 +311,7 @@ internal class Catalog(
                         it.setInt(1, done); it.setString(2, principal); it.setString(3, connection); it.executeUpdate()
                     }
                 }
+                progress(done, listed.size)
             }
         }
         store.transaction { db ->
@@ -545,11 +640,15 @@ internal class Catalog(
     private fun update(principal: String, block: (Connection) -> Unit) = store.transaction { db -> block(db) }
 
     override fun close() {
-        // No background refresh may outlive its database or the Kavita client.
+        // No background refresh may outlive its database or the Kavita client. A queued sync of this library's finds
+        // it gone and says the library changed.
+        jobs?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.remove(connection, this)
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
     }
 
     companion object {
+        /** The failure a sync the owner cancelled records, so the reader's next visit doesn't start it again at once. */
+        const val STOPPED_BY_OWNER = "cancelled"
         /** Raised when the way books are read from Kavita changes, so the next sync reads every series again. */
         /** 6: tags (#99). */
         const val FORMAT = 6
@@ -634,3 +733,28 @@ internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { 
 
 /** The files WordPerch reads: EPUB, PDF (#124), and comic archives as CBZ, CB7 and CBR or their plain names (#125). */
 internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar")
+
+/** Kavita syncs in the job queue (#150): one kind for every library on the server, each sync run by its own catalog. */
+internal class CatalogSyncKind : JobKind {
+    override val id = ID
+    // Syncs are short and each reader's runs on its own; several at once, as before the queue.
+    override val lanes = 8
+    val catalogs = ConcurrentHashMap<String, Catalog>()
+
+    override suspend fun run(job: JobRun) {
+        val catalog = catalogs[job.subject.substringBeforeLast('/')] ?: throw JobFailure("library_changed")
+        catalog.runJob(job)
+    }
+
+    override fun advice(reason: String) = when (reason) {
+        "reader_signed_out" -> "This reader isn't signed in any more, so the server can't reach Kavita for them. Their next sync starts by itself when they open WordPerch again."
+        LibraryFailure.KEY_REJECTED -> "Kavita refused this reader's key. They sign in with Kavita again in Settings, and their next sync starts by itself."
+        "library_changed" -> "The library this sync was for has been replaced or removed. Nothing to do: the current library syncs when its readers open it."
+        "library_unreachable" -> "The library didn't answer. Check that Kavita is running and that the server can reach it, then try again."
+        else -> Jobs.advice(reason)
+    }
+
+    companion object {
+        const val ID = "catalog_sync"
+    }
+}

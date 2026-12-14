@@ -2031,6 +2031,76 @@
         }
       }
     },
+    "/api/v2/admin/jobs": {
+      "get": {
+        "operationId": "adminJobs",
+        "responses": {
+          "200": {
+            "description": "Every waiting, running, paused and failed job, then those finished in the last week",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerJobs"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/jobs/backup": {
+      "post": {
+        "operationId": "startBackupJob",
+        "description": "Queues a backup of the database and originals to a new folder in the server's backup directory, unless one is already waiting or running.",
+        "responses": {
+          "200": {
+            "description": "The jobs, with the backup queued",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerJobs"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/admin/jobs/{id}/{action}": {
+      "post": {
+        "operationId": "controlJob",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "action", "in": "path", "required": true, "schema": {"type": "string", "enum": ["pause", "resume", "cancel", "up", "down"]}}
+        ],
+        "responses": {
+          "200": {
+            "description": "The jobs after the change; 409 when the job can't do that in its state",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerJobs"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/jobs": {
+      "get": {
+        "operationId": "readerJobs",
+        "responses": {
+          "200": {
+            "description": "The reader's own jobs and the server's, without names or controls",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerJobs"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/jobs": {
+      "get": {
+        "operationId": "displayJobs",
+        "responses": {
+          "200": {
+            "description": "The jobs of the reader the TV reads for and the server's, without names or controls",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerJobs"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/overview": {
       "get": {
         "operationId": "adminOverview",
@@ -8930,6 +9000,35 @@
         "properties": {
           "version": {"type": "string", "minLength": 1, "description": "The release version, such as 0.1.0, or dev"},
           "build": {"type": "integer", "minimum": 0, "description": "The household build number; one build covers the server and every app built with it"}
+        }
+      },
+      "ServerJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "title", "state", "done", "createdAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string", "description": "catalog_sync, pdf_pages or backup; more kinds may follow"},
+          "title": {"type": "string", "description": "What the job does, without naming a reader"},
+          "reader": {"type": ["string", "null"], "description": "The reader it works for, for the owner only"},
+          "state": {"type": "string", "enum": ["queued", "running", "paused", "failed", "done", "cancelled"]},
+          "done": {"type": "integer", "minimum": 0},
+          "total": {"type": ["integer", "null"], "minimum": 0},
+          "etaSeconds": {"type": ["integer", "null"], "minimum": 0, "description": "Seconds left at the current run's pace"},
+          "failure": {"type": ["string", "null"]},
+          "advice": {"type": ["string", "null"], "description": "What to do about the failure"},
+          "actions": {"type": "array", "items": {"type": "string", "enum": ["pause", "resume", "cancel", "up", "down"]}},
+          "createdAt": {"type": "integer"},
+          "startedAt": {"type": ["integer", "null"]},
+          "finishedAt": {"type": ["integer", "null"]}
+        }
+      },
+      "ServerJobs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["jobs"],
+        "properties": {
+          "jobs": {"type": "array", "items": {"$ref": "#/components/schemas/ServerJob"}}
         }
       },
       "Showcase": {

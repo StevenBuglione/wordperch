@@ -98,6 +98,16 @@ suspend fun WordPerchClient.replyFeedback(id: String, body: String, upToChapter:
     change(HttpMethod.Post, "api/v2/admin/feedback/$id/reply") { json(FeedbackReply(body, upToChapter)) }.expect<Unit>()
 }
 
+/** Every job on the server for its owner (#150): waiting, running, paused and failed, then the last week's finished. */
+suspend fun WordPerchClient.adminServerJobs(): List<ServerJob> = http.get("api/v2/admin/jobs").expect<ServerJobs>().jobs
+
+/** Pauses, resumes, cancels or moves a job ([action]: pause, resume, cancel, up or down); the jobs after the change. */
+suspend fun WordPerchClient.controlJob(id: String, action: String): List<ServerJob> =
+    change(HttpMethod.Post, "api/v2/admin/jobs/$id/$action").expect<ServerJobs>().jobs
+
+/** Queues a backup of the database and originals; the jobs with it. */
+suspend fun WordPerchClient.startBackup(): List<ServerJob> = change(HttpMethod.Post, "api/v2/admin/jobs/backup").expect<ServerJobs>().jobs
+
 suspend fun WordPerchClient.serverSettings(): ServerSettings = http.get("api/v2/admin/settings").expect()
 
 suspend fun WordPerchClient.changeServerSettings(settings: ServerSettings): ServerSettings =

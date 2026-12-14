@@ -633,6 +633,10 @@ class WordPerchClient(
     /** The server's release-notes page, to open in a browser. */
     fun releaseNotesUrl(): String = "$baseUrl/release-notes"
 
+    /** This reader's jobs on the server and the server's own (#150), read-only; [display] for a paired TV. */
+    suspend fun serverJobs(display: Boolean = false): List<ServerJob> =
+        http.get(if (display) "api/v2/display/jobs" else "api/v2/jobs").ok<ServerJobs>().jobs
+
     suspend fun showcaseCover(path: String): ByteArray? =
         if (path.matches(Regex("showcase/[0-9]{1,2}"))) http.get("api/v2/$path").bytesOrNull() else null
 

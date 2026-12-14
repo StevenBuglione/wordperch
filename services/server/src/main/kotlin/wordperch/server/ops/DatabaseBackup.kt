@@ -37,7 +37,13 @@ private val permissions = PosixFilePermissions.asFileAttribute(PosixFilePermissi
 private val ownerOnly = PosixFilePermissions.fromString("rw-------")
 private val json = Json { prettyPrint = true }
 
-internal fun backupDatabase(store: Store, destination: Path, assets: Path? = null): DatabaseBackupManifest =
+/**
+ * Writes a verified snapshot to [destination], with the originals from [assets] when given. [step] hears each step done
+ * of the total (the database, then each original); it may throw to stop, and then nothing is left at [destination].
+ */
+internal fun backupDatabase(
+    store: Store, destination: Path, assets: Path? = null, step: (done: Int, total: Int) -> Unit = { _, _ -> },
+): DatabaseBackupManifest =
     publishDirectory(destination) { staging ->
         val file = staging.resolve(databaseName)
         store.dataSource.connection.use { live ->
@@ -45,7 +51,9 @@ internal fun backupDatabase(store: Store, destination: Path, assets: Path? = nul
             if (result != 0) throw SQLException("SQLite backup failed with code $result.")
         }
         Files.setPosixFilePermissions(file, ownerOnly)
-        val originals = assets?.let { copyOriginals(file, it, staging) }.orEmpty()
+        val count = if (assets == null) 0 else originalDigests(file).size
+        step(1, 1 + count)
+        val originals = assets?.let { copyOriginals(file, it, staging) { copied -> step(1 + copied, 1 + count) } }.orEmpty()
         val info = DatabaseBackupManifest(if (assets == null) 1 else 2, inspectDatabase(file), fileDigest(file), Files.size(file),
             Instant.now().toString(), originals)
         Files.writeString(staging.resolve(manifestName), json.encodeToString(info) + "\n")
@@ -108,6 +116,10 @@ internal fun restoreDatabaseBackup(source: Path, destination: Path, migrations: 
                 if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='metadata_schedule'").use { it.next() }) {
                     sql.executeUpdate("UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16)))")
                     sql.executeUpdate("UPDATE metadata_job SET state='blocked',fence=NULL,reason='restored_work_requires_review' WHERE state IN ('queued','running')")
+                }
+                // The restored server starts with an empty job queue (#150): nothing half-run from the snapshot resumes.
+                if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='server_job'").use { it.next() }) {
+                    sql.executeUpdate("DELETE FROM server_job")
                 }
                 if (sql.executeQuery("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='study_prompt_job'").use { it.next() }) {
                     sql.executeUpdate("""
@@ -173,9 +185,9 @@ private fun checkOriginal(path: Path, sha: String): Long {
     return size
 }
 
-private fun copyOriginals(database: Path, source: Path, staging: Path): List<OriginalBackup> {
+private fun copyOriginals(database: Path, source: Path, staging: Path, copied: (Int) -> Unit = {}): List<OriginalBackup> {
     val folder = Files.createDirectory(staging.resolve("originals"), permissions)
-    return originalDigests(database).map { sha ->
+    return originalDigests(database).mapIndexed { index, sha ->
         val from = originalPath(source, sha)
         val target = folder.resolve(from.fileName)
         require(Files.isRegularFile(from, NOFOLLOW_LINKS) && Files.size(from) in 1..MAX_ORIGINAL_BYTES) { "A referenced original EPUB is missing or too large." }
@@ -193,7 +205,7 @@ private fun copyOriginals(database: Path, source: Path, staging: Path): List<Ori
             }
         }
         Files.setPosixFilePermissions(target, ownerOnly)
-        OriginalBackup(sha, checkOriginal(target, sha))
+        OriginalBackup(sha, checkOriginal(target, sha)).also { copied(index + 1) }
     }
 }
 

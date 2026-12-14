@@ -547,6 +547,8 @@ internal object ReaderAccountStore {
         "automation_event", "automation",
         // Fonts the reader added (#144).
         "reader_font",
+        // Server jobs (#150) run for this reader: their syncs and the pages drawn for their books.
+        "server_job",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

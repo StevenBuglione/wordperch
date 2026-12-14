@@ -151,6 +151,8 @@ class FakeServer(
      * add, as a server without #133's folders does. Every name, place and count is made up.
      */
     private val librariesFixture: String? = null,
+    /** A "jobs" scene (#150): the owner's Admin → Jobs, and a reader's read-only list in Settings. Synthetic jobs. */
+    private val jobsFixture: Boolean = false,
 ) {
     // Loans as a server keeps them between the scene's requests (#100).
     private val loanDue = 1_799_798_400L // Jan 13, 2027, UTC
@@ -205,6 +207,36 @@ class FakeServer(
                 put("candidates", JsonArray(household.filter { it.first !in lentTo }.map { (id, name) -> buildJsonObject { put("id", id); put("name", name) } }))
             }
         }.toString()
+    }
+
+    private fun serverJobs(owner: Boolean): String {
+        val now = System.currentTimeMillis() / 1000
+        fun job(id: String, kind: String, title: String, reader: String?, state: String, done: Long, total: Long?, eta: Long?,
+                failure: String? = null, advice: String? = null, actions: List<String>, finished: Long? = null) = buildString {
+            append("{\"id\":\"$id\",\"kind\":\"$kind\",\"title\":\"${title.replace("\"", "\\\"")}\",\"state\":\"$state\",\"done\":$done")
+            if (owner && reader != null) append(",\"reader\":\"$reader\"")
+            total?.let { append(",\"total\":$it") }
+            eta?.let { append(",\"etaSeconds\":$it") }
+            failure?.let { append(",\"failure\":\"$it\"") }
+            advice?.let { append(",\"advice\":\"$it\"") }
+            append(",\"actions\":[${(if (owner) actions else emptyList()).joinToString(",") { "\"$it\"" }}]")
+            append(",\"createdAt\":${now - 600}")
+            finished?.let { append(",\"finishedAt\":$it") }
+            append("}")
+        }
+        val all = listOf(
+            job("j1", "catalog_sync", "Sync the library", "Ada", "running", 140, 412, 95, actions = listOf("pause", "cancel")),
+            job("j2", "pdf_pages", "Draw the pages of “The Tide Clock”", "Ben", "queued", 0, 48, null, actions = listOf("pause", "cancel", "down")),
+            job("j3", "backup", "Back up the server", null, "paused", 0, null, null, actions = listOf("resume", "cancel", "up")),
+            job("j4", "catalog_sync", "Sync the library", "Cleo", "failed", 30, 412, null, failure = "upstream_key_rejected",
+                advice = "Kavita refused this reader's key. They sign in with Kavita again in Settings, and their next sync starts by itself.",
+                actions = listOf("resume", "cancel"), finished = now - 3_600),
+            job("j5", "backup", "Back up the server", null, "done", 7, 7, null, actions = emptyList(), finished = now - 86_400),
+            job("j6", "pdf_pages", "Draw the pages of “Harbor Lights”", "Ada", "done", 212, 212, null, actions = emptyList(), finished = now - 2 * 86_400),
+        )
+        // A reader sees their own work and the server's: Ada's sync and the backup waiting.
+        val shown = if (owner) all else listOf(all[0], all[2])
+        return "{\"jobs\":[${shown.joinToString(",")}]}"
     }
 
     private val comicKind get() = comic?.substringBefore(':') ?: "sky"
@@ -730,6 +762,9 @@ class FakeServer(
                     7, 10, 15, revision = 2)
                 ok(json.encodeToString(wordperch.client.ReaderNotes(listOf(note))))
             }
+            // Server jobs (#150): the owner's full list, or a reader's own and the server's.
+            path.contains("api/v2/admin/jobs") -> ok(serverJobs(owner = true))
+            path.endsWith("api/v2/jobs") || path.endsWith("api/v2/display/jobs") -> ok(if (jobsFixture) serverJobs(owner = false) else "{\"jobs\":[]}")
             // The server's own build for About (#45): a development build unless WP_SERVER_BUILD names one.
             path.endsWith("api/v2/release") -> ok("""{"version":"0.1.0","build":${System.getenv("WP_SERVER_BUILD")?.toIntOrNull() ?: 0}}""")
             inboxFixture != null && path.endsWith("/inbox/seen") -> respond("", HttpStatusCode.NoContent)
@@ -778,7 +813,7 @@ class FakeServer(
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
             librariesFixture != null && path.contains("/admin/libraries") -> ok(libraries(librariesFixture))
-            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null || jobsFixture) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")

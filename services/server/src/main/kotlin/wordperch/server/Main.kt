@@ -1,6 +1,7 @@
 package wordperch.server
 
 import wordperch.server.release.releaseRoutes
+import wordperch.server.jobs.jobRoutes
 import wordperch.server.vault.vaultRoutes
 import wordperch.server.auth.enforceReaderPermissions
 import wordperch.server.intelligence.*
@@ -261,7 +262,8 @@ private fun run(args: Array<String>) {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
                 demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, aiSignIns = accounts.signIns,
-                automationOptions = automationOptions)
+                automationOptions = automationOptions,
+                backups = env["WORDPERCH_BACKUP_DIR"]?.let { Path(it).toAbsolutePath().normalize() } ?: state.resolve("backups"))
         }.start(wait = true)
     } finally {
         setup.active?.close()
@@ -308,7 +310,15 @@ internal fun Application.wordperch(
     aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
     automationOptions: wordperch.server.automation.AutomationOptions = wordperch.server.automation.AutomationOptions(),
     automationClock: java.time.Clock = java.time.Clock.systemUTC(),
+    /** Where backups started from Admin → Jobs go; by default a folder beside the database. */
+    backups: java.nio.file.Path = store.statePath.resolve("backups"),
 ) {
+    // The job queue (#150): a restart resumes what the last process left running.
+    val jobs = wordperch.server.jobs.Jobs(store)
+    jobs.register(wordperch.server.ops.BackupJobKind(store, backups))
+    setup?.jobs = jobs
+    jobs.start()
+    monitor.subscribe(io.ktor.server.application.ApplicationStopping) { jobs.close() }
     val automations = if (setup == null) null else wordperch.server.automation.AutomationService(
         store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock)
     // Readers' automations deliver their events every few seconds; a failure waits for its retry time (#108).
@@ -417,7 +427,7 @@ internal fun Application.wordperch(
         }
     }
     val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns,
-        automations)
+        automations, jobs)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -496,6 +506,7 @@ internal fun Application.wordperch(
             mcpRoutes(ctx)
             automationRoutes(ctx)
             releaseRoutes()
+            jobRoutes(ctx)
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
             }
@@ -551,4 +562,6 @@ internal class ServerContext(
     val aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
     /** Readers' automations (#108); null until a library is set up. */
     val automations: wordperch.server.automation.AutomationService? = null,
+    /** The long-running work the owner watches in Admin → Jobs (#150). */
+    val jobs: wordperch.server.jobs.Jobs? = null,
 )

@@ -37,6 +37,7 @@ internal class LibrarySetup(
         private set(value) {
             value?.accounts = accounts
             value?.homeModel = homeModel
+            value?.jobs = jobs
             field = value
         }
 
@@ -45,6 +46,13 @@ internal class LibrarySetup(
         set(value) {
             field = value
             active?.homeModel = value
+        }
+
+    /** The server's job queue (#150), handed to every library made here. */
+    @Volatile var jobs: wordperch.server.jobs.Jobs? = null
+        set(value) {
+            field = value
+            active?.jobs = value
         }
 
     /** The reader-account routes every library made here runs on (#191). */

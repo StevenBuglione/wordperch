@@ -82,6 +82,10 @@ import java.security.GeneralSecurityException
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.sql.Connection
+import wordperch.server.jobs.JobFailure
+import wordperch.server.jobs.JobKind
+import wordperch.server.jobs.JobRun
+import wordperch.server.jobs.Jobs
 import java.time.Clock
 import java.util.Base64
 import java.util.UUID
@@ -228,6 +232,22 @@ internal class Library(
     @Volatile internal var homeModel: HomeModel? = null
 
     private val memberCatalogs = members.associate { it.connection to Catalog(store, it.provider, it.connection, clock, ids, ownProgress = false) }
+
+    init {
+        // A queued sync that lost its reader's key (a restart, a resume) asks for it the way a request from them would.
+        val resolve: suspend (String) -> Unit = { principal -> withUpstream(grantForSchedule(principal)) { _, _, _ -> } }
+        catalog.resolve = resolve
+        memberCatalogs.values.forEach { it.resolve = resolve }
+    }
+
+    /** The server's job queue (#150), set by [LibrarySetup]: catalog syncs and drawing PDF pages run there. */
+    @Volatile internal var jobs: Jobs? = null
+        set(value) {
+            field = value
+            catalog.jobs = value
+            memberCatalogs.values.forEach { it.jobs = value }
+            value?.register(pdfPages)
+        }
     /** The sections of each other library, briefly remembered so a request doesn't ask every library for them. */
     private val memberSections = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
     /** Covers readers have opened, for the sign-in wall. */
@@ -1366,6 +1386,50 @@ internal class Library(
     private val pageGate = kotlinx.coroutines.sync.Semaphore(2)
 
     /**
+     * Draws every page of a PDF at one width ahead of the reader (#150), so turning a page doesn't wait for it. The
+     * pages drawn are kept as files, so a resumed or restarted job continues with the first page not drawn yet.
+     */
+    private val pdfPages = object : JobKind {
+        override val id = PDF_PAGES_JOB
+
+        override suspend fun run(job: JobRun) {
+            val digest = job.subject.substringBefore('/')
+            val width = job.subject.substringAfter('/').toIntOrNull()?.takeIf { it in PDF_PAGE_WIDTHS } ?: throw JobFailure("original_missing")
+            check(digest.matches(Regex("[a-f0-9]{64}")))
+            val path = staging.resolve("originals").resolve("$digest.epub")
+            if (!withContext(Dispatchers.IO) { Files.isRegularFile(path, NOFOLLOW_LINKS) }) throw JobFailure("original_missing")
+            val layout = layoutOf(digest, path)
+            val pages = layout.pages.size
+            fun kept(page: Int) = pageCache(digest).resolve("$page-$width.${if (layout.text) "png" else "jpg"}")
+            var done = withContext(Dispatchers.IO) { (1..pages).count { Files.isRegularFile(kept(it)) } }
+            job.progress(done.toLong(), pages.toLong())
+            for (page in 1..pages) {
+                val target = kept(page)
+                val drew = withContext(Dispatchers.IO) {
+                    pageGate.withPermit {
+                        if (Files.isRegularFile(target)) false
+                        else { writeAtomically(target, drawPage(layout, digest, path, page, width)); true }
+                    }
+                }
+                if (drew) {
+                    done++
+                    job.progress(done.toLong(), pages.toLong(), checkpoint = page.toString())
+                }
+            }
+        }
+
+        override fun advice(reason: String) = when (reason) {
+            "original_missing" -> "The book's file is no longer on the server. Its pages are drawn again the next time a reader opens it."
+            else -> Jobs.advice(reason)
+        }
+    }
+
+    /** Draws page [page] (from 1) of a prepared PDF or comic, [width] pixels wide. */
+    private fun drawPage(layout: PdfLayout, digest: String, path: Path, page: Int, width: Int): ByteArray =
+        if (layout.comic) Comic.render(path, page - 1, width, pageCache(digest).resolve("src"))
+        else Pdf.render(path, page - 1, width, layout.text)
+
+    /**
      * Page [page] (from 1) of a prepared PDF, [width] pixels wide, drawn once and then kept. Its tag names the
      * original, the page and the width, so a reader that already has [known] gets no bytes back.
      */
@@ -1378,11 +1442,23 @@ internal class Library(
         val tag = "\"$digest-$page-$width-1\""
         if (known == tag) return PageImage(tag, type, null)
         val kept = pageCache(digest).resolve("$page-$width.${if (layout.text) "png" else "jpg"}")
+        var drawn = false
         val bytes = withContext(Dispatchers.IO) {
             runCatching { Files.readAllBytes(kept) }.getOrNull() ?: pageGate.withPermit {
                 runCatching { Files.readAllBytes(kept) }.getOrNull()
-                    ?: (if (layout.comic) Comic.render(path, page - 1, width, pageCache(digest).resolve("src"))
-                        else Pdf.render(path, page - 1, width, layout.text)).also { runCatching { writeAtomically(kept, it) } }
+                    ?: drawPage(layout, digest, path, page, width).also { drawn = true; runCatching { writeAtomically(kept, it) } }
+            }
+        }
+        // A page drawn on demand means the rest aren't yet: the queue draws them ahead of the reader, once a day at most,
+        // so a job the owner cancelled isn't started again by the next page turn.
+        val queue = jobs
+        if (drawn && queue != null && layout.pages.size > 1 &&
+            withContext(Dispatchers.IO) { queue.wants(PDF_PAGES_JOB, "$digest/$width", 86_400) }) runCatching {
+            val grant = if (display) displayGrant(token).second else grant(token)
+            val title = runCatching { withNamedEdition(grant, edition) { _, _, name -> name } }.getOrNull()
+            withContext(Dispatchers.IO) {
+                queue.submit(PDF_PAGES_JOB, "$digest/$width", title?.let { "Draw the pages of “$it”" } ?: "Draw a book's pages", grant.id,
+                    unlessFinishedWithin = 86_400)
             }
         }
         return PageImage(tag, type, bytes)
@@ -1606,6 +1682,9 @@ internal class Library(
             DisplayReading(current.title, displayWord(db, current.edition, current.href, current.offset), current.revision)
         }
     }
+
+    /** The reader [token] is signed in as, or with [display], the reader a paired TV reads for. */
+    suspend fun readerId(token: String?, display: Boolean = false): String = (if (display) displayGrant(token).second else grant(token)).id
 
     private suspend fun displayGrant(token: String?): Pair<DisplayDevice, Grant> {
         if (token == null || !Regex("[A-Za-z0-9_-]{43}").matches(token)) throw ReaderFailure("sign_in_required")
@@ -5075,6 +5154,9 @@ private class Staged(val digest: String, val title: String, val publication: Epu
 private val scanPage = Regex("pdf-page-\\d{4,}|comic-page-\\d{4,}")
 /** A bookmark on a scanned page is this many steps from its top to its bottom. */
 internal const val SCAN_PAGE_DEPTH = 10_000
+
+/** The job kind that draws a PDF's pages ahead of the reader (#150); its subject is "<original digest>/<width>". */
+internal const val PDF_PAGES_JOB = "pdf_pages"
 
 internal class PageImage(val tag: String, val type: String, val bytes: ByteArray?)
 
