@@ -3107,6 +3107,11 @@ internal class Library(
         }
     }
 
+    /** A reader's own AI accounts, by choice id, and their default model in Settings: what a conversation answers with. */
+    internal fun aiAccounts(reader: String) = wordperch.server.intelligence.AiThreadStore.ReaderAccounts(
+        accounts.routesFor(reader).map { it.choiceId },
+        store.dataSource.connection.use { db -> Intelligence.preferences(db, reader).settings.defaultModel })
+
     /** The reader-account providers a reader may choose for a task (#191). Set by [LibrarySetup]. */
     @Volatile internal var accounts: AccountRoutes = AccountRoutes.NONE
 
@@ -4810,7 +4815,7 @@ internal class Library(
             // One background task for the whole book, whose chapters are its steps (#212): Activity and Admin show it,
             // and the owner's Stop ends the run between or during chapters.
             store.aiTasks.run(null, job.id, AiTaskKind.PREPARE_BOOKS, "Chapter summaries", AiTaskOrigin.BACKGROUND,
-                book = job.seriesId, provider = AiTaskProviders.of(chosen)) { task ->
+                book = job.seriesId) { task ->
             for ((href, spineIndex, slice) in resources) {
                 task.step(AiStepKind.READING, "Summarizing chapter ${completed + 1} of $total")
                 fun validateChapter(db: Connection) {

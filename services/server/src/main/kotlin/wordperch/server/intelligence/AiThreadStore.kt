@@ -63,6 +63,35 @@ internal class AiThreadStore(
     private val contexts = ListSerializer(AiContext.serializer())
     private fun encode(choice: AiModelChoice) = json.encodeToString(AiModelChoice.serializer(), choice)
 
+    /** A reader's own AI accounts by choice id, and their default model in Settings. */
+    class ReaderAccounts(val ids: List<String>, val settingsDefault: String? = null)
+
+    /** Where a reader's accounts come from: the library, once the routes are up. None until then. */
+    @Volatile var accounts: (reader: String) -> ReaderAccounts = { ReaderAccounts(emptyList()) }
+
+    /**
+     * Threads as the reader sees them: one whose saved model is not one of their accounts now, such as a model this
+     * server runs or an account they removed, shows and answers with their default account for its mode instead.
+     */
+    private fun resolved(reader: String, threads: List<AiThread>): List<AiThread> {
+        if (threads.isEmpty()) return threads
+        val mine = accounts(reader)
+        val known = mine.ids.toSet()
+        if (threads.all { it.choice?.account in known }) return threads
+        val picked = chosen(reader)
+        fun default(mode: String) = picked[mode]?.takeIf { it.account in known }
+            ?: (mine.settingsDefault?.takeIf { it in known } ?: mine.ids.firstOrNull())?.let { AiModelChoice(it) }
+        return threads.map { t -> if (t.choice?.account in known) t else t.copy(choice = default(t.mode)) }
+    }
+
+    /** A thread's model: null for the reader's default, or one of their own accounts. A model this server runs is refused. */
+    private fun usable(choice: AiModelChoice?): AiModelChoice? {
+        if (choice == null || choice.account.isBlank()) return null
+        if (!AiModelCatalog.offered(choice.account) || choice.account.length > 200 || (choice.model?.length ?: 0) > 200)
+            throw ReaderFailure("invalid_ai_thread")
+        return choice
+    }
+
     /** The answer being written in each thread: its task id and the work, which Stop cancels. */
     private class Writing(val task: String, val job: Job)
     private val writing = ConcurrentHashMap<String, Writing>()
@@ -109,7 +138,7 @@ internal class AiThreadStore(
             db.prepareStatement("""INSERT INTO ai_thread(id,principal_id,title,mode,book_id,book_title,choice,created_at,updated_at)
                 VALUES(?,?,?,?,?,?,?,?,?)""").use {
                 it.setString(1, id); it.setString(2, reader); it.setString(3, title); it.setString(4, input.mode)
-                it.setString(5, input.book); it.setString(6, bookTitle?.take(200)); it.setString(7, input.choice?.takeIf { c -> c.account.isNotBlank() }?.let(::encode))
+                it.setString(5, input.book); it.setString(6, bookTitle?.take(200)); it.setString(7, usable(input.choice)?.let(::encode))
                 it.setLong(8, at); it.setLong(9, at)
                 it.executeUpdate()
             }
@@ -146,7 +175,7 @@ internal class AiThreadStore(
                 AND m.text LIKE ? ESCAPE '\'))""")
             args += like; args += like
         }
-        return AiThreads(read("$where ORDER BY t.pinned DESC, t.updated_at DESC LIMIT 200", args))
+        return AiThreads(resolved(reader, read("$where ORDER BY t.pinned DESC, t.updated_at DESC LIMIT 200", args)))
     }
 
     fun page(reader: String, id: String): AiThreadPage = AiThreadPage(thread(reader, id), messages(id))
@@ -160,7 +189,7 @@ internal class AiThreadStore(
             change.title?.let { set("title", cleanTitle(it)) }
             change.pinned?.let { set("pinned", if (it) 1 else 0) }
             change.archived?.let { set("archived", if (it) 1 else 0) }
-            change.choice?.let { set("choice", it.takeIf { c -> c.account.isNotBlank() }?.let(::encode)) }
+            change.choice?.let { set("choice", usable(it)?.let(::encode)) }
         }
         return thread(reader, id).also { tasks.announce(reader, AiTaskEvent.Thread(it)) }
     }
@@ -190,11 +219,13 @@ internal class AiThreadStore(
         if (before.mode !in ANSWERED) throw ReaderFailure("ai_thread_mode_unsupported")
         if (input.context.size > 8) throw ReaderFailure("invalid_question")
         val message = AiMessage(input.operationId, id, AiRole.READER, listOf(AiPart.Text(text)), context = input.context, createdAt = now())
-        val choice = input.choice?.takeIf { it.account.isNotBlank() } ?: before.choice
+        // A conversation is answered by the reader's own account, never a model this server runs (#211): the pick, else
+        // the thread's, which falls back to their default account; with no account at all nothing is sent.
+        val choice = usable(input.choice) ?: before.choice ?: throw ReaderFailure("ai_model_required")
         val started = System.nanoTime()
         val job = scope.launch(AiTaskStore.Link(id, message.id), start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val reply = try {
-                answer(before.copy(choice = choice), message, earlier, choice?.account, input.operationId)
+                answer(before.copy(choice = choice), message, earlier, choice.account, input.operationId)
             } catch (stopped: CancellationException) {
                 AiAnswer(listOf(AiPart.Problem(AiTaskStore.STOPPED, problem(AiTaskStore.STOPPED))))
             } catch (failure: ReaderFailure) {
@@ -213,7 +244,7 @@ internal class AiThreadStore(
             insert(db, reader, message)
             db.prepareStatement("""UPDATE ai_thread SET updated_at=?, choice=?,
                 title=CASE WHEN ? THEN ? ELSE title END WHERE id=?""").use {
-                it.setLong(1, message.createdAt); it.setString(2, choice?.let(::encode))
+                it.setLong(1, message.createdAt); it.setString(2, encode(choice))
                 it.setBoolean(3, earlier.isEmpty() && before.title == "New conversation"); it.setString(4, cleanTitle(text))
                 it.setString(5, id)
                 it.executeUpdate()
@@ -319,7 +350,8 @@ internal class AiThreadStore(
     }
 
     private fun thread(reader: String, id: String): AiThread =
-        read("t.principal_id=? AND t.id=?", listOf(reader, id)).firstOrNull() ?: throw ReaderFailure("ai_thread_not_found")
+        read("t.principal_id=? AND t.id=?", listOf(reader, id)).firstOrNull()?.let { resolved(reader, listOf(it)).single() }
+            ?: throw ReaderFailure("ai_thread_not_found")
 
     private fun read(where: String, args: List<Any>): List<AiThread> = store.dataSource.connection.use { db ->
         db.prepareStatement("""SELECT t.id,t.title,t.mode,t.book_id,t.book_title,t.pinned,t.archived,t.choice,t.created_at,

@@ -105,8 +105,7 @@ internal class HomeEditions(
      */
     private suspend fun recorded(model: HomeModel, title: String, system: String, user: String, format: JsonObject, predict: Int) =
         store.aiTasks.run(null, UUID.randomUUID().toString(), wordperch.study.AiTaskKind.HOME_EDITION, title,
-            wordperch.study.AiTaskOrigin.BACKGROUND,
-            provider = wordperch.study.AiTaskProvider("home-library", AiTaskProviders.HOME_LIBRARY, "HL")) { task ->
+            wordperch.study.AiTaskOrigin.BACKGROUND) { task ->
             task.running(wordperch.study.AiStepKind.WRITING, "Writing")
             model.draft(system, user, format, predict)
         }

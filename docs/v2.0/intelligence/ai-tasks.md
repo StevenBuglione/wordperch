@@ -15,7 +15,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 | `preview` | Every connector sample, plan trial, companion practice and paired-runtime Explain, on the `RuntimeBroker` action. | It withdraws the request, as the screen's own Cancel does. |
 
 - **Status:**
-  - `queued`, while waiting for Home Library, which answers one request at a time; the step says so.
+  - `queued`, while waiting for a model that answers one request at a time; the step says so.
   - `running`.
   - `done`.
   - `stopped`.
@@ -24,7 +24,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 - **Provider:** the provider's #202 declaration supplies the label, the monogram and `via`.
   - The account line is `your plan`, `your account` or `your key`.
   - A free model (a `:free` id) shows as "Free · OpenRouter", with `free` set. The label comes from the server, so its wording changes in one place.
-  - This server's own Ollama model is Home Library.
+  - A run on a model this server runs itself names no provider: AI in the apps means the reader's own Claude, ChatGPT or OpenRouter account, so the apps never offer or mention another (#211).
 - **What was sent:** every model run records `sent` when its request leaves the server: how many passages and notes, and the destination by name ("Anthropic", "OpenAI", "OpenRouter", "your server"). A SENDING step says "Sent 6 passages to <model>" before "Writing". When the run ends, `summary` gives the collapsed line, such as "Read 6 passages".
 - **Queue:** a queued task carries `queue`, its place in line and the reason (`model_busy` or `after_task`).
 - **Retry:** `retryable` is set when the failure was the provider's, the network's or a restart's, or when a busy free model refused it.
@@ -75,9 +75,10 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 
   An answer carries its task, provider, what was sent, how long it took, and how far the reader had read.
 - **Answering:** a message is saved at once and answered in the background, so leaving the screen doesn't stop it. Its operation id names the AI task, and the task carries the thread and the message. The answer is saved as the next message when the task ends, written or not, and arrives on the task stream as a `message` event, with a `thread` event for the list. One answer is written at a time in a thread (`ai_thread_busy`, 409). A retry with the same operation id is the same send.
+- **Who answers:** always one of the reader's own accounts. A thread with no pick, or whose saved model is no longer one of their accounts (a model this server runs, or an account they removed), shows and answers with their default account for its mode. A reader with no account gets `ai_model_required` (422) and nothing is sent, and a thread can't be given a model this server runs (`invalid_ai_thread`, 422).
 - **Modes answered:** Ask; Explain, which asks about the selected passage from its quote (a follow-up leans on that question); and Words, which looks the message up as a word.
 - **Stop:** `POST .../threads/{id}/stop`, or Stop on the task in Activity, ends the answer on the server, even before its model has started; the thread saves "Stopped. Nothing more will be sent."
-- **Models:** `GET /api/v2/me/ai/models` is the composer's sheet: an `AiModelAccount` for each choice Settings lists (this server's model as Home Library, and each connected account), with what it costs, where text goes and whether it is free, and the default per mode. A mode's default is the model last picked in a thread of that mode, else the reader's default model, else the one "auto" would use. Discovery sends no book text.
+- **Models:** `GET /api/v2/me/ai/models` is the composer's sheet: an `AiModelAccount` for each of the reader's own accounts Settings lists (Claude, ChatGPT, OpenRouter), with what it costs, where text goes and whether it is free, and the default per mode. A model this server runs itself is never listed or made a default. A mode's default is the account last picked in a thread of that mode, else the reader's default in Settings when it is an account, else their first connected account. Discovery sends no book text.
 
 | Route | Answer |
 |---|---|

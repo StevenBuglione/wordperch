@@ -49,9 +49,19 @@ import wordperch.study.IntelligenceState
 import wordperch.study.ModelOption
 import wordperch.server.intelligence.AiModelCatalog
 import wordperch.study.AiThreadPage
+import java.time.Duration
+import wordperch.server.providers.AccountRoutes
+import wordperch.plugin.api.AccountStatus
+import wordperch.server.vault.CredentialVault
+import wordperch.server.providers.OpenRouterProvider
+import wordperch.server.providers.Reconciliation
+import wordperch.server.providers.VaultKeys
 import wordperch.study.AiSendResult
 
-/** Saved AI conversations (#211): threads, messages answered as tasks, search, Stop. A stand-in model and synthetic text. */
+/**
+ * Saved AI conversations (#211): threads, messages answered as tasks, search, Stop. They are answered by the reader's
+ * own account only, here a stand-in OpenRouter route with a synthetic key and synthetic text.
+ */
 class AiThreadTest {
     @get:Rule val directory = TemporaryFolder()
     private val json = Json { ignoreUnknownKeys = true }
@@ -82,6 +92,13 @@ class AiThreadTest {
             listOf("ask"), billing = "allowance")), automaticModelId = "account:claude"), chosen)
         assertEquals(mapOf("ask" to "account:claude", "explain" to "account:claude", "words" to "account:claude"),
             models.defaults.mapValues { it.value.account }, "a pick that's no longer offered falls back")
+        // This server's own model is never offered or made a default, even when "auto" would pick it.
+        val local = ModelOption("local:fixture", "fixture", "Ollama", "local", listOf("ask"), billing = "local")
+        val mixed = AiModelCatalog.of(IntelligenceState(models = listOf(local, ModelOption("account:claude", "a-model", "Claude",
+            "anthropic", listOf("ask"), billing = "allowance")), automaticModelId = "local:fixture"), mapOf("ask" to AiModelChoice("local:fixture")))
+        assertEquals(listOf("account:claude"), mixed.accounts.map { it.id })
+        assertTrue(mixed.defaults.values.all { it.account == "account:claude" }, mixed.defaults.toString())
+        assertEquals(AiModels(), AiModelCatalog.of(IntelligenceState(models = listOf(local), automaticModelId = "local:fixture"), emptyMap()))
     }
 
     @Test fun aThreadKeepsTheQuestionsAndAnswersAndEachAnswerIsATask() = testApplication {
@@ -106,14 +123,37 @@ class AiThreadTest {
                 }
             }
             val threads = f.store.aiThreads
+            // The reader's own OpenRouter account, connected and allowed: the only kind of model a conversation uses.
+            val router = StandInRouter()
+            val vault = CredentialVault(f.store, { f.library.vaultKey })
+            val openRouter = OpenRouterProvider(VaultKeys(vault), StandInRouter.ROUTE, router.base, Reconciliation(4, Duration.ofMillis(20)))
+            val account = "account:openrouter"
             try {
                 val thread = read<AiThread>(send("POST", base, """{"mode":"ask","book":"book"}"""))
                 assertEquals("The key", thread.bookTitle)
                 assertEquals("New conversation", thread.title)
                 assertEquals("Ask", thread.preview)
 
+                // A conversation needs one of the reader's accounts: this server's own model is never used or saved.
+                assertNull(thread.choice)
+                val unchosen = send("POST", "$base/${thread.id}/messages", """{"text":"Who has the iron key?","operationId":"${UUID.randomUUID()}"}""")
+                assertEquals(HttpStatusCode.UnprocessableEntity, unchosen.status)
+                assertTrue(unchosen.bodyAsText().contains("ai_model_required"))
+                assertEquals(HttpStatusCode.UnprocessableEntity,
+                    send("PATCH", "$base/${thread.id}", """{"choice":{"account":"${f.provider.choiceId}"}}""").status)
+                assertEquals(0, read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.size)
+                assertEquals(emptyList(), read<AiModels>(send("GET", "/app/api/v2/me/ai/models")).accounts, "this server's model isn't offered")
+
+                // The reader connects their OpenRouter account: a thread with no pick now shows and uses it.
+                setup.active!!.accounts = AccountRoutes(listOf(AccountRoutes.openRouter(openRouter, StandInRouter.MODEL)))
+                val signIn = openRouter.beginSignIn("one")
+                assertEquals(AccountStatus.CONNECTED, signIn.submit(signIn.prepare(router.good)))
+                f.store.transaction { db ->
+                    wordperch.server.providers.SpendConsents.accept(db, "one", "openrouter", wordperch.study.ConsentChange(20_000, 200_000), 1_700_000_000)
+                }
+                assertEquals(account, read<AiThreadPage>(send("GET", "$base/${thread.id}")).thread.choice?.account)
+
                 // A message is saved at once and answered in the background, as a task linked to the thread.
-                f.reply = """{"title":"Jory has the iron key","facts":["Mara left the iron key with Jory."],"followUps":["Where is Mara now?"]}"""
                 val heard = async(start = CoroutineStart.UNDISPATCHED) {
                     withTimeout(10_000) { f.store.aiTasks.events("one").filterIsInstance<AiTaskEvent.Message>().first { it.message.role == AiRole.ASSISTANT } }
                 }
@@ -133,14 +173,16 @@ class AiThreadTest {
                 assertTrue(answer.parts.first() is AiPart.Text, answer.parts.toString())
                 assertEquals("ask", (answer.parts.single { it is AiPart.Card } as AiPart.Card).kind)
                 val said = (answer.parts.first() as AiPart.Text).text
-                assertTrue(said.endsWith("\n• Mara left the iron key with Jory."), said)
-                assertEquals(AiPart.FollowUps(listOf("Where is Mara now?")), answer.parts.last())
+                assertTrue(said.startsWith("The old iron key"), said)
+                assertEquals(AiPart.FollowUps(listOf("Why did Mara walk home?")), answer.parts.last())
+                assertEquals(account, page.thread.choice?.account, "the default account answered, and is the thread's from now on")
                 assertEquals("Ask · " + said.lineSequence().first(), page.thread.preview)
                 assertNull(page.thread.liveTask)
                 assertEquals(2, page.thread.messages)
                 // The model ran, so the answer names its task, and the task names the thread and the message.
                 assertEquals(operation, answer.task)
-                assertEquals("Home Library", answer.provider?.label)
+                assertEquals(account, answer.provider?.id)
+                assertEquals("OpenRouter", answer.provider?.label)
                 assertNotNull(answer.sent)
                 val task = json.decodeFromString<AiTasks>(send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == operation }
                 assertEquals(thread.id, task.thread)
@@ -163,38 +205,49 @@ class AiThreadTest {
                     session = "$displayCookie=${f.tv}")).threads.map { it.id })
 
                 // One answer at a time; Stop ends it on the server and the thread says it was stopped.
-                val waiting = CountDownLatch(1)
-                val calling = CountDownLatch(1)
-                f.onChat = { calling.countDown(); waiting.await(10, TimeUnit.SECONDS) }
+                suspend fun streaming(before: Int) = withContext(Dispatchers.IO) {
+                    withTimeout(10_000) { while (router.posts() <= before) kotlinx.coroutines.delay(10) }
+                }
+                router.stallNextCompletion()
+                val posted = router.posts()
                 val second = UUID.randomUUID().toString()
                 val writing = read<AiSendResult>(send("POST", "$base/${thread.id}/messages",
                     """{"text":"And where is it now?","operationId":"$second"}"""))
                 assertEquals(second, writing.thread.liveTask)
                 assertEquals("Ask · writing", writing.thread.preview)
-                assertTrue(withContext(Dispatchers.IO) { calling.await(10, TimeUnit.SECONDS) }, "the stand-in model was called")
+                streaming(posted)
                 val busy = send("POST", "$base/${thread.id}/messages",
                     """{"text":"Hello?","operationId":"${UUID.randomUUID()}"}""")
                 assertEquals(HttpStatusCode.Conflict, busy.status, busy.bodyAsText())
                 assertEquals(HttpStatusCode.OK, send("POST", "$base/${thread.id}/stop").status)
-                waiting.countDown()
                 threads.settled(thread.id)
+                assertTrue(withContext(Dispatchers.IO) { router.closed.await(10, TimeUnit.SECONDS) }, "Stop closed the stream")
                 val stopped = read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last()
                 assertEquals("ai_task_stopped", (stopped.parts.single() as AiPart.Problem).code)
                 assertEquals(AiTaskStatus.STOPPED, json.decodeFromString<AiTasks>(
                     send("GET", "/app/api/v2/me/ai/tasks").bodyAsText()).recent.first { it.id == second }.status)
-                f.onChat = {}
 
                 // Stop from Activity, on the answer's task, stops the answer the same way.
-                val held = CountDownLatch(1); val reached = CountDownLatch(1)
-                f.onChat = { reached.countDown(); held.await(10, TimeUnit.SECONDS) }
+                router.stallNextCompletion()
+                val before = router.posts()
                 val third = UUID.randomUUID().toString()
                 read<AiSendResult>(send("POST", "$base/${thread.id}/messages", """{"text":"Who lit the lantern?","operationId":"$third"}"""))
-                assertTrue(withContext(Dispatchers.IO) { reached.await(10, TimeUnit.SECONDS) })
+                streaming(before)
                 assertEquals(HttpStatusCode.OK, send("POST", "/app/api/v2/me/ai/tasks/$third/cancel").status)
-                held.countDown()
                 threads.settled(thread.id)
                 assertEquals("ai_task_stopped", (read<AiThreadPage>(send("GET", "$base/${thread.id}")).messages.last().parts.single() as AiPart.Problem).code)
-                f.onChat = {}
+
+                // A saved choice that isn't one of the reader's accounts now, such as this server's model from before or an
+                // account they removed, reads as their default account, in the list, the page and the stream.
+                for (stale in listOf(f.provider.choiceId, "account:gone")) {
+                    f.store.transaction { db ->
+                        db.prepareStatement("UPDATE ai_thread SET choice=? WHERE id=?").use {
+                            it.setString(1, """{"account":"$stale"}"""); it.setString(2, thread.id); it.executeUpdate()
+                        }
+                    }
+                    assertEquals(account, read<AiThreadPage>(send("GET", "$base/${thread.id}")).thread.choice?.account, stale)
+                    assertEquals(account, read<AiThreads>(send("GET", base)).threads.single { it.id == thread.id }.choice?.account, stale)
+                }
 
                 // Renamed, pinned and archived; archived threads are listed apart.
                 val renamed = read<AiThread>(send("PATCH", "$base/${thread.id}", """{"title":"The iron key","pinned":true,"archived":true}"""))
@@ -204,8 +257,8 @@ class AiThreadTest {
                 assertEquals(listOf(thread.id), read<AiThreads>(send("GET", "$base?archived=true")).threads.map { it.id })
 
                 // Explain asks about the selected passage: the model is sent the reader's words and the quote.
-                val explain = read<AiThread>(send("POST", base, """{"mode":"explain","book":"book"}"""))
-                f.calls.clear()
+                val explain = read<AiThread>(send("POST", base, """{"mode":"explain","book":"book","choice":{"account":"$account"}}"""))
+                router.sent.clear()
                 read<AiSendResult>(send("POST", "$base/${explain.id}/messages",
                     """{"text":"Explain this passage","operationId":"${UUID.randomUUID()}",
                     "context":[{"kind":"selection","label":"Selection · Chapter 1","quote":"keep the lantern lit until morning"}]}"""))
@@ -213,18 +266,21 @@ class AiThreadTest {
                 val explained = read<AiThreadPage>(send("GET", "$base/${explain.id}")).messages.last()
                 assertEquals(AiRole.ASSISTANT, explained.role)
                 assertTrue(explained.parts.none { it is AiPart.Problem }, explained.parts.toString())
-                assertTrue(f.calls.any { it.contains("Explain this passage: “keep the lantern lit until morning”") }, f.calls.toString())
+                assertTrue(router.sent.any { it.toString().contains("Explain this passage: “keep the lantern lit until morning”") },
+                    router.sent.toString())
                 assertTrue(read<AiThreadPage>(send("GET", "$base/${explain.id}")).thread.preview!!.startsWith("Explain · "))
 
-                // The composer's model sheet lists this server's model, and a mode's default follows the reader's last pick.
+                // The composer's model sheet lists the reader's accounts only, never this server's own model, and a mode's
+                // default follows the reader's last pick.
                 val sheet = read<AiModels>(send("GET", "/app/api/v2/me/ai/models"))
-                val home = sheet.accounts.single { it.provider == "local" }
-                assertEquals("Home Library", home.label)
-                assertEquals(home.id, sheet.defaults["ask"]?.account)
-                read<AiThread>(send("PATCH", "$base/${explain.id}", """{"choice":{"account":"${home.id}","model":"${home.models.single().id}"}}"""))
-                assertEquals(AiModelChoice(home.id, home.models.single().id), read<AiModels>(send("GET", "/app/api/v2/me/ai/models")).defaults["explain"])
-                assertEquals(home.id, read<AiModels>(send("GET", "/app/api/v2/display/me/ai/models", session = "$displayCookie=${f.tv}"))
-                    .accounts.single().id)
+                val routed = sheet.accounts.single()
+                assertEquals(account, routed.id)
+                assertEquals("openrouter", routed.provider)
+                assertEquals(account, sheet.defaults["words"]?.account, "with no pick yet, a mode defaults to the connected account")
+                read<AiThread>(send("PATCH", "$base/${explain.id}", """{"choice":{"account":"$account","model":"${routed.models.single().id}"}}"""))
+                assertEquals(AiModelChoice(account, routed.models.single().id), read<AiModels>(send("GET", "/app/api/v2/me/ai/models")).defaults["explain"])
+                assertEquals(listOf(account), read<AiModels>(send("GET", "/app/api/v2/display/me/ai/models", session = "$displayCookie=${f.tv}"))
+                    .accounts.map { it.id })
 
                 // A mode a thread doesn't answer yet says so before saving anything.
                 val recap = read<AiThread>(send("POST", base, """{"mode":"recap","book":"book"}"""))
@@ -238,7 +294,7 @@ class AiThreadTest {
                 assertEquals(HttpStatusCode.Forbidden, client.delete("$base/${recap.id}") {
                     header(HttpHeaders.Cookie, reader); header(HttpHeaders.Origin, "https://untrusted.test")
                 }.status)
-            } finally { setup.active?.close() }
+            } finally { setup.active?.close(); router.close() }
         } }
     }
 }

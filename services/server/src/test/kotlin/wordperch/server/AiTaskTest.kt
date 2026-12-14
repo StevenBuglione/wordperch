@@ -251,7 +251,7 @@ class AiTaskTest {
                 assertEquals(AiTaskStatus.DONE, described.status)
                 assertEquals("Mara", described.title)
                 assertEquals("The key", described.bookTitle)
-                assertEquals("Home Library", described.provider?.label)
+                assertNull(described.provider, "a run on this server's own model names no provider")
                 assertEquals(listOf(AiStepKind.SENDING, AiStepKind.WRITING), described.steps.map { it.kind }.takeLast(2))
                 assertEquals("xray", described.mode)
                 val sent = assertNotNull(described.sent, "every model run says what it sent")

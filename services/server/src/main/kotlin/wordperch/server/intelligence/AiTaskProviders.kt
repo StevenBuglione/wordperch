@@ -9,14 +9,11 @@ import wordperch.study.AiTaskProvider
 
 /**
  * Who answers a task, as Activity and the chat show it (#211): the provider's #202 branding, and a plain account line.
- * This server's own model is "Home Library", whatever model it pins.
+ * AI in the apps means the reader's own Claude, ChatGPT or OpenRouter account, so only those are named. A run on a
+ * model this server runs itself names no provider: Activity and the answer line never offer or mention one.
  */
 internal object AiTaskProviders {
-    const val HOME_LIBRARY = "Home Library"
-
-    fun of(choice: LocalChoice): AiTaskProvider = choice.account?.let(::of) ?: of(choice.provider!!)
-
-    fun of(provider: LocalReadingProvider) = AiTaskProvider(provider.choiceId, HOME_LIBRARY, "HL", model = provider.model)
+    fun of(choice: LocalChoice): AiTaskProvider? = choice.account?.let(::of)
 
     fun of(route: AccountRoute): AiTaskProvider {
         val declared = route.connections.declaration

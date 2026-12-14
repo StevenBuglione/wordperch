@@ -38,9 +38,9 @@ class AiTaskFollowTest {
                 "/api/v2/me/ai/threads" -> respond("""{"threads":[$THREAD]}""", HttpStatusCode.OK, json)
                 "/api/v2/me/ai/threads/t-1" -> respond("""{"thread":$THREAD,"messages":[{"id":"m-1","thread":"t-1","role":"reader",
                     "parts":[{"type":"text","text":"Who is Jory?"}],"createdAt":1}]}""", HttpStatusCode.OK, json)
-                "/api/v2/me/ai/models" -> respond("""{"accounts":[{"id":"local:home","provider":"local","label":"Home Library",
-                    "monogram":"HL","costLine":"Runs on your server","privacyLine":"Stays on your server","models":[{"id":"m","label":"m"}]}],
-                    "defaults":{"ask":{"account":"local:home"}}}""", HttpStatusCode.OK, json)
+                "/api/v2/me/ai/models" -> respond("""{"accounts":[{"id":"account:claude","provider":"anthropic","label":"Claude",
+                    "monogram":"C","costLine":"Uses your plan's limits","privacyLine":"Sent to Anthropic","models":[{"id":"m","label":"m"}]}],
+                    "defaults":{"ask":{"account":"account:claude"}}}""", HttpStatusCode.OK, json)
                 else -> respond("", HttpStatusCode.NotFound)
             }
         }
@@ -77,7 +77,7 @@ class AiTaskFollowTest {
         model.signedIn(ReaderProfile("reader-1", "Reader", "reader"))
         val chats = assertNotNull(model.aiChats)
         assertEquals(listOf("t-1"), chats.threads.first { it.isNotEmpty() }.map { it.id })
-        assertEquals("local:home", chats.models.first { it.accounts.isNotEmpty() }.defaults["ask"]?.account)
+        assertEquals("account:claude", chats.models.first { it.accounts.isNotEmpty() }.defaults["ask"]?.account)
         assertEquals(listOf("m-1"), chats.messages("t-1").first { it.isNotEmpty() }.map { it.id })
         // Activity's Open goes to the task's conversation.
         assertNotNull(model.openAiThread).invoke(wordperch.study.AiTask("op-1", wordperch.study.AiTaskKind.ASK, AiTaskStatus.DONE,

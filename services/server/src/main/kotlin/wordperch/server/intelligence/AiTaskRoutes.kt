@@ -108,6 +108,7 @@ internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS
  */
 private fun Route.aiThreadRoutes(ctx: ServerContext) {
     val threads = ctx.store.aiThreads
+    threads.accounts = { reader -> ctx.setup?.active?.aiAccounts(reader) ?: AiThreadStore.ReaderAccounts(emptyList()) }
     for (display in listOf(false, true)) {
         val base = if (display) "/api/v2/display/me/ai/threads" else "/api/v2/me/ai/threads"
         val cookie = if (display) displayCookie else readerCookie
