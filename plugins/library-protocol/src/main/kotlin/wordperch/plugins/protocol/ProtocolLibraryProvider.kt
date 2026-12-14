@@ -2,6 +2,7 @@ package wordperch.plugins.protocol
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.java.Java
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.header
@@ -138,12 +139,22 @@ class ProtocolLibraryProvider private constructor(
             Cover(type!!, bounded(response, MAX_COVER).takeIf { it.isNotEmpty() } ?: throw LibraryFailure(LibraryFailure.CONTRACT))
         }
 
-    override suspend fun content(link: ReaderLink, book: String, limit: Long, sink: ContentSink): ContentReceipt =
-        call(HttpMethod.Get, listOf("v1", "books", book, "content"), link, content = true) { response ->
+    override suspend fun content(link: ReaderLink, book: String, limit: Long, sink: ContentSink): ContentReceipt {
+        // Once the library has promised a length, a connection that ends before it is a short book however it surfaces.
+        // The JDK's client may report it from the exchange rather than from the body's reads, sometimes before this
+        // block has seen the headers; it then says so in its own words.
+        var promised = false
+        val short = { error: Throwable ->
+            val causes = generateSequence(error) { it.cause }
+            causes.none { it is HttpRequestTimeoutException || it is java.net.SocketTimeoutException } &&
+                (promised || causes.any { it is java.io.IOException && it.message.orEmpty().startsWith("fixed content-length:") })
+        }
+        return call(HttpMethod.Get, listOf("v1", "books", book, "content"), link, content = true, incomplete = short) { response ->
             val declared = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf { it >= 0 }
                 ?: throw LibraryFailure(LibraryFailure.CONTRACT)
             val expected = sha256Of(response.headers["Repr-Digest"]) ?: throw LibraryFailure(LibraryFailure.CONTRACT)
             if (declared > limit) throw LibraryFailure(LibraryFailure.TOO_LARGE)
+            promised = true
             val digest = MessageDigest.getInstance("SHA-256")
             val input = response.bodyAsChannel()
             val buffer = ByteArray(32 * 1024)
@@ -170,6 +181,7 @@ class ProtocolLibraryProvider private constructor(
             if (total != declared || !sha256.contentEquals(expected)) throw LibraryFailure(LibraryFailure.INCOMPLETE)
             ContentReceipt(total, sha256.joinToString("") { "%02x".format(it) }, declared)
         }
+    }
 
     override suspend fun progress(link: ReaderLink, book: String): ProgressLocator? =
         call(HttpMethod.Get, listOf("v1", "books", book, "progress"), link) { response ->
@@ -243,8 +255,8 @@ class ProtocolLibraryProvider private constructor(
     private suspend fun <T> call(
         method: HttpMethod, path: List<String>, link: ReaderLink?, query: Map<String, String> = emptyMap(), body: JsonElement? = null,
         accept: Set<Int> = emptySet(), rejected: String = LibraryFailure.KEY_REJECTED, content: Boolean = false,
-        read: suspend (HttpResponse) -> T,
-    ): T = request(http, base, method, path, link, query, body, content) { response ->
+        incomplete: (Throwable) -> Boolean = { false }, read: suspend (HttpResponse) -> T,
+    ): T = request(http, base, method, path, link, query, body, content, incomplete) { response ->
         val status = response.status.value
         if (status in 200..299 || status in accept) read(response)
         else throw failureOf(status, bounded(response, MAX_ERROR, overflow = false), rejected, content)
@@ -300,7 +312,7 @@ class ProtocolLibraryProvider private constructor(
 
         private suspend fun <T> request(
             http: HttpClient, base: String, method: HttpMethod, path: List<String>, link: ReaderLink?, query: Map<String, String>,
-            body: JsonElement?, long: Boolean, read: suspend (HttpResponse) -> T,
+            body: JsonElement?, long: Boolean, incomplete: (Throwable) -> Boolean = { false }, read: suspend (HttpResponse) -> T,
         ): T {
             if (link != null && !isCredential(link.secret)) throw LibraryFailure(LibraryFailure.KEY_REJECTED)
             val url = base + "/" + path.joinToString("/", transform = ::encode) +
@@ -331,6 +343,8 @@ class ProtocolLibraryProvider private constructor(
             } catch (error: Exception) {
                 val causes = generateSequence<Throwable>(error) { it.cause }
                 throw LibraryFailure(when {
+                    // A book's body that broke off after its length was promised; a stall stays unavailable.
+                    incomplete(error) -> LibraryFailure.INCOMPLETE
                     causes.any { it is SSLException } -> LibraryFailure.TLS_ERROR
                     causes.any { it is UnknownHostException } -> LibraryFailure.DNS_ERROR
                     else -> LibraryFailure.UNAVAILABLE

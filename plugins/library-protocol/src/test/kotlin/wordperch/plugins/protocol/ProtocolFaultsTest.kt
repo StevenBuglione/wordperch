@@ -108,6 +108,10 @@ class ProtocolFaultsTest {
                     out.write("HTTP/1.1 200 OK\r\n${headers}Content-Length: ${body.size}\r\nConnection: close\r\n\r\n".encodeToByteArray())
                     out.write(if (discovery) body else body.copyOf(body.size / 2))
                     out.flush()
+                    // Hang up cleanly: finish sending, then read until the client is done, so closing sends no reset.
+                    c.shutdownOutput()
+                    c.soTimeout = 5_000
+                    try { c.getInputStream().readAllBytes() } catch (_: Exception) {}
                 }
             }
         }
