@@ -69,8 +69,12 @@ import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import wordperch.client.AiReadEntry
+import wordperch.client.AiConnection
+import wordperch.client.AiConnections
 import wordperch.client.ApiException
 import wordperch.client.CredentialSlot
+import wordperch.study.providers.PersonalAccounts
+import wordperch.study.providers.Provider
 import wordperch.client.CredentialStatus
 import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
@@ -120,6 +124,7 @@ import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Failed
 import wordperch.ui.screens.HomeRow
 import wordperch.ui.screens.Load
+import wordperch.ui.screens.Loaded
 import wordperch.ui.screens.Route
 import wordperch.ui.screens.Session
 import wordperch.ui.screens.afterAMoment
@@ -626,10 +631,8 @@ fun SettingsScreen(model: AppModel) {
         add(Category("Privacy", WpIcons.shieldCheck, "What the AI read") {
             YourData(model, client, data, askKeep, server, ui, scope, reader != null)
         })
-        add(Category("Connected accounts", WpIcons.link, if (reader == null || !asks) "Kavita" else "Kavita and AI") {
+        add(Category("Connected accounts", WpIcons.link, "Kavita") {
             ServerAccounts(model, ui)
-            // AI accounts are Intelligence.
-            if (asks) ProviderSettings(model, ui, connectedAccounts = true)
         })
         if (reader != null) add(Category("Account", WpIcons.user, null) {
             Group("Account") {
@@ -861,9 +864,13 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
     val tv = model.isTv
     val display = model.session is Session.Display
     val loaded = rememberLoad(client, display, ui.vault) { client.credentials(display) }
-    // Intelligence keys are Intelligence: out of sight when the owner turned it off.
-    fun shown(kind: String) = kind != "intelligence" || model.canAsk
-    val footer = if (tv) "Manage on your phone or the web." else "Your server keeps these encrypted and never shows them again, to you or its owner."
+    // AI accounts are one list under Intelligence (#27); this page keeps the library's.
+    fun shown(kind: String) = kind == "library"
+    val footer = when {
+        tv -> "Manage on your phone or the web."
+        model.canAsk -> "Your server keeps these encrypted and never shows them again, to you or its owner. AI accounts are under Intelligence."
+        else -> "Your server keeps these encrypted and never shows them again, to you or its owner."
+    }
     Group("On your server", footer) {
         when (val state = loaded.state) {
             is Load.Loading -> Option("Loading…", Trailing.None)
@@ -888,10 +895,11 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
 }
 
 @Composable
-private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialStatus, replaceable: Boolean) {
+private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialStatus, replaceable: Boolean, note: String? = null) {
     val client = model.client ?: return
     val kavita = secret.provider == "kavita"
     val footer = when {
+        note != null -> note
         replaceable && secret.state == "needs_relink" -> "${secret.title.substringBefore(' ')} stopped accepting this. Replace it to keep using it."
         replaceable && secret.state == "expired" -> "This has expired. Replace it to keep using it."
         else -> secret.slot().purpose()
@@ -901,7 +909,7 @@ private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialSt
         Option("Last used", Trailing.Value(usedAgo(secret.lastUsedAt)?.replaceFirstChar(Char::uppercase) ?: "Not yet"))
         secret.label?.let { Option("Name", Trailing.Value(it)) }
     }
-    if (secret.provider in CONSENT_PROVIDERS) ConsentRow(client, ui, secret.provider)
+    if (replaceable && secret.provider in CONSENT_PROVIDERS) ConsentRow(client, ui, secret.provider)
     Group(null) {
         if (replaceable) Option("Replace", Trailing.Next { ui.secretFor = secret.slot() })
         Option("Remove", Trailing.Next {
@@ -923,78 +931,233 @@ private fun CredentialPage(model: AppModel, ui: SettingsUi, secret: CredentialSt
     }
 }
 
+/** Everything the Accounts and Permissions sections show: the server's AI accounts and the secrets the vault keeps. */
+internal class AiOverview(val connections: AiConnections, val kept: List<CredentialStatus>)
+
 @Composable
-private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts: Boolean = false) {
-    val reader = (model.session as? Session.Reader)?.profile ?: return
-    if (model.isTv) return
-    val accounts = remember(model.server, reader.id, model.platform) {
-        model.server?.let { model.platform.accounts(it, reader.id) }
-    }
-    if (accounts?.sampleOnly == true) {
-        // Never offer normal account slots or unrelated providers in a disposable session.
-        if (connectedAccounts) Group("WordPerch Personal") {
-            Option("Explain preview", Trailing.Next {
-                ui.page = Page("Intelligence") { IntelligenceSettings(model, ui) }
-            }, "Review the sample or end this session.")
+private fun rememberAiOverview(model: AppModel, ui: SettingsUi): Loaded<AiOverview>? {
+    val client = model.client ?: return null
+    val display = model.session is Session.Display
+    return key(client, model.session, ui.aiReload, ui.vault) {
+        rememberLoad {
+            val connections = client.aiConnections()
+            // An older server has no vault; the accounts it offers still show.
+            val kept = try { client.credentials(display).credentials } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { emptyList() }
+            AiOverview(connections, kept.filter { it.kind == "intelligence" })
         }
-        return
     }
-    ProviderList(accounts) { provider, slot ->
-        // This instance belongs to the open page, not either layout. Disposing
-        // AccountControls cancels browser sign-in, so only do it on a real exit.
+}
+
+/** A key or sign-in the vault keeps that no account the server offers covers any more, such as one the owner turned off. */
+internal fun AiOverview.leftover() = kept.filter { secret ->
+    connections.connections.none { it.provider == secret.provider || it.credential == "${secret.kind}/${secret.provider}" }
+}
+
+/** The routes a reader's own device still runs itself until the server covers them (#171); never one the server offers. */
+internal fun deviceRoutes(accounts: PersonalAccounts?, overview: AiOverview?): List<Provider> {
+    if (accounts == null || accounts.sampleOnly) return emptyList()
+    // A provider the server offers, or whose key the vault already keeps, is never listed twice.
+    val served = overview?.connections?.connections.orEmpty().map { it.provider }.toSet() + overview?.kept.orEmpty().map { it.provider }
+    return Provider.entries.filter { it in accounts.supported && it.name.lowercase() !in served }
+}
+
+/**
+ * Accounts (#27): one list of the reader's AI accounts. Rows from the server come first (#101, #91), then any route
+ * this device still runs itself, marked "On this device", then a paired computer. A TV only shows them, with a QR
+ * code the reader's phone scans to sign in there. Values and handles never appear.
+ */
+@Composable
+private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOverview>, pairing: Boolean = false, planTrial: Boolean = false) {
+    val client = model.client ?: return
+    val overview = (load.state as? Load.Ready)?.value
+    val tv = model.isTv || overview?.connections?.signInHere == false
+    val reader = (model.session as? Session.Reader)?.profile
+    val device = remember(model.server, reader?.id, model.platform) {
+        if (model.isTv || reader == null) null else model.server?.let { model.platform.accounts(it, reader.id) }
+    }
+    // A QR code scanned on this phone: start that provider's sign-in here, as the same reader.
+    val pending = model.pendingAiHandoff
+    LaunchedEffect(pending, overview) {
+        val (provider, reference) = pending ?: return@LaunchedEffect
+        val state = overview ?: return@LaunchedEffect
+        model.pendingAiHandoff = null
+        if (tv) return@LaunchedEffect
+        val connection = state.connections.connections.firstOrNull { it.provider == provider }
+        if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
+        else ui.ai = AiSheetRequest(connection, reference = reference)
+    }
+    val routes = deviceRoutes(device, overview)
+    val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
+    val none = overview != null && overview.connections.connections.isEmpty() && overview.leftover().isEmpty() &&
+        routes.isEmpty() && !(pairing && !tv)
+    Group("Your AI accounts", when {
+        none -> null
+        tv -> "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
+        routes.isNotEmpty() -> "Sign-ins and keys stay on your server. Accounts marked On this device stay on this device until your server runs them."
+        else -> "Sign in with your own account. Sign-ins and keys stay on your server, never on this device."
+    }) {
+        when (val state = load.state) {
+            is Load.Loading -> Option("Loading…", Trailing.None)
+            is Load.Failed -> Option("Accounts unavailable", if (tv) Trailing.None else Trailing.Action("Try again", run = load.retry), state.message)
+            is Load.Ready -> {
+                val view = state.value
+                for (connection in view.connections.connections) {
+                    val key = connection.method == "api_key"
+                    val trailing = when {
+                        tv && connection.state == "connected" -> Trailing.None
+                        tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, tv = true) }
+                        connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
+                        connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
+                        connection.state == "needs_sign_in" -> Trailing.Action(if (key) "Replace key" else "Sign in again", ButtonKind.PRIMARY) {
+                            ui.ai = AiSheetRequest(connection)
+                        }
+                        else -> Trailing.Action(if (key) "Add key" else "Connect", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) }
+                    }
+                    Option(connection.label, trailing, aiRowNote(connection, now, tv))
+                }
+                for (secret in view.leftover()) {
+                    val note = "${secret.summary()} · Not offered by your server"
+                    if (tv) Option(secret.title, Trailing.None, note)
+                    else Option(secret.title, Trailing.Next {
+                        ui.page = Page(secret.title) {
+                            CredentialPage(model, ui, secret, replaceable = false,
+                                note = "Your server no longer offers ${secret.title.substringBefore(' ')}, so nothing uses this. Remove it if you don’t need it.")
+                        }
+                    }, note)
+                }
+                if (device != null && reader != null) for (provider in routes) key(provider) { DeviceAccount(model, ui, provider, device, reader.id) }
+                if (pairing && !tv) {
+                    val title = if (planTrial) "Personal connections" else "Try the connector"
+                    Option(title, Trailing.Next {
+                        ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, planTrial) } }
+                    }, "Paired computer · " + if (planTrial) "One-time ChatGPT trial" else "A private sample with no account or charges")
+                }
+                if (none) Option("None available", Trailing.None, "Your server’s owner hasn’t turned on any AI accounts.")
+            }
+        }
+    }
+}
+
+private fun confirmDisconnect(client: WordPerchClient, ui: SettingsUi, connection: AiConnection) {
+    ui.confirm = Confirm("Disconnect ${connection.label}?",
+        "This removes your ${connection.label} sign-in from your server, on all your devices. " +
+            "To end it at ${connection.domain} too, sign out there.", "Disconnect") {
+        val gone = client.disconnectAi(connection.provider)
+        ui.aiReload++
+        if (!gone.removed) ui.note = "Couldn’t confirm sign-out at ${connection.domain}. Sign out there to finish."
+    }
+}
+
+/** A route this device still runs itself, until the server covers it (#171). Its page is the device's own controls. */
+@Composable
+private fun DeviceAccount(model: AppModel, ui: SettingsUi, provider: Provider, accounts: PersonalAccounts, reader: String) {
+    var summary by remember(accounts, provider) { mutableStateOf<AccountSummary?>(null) }
+    LaunchedEffect(accounts, provider) { summary = accounts.overview(provider) }
+    val slot = summary?.slot ?: 0
+    Option(provider.title, Trailing.Next {
+        // This instance belongs to the open page. Disposing AccountControls cancels browser sign-in, so only do it on a real exit.
         val detail = movableContentOf {
-            key(reader.id, accounts) { ProviderDetail(model, provider, accounts, slot) { ui.planInfo = true } }
+            key(reader, accounts) { ProviderDetail(model, provider, accounts, slot) { ui.planInfo = true } }
         }
         ui.page = Page(provider.title) { detail() }
+    }, "On this device · " + (summary?.label ?: "Checking…"))
+}
+
+/**
+ * Permissions (#27): what each feature may use, and for each AI account the server offers, what it may run, who pays
+ * and what it receives, in the provider's own declared words (#17). Read-only on a TV.
+ */
+@Composable
+private fun PermissionsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOverview>, byFeature: Pair<String, () -> Unit>?) {
+    val tv = model.isTv
+    val offered = (load.state as? Load.Ready)?.value?.connections?.connections.orEmpty().filter { it.tasks.isNotEmpty() }
+    if (offered.isEmpty() && byFeature == null) return
+    Group("Permissions", "Private books never go to an AI account. Disconnecting an account stops it on every device.") {
+        byFeature?.let { (value, open) -> Option("By feature", Trailing.Next(value, open), "Which model each feature uses.") }
+        for (connection in offered) {
+            val note = permissionNote(connection)
+            if (tv) Option(connection.label, Trailing.None, note)
+            else Option(connection.label, Trailing.Next {
+                ui.page = Page(connection.label) { AccountPermissions(model, ui, connection) }
+            }, note)
+        }
+    }
+}
+
+/** "May run Explain, Recap and Quiz · Not connected", one account's line under Permissions. */
+internal fun permissionNote(connection: AiConnection): String {
+    val tasks = connection.tasks.map(::taskName)
+    val list = when (tasks.size) {
+        0 -> "nothing yet"
+        1 -> tasks[0]
+        else -> tasks.dropLast(1).joinToString(", ") + " and " + tasks.last()
+    }
+    return "May run $list" + when (connection.state) {
+        "connected" -> ""
+        "needs_sign_in" -> " · Needs sign-in again"
+        else -> " · Not connected"
+    }
+}
+
+@Composable
+private fun AccountPermissions(model: AppModel, ui: SettingsUi, connection: AiConnection) {
+    Group("May run", "Choose which model each feature uses under By feature.") {
+        for (task in connection.tasks) Option(taskName(task), Trailing.None)
+    }
+    // A kept key sends nothing until the reader allows it, once, with their spend limits (#17).
+    val client = model.client
+    if (client != null && connection.method == "api_key" && connection.provider in CONSENT_PROVIDERS && connection.state != "signed_out")
+        ConsentRow(client, ui, connection.provider)
+    Group(null) {
+        connection.cost?.let { Option("Who pays", Trailing.None, it) }
+        connection.dataHandling?.let { Option("What it receives", Trailing.None, it) }
+        Option("Private books", Trailing.None, "Never sent to ${connection.label}, or to any other AI account.")
     }
 }
 
 /**
- * The AI accounts each reader signs in to with their own account (#101). The sign-in stays on the server. A TV only
- * shows them, with a QR code the reader's phone scans to sign in there. Nothing shows when the owner turned none on.
+ * Usage (#27, #52): the reader's own totals and limits, then their recent requests and any whose charge is unconfirmed.
+ * Calm at every level: a warning from 80 % and a plain stop at the limit, each saying what still works. Never on a
+ * shared screen: the server sends no totals to a paired TV.
  */
 @Composable
-private fun AiAccounts(model: AppModel, ui: SettingsUi) {
-    val client = model.client ?: return
-    val load = key(client, model.session, ui.aiReload) { rememberLoad { client.aiConnections() } }
-    val state = (load.state as? Load.Ready)?.value ?: return
-    if (state.connections.isEmpty()) return
-    val tv = model.isTv || !state.signInHere
-    // A QR code scanned on this phone: start that provider's sign-in here, as the same reader.
-    val pending = model.pendingAiHandoff
-    LaunchedEffect(pending, state) {
-        val (provider, reference) = pending ?: return@LaunchedEffect
-        model.pendingAiHandoff = null
-        if (tv) return@LaunchedEffect
-        val connection = state.connections.firstOrNull { it.provider == provider }
-        if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
-        else ui.ai = AiSheetRequest(connection, reference = reference)
+private fun UsageSection(model: AppModel, ui: SettingsUi, state: IntelligenceState) {
+    if (model.isTv) return
+    val usage = state.usage
+    val unknown = state.recent.count { it.state == "unknown" }
+    val planUnknown = state.recent.any { it.needsPlanReview }
+    val limited = usage != null && (usage.limits.daily != null || usage.limits.monthly != null)
+    val footer = when {
+        planUnknown -> "An unconfirmed request may have used your plan. Check usage before trying again."
+        usage?.limitNote() != null -> usage.limitNote()
+        limited -> "Your server owner sets these limits. A request counts once it’s sent to a model."
+        state.recent.any { it.destination == "openai" } -> "Check Recent activity for requests made with your ChatGPT plan."
+        else -> "Requests sent to a model. Questions, passages and answers aren’t kept here."
     }
-    val now = remember(state) { kotlin.time.Clock.System.now().epochSeconds }
-    Group("Your AI accounts", if (tv) "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
-        else "Sign in with your own account. Your sign-in stays on your server, never on this device.") {
-        for (connection in state.connections) {
-            val key = connection.method == "api_key"
-            val trailing = when {
-                tv && connection.state == "connected" -> Trailing.None
-                tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, tv = true) }
-                connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) {
-                    ui.confirm = Confirm("Disconnect ${connection.label}?",
-                        "This removes your ${connection.label} sign-in from your server, on all your devices. " +
-                            "To end it at ${connection.domain} too, sign out there.", "Disconnect") {
-                        val gone = client.disconnectAi(connection.provider)
-                        ui.aiReload++
-                        if (!gone.removed) ui.note = "Couldn’t confirm sign-out at ${connection.domain}. Sign out there to finish."
-                    }
-                }
-                connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
-                connection.state == "needs_sign_in" -> Trailing.Action(if (key) "Replace key" else "Sign in again", ButtonKind.PRIMARY) {
-                    ui.ai = AiSheetRequest(connection)
-                }
-                else -> Trailing.Action(if (key) "Add key" else "Connect", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) }
+    Group("Usage", footer) {
+        if (usage != null) {
+            @Composable fun window(label: String, n: Int, limit: Int?) {
+                val bar: (@Composable () -> Unit)? = limit?.let { { LimitBar(n.toFloat() / it) } }
+                Option(label, Trailing.Value(used(n, limit)), below = bar)
             }
-            Option(connection.label, trailing, aiRowNote(connection, now, tv))
+            window("Last 24 hours", usage.day, usage.limits.daily)
+            window("Last 30 days", usage.month, usage.limits.monthly)
+            if (usage.costs.isNotEmpty()) Option("Reported cost", Trailing.Value(usage.costs.joinToString(", ") { it.label() }),
+                "Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.")
+            if (usage.unpriced > 0) Option("Cost unknown", Trailing.Value(count(usage.unpriced.toLong())),
+                "The provider didn’t report a cost. These may still have been charged.")
         }
+        Option("Recent activity", Trailing.Next(when {
+            planUnknown -> "Review usage"
+            unknown > 0 -> "$unknown to check"
+            state.recent.isEmpty() -> null
+            else -> state.recent.size.toString()
+        }) {
+            ui.page = Page("Recent activity") {
+                key(model.client, model.session) { RecentActivity(model) }
+            }
+        })
     }
 }
 
@@ -1024,7 +1187,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
     val state = saved ?: fetched
     if (state == null) {
         val problem = load.state as? Load.Failed
-        if (origin == null && !features && problem != null && !problem.profileChanged) ProviderSettings(model, ui)
+        if (origin == null && !features && problem != null && !problem.profileChanged) rememberAiOverview(model, ui)?.let { AiAccountsSection(model, ui, it) }
         if (problem != null) Group(null) {
             if (problem.profileChanged) Option("Profile changed", Trailing.Action("Retry", run = load.retry), problem.message)
             else if (origin != null) Option("Privacy unavailable", Trailing.Action("Retry", run = load.retry),
@@ -1104,6 +1267,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         }
     }
     ModelOverview(summary, if (canChoose) ({ choose() }) else null)
+    val accounts = rememberAiOverview(model, ui)
     if (shared) {
         Group("Available on this TV", "Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.") {
             for (item in state.models) Option(item.label, Trailing.Value(when {
@@ -1112,7 +1276,8 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             }))
             Option("Sources only", Trailing.Value("Always available"), "View passages and practice questions directly from your book.")
         }
-        AiAccounts(model, ui)
+        accounts?.let { AiAccountsSection(model, ui, it) }
+        accounts?.let { PermissionsSection(model, ui, it, null) }
         return
     }
     val fallback = when (state.localState) {
@@ -1121,37 +1286,17 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
         "unconfigured" -> "Your server owner can connect a model."
         else -> null
     }
-    val unknown = state.recent.count { it.state == "unknown" }
-    val planUnknown = state.recent.any { it.needsPlanReview }
-    Group(null, if (planUnknown) "An unconfirmed request may have used your plan. Check usage before trying again."
-        else if (state.recent.any { it.destination == "openai" }) "Check Recent activity for requests made with your ChatGPT plan."
-        else "Your books and questions stay on this server. Personal accounts are separate.") {
-        if (fallback != null) Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
-        if (fallback == null || prefs.tasks.isNotEmpty()) Option("By feature",
-            Trailing.Next(if (prefs.tasks.isEmpty()) "Use default" else prefs.tasks.size.toString()) {
-                ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
-            })
-        Option("Recent activity", Trailing.Next(when {
-            planUnknown -> "Review usage"
-            unknown > 0 -> "$unknown to check"
-            state.recent.isEmpty() -> null
-            else -> state.recent.size.toString()
-        }) {
-            ui.page = Page("Recent activity") {
-                key(model.client, model.session) { RecentActivity(model) }
-            }
-        })
+    if (fallback != null) Group(null, "Your books and questions stay on this server. AI accounts are separate.") {
+        Option("Server models", Trailing.Action("Check again") { saved = null; load.retry() }, fallback)
     }
+    accounts?.let { AiAccountsSection(model, ui, it, state.pairingAvailable, state.planTrialAvailable) }
+    // What each task may use: one model choice per feature, and what each account may run.
+    val byFeature = if (fallback == null || prefs.tasks.isNotEmpty()) ({
+        ui.page = Page("By feature") { IntelligenceSettings(model, ui, features = true) }
+    }) else null
+    accounts?.let { PermissionsSection(model, ui, it, byFeature?.let { open -> (if (prefs.tasks.isEmpty()) "Use default" else prefs.tasks.size.toString()) to open }) }
     // Personal totals only for the reader themself, never on a shared screen.
-    if (model.session is Session.Reader && !model.isTv) state.usage?.let { UsageGroup(it) }
-    if (state.pairingAvailable) Group("Personal computer") {
-        val title = if (state.planTrialAvailable) "Personal connections" else "Try the connector"
-        Option(title, Trailing.Next {
-            ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, state.planTrialAvailable) } }
-        }, if (state.planTrialAvailable) "Link this reader for a one-time ChatGPT trial." else "A private sample with no account or charges.")
-    }
-    AiAccounts(model, ui)
-    ProviderSettings(model, ui)
+    if (model.session is Session.Reader) UsageSection(model, ui, state)
     val missing = state.missingFavorites()
     if (missing.isNotEmpty() || state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
         if (state.automaticModelId != null && state.models.size > 1) {
@@ -1179,28 +1324,6 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
                 save(sourceSettings)
             }
         })
-    }
-}
-
-/**
- * The reader's own totals and limits. Calm at every level: a warning from 80 % and a plain stop at the limit, each
- * saying what still works. Shared screens never get here: the server sends no totals to a paired TV.
- */
-@Composable
-private fun UsageGroup(usage: UsageSummary) {
-    val limited = usage.limits.daily != null || usage.limits.monthly != null
-    Group("Usage", usage.limitNote() ?: if (limited) "Your server owner sets these limits. A request counts once it’s sent to a model."
-        else "Requests sent to a model. Questions, passages and answers aren’t kept here.") {
-        @Composable fun window(label: String, n: Int, limit: Int?) {
-            val bar: (@Composable () -> Unit)? = limit?.let { { LimitBar(n.toFloat() / it) } }
-            Option(label, Trailing.Value(used(n, limit)), below = bar)
-        }
-        window("Last 24 hours", usage.day, usage.limits.daily)
-        window("Last 30 days", usage.month, usage.limits.monthly)
-        if (usage.costs.isNotEmpty()) Option("Reported cost", Trailing.Value(usage.costs.joinToString(", ") { it.label() }),
-            "Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.")
-        if (usage.unpriced > 0) Option("Cost unknown", Trailing.Value(count(usage.unpriced.toLong())),
-            "The provider didn’t report a cost. These may still have been charged.")
     }
 }
 

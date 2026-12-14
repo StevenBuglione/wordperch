@@ -8773,7 +8773,7 @@
       "AiConnection": {
         "type": "object",
         "required": ["provider", "label", "domain", "state"],
-        "properties": {"provider": {"type": "string"}, "label": {"type": "string"}, "domain": {"type": "string"}, "state": {"type": "string", "enum": ["signed_out", "connected", "needs_sign_in", "other_account", "unavailable"]}, "method": {"type": "string", "enum": ["device_code", "paste_code", "api_key"]}, "lastUsedAt": {"type": ["integer", "null"], "format": "int64"}, "credential": {"type": ["string", "null"], "description": "For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential."}}
+        "properties": {"provider": {"type": "string"}, "label": {"type": "string"}, "domain": {"type": "string"}, "state": {"type": "string", "enum": ["signed_out", "connected", "needs_sign_in", "other_account", "unavailable"]}, "method": {"type": "string", "enum": ["device_code", "paste_code", "api_key"]}, "lastUsedAt": {"type": ["integer", "null"], "format": "int64"}, "credential": {"type": ["string", "null"], "description": "For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential."}, "tasks": {"type": "array", "items": {"type": "string"}, "description": "The reading tasks the provider declared it may run for this reader."}, "cost": {"type": ["string", "null"], "description": "Who pays, as the provider declared it for consent screens."}, "dataHandling": {"type": ["string", "null"], "description": "What the provider receives and keeps, as it declared it for consent screens."}}
       },
       "AiConnections": {
         "type": "object",

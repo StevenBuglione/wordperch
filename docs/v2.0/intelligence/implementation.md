@@ -198,8 +198,8 @@ A receipt ([#52](https://github.com/StevenBuglione/wordperch/issues/52)) is the 
   - Recent activity shows each request's provider, model, tokens and charge. A request whose charge is unconfirmed offers **Check again** and **Mark as not charged**, and a marked one offers **Undo**.
   - A study result answered by a model has an **About this answer** sheet with the same receipt and actions. It isn't shown on TV.
   - In the owner's Permissions panel, the owner sets daily and monthly limits and sees the reader's totals. The readers table adds an "AI, 30 days" column.
-  - Settings → Connected accounts → a key's page has **Sending your text**, which opens the consent sheet. Linking an OpenRouter or OpenAI key opens it straight away.
-  - The Playground scenes are `accounts-consent` and `accounts-consent-openai` (with and without spend bounds), `usage-warning` (which also checks that the TV shows no totals), `usage-stopped`, `usage-activity`, `usage-about` and `usage-admin`. They use stand-in providers and costs.
+  - Settings → Intelligence → Permissions → the account's page has **Sending your text**, which opens the consent sheet ([#27](personal-accounts.md#what-a-reader-sees)). Linking an OpenRouter or OpenAI key opens it straight away.
+  - The Playground scenes are `ai-consent` and `ai-consent-openai` (with and without spend bounds), `usage-warning` (which also checks that the TV shows no totals), `usage-stopped`, `usage-activity`, `usage-about` and `usage-admin`. They use stand-in providers and costs.
 
 ## Data and rollback
 

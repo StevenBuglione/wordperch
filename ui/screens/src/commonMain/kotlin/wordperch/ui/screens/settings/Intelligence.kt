@@ -32,6 +32,7 @@ internal fun taskName(id: String) = when (id) {
     "word" -> "Words and translation"
     "chapter_summary" -> "Chapter summary"
     "study_prompt" -> "Study question"
+    "conversation" -> "Voice conversation"
     else -> "Reading"
 }
 

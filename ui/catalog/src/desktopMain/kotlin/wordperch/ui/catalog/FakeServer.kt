@@ -174,13 +174,17 @@ class FakeServer(
     }
 
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
-    private val vault = mutableListOf(
-        Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300),
-        Triple("openrouter", "needs_relink", System.currentTimeMillis() / 1000 - 2 * 86_400),
-        Triple("openai", "linked", System.currentTimeMillis() / 1000 - 3_600),
-    )
+    // AI keys only in the "ai-…" scenes: OpenRouter's backs its row there, and an OpenAI key the server doesn't offer
+    // shows as a leftover the reader can remove (#27). Elsewhere the device's own routes show instead.
+    private val vault = mutableListOf(Triple("kavita", "linked", System.currentTimeMillis() / 1000 - 300)).apply {
+        if (aiFixture != null) {
+            add(Triple("openrouter", "needs_relink", System.currentTimeMillis() / 1000 - 2 * 86_400))
+            add(Triple("openai", "linked", System.currentTimeMillis() / 1000 - 3 * 86_400))
+        }
+    }
     private val vaultTitles = mapOf("kavita" to ("library" to "Kavita account"), "openrouter" to ("intelligence" to "OpenRouter API key"),
         "openai" to ("intelligence" to "OpenAI API key"))
+
 
     /**
      * The one-time consent before a reader's own key sends text off the server (#17): OpenRouter reports a cost per
@@ -259,6 +263,12 @@ class FakeServer(
     @Volatile private var claudeConnected = false
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
 
+    // What each fixture provider declares for consent screens (#27). Synthetic wording, in the shape real providers use.
+    private val CLAUDE_SAYS = "\"cost\":\"Uses your Claude plan's allowance.\",\"dataHandling\":\"Sends the passage you choose and your question to Anthropic.\""
+    private val CHATGPT_SAYS = "\"cost\":\"Uses your ChatGPT plan's allowance.\",\"dataHandling\":\"Sends what you say to OpenAI while you talk.\""
+    private val ROUTER_SAYS = "\"cost\":\"Paid from your own OpenRouter credits.\",\"dataHandling\":\"Sends the passage you choose and your question to OpenRouter and the model's provider.\""
+    private val OPENAI_SAYS = "\"cost\":\"Billed to your own OpenAI API account.\",\"dataHandling\":\"Sends the passage you choose to the OpenAI API.\""
+
     /** The "ai-…" scenes' answers; null outside them, where the reader has no AI accounts to sign in to. */
     private fun aiAnswer(path: String, method: String, tv: Boolean): Pair<HttpStatusCode, String>? {
         val scene = aiFixture ?: return null
@@ -267,10 +277,13 @@ class FakeServer(
         return when {
             path.endsWith("/me/ai") -> {
                 val claude = if (claudeConnected) "\"state\":\"connected\",\"lastUsedAt\":null" else "\"state\":\"signed_out\""
+                // The OpenAI API is offered only where its consent sheet is shown; elsewhere its key is a leftover.
+                val openai = if (scene != "ai-consent-openai") "" else """,
+                    {"provider":"openai","label":"OpenAI","domain":"platform.openai.com","state":"connected","method":"api_key","credential":"intelligence/openai","lastUsedAt":${now - 3 * 86_400},"tasks":["explain"],$OPENAI_SAYS}"""
                 ok to """{"signInHere":${!tv},"connections":[
-                    {"provider":"claude","label":"Claude","domain":"claude.ai",$claude,"method":"device_code"},
-                    {"provider":"chatgpt","label":"ChatGPT","domain":"auth.openai.com","state":"connected","method":"device_code","lastUsedAt":${now - 86_400}},
-                    {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai","state":"needs_sign_in","method":"api_key","credential":"intelligence/openrouter","lastUsedAt":${now - 9 * 86_400}}]}"""
+                    {"provider":"claude","label":"Claude","domain":"claude.ai",$claude,"method":"device_code","tasks":["explain"],$CLAUDE_SAYS},
+                    {"provider":"chatgpt","label":"ChatGPT","domain":"auth.openai.com","state":"connected","method":"device_code","lastUsedAt":${now - 86_400},"tasks":["conversation"],$CHATGPT_SAYS},
+                    {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai","state":"needs_sign_in","method":"api_key","credential":"intelligence/openrouter","lastUsedAt":${now - 9 * 86_400},"tasks":["explain","recap","quiz"],$ROUTER_SAYS}$openai]}"""
             }
             path.endsWith("/sign-in") && method == "POST" ->
                 ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://claude.ai/device","domain":"claude.ai","expiresAt":${now + 600},"userCode":"WDJB-MJHT"}"""

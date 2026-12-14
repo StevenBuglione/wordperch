@@ -6,7 +6,22 @@ For an end-to-end sample on a private Linux computer, the [desktop Explain previ
 
 ## What a reader sees
 
-Open **Settings → Intelligence** or **Settings → Connected accounts** on a supported device. Choose a provider. Sign in through the provider's own browser page, then return to WordPerch. There is no authorization code to copy into WordPerch.
+**Settings → Intelligence** has three sections, decided in [#27](https://github.com/StevenBuglione/wordperch/issues/27) and listed here from top to bottom.
+
+- **Your AI accounts.** One list, in this order:
+  - each AI account the server offers ([#101](provider-sign-in.md)): connect, its state, when it was last used, and disconnect;
+  - any key the [vault](../platform/credential-vault.md) still keeps that the server no longer offers, which the reader can remove;
+  - any route this device still runs itself, marked **On this device** until [#171](https://github.com/StevenBuglione/wordperch/issues/171) retires it. A provider the server offers, or whose key the vault keeps, never appears here a second time;
+  - a paired computer, when one is available.
+- **Permissions.**
+  - **By feature** chooses the model for each task.
+  - Each account the server offers opens a page with the tasks it may run, who pays and what it receives. For a key that sends text off the server, the page also has **Sending your text**, the one-time consent and spend limits from [#17](implementation.md). The wording is what the provider declared for consent screens, and the server sends it with each account.
+  - The sign-in sheet shows the same who-pays and what-it-receives lines before the reader connects.
+- **Usage.** The reader's totals and limits, reported and unknown costs, and **Recent activity** with any unconfirmed charge.
+
+**Settings → Connected accounts** keeps only the library account. A TV shows the accounts and permissions without controls, and never shows usage. The owner sees each reader's totals in **Admin → Readers**.
+
+Choose a provider in the list. Sign in through the provider's own browser page, then return to WordPerch. There is no authorization code to copy into WordPerch.
 
 | Connection | How it works | How to stop access |
 | --- | --- | --- |
@@ -56,7 +71,7 @@ This option requires the **personal Linux Explain preview** with a disposable li
 
 **Recent activity** shows the last 20 study requests from the past 30 days. A count marked **unconfirmed** means WordPerch lost the outcome. It does not tell you whether a provider deducted credits. For a ChatGPT request, open **Manage usage** before trying again. The account preview cannot estimate or spend credits on books.
 
-**Personal accounts** reads the connection state on this device. It checks each account without refreshing tokens, listing provider models or sending text. When only a secondary workspace is connected, opening ChatGPT takes you straight to it. An expired or inaccessible connection takes priority for recovery. Select **Switch or add** to manage another one. Always check the selected number before signing out.
+A row marked **On this device** reads the connection state on this device. It checks each account without refreshing tokens, listing provider models or sending text. When only a secondary workspace is connected, opening ChatGPT takes you straight to it. An expired or inaccessible connection takes priority for recovery. Select **Switch or add** to manage another one. Always check the selected number before signing out.
 
 **Reading access** reports what the current app can do. Expand **Model capabilities** for the provider's possible inputs and outputs. This list does not authorize reading requests. TV shows the default, available server models and source-only reading. Use your phone or computer for settings and account changes. Personal credentials and recent requests stay off the TV.
 

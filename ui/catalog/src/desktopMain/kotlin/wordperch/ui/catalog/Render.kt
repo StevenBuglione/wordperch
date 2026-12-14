@@ -285,8 +285,6 @@ private val shots = listOf(
     Shot("account-identity", clicks = listOf("ChatGPT", "Continue with ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-router", clicks = listOf("OpenRouter")) { it.tour = "settings:Intelligence" },
     Shot("account-removed", clicks = listOf("OpenRouter", "Connect OpenRouter", "Remove from this device")) { it.tour = "settings:Intelligence" },
-    Shot("account-claude", clicks = listOf("Claude")) { it.tour = "settings:Intelligence" },
-    Shot("account-google", clicks = listOf("Antigravity")) { it.tour = "settings:Intelligence" },
     Shot("companion-start") { it.tour = "settings:Intelligence" },
     Shot("companion-wait", clicks = listOf("Request sample")) { it.tour = "settings:Intelligence" },
     Shot("companion-stop", clicks = listOf("Request sample", "Cancel request")) { it.tour = "settings:Intelligence" },
@@ -321,6 +319,13 @@ private val shots = listOf(
     Shot("ai-key", clicks = listOf("Replace key")) { it.tour = "settings:Intelligence" },
     Shot("ai-disconnect", clicks = listOf("Disconnect")) { it.tour = "settings:Intelligence" },
     Shot("ai-tv-qr", clicks = listOf("Show QR")) { it.tour = "settings:Intelligence" },
+    // #27: what one account may run, who pays and what it receives; and a kept key the server no longer offers.
+    Shot("ai-permissions", clicks = listOf("May run Explain, Recaps and Quizzes · Needs sign-in again")) { it.tour = "settings:Intelligence" },
+    Shot("ai-leftover", clicks = listOf("OpenAI API key")) { it.tour = "settings:Intelligence" },
+    // The one-time consent before a key sends text off the server (#17), under the account's permissions: with spend
+    // bounds for OpenRouter, and without for OpenAI.
+    Shot("ai-consent", clicks = listOf("May run Explain, Recaps and Quizzes · Needs sign-in again", "Sending your text")) { it.tour = "settings:Intelligence" },
+    Shot("ai-consent-openai", clicks = listOf("May run Explain", "Sending your text")) { it.tour = "settings:Intelligence" },
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
@@ -333,17 +338,14 @@ private val shots = listOf(
     Shot("limits-settings") { it.tab("settings") },
     // The reader's accounts on their server (#91): the list (read-only on TV), one account's page, and its sheets.
     Shot("accounts") { it.tour = "settings:Connected accounts" },
-    Shot("accounts-detail", clicks = listOf("OpenRouter API key")) { it.tour = "settings:Connected accounts" },
+    Shot("accounts-detail", clicks = listOf("Kavita account")) { it.tour = "settings:Connected accounts" },
     Shot("accounts-replace", clicks = listOf("Kavita account", "Replace")) { it.tour = "settings:Connected accounts" },
-    Shot("accounts-remove", clicks = listOf("OpenRouter API key", "Remove")) { it.tour = "settings:Connected accounts" },
-    // The one-time consent before a key sends text off the server (#17): with spend bounds, and without for OpenAI.
-    Shot("accounts-consent", clicks = listOf("OpenRouter API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
-    Shot("accounts-consent-openai", clicks = listOf("OpenAI API key", "Sending your text")) { it.tour = "settings:Connected accounts" },
+    Shot("accounts-remove", clicks = listOf("Kavita account", "Remove")) { it.tour = "settings:Connected accounts" },
     // Your reading (#140): the statistics and goals (read-only on TV), the year's figures, and one book's dates.
     Shot("reading-stats") { it.tour = "settings:Your reading" },
     Shot("reading-stats-year", clicks = listOf("This year"), scrollTo = "Books") { it.tour = "settings:Your reading" },
     Shot("reading-stats-book", clicks = listOf("The River Gate", "Change")) { it.tour = "settings:Your reading" },
-    // With Intelligence off for the reader, their AI key is out of sight too.
+    // With Intelligence off, the page says nothing about AI accounts.
     Shot("limits-accounts") { it.tour = "settings:Connected accounts" },
     Shot("limits-reader") { it.tour = "reader:75:controls" },
     Shot("limits-book-menu") { it.tour = "book:75:menu" },
@@ -463,7 +465,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "swipe-book", "swipe-reader", "swipe-settings" -> device == Device.TV || device == Device.WEB
     // A TV signs in to nothing: it shows the accounts and a QR code. Phones, tablets and the web never show the TV's.
     "ai-tv-qr" -> device != Device.TV
-    "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect" -> device == Device.TV
+    "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect",
+    "ai-permissions", "ai-leftover", "ai-consent", "ai-consent-openai" -> device == Device.TV
     // Agent tokens too (#109).
     "ai-agents", "ai-agents-made", "automations", "automations-setup" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
@@ -1448,10 +1451,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 onAllNodes(androidx.compose.ui.test.hasText("Cedar")).onFirst().assertDoesNotExist()
             }
             "account-review" -> {
-                val keys = onAllNodes(androidx.compose.ui.test.hasText("Personal credits · Review keys")).onFirst()
+                // Device routes sit in the one account list, marked as this device's (#27).
+                val keys = onAllNodes(androidx.compose.ui.test.hasText("On this device · Review keys")).onFirst()
                 keys.performScrollTo()
                 keys.assertIsDisplayed()
-                visible("ChatGPT plan · Review access")
+                visible("On this device · Review access")
             }
             "account-dismiss" -> {
                 onAllNodes(androidx.compose.ui.test.hasText("Account 2 · Switch or add")).onFirst().assertExists()
@@ -1470,10 +1474,6 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
             }
             "account-chatgpt" -> onAllNodes(androidx.compose.ui.test.hasText("Continue with ChatGPT")).onFirst().assertExists()
-            "account-claude" -> {
-                visible("Open Claude")
-                onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertDoesNotExist()
-            }
             "account-signed-in", "account-identity" -> onAllNodes(androidx.compose.ui.test.hasText("Sign out and revoke")).onFirst().assertExists()
             "account-revoked" -> onAllNodes(androidx.compose.ui.test.hasText("Signed out. ChatGPT confirmed revocation of this session.")).onFirst().assertExists()
             "account-removed", "account-key-review" -> {

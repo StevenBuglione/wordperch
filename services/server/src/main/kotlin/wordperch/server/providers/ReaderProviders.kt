@@ -49,7 +49,8 @@ internal class ReaderProviders(
     private val identity: Provider,
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
-    private val declaration = provider.declaration
+    /** What the provider declared: its tasks and the plain sentences consent screens show. */
+    val declaration = provider.declaration
     private val accounts = requireNotNull(provider.accounts) { "${declaration.id} has no reader accounts" }
     private val id = declaration.id
 

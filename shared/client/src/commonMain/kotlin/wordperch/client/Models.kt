@@ -575,6 +575,8 @@ sealed class ViewNode {
 @Serializable data class AiConnection(
     val provider: String, val label: String, val domain: String, val state: String,
     val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
+    /** What the provider declared for consent: the reading tasks it may run, who pays, what it receives and keeps. */
+    val tasks: List<String> = emptyList(), val cost: String? = null, val dataHandling: String? = null,
 )
 /** The reader's AI connections. [signInHere] is false on a TV, which only shows them and a QR code. */
 @Serializable data class AiConnections(val connections: List<AiConnection> = emptyList(), val signInHere: Boolean = false)

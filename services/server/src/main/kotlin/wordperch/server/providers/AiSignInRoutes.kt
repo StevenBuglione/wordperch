@@ -55,10 +55,13 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
  * One provider's connection for this reader: `signed_out`, `connected`, `needs_sign_in` (the provider refused the
  * token or it expired), `other_account` or `unavailable`. [method] says which sheet Connect opens. [credential] names
  * the vault slot (`kind/provider`) an `api_key` provider's key is pasted into. [lastUsedAt] is when a task last used it.
+ * [tasks], [cost] and [dataHandling] are what the provider declared, for the reader's consent: which reading tasks it
+ * may run, who pays and what it receives and keeps (#27).
  */
 @Serializable internal data class AiConnection(
     val provider: String, val label: String, val domain: String, val state: String,
     val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
+    val tasks: List<String> = emptyList(), val cost: String? = null, val dataHandling: String? = null,
 )
 
 /**
@@ -145,8 +148,10 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
                 "needs_relink", "expired" -> "needs_sign_in"
                 else -> runCatching { withContext(Dispatchers.IO) { entry.connections.status(reader) }.wire() }.getOrDefault("unavailable")
             }
+            val declared = entry.connections.declaration
             AiConnection(entry.id, entry.label, entry.domain, state, entry.method, kept?.lastUsedAt,
-                entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" })
+                entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" },
+                declared.tasks.map { it.task }, declared.disclosure.cost, declared.disclosure.dataHandling)
         }
         call.privateResponse()
         call.respond(AiConnections(connections, signInHere = token != null))

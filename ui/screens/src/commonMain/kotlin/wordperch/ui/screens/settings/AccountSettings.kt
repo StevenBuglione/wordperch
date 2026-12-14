@@ -131,36 +131,6 @@ internal fun AccountRow(index: Int, provider: Provider, title: String, subtitle:
 }
 
 @Composable
-internal fun ProviderList(accounts: PersonalAccounts?, open: (Provider, Int) -> Unit) {
-    val c = wp.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        WpText("Personal accounts", 14f, c.text2, Modifier.padding(start = 4.dp).semantics { heading() }, weight = FontWeight.SemiBold)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill2)) {
-            for ((index, provider) in Provider.entries.withIndex()) key(accounts, provider) {
-                val manager = accounts?.takeIf { provider in it.supported && !it.sampleOnly }
-                var summary by remember(manager) { mutableStateOf<AccountSummary?>(null) }
-                LaunchedEffect(manager) {
-                    if (manager == null) return@LaunchedEffect
-                    summary = manager.overview(provider)
-                }
-                val state = summary ?: AccountSummary(when {
-                    manager != null -> "Checking…"
-                    provider == Provider.CLAUDE -> "External app"
-                    provider == Provider.ANTIGRAVITY -> "Unavailable"
-                    else -> "Preview only"
-                })
-                AccountRow(index, provider, provider.title, provider.summary + " · " + state.label, state) {
-                    open(provider, state.slot)
-                }
-            }
-        }
-        WpText(if (accounts == null) "Account sign-in is available in the personal preview."
-            else "Sign-in is optional. Connecting an account won’t start a reading request.",
-            13f, c.text3, Modifier.padding(horizontal = 4.dp), lineHeight = 1.38f)
-    }
-}
-
-@Composable
 internal fun ProviderDetail(model: AppModel, provider: Provider, accounts: PersonalAccounts?, initialSlot: Int, welcome: () -> Unit) {
     if (model.session !is Session.Reader || model.isTv) return
     val c = wp.colors

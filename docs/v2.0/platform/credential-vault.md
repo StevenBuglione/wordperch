@@ -106,6 +106,7 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
   - A slot with nothing in it offers **Link**.
 - **TV.** The list comes from `GET /api/v2/display/me/credentials`. It is read-only, with the line "Manage on your phone or the web."
 - **Intelligence off.** AI keys are hidden when the owner has turned Intelligence off for the reader, as in #166.
+- **Since #27.** This page lists only the library account. AI keys appear in the one list under **Settings → Intelligence → Your AI accounts**. A key the server no longer offers stays there, with **Remove**, until the reader removes it.
 
 **Verification.**
 - The Playground renders `accounts`, `accounts-detail`, `accounts-replace` and `accounts-remove` on phone and tablet, `accounts` on TV, and `limits-accounts` on all three. The `limits-accounts` scene shows no AI key.

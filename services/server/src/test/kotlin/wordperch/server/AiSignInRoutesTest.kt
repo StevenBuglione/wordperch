@@ -114,6 +114,11 @@ class AiSignInRoutesTest {
 
     @Test fun aReaderConnectsWithTheProvidersCodeAndTheTokenStaysOnTheServer() = serve {
         assertEquals("signed_out", state(reader))
+        // The reader sees what the provider declared before connecting (#27): its tasks, who pays and what it keeps.
+        val offered = json(get(reader))["connections"]!!.jsonArray.single().jsonObject
+        assertEquals(ClaudeProvider.DECLARATION.tasks.map { it.task }, offered["tasks"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(ClaudeProvider.DECLARATION.disclosure.cost, offered["cost"]!!.jsonPrimitive.content)
+        assertEquals(ClaudeProvider.DECLARATION.disclosure.dataHandling, offered["dataHandling"]!!.jsonPrimitive.content)
         val started = post("claude/sign-in", reader)
         assertEquals(HttpStatusCode.OK, started.status)
         assertEquals("no-store", started.headers[HttpHeaders.CacheControl])

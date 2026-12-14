@@ -236,6 +236,7 @@ internal fun AiConnectSheet(
                 }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (copied) WpIcons.check else WpIcons.copy)
                 WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), icon = WpIcons.externalLink)
                 Waiting("Waiting for you to finish signing in…")
+                Disclosure(connection)
                 WpButton("Scan to sign in on another device", {
                     val gone = started
                     started = null
@@ -267,6 +268,7 @@ internal fun AiConnectSheet(
                         } finally { sending = false }
                     }
                 }, Modifier.fillMaxWidth(), enabled = !sending && code.text.isNotBlank())
+                Disclosure(connection)
             }
             AiStep.KEY -> {
                 val key = rememberTextFieldState()
@@ -274,6 +276,7 @@ internal fun AiConnectSheet(
                 WpText("Your key is sealed on your server and never shown again. Only your requests use it.", body, c.text2,
                     Modifier.fillMaxWidth(), lineHeight = 1.45f)
                 WpField(key, "Paste your API key", Modifier.fillMaxWidth(), icon = null, secret = true)
+                Disclosure(connection)
                 problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
@@ -334,6 +337,17 @@ internal fun aiProblem(code: String): String? = when {
     code == "ai_provider_not_found" -> "Your server’s owner turned this provider off."
     code.startsWith("credential_") -> "Couldn’t save the key. Check it and try again."
     else -> null
+}
+
+/**
+ * What the provider declared for consent (#27): who pays and what it receives and keeps, shown before the reader
+ * connects and so before any reading request. Nothing on a TV, which never connects an account itself.
+ */
+@Composable
+private fun Disclosure(connection: AiConnection) {
+    if (wp.isTv) return
+    val words = listOfNotNull(connection.cost, connection.dataHandling).joinToString(" ")
+    if (words.isNotBlank()) WpText(words, 13f, wp.colors.text3, Modifier.fillMaxWidth(), lineHeight = 18f / 13f)
 }
 
 /** The device code, one fixed-width cell per character so it reads as monospace in every font. */
