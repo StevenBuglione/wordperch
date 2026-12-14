@@ -1268,8 +1268,29 @@ def refresh_ai(number, report):
     ready()
 
 
+def served_build():
+    """The build number the running server reports (/api/v2/release), from its own release.properties."""
+    opener = build_opener(ProxyHandler({}))
+    try:
+        with opener.open("http://127.0.0.1:18790/api/v2/release", timeout=5) as resp:
+            require(resp.status == 200, "Unexpected server response")
+            return int(json.load(resp)["build"])
+    except (OSError, HTTPException, ValueError, KeyError, TypeError):
+        raise HouseholdError("The server didn't say which build it runs") from None
+
+
 def push_tv():
     number = int(CURRENT.resolve(strict=True).name)
+    # The TV follows the server: only a ready server running the selected build may send it that build. A failed
+    # update leaves the TV where it is, never ahead of a server that didn't start or was restored.
+    try:
+        ready()
+        served = served_build()
+    except HouseholdError as failure:
+        raise HouseholdError(f"The TV stays as it is: the server isn't ready on build {number} ({failure}). "
+                             "Run tools/release/household status, fix or restore the server, then push-tv again.") from None
+    require(served == number, f"The TV stays as it is: the server runs build {served}, but build {number} is selected. "
+                              "Run tools/release/household status, and push-tv again once they agree.")
     apk = release(number) / "wordperch.apk"
     sdk = HOME / "android-sdk/libexec/android-sdk"
     tools = sdk / "build-tools/36.0.0"

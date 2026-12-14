@@ -136,7 +136,7 @@ tools/release/household-detached --tv            # server, browser and iPhone, t
 ```
 
 - **The clone.** The script keeps one at `../wordperch-release`, or `WORDPERCH_RELEASE_CLONE`. It fetches `origin/main` only when a release starts.
-- **The unit.** It starts `household update --wait`, then `push-tv` if you passed `--tv`, as one transient systemd user unit. It returns at once.
+- **The unit.** It starts `household update --wait`, then `push-tv` if you passed `--tv`, as one transient systemd user unit. It returns at once. `push-tv` refuses unless the server is ready and running the build it would install, so a failed update never moves the TV ahead of the server.
 - **Following it.** It prints the unit name, a `journalctl` command and the batch's `household follow` command.
 - **Pushing during a release is fine.** The release clone keeps the commit it started with, and the batch ships that commit. The next batch picks up what was pushed meanwhile.
 

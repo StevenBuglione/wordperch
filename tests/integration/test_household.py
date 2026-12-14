@@ -943,6 +943,33 @@ esac
         plan = self.h["ai_plan"](self.h["ai_config"]())
         self.assertIn("OpenRouter runs only through OpenCode", plan["problems"]["openrouter"])
 
+    def test_the_tv_is_sent_a_build_only_while_the_server_is_ready_and_running_it(self):
+        # Build 220 once crash-looped, and push-tv still installed it on the TV ahead of the restored server.
+        touched = []
+        def adb(*args):
+            touched.append(args)
+            raise RuntimeError("reached the TV")
+        def down():
+            raise self.h["HouseholdError"]("Readiness failed. Check the service before allowing more writes.")
+        with patch.dict(self.h["push_tv"].__globals__, ready=down, output=adb):
+            with self.assertRaisesRegex(RuntimeError, "The TV stays as it is: the server isn't ready on build 200"):
+                self.h["push_tv"]()
+        with patch.dict(self.h["push_tv"].__globals__, ready=lambda: None, served_build=lambda: 199, output=adb):
+            with self.assertRaisesRegex(RuntimeError, "the server runs build 199, but build 200 is selected"):
+                self.h["push_tv"]()
+        def silent():
+            raise self.h["HouseholdError"]("The server didn't say which build it runs")
+        with patch.dict(self.h["push_tv"].__globals__, ready=lambda: None, served_build=silent, output=adb):
+            with self.assertRaisesRegex(RuntimeError, "didn't say which build it runs"):
+                self.h["push_tv"]()
+        self.assertEqual([], touched, "the TV was contacted before the server was confirmed")
+        # Ready and running the selected build: only then is the TV contacted.
+        (self.root / "tv-address").write_text("synthetic-tv")
+        with patch.dict(self.h["push_tv"].__globals__, ready=lambda: None, served_build=lambda: 200, output=adb):
+            with self.assertRaisesRegex(RuntimeError, "reached the TV"):
+                self.h["push_tv"]()
+        self.assertEqual(1, len(touched))
+
     def test_an_openrouter_price_ceiling_outside_the_servers_range_is_refused_before_any_build(self):
         # The server takes more than 0 and at most 1 US dollar (RouterRoute); a ceiling of 0 once stopped a build.
         for bad in ("0", "-0.01", "1.01", "NaN", "a cent"):

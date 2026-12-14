@@ -8,7 +8,8 @@ release starts, then runs the batch as a transient systemd user unit:
 
     household update --wait            # server, browser files and the paired iPhone
     household push-tv                  # with --tv: the paired TV, from the build the server serves,
-                                       # even when the iPhone step failed
+                                       # even when the iPhone step failed; push-tv itself refuses
+                                       # unless the server is ready and running that build
 
 It returns once the unit has started and prints how to follow it. Starting a release still needs
 the owner's authorization. See deploy/household/README.md and docs/contributing/parallel-work.md.
@@ -65,7 +66,8 @@ def main():
     script = " ".join(update)
     if arg.tv and not arg.dry_run:
         # The TV follows the server, not the phone: push-tv installs the build the server now serves and
-        # does nothing when the TV already has it. An unreachable iPhone must not hold the TV back.
+        # does nothing when the TV already has it. An unreachable iPhone must not hold the TV back, but a
+        # server that isn't ready, or runs another build, does: push-tv refuses then.
         script = f"{script}; u=$?; tools/release/household push-tv; t=$?; [ $u -eq 0 ] && [ $t -eq 0 ]"
 
     unit = f"wordperch-release-{time.strftime('%Y%m%d-%H%M%S')}"
