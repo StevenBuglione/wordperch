@@ -2,7 +2,7 @@
 
 WordPerch brings a household’s Kavita library to the screens people read on. Each reader has a private place in every book, a notebook and a choice of Page, Focus or Listen. The core experience works without a model account.
 
-**[Build a sample library](../contributing/README.md#run-a-sample-library)** · [Install the server](../../deploy/README.md) · [Check platform coverage](IMPLEMENTATION_STATUS.md)
+**[Build a sample library](../contributing/README.md#run-a-sample-library)** · [Install the server](../../deploy/README.md) · [Check platform coverage](IMPLEMENTATION_STATUS.md) · [Owner checks](owner-checks.md)
 
 ## Implementation plan
 

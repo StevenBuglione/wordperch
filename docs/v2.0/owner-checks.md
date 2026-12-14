@@ -1,0 +1,69 @@
+# Owner checks
+
+What's left on issues where only the owner, or a physical device, can finish the check. One line per check, grouped by device. Use synthetic books and accounts.
+Tick the box on the issue when a check passes, and remove its line here. A failure becomes a bug issue.
+
+## iPhone
+
+- #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): Swipe a sheet down to close it, and confirm nothing starts playing by itself. Do the same on a tablet.
+- #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): With VoiceOver, walk Explain, Ask, Word, X-Ray, Recap, Quiz and the AI account sheets. Check what's announced, and that closing a sheet keeps the reading place.
+- #55 (Start, interrupt and end a voice conversation from the reader): With VoiceOver, check the Talk status announcements: ready, answering, stopped and connection lost.
+- #63 (Turn a selection in Notes into a reviewable OpenUI suggestion): In Safari with VoiceOver, run select, Suggest, reject, apply and undo on synthetic notes.
+- #74 (Apply one dismissal and safe-area standard to every reader sheet): Check the same sheets with large text and Reduce Motion. Repeat on an Android phone.
+- #74 (Apply one dismissal and safe-area standard to every reader sheet): In portrait and landscape, open Display, Contents, Translate, Notes and a report draft. The keyboard should clear the field, the sheet should reach the bottom edge, and rotating mid-draft should keep the text.
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): Check that text stays legible over a varied set of covers, with Reduce Transparency on and off.
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): With a release build, capture a tap and an edge swipe at 120 Hz.
+- #93 (Cache books offline on the server and on devices): While reading from the server, check the current book and its next chapter are kept on the device automatically.
+- #99 (Curate a dynamic, seasonal Home from the library): Check a themed row, its "Why this row" line, and which row leads after Continue reading.
+- #100 (Let readers borrow books from another household reader's library): Check the Borrowed row, a borrowed book's page and the Lend sheet.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): Check the edge swipe follows the finger, cancels on a partial release, commits on a flick, and doesn't fight iOS's own gestures. Repeat on an iPad.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): In mobile Safari, check that an edge swipe and back and forward each move one step.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With VoiceOver, check the back button.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab announces "Library, top", and that swiping back works from a tab's root.
+
+## iPad
+
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): With a release build, capture tap timing on the same journey.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): Check that selecting the current item in the sidebar behaves the same way.
+
+## Android phone or tablet
+
+- #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): With TalkBack, do the same walk, plus touch gestures, 145% text and Reduce Motion.
+- #45 (Ship repeatable beta updates with a clear support decision for each device): If the readiness decision needs it, record one in-place update on a real Android device.
+- #55 (Start, interrupt and end a voice conversation from the reader): With TalkBack, check the same Talk announcements.
+- #63 (Turn a selection in Notes into a reviewable OpenUI suggestion): With TalkBack, run the same flow on synthetic notes.
+- #74 (Apply one dismissal and safe-area standard to every reader sheet): Check that system Back closes one layer at a time.
+- #93 (Cache books offline on the server and on devices): Check Keep on this device and the Available offline mark on covers.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): On Android 14 or later, check the predictive Back animation, and that Back steps through the app before leaving it.
+- #102 (Add swipe-to-go-back on phones and tablets while keeping the back button): With TalkBack and Switch Access, check the back button.
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): With TalkBack, check the selected tab and "Library, top" are announced, and that Back at Home behaves.
+
+## Android TV (BRAVIA) with its remote
+
+- #31 (Audit and refine Intelligence interactions, motion and accessibility across screens): Check the focus on Ask's Stop and on X-Ray, and that leaving a citation returns to the reader.
+- #55 (Start, interrupt and end a voice conversation from the reader): Check focus moves into Talk, and Back returns it to the Talk button.
+- #74 (Apply one dismissal and safe-area standard to every reader sheet): Check that focus enters a sheet and returns to its opener on Back, and that Back during a spoken note's save waits for it.
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): Press Back halfway through opening a book, and check focus and the reading place survive.
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): With the release APK, capture Select and Back on shelf, book and reader at 60 Hz. Record input-to-visible time (target 100 ms or less) and missed frames (target 0).
+- #99 (Curate a dynamic, seasonal Home from the library): After a household update, check a themed Home row shows and the remote moves along it.
+- #100 (Let readers borrow books from another household reader's library): On a borrowed book's page and in the Borrowed row, check "Borrowed from <name> until <date>".
+- #103 (Keep each tab's place and make tapping the active tab return to its root or top): Check that selecting Home again keeps focus on the tab, and that Down reaches the featured book.
+
+## Web browsers (Safari and Chromium, production /reader/)
+
+- #55 (Start, interrupt and end a voice conversation from the reader): In Safari, run the Talk flow: start, interrupt, Text only and End.
+- #74 (Apply one dismissal and safe-area standard to every reader sheet): In Safari on a Mac, check that Escape and browser Back each close one layer.
+- #75 (Set a measurable visual and motion standard from shelf to reader and back): Capture click and Escape timing in Chromium and Safari.
+- #93 (Cache books offline on the server and on devices): Use Keep on this device, reload while offline, read, then reconnect. Check the book is in IndexedDB and the offline place syncs once.
+
+## Owner's accounts and decisions (no device)
+
+- #45 (Ship repeatable beta updates with a clear support decision for each device): Decide and publish the 1.0 readiness record, with its open risks, their owners and recovery steps. The release itself stays deferred.
+- #68 (Verify one OpenRouter Explain against the approved route and actual receipt): Decide whether the free-route Explain closes this issue. If not, approve a synthetic sample and spend ceiling for one paid Explain.
+- #68 (Verify one OpenRouter Explain against the approved route and actual receipt): In OpenRouter's dashboard, check the remote key state and BYOK settings, and disable the "WordPerch free lab" key when the lab ends.
+- #69 (Revisit Claude subscription support only if the eligibility decision changes): At claude.ai, confirm remote revocation, retention and plan limits.
+- #69 (Revisit Claude subscription support only if the eligibility decision changes): Review the five open points in `providers.md#claude-subscription`, then tick the last box.
+- #69 (Revisit Claude subscription support only if the eligibility decision changes): Run `claude_reader_lab.py --sign-out`, and check that the next Explain returns `claude_signed_out` in the sandbox.
+- #170 (Decide and build server-side ChatGPT and Codex providers): Get or record OpenAI's answer about readers who don't run the server.
+- #170 (Decide and build server-side ChatGPT and Codex providers): With a ChatGPT account on the workstation's rootless Podman, run the live sandboxed Codex qualification. Check the device-code output, that `auth.json` fits the vault's 8 KiB, the `web_search` and shell keys, how a refused token reads, that egress stays on OpenAI's hosts, and cancel.
+- #170 (Decide and build server-side ChatGPT and Codex providers): With an OpenAI API key and an approved spend ceiling, run one live synthetic Explain through the key route.
