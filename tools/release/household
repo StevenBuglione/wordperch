@@ -15,6 +15,7 @@ import shlex
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -435,13 +436,14 @@ def inspect(data, before=None, *, rehearsal=False):
                 compared = old
                 moved = VAULT_MOVES.get(table)
                 if moved and moved[1] in after_types and moved[0] in before_types:
-                    # Only the documented move may change the key: unflagged before, flagged and filled after.
+                    # Only the documented move may change the key or its flag: unflagged before, flagged and filled
+                    # after. The flag may already exist, as when an earlier start moved some keys but not all (#193).
                     key, flag = moved
-                    compared = [column for column in old if column != key]
+                    compared = [column for column in old if column not in (key, flag)]
                     was = f"p.{flag}" if flag in before_types else "0"
                     stray = db.execute(f"SELECT 1 FROM previous.{table} p JOIN main.{table} m ON m.id = p.id "
-                                       f"WHERE m.{key} IS NOT p.{key} AND NOT (m.{flag} = 1 AND {was} = 0 "
-                                       f"AND length(m.{key}) > 0) LIMIT 1").fetchone()
+                                       f"WHERE (m.{key} IS NOT p.{key} OR m.{flag} IS NOT {was}) AND NOT (m.{flag} = 1 "
+                                       f"AND {was} = 0 AND m.{key} IS NOT p.{key} AND length(m.{key}) > 0) LIMIT 1").fetchone()
                     require(stray is None, f"Upgrade changed existing rows in {table}. Review the migration.")
 
                 fields = ",".join(field(column) for column in compared)
@@ -565,6 +567,86 @@ def select(build):
     link.replace(CURRENT)
 
 
+# The live server's port (deploy/household/start). The rehearsal's server never uses it.
+LIVE_PORT = 18790
+TRIAL_READY_SECONDS = 180
+TRIAL_STOP_SECONDS = 60
+
+# Runs inside a fresh user and network namespace (#193): the namespace has only its own loopback, which this brings
+# up, so the server can answer on 127.0.0.1 and reaches nothing else. It starts the server on a free loopback port that
+# isn't the live one, waits for ready, stops it, and prints one JSON line with what happened.
+TRIAL_SUPERVISOR = r"""
+import fcntl, json, os, signal, socket, struct, subprocess, sys, time
+from urllib.request import ProxyHandler, build_opener
+server, log, live, ready_for, stop_for = sys.argv[1], sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5])
+def done(result, **more):
+    print(json.dumps(dict(result=result, **more)), flush=True)
+    sys.exit(0)
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+    flags = struct.unpack("16sH", fcntl.ioctl(s, 0x8913, struct.pack("16sH", b"lo", 0)))[1]
+    fcntl.ioctl(s, 0x8914, struct.pack("16sH", b"lo", flags | 1))
+port = live
+while port == live:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+env = dict(os.environ, WORDPERCH_BIND_ADDRESS="127.0.0.1", WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port))
+with open(log, "ab") as out:
+    child = subprocess.Popen([server], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+opener = build_opener(ProxyHandler({}))
+deadline = time.monotonic() + ready_for
+while True:
+    if child.poll() is not None:
+        done("exited", code=child.returncode, port=port)
+    try:
+        with opener.open(f"http://127.0.0.1:{port}/health/ready", timeout=5) as response:
+            if response.status == 200 and response.read(1):
+                break
+    except OSError:
+        pass
+    if time.monotonic() > deadline:
+        child.kill(); child.wait()
+        done("not_ready", port=port)
+    time.sleep(0.5)
+child.send_signal(signal.SIGTERM)
+try:
+    child.wait(timeout=stop_for)
+except subprocess.TimeoutExpired:
+    child.kill(); child.wait()
+    done("not_stopped", port=port)
+done("stopped", port=port)
+"""
+
+
+def trial_start(build, env, work):
+    """Starts [build]'s server on the trial copy [env] names, with no network, then stops it (#193). Whatever it
+    rewrites as it starts is then on the trial copy for inspect, before anything goes live."""
+    unshare = shutil.which("unshare")
+    require(unshare, "The rehearsal starts the new server without network, which needs unshare (util-linux). "
+                     "Install it, then rerun the update. Nothing was switched.")
+    log = HOME / f"rehearsal-{build.name}.log"
+    log.unlink(missing_ok=True)
+    log.touch(mode=0o600)
+    command = [unshare, "--user", "--map-root-user", "--net", "--", sys.executable, "-I", "-c", TRIAL_SUPERVISOR,
+               str(build / "server/bin/wordperch"), str(log), str(LIVE_PORT), str(TRIAL_READY_SECONDS), str(TRIAL_STOP_SECONDS)]
+    try:
+        done = subprocess.run(command, env=env, cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              timeout=TRIAL_READY_SECONDS + TRIAL_STOP_SECONDS + 60)
+        outcome = json.loads(done.stdout.strip().splitlines()[-1])["result"]
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError, KeyError):
+        outcome = "unstarted"
+    advice = f" See {log}. Nothing was switched; the current build keeps running."
+    require(outcome != "unstarted", "Couldn't start the new server without network for the rehearsal. Check that this "
+                                    "host allows user namespaces (unshare --user --net)." + advice)
+    require(outcome != "exited", "The new server stopped on its own during the rehearsal, before it was ready." + advice)
+    require(outcome != "not_ready", f"The new server wasn't ready within {TRIAL_READY_SECONDS} seconds during the "
+                                    "rehearsal." + advice)
+    require(outcome != "not_stopped", f"The new server didn't stop within {TRIAL_STOP_SECONDS} seconds of being asked "
+                                      "during the rehearsal, so it was killed." + advice)
+    require(outcome == "stopped", "The rehearsal's server check ended unexpectedly." + advice)
+    log.unlink(missing_ok=True)
+
+
 def rehearse(build, snapshot):
     verify(snapshot)
     with tempfile.TemporaryDirectory(dir=HOME) as tmp:
@@ -572,10 +654,14 @@ def rehearse(build, snapshot):
         shutil.copytree(snapshot / "data", data)
         env = dict(PATH=os.environ["PATH"], HOME=str(Path.home()), JAVA_HOME=str(HOME / "jdk/lib/openjdk"),
                    WORDPERCH_STATE_DIR=str(data / "state"), WORDPERCH_ASSETS_DIR=str(data / "assets"),
-                   WORDPERCH_KEY_FILE=str(data / "key.tink"), WORDPERCH_PLUGINS_DIR=str(data / "plugins"))
+                   WORDPERCH_KEY_FILE=str(data / "key.tink"), WORDPERCH_PLUGINS_DIR=str(data / "plugins"),
+                   WORDPERCH_WEB_DIR=str(build / "web"))
         cli = build / "server/bin/wordperch"
         for action in ("create-with-originals", "verify"):
             run(cli, "backup", action, Path(tmp) / "copy", env=env, stdout=subprocess.DEVNULL, timeout=600)
+        # Start-up rewrites, such as #91's move of Kavita keys into the vault, meet the upgrade guard here too.
+        trial_start(build, env, tmp)
+        print("Started and stopped the new server on the trial copy, without network", flush=True)
         schema = inspect(data, snapshot / "data", rehearsal=True)
         print(f"Rehearsed schema {schema} and verified retained rows", flush=True)
 

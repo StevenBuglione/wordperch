@@ -18,6 +18,47 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# A stand-in for the built server (#193). `backup …` does nothing. Started plainly, it does what the test's
+# startup.json, beside the releases folder, asks: rewrite the database as it starts, never become ready or ignore
+# SIGTERM. It records what it saw in startup-seen.json, then answers /health/ready on its port until stopped.
+STUB_SERVER = r"""#!/usr/bin/env python3
+import json, os, signal, socket, sqlite3, sys, time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+if sys.argv[1:2] == ["backup"]:
+    sys.exit(0)
+home = Path(__file__).resolve().parents[4]
+plan = json.loads((home / "startup.json").read_text()) if (home / "startup.json").exists() else {}
+state = Path(os.environ["WORDPERCH_STATE_DIR"])
+if plan.get("sql"):
+    with sqlite3.connect(state / "wordperch.sqlite3") as db:
+        db.executescript(plan["sql"])
+with socket.socket() as probe:
+    probe.settimeout(2)
+    outside = probe.connect_ex(("192.0.2.1", 80))
+(home / "startup-seen.json").write_text(json.dumps(dict(
+    port=int(os.environ["WORDPERCH_PORT"]), bind=os.environ["WORDPERCH_BIND_ADDRESS"], state=str(state),
+    key=os.environ["WORDPERCH_KEY_FILE"], web=os.environ["WORDPERCH_WEB_DIR"], outside=outside)))
+if plan.get("stubborn"):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+if plan.get("hang"):
+    while True:
+        time.sleep(1)
+class Ready(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'{"status":"ok"}' if self.path == "/health/ready" else b""
+        self.send_response(200 if body else 404)
+        self.end_headers()
+        self.wfile.write(body)
+    def log_message(self, *args):
+        pass
+HTTPServer(("127.0.0.1", int(os.environ["WORDPERCH_PORT"])), Ready).serve_forever()
+"""
+
+NAMESPACES = sys.platform.startswith("linux") and subprocess.run(
+    ["unshare", "--user", "--map-root-user", "--net", "true"], capture_output=True).returncode == 0 \
+    if __import__("shutil").which("unshare") else False
+
 
 class HouseholdTest(unittest.TestCase):
     def setUp(self):
@@ -30,7 +71,8 @@ class HouseholdTest(unittest.TestCase):
                      "server/bin", "web"]:
             (self.root / item).mkdir(parents=True)
         (self.root / "data/key.tink").write_text("synthetic fixture only")
-        (self.root / "server/bin/wordperch").write_text("fixture")
+        (self.root / "server/bin/wordperch").write_text(STUB_SERVER)
+        (self.root / "server/bin/wordperch").chmod(0o700)
         (self.root / "web/index.html").write_text("fixture")
         (self.root / "web/wordperch.js").write_text("reader")
         (self.root / "web/reader.wasm").write_bytes(b"wasm")
@@ -47,6 +89,10 @@ class HouseholdTest(unittest.TestCase):
         for number in [200, 201]:
             self.h["stage"](number, "fixture", self.root / "server", self.root / "web", self.root / "app.apk")
         self.h["select"](self.h["release"](200))
+        # Where user namespaces aren't allowed, the other rehearsal checks still run, without the server start.
+        self.trial_start = self.h["trial_start"]
+        if not NAMESPACES:
+            self.h["rehearse"].__globals__["trial_start"] = lambda *_: None
 
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
@@ -140,13 +186,13 @@ esac
         with self.assertRaisesRegex(RuntimeError, "library_reader"):
             self.h["inspect"](self.root / "data", snap / "data")
 
-    def move_reader_key(self, change="", before_flag=False):
+    def move_reader_key(self, change="", before_flag=False, flagged=True):
         flag = ", key_in_vault integer not null default 0" if before_flag else ""
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript(f"create table library_reader(id text primary key, upstream_id text not null, "
                              f"key_ciphertext blob not null{flag});"
                              "insert into library_reader(id, upstream_id, key_ciphertext) values('r1', '385', x'0102');"
-                             + ("update library_reader set key_in_vault=1;" if before_flag else ""))
+                             + ("update library_reader set key_in_vault=1;" if before_flag and flagged else ""))
         snap = self.h["backup"]("manual")
         with closing(sqlite3.connect(self.db)) as db:
             if not before_flag:
@@ -157,6 +203,20 @@ esac
     def test_guard_allows_the_server_moving_a_reader_key_into_the_vault(self):
         snap = self.move_reader_key()
         self.assertEqual("42", self.h["inspect"](self.root / "data", snap / "data"))
+
+    def test_guard_allows_the_move_when_an_earlier_start_already_added_the_flag(self):
+        snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32), key_in_vault=1;",
+                                    before_flag=True, flagged=False)
+        self.assertEqual("42", self.h["inspect"](self.root / "data", snap / "data"))
+
+    def test_guard_detects_a_flag_set_without_moving_the_key_or_cleared_after(self):
+        for change, flagged in (("update library_reader set key_in_vault=1;", False),
+                                ("update library_reader set key_in_vault=0;", True)):
+            with self.subTest(change=change):
+                self.setUp()
+                snap = self.move_reader_key(change, before_flag=True, flagged=flagged)
+                with self.assertRaisesRegex(RuntimeError, "library_reader"):
+                    self.h["inspect"](self.root / "data", snap / "data")
 
     def test_guard_detects_a_changed_reader_key_that_was_not_moved(self):
         snap = self.move_reader_key("update library_reader set key_ciphertext=randomblob(32);")
@@ -201,6 +261,80 @@ esac
                     self.h["promote"](201)
                 service.assert_not_called()
                 self.assertEqual("200", (self.root / "current").resolve().name)
+
+    def rehearse_startup(self, **plan):
+        """Promotes 201 with a stub server that does [plan] as it starts; returns the service calls."""
+        (self.root / "startup.json").write_text(json.dumps(plan))
+        service = Mock()
+        with patch.dict(self.h["promote"].__globals__, service=service, ready=lambda: None,
+                        install_start=lambda *_: None, ai_environment=lambda *_: None, TRIAL_READY_SECONDS=3,
+                        TRIAL_STOP_SECONDS=2), patch("builtins.print"):
+            self.h["promote"](201)
+        return service
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's server runs in a user and network namespace")
+    def test_rehearsal_starts_the_new_server_on_the_trial_copy_without_network(self):
+        service = self.rehearse_startup()
+        seen = json.loads((self.root / "startup-seen.json").read_text())
+        trial = Path(seen["state"]).parent
+        # The trial copy and its key, never the live ones, on loopback, on a port that isn't the live one.
+        self.assertNotEqual(self.root / "data", trial)
+        self.assertEqual(str(trial / "key.tink"), seen["key"])
+        self.assertTrue(seen["web"].endswith("releases/201/web"))
+        self.assertEqual("127.0.0.1", seen["bind"])
+        self.assertNotEqual(self.h["LIVE_PORT"], seen["port"])
+        # Nothing outside loopback is reachable.
+        self.assertNotEqual(0, seen["outside"])
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        self.assertIn(unittest.mock.call("stop"), service.mock_calls)
+        self.assertEqual([], list(self.root.glob("rehearsal-*.log")))
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's server runs in a user and network namespace")
+    def test_a_startup_rewrite_the_guard_does_not_allow_stops_the_rehearsal_before_the_switch(self):
+        with self.assertRaisesRegex(RuntimeError, "reader_note"):
+            self.rehearse_startup(sql="update reader_note set body='rewritten at start'")
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        with closing(sqlite3.connect(self.db)) as db:
+            self.assertEqual("original", db.execute("select body from reader_note").fetchone()[0])
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's server runs in a user and network namespace")
+    def test_the_vault_move_at_startup_passes_the_rehearsal(self):
+        # a7847f52's allowance: #91 moves each reader's Kavita key into the vault as the server starts.
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table library_reader(id text primary key, upstream_id text not null, "
+                             "key_ciphertext blob not null, key_in_vault integer not null default 0);"
+                             "insert into library_reader(id, upstream_id, key_ciphertext) values('r1', '385', x'0102');")
+        self.rehearse_startup(sql="update library_reader set key_ciphertext=randomblob(32), key_in_vault=1")
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        with closing(sqlite3.connect(self.db)) as db:
+            # The rehearsal's server rewrote only the trial copy; the live server moves the live keys when it starts.
+            self.assertEqual((0, "385"), db.execute("select key_in_vault, upstream_id from library_reader").fetchone())
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's server runs in a user and network namespace")
+    def test_a_key_changed_at_startup_without_the_vault_flag_still_stops_the_rehearsal(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table library_reader(id text primary key, upstream_id text not null, "
+                             "key_ciphertext blob not null, key_in_vault integer not null default 0);"
+                             "insert into library_reader(id, upstream_id, key_ciphertext) values('r1', '385', x'0102');")
+        with self.assertRaisesRegex(RuntimeError, "library_reader"):
+            self.rehearse_startup(sql="update library_reader set key_ciphertext=randomblob(32)")
+        self.assertEqual("200", (self.root / "current").resolve().name)
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's server runs in a user and network namespace")
+    def test_a_server_that_is_never_ready_or_never_stops_fails_the_rehearsal_and_says_what_next(self):
+        for plan, expected in (({"hang": True}, "wasn't ready within 3 seconds"),
+                               ({"stubborn": True}, "didn't stop within 2 seconds")):
+            with self.subTest(plan=plan):
+                with self.assertRaisesRegex(RuntimeError, expected + r".*rehearsal-201\.log.*Nothing was switched"):
+                    self.rehearse_startup(**plan)
+                self.assertEqual("200", (self.root / "current").resolve().name)
+                self.assertTrue((self.root / "rehearsal-201.log").is_file())
+
+    def test_the_rehearsal_refuses_to_start_the_server_without_network_isolation(self):
+        with patch.dict(self.h["rehearse"].__globals__, trial_start=self.trial_start), patch("shutil.which", return_value=None), \
+                self.assertRaisesRegex(RuntimeError, "needs unshare.*Nothing was switched"):
+            self.rehearse_startup()
+        self.assertEqual("200", (self.root / "current").resolve().name)
 
     def test_new_live_policy_after_restart_is_allowed(self):
         snap = self.h["backup"]("manual")
