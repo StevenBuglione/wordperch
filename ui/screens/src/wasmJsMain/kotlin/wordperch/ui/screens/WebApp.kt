@@ -169,6 +169,8 @@ class WebRouter(private val model: AppModel, private val server: String) {
             is Route.Export -> "#/export"
             is Route.Debrief -> "#/debrief/${enc(route.bookId)}/${route.chapter}"
             is Route.NoteHistory -> "#/note-history/${enc(route.noteId)}"
+            // The selection lives only in memory, so a reload returns to Notes.
+            is Route.NoteProposal -> "#/notebook"
             is Route.PlaceNotes -> "#/place-notes/${enc(route.bookId)}"
         }
 
@@ -192,6 +194,7 @@ class WebRouter(private val model: AppModel, private val server: String) {
                 is Route.Export -> "Export"
                 is Route.Debrief -> "Chapter ${route.chapter}"
                 is Route.NoteHistory -> "Note history"
+                is Route.NoteProposal -> "Suggest changes"
                 is Route.PlaceNotes -> "Place your notes"
             }
             return if (name == null) "WordPerch" else "$name · WordPerch"

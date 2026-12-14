@@ -43,7 +43,9 @@ import wordperch.ui.screens.study.studyDraft
 
 @Composable
 internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: Boolean, modifier: Modifier,
-                     sameBook: Boolean = false, onFocus: () -> Unit, choose: (() -> Unit)?) {
+                     sameBook: Boolean = false, onFocus: () -> Unit, choose: (() -> Unit)?,
+                     /** While selecting notes for a suggestion: whether this one is chosen; null otherwise. */
+                     checked: Boolean? = null) {
     val i = rememberInteraction()
     val tv = wp.isTv
     val c = wp.colors
@@ -54,12 +56,24 @@ internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: B
     val shape = RoundedCornerShape(if (tv) 24.dp else 18.dp)
     if (tv) LaunchedEffect(focused) { if (focused) onFocus() }
     val fill = when { focused -> c.primary; active -> c.selected; i.hovered -> c.fill1; else -> Color.Transparent }
-    Row(modifier.fillMaxWidth().semantics { selected = active }
-        .then(if (choose == null) Modifier else Modifier.wpTap(i, choose))
+    Row(modifier.fillMaxWidth().semantics {
+        selected = active
+        if (checked != null) toggleableState = androidx.compose.ui.state.ToggleableState(checked)
+    }
+        .then(if (choose == null) Modifier else Modifier.wpTap(i, choose, role = if (checked != null) Role.Checkbox else Role.Button))
         .background(fill, shape)
         .padding(horizontal = if (tv) 20.dp else if (wp.isPhone) 3.dp else 15.dp, vertical = if (compact) 9.dp else if (tv) 21.dp else 15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 15.dp)) {
+        if (checked != null) {
+            // On a focused row the fill is already primary: invert the mark so it stays visible.
+            val mark = if (focused) c.textOnPrimary else c.primary
+            Box(Modifier.size(if (tv) 32.dp else 24.dp).clip(CircleShape)
+                .background(if (checked) mark else Color.Transparent)
+                .border(1.5.dp, if (checked) mark else soft, CircleShape), contentAlignment = Alignment.Center) {
+                if (checked) WpIconView(WpIcons.check, if (tv) 20f else 15f, if (focused) c.primary else c.textOnPrimary)
+            }
+        }
         if (!compact && n.bookId != null) {
             val w = if (tv) 64.dp else 45.dp
             if (sameBook) Box(Modifier.width(w), contentAlignment = Alignment.Center) {
@@ -76,7 +90,7 @@ internal fun NoteRow(model: AppModel, n: DisplayNote, active: Boolean, pinned: B
             WpText(n.headline, if (tv) 29f else if (compact) 16f else 18f, ink, book = !compact, lineHeight = 1.28f,
                 italic = n.category == NoteKind.HIGHLIGHT, maxLines = if (compact) 1 else 2)
         }
-        if (wp.isPhone && !compact && choose != null) WpIconView(WpIcons.chevronRight, 16f, soft)
+        if (wp.isPhone && !compact && choose != null && checked == null) WpIconView(WpIcons.chevronRight, 16f, soft)
     }
 }
 

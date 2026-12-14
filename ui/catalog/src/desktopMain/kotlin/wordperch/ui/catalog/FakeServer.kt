@@ -95,6 +95,8 @@ class FakeServer(
     private val activityFixture: Boolean = false,
     private val guideFixture: String? = null,
     val noteConflict: Boolean = false,
+    /** A "note-proposal-…" scene: synthetic notes that take edits, restores and new notes. */
+    proposalFixture: String? = null,
     /** "hold" never answers the Inbox, "empty" has no news, "down" fails it until [inboxDown] is cleared. */
     private val inboxFixture: String? = null,
 ) {
@@ -127,7 +129,8 @@ class FakeServer(
     }
 
     private val review = CardReview("b".repeat(32), 2, 1, 1, true)
-    private fun notes() = JsonArray(fixture.notes.mapIndexed { i, n ->
+    internal val proposals = proposalFixture?.let { ProposalNotes(it, fixture.current) }
+    private fun notes() = proposals?.listed() ?: JsonArray(fixture.notes.mapIndexed { i, n ->
         buildJsonObject {
             if (n.id == "n3") {
                 put("kind", "note")
@@ -292,6 +295,7 @@ class FakeServer(
         val tv = path.contains("/display")
         val id = Regex("/(?:books|covers)/([^/]+)").find(path)?.groupValues?.get(1)
         val chapter = current().chapter ?: 1
+        proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         return when {
             noteConflict && path.endsWith("/books/75/notes") -> {
                 val note = wordperch.client.ReaderNote("parallel", "75", "c7.xhtml", 0, 26,

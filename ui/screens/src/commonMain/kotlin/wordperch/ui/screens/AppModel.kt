@@ -65,6 +65,8 @@ interface Platform {
     val deviceName: String
     /** Personal sign-in is supplied by the device. There is no server fallback. */
     fun accounts(server: String, reader: String): PersonalAccounts? = null
+    /** Drafts suggestions for notes selected in Notes. Null uses WordPerch's own, on the device, with no model. */
+    val noteProposer: wordperch.ui.screens.notebook.NoteProposer? get() = null
     val canExport: Boolean get() = true
     fun openUrl(url: String)
     /** Hands words to the system's share sheet: SHARED, COPIED where only the clipboard is there, or NONE (a TV). */
@@ -175,6 +177,8 @@ sealed interface Route {
     data class Export(val bookId: String? = null, val bookTitle: String = "") : Route
     /** A note's revisions, to look back on and restore. */
     data class NoteHistory(val noteId: String, val bookTitle: String = "") : Route
+    /** Changes suggested for the notes selected in Notes, to review before any is applied. */
+    data class NoteProposal(val noteIds: List<String>) : Route
 }
 
 /**
@@ -261,6 +265,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         }
     }
     internal var notebookShortcut by mutableStateOf<NotebookShortcut?>(null)
+    /** The notes selected in Notes for a suggestion. Held in memory only, never in navigation state. */
+    internal var noteSelection: wordperch.ui.screens.notebook.NoteSelection? = null
+    /** What drafts a suggestion from selected notes; WordPerch's own, on the device, unless replaced. */
+    internal val noteProposer: wordperch.ui.screens.notebook.NoteProposer get() = platform.noteProposer ?: wordperch.ui.screens.notebook.LocalProposer
     // Only carried back to the TV's Home screen. Never serialize this or retain a UI requester.
     internal var tvStudyOrigin: TvStudyOrigin? = null
     internal fun openNotebook(shortcut: NotebookShortcut) {

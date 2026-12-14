@@ -278,6 +278,7 @@ private fun Screen(model: AppModel, route: Route) {
         is Route.Export -> ExportScreen(model, route)
         is Route.Debrief -> DebriefScreen(model, route)
         is Route.NoteHistory -> NoteHistoryScreen(model, route)
+        is Route.NoteProposal -> wordperch.ui.screens.notebook.NoteProposalScreen(model, route)
         is Route.PlaceNotes -> PlaceNotesScreen(model, route)
         is Route.Home -> when {
             route.tab == "settings" -> SettingsScreen(model)

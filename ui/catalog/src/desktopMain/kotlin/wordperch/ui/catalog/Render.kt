@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onFirst
@@ -161,6 +162,18 @@ private val shots = listOf(
     Shot("ask-return", clicks = listOf("Ask")) { it.tour = "reader:75:controls" },
     Shot("note-conflict") { it.tour = "reader:75:controls" },
     Shot("note-later", clicks = listOf("Decide later")) { it.tour = "reader:75:controls" },
+    Shot("note-proposal-select") { it.tab("notebook") },
+    Shot("note-proposal-ready") { it.tab("notebook") },
+    Shot("note-proposal") { it.tab("notebook") },
+    Shot("note-proposal-text") { it.tab("notebook") },
+    Shot("note-proposal-reject") { it.tab("notebook") },
+    Shot("note-proposal-rejected") { it.tab("notebook") },
+    Shot("note-proposal-applied") { it.tab("notebook") },
+    Shot("note-proposal-undone") { it.tab("notebook") },
+    Shot("note-proposal-keys") { it.tab("notebook") },
+    Shot("note-proposal-conflict") { it.tab("notebook") },
+    Shot("note-proposal-resolved") { it.tab("notebook") },
+    Shot("note-proposal-offline") { it.tab("notebook") },
     Shot("passage-note", type = mapOf("phone" to "Read this again", "tablet" to "Read this again", "web" to "Read this again")) { it.tour = "reader:75:note" },
     Shot("xray-entry") { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
     Shot("xray-description", clicks = listOf("Describe")) { it.openXrayOn = "Mara"; it.tour = "reader:75:xray" },
@@ -288,6 +301,7 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
 }
 
 internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
+    override val noteProposer = proposerFor(preview)
     override fun accounts(server: String, reader: String): PersonalAccounts? {
         val notes = preview.startsWith("highlight-plan-")
         if (!(notes || preview.startsWith("account-") || preview == "intelligence")) return null
@@ -431,6 +445,8 @@ fun main(args: Array<String>) {
             shot.key.startsWith("xray-") -> sample.copy(readerText = listOf("Mara left the old iron key with Jory by the river."))
             shot.key.startsWith("word-") -> sample.copy(readerText = listOf("The lantern hung above the door."))
             shot.key.startsWith("highlight-plan-") -> sample
+            shot.key.startsWith("note-proposal") -> fixture.copy(notes = emptyList(),
+                books = fixture.books.map { if (it.id == fixture.current) it.copy(title = PROPOSAL_BOOK) else it })
             else -> fixture
         },
         covers.takeUnless { shot.key.startsWith("highlight-plan-") }, shot.state, shot.signedIn,
@@ -445,6 +461,7 @@ fun main(args: Array<String>) {
         resumeStudy = shot.key.startsWith("study-home"),
         sampleCards = shot.key.startsWith("cards-") || shot.key.startsWith("study-home"),
         noteConflict = shot.key in setOf("note-conflict", "note-later"),
+        proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
@@ -456,7 +473,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -471,7 +488,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "ask-return", "connector", "activity"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
@@ -1105,6 +1122,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             if (shot.key == "inbox-empty") visible("Nothing new")
         }
         if (shot.key.startsWith("talk-")) talkScene(shot.key, name, model, server)
+        if (shot.key.startsWith("note-proposal")) proposalScene(shot.key, name, model, server)
         if (System.getenv("WP_PARITY_TREE") != null) println(onRoot(useUnmergedTree = true).printToString(6))
         val image = onRoot().captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "$name.png"))
@@ -1505,4 +1523,149 @@ private fun androidx.compose.ui.test.ComposeUiTest.talkScene(key: String, name: 
     }
     // With the panel closed, the same paragraph sits where it was. (While open, the panel quotes it.)
     if (key in setOf("talk-keys", "talk-end")) check(pageTop() == before) { "$name moved the page: $before -> ${pageTop()}" }
+}
+
+/**
+ * Suggest changes from a selection in Notes (#63), on synthetic notes. Touch taps; note-proposal-keys
+ * moves focus and presses Enter. Selecting, opening the review, scrolling and Reject ask for nothing
+ * and change nothing; only Suggest changes asks, once, and only included changes are applied.
+ */
+@OptIn(ExperimentalTestApi::class)
+private fun androidx.compose.ui.test.ComposeUiTest.proposalScene(key: String, name: String, model: AppModel, server: FakeServer) {
+    val notes = checkNotNull(server.proposals) { "$name has no proposal notes" }
+    val proposer = checkNotNull((model.platform as FakePlatform).noteProposer) { "$name has no proposer" }
+    val keys = key == "note-proposal-keys"
+    val hasLabel = { label: String -> androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label) }
+    fun settle(millis: Long = 800) {
+        var calm = 0
+        var steps = 0
+        // At least [millis], then until the server has been quiet for a moment.
+        while (steps < millis / 100 || calm < 6 && steps < 100) {
+            Thread.sleep(20)
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            mainClock.advanceTimeBy(100)
+            waitForIdle()
+            steps++
+            calm = if (server.quiet()) calm + 1 else 0
+        }
+    }
+    fun node(label: String) = onAllNodes(hasLabel(label)).onFirst()
+    /** Scrolls a node into view where it sits in a scrolling column; toolbars don't scroll. */
+    fun androidx.compose.ui.test.SemanticsNodeInteraction.shown() = apply { runCatching { performScrollTo() } }
+    fun press(label: String) {
+        val target = onAllNodes(androidx.compose.ui.test.hasClickAction() and hasLabel(label)).onFirst()
+        target.shown()
+        settle(300)
+        target.assertIsDisplayed().assertIsEnabled()
+        if (keys) {
+            target.performSemanticsAction(SemanticsActions.RequestFocus)
+            settle(200)
+            onNode(androidx.compose.ui.test.isFocused() and (hasLabel(label) or androidx.compose.ui.test.hasAnyDescendant(hasLabel(label))))
+                .assertExists("$name: focus should be on $label")
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+        } else {
+            // A finger on what the reader sees: the part of the control inside the scrolled page.
+            val box = target.fetchSemanticsNode().boundsInRoot
+            val view = onRoot().fetchSemanticsNode().boundsInRoot
+            val y = (minOf(box.bottom, view.bottom) + maxOf(box.top, view.top)) / 2 - box.top
+            target.performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, y)) }
+        }
+        settle()
+    }
+    fun on(label: String) = onAllNodes(androidx.compose.ui.test.hasClickAction() and hasLabel(label)).onFirst().fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+    val original = notes.ids().associateWith { notes.body(it) }
+    fun untouched(why: String) = check(notes.mutations.isEmpty() && notes.ids().all { notes.body(it) == original[it] }) {
+        "$name: $why changed notes: ${notes.mutations}"
+    }
+
+    press("Select notes")
+    press("Why does the lamp go dark?")
+    press("The keeper relights the lamp")
+    check(on("Why does the lamp go dark?") == androidx.compose.ui.state.ToggleableState.On) { "$name: first note not selected" }
+    node("2 selected").assertIsDisplayed()
+    untouched("selecting")
+    check(proposer.asked == 0) { "$name: selecting asked for a suggestion" }
+    if (key == "note-proposal-select") return
+
+    press("Suggest for 2")
+    node("Selected  ·  2 notes  ·  $PROPOSAL_BOOK  ·  Chapters 2 and 10").assertIsDisplayed()
+    val before = if (key == "note-proposal-rejected") "sends the 2 selected notes and their passages to Sample model"
+        else "reads only the 2 selected notes, on this device"
+    node(before).assertExists()
+    // Opening the review and moving around it asks for nothing.
+    node("She climbed the stairs").shown()
+    settle(300)
+    check(proposer.asked == 0) { "$name: opening the review asked for a suggestion" }
+    if (key == "note-proposal-ready") { node("Suggest changes").shown(); node("Selected").shown(); return }
+
+    press("Suggest changes")
+    check(proposer.asked == 1) { "$name: Suggest changes asked ${proposer.asked} times" }
+    untouched("suggesting")
+    if (key == "note-proposal-rejected") {
+        node("Not shown").shown().assertIsDisplayed()
+        node("WordPerch has no way to show this kind of change.").assertExists()
+        node("Its answer isn’t in the notes it cites.").assertExists()
+        onAllNodes(androidx.compose.ui.test.hasText("the harbour master", substring = true)).onFirst().assertDoesNotExist()
+        node("Sample model read the 2 selected notes").assertExists()
+        node("Its answer isn’t in the notes it cites.").shown()
+        check(proposer.asked == 1)
+        return
+    }
+    node("Link two notes").assertExists()
+    node("Apply 0 changes").assertExists()
+    if (key == "note-proposal") { node("Suggested by").shown(); settle(300); return }
+    if (key == "note-proposal-text") {
+        press("Show as text")
+        node("Suggested changes for 2 notes").assertIsDisplayed()
+        node("1. Link").assertExists()
+        untouched("the text view")
+        return
+    }
+    if (key == "note-proposal-reject") {
+        press("Reject")
+        node("Nothing changed.").assertExists()
+        node("Select notes").assertIsDisplayed()
+        untouched("Reject")
+        check(proposer.asked == 1)
+        return
+    }
+
+    press("Link two notes")
+    check(on("Link two notes") == androidx.compose.ui.state.ToggleableState.On) { "$name: Link not included" }
+    untouched("including a change")
+    press("Apply 1 change")
+    val tagged = "Why does the lamp go dark? #lamp"
+    when (key) {
+        "note-proposal-offline" -> {
+            node("Not applied yet").assertExists()
+            node("Try again").assertExists()
+            check(notes.ids().all { notes.body(it) == original[it] }) { "$name: an interrupted change left a partial edit" }
+            node("Link two notes").shown()
+        }
+        "note-proposal-conflict", "note-proposal-resolved" -> {
+            val newer = "Why does the lamp go dark? I think the oil ran out."
+            node("This note changed after you selected it.").shown().assertIsDisplayed()
+            node("Keep it as it is").shown()
+            check(notes.body("p1") == newer) { "$name: the newer words were replaced: ${notes.body("p1")}" }
+            if (key == "note-proposal-resolved") {
+                press("Add to the newer version")
+                check(notes.body("p1") == "$newer #lamp") { "$name: ${notes.body("p1")} ${notes.mutations}" }
+                node("Applied").shown().assertIsDisplayed()
+            }
+        }
+        else -> {
+            check(notes.body("p1") == tagged && notes.body("p2") == "The keeper relights the lamp. #light #lamp") {
+                "$name: ${notes.body("p1")} / ${notes.body("p2")}"
+            }
+            check(notes.mutations == listOf("PATCH notes/p1", "PATCH notes/p2")) { "$name: ${notes.mutations}" }
+            check(notes.body("p3") == original["p3"] && notes.ids().size == 3) { "$name: an unchosen change was applied" }
+            node("Applied").shown().assertIsDisplayed()
+            if (key == "note-proposal-undone") {
+                press("Undo")
+                check(notes.ids().all { notes.body(it) == original[it] }) { "$name: Undo left ${notes.body("p1")}" }
+                node("Undone").shown().assertIsDisplayed()
+            } else node("Undo").shown().assertIsDisplayed()
+        }
+    }
+    check(proposer.asked == 1) { "$name: applying asked again" }
 }

@@ -99,6 +99,9 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var panel by rememberSaveable { mutableStateOf("") }
+    // Selecting notes for a suggestion: the chosen ids, in the order chosen. Nothing is asked for yet.
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val chosen = remember { mutableStateListOf<String>() }
     val shortcut = model.notebookShortcut
     LaunchedEffect(shortcut) {
         if (shortcut == null) return@LaunchedEffect
@@ -190,6 +193,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
             model.backStep = {
                 when {
                     panel.isNotEmpty() -> { panel = ""; true }
+                    choosing -> { choosing = false; chosen.clear(); true }
                     inspect -> { expanded = false; true }
                     search.text.isNotEmpty() -> { search.setTextAndPlaceCursorAtEnd(""); focus.clearFocus(); true }
                     category != "all" || scope != null -> { clear(); true }
@@ -245,7 +249,25 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
             }
         }
         val due by remember(visible, model.cardQueue) { derivedStateOf { model.cardQueue.dueCards(visible).size } }
-        val tools: @Composable () -> Unit = {
+        val suggest = {
+            val notes = chosen.mapNotNull { id -> data.notes.firstOrNull { it.id == id } }
+            if (notes.isNotEmpty()) {
+                model.noteSelection = NoteSelection(notes, data.notes)
+                choosing = false
+                chosen.clear()
+                model.open(Route.NoteProposal(notes.map { it.id }))
+            }
+        }
+        val tools: @Composable () -> Unit = tools@{
+            if (choosing) {
+                // Due reviews stay one tap away while selecting.
+                if (due > 0) WpButton("$due due", { action("due") }, Modifier.semantics { contentDescription = "Review due flashcards" },
+                    kind = ButtonKind.SECONDARY, compact = true)
+                WpButton(if (chosen.isEmpty()) "Suggest changes" else "Suggest for ${chosen.size}", suggest,
+                    icon = WpIcons.sparkles, enabled = chosen.isNotEmpty(), compact = true)
+                ToolbarButton(WpIcons.x, "Stop selecting") { choosing = false; chosen.clear() }
+                return@tools
+            }
             if (visible.isNotEmpty()) {
                 if (due > 0) WpButton(if (split) "Review  ·  $due" else "$due due", { action("due") },
                     Modifier.semantics { contentDescription = "Review due flashcards" },
@@ -256,6 +278,7 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 else ToolbarButton(WpIcons.sparkles, "Review notes") { action("review") }
             }
             ToolbarButton(WpIcons.ellipsis, "Note options") { action("options") }
+            if (canWrite && data.notes.any(::selectable)) ToolbarButton(WpIcons.check, "Select notes") { choosing = true; expanded = false }
             if (canWrite) {
                 if (split) WpButton("New note", newNote, icon = WpIcons.plus, compact = true)
                 else ToolbarButton(WpIcons.plus, "New note", primary = true, action = newNote)
@@ -267,7 +290,9 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     WpText("Notes", if (tv) 58f else if (short) 26f else if (phone) 34f else 40f, c.text1,
                         Modifier.semantics { heading() }, weight = FontWeight.Bold, letterSpacing = -1f, maxLines = 1)
-                    if (!short && hasNotes) WpText(if (data.recentOnly) "Recent entries" else if (visible.size != data.notes.size) "${visible.size} of ${data.notes.size} entries" else
+                    if (choosing) WpText(if (chosen.isEmpty()) "Choose notes to suggest changes for" else
+                        "${chosen.size} selected", if (tv) 24f else 14f, c.text2, maxLines = 1)
+                    else if (!short && hasNotes) WpText(if (data.recentOnly) "Recent entries" else if (visible.size != data.notes.size) "${visible.size} of ${data.notes.size} entries" else
                         "${data.notes.size} " + (if (data.notes.size == 1) "entry" else "entries") + "  ·  " +
                         (if (style.noteOrder == NoteOrder.RECENT) "Latest first" else "By ${style.noteOrder.label.lowercase()}"),
                         if (tv) 24f else 14f, c.text2, maxLines = 1)
@@ -303,9 +328,14 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                     NoteRow(model, n, active, n.id in pins.ids, if (active) Modifier.focusRequester(anchor) else Modifier,
                         sameBook = index > 0 && visible[index - 1].sourceKey == n.sourceKey,
                         onFocus = { selectedId = n.id }, choose = {
-                            if (tv) passageOf(model, n)?.invoke() ?: run { selectedId = n.id }
+                            if (choosing) {
+                                if (n.id in chosen) chosen.remove(n.id)
+                                else if (selectable(n)) chosen.add(n.id)
+                                else model.notice = "Only your own notes and highlights can be changed here."
+                            }
+                            else if (tv) passageOf(model, n)?.invoke() ?: run { selectedId = n.id }
                             else select(n)
-                        })
+                        }, checked = if (choosing) n.id in chosen else null)
                 }
             }
         }
