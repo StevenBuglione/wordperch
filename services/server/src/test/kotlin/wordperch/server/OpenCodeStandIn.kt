@@ -26,6 +26,7 @@ import kotlinx.serialization.json.putJsonObject
 import wordperch.intelligence.opencode.OpenCodeContainers
 import wordperch.intelligence.opencode.OpenCodeImage
 import wordperch.intelligence.opencode.OpenCodeRelay
+import wordperch.intelligence.opencode.OpenCodeTools
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineApi
 import wordperch.intelligence.sandbox.EngineFacts
@@ -42,11 +43,20 @@ import wordperch.intelligence.sandbox.RuntimeStatus
  */
 internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseable {
     /** What the stand-in OpenCode does with the next prompt. */
-    enum class Agent { ANSWER, TOOL, PERMISSION, OTHER_MODEL, SWITCH, TWO, NONE, STALL, WRONG_MODEL_REQUEST }
+    enum class Agent {
+        ANSWER, TOOL, PERMISSION, OTHER_MODEL, SWITCH, TWO, NONE, STALL, WRONG_MODEL_REQUEST,
+        /** Allowlist tasks (#157): read a passage with WordPerch's tools, propose a note, call a tool outside the list, or update a call never announced. */
+        PASSAGE_TOOL, PROPOSE, SHELL, UNANNOUNCED,
+    }
 
     val engine = FakeEngine(EngineKind.PODMAN)
     private val image = "sha256:" + "c".repeat(64)
     private val relayImage = "sha256:" + "d".repeat(64)
+    private val toolsImage = "sha256:" + "e".repeat(64)
+    /** WordPerch's tools for each running task, by the path only that task knows. */
+    private val tools = ConcurrentHashMap<String, Tools>()
+    /** What each task's tools read on standard input: its path, and the reader's book. */
+    val bundles = CopyOnWriteArrayList<JsonObject>()
     private val running = ConcurrentHashMap<String, StandIn>()
     private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
@@ -64,6 +74,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
     init {
         engine.images["opencode-image"] = image
         engine.images["relay-image"] = relayImage
+        engine.images["tools-image"] = toolsImage
         engine.imageLabels[image] = mapOf(RuntimeStatus.PROGRAM_LABEL to "opencode", RuntimeStatus.VERSION_LABEL to "2.5.1")
         engine.onAttach = { id, spec -> FakeEngine.processStream(launch(spec).also { running[id] = it }) }
         engine.onWait = { id -> running[id]?.let { if (it.waitFor(30, TimeUnit.SECONDS)) it.exitValue() else 137 } ?: engine.exitCode }
@@ -71,7 +82,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
     }
 
     val runtime = AgentRuntime(EngineStatus.Ready(EngineFacts(EngineKind.PODMAN, "5.4.0", "1.41", true), EngineApi(engine), null), ByteArray(32) { 7 })
-    val containers = OpenCodeContainers(runtime, image, relayImage, { "http://10.89.0.3:3128" })
+    val containers = OpenCodeContainers(runtime, image, relayImage, { "http://10.89.0.3:3128" }, toolsImage = toolsImage)
 
     /** Every container created for an agent run: relays and OpenCode alike. */
     val created: List<JsonObject> get() = engine.created.toList()
@@ -82,6 +93,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         val env = spec["Env"]!!.jsonArray.map { it.jsonPrimitive.content }.associate { it.substringBefore('=') to it.substringAfter('=') }
         return when (command.first()) {
             OpenCodeRelay.BINARY -> Relay(command).also { relay = it }
+            OpenCodeTools.BINARY -> Tools()
             OpenCodeImage.BINARY -> {
                 environments += env
                 OpenCode(env)
@@ -165,10 +177,52 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         }
     }
 
+    /** WordPerch's tools for one task: reads the bundle, says it started, and answers only at the task's own path. */
+    private inner class Tools : StandIn() {
+        @Volatile var bundle: JsonObject? = null
+
+        init {
+            thread(isDaemon = true) {
+                val read = Json.parseToJsonElement(stdin.input.readAllBytes().decodeToString()).jsonObject
+                bundle = read
+                bundles += read
+                tools[read["token"]!!.jsonPrimitive.content] = this
+                line(buildJsonObject { put("event", "start") })
+            }
+        }
+
+        /** One call as OpenCode's MCP client makes it, at [path]; the text it returns, or null when refused. */
+        fun call(path: String, name: String, position: Int, text: String? = null): String? {
+            val book = bundle ?: return null
+            if (path != book["token"]!!.jsonPrimitive.content) {
+                line(buildJsonObject { put("event", "refused"); put("reason", "not this task's path") })
+                return null
+            }
+            val passages = book["passages"]!!.jsonArray.map { it.jsonPrimitive.content }
+            if (position !in 1..passages.size) {
+                line(buildJsonObject { put("tool", name); put("outcome", "refused") })
+                return null
+            }
+            return when (name) {
+                "propose_note" -> {
+                    line(buildJsonObject {
+                        put("tool", name); put("outcome", "pending")
+                        putJsonObject("proposal") { put("id", "proposal-1"); put("position", position); put("text", text.orEmpty()) }
+                    })
+                    "pending_reader_approval"
+                }
+                else -> passages[position - 1].also { line(buildJsonObject { put("tool", name); put("outcome", "returned") }) }
+            }
+        }
+    }
+
     /** OpenCode speaking ACP: one session, pinned to the model its settings name, and one prompt. */
     private inner class OpenCode(env: Map<String, String>) : StandIn() {
         private val config = Json.parseToJsonElement(env.getValue("OPENCODE_CONFIG_CONTENT")).jsonObject
         private val model = config["model"]!!.jsonPrimitive.content
+        /** The path of WordPerch's tools in an allowlist task's settings. */
+        private val toolsPath = (config["mcp"] as? JsonObject)?.get("servers")?.jsonObject?.get("wordperch")?.jsonObject
+            ?.get("url")?.jsonPrimitive?.content?.substringAfterLast('/')
         private val waiting = ConcurrentHashMap<Long, CompletableFuture<JsonObject>>()
         private var serial = 1000L
 
@@ -237,6 +291,23 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
                     putJsonArray("configOptions") { add(modelOption("wordperch/another", model, "wordperch/another")) }
                 })
                 Agent.TOOL -> update(buildJsonObject { put("sessionUpdate", "tool_call"); put("toolCallId", "t1"); put("title", "read") })
+                Agent.PASSAGE_TOOL, Agent.PROPOSE -> {
+                    val name = if (mode == Agent.PROPOSE) "propose_note" else "get_passage"
+                    update(buildJsonObject {
+                        put("sessionUpdate", "tool_call"); put("toolCallId", "t1"); put("name", "wordperch_$name")
+                        put("title", "wordperch_$name"); put("kind", "other"); put("status", "pending")
+                    })
+                    val path = toolsPath.orEmpty()
+                    val result = tools[path]?.call(path, name, 1, "Mara trusts Jory.")
+                    update(buildJsonObject {
+                        put("sessionUpdate", "tool_call_update"); put("toolCallId", "t1")
+                        put("status", if (result != null) "completed" else "failed")
+                    })
+                }
+                Agent.SHELL -> update(buildJsonObject {
+                    put("sessionUpdate", "tool_call"); put("toolCallId", "t1"); put("name", "bash"); put("title", "bash"); put("status", "pending")
+                })
+                Agent.UNANNOUNCED -> update(buildJsonObject { put("sessionUpdate", "tool_call_update"); put("toolCallId", "t9"); put("status", "completed") })
                 Agent.PERMISSION -> {
                     val asked = CompletableFuture<JsonObject>().also { waiting[serial] = it }
                     line(buildJsonObject {
@@ -254,7 +325,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
                 else -> Unit
             }
             val answer = when (mode) {
-                Agent.NONE, Agent.SWITCH, Agent.TOOL, Agent.PERMISSION -> ""
+                Agent.NONE, Agent.SWITCH, Agent.TOOL, Agent.PERMISSION, Agent.SHELL, Agent.UNANNOUNCED -> ""
                 Agent.TWO -> { relay!!.complete(body); relay!!.complete(body).orEmpty() }
                 else -> relay!!.complete(body).orEmpty()
             }

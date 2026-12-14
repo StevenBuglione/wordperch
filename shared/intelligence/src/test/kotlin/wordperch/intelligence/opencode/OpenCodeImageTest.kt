@@ -67,5 +67,40 @@ class OpenCodeImageTest {
         val env = OpenCodeConfig.environment(model, relay)
         assertTrue(env.keys.none { "KEY" in it || "TOKEN" in it }, "no key in OpenCode's environment")
         assertEquals("1", env["OPENCODE_DISABLE_AUTOUPDATE"])
+        assertTrue(config["mcp"] == null, "a deny-all task has no MCP server")
+    }
+
+    /**
+     * #157's allowlist: after the deny-all, only reads (kept inside /work by the denied `external_directory`) and
+     * WordPerch's own tools at this task's path. Shell, web, edits, subagents and other MCP servers stay denied by
+     * policy as well, and the deny-all task's settings are unchanged.
+     */
+    @Test fun theAllowlistAddsOnlyReadsAndWordPerchsToolsAtThisTasksPath() {
+        val tools = "http://10.89.0.7:8090/mcp/" + "A".repeat(43)
+        val config = OpenCodeConfig.config(model, relay, tools)
+        assertEquals(
+            """[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},""" +
+                """{"action":"wordperch_*","resource":"*","effect":"allow"}]""",
+            config["permissions"].toString())
+        val policies = config["policies"]!!.jsonArray.map { it.jsonObject }
+            .map { Triple(it["action"]!!.jsonPrimitive.content, it["resource"]!!.jsonPrimitive.content, it["effect"]!!.jsonPrimitive.content) }
+        assertTrue(Triple("mcp.use", "*", "deny") in policies && Triple("mcp.use", "wordperch", "allow") in policies)
+        for (tool in listOf("bash", "shell", "task", "edit", "write", "webfetch", "websearch"))
+            assertTrue(Triple("tool.use", "$tool*", "deny") in policies, tool)
+        for (action in listOf("skill.use", "plugin.use", "websearch.use", "integration.connect", "experimental.permission.save"))
+            assertTrue(Triple(action, "*", "deny") in policies, action)
+        assertTrue(policies.none { it.third == "allow" && it.first !in setOf("mcp.use", "integration.use") })
+        assertTrue(Triple("tool.use", "*", "deny") !in policies && Triple("experimental.tool.auto", "*", "deny") !in policies)
+        val server = config["mcp"]!!.jsonObject["servers"]!!.jsonObject
+        assertEquals(setOf("wordperch"), server.keys)
+        assertEquals(tools, server["wordperch"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+        assertEquals("false", server["wordperch"]!!.jsonObject["oauth"]!!.jsonPrimitive.content)
+        // Only an internal address, the tools' port and a full path for this task.
+        for (bad in listOf("http://10.89.0.7:8090/mcp", "http://10.89.0.7:8090/mcp/short", "https://example.com:8090/mcp/" + "A".repeat(43),
+                "http://10.89.0.7:8080/mcp/" + "A".repeat(43), "http://tools:8090/mcp/" + "A".repeat(43)))
+            assertFailsWith<IllegalArgumentException> { OpenCodeConfig.config(model, relay, bad) }
+        assertEquals(config.toString(), OpenCodeConfig.environment(model, relay, tools)["OPENCODE_CONFIG_CONTENT"])
+        assertFailsWith<IllegalArgumentException> { OpenCodeAllowlist(OpenCodeBook("t", listOf("p")), mapOf("../profile" to ByteArray(1))) }
+        assertFailsWith<IllegalArgumentException> { OpenCodeAllowlist(OpenCodeBook("t", listOf("p")), mapOf(".hidden" to ByteArray(1))) }
     }
 }

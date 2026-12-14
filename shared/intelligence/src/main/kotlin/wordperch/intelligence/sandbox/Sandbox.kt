@@ -31,7 +31,12 @@ enum class SandboxRole {
  */
 sealed interface SandboxNetwork {
     data object None : SandboxNetwork
-    data class Internal(val name: String, val proxy: String) : SandboxNetwork
+    /** [direct] are addresses on the same internal network the program reaches without the proxy, such as WordPerch's tools for one task (#157). */
+    data class Internal(val name: String, val proxy: String, val direct: List<String> = emptyList()) : SandboxNetwork {
+        init { require(direct.all { IPV4.matches(it) }) { "a direct address is an IPv4 address on the internal network" } }
+
+        private companion object { val IPV4 = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}") }
+    }
     data class Outbound(val name: String) : SandboxNetwork
 }
 
@@ -108,7 +113,8 @@ object Sandbox {
         val environment = run.environment + when (val network = run.network) {
             SandboxNetwork.None, is SandboxNetwork.Outbound -> emptyMap()
             is SandboxNetwork.Internal -> mapOf("HTTPS_PROXY" to network.proxy, "HTTP_PROXY" to network.proxy,
-                "https_proxy" to network.proxy, "http_proxy" to network.proxy, "NO_PROXY" to "localhost,127.0.0.1,::1")
+                "https_proxy" to network.proxy, "http_proxy" to network.proxy,
+                "NO_PROXY" to (listOf("localhost", "127.0.0.1", "::1") + network.direct).joinToString(","))
         }
         return buildJsonObject {
             put("Image", run.image)

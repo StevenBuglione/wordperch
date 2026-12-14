@@ -189,6 +189,17 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
         return api.call("DELETE", "/images/$image", ok = setOf(200, 404, 409)).status != 409
     }
 
+    /**
+     * Copies [archive], a tar of regular files built by [Tar.write], into a running agent container's `/work`, for
+     * files a task may read (#157). Podman only: Docker refuses any copy into a container whose root filesystem is
+     * read-only, and every agent's is.
+     */
+    fun stage(container: String, archive: ByteArray) {
+        if (ready().facts.kind != EngineKind.PODMAN) throw SandboxRefused("Staged files need Podman: Docker refuses copies into a read-only container")
+        if (!CONTAINER.matches(container)) throw SandboxRefused("sandbox: not a container id")
+        api.tar("PUT", "/containers/$container/archive?path=%2Fwork", archive, ok = setOf(200))
+    }
+
     /** Joins a running container to [network]. */
     fun connect(network: String, container: String) {
         api.call("POST", "/networks/$network/connect", buildJsonObject { put("Container", container) }, ok = setOf(200, 201, 204))
@@ -317,6 +328,7 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
     companion object {
         private val PINNED = Regex("[a-z0-9][a-z0-9._/-]{0,200}@sha256:[0-9a-f]{64}")
         private val IMAGE_REFERENCE = Regex("[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,128})?(@sha256:[0-9a-f]{64})?|sha256:[0-9a-f]{64}")
+        private val CONTAINER = Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
         private val PROVIDER = Regex("[a-z][a-z0-9]{0,23}")
         private val random = SecureRandom()
 

@@ -48,6 +48,10 @@ import wordperch.intelligence.sandbox.TarEntry
  *   refuses `CONNECT`, so it reaches nothing else. Every tool, MCP server, skill, plugin and integration is denied, its
  *   helper agents are off, and updates and sharing are disabled. It has no volume: nothing of a reader's is in it.
  *
+ * A task with an [OpenCodeAllowlist] adds a third container, **WordPerch's tools** (`tools/dev/opencode/tools`), which
+ * serves that one reader's book over MCP at a path only this task knows, and allows OpenCode exactly those tools and
+ * reads of the files staged in `/work`. Any other tool stops the task.
+ *
  * The settings follow the December 13 trial in `docs/v2.0/intelligence/provider-lab.md#opencode-sandbox-trial--december-13-2026`.
  */
 enum class OpenCodeProblem { SANDBOX, MODEL, TOOL, RELAY, FAILED, CANCELLED, TIMEOUT, BUSY }
@@ -66,6 +70,54 @@ object OpenCodeRelease {
     const val ARCHIVE = "opencode-linux-x64.tar.gz"
     const val SOURCE = "https://github.com/anomalyco/opencode/releases/download/v2.5.1/opencode-linux-x64.tar.gz"
     const val SHA256 = "44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def"
+}
+
+/** One note of the reader's, at a position in the book. */
+class OpenCodeNote(val position: Int, val text: String)
+
+/**
+ * The one book an allowlist task may use, as WordPerch gives it: its passages up to the reader's confirmed reading
+ * position and nothing after, and the reader's own notes for it. The tools never reach the server for more.
+ */
+class OpenCodeBook(val title: String, val passages: List<String>, val notes: List<OpenCodeNote> = emptyList()) {
+    override fun toString() = "OpenCodeBook(${passages.size} passages, ${notes.size} notes)"
+}
+
+/**
+ * What an allowlist task may use (#157, #109): WordPerch's tools for [book], and [work], files staged read-only in
+ * `/work` by plain name. Shell, web, edits, subagents, skills, plugins and every other MCP server stay denied.
+ */
+class OpenCodeAllowlist(val book: OpenCodeBook, val work: Map<String, ByteArray> = emptyMap()) {
+    init {
+        require(work.keys.all { NAME.matches(it) }) { "a staged file has a plain name" }
+        require(work.values.sumOf { it.size } <= MAX_WORK) { "the staged files are too large" }
+    }
+
+    override fun toString() = "OpenCodeAllowlist($book, ${work.size} files)"
+
+    companion object {
+        private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+        private const val MAX_WORK = 4 shl 20
+    }
+}
+
+/** WordPerch's tools for one task: their image, the tools they serve, and their log, as the server reads it. */
+object OpenCodeTools {
+    const val PORT = 8090
+    const val BINARY = "/tools"
+    const val LABEL = "dev.wordperch.tools.sha256"
+    /** The MCP server's name in OpenCode's settings, which prefixes each of its tools. */
+    const val SERVER = "wordperch"
+    /** The tools OpenCode may call in an allowlist task: reading a staged file, and WordPerch's own. */
+    val ALLOWED = setOf("read", "wordperch_get_passage", "wordperch_search_passages", "wordperch_list_notes", "wordperch_propose_note")
+
+    /** One line the tools wrote: their start, a refused request, or a call with its outcome. Never a passage or a note, except a proposal's own text. */
+    class Line(val json: JsonObject) {
+        val event get() = (json["event"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val tool get() = (json["tool"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val outcome get() = (json["outcome"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val proposal get() = json["proposal"] as? JsonObject
+    }
 }
 
 /** OpenCode's image: the unmodified program, the C library it links, a trust store and a user entry. */
@@ -117,16 +169,32 @@ object OpenCodeConfig {
         "integration.use", "experimental.tool.auto", "experimental.permission.save", "experimental.server.pair")
     private val MODEL = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?")
     private val RELAY = Regex("http://[0-9]{1,3}(\\.[0-9]{1,3}){3}:${OpenCodeRelay.PORT}/api/v1")
+    private val TOOLS = Regex("http://[0-9]{1,3}(\\.[0-9]{1,3}){3}:${OpenCodeTools.PORT}/mcp/[A-Za-z0-9_-]{43}")
+    /** OpenCode 2.5.1's tools an allowlist task never has, denied by policy as well as by the permission rules. */
+    private val DENIED_TOOLS = listOf("shell", "bash", "task", "subagent", "edit", "write", "apply_patch", "patch", "multiedit",
+        "webfetch", "websearch", "codesearch", "skill", "lsp", "todowrite", "todoread")
 
     /** The session model OpenCode reports: the provider's id and the reader's one model. */
     fun sessionModel(model: String) = "$PROVIDER/$model"
 
-    fun config(model: String, relay: String): JsonObject {
+    /**
+     * Deny-all, or with [tools] (WordPerch's tools for one task, at their internal address and that task's path) the
+     * allowlist: reads inside `/work` and WordPerch's tools, nothing else. Permission rules are ordered and the last
+     * match wins, so the deny-all comes first; `external_directory`, which it denies, keeps reads inside `/work`.
+     * Policies are the hard layer under them: a denied policy removes the capability whatever the rules say.
+     */
+    fun config(model: String, relay: String, tools: String? = null): JsonObject {
         require(MODEL.matches(model)) { "model" }
         require(RELAY.matches(relay)) { "the relay is reached only at its internal address" }
+        require(tools == null || TOOLS.matches(tools)) { "WordPerch's tools are reached only at their internal address" }
         return buildJsonObject {
             put("model", sessionModel(model))
-            putJsonArray("permissions") { addJsonObject { put("action", "*"); put("resource", "*"); put("effect", "deny") } }
+            putJsonArray("permissions") {
+                addJsonObject { put("action", "*"); put("resource", "*"); put("effect", "deny") }
+                if (tools != null) listOf("read", "${OpenCodeTools.SERVER}_*").forEach { action ->
+                    addJsonObject { put("action", action); put("resource", "*"); put("effect", "allow") }
+                }
+            }
             putJsonObject("providers") {
                 putJsonObject(PROVIDER) {
                     put("name", "WordPerch")
@@ -144,15 +212,28 @@ object OpenCodeConfig {
             putJsonArray("instructions") {}
             putJsonObject("agents") { HIDDEN_AGENTS.forEach { putJsonObject(it) { put("disabled", true) } } }
             putJsonArray("policies") {
-                DENIED.forEach { action -> addJsonObject { put("action", action); put("resource", "*"); put("effect", "deny") } }
+                // With tools, `tool.use` is denied per tool and `mcp.use` per server instead; denying
+                // `experimental.tool.auto` would turn every allowed tool into an approval prompt.
+                val actions = if (tools == null) DENIED else DENIED - setOf("tool.use", "mcp.use", "experimental.tool.auto")
+                actions.forEach { action -> addJsonObject { put("action", action); put("resource", "*"); put("effect", "deny") } }
                 // The model provider is itself an integration: deny-all would leave no model.
                 addJsonObject { put("action", "integration.use"); put("resource", PROVIDER); put("effect", "allow") }
+                if (tools != null) {
+                    addJsonObject { put("action", "mcp.use"); put("resource", "*"); put("effect", "deny") }
+                    addJsonObject { put("action", "mcp.use"); put("resource", OpenCodeTools.SERVER); put("effect", "allow") }
+                    DENIED_TOOLS.forEach { tool -> addJsonObject { put("action", "tool.use"); put("resource", "$tool*"); put("effect", "deny") } }
+                }
+            }
+            if (tools != null) putJsonObject("mcp") {
+                putJsonObject("servers") {
+                    putJsonObject(OpenCodeTools.SERVER) { put("type", "remote"); put("url", tools); put("oauth", false); put("codemode", false) }
+                }
             }
         }
     }
 
     /** Inside the container. Nothing is inherited; the sandbox adds the proxy, which is the relay. */
-    fun environment(model: String, relay: String): Map<String, String> = linkedMapOf(
+    fun environment(model: String, relay: String, tools: String? = null): Map<String, String> = linkedMapOf(
         "HOME" to "/tmp",
         "XDG_CONFIG_HOME" to "/tmp/.config",
         "XDG_DATA_HOME" to "/tmp/.local/share",
@@ -170,7 +251,7 @@ object OpenCodeConfig {
         "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS" to "1",
         "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT" to "1",
         "OPENCODE_DISABLE_FILEWATCHER" to "1",
-        "OPENCODE_CONFIG_CONTENT" to config(model, relay).toString(),
+        "OPENCODE_CONFIG_CONTENT" to config(model, relay, tools).toString(),
     )
 }
 
@@ -216,10 +297,41 @@ fun AgentRuntime.buildBundledRelayImage(trustStore: Path, classLoader: ClassLoad
     return buildRelayImage(bytes, trustStore)
 }
 
-/** What one OpenCode task returned: the answer's text and every line the relay logged for it. */
-class OpenCodeOutcome(val text: String, val relay: List<OpenCodeRelay.Line>) {
+/** Builds the image of WordPerch's tools for one task from their static build, `FROM scratch`. Nothing is pulled. */
+fun AgentRuntime.buildToolsImage(bytes: ByteArray): String {
+    val digest = OpenCodeImage.sha256(bytes)
+    return buildImage("localhost/wordperch-tools:${digest.take(16)}", listOf(TarEntry("tools", bytes, 0x1ed)), SandboxRun.AGENT_USER,
+        listOf(OpenCodeTools.BINARY), mapOf(OpenCodeTools.LABEL to digest))
+}
+
+/** WordPerch's tools as they ship with the server for the engine's architecture (`wordperch/agent/tools-linux-<arch>`). */
+fun AgentRuntime.buildBundledToolsImage(classLoader: ClassLoader = OpenCodeTools::class.java.classLoader): String {
+    val architecture = ready().facts.architecture
+    if (architecture !in setOf("amd64", "arm64")) throw SandboxRefused("WordPerch's tools are not built for $architecture engines")
+    val bytes = classLoader.getResourceAsStream("wordperch/agent/tools-linux-$architecture")?.use { it.readBytes() }
+        ?: throw SandboxRefused("This server was built without WordPerch's tools")
+    return buildToolsImage(bytes)
+}
+
+/** One tool OpenCode called in an allowlist task, by name, and how its last update left it. */
+class OpenCodeToolCall(val name: String, val status: String?) {
+    override fun toString() = "$name:$status"
+}
+
+/**
+ * What one OpenCode task returned: the answer's text and every line the relay logged for it. An allowlist task also
+ * has the lines WordPerch's tools logged and each tool OpenCode called.
+ */
+class OpenCodeOutcome(
+    val text: String,
+    val relay: List<OpenCodeRelay.Line>,
+    val tools: List<OpenCodeTools.Line> = emptyList(),
+    val calls: List<OpenCodeToolCall> = emptyList(),
+) {
     /** The completions the relay forwarded. */
     val completions get() = relay.filter { it.completion && it.decision == "allow" }
+    /** The notes OpenCode proposed, for the reader to review. Nothing was saved. */
+    val proposals get() = tools.mapNotNull { it.proposal }
 }
 
 /**
@@ -232,9 +344,11 @@ class OpenCodeContainers(
     private val relayImage: String,
     private val proxy: () -> String,
     val provider: String = PROVIDER,
+    /** WordPerch's tools, for allowlist tasks. Without them only deny-all tasks run. */
+    private val toolsImage: String? = null,
 ) {
     init {
-        guarded { require(IMAGE_ID.matches(image) && IMAGE_ID.matches(relayImage)) }
+        guarded { require(IMAGE_ID.matches(image) && IMAGE_ID.matches(relayImage) && (toolsImage == null || IMAGE_ID.matches(toolsImage))) }
     }
 
     override fun toString() = "OpenCodeContainers"
@@ -251,25 +365,67 @@ class OpenCodeContainers(
             memoryMiB = 64, processes = 64, provider = provider)
     }
 
-    /** OpenCode's container, whose only proxy is the relay at [relay]. */
-    fun agentRun(model: String, relay: String): SandboxRun = guarded {
+    /**
+     * OpenCode's container, whose only proxy is the relay at [relay]. With [tools], WordPerch's tools for one task at
+     * [toolsAddress] on the same internal network, reached directly: the relay forwards nothing but completions.
+     */
+    fun agentRun(model: String, relay: String, tools: String? = null, toolsAddress: String? = null): SandboxRun = guarded {
         SandboxRun(SandboxRole.AGENT, image, listOf("acp"), entrypoint = listOf(OpenCodeImage.BINARY),
-            environment = OpenCodeConfig.environment(model, "$relay/api/v1"),
-            network = SandboxNetwork.Internal(runtime.internalNetwork(provider), relay),
+            environment = OpenCodeConfig.environment(model, "$relay/api/v1", tools),
+            network = SandboxNetwork.Internal(runtime.internalNetwork(provider), relay, listOfNotNull(toolsAddress)),
             memoryMiB = 1024, processes = 256, provider = provider)
     }
 
     /**
-     * Runs one prompt: starts the relay with [key], then OpenCode, opens a session pinned to [model] and sends [prompt].
-     * [stop] is checked while waiting and stops both containers when it returns true. Both are removed afterwards.
+     * WordPerch's tools for one task, with the reader's book on standard input. They never dial out; like every agent on
+     * the internal network they are given only the egress proxy, which admits OpenRouter alone.
      */
-    fun run(key: String, model: String, body: JsonObject, prompt: String, seconds: Long, stop: () -> Boolean = { false }): OpenCodeOutcome {
+    fun toolsRun(): SandboxRun = guarded {
+        val tools = toolsImage ?: throw OpenCodeFailure(OpenCodeProblem.SANDBOX, "This server has no image of WordPerch's tools")
+        SandboxRun(SandboxRole.AGENT, tools, listOf("-listen", ":${OpenCodeTools.PORT}"), entrypoint = listOf(OpenCodeTools.BINARY),
+            network = SandboxNetwork.Internal(runtime.internalNetwork(provider), proxy()), memoryMiB = 64, processes = 32, provider = provider)
+    }
+
+    /**
+     * Runs one prompt: starts the relay with [key], then OpenCode, opens a session pinned to [model] and sends [prompt].
+     * [stop] is checked while waiting and stops the containers when it returns true. All are removed afterwards.
+     *
+     * Without [allowlist] the task is deny-all: any tool stops it. With one, WordPerch's tools start first with the
+     * reader's book and a path made for this task alone, the staged files are copied into `/work` before the session
+     * opens, and OpenCode may call only [OpenCodeTools.ALLOWED].
+     */
+    fun run(key: String, model: String, body: JsonObject, prompt: String, seconds: Long, allowlist: OpenCodeAllowlist? = null,
+            stop: () -> Boolean = { false }): OpenCodeOutcome {
         val lines = CopyOnWriteArrayList<OpenCodeRelay.Line>()
+        val toolLines = CopyOnWriteArrayList<OpenCodeTools.Line>()
         var relay: ContainerProcess? = null
         var agent: ContainerProcess? = null
+        var tools: ContainerProcess? = null
         try {
             if (runtime.labels(image)[RuntimeStatus.PROGRAM_LABEL] != PROGRAM)
                 throw OpenCodeFailure(OpenCodeProblem.SANDBOX, "The image is not an OpenCode recipe image")
+            val served = allowlist?.let { allowed ->
+                val path = ByteArray(32).also(RANDOM::nextBytes).let { java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+                val process = guarded { runtime.start(toolsRun()) }.also { tools = it }
+                val ready = CountDownLatch(1)
+                thread(isDaemon = true, name = "opencode-tools-log") {
+                    runCatching {
+                        process.inputStream.bufferedReader().forEachLine { text ->
+                            val json = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return@forEachLine
+                            toolLines += OpenCodeTools.Line(json)
+                            if (json["event"] == JsonPrimitive("start")) ready.countDown()
+                        }
+                    }
+                    ready.countDown()
+                }
+                thread(isDaemon = true, name = "opencode-tools-err") { runCatching { process.errorStream.readAllBytes() } }
+                process.outputStream.use { it.write(bundle(path, allowed.book).toString().encodeToByteArray()) }
+                if (!ready.await(30, TimeUnit.SECONDS) || toolLines.none { it.event == "start" })
+                    throw OpenCodeFailure(OpenCodeProblem.SANDBOX, "WordPerch's tools did not start")
+                val address = guarded { runtime.addresses(process.container)[runtime.internalNetwork(provider)] }
+                    ?.takeIf { IPV4.matches(it) } ?: throw OpenCodeFailure(OpenCodeProblem.SANDBOX, "WordPerch's tools have no internal address")
+                address to "http://$address:${OpenCodeTools.PORT}/mcp/$path"
+            }
             val started = guarded { runtime.start(relayRun(model, body)) }.also { relay = it }
             val listening = CountDownLatch(1)
             val reader = thread(isDaemon = true, name = "opencode-relay-log") {
@@ -289,11 +445,19 @@ class OpenCodeContainers(
                 throw OpenCodeFailure(OpenCodeProblem.RELAY, "The key relay did not start")
             val address = guarded { runtime.addresses(started.container)[runtime.internalNetwork(provider)] }
                 ?.takeIf { IPV4.matches(it) } ?: throw OpenCodeFailure(OpenCodeProblem.RELAY, "The key relay has no internal address")
-            val process = guarded { runtime.start(agentRun(model, "http://$address:${OpenCodeRelay.PORT}")) }.also { agent = it }
+            val process = guarded { runtime.start(agentRun(model, "http://$address:${OpenCodeRelay.PORT}", served?.second, served?.first)) }
+                .also { agent = it }
+            allowlist?.work?.takeIf { it.isNotEmpty() }?.let { files ->
+                // Read-only regular files by plain name: nothing staged can point outside /work.
+                guarded { runtime.stage(process.container, Tar.write(files.toSortedMap().map { (name, bytes) -> TarEntry(name, bytes, 0x124) })) }
+            }
             // OpenRouter refusing a completion for its rate limit ends the run at once: nothing ran, so nothing is retried.
             val busy = { lines.any { it.completion && it.status == 429L } }
+            val calls = ArrayList<OpenCodeToolCall>()
             val text = try {
-                Acp(process).use { acp -> acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds) { stop() || busy() } }
+                Acp(process, if (allowlist != null) OpenCodeTools.ALLOWED else emptySet()).use { acp ->
+                    try { acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds) { stop() || busy() } } finally { calls += acp.calls() }
+                }
             } catch (failure: OpenCodeFailure) {
                 // The relay logs a completion when its response ends; give its line a moment to arrive.
                 val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
@@ -307,12 +471,22 @@ class OpenCodeContainers(
             while (System.nanoTime() < until && lines.none { it.completion }) Thread.sleep(50)
             process.destroy()
             started.destroy()
+            tools?.destroy()
             reader.join(5_000)
-            return OpenCodeOutcome(text, lines.toList())
+            return OpenCodeOutcome(text, lines.toList(), toolLines.toList(), calls)
         } finally {
             runCatching { agent?.destroy() }
             runCatching { relay?.destroy() }
+            runCatching { tools?.destroy() }
         }
+    }
+
+    /** What WordPerch's tools read on standard input: this task's path, and the reader's book. */
+    private fun bundle(path: String, book: OpenCodeBook) = buildJsonObject {
+        put("token", path)
+        put("title", book.title)
+        putJsonArray("passages") { book.passages.forEach { add(it) } }
+        putJsonArray("notes") { book.notes.forEach { note -> addJsonObject { put("position", note.position); put("text", note.text) } } }
     }
 
     private inline fun <T> guarded(action: () -> T): T = try {
@@ -336,15 +510,19 @@ class OpenCodeContainers(
         val EGRESS = EgressPolicy(listOf("openrouter.ai"))
         private val IMAGE_ID = Regex("sha256:[0-9a-f]{64}")
         private val IPV4 = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
+        private val RANDOM = java.security.SecureRandom()
     }
 }
 
 /**
  * A minimal ACP client for one OpenCode session (JSON-RPC 2.0, one message per line). It refuses every request the
  * agent makes of it: a permission request is answered with its reject option, anything else with an error. A tool
- * call, a model switch or a session on another model stops the task.
+ * call outside [allowed], an update for a call it never announced, a model switch or a session on another model stops
+ * the task. Without [allowed], any tool call stops it.
  */
-internal class Acp(private val process: Process) : AutoCloseable {
+internal class Acp(private val process: Process, private val allowed: Set<String> = emptySet()) : AutoCloseable {
+    /** Each tool call OpenCode announced, by its id: its name and its last status. */
+    private val tools = LinkedHashMap<String, Pair<String, String?>>()
     private val lock = Object()
     private val replies = HashMap<Long, JsonObject>()
     private val updates = ArrayList<JsonObject>()
@@ -408,7 +586,9 @@ internal class Acp(private val process: Process) : AutoCloseable {
         if (method == "session/update") {
             val update = (message["params"] as? JsonObject)?.get("update") as? JsonObject ?: return
             when (update.text("sessionUpdate")) {
-                "tool_call", "tool_call_update" -> refuse(OpenCodeFailure(OpenCodeProblem.TOOL, "OpenCode used a tool"))
+                "tool_call", "tool_call_update" -> if (!allowedTool(update)) {
+                    refuse(OpenCodeFailure(OpenCodeProblem.TOOL, if (allowed.isEmpty()) "OpenCode used a tool" else "OpenCode used a tool outside the allowlist"))
+                }
                 "config_option_update" -> {
                     val current = modelOption(update["configOptions"])?.text("currentValue")
                     if (current != null && current != pinned) refuse(OpenCodeFailure(OpenCodeProblem.MODEL, "OpenCode switched models"))
@@ -420,6 +600,24 @@ internal class Acp(private val process: Process) : AutoCloseable {
         val replyId = (id as? JsonPrimitive)?.longOrNull ?: return
         synchronized(lock) { replies[replyId] = message; lock.notifyAll() }
     }
+
+    /** A call is named once, when OpenCode announces it; every later update must be for a call already allowed. */
+    private fun allowedTool(update: JsonObject): Boolean = synchronized(lock) {
+        val id = update.text("toolCallId") ?: return false
+        val status = update.text("status")
+        if (update.text("sessionUpdate") == "tool_call") {
+            val name = update.text("name") ?: update.text("title") ?: return false
+            if (id in tools || name !in allowed) return false
+            tools[id] = name to status
+            return true
+        }
+        val known = tools[id] ?: return false
+        tools[id] = known.first to (status ?: known.second)
+        true
+    }
+
+    /** Each tool OpenCode called, in order, with its last status. */
+    fun calls(): List<OpenCodeToolCall> = synchronized(lock) { tools.values.map { (name, status) -> OpenCodeToolCall(name, status) } }
 
     private fun request(method: String, params: JsonObject, until: Long, stop: () -> Boolean): JsonObject {
         val id = synchronized(lock) { next++ }

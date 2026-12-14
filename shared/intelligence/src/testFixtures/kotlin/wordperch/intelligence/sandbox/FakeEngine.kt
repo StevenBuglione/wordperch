@@ -74,6 +74,8 @@ class FakeEngine(
     val volumeFiles: MutableMap<String, MutableMap<String, ByteArray>> = java.util.concurrent.ConcurrentHashMap()
     /** Replaces [volumeFiles], for example to read a host folder that stands for a volume. */
     var onGetFile: ((volume: String, path: String) -> ByteArray?)? = null
+    /** Files copied into each container's `/work`, by container and name, as Podman's archive upload writes them. */
+    val staged: MutableMap<String, Map<String, ByteArray>> = java.util.concurrent.ConcurrentHashMap()
     private var next = 0
 
     val paths get() = synchronized(calls) { calls.map { "${it.method} ${it.path.removePrefix("/v1.41").substringBefore('?')}" } }
@@ -180,6 +182,13 @@ class FakeEngine(
             method == "GET" && bare.endsWith("/json") && bare.startsWith("/containers/") -> {
                 val id = bare.split('/')[2]
                 containers[id]?.let { reply(200, tamper(inspect(id, it))) } ?: reply(404)
+            }
+            method == "PUT" && bare.endsWith("/archive") -> {
+                val id = bare.split('/')[2]
+                if (kind == EngineKind.DOCKER) return reply(400, buildJsonObject { put("message", "container rootfs is marked read-only") })
+                if (id !in containers) return reply(404)
+                staged[id] = Tar.read(body ?: ByteArray(0), 1 shl 20).associate { it.path to it.bytes }
+                reply(200)
             }
             method == "GET" && bare.endsWith("/archive") -> {
                 val volume = mountOf(bare.split('/')[2]) ?: return reply(404)

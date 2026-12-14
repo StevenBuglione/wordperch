@@ -225,6 +225,35 @@ class AgentRuntimeTest {
     private fun runtime(engine: FakeEngine) =
         AgentRuntime(EngineStatus.Ready(EngineFacts(engine.kind, "5.4.0", "1.41", true), EngineApi(engine), null), key)
 
+    /** #157: files reach a running agent's `/work` only on Podman, and an agent may reach named internal addresses directly. */
+    @Test
+    fun stagedFilesGoOnlyToPodmansWorkFolder() {
+        val podman = FakeEngine(EngineKind.PODMAN)
+        val running = PipedOutputStream()
+        podman.outputSource = { PipedInputStream(running) }
+        val runtime = runtime(podman)
+        val id = runtime.start(agent()).container
+        runtime.stage(id, Tar.write(listOf(TarEntry("shelf-notes.txt", "a synthetic note".encodeToByteArray(), 0x124))))
+        assertEquals("a synthetic note", podman.staged.getValue(id).getValue("shelf-notes.txt").decodeToString())
+        assertTrue(podman.calls.any { it.method == "PUT" && it.path.endsWith("/containers/$id/archive?path=%2Fwork") })
+        assertFailsWith<SandboxRefused> { runtime.stage("../$id", ByteArray(0)) }
+        running.close()
+
+        val docker = FakeEngine(EngineKind.DOCKER)
+        val onDocker = runtime(docker)
+        val refused = assertFailsWith<SandboxRefused> { onDocker.stage(onDocker.start(agent()).container, ByteArray(1024)) }
+        assertEquals("Staged files need Podman: Docker refuses copies into a read-only container", refused.message)
+        assertTrue(docker.calls.none { it.method == "PUT" })
+
+        fun env(network: SandboxNetwork) = Sandbox.spec(agent().copy(network = network), EngineKind.PODMAN)["Env"]!!.jsonArray
+            .map { it.jsonPrimitive.content }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        val direct = env(SandboxNetwork.Internal("wp-agent-test-int", "http://10.89.0.3:3128", listOf("10.89.0.7")))
+        assertEquals("localhost,127.0.0.1,::1,10.89.0.7", direct["NO_PROXY"])
+        assertEquals("http://10.89.0.3:3128", direct["HTTPS_PROXY"])
+        assertEquals("localhost,127.0.0.1,::1", env(SandboxNetwork.Internal("wp-agent-test-int", "http://10.89.0.3:3128"))["NO_PROXY"])
+        assertFailsWith<IllegalArgumentException> { SandboxNetwork.Internal("wp-agent-test-int", "http://10.89.0.3:3128", listOf("tools.example")) }
+    }
+
     @Test
     fun nothingStartsWithoutAnEngine() {
         val runtime = AgentRuntime(EngineStatus.Unavailable("Needs Docker or Podman on your server"), key)
