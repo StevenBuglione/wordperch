@@ -74,6 +74,8 @@ import wordperch.client.changeAdminHome
 import wordperch.client.removeAdminHomeDate
 import wordperch.client.AgentRuntimeStatus
 import wordperch.client.HarnessReadiness
+import wordperch.client.EgressProxyStatus
+import wordperch.client.EgressRefusal
 import wordperch.client.agentRuntime
 import wordperch.client.AdminPlugin
 import wordperch.client.AdminReader
@@ -1377,6 +1379,75 @@ private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
         WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
     }
     containersNote(value)?.let { WpText(it, 13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f) }
+    EgressProxies(value.egress)
+}
+
+/**
+ * Each agent program's network proxy (#176): whether it runs and what it let through or refused, then the most
+ * recent refusals. The proxy never sees what a request carries, so neither does this.
+ */
+@Composable
+private fun EgressProxies(proxies: List<EgressProxyStatus>) {
+    if (proxies.isEmpty()) return
+    val c = wp.colors
+    Spacer(Modifier.height(28.dp))
+    SectionLabel("Network access")
+    for (proxy in proxies) SettingLine("${proxy.label} proxy", egressState(proxy))
+    for (proxy in proxies) egressNote(proxy)?.let {
+        WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
+    }
+    val refusals = recentRefusals(proxies)
+    if (refusals.isEmpty()) return
+    Spacer(Modifier.height(18.dp))
+    TableHead("Refused" to 2f, "For" to 1f, "Why" to 1.6f)
+    for ((label, refusal) in refusals) TableRow {
+        WpText(refusalTarget(refusal), 15f, c.text1, Modifier.weight(2f), maxLines = 1)
+        WpText(label, 15f, c.text2, Modifier.weight(1f), maxLines = 1)
+        WpText(refusalReason(refusal.reason), 15f, c.text2, Modifier.weight(1.6f), maxLines = 2)
+    }
+    WpText("Agent programs reach only the sites their provider declared, through this proxy. It logs where each request went, never what it carried.",
+        13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f)
+}
+
+/** "Running · 12 allowed, 2 refused", "Starts when first needed", "Restarting" or "Not running". */
+internal fun egressState(proxy: EgressProxyStatus): String = when (proxy.state) {
+    "running" -> "Running · ${proxy.admitted} allowed, ${proxy.refused} refused"
+    "stopped" -> "Starts when first needed"
+    "restarting" -> "Restarting"
+    else -> "Not running"
+}
+
+/** One sentence when the server had to restart a proxy, or couldn't start it. */
+internal fun egressNote(proxy: EgressProxyStatus): String? {
+    val problem = proxy.problem?.trimEnd('.')
+    return when {
+        proxy.state == "failed" -> "The ${proxy.label} proxy isn’t running, so ${proxy.label} can’t reach the internet. " +
+            (problem?.let { "$it. " } ?: "") + "Your server keeps trying."
+        proxy.restarts > 0 -> "Your server restarted the ${proxy.label} proxy " +
+            (if (proxy.restarts == 1) "once" else "${proxy.restarts} times") + (problem?.let { ". Last time: ${it.replaceFirstChar(Char::lowercase)}." } ?: ".")
+        else -> null
+    }
+}
+
+/** The newest refusals across every proxy, at most [limit], each with its program's label. */
+internal fun recentRefusals(proxies: List<EgressProxyStatus>, limit: Int = 6): List<Pair<String, EgressRefusal>> =
+    proxies.flatMap { proxy -> proxy.refusals.map { proxy.label to it } }
+        .sortedByDescending { it.second.at.orEmpty() }
+        .take(limit)
+
+internal fun refusalTarget(refusal: EgressRefusal): String =
+    (refusal.host ?: "Unknown site") + (refusal.port?.takeIf { it != "443" }?.let { ":$it" } ?: "")
+
+/** The proxy's reason, in words. */
+internal fun refusalReason(reason: String?): String = when (reason) {
+    "not-allowed" -> "Not a site this program may use"
+    "port", "not-connect" -> "Not a secure connection"
+    "private-address" -> "Points into your own network"
+    "not-a-name", "bad-target" -> "Not a site name"
+    "dns" -> "The site couldn’t be found"
+    "dial" -> "The site didn’t answer"
+    null -> "Refused"
+    else -> "Refused: ${reason.replace('-', ' ')}"
 }
 
 /**

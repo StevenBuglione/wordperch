@@ -12,6 +12,13 @@ import wordperch.ui.screens.setup.harnessCheckNote
 import wordperch.ui.screens.setup.harnessState
 import wordperch.ui.screens.setup.updateSchedule
 import wordperch.client.HarnessCheck
+import wordperch.client.EgressProxyStatus
+import wordperch.client.EgressRefusal
+import wordperch.ui.screens.setup.egressNote
+import wordperch.ui.screens.setup.egressState
+import wordperch.ui.screens.setup.recentRefusals
+import wordperch.ui.screens.setup.refusalReason
+import wordperch.ui.screens.setup.refusalTarget
 
 /** The owner's container status in words (#178). */
 class ContainerStatusTest {
@@ -57,5 +64,33 @@ class ContainerStatusTest {
             harnessCheckNote(claude("ready").copy(lastCheck = HarnessCheck(1, "failed", listOf("Claude did not start")))))
         assertEquals("A Claude update is waiting until no one is using it.",
             harnessCheckNote(claude("ready").copy(lastCheck = HarnessCheck(1, "waiting_for_idle"))))
+    }
+
+    private fun proxy(state: String, restarts: Int = 0, problem: String? = null, refusals: List<EgressRefusal> = emptyList()) =
+        EgressProxyStatus("claude", "Claude", state, listOf("anthropic.com"), admitted = 12, refused = refusals.size.toLong(),
+            restarts = restarts, problem = problem, refusals = refusals)
+
+    @Test fun eachProxyStateHasPlainWords() {
+        assertEquals("Running · 12 allowed, 0 refused", egressState(proxy("running")))
+        assertEquals("Starts when first needed", egressState(proxy("stopped")))
+        assertEquals("Restarting", egressState(proxy("restarting")))
+        assertEquals("Not running", egressState(proxy("failed")))
+        assertNull(egressNote(proxy("running")))
+        assertEquals("Your server restarted the Claude proxy once. Last time: the proxy stopped.",
+            egressNote(proxy("running", restarts = 1, problem = "The proxy stopped")))
+        assertEquals("Your server restarted the Claude proxy 3 times. Last time: the proxy left its networks.",
+            egressNote(proxy("running", restarts = 3, problem = "The proxy left its networks")))
+        assertEquals("The Claude proxy isn’t running, so Claude can’t reach the internet. The proxy could not start: no image. Your server keeps trying.",
+            egressNote(proxy("failed", problem = "The proxy could not start: no image")))
+    }
+
+    @Test fun refusalsAreNewestFirstAndSayWhy() {
+        val claude = proxy("running", refusals = listOf(EgressRefusal("2026-12-14T12:00:05Z", "CONNECT", "github.com", "443", "not-allowed")))
+        val codex = proxy("running", refusals = listOf(EgressRefusal("2026-12-14T12:00:09Z", "GET", "example.com", "80", "not-connect"),
+            EgressRefusal("2026-12-14T12:00:01Z", "CONNECT", "10.0.0.1", "443", "private-address"))).copy(provider = "codex", label = "Codex")
+        val recent = recentRefusals(listOf(claude, codex), limit = 2)
+        assertEquals(listOf("Codex" to "example.com:80", "Claude" to "github.com"), recent.map { it.first to refusalTarget(it.second) })
+        assertEquals(listOf("Not a secure connection", "Not a site this program may use", "Points into your own network", "Refused: something new"),
+            listOf("not-connect", "not-allowed", "private-address", "something-new").map(::refusalReason))
     }
 }

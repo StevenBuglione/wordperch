@@ -9,6 +9,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import org.junit.Assume.assumeTrue
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * The sandbox on the real engines of this computer, with the local `alpine:3.22` image and synthetic text only.
@@ -227,6 +230,60 @@ class LiveEngineTest {
                 val closed = proxy.events.singleOrNull { it.event == "close" }
                 assertTrue(closed != null && closed.host == "example.com", "$kind: the upstream connection stays open after cancel")
                 assertEquals(0, settled { runtime.count(PROVIDER, SandboxRole.AGENT) }, "$kind: the agent is gone")
+            }
+        }
+    }
+
+    /** The proxy containers of [PROVIDER], by id, straight from the engine. */
+    private fun proxies(runtime: AgentRuntime): List<String> {
+        val filter = java.net.URLEncoder.encode("""{"label":["${Sandbox.LABEL}=proxy","${Sandbox.LABEL}.provider=$PROVIDER"]}""", Charsets.UTF_8)
+        return runtime.ready().api.json("GET", "/containers/json?filters=$filter").jsonArray
+            .map { it.jsonObject["Id"]!!.jsonPrimitive.content }
+    }
+
+    @Test
+    fun theServerKeepsItsProxyRunningAndReportsWhatItRefused() {
+        assumeTrue("set -Pwordperch.test.egress to a build of the current proxy", egressBinary != null)
+        for ((kind, runtime) in runtimes()) {
+            val image = egressImage(runtime, kind)
+            val supervisor = EgressSupervisor(runtime, { image }, { if (it == PROVIDER) EgressPolicy(listOf("example.com")) else null })
+            try {
+                val url = supervisor.url(PROVIDER)
+                val first = proxies(runtime).single()
+                // Something outside WordPerch stops the proxy.
+                runtime.ready().api.call("POST", "/containers/$first/kill", ok = setOf(204, 409))
+                val deadline = System.nanoTime() + 20_000_000_000L
+                while (supervisor.states().single().status == EgressState.Status.RUNNING && System.nanoTime() < deadline) {
+                    supervisor.check()
+                    Thread.sleep(200)
+                }
+                val restarted = supervisor.states().single()
+                assertEquals(EgressState.Status.RUNNING, restarted.status, "$kind: $restarted")
+                assertEquals(1, restarted.restarts, "$kind")
+                assertEquals("The proxy stopped", restarted.problem, "$kind")
+                assertEquals(0, settled { proxies(runtime).count { it == first } }, "$kind: the stopped proxy is removed")
+                assertTrue(proxies(runtime).single() != first, "$kind: a new proxy container")
+                val now = supervisor.url(PROVIDER)
+                println("$kind: proxy $url, after the restart $now")
+                // The new proxy works, and what it refuses reaches the owner's view.
+                val target = now.removePrefix("http://").replace(':', ' ')
+                val script = listOf(
+                    "echo \"allowed:$(${connect("example.com:443", target)})\"",
+                    "echo \"other:$(${connect("github.com:443", target)})\"",
+                ).joinToString("\n")
+                val lines = run(runtime, script, network = SandboxNetwork.Internal(runtime.internalNetwork(PROVIDER), now)).lines()
+                assertTrue(lines.any { it.startsWith("allowed:HTTP/1.1 200") } && "other:HTTP/1.1 403 Forbidden" in lines, "$kind: $lines")
+                val seen = System.nanoTime() + 5_000_000_000L
+                while (supervisor.states().single().refused < 1 && System.nanoTime() < seen) Thread.sleep(100)
+                val state = supervisor.states().single()
+                assertEquals(1L, state.admitted, "$kind: $state")
+                assertEquals(listOf("CONNECT github.com 443 not-allowed"),
+                    state.refusals.map { "${it.method} ${it.host} ${it.port} ${it.reason}" }, "$kind")
+            } finally {
+                supervisor.close()
+                assertEquals(0, settled { runtime.count(PROVIDER, SandboxRole.PROXY) }, "$kind: the proxy is removed")
+                for (network in listOf(runtime.internalNetwork(PROVIDER), runtime.egressNetwork(PROVIDER)))
+                    runtime.ready().api.call("DELETE", "/networks/$network", ok = setOf(204, 404, 409))
             }
         }
     }

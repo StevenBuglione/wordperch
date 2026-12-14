@@ -64,6 +64,16 @@ When either side of a tunnel ends, the proxy closes both at once. A cancelled or
 
 The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). `:services:server:egressJar` compiles it with the local Go as static `linux/amd64` and `linux/arm64` binaries, with `GOPROXY=off`, so nothing is downloaded. They go in `lib/wordperch-egress-*.jar` on the distribution's classpath. `buildBundledEgressImage` picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server built without Go has no proxy, and agent programs then refuse to start. Household releases pass `-Pwordperch.egress=required`, so their build fails instead. `tools/dev/gradlew` brings Go from the local Nix store. Elsewhere, put Go 1.26 on `PATH` or set `WORDPERCH_GO`. The Docker image in `deploy/Dockerfile` is built without the proxy.
 
+### Proxy supervision
+
+`EgressSupervisor.kt` keeps one proxy per provider running for as long as the server runs ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). The server's `AgentEgress` (`services/server/.../providers/AgentEgress.kt`) creates it when it finds a rootless engine, and closes every proxy when the server stops.
+
+- **Start.** A provider's proxy starts the first time one of its agents asks for `url(provider)`. Nothing runs for a provider that no task has used.
+- **Allow-list.** `EgressPlans` builds each provider's policy from its declaration ([#101](https://github.com/StevenBuglione/wordperch/issues/101)): the recipe's `egress` hosts, then the `network:` hosts granted to hooks of the same plugin ([#108](https://github.com/StevenBuglione/wordperch/issues/108)). Hosts that are not valid names are dropped. One plugin's hooks never widen another provider's proxy. WordPerch's built-in Claude and Codex declare no hooks, and plugins cannot yet declare agent programs, so today each proxy admits its recipe's hosts only. A provider without an agent recipe gets no proxy. Open web access is off unless `WORDPERCH_AGENT_OPEN_WEB=on`; any other value stops the server at startup. When a policy changes, the next request replaces the proxy, which does not count as a restart.
+- **Health.** Every 30 seconds, and before each request for its address, the server checks that the proxy's output is still open, that the engine still reports the container, and that it sits on exactly its two networks at the address agents were given. A proxy that fails a check is removed and started again, and the restart is counted with its reason: *The proxy stopped*, *The proxy left its networks*, *The proxy's address changed* or *The container engine did not answer*.
+- **Backoff.** When a start fails, the scheduled check waits 1, 2, 4 … up to 300 seconds before the next try. An agent that asks for the proxy tries at once, and is refused if the start fails.
+- **What it keeps.** Counts of admitted and refused requests and the last 20 refusals, each with its time, method, host, port and reason. The proxy's own log keeps its last 1,000 lines in memory. Neither holds request content, headers or credentials, which the proxy never sees.
+
 ## Claude on the runtime
 
 Claude runs only through `ClaudeContainers` ([#175](https://github.com/StevenBuglione/wordperch/issues/175)). The old command-line sandbox, its bind mounts and its host-side relay are gone.
@@ -133,7 +143,12 @@ The owner's **AI and X-Ray** page in the browser starts with an **Agent programs
 - **One row per harness:** Ready, Update available, Not installed, or Needs Docker or Podman.
 - **When no harness can run,** one sentence: tasks that use tools need Docker or Podman (or an installed program), and everything else still works.
 
-The Playground scenes `admin-containers-ready`, `admin-containers-rootful`, `admin-containers-vm` and `admin-containers-unavailable` render the four states. Readers and TVs do not see this block.
+With an engine, a **Network access** block follows, from the response's `egress` list:
+- **One row per provider's proxy:** "Running · 48 allowed, 3 refused", "Starts when first needed", "Restarting" or "Not running".
+- **One sentence** when the server restarted a proxy ("Your server restarted the Claude proxy once. Last time: the proxy stopped.") or cannot start it.
+- **The last refusals,** newest first across every proxy, at most six: the site, the program and the reason in words, such as "Not a site this program may use" or "Points into your own network".
+
+The Playground scenes `admin-containers-ready`, `admin-containers-rootful`, `admin-containers-vm` and `admin-containers-unavailable` render the four states. The ready scene shows a running proxy with a restart and three refusals, and the rootful scene a proxy that cannot start. Readers and TVs do not see this block.
 
 ## macOS and Windows
 
@@ -220,7 +235,7 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
 ## Next slices
 
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
-2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). It now ships with the server (#154). Turning its log into task receipts comes with #155.
+2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). It ships with the server (#154), and the server supervises one per provider and shows its state and refusals to the owner (see *Proxy supervision*). Turning its log into task receipts comes with #155.
 3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). The daily, idle-only schedule, the owner's manual update and the qualification hook are in the server (#154). Still to do: the vendor download source and signature checks (they need the owner's approval), and the Explain, canary and tool-refusal checks for the hook (they need a signed-in reader, #155).
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images and Claude's lab image carry the two harness labels.
 5. Done on macOS: detection and the live checks with Docker Desktop (#179). Windows is designed and tested with stand-ins only; its live checks wait for Windows hardware.

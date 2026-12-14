@@ -18,6 +18,8 @@ import wordperch.intelligence.sandbox.RuntimeStatus
 import wordperch.server.ServerContext
 import wordperch.server.http.error
 import wordperch.server.http.privateResponse
+import wordperch.intelligence.sandbox.EgressState
+import wordperch.server.providers.AgentEgress
 import wordperch.server.providers.AgentImages
 import wordperch.server.providers.ClaudeProvider
 
@@ -33,6 +35,20 @@ import wordperch.server.providers.ClaudeProvider
     val lastCheck: HarnessCheck? = null,
 )
 
+/** One request a proxy refused: when, the method, host and port it asked for, and why. Never content. */
+@Serializable internal data class EgressRefusalView(val at: String?, val method: String?, val host: String?, val port: String?, val reason: String?)
+
+/**
+ * One provider's egress proxy (#176): `stopped` (no agent has needed it yet), `running`, `restarting` or `failed`,
+ * the hosts it admits, whether open web access is on, how often the server restarted it and why, its request
+ * counts and the most recent refusals.
+ */
+@Serializable internal data class EgressView(
+    val provider: String, val label: String, val state: String, val hosts: List<String>, val openWeb: Boolean,
+    val since: Long?, val restarts: Int, val problem: String?, val admitted: Long, val refused: Long,
+    val refusals: List<EgressRefusalView>,
+)
+
 /** The agent runtime as the owner's AI page shows it (#178). */
 @Serializable internal data class AgentRuntimeStatus(
     val engine: ContainerEngine?,
@@ -43,6 +59,8 @@ import wordperch.server.providers.ClaudeProvider
     val harnesses: List<HarnessReadiness>,
     /** `daily` (checked once a day, updated only while idle) or `manual`. */
     val updates: String = "daily",
+    /** Each agent program's egress proxy (#176). */
+    val egress: List<EgressView> = emptyList(),
 )
 
 /**
@@ -76,7 +94,14 @@ internal fun interface AgentRuntimeProbe {
     }
 }
 
-internal fun RuntimeReport.view(images: AgentImages = AgentImages.none()) = AgentRuntimeStatus(
+internal fun egressView(label: String, state: EgressState) = EgressView(
+    provider = state.provider, label = label, state = state.status.name.lowercase(), hosts = state.hosts,
+    openWeb = state.openWeb, since = state.since?.epochSecond, restarts = state.restarts, problem = state.problem,
+    admitted = state.admitted, refused = state.refused,
+    refusals = state.refusals.map { EgressRefusalView(it.time, it.method, it.host, it.port, it.reason) },
+)
+
+internal fun RuntimeReport.view(images: AgentImages = AgentImages.none(), egress: AgentEgress = AgentEgress.none()) = AgentRuntimeStatus(
     engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless, it.virtualMachine) },
     warning = warning,
     unavailable = unavailable,
@@ -91,6 +116,7 @@ internal fun RuntimeReport.view(images: AgentImages = AgentImages.none()) = Agen
         })
     },
     updates = images.schedule,
+    egress = if (engine == null) emptyList() else egress.states().map { (label, state) -> egressView(label, state) },
 )
 
 /** The container engine and the agent programs, for the server's owner only. */
@@ -99,7 +125,8 @@ internal fun Route.agentRuntimeRoutes(ctx: ServerContext) {
         call.owner(ctx) ?: return@get
         val report = withContext(Dispatchers.IO) { ctx.agentRuntime.report() }
         call.privateResponse()
-        call.respond(report.view(ctx.agentImages))
+        val view = withContext(Dispatchers.IO) { report.view(ctx.agentImages, ctx.agentEgress) }
+        call.respond(view)
     }
     // The owner's manual update: check now, build if the recipe changed, qualify, and switch only while idle.
     post("/api/v2/admin/agent-runtime/{program}/update") {

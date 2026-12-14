@@ -26,13 +26,19 @@ data class EgressEvent(
     val id: Long? = null,
     val time: String? = null,
     val provider: String? = null,
+    /** The request's method: `CONNECT`, or what a refused request tried. */
+    val method: String? = null,
+    /** On a `close` line: bytes sent up and received down, through the tunnel. */
+    val up: Long? = null,
+    val down: Long? = null,
 ) {
     companion object {
         fun parse(line: String, provider: String? = null): EgressEvent? = runCatching {
             val json = Json.parseToJsonElement(line) as JsonObject
             fun text(key: String) = json[key]?.jsonPrimitive?.contentOrNull
             EgressEvent(text("event") ?: return null, text("host"), text("port"), text("decision"), text("reason"),
-                text("mode"), text("id")?.toLongOrNull(), text("time"), provider)
+                text("mode"), text("id")?.toLongOrNull(), text("time"), provider, text("method"),
+                text("up")?.toLongOrNull(), text("down")?.toLongOrNull())
         }.getOrNull()
     }
 }
@@ -75,7 +81,12 @@ class EgressProxy internal constructor(
     private val reader = thread(isDaemon = true, name = "egress-log") {
         runCatching {
             process.inputStream.bufferedReader().forEachLine { line ->
-                EgressEvent.parse(line, provider)?.let { event -> log += event; runCatching { listener(event) } }
+                EgressEvent.parse(line, provider)?.let { event ->
+                    // A supervised proxy runs for as long as the server does; keep only the recent lines here.
+                    // The listener sees every one.
+                    synchronized(log) { log += event; if (log.size > KEEP) log.subList(0, log.size - KEEP).clear() }
+                    runCatching { listener(event) }
+                }
             }
         }
     }
@@ -83,6 +94,7 @@ class EgressProxy internal constructor(
     /** Everything the proxy has reported so far. */
     val events: List<EgressEvent> get() = log.toList()
     val running get() = process.isAlive
+    internal val container get() = process.container
 
     override fun toString() = "EgressProxy($provider)"
 
@@ -93,6 +105,8 @@ class EgressProxy internal constructor(
 
     companion object {
         const val PORT = 3128
+        /** How many recent log lines [events] keeps. */
+        const val KEEP = 1000
         const val USER = "65534:65534"
         const val LABEL = "dev.wordperch.egress.sha256"
     }

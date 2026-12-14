@@ -74,6 +74,28 @@ import kotlinx.serialization.Serializable
     val harnesses: List<HarnessReadiness> = emptyList(),
     /** `daily` (once a day, applied only while idle) or `manual`. */
     val updates: String = "daily",
+    /** Each agent program's egress proxy (#176). */
+    val egress: List<EgressProxyStatus> = emptyList(),
+)
+
+/** A request an egress proxy refused. Never content, which the proxy never sees. */
+@Serializable data class EgressRefusal(
+    val at: String? = null, val method: String? = null, val host: String? = null, val port: String? = null, val reason: String? = null,
+)
+
+/** One provider's egress proxy: `stopped`, `running`, `restarting` or `failed`, with its counts and last refusals. */
+@Serializable data class EgressProxyStatus(
+    val provider: String,
+    val label: String,
+    val state: String,
+    val hosts: List<String> = emptyList(),
+    val openWeb: Boolean = false,
+    val since: Long? = null,
+    val restarts: Int = 0,
+    val problem: String? = null,
+    val admitted: Long = 0,
+    val refused: Long = 0,
+    val refusals: List<EgressRefusal> = emptyList(),
 )
 
 @Serializable data class AdminDevice(val id: String, val name: String, val expiresAt: Long)

@@ -852,12 +852,21 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
                 "ready" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready",
-                    "lastCheck":{"at":1765700000,"outcome":"unchanged"}}],"updates":"daily"}"""
+                    "lastCheck":{"at":1765700000,"outcome":"unchanged"}}],"updates":"daily",
+                    "egress":[{"provider":"claude","label":"Claude","state":"running","hosts":["anthropic.com","*.anthropic.com"],"openWeb":false,
+                      "since":1765700000,"restarts":1,"problem":"The proxy stopped","admitted":48,"refused":3,"refusals":[
+                        {"at":"2026-12-14T12:04:10.000Z","method":"CONNECT","host":"github.com","port":"443","reason":"not-allowed"},
+                        {"at":"2026-12-14T12:02:51.000Z","method":"GET","host":"example.com","port":"80","reason":"not-connect"},
+                        {"at":"2026-12-14T11:58:30.000Z","method":"CONNECT","host":"intranet.home.arpa","port":"443","reason":"private-address"}]},
+                      {"provider":"codex","label":"Codex","state":"stopped","hosts":["openai.com"],"openWeb":false,"since":null,
+                      "restarts":0,"problem":null,"admitted":0,"refused":0,"refusals":[]}]}"""
                 "rootful" -> """{"engine":{"kind":"docker","version":"28.0.1","rootless":false},
                     "warning":"The container engine runs as root. Anyone who can use it controls this computer. Agent programs still run as an unprivileged user without capabilities, but prefer rootless Podman or Docker.","unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.2.9","state":"update_available",
                     "lastCheck":{"at":1765700000,"outcome":"failed","reasons":["The program could not be fetched: Automatic downloads of this program aren't turned on yet"]}}],
-                    "updates":"daily"}"""
+                    "updates":"daily",
+                    "egress":[{"provider":"claude","label":"Claude","state":"failed","hosts":["anthropic.com"],"openWeb":false,"since":1765700000,
+                      "restarts":2,"problem":"The proxy could not start: This server was built without the egress proxy","admitted":0,"refused":0,"refusals":[]}]}"""
                 "vm" -> """{"engine":{"kind":"docker","version":"29.3.1","rootless":false,"virtualMachine":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready"}]}"""
                 else -> """{"engine":null,"warning":null,"unavailable":"Needs Docker or Podman on your server",

@@ -9151,7 +9151,40 @@
           "warning": {"type": ["string", "null"], "description": "Set when the engine runs as root"},
           "unavailable": {"type": ["string", "null"], "description": "Why no engine can be used, when none can"},
           "harnesses": {"type": "array", "items": {"$ref": "#/components/schemas/HarnessReadiness"}},
-          "updates": {"type": "string", "enum": ["daily", "manual"], "description": "Daily checks applied only while idle, or only when the owner asks"}
+          "updates": {"type": "string", "enum": ["daily", "manual"], "description": "Daily checks applied only while idle, or only when the owner asks"},
+          "egress": {"type": "array", "items": {"$ref": "#/components/schemas/EgressView"}, "description": "Each agent program's egress proxy (#176). Empty without an engine."}
+        }
+      },
+      "EgressView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One provider's egress proxy: started when its agent first needs it, then health-checked and restarted by the server.",
+        "required": ["provider", "label", "state", "hosts", "openWeb", "since", "restarts", "problem", "admitted", "refused", "refusals"],
+        "properties": {
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "state": {"type": "string", "enum": ["stopped", "running", "restarting", "failed"], "description": "stopped: no agent has needed it yet"},
+          "hosts": {"type": "array", "items": {"type": "string"}, "description": "Hosts it admits on port 443: the provider's declared hosts and its own hooks' granted hosts"},
+          "openWeb": {"type": "boolean"},
+          "since": {"type": ["integer", "null"], "format": "int64", "description": "When the running proxy started, or the last start failed"},
+          "restarts": {"type": "integer"},
+          "problem": {"type": ["string", "null"], "description": "The last start or health-check failure"},
+          "admitted": {"type": "integer", "format": "int64"},
+          "refused": {"type": "integer", "format": "int64"},
+          "refusals": {"type": "array", "items": {"$ref": "#/components/schemas/EgressRefusalView"}, "description": "Most recent first"}
+        }
+      },
+      "EgressRefusalView": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A refused request. Never content, headers or credentials, which the proxy never sees.",
+        "required": ["at", "method", "host", "port", "reason"],
+        "properties": {
+          "at": {"type": ["string", "null"]},
+          "method": {"type": ["string", "null"]},
+          "host": {"type": ["string", "null"]},
+          "port": {"type": ["string", "null"]},
+          "reason": {"type": ["string", "null"]}
         }
       },
       "ContainerEngine": {
