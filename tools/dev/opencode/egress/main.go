@@ -1,10 +1,13 @@
 // Egress allowlist proxy for sandboxed agent programs (#154, #157).
 //
 //	egress -listen :3128 -allow openrouter.ai[,models.dev]
+//	egress -listen :3128 -open
 //
 // The proxy sits on two container networks: the internal one, which has no route out, and an
 // egress one. It accepts only HTTP CONNECT to port 443 of a host named exactly in -allow, and only
-// when every address that host resolves to is public. Anything else gets 403. It writes one JSON
+// when every address that host resolves to is public. With -open (agent web access, #157) any
+// valid host name passes the name check; the port, name and public-address rules still apply.
+// Anything else gets 403. It writes one JSON
 // line per event to stdout: the destination name, the decision, byte counts and times. It never
 // records request content, headers or the client's credentials, and it never terminates TLS.
 package main
@@ -54,6 +57,9 @@ func record(e event) {
 // Allowlist holds exact host names. No wildcards, no suffix matching and no IP literals.
 type Allowlist map[string]bool
 
+// anyHost marks open web access. parseAllow never produces it, because validName refuses "*".
+const anyHost = "*"
+
 func parseAllow(list string) Allowlist {
 	allow := Allowlist{}
 	for _, name := range strings.Split(list, ",") {
@@ -98,7 +104,7 @@ func (a Allowlist) Decide(method, target string) (host, port, reason string) {
 	if !validName(host) {
 		return host, port, "not-a-name"
 	}
-	if !a[host] {
+	if !a[host] && !a[anyHost] {
 		return host, port, "not-allowed"
 	}
 	return host, port, ""
@@ -201,8 +207,12 @@ func handle(conn net.Conn, allow Allowlist) {
 func main() {
 	listen := flag.String("listen", ":3128", "address to listen on")
 	list := flag.String("allow", "", "comma-separated exact host names reachable on port 443")
+	open := flag.Bool("open", false, "allow any public host name on port 443 (every connection is still logged)")
 	flag.Parse()
 	allow := parseAllow(*list)
+	if *open {
+		allow[anyHost] = true
+	}
 	if len(allow) == 0 {
 		os.Stderr.WriteString("egress: refusing to start with an empty allowlist\n")
 		os.Exit(2)

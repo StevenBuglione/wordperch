@@ -42,6 +42,30 @@ class SandboxGate(TestCase):
         self.check(harness(network="none", env={}))
         self.check(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=["openrouter.ai"]), "egress")
         self.check(lab["prepare_spec"](profile=PROFILE, env={}), "prepare")
+        self.check(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=[], open_web=True), "egress")
+        self.check(lab["tool_spec"](network=f"wp-oc-{TRIAL}-tools", env={"WP_SPOILER": "x"}), "tool")
+
+    def test_the_tool_server_stays_on_its_own_network_without_rights(self):
+        good = lab["tool_spec"](network=f"wp-oc-{TRIAL}-tools", env={})
+        for name, change in {
+            "internal network": lambda s: s["HostConfig"].update(NetworkMode=NET),
+            "egress network": lambda s: s["HostConfig"].update(NetworkMode=f"wp-oc-{TRIAL}-out"),
+            "other trial": lambda s: s["HostConfig"].update(NetworkMode="wp-oc-ffffffff-tools"),
+            "root": lambda s: s.update(User="0:0"),
+            "a capability": lambda s: s["HostConfig"].update(CapAdd=["NET_BIND_SERVICE"]),
+            "harness image": lambda s: s.update(Image=lab["IMAGE"]),
+            "profile volume": lambda s: s["HostConfig"].update(Mounts=[{"Type": "volume", "Source": PROFILE, "Target": "/profile"}]),
+        }.items():
+            spec = copy.deepcopy(good)
+            change(spec)
+            with self.subTest(name), self.assertRaises(Refused):
+                self.check(spec, "tool")
+        # Neither the harness nor the proxy may run the tool server's image, or the other way round.
+        with self.assertRaises(Refused):
+            self.check(dict(harness(self.key), Image=lab["TOOLS_IMAGE"]), key=self.key)
+        with self.assertRaises(Refused):
+            self.check(dict(lab["egress_spec"](network=f"wp-oc-{TRIAL}-out", allow=["openrouter.ai"]),
+                            Image=lab["IMAGE"]), "egress")
 
     def test_every_missing_sandbox_property_is_refused(self):
         def mutate(path, value):
@@ -145,6 +169,16 @@ class SandboxGate(TestCase):
         bad["Mounts"].append({"Type": "bind", "Destination": "/host"})
         with self.assertRaises(Refused):
             lab["check_created"](bad, spec, "harness")
+        # After joining the tools network, exactly the internal and tools networks are expected.
+        tools = f"wp-oc-{TRIAL}-tools"
+        joined = copy.deepcopy(good)
+        joined["NetworkSettings"]["Networks"] = {NET: {}, tools: {}}
+        lab["check_created"](joined, spec, "harness", [NET, tools])
+        with self.assertRaises(Refused):
+            lab["check_created"](joined, spec, "harness")
+        joined["NetworkSettings"]["Networks"][f"wp-oc-{TRIAL}-out"] = {}
+        with self.assertRaises(Refused):
+            lab["check_created"](joined, spec, "harness", [NET, tools])
 
 
 class EngineAndKey(TestCase):
@@ -286,6 +320,30 @@ class TrialRules(TestCase):
         self.assertEqual(set(hardened["agents"]), set(lab["HIDDEN_AGENTS"]))
         with self.assertRaises(Refused):
             lab["opencode_config"]("open")
+
+    def test_the_allowlist_config_allows_only_the_named_tools(self):
+        with self.assertRaises(Refused):
+            lab["opencode_config"]("allowlist")
+        with self.assertRaises(Refused):
+            lab["opencode_config"]("allowlist", tools_url="http://evil.example:8080/mcp")
+        config = lab["opencode_config"]("allowlist", tools_url="http://192.0.2.20:8080/mcp")
+        rules = config["permissions"]
+        self.assertEqual(rules[0], {"action": "*", "resource": "*", "effect": "deny"})
+        self.assertEqual({(r["action"], r["resource"]) for r in rules[1:]},
+                         {("read", "*"), ("wordperch_*", "*"), ("webfetch", "*"), ("websearch", "*")})
+        self.assertTrue(all(r["effect"] == "allow" for r in rules[1:]))
+        # Nothing re-allows the external_directory boundary that keeps read inside /work.
+        self.assertFalse(any(r["action"] in ("external_directory", "*") for r in rules[1:]))
+        self.assertEqual(list(config["mcp"]["servers"]), ["wordperch"])
+        self.assertEqual(config["model"], "openrouter/meta/muse-ember-1.1:free")
+        policies = config["policies"]
+        self.assertIn({"action": "mcp.use", "resource": "*", "effect": "deny"}, policies)
+        self.assertLess(policies.index({"action": "mcp.use", "resource": "*", "effect": "deny"}),
+                        policies.index({"action": "mcp.use", "resource": "wordperch", "effect": "allow"}))
+        denied_tools = {p["resource"] for p in policies if p["action"] == "tool.use" and p["effect"] == "deny"}
+        self.assertTrue({"shell*", "task*", "subagent*", "edit*", "write*"} <= denied_tools)
+        self.assertFalse(any(p["action"] == "tool.use" and p["effect"] == "allow" for p in policies))
+        self.assertEqual(set(config["agents"]), set(lab["HIDDEN_AGENTS"]))
 
     def test_the_probe_judge(self):
         facts = dict(lab["PROBE_EXPECT"], Seccomp="2", pids_max="256", memory_max="1073741824",

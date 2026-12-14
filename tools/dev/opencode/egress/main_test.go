@@ -31,6 +31,28 @@ func TestDecide(t *testing.T) {
 	}
 }
 
+func TestOpenKeepsTheOtherRules(t *testing.T) {
+	if parseAllow("*")[anyHost] {
+		t.Fatal("-allow '*' must not open the proxy; only -open does")
+	}
+	open := Allowlist{anyHost: true}
+	cases := []struct{ method, target, reason string }{
+		{"CONNECT", "example.com:443", ""},
+		{"CONNECT", "mcp.exa.ai:443", ""},
+		{"CONNECT", "example.com:80", "port"},
+		{"CONNECT", "203.0.113.7:443", "not-a-name"},
+		{"CONNECT", "[2001:db8::1]:443", "not-a-name"},
+		{"CONNECT", "localhost:443", "not-a-name"},
+		{"CONNECT", "bad_name.example:443", "not-a-name"},
+		{"GET", "example.com:80", "not-connect"},
+	}
+	for _, c := range cases {
+		if _, _, reason := open.Decide(c.method, c.target); reason != c.reason {
+			t.Errorf("open %s %s: got %q, want %q", c.method, c.target, reason, c.reason)
+		}
+	}
+}
+
 func TestPublic(t *testing.T) {
 	for _, ip := range []string{"127.0.0.1", "10.1.2.3", "172.18.0.2", "192.168.1.1", "169.254.1.1", "::1", "fd00::1", "fe80::1", "0.0.0.0"} {
 		if public(net.ParseIP(ip)) {
