@@ -50,6 +50,39 @@ class ReadingTrackerTest {
     }
 
     @Test
+    fun aChaptersFinalBatchGoesInBeforeTheNextChapterStarts() = runTest {
+        // #181: scrolling on into Chapter 2 used to stop Chapter 1's writer with its last stretch unsent,
+        // so the chapter's end was never confirmed and it never counted as read through.
+        val server = Server()
+        val t = tracker(server)
+        t.seen("c1", 0, 900)
+        t.step(); t.step()
+        t.seen("c1", 500, 1_400)
+        t.seen("c2", 0, 300)
+        t.step(); t.step(); t.step()
+        assertEquals(listOf("start c1 0", "send e1 1 900 op1", "send e1 2 1400 op2", "stop e1", "start c2 0", "send e2 1 300 op3"), server.calls)
+    }
+
+    @Test
+    fun aFinalBatchTheServerTakesLaterStillGoesInAndAFlushSaysWhenAChapterIsIn() = runTest {
+        val server = Server()
+        val t = tracker(server)
+        t.seen("c1", 0, 900)
+        t.step(); t.step()
+        t.seen("c1", 0, 1_400)
+        t.seen("c2", 0, 300)
+        server.refuse += "reading_batch_too_early"
+        assertEquals(false, t.flush("c1"), "the end of Chapter 1 came too soon for the server")
+        // Back in Chapter 1 before it was let go: it carries on with the same writer, and the next chapter waits.
+        t.seen("c1", 1_000, 1_600)
+        assertEquals(false, t.flush("c1"))
+        assertEquals(true, t.flush("c1"))
+        t.close()
+        assertEquals(listOf("start c1 0", "send e1 1 900 op1", "send e1 2 1400 op2", "send e1 2 1400 op2", "send e1 3 1600 op3", "stop e1"),
+            server.calls)
+    }
+
+    @Test
     fun tooEarlySendsTheSameBatchAgainAndAMovedPlaceStartsAgainFromWhatWasAccepted() = runTest {
         val server = Server()
         val t = tracker(server)

@@ -649,6 +649,18 @@ class WordPerchClient(
         http.delete("${ranges(display, edition)}/writer/$epoch") { mutation() }.ok<Unit>()
     }
     suspend fun reach(edition: String, display: Boolean = false): ReadingReach = http.get("${ranges(display, edition)}/reach").ok()
+    private fun chapters(display: Boolean, edition: String) =
+        if (display) "api/v2/display/editions/$edition/chapters" else "api/v2/editions/$edition/chapters"
+    /** The chapters the reader completed in [edition]. */
+    suspend fun completedChapters(edition: String, display: Boolean = false): CompletedChapters = http.get(chapters(display, edition)).ok()
+    /**
+     * Marks [href] completed, read in [mode] ("page", "focus" or "listen"). The server refuses ("chapter_not_read")
+     * until the chapter has been read through, so the reader's last batch must be in first.
+     */
+    suspend fun completeChapter(edition: String, href: String, mode: String, display: Boolean = false): CompletedChapters =
+        http.post("${chapters(display, edition)}/complete") {
+            mutation(); contentType(ContentType.Application.Json); setBody(ChapterCompleteBody(href, mode))
+        }.ok()
     /** Counts everything before the reader's saved place in [bookId] as read, for a reader who read it elsewhere. */
     suspend fun countReadToPlace(bookId: String, display: Boolean = false): ReadingReach =
         http.post(if (display) "api/v2/display/books/$bookId/read-to-place" else "api/v2/books/$bookId/read-to-place") { mutation() }.ok()
@@ -776,6 +788,7 @@ class WordPerchClient(
 
     @kotlinx.serialization.Serializable private data class ReadingWriterBody(val href: String, val offset: Int, val baseRevision: Int)
     @kotlinx.serialization.Serializable private data class ReadingBatchBody(val epoch: String, val sequence: Int, val end: Int, val operationId: String)
+    @kotlinx.serialization.Serializable private data class ChapterCompleteBody(val href: String, val mode: String)
 
     @kotlinx.serialization.Serializable private data class SignInBody(
         val key: String, val invitation: String? = null, val username: String? = null, val password: String? = null,

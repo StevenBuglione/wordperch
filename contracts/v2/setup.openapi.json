@@ -6439,6 +6439,88 @@
         }
       }
     },
+    "/api/v2/editions/{edition}/chapters": {
+      "get": {
+        "operationId": "getCompletedChapters",
+        "description": "The chapters the reader completed: recorded ones, and any read through",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/editions/{edition}/chapters/complete": {
+      "post": {
+        "operationId": "completeChapter",
+        "description": "Records a chapter the reader read through as completed; refused with chapter_not_read until it is",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterCompleteInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Every chapter completed so far",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/editions/{edition}/chapters": {
+      "get": {
+        "operationId": "getDisplayCompletedChapters",
+        "description": "The chapters the TV's reader completed: recorded ones, and any read through",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/editions/{edition}/chapters/complete": {
+      "post": {
+        "operationId": "displayCompleteChapter",
+        "description": "Records a chapter the TV's reader read through as completed; refused with chapter_not_read until it is",
+        "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChapterCompleteInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "Every chapter completed so far",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
+          },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/plugins/{id}/approve": {
       "post": {
         "operationId": "adminPluginApprove",
@@ -7852,7 +7934,8 @@
           "length": {"type": "integer"},
           "chapter": {"type": "integer", "minimum": 1},
           "minutes": {"type": "integer"},
-          "notes": {"type": "integer"}
+          "notes": {"type": "integer"},
+          "completed": {"type": "boolean", "description": "Completed with Complete chapter, at its end in playback, or read through"}
         }
       },
       "BookEnrichment": {
@@ -10441,6 +10524,28 @@
         },
         "required": ["noteId", "editionId", "href", "question", "quote", "reflection", "revision"]
       },
+      "ChapterCompleteInput": {
+        "type": "object",
+        "required": ["href", "mode"],
+        "properties": {
+          "href": {"type": "string"},
+          "mode": {"type": "string", "enum": ["page", "focus", "listen"]}
+        }
+      },
+      "CompletedChapter": {
+        "type": "object",
+        "required": ["href", "at", "mode"],
+        "properties": {
+          "href": {"type": "string"},
+          "at": {"type": "integer", "description": "Unix seconds; 0 for a chapter read through before completions were kept"},
+          "mode": {"type": "string", "enum": ["page", "focus", "listen", "tv", "coverage"]}
+        }
+      },
+      "CompletedChapters": {
+        "type": "object",
+        "required": ["chapters"],
+        "properties": {"chapters": {"type": "array", "items": {"$ref": "#/components/schemas/CompletedChapter"}}}
+      },
       "ReadingReach": {
         "type": "object",
         "properties": {
@@ -10996,7 +11101,8 @@
           "length": {"type": "integer"},
           "chapter": {"type": ["integer", "null"]},
           "minutes": {"type": "integer"},
-          "notes": {"type": "integer"}
+          "notes": {"type": "integer"},
+          "completed": {"type": "boolean", "description": "Completed with Complete chapter, at its end in playback, or read through"}
         },
         "required": ["href", "index", "length"]
       },

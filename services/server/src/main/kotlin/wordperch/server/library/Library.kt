@@ -1852,6 +1852,21 @@ internal class Library(
         return withEdition(grant, edition) { db, user -> confirmedReach(db, user, edition).view() }
     }
 
+    /** The chapters the reader completed in [edition]. */
+    suspend fun completedChapters(token: String?, display: Boolean, edition: String): CompletedChapters {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        return withEdition(grant, edition) { db, user -> wordperch.server.reading.completedChapters(db, user, edition) }
+    }
+
+    /** Records a chapter the reader read through as completed; a TV always completes as "tv". */
+    suspend fun completeChapter(token: String?, display: Boolean, edition: String, input: ChapterCompleteInput): CompletedChapters {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        val asked = if (display) input.copy(mode = "tv") else input
+        return withEdition(grant, edition) { db, user ->
+            wordperch.server.reading.completeChapter(db, user, edition, asked, clock.instant().epochSecond)
+        }
+    }
+
     suspend fun startDisplayReading(token: String?, edition: String, input: ReadingWriterInput): ReadingWriter {
         val (_, grant) = displayGrant(token)
         val session = verifier(requireNotNull(token))

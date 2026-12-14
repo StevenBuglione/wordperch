@@ -180,6 +180,20 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
             call.respond(HttpStatusCode.NoContent)
         }
     }
+    route("/api/v2/editions/{edition}/chapters") {
+        get {
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            call.privateResponse()
+            call.respond(library.completedChapters(call.request.cookies[readerCookie], false, requireNotNull(call.parameters["edition"])))
+        }
+        post("/complete") {
+            if (!call.trustedMutation(config)) return@post
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val input = call.sourceRequest<ChapterCompleteInput>("invalid_completion") ?: return@post
+            call.privateResponse()
+            call.respond(library.completeChapter(call.request.cookies[readerCookie], false, requireNotNull(call.parameters["edition"]), input))
+        }
+    }
     get("/api/v2/editions/{edition}/progress") {
         val library = setup?.active
         if (library == null) {

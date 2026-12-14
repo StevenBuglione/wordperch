@@ -126,6 +126,8 @@ internal data class DisplaySectionInfo(
     val chapter: Int? = null,
     val minutes: Int = 0,
     val notes: Int = 0,
+    /** Whether the reader completed this section (#181): with Complete chapter, at the end in playback, or read through. */
+    val completed: Boolean = false,
 )
 
 /** A steady reading pace, about 250 words a minute, for time estimates. */
@@ -255,6 +257,7 @@ internal fun loadBookDetail(
             stmt.setString(2, book.id)
             stmt.executeQuery().use { rows -> while (rows.next()) noteCounts.merge(rows.getString(1), rows.getInt(2), Int::plus) }
         }
+        val done = wordperch.server.reading.completedHrefs(db, principal, editionId)
         val list = ArrayList<DisplaySectionInfo>()
         var idx = 0
         var chapter = 0
@@ -265,7 +268,7 @@ internal fun loadBookDetail(
                     val href = rows.getString(1)
                     val length = rows.getInt(2)
                     val number = if (length >= CHAPTER_MIN_CHARS) ++chapter else null
-                    list.add(DisplaySectionInfo(href, idx++, length, number, minutesFor(length.toLong()), noteCounts[href] ?: 0))
+                    list.add(DisplaySectionInfo(href, idx++, length, number, minutesFor(length.toLong()), noteCounts[href] ?: 0, href in done))
                 }
             }
         }

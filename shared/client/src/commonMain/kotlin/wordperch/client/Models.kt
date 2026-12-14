@@ -217,6 +217,8 @@ fun noteTags(body: String): List<String> {
 @Serializable data class Passage(val text: String, val chapter: Int? = null)
 @Serializable data class SectionInfo(
     val href: String, val index: Int, val length: Int, val chapter: Int? = null, val minutes: Int = 0, val notes: Int = 0,
+    /** Whether the reader completed this chapter: with Complete chapter, at its end in Focus or Listen, or by reading it through. */
+    val completed: Boolean = false,
 )
 @Serializable data class Enrichment(val fieldKey: String, val title: String, val category: String, val valueText: String, val quote: String, val quoteHref: String)
 @Serializable data class DisplayBookDetail(
@@ -432,3 +434,6 @@ sealed class ViewNode {
 @Serializable data class ReadingAck(val sequence: Int, val end: Int, val expiresAt: Long)
 /** How far the reader's gap-free reading got: a section and offset, or [done] for all of it; no [href] when nothing yet. */
 @Serializable data class ReadingReach(val href: String? = null, val offset: Int = 0, val done: Boolean = false)
+/** A chapter the reader completed: when (Unix seconds; 0 for one read through before completions were kept) and how. */
+@Serializable data class CompletedChapter(val href: String, val at: Long = 0, val mode: String)
+@Serializable data class CompletedChapters(val chapters: List<CompletedChapter> = emptyList())

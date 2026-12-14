@@ -495,6 +495,7 @@ internal object ReaderAccountStore {
         deleteWhere(db, "reading_checkpoint_receipt", "principal_id", editions, principal, book)
         deleteWhere(db, "reading_checkpoint", "principal_id", editions, principal, book)
         deleteWhere(db, "confirmed_reading_range", "principal_id", editions, principal, book)
+        deleteWhere(db, "reader_chapter_completion", "principal_id", editions, principal, book)
         deleteWhere(db, "note_suggestion", "principal_id", "AND note_id IN (SELECT id FROM reader_note WHERE book_id=?)", principal, book)
         deleteWhere(db, "reader_note_revision", "principal_id", "AND note_id IN (SELECT id FROM reader_note WHERE book_id=?)", principal, book)
         deleteWhere(db, "reader_note_absorbed", "principal_id", "AND into_id IN (SELECT id FROM reader_note WHERE book_id=?)", principal, book)
@@ -515,7 +516,7 @@ internal object ReaderAccountStore {
     /** The reader's own records, children first. Shared metadata, the admin's records and Kavita are left alone. */
     private val personal = listOf(
         "metadata_schedule", "metadata_batch", "metadata_unbound_import", "metadata_import_receipt", "enrichment_curator_grant",
-        "reading_checkpoint_receipt", "reading_checkpoint", "confirmed_reading_range", "reader_note", "reader_bookmark", "note_search_fts",
+        "reading_checkpoint_receipt", "reading_checkpoint", "confirmed_reading_range", "reader_chapter_completion", "reader_note", "reader_bookmark", "note_search_fts",
         "saved_study_note", "study_prompt_job", "assistant_turn", "audio_ticket", "dictation_intake", "catalog_progress", "catalog_sync",
         "display_presentation", "display_pairing", "display_device", "legacy_board", "legacy_client_outbox", "legacy_markdown_note",
         "legacy_recording", "vault_sync_conflict", "vault_sync_file", "reading_evidence_writer", "local_provider_grant",

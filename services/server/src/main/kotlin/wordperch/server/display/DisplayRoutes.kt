@@ -432,6 +432,22 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
             call.respond(HttpStatusCode.NoContent)
         }
     }
+    route("/api/v2/display/editions/{edition}/chapters") {
+        get {
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
+            call.privateResponse()
+            call.respond(library.completedChapters(token, true, requireNotNull(call.parameters["edition"])))
+        }
+        post("/complete") {
+            if (!call.trustedMutation(config)) return@post
+            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val token = call.request.cookies[displayCookie]?.takeIf(claimFormat::matches) ?: throw ReaderFailure("sign_in_required")
+            val input = call.sourceRequest<ChapterCompleteInput>("invalid_completion") ?: return@post
+            call.privateResponse()
+            call.respond(library.completeChapter(token, true, requireNotNull(call.parameters["edition"]), input))
+        }
+    }
     route("/api/v2/display/session") { sharedPlaybackRoutes(config, false) { setup?.active } }
     delete("/api/v2/display") {
         if (!call.trustedMutation(config)) return@delete

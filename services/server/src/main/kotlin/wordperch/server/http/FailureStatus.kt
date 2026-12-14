@@ -42,6 +42,9 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_archive", "invalid_catalog_query" -> HttpStatusCode.UnprocessableEntity
     // Read-to-place needs a saved place; study work is fenced by a newer source, owner or model profile.
     "reading_place_required", "source_changed_reselect", "study_job_fenced", "study_profile_changed" -> HttpStatusCode.Conflict
+    // A chapter is completed only once it has been read through (#181).
+    "chapter_not_read" -> HttpStatusCode.Conflict
+    "invalid_completion" -> HttpStatusCode.UnprocessableEntity
     // Claude subscription sign-in and reading. Claude's own signed-out state is not a WordPerch session failure.
     "claude_busy", "claude_sign_in_busy" -> HttpStatusCode.TooManyRequests
     "claude_sign_in_on_tv", "claude_handoff_other_reader", "claude_account" -> HttpStatusCode.Forbidden
