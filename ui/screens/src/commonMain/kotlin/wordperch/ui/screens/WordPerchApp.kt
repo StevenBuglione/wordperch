@@ -295,6 +295,7 @@ private fun App(model: AppModel) {
                 model.tabAnnouncement?.let { TabAnnouncement(it) { model.tabAnnouncement = null } }
                 if (model.isTv && model.tvInbox) TvInboxPopover(model)
                 model.aboutAnswer?.let { id -> key(id) { wordperch.ui.screens.study.AboutAnswer(model, id) } }
+                if (model.aiActivityOpen) wordperch.ui.screens.ai.AiActivitySheet(model)
                 wordperch.ui.kit.ReturnFocus(model.layers, model.route)
                 model.notice?.let { NoticeBar(it, { model.notice = null }, Modifier.align(Alignment.BottomCenter).then(insets)) }
             }
@@ -386,6 +387,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Navigation(model: AppMod
             Spacer(Modifier.weight(1f))
             TopNav(model, tab)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                wordperch.ui.screens.ai.AiIndicator(model)
                 InboxButton(model)
                 AccountButton(name, { model.tab("settings") })
             }
@@ -399,6 +401,7 @@ private fun androidx.compose.foundation.layout.BoxScope.Navigation(model: AppMod
                 compact = maxWidth < 840.dp, tight = maxWidth < 620.dp)
             Row(Modifier.align(Alignment.CenterEnd).padding(end = if (roomy) 40.dp else 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                wordperch.ui.screens.ai.AiIndicator(model)
                 // The Inbox is also in Settings, so the bell gives way first when there's no room for it.
                 if (bell) InboxButton(model)
                 AccountButton(name, { model.tab("settings") })

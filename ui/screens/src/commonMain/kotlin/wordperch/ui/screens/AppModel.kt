@@ -820,6 +820,35 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         open(Route.Home("settings"))
     }
 
+    /**
+     * Every AI task the reader has running, waiting or recently finished (#211), from the server's task stream.
+     * Null until it is connected; the indicator and Activity show nothing until then.
+     */
+    var aiActivity: wordperch.ui.screens.ai.AiActivityFeed? by mutableStateOf(null)
+    /** Activity is open over the screen. */
+    var aiActivityOpen by mutableStateOf(false)
+    /** When the reader last looked at Activity, in epoch milliseconds: the indicator's "Done" is for what finished since. */
+    internal var aiSeenAt by mutableStateOf(0L)
+    /** Opens a task's conversation from Activity. Null until conversations exist (#211 slice d), so Open isn't offered. */
+    var openAiThread: ((wordperch.study.AiTask) -> Unit)? by mutableStateOf(null)
+
+    internal fun openAiActivity() {
+        aiSeenAt = wordperch.ui.screens.ai.epochMillis()
+        aiActivityOpen = true
+    }
+
+    internal fun closeAiActivity() {
+        aiSeenAt = wordperch.ui.screens.ai.epochMillis()
+        aiActivityOpen = false
+    }
+
+    /** Settings at Intelligence, for usage and limits, a book kept private from AI, or an approval a request needs. */
+    internal fun openAiSettings() {
+        if (isTv) return
+        requestedSettingsSection = "Intelligence"
+        open(Route.Home("settings"))
+    }
+
     internal val fromExplanation: Boolean get() = route == Route.Home("settings") &&
         stack.getOrNull(stack.lastIndex - 1) == Route.Home("notebook") && studyReturn?.request?.noteId != null
 

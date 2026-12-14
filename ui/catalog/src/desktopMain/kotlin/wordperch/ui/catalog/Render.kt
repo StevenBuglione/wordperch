@@ -146,6 +146,9 @@ private val largeTextPreviews = setOf("account-leave-large", "account-switch-lar
 
 private val shots = listOf(
     Shot("home"),
+    // #211: the activity indicator beside the Inbox, and Activity open over Home.
+    Shot("ai-indicator") { it.withAiActivity() },
+    Shot("ai-activity") { it.withAiActivity(open = true) },
     Shot("library") { it.tab("library") },
     // A 20,000-book library scrolled far down (#77): pages load ahead as the reader nears the end, no book twice.
     Shot("library-long") { it.tab("library") },

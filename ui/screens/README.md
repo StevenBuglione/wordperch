@@ -9,6 +9,7 @@
 | [library](src/commonMain/kotlin/wordperch/ui/screens/library) | Home, shelf, catalog, search, book details, cover transitions and inbox |
 | [reader](src/commonMain/kotlin/wordperch/ui/screens/reader) | Page, Focus and Listen, text layout, display drawers, controls, gestures and reading progress |
 | [notebook](src/commonMain/kotlin/wordperch/ui/screens/notebook) | Highlights, note editing, revisions, conflicts, offline writes and sharing |
+| [ai](src/commonMain/kotlin/wordperch/ui/screens/ai) | The AI activity indicator and Activity: every AI task running, waiting or recently finished, with Stop (#211) |
 | [study](src/commonMain/kotlin/wordperch/ui/screens/study) | Ask, explanations, recap, quizzes, practice and structured OpenUI views |
 | [settings](src/commonMain/kotlin/wordperch/ui/screens/settings) | Preferences, accounts, plugins and Intelligence configuration |
 | [tv](src/commonMain/kotlin/wordperch/ui/screens/tv) | Paired display reader, directional navigation, remote control, search and TV notes |

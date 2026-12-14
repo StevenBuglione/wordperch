@@ -322,12 +322,14 @@ private fun PhoneHome(model: AppModel, home: DisplayHome, book: DisplayBook, nam
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         AccountButton(name, { model.tab("settings") })
                         InboxButton(model)
+                        wordperch.ui.screens.ai.AiIndicator(model)
                         if (model.canAsk) wordperch.ui.kit.WpIconButton(WpIcons.mic, "Ask", model::voice)
                     }
                 }
             } else {
                 Box(Modifier.fillMaxWidth().height(286.dp)) {
                     Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        wordperch.ui.screens.ai.AiIndicator(model)
                         InboxButton(model)
                         AccountButton(name, { model.tab("settings") })
                     }
