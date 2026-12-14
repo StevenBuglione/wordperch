@@ -364,36 +364,7 @@ internal fun Application.wordperch(
             call.error(status, error.reason)
         }
         exception<ReaderFailure> { call, error ->
-            val status = when (error.reason) {
-                "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
-                "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
-                "study_schedule_grant_required", "remote_provider_consent_required", "curator_grant_required",
-                "spoiler_consent_required", "audio_ticket_denied" -> HttpStatusCode.Forbidden
-                "invitation_limit", "display_pairing_pending", "operation_reused", "card_review_changed",
-                "intelligence_conflict", "enrichment_conflict", "schedule_changed", "metadata_job_not_retryable", "metadata_job_fenced",
-                "screen_revision_changed", "clarification_expired" -> HttpStatusCode.Conflict
-                "display_pairing_limit", "local_provider_busy", "too_many_bookmarks", "too_many_push_devices" -> HttpStatusCode.TooManyRequests
-                "book_not_found", "list_not_found", "image_not_found", "display_pairing_invalid", "display_not_found", "checkpoint_recovery_missing", "checkpoint_recovery_invalid", "study_job_not_found",
-                "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
-                "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
-                "assistant_turn_not_found", "audio_ticket_invalid", "series_not_found", "author_not_found", "note_not_found", "note_revision_not_found", "suggestion_not_found", "bookmark_not_found", "feedback_not_found", "push_device_not_found" -> HttpStatusCode.NotFound
-                "download_denied" -> HttpStatusCode.Forbidden
-                "edition_selection_required", "edition_requires_prepare", "kavita_origin_already_bound",
-                "upstream_identity_changed", "source_changed", "source_review_expired",
-                "source_review_target_changed", "source_not_configured", "reading_writer_busy", "reading_writer_expired",
-                "reading_revision_changed", "reading_batch_conflict", "reading_batch_too_early", "checkpoint_recovery_conflict", "study_prompt_needs_reading", "study_note_needs_result", "display_command_conflict", "display_command_expired",
-                "shared_writer_conflict", "shared_writer_busy", "shared_checkpoint_conflict", "study_note_changed", "display_not_reading", "display_not_on", "note_changed" -> HttpStatusCode.Conflict
-                "installation_key_required", "invalid_kavita_ca", "reader_unavailable", "catalog_not_ready", "provider_unavailable", "local_provider_unavailable", "transcription_unavailable", "push_relay_off" -> HttpStatusCode.ServiceUnavailable
-                "invalid_kavita_origin", "invalid_display_request", "invalid_checkpoint_recovery", "ungrounded_study_prompt", "ungrounded_enrichment", "invalid_shared_command", "invalid_study_note_change",
-                "invalid_enrichment_edit", "invalid_enrichment_export", "invalid_enrichment_import", "unsupported_metadata_bundle",
-                "invalid_metadata_batch", "invalid_metadata_schedule", "invalid_assistant_turn", "invalid_clarification_choice",
-                "invalid_card_grade", "invalid_dictation_audio", "empty_dictation_transcript" -> HttpStatusCode.UnprocessableEntity
-                "invalid_catalog_cursor", "invalid_export", "invalid_note", "invalid_bookmark", "invalid_word", "invalid_xray", "invalid_markup", "invalid_list", "invalid_preferences", "invalid_feedback", "invalid_push_device", "invalid_push_endpoint", "invalid_question", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
-                "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_reading_batch", "invalid_study_schedule" -> HttpStatusCode.UnprocessableEntity
-                "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
-                else -> HttpStatusCode.Unauthorized
-            }
-            call.error(status, error.reason)
+            call.error(readerFailureStatus(error.reason) ?: HttpStatusCode.Unauthorized, error.reason)
         }
         exception<SQLException> { call, _ ->
             call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
