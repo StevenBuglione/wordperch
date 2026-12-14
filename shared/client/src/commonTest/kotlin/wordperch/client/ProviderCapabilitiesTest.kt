@@ -83,10 +83,65 @@ class ProviderCapabilitiesTest {
         assertFalse(option.copy(service = "unknown").supports("quiz"))
     }
 
-    @Test fun claudeSubscriptionIsExternalOnly() {
-        assertEquals(Access.EXTERNAL, Provider.CLAUDE.access)
-        assertEquals(Removal.NOT_CONNECTED, Provider.CLAUDE.removal)
-        assertEquals(Modalities(), Provider.CLAUDE.maximum)
+    /** #69: the catalog entry grants nothing by itself. The only Claude inference is a reader's own server-held
+     * connection, for that reader's text Explain, and nothing else. */
+    @Test fun claudeRunsOnlyAsTheSignedInReadersOwnExplain() {
+        assertEquals(Modalities(), Provider.CLAUDE.available(all, all, all))
+        val claude = FixtureAdapter(InferencePath.CLAUDE, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD,
+            all, setOf(Capability.explain, Capability.explain.copy(input = IMAGE), Capability.bookmark,
+                Capability(IntelligenceTask.ASK), Capability.explain.copy(action = ReadingAction.BOOKMARK)))
+        assertTrue(claude.permits(Capability.explain))
+        for (other in claude.tasks - Capability.explain) assertFalse(claude.permits(other), "$other")
+        for (deployment in Distribution.entries - Distribution.HOUSEHOLD) {
+            claude.deployment = deployment
+            assertFalse(claude.permits(Capability.explain), "$deployment")
+        }
+        claude.deployment = Distribution.HOUSEHOLD
+        for (grant in Permission.entries - Permission.CLAUDE_SIGN_IN + listOf(null)) {
+            claude.grant = grant
+            assertFalse(claude.permits(Capability.explain), "$grant")
+        }
+        claude.grant = Permission.CLAUDE_SIGN_IN
+        claude.model = Modalities(setOf(IMAGE), setOf(TEXT))
+        assertFalse(claude.permits(Capability.explain))
+        // A Claude sign-in never opens a ChatGPT, OpenRouter, Console or household payer, and no other grant opens Claude.
+        assertTrue(InferencePath.CLAUDE.matches("anthropic", "claude-plan"))
+        assertFalse(InferencePath.CLAUDE.matches("anthropic", "api"))
+        assertFalse(InferencePath.CLAUDE.matches("local", "local"))
+        for (path in InferencePath.entries - InferencePath.CLAUDE)
+            for (deployment in Distribution.entries)
+                assertFalse(path.permits(Capability.explain, Permission.CLAUDE_SIGN_IN, deployment, all,
+                    setOf(Capability.explain)), "$path $deployment")
+    }
+
+    /** #69: reader A's request never runs on reader B's connection, from any device or role. */
+    @Test fun aReadersClaudeConnectionServesOnlyThatReader() {
+        val alice = ReaderConnection(Provider.CLAUDE, "reader-a")
+        val bob = ReaderConnection(Provider.CLAUDE, "reader-b")
+        val tasks = setOf(Capability.explain)
+        assertTrue(alice.permits("reader-a", Capability.explain, all, tasks))
+        assertTrue(bob.permits("reader-b", Capability.explain, all, tasks))
+        for (requester in listOf("reader-b", "admin", "household", "", "reader-a ", "READER-A", "reader-a2"))
+            assertFalse(alice.permits(requester, Capability.explain, all, tasks), requester)
+        assertFalse(bob.permits("reader-a", Capability.explain, all, tasks))
+        assertNotEquals(alice, bob)
+        // Another provider's connection held for the same reader never carries a Claude request.
+        for (provider in Provider.entries - Provider.CLAUDE)
+            assertFalse(ReaderConnection(provider, "reader-a").permits("reader-a", Capability.explain, all, tasks))
+        assertFalse(alice.permits("reader-a", Capability.explain.copy(input = IMAGE), all, tasks + Capability.explain.copy(input = IMAGE)))
+        assertFalse(alice.permits("reader-a", Capability.explain, null, tasks))
+        assertFails { ReaderConnection(Provider.CLAUDE, "") }
+        assertFails { ReaderConnection(Provider.CLAUDE, "../reader-b") }
+        assertEquals("ReaderConnection(CLAUDE)", alice.toString())
+    }
+
+    /** #69 and #101: a TV may only show the QR reference. Claude's page and its code stay on the reader's own device. */
+    @Test fun theTvCannotSignInToClaudeItself() {
+        assertTrue(SignInStep.SHOW_HANDOFF.allowedOn(SignInSurface.TV))
+        assertFalse(SignInStep.OPEN_PROVIDER.allowedOn(SignInSurface.TV))
+        assertFalse(SignInStep.RELAY_CODE.allowedOn(SignInSurface.TV))
+        for (surface in SignInSurface.entries - SignInSurface.TV)
+            assertTrue(SignInStep.entries.all { it.allowedOn(surface) }, "$surface")
     }
 
     @Test fun noImplicitEntitlementOrFallback() {

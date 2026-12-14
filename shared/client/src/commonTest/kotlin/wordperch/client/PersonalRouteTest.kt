@@ -23,6 +23,7 @@ class PersonalRouteTest {
         Triple(InferencePath.SAMPLE, Permission.PAIRED_PRACTICE, Distribution.FIXTURE),
         Triple(InferencePath.SIMULATED_PLAN, Permission.PAIRED_PRACTICE, Distribution.FIXTURE),
         Triple(InferencePath.PLAN, Permission.CHATGPT_PLAN, Distribution.PERSONAL_PREVIEW),
+        Triple(InferencePath.CLAUDE, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD),
         Triple(InferencePath.ROUTER, Permission.REVIEWED_KEY, Distribution.FIXTURE),
         Triple(InferencePath.VOICE_SAMPLE, Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW),
         Triple(InferencePath.CODEX, Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW),
@@ -38,11 +39,12 @@ class PersonalRouteTest {
             }
     }
 
-    @Test fun theHouseholdServesOnlyServerGrantedTextAndNeverAPersonalPayer() {
+    /** The household serves server-granted text and, since #69, a reader's own Claude Explain. Never a ChatGPT plan. */
+    @Test fun theHouseholdServesOnlyServerGrantedTextAndEachReadersOwnClaude() {
         val household = InferencePath.entries.filter { path ->
             Permission.entries.any { grant -> tasks.any { path.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) } }
         }
-        assertEquals(listOf(InferencePath.SERVER), household)
+        assertEquals(listOf(InferencePath.SERVER, InferencePath.CLAUDE), household)
         assertEquals("local", InferencePath.SERVER.payer)
         for (task in tasks.filter { InferencePath.SERVER.permits(it, Permission.SERVER_GRANT, Distribution.HOUSEHOLD, everything, tasks) }) {
             assertEquals(TEXT, task.input)
@@ -51,6 +53,12 @@ class PersonalRouteTest {
             assertNull(task.action)
             assertNotEquals(IntelligenceTask.CONVERSATION, task.task)
         }
+        for (grant in Permission.entries - Permission.CLAUDE_SIGN_IN)
+            assertTrue(tasks.none { InferencePath.CLAUDE.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) })
+        for (grant in Permission.entries) assertTrue(tasks.none {
+            InferencePath.PLAN.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) ||
+                InferencePath.CODEX.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks)
+        })
     }
 
     @Test fun textSignInAndManagedVoiceStaySeparate() {
@@ -69,6 +77,21 @@ class PersonalRouteTest {
         assertEquals(InferencePath.PLAN.payer, InferencePath.CODEX.payer)
         assertNotEquals(InferencePath.PLAN.permission, InferencePath.CODEX.permission)
         assertNotEquals(InferencePath.PLAN.distribution, InferencePath.CODEX.distribution)
+    }
+
+    /** #69: a reader's own Claude sign-in runs one text Explain and never substitutes for, or is substituted by,
+     * a ChatGPT grant, even though both are personal plans. */
+    @Test fun claudeSignInRunsOnlyExplainAndNeverSubstitutes() {
+        assertEquals(setOf(Capability.explain),
+            tasks.filter { InferencePath.CLAUDE.permits(it, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD, everything, tasks) }.toSet())
+        for (capability in tasks) {
+            assertFalse(InferencePath.CLAUDE.permits(capability, Permission.CHATGPT_PLAN, Distribution.HOUSEHOLD, everything, tasks))
+            assertFalse(InferencePath.PLAN.permits(capability, Permission.CLAUDE_SIGN_IN, Distribution.PERSONAL_PREVIEW, everything, tasks))
+            for (deployment in listOf(Distribution.PERSONAL_PREVIEW, Distribution.VOICE_PREVIEW, Distribution.FIXTURE))
+                assertFalse(InferencePath.CLAUDE.permits(capability, Permission.CLAUDE_SIGN_IN, deployment, everything, tasks))
+        }
+        assertNotEquals(InferencePath.PLAN.payer, InferencePath.CLAUDE.payer)
+        assertNotEquals(InferencePath.PLAN.destination, InferencePath.CLAUDE.destination)
     }
 
     @Test fun personalCreditsAndPracticeNeverReachAReaderDistribution() {

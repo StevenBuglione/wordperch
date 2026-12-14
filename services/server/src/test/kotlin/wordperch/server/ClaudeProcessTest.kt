@@ -1,0 +1,261 @@
+package wordperch.server
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.MessageDigest
+import kotlin.test.*
+import kotlinx.serialization.json.*
+import wordperch.intelligence.Qualification
+import wordperch.intelligence.claude.*
+
+/** The fixed Claude process boundary (#69) with a stand-in binary. No network, account or real Claude build. */
+class ClaudeProcessTest {
+    private val root = Files.createTempDirectory("claude-test-")
+    private val binary = executable("claude", "#!/bin/sh\nexit 0\n")
+    private val published = mapOf("9.9.9" to digest(binary))
+    private val install = ClaudeInstall.verify(binary, published)
+    private val profile = ClaudeProfile(Files.createDirectory(root.resolve("profile"),
+        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))))
+    private val passage = Qualification.fixtureText
+    private val launches = mutableListOf<Triple<List<String>, Map<String, String>, Path>>()
+
+    @AfterTest fun clean() { root.toFile().deleteRecursively() }
+
+    private fun executable(name: String, text: String) = root.resolve(name).also {
+        Files.writeString(it, text)
+        Files.setPosixFilePermissions(it, PosixFilePermissions.fromString("rwxr-xr-x"))
+    }
+
+    private fun digest(path: Path) = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path))
+        .joinToString("") { "%02x".format(it) }
+
+    private fun status(loggedIn: Boolean = true, method: String = "claude.ai", provider: String = "firstParty") =
+        """{"loggedIn":$loggedIn,"authMethod":"$method","apiProvider":"$provider","email":"private@example.test"}"""
+
+    private fun init(work: Path, tools: String = """["StructuredOutput"]""", key: String = "none",
+                     version: String = "9.9.9", model: String = "claude-haiku-5-5", mcp: String = "[]", skills: String = "[]",
+                     plugins: String = """[{"name":"x","path":"builtin"}]""") =
+        """{"type":"system","subtype":"init","cwd":"${work.toRealPath()}","session_id":"s","tools":$tools,"mcp_servers":$mcp,""" +
+            """"model":"$model","permissionMode":"dontAsk","slash_commands":[],"skills":$skills,"apiKeySource":"$key",""" +
+            """"claude_code_version":"$version","plugins":$plugins,"additional_directories":[]}"""
+
+    private fun assistant(content: String, model: String = "claude-haiku-5-5") =
+        """{"type":"assistant","session_id":"s","message":{"model":"$model","content":[$content]}}"""
+
+    private val toolUse = """{"type":"tool_use","id":"t1","name":"StructuredOutput","input":{}}"""
+    private val toolResult = """{"type":"user","session_id":"s","message":{"content":[{"type":"tool_result","tool_use_id":"t1"}]}}"""
+    private val display = """{"type":"system","subtype":"ui_invalidate","event":"ui.render","session_id":"s"}"""
+    private fun result(meaning: String = "Mara left the iron key with Jory beside the river.",
+                       evidence: String = "left the old iron key with Jory") =
+        """{"type":"result","subtype":"success","is_error":false,"session_id":"s","permission_denials":[],""" +
+            """"structured_output":{"meaning":"$meaning","evidence":"$evidence"}}"""
+
+    private fun good(work: Path) = listOf(display, init(work), assistant(toolUse), toolResult, result())
+
+    /** Replies like the binary: auth status, then one Explain. Records every launch. */
+    private fun fake(account: String = status(), events: (Path) -> List<String> = ::good, hang: Boolean = false): ClaudeLauncher =
+        { command, env, work ->
+            launches += Triple(command, env, work)
+            val out = root.resolve("out-${launches.size}")
+            Files.writeString(out, if ("status" in command) account else events(work).joinToString("\n"))
+            ProcessBuilder("sh", "-c", if (hang && "status" !in command) "cat >/dev/null; sleep 30" else "cat >/dev/null; cat \"$1\"",
+                "fake", out.toString()).directory(work.toFile()).start()
+        }
+
+    private fun explain(launch: ClaudeLauncher, deadline: Long = 10) =
+        ClaudeSession(install, profile, launch).explain(ClaudeModel.HAIKU, deadline)
+
+    @Test fun oneExplainRunsTheVerifiedBinaryWithEveryToolAndCustomizationOff() {
+        val answer = explain(fake()).run(passage)
+        assertEquals("left the old iron key with Jory", answer.evidence)
+        val (command, env, work) = launches.last()
+        assertEquals(install.binary.toString(), command.first())
+        for (flag in listOf("--print", "--strict-mcp-config", "--safe-mode", "--disable-slash-commands",
+            "--no-session-persistence", "--no-chrome")) assertTrue(flag in command, flag)
+        fun after(flag: String) = command[command.indexOf(flag) + 1]
+        assertEquals("", after("--tools"))
+        assertEquals("", after("--setting-sources"))
+        assertEquals("""{"mcpServers":{}}""", after("--mcp-config"))
+        assertEquals("dontAsk", after("--permission-mode"))
+        assertEquals("none", after("--permission-prompts"))
+        assertEquals("stream-json", after("--output-format"))
+        assertTrue(Json.parseToJsonElement(after("--settings")).jsonObject["disableAllHooks"]!!.jsonPrimitive.boolean)
+        // The passage travels on standard input only, never on the command line.
+        assertTrue(command.none { passage in it || "Mara" in it })
+        assertFalse("--bare" in command || "--dangerously-skip-permissions" in command || "--add-dir" in command)
+        // A clean environment: this reader's profile, an empty home, no key, token, proxy, endpoint or browser.
+        assertEquals(profile.directory.toString(), env["CLAUDE_CONFIG_DIR"])
+        assertEquals(setOf("HOME", "CLAUDE_CONFIG_DIR", "TMPDIR", "PATH", "LANG", "DISABLE_AUTOUPDATER",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"), env.keys)
+        assertNotEquals(System.getProperty("user.home"), env["HOME"])
+        assertFalse(Files.exists(work), "The temporary working directory is removed")
+    }
+
+    @Test fun signedOutApiKeyConsoleAndCloudAccountsNeverExplain() {
+        for ((account, problem) in listOf(status(loggedIn = false) to ClaudeProblem.SIGNED_OUT,
+            status(method = "api_key") to ClaudeProblem.ACCOUNT, status(method = "console") to ClaudeProblem.ACCOUNT,
+            status(provider = "bedrock") to ClaudeProblem.ACCOUNT, "not json" to ClaudeProblem.ACCOUNT)) {
+            launches.clear()
+            assertEquals(problem, assertFailsWith<ClaudeFailure> { explain(fake(account)).run(passage) }.problem)
+            assertTrue(launches.all { "status" in it.first }, "No Explain after $problem")
+        }
+    }
+
+    @Test fun anyToolMcpServerSkillKeyOrOtherBuildIsRefused() {
+        val unsafe = listOf<(Path) -> List<String>>(
+            { w -> listOf(init(w, tools = """["StructuredOutput","Read"]"""), result()) },
+            { w -> listOf(init(w, tools = "[]"), result()) },
+            { w -> listOf(init(w, key = "ANTHROPIC_API_KEY"), result()) },
+            { w -> listOf(init(w, version = "9.9.8"), result()) },
+            { w -> listOf(init(w, mcp = """[{"name":"files"}]"""), result()) },
+            { w -> listOf(init(w, skills = """["notes"]"""), result()) },
+            { w -> listOf(init(w, plugins = """[{"name":"x","path":"/home/reader/plugin"}]"""), result()) },
+            { w -> listOf(init(w), assistant("""{"type":"tool_use","id":"t2","name":"Read","input":{}}"""), result()) },
+            { w -> listOf(init(w), assistant(toolUse), """{"type":"user","session_id":"s","message":{"content":[{"type":"text","text":"x"}]}}""", result()) },
+            { w -> listOf(init(w), """{"type":"system","subtype":"hook_started","session_id":"s"}""", result()) },
+            { _ -> listOf(result()) },
+            { w -> listOf(init(w), """{"type":"stream_event","session_id":"s"}""", result()) },
+        )
+        for (events in unsafe) assertEquals(ClaudeProblem.ISOLATION,
+            assertFailsWith<ClaudeFailure> { explain(fake(events = events)).run(passage) }.problem)
+    }
+
+    @Test fun answersMustMatchTheSelectedModelAndQuoteThePassage() {
+        val cases = listOf<Pair<(Path) -> List<String>, ClaudeProblem>>(
+            { w: Path -> listOf(init(w, model = "claude-opus-5-5"), result()) } to ClaudeProblem.MODEL,
+            { w: Path -> listOf(init(w), assistant(toolUse, model = "claude-opus-5-5"), result()) } to ClaudeProblem.MODEL,
+            { w: Path -> listOf(init(w), assistant("""{"type":"text","text":"Not logged in"}""", model = "<synthetic>")) } to ClaudeProblem.SIGNED_OUT,
+            { w: Path -> listOf(init(w), result(evidence = "a sentence that is not there")) } to ClaudeProblem.EVIDENCE,
+            { w: Path -> listOf(init(w), result().replace("\"success\"", "\"error_max_turns\"")) } to ClaudeProblem.RESPONSE,
+            { w: Path -> listOf(init(w), result(), result()) } to ClaudeProblem.RESPONSE,
+            { w: Path -> listOf(init(w)) } to ClaudeProblem.RESPONSE,
+        )
+        for ((events, problem) in cases)
+            assertEquals(problem, assertFailsWith<ClaudeFailure> { explain(fake(events = events)).run(passage) }.problem)
+    }
+
+    @Test fun cancelStopsTheProcessAndARequestRunsOnce() {
+        val request = explain(fake(hang = true))
+        val worker = Thread { Thread.sleep(700); request.cancel() }.apply { start() }
+        val started = System.nanoTime()
+        assertEquals(ClaudeProblem.CANCELLED, assertFailsWith<ClaudeFailure> { request.run(passage) }.problem)
+        assertTrue(System.nanoTime() - started < 8_000_000_000L)
+        worker.join()
+        assertEquals(ClaudeProblem.CANCELLED, assertFailsWith<ClaudeFailure> { request.run(passage) }.problem)
+        val once = explain(fake())
+        once.run(passage)
+        assertEquals(ClaudeProblem.CANCELLED, assertFailsWith<ClaudeFailure> { once.run(passage) }.problem)
+    }
+
+    @Test fun timeoutIsReportedAndCancelBeforeStartSendsNothing() {
+        assertEquals(ClaudeProblem.TIMEOUT, assertFailsWith<ClaudeFailure> { explain(fake(hang = true), 1).run(passage) }.problem)
+        launches.clear()
+        val early = explain(fake())
+        early.cancel()
+        assertFailsWith<ClaudeFailure> { early.run(passage) }
+        assertTrue(launches.isEmpty())
+    }
+
+    @Test fun signInRelaysOneValidCodeToClaudesOwnLoginOnly() {
+        val received = root.resolve("received")
+        var signedIn = false
+        val login: ClaudeLauncher = { command, env, work ->
+            launches += Triple(command, env, work)
+            if ("login" in command) ProcessBuilder("sh", "-c",
+                "echo 'Opening browser to sign in…'; echo 'If the browser did not open, visit:'; " +
+                    "echo 'https://claude.ai/oauth/authorize?code=true&state=abc'; printf 'Paste code here if prompted > '; " +
+                    "read code; printf '%s' \"\$code\" > \"$1\"", "fake", received.toString()).directory(work.toFile()).start()
+            else fake(status(loggedIn = signedIn))(command, env, work)
+        }
+        val session = ClaudeSession(install, profile, login)
+        val flow = session.beginSignIn(5)
+        assertEquals("https://claude.ai/oauth/authorize?code=true&state=abc", flow.authorizeUrl)
+        assertEquals(listOf(install.binary.toString(), "auth", "login", "--claudeai"), launches.first().first)
+        assertEquals(profile.directory.toString(), launches.first().second["CLAUDE_CONFIG_DIR"])
+        assertFalse("DISPLAY" in launches.first().second || "BROWSER" in launches.first().second)
+        signedIn = true
+        assertEquals(ClaudeAccount.PLAN, flow.submit("abcDEF123_-#state.~x"))
+        assertEquals("abcDEF123_-#state.~x", Files.readString(received))
+        assertFailsWith<ClaudeFailure> { flow.submit("abcDEF123_-#state") }
+        assertFalse("abcDEF" in flow.toString())
+
+        for (bad in listOf("short", "has space 12345", "line\nbreak123", "x".repeat(513), "ünïcode1234", "a;rm -rf /"))
+            assertFalse(ClaudeSignIn.validCode(bad), bad)
+        for (url in listOf("http://claude.ai/oauth/authorize?x=1", "https://claude.ai.evil.test/oauth/authorize?x=1",
+            "https://evil.test/?u=https://claude.ai/oauth/authorize", "https://user@claude.ai/oauth/authorize?x=1",
+            "https://claude.ai/oauth/authorize", "https://claude.ai:444/oauth/authorize?x=1", "https://claude.ai/login?x=1"))
+            assertFalse(ClaudeSignIn.validAuthorizeUrl(url), url)
+    }
+
+    @Test fun aSignInWithoutAnthropicsAddressIsStoppedAndCanBeCancelled() {
+        val silent: ClaudeLauncher = { _, _, work -> ProcessBuilder("sh", "-c", "echo 'visit https://evil.test/x'; sleep 30").directory(work.toFile()).start() }
+        assertEquals(ClaudeProblem.SIGN_IN, assertFailsWith<ClaudeFailure> { ClaudeSession(install, profile, silent).beginSignIn(1) }.problem)
+        val pending: ClaudeLauncher = { _, _, work -> ProcessBuilder("sh", "-c", "echo https://claude.ai/oauth/authorize?a=b; sleep 30").directory(work.toFile()).start() }
+        val flow = ClaudeSession(install, profile, pending).beginSignIn(5)
+        flow.cancel()
+        assertFailsWith<ClaudeFailure> { flow.submit("abcdefgh123") }
+    }
+
+    @Test fun onlyAnthropicsPublishedUnmodifiedBinaryIsAcceptedWithAClearReason() {
+        val wrapper = executable("wrapper", "#!/bin/sh\nexport DISABLE_INSTALLATION_CHECKS=1\nexec claude \"$@\"\n")
+        assertEquals(BinaryRefusal.WRAPPER, assertFailsWith<ClaudeBinaryRefused> { ClaudeInstall.verify(wrapper, published) }.refusal)
+        assertEquals(BinaryRefusal.PATCHED, assertFailsWith<ClaudeBinaryRefused> {
+            ClaudeInstall.verify(elf("patched", "/nix/store/abc-glibc/lib/ld-linux-x86-64.so.2"), published) }.refusal)
+        assertEquals(BinaryRefusal.UNKNOWN, assertFailsWith<ClaudeBinaryRefused> {
+            ClaudeInstall.verify(elf("other", "/lib64/ld-linux-x86-64.so.2"), published) }.refusal)
+        val official = elf("official", "/lib64/ld-linux-x86-64.so.2")
+        assertEquals("1.0.0", ClaudeInstall.verify(official, mapOf("1.0.0" to digest(official))).version)
+        val link = Files.createSymbolicLink(root.resolve("link"), binary)
+        assertEquals("9.9.9", ClaudeInstall.verify(link, published).version)
+        assertEquals(BinaryRefusal.MISSING, assertFailsWith<ClaudeBinaryRefused> { ClaudeInstall.verify(root.resolve("none"), published) }.refusal)
+        assertEquals(BinaryRefusal.NOT_A_FILE, assertFailsWith<ClaudeBinaryRefused> { ClaudeInstall.verify(root, published) }.refusal)
+        Files.setPosixFilePermissions(official, PosixFilePermissions.fromString("rwxrwxrwx"))
+        assertEquals(BinaryRefusal.SHARED_WRITE, assertFailsWith<ClaudeBinaryRefused> {
+            ClaudeInstall.verify(official, mapOf("1.0.0" to digest(official))) }.refusal)
+        // The seam: a reader's choice wins and a refused choice never falls back to the managed copy.
+        assertEquals("9.9.9", ClaudeBinaries(managed = binary, published = published).resolve().version)
+        assertEquals(BinaryRefusal.WRAPPER, assertFailsWith<ClaudeBinaryRefused> {
+            ClaudeBinaries(managed = binary, chosen = wrapper, published = published).resolve() }.refusal)
+        assertEquals(BinaryRefusal.MISSING, assertFailsWith<ClaudeBinaryRefused> { ClaudeBinaries(null).resolve() }.refusal)
+        assertTrue(BinaryRefusal.entries.all { "Claude Code" !in it.reason })
+        assertEquals(64, AnthropicBuilds.linuxX64.getValue("2.1.337").length)
+    }
+
+    @Test fun profilesArePrivateWordPerchDirectoriesOnly() {
+        val open = Files.createDirectory(root.resolve("open"))
+        Files.setPosixFilePermissions(open, PosixFilePermissions.fromString("rwxr-x---"))
+        assertEquals(ClaudeProblem.PROFILE, assertFailsWith<ClaudeFailure> { ClaudeProfile(open) }.problem)
+        assertFailsWith<ClaudeFailure> { ClaudeProfile(Files.createSymbolicLink(root.resolve("alias"), profile.directory)) }
+        assertFailsWith<ClaudeFailure> { ClaudeProfile(Path.of("relative")) }
+        assertFailsWith<ClaudeFailure> { ClaudeProfile(Path.of(System.getProperty("user.home"), ".claude")) }
+        assertEquals("ClaudeProfile(redacted)", profile.toString())
+    }
+
+    @Test fun readerCopyNamesClaudeAndNeverTheDeveloperTool() {
+        val copy = listOf(ClaudeCopy.explain, ClaudeCopy.payer, ClaudeCopy.signIn, ClaudeCopy.signOut)
+        assertTrue(copy.all { "Claude" in it && "Claude Code" !in it && "Anthropic" !in it })
+        val declared = listOf(ClaudeRoute.provider, ClaudeRoute.cost, ClaudeRoute.dataHandling, ClaudeRoute.licensing, ClaudeRoute.signIn)
+        assertTrue(declared.none { "Claude Code" in it })
+        assertEquals(setOf("explain"), ClaudeRoute.tasks)
+        assertEquals(wordperch.study.providers.InferencePath.CLAUDE.payer, ClaudeRoute.payer)
+        assertEquals(wordperch.study.providers.InferencePath.CLAUDE.destination, ClaudeRoute.destination)
+        assertFalse(install.toString().contains(root.toString()))
+    }
+
+    /** A minimal 64-bit little-endian ELF header with one PT_INTERP entry. */
+    private fun elf(name: String, loader: String): Path {
+        val interp = (loader + "\u0000").encodeToByteArray()
+        val buffer = java.nio.ByteBuffer.allocate(64 + 56 + interp.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        buffer.put(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2, 1, 1))
+        buffer.position(0x20); buffer.putLong(64)
+        buffer.position(0x36); buffer.putShort(56); buffer.putShort(1)
+        buffer.position(64); buffer.putInt(3); buffer.putInt(4); buffer.putLong(120L)
+        buffer.position(64 + 0x20); buffer.putLong(interp.size.toLong())
+        buffer.position(120); buffer.put(interp)
+        val path = root.resolve(name)
+        Files.write(path, buffer.array())
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwxr-xr-x"))
+        return path
+    }
+}

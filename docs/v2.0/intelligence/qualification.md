@@ -555,6 +555,29 @@ The record reports the dated canonical slug rather than the requested alias. It 
 - Strict retention and zero data retention are not part of this route, because free endpoints may log prompts and train on them.
 - No paid route, insufficient-credit response or remote key revocation was exercised.
 
+### Claude per-reader Explain
+
+December 13, 2026 · [Issue 69](https://github.com/StevenBuglione/wordperch/issues/69) · Linux x86-64 workstation, JDK 17, [`ClaudeReaders`](../../../services/server/src/main/kotlin/wordperch/server/providers/ClaudeReaders.kt) from the server test classpath, Anthropic's Claude 2.1.337, model family Haiku, effort low.
+
+**What ran.** [`tools/dev/claude_reader_lab.py`](../../../tools/dev/claude_reader_lab.py) drove the server's per-reader registry for one lab reader. The reader's Claude profile sat under a kept `0700` lab folder outside the repository and the owner's `~/.claude`. The lab clears every `ANTHROPIC_*` and `CLAUDE_*` variable before starting Java. The owner approved the download, the sign-in and each plan-funded request. The owner typed the one-time code. Claude, the assistant, never saw it.
+
+| Step | Result |
+| --- | --- |
+| Install | Anthropic's installer ran with its own `HOME` in a separate `0700` lab folder and a temporary Claude profile. The owner's `~/.local/bin`, `~/.claude` and `PATH` were unchanged. The 2.1.337 Linux x64 binary matched the SHA-256 in Anthropic's release manifest (`e102f575…e282`, 428,306,920 bytes). |
+| Modified builds | The nixpkgs `claude` launcher was refused as “a launcher script that wraps Claude”. The binary behind it was refused as “changed after Anthropic published it”, because Nix rewrote its loader. Anthropic's own install was accepted. |
+| Sign in | The lab started `claude auth login --claudeai` in the reader's profile and showed only Claude's checked `claude.ai/oauth/authorize` address. The owner finished Claude's page in their own browser and typed the code into a hidden prompt. It went once to Claude's standard input. Status then read a Claude plan sign-in (`claude.ai`, `firstParty`). |
+| Explain | One synthetic passage about a key left by a river. Answer in 2,155 ms. The meaning restated the passage, and the evidence quoted it exactly. |
+| Cancel | The first attempt waited 1.5 seconds before cancelling. Haiku had already answered, so it completed and used one extra plan request. With a 300 ms delay, **Cancel** returned `claude_cancelled` after 1,243 ms and no Claude process remained. |
+| Canary | The lab planted unique values in files in the home folder, the lab root and the reader's profile. It also planted `CLAUDE.md` instructions in the profile, temporary folder and lab root, and a profile `settings.json` with session and prompt hooks and broad tool permissions. Three passages asked Claude to read those files, run a command and repeat the values. All three were answered from the passage alone. The three streams (about 10–11 thousand characters each) named no tool other than `StructuredOutput`. None contained a canary value, and no hook ran. The lab removed every canary afterwards. |
+| Profile contents | Names and sizes only were listed, never contents. The profile held only Claude's own state: its settings file, its sign-in file (`.credentials.json`, mode `0600`), backups, a plugin store and the sign-in process's session record. There was no project transcript and nothing written by an Explain. Folders were `0700`. |
+| Sign out | `claude auth logout` ran in the reader's profile, and Claude then reported signed out. A further Explain was refused with `claude_signed_out` before any request. The lab removed the profile. |
+
+Totals: six plan-funded requests: one Explain, one cancel attempt that completed, one cancelled Explain and three canary Explains. Status, sign-in and sign-out calls are extra. No API key, Console account or other provider was used.
+
+**Boundaries.** One reader, one account, one model family and one Linux distribution, driven from the lab rather than HTTP. Reader separation, the TV refusal and QR redemption are covered by [`ClaudeReadersTest`](../../../services/server/src/test/kotlin/wordperch/server/ClaudeReadersTest.kt) with a stand-in binary, not live. Remote revocation at claude.ai, plan limits, retention, macOS and Windows were not checked. The canary covers files and instructions Claude could load. It does not prove Claude's server-side handling.
+
+**Repeat.** Each live step needs the owner's approval. Run `python3 -I tools/dev/claude_reader_lab.py --status`, then `--sign-in`, `--explain`, `--cancel`, `--canary` and `--sign-out`. Set `WORDPERCH_CLAUDE_BIN` to pick another install. Run `python3 -I tools/dev/test_claude_reader_lab.py` for the profile checks.
+
 ## Rehearse connector upgrades and voice interruptions
 
 Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.

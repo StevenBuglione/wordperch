@@ -46,6 +46,38 @@ enum class Provider(
     }
 }
 
+/** Where a reader is when they act on a server-held provider connection. */
+enum class SignInSurface { WEB, PHONE, TABLET, DESKTOP, TV }
+
+/** The parts of a server-run sign-in. The provider's own page and its one-time code never involve the TV. */
+enum class SignInStep {
+    /** Show a single-use QR reference that the same reader's phone can redeem. Any surface. */
+    SHOW_HANDOFF,
+    /** Open the provider's own sign-in page. Never on a TV. */
+    OPEN_PROVIDER,
+    /** Pass the provider's one-time code to that reader's own sign-in process. Never on a TV. */
+    RELAY_CODE;
+
+    fun allowedOn(surface: SignInSurface) = this == SHOW_HANDOFF || surface != SignInSurface.TV
+}
+
+/**
+ * A provider connection the server holds for exactly one reader (#69, #101). It runs only that reader's requests,
+ * from any of their devices. No other reader, administrator, household default or fallback can use it.
+ */
+data class ReaderConnection(val provider: Provider, val owner: String) {
+    init { require(owner.matches(Regex("[A-Za-z0-9_-]{1,128}"))) }
+
+    fun serves(requester: String) = requester == owner
+
+    /** The only path a server-held Claude plan may take, and only for its owner. */
+    fun permits(requester: String, request: Capability, model: Modalities?, available: Set<Capability>): Boolean =
+        serves(requester) && provider == Provider.CLAUDE &&
+            InferencePath.CLAUDE.permits(request, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD, model, available)
+
+    override fun toString() = "ReaderConnection($provider)"
+}
+
 enum class AccountAction { STATUS, CONNECT, REVOKE, REMOVE, CANCEL, ACKNOWLEDGE, LIST_MODELS, PREFER_MODEL, CLEAR_MODEL }
 enum class AccountState { SIGNED_OUT, PLAN, IDENTITY, KEY, EXPIRED, UNKNOWN }
 /** Display only. The signed pairing and a separate local decision authorize the sample. */

@@ -15,7 +15,9 @@ enum class IntelligenceTask(val id: String) {
 
 enum class ReadingAction { BOOKMARK }
 enum class Distribution { HOUSEHOLD, PERSONAL_PREVIEW, VOICE_PREVIEW, FIXTURE }
-enum class Permission { SERVER_GRANT, PAIRED_PRACTICE, CHATGPT_PLAN, REVIEWED_KEY, CODEX_SESSION, OFFLINE_SAMPLE }
+/** CLAUDE_SIGN_IN: one reader's own sign-in to Anthropic's unmodified Claude binary, made through Claude's own
+ * `claude auth login` into a profile only that reader's requests use. It is never a household-wide grant. */
+enum class Permission { SERVER_GRANT, PAIRED_PRACTICE, CHATGPT_PLAN, REVIEWED_KEY, CODEX_SESSION, OFFLINE_SAMPLE, CLAUDE_SIGN_IN }
 
 /** Keep the complete combination together. Image-to-text plus text-to-image never
  * establishes image-to-image, and accepting recorded audio never permits actions. */
@@ -55,6 +57,11 @@ enum class InferencePath(
     SIMULATED_PLAN("synthetic", "none", Permission.PAIRED_PRACTICE, Distribution.FIXTURE, textOnly, setOf(Capability.explain)),
     PLAN("openai", "chatgpt-plan", Permission.CHATGPT_PLAN, Distribution.PERSONAL_PREVIEW,
         Provider.CHATGPT.maximum, setOf(Capability.explain)),
+    /** Decision of December 13, 2026 (#69): the household server hosts Anthropic's unmodified Claude binary with a
+     * separate profile per reader, every tool off. One text Explain, only for the reader who signed in.
+     * [ReaderConnection] binds the profile. Off unless the operator enables it. */
+    CLAUDE("anthropic", "claude-plan", Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD,
+        textOnly, setOf(Capability.explain)),
     ROUTER("openrouter", "personal-credits", Permission.REVIEWED_KEY, Distribution.FIXTURE,
         Provider.OPENROUTER.maximum, setOf(Capability.explain)),
     VOICE_SAMPLE("offline", "none", Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW,
