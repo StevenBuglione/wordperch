@@ -98,6 +98,22 @@ import kotlinx.serialization.json.JsonElement
     val permissions: ReaderPermissions? = null,
 )
 
+// Other reading apps read the library over OPDS (#129), signed in with a password made for each app.
+@Serializable data class ReadingAppInput(val label: String)
+@Serializable data class ReadingAppDownload(val bookId: String, val title: String, val downloadedAt: Long)
+@Serializable data class ReadingAppPassword(
+    val id: String, val label: String,
+    /** The username to give the reading app. */
+    val login: String, val createdAt: Long,
+    val lastUsedAt: Long? = null, val revokedAt: Long? = null,
+    val downloads: Int = 0, val recent: List<ReadingAppDownload> = emptyList(),
+)
+@Serializable data class ReadingAppList(val passwords: List<ReadingAppPassword>)
+/** A new password; [secret] is returned this once. */
+@Serializable data class ReadingAppCreated(val password: ReadingAppPassword, val secret: String) {
+    override fun toString() = "ReadingAppCreated(${password.id}, secret=redacted)"
+}
+
 @Serializable data class DisplayBook(
     val id: String, val title: String, val library: String, val author: String? = null, val editionId: String? = null,
     val sectionHref: String? = null, val progressPercent: Int = 0, val coverPath: String,

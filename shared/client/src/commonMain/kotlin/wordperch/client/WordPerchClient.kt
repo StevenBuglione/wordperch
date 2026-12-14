@@ -692,6 +692,24 @@ class WordPerchClient(
         http.delete("api/v2/devices/$id") { mutation() }.ok<Unit>()
     }
 
+    /** The OPDS catalog other reading apps add, with a password from [createReadingApp]. */
+    val opdsCatalog: String get() = "$baseUrl/opds/"
+
+    /** The reader's reading-app passwords, active first, each with its latest downloads. */
+    suspend fun readingApps(): ReadingAppList = http.get("api/v2/me/reading-apps").ok()
+
+    /** A new password for one reading app; its secret is in the reply only this once. */
+    suspend fun createReadingApp(label: String): ReadingAppCreated = http.post("api/v2/me/reading-apps") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(ReadingAppInput(label))
+    }.ok()
+
+    /** Revokes a reading-app password: the app's next request is refused. */
+    suspend fun revokeReadingApp(id: String) {
+        http.delete("api/v2/me/reading-apps/$id") { mutation() }.ok<Unit>()
+    }
+
     suspend fun unpair() {
         http.delete("api/v2/display") { mutation() }
     }

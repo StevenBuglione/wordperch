@@ -73,6 +73,8 @@ import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
+import wordperch.client.ReadingAppCreated
+import wordperch.client.ReadingAppPassword
 import wordperch.client.ReaderSignIn
 import wordperch.client.oidcStartUrl
 import wordperch.client.readerSignIn
@@ -566,6 +568,11 @@ fun SettingsScreen(model: AppModel) {
                     "For your server's owner: readers, libraries, plugins and AI.")
             }
             SavedHere(model, ui)
+            // Other e-reader apps read this reader's library over OPDS (#129). Made from a reader's own sign-in, never on a TV.
+            if (reader != null && !wp.isTv) Group("Other reading apps", "Other apps don't sync your place with WordPerch.") {
+                Option("Reading apps", Trailing.Next { ui.page = Page("Reading apps") { ReadingApps(model, ui) } },
+                    "Browse and download your books in another e-reader app with its own password.")
+            }
             Group("Connection") {
                 Option("Use a different server", Trailing.Action("Change", ButtonKind.DIMMED) {
                     ui.beforeLeaving(model, Departure.CHANGE_SERVER) {
@@ -1931,6 +1938,102 @@ private fun TvSettings(categories: List<Category>, chosen: Int, choose: (Int) ->
                 page.content(this)
             } else categories[chosen.coerceIn(categories.indices)].content(this)
         }
+    }
+}
+
+/**
+ * Settings → Reading apps (#129): the OPDS catalog address and a password for each other e-reader app. A password is
+ * shown once, opens only the catalog, and can be revoked; each one lists what it downloaded.
+ */
+@Composable
+private fun ReadingApps(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val scope = rememberCoroutineScope()
+    var apps by remember(client) { mutableStateOf<List<ReadingAppPassword>?>(null) }
+    var made by remember(client) { mutableStateOf<ReadingAppCreated?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val label = rememberTextFieldState()
+    suspend fun reload() {
+        try { apps = client.readingApps().passwords } catch (e: Throwable) { message = failure(e).message }
+    }
+    LaunchedEffect(client) { reload() }
+    fun copy(what: String, text: String) {
+        ui.note = when (model.platform.share(text)) {
+            wordperch.ui.screens.Shared.COPIED -> "$what copied."
+            wordperch.ui.screens.Shared.SHARED -> null
+            wordperch.ui.screens.Shared.NONE -> "Select the $what to copy it."
+        }
+    }
+    val catalog = client.opdsCatalog
+    Group("Catalog address", "Add this as an OPDS catalog in your reading app, then sign in with a username and password made below.") {
+        Option("OPDS catalog", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("address", catalog) }, catalog)
+    }
+    made?.let { created ->
+        Group("Password for ${created.password.label}", "Shown this once. Enter it in your reading app now: WordPerch keeps only a fingerprint of it.") {
+            Option("Username", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("username", created.password.login) }, created.password.login)
+            Option("Password", Trailing.Action("Copy", ButtonKind.SECONDARY) { copy("password", created.secret) }, created.secret)
+            Option("I've entered it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        }
+    }
+    Group("Add a reading app") {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            fun add() {
+                // A name is only for telling apps apart later; without one the password is still made.
+                val name = label.text.toString().trim().ifEmpty { "Reading app" }.take(60)
+                scope.launch {
+                    message = try {
+                        made = client.createReadingApp(name)
+                        label.edit { replace(0, length, "") }
+                        reload()
+                        null
+                    } catch (e: ApiException) {
+                        if (e.code == "reading_app_limit") "You have 20 reading apps. Revoke one you no longer use first." else failure(e).message
+                    } catch (e: Throwable) {
+                        failure(e).message
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpField(label, "Name, such as Kitchen tablet", Modifier.weight(1f), icon = null, onDone = { add() })
+                WpButton("Make password", { add() }, kind = ButtonKind.SECONDARY)
+            }
+            message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
+        }
+    }
+    val list = apps
+    Group("Your reading apps", "Revoking a password stops that app at its next request. Its downloads stay listed here.") {
+        when {
+            list == null -> Option("Loading", Trailing.None)
+            list.isEmpty() -> Option("None yet", Trailing.None, "Each app you add appears here with what it downloaded.")
+            else -> for (app in list) {
+                val now = readingAppNow()
+                val used = app.lastUsedAt?.let { "Last used ${readingAppAgo(it, now).lowercase()}" } ?: "Not used yet"
+                val books = when (app.downloads) { 0 -> "no downloads"; 1 -> "1 download"; else -> "${app.downloads} downloads" }
+                val latest = app.recent.firstOrNull()?.let { ", latest: ${it.title}" }.orEmpty()
+                val about = "${app.login} · $used · $books$latest"
+                if (app.revokedAt != null) Option(app.label, Trailing.Value("Revoked"), about)
+                else Option(app.label, Trailing.Action("Revoke", ButtonKind.DIMMED) {
+                    ui.confirm = Confirm("Revoke ${app.label}?", "That app can't browse or download your books after this. You can make a new password any time.", "Revoke") {
+                        client.revokeReadingApp(app.id)
+                        reload()
+                    }
+                }, about)
+            }
+        }
+    }
+}
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun readingAppNow(): Long = kotlin.time.Clock.System.now().epochSeconds
+
+private fun readingAppAgo(at: Long, now: Long): String {
+    val s = (now - at).coerceAtLeast(0)
+    return when {
+        s < 60 -> "Just now"
+        s < 3600 -> "${s / 60} min ago"
+        s < 86_400 -> "${s / 3600} h ago"
+        s < 2 * 86_400 -> "Yesterday"
+        else -> "${s / 86_400} days ago"
     }
 }
 

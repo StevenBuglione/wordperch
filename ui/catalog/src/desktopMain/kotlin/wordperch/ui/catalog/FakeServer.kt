@@ -592,6 +592,14 @@ class FakeServer(
                 }))
                 put("text", chapterText.joinToString("\n")); put("sha256", "s")
             })
+            // Settings → Reading apps (#129): one app in use, one revoked; a new password is made on request. All synthetic.
+            path.endsWith("/api/v2/me/reading-apps") && request.method == io.ktor.http.HttpMethod.Post -> respond(
+                """{"password":{"id":"r3","label":"Reading app","login":"wp-k7m2xq9fhd","createdAt":1765600000},"secret":"fv7kq-m3nhx-p2rtw-9cjdb-a4zse"}""",
+                HttpStatusCode.Created, type)
+            path.endsWith("/api/v2/me/reading-apps") -> ok(json.parseToJsonElement("""{"passwords":[
+                {"id":"r1","label":"Kitchen tablet","login":"wp-p4rt8wz3nc","createdAt":1765000000,"lastUsedAt":${System.currentTimeMillis() / 1000 - 7200},
+                 "downloads":3,"recent":[{"bookId":"b1","title":"The River Gate","downloadedAt":1765500000}]},
+                {"id":"r2","label":"Old e-reader","login":"wp-h2c9vx7yqe","createdAt":1760000000,"lastUsedAt":1762000000,"revokedAt":1763000000,"downloads":1}]}"""))
             path.endsWith("/api/v2/devices") -> ok(json.parseToJsonElement("""[{"id":"d1","name":"Living room TV","expiresAt":2000000000}]"""))
             path.endsWith("/pairings") -> respond("""{"id":"p1","code":"Q5P7SQT3","proof":"x","expiresAt":2000000000}""", HttpStatusCode.Created, type)
             path.endsWith("/exchange") -> respond("""{"code":"display_pairing_pending"}""", HttpStatusCode.Conflict, type)

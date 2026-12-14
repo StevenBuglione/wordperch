@@ -213,6 +213,8 @@ private val shots = listOf(
     Shot("account-leave-cancel", clicks = listOf("Sign out", "Cancel")) { it.tour = "settings:Account" },
     Shot("account-leave-delete", clicks = listOf("Delete my profile", "Review deletion")) { it.tour = "settings:Account" },
     Shot("account-leave-server", clicks = listOf("Change", "Continue")) { it.tour = "settings:Library and server" },
+    Shot("reading-apps", clicks = listOf("Reading apps")) { it.tour = "settings:Library and server" },
+    Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
     Shot("account-chatgpt", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
     Shot("account-expired", clicks = listOf("ChatGPT")) { it.tour = "settings:Intelligence" },
@@ -364,6 +366,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "tab-place" -> device == Device.TV
     // A remote's focus and the TV's spoken note (#185).
     "book-more", "note-save" -> device != Device.TV
+    // Reading-app passwords are made from a reader's own sign-in; a TV has no such row.
+    "reading-apps", "reading-apps-made" -> device == Device.TV
     else -> false
 }
 
