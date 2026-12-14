@@ -23,6 +23,18 @@ Every sheet opens in the kit's [`WpModal`](../../ui/kit/src/commonMain/kotlin/wo
 - **Navigation.** On a tablet and the web, the navigation bar is hidden while a sheet is open, so nothing stays tappable above the scrim. A phone keeps its tab bar, because hiding it would move the screen under the sheet.
 - **Requests under way.** Back never cancels a save. A panel that is sending something, such as a spoken note on TV, holds Back and closes once the request finishes.
 
+## Going back
+
+Back always takes one step, in the order of `AppModel.back()`. First a sheet or a page inside it closes, then a menu or a panel, then a screen's own step (`backStep`), and then the screen itself. The back button, Escape, a remote's Back, Android's system Back and the back swipe all use that order.
+
+- **Back swipe.** On an iPhone and iPad, a swipe from the leading edge goes back ([`BackSwipe`](../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/BackSwipe.kt)). The screen follows the finger, and the one beneath shows through with a slight parallax and shade. Letting go past 35% of the width goes back, and so does a quick flick. Anything shorter springs back. A drag that starts away from the edge, runs up or down, or uses two fingers stays with the screen.
+- **Steps inside a screen.** When Back would close something in place, such as a phone's Settings section page, a Notes filter or a docked panel, the screen gives a little under the finger and Back takes that step on release. A screen that sets `backStep` also sets `backStepWants`, which says without acting whether the step would close something. With that, the swipe knows when it would leave the screen.
+- **The reader.** In the reader, a horizontal swipe turns the page. So the back swipe never starts there, from any part of the page. Only the reader's back button goes back. A book being read is also never drawn beneath a swipe, because drawing it would start reading. Back then plays its usual move.
+- **Sheets** close with a downward swipe, as described under Sheets. The back swipe doesn't start while one is open.
+- **Android** keeps the system's predictive back gesture. It drives the same swipe state, so the screen follows the gesture, the screen beneath shows through, and letting go or cancelling ends it the system's way. Back from the first screen leaves the app.
+- **Web.** The browser keeps its own back and forward buttons, its edge swipe and its history (#42). The app draws no swipe of its own there.
+- **Reduce Motion.** Nothing moves under the finger. Going back is a crossfade.
+
 ## Review the flow
 
 1. Start in the library. Select a cover and go back. Confirm that the image stays anchored, the shelf returns to its scroll position and keyboard or remote focus returns to the selected book.
@@ -42,7 +54,7 @@ Every sheet opens in the kit's [`WpModal`](../../ui/kit/src/commonMain/kotlin/wo
 For a smaller run across phone portrait, phone landscape, tablet, TV and web, use the scene keys in [Render.kt](../../ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt). The following command uses the sample library. Its images and text records go to `ui/catalog/build/catalog/`.
 
 ```sh
-WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,listen-sleep,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,book-report,account-leave-detail,book-more,note-save,settings,settings-pick,note-conflict-under,quiz,sign-in ./gradlew :ui:catalog:render
+WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,listen-sleep,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,book-report,account-leave-detail,book-more,note-save,settings,settings-pick,note-conflict-under,swipe-book,swipe-reader,swipe-settings,quiz,sign-in ./gradlew :ui:catalog:render
 ```
 
 Inspect the affected screens and transitions. Record device, build, input, transport and any untested states in the handoff. Follow the [platform instructions](../contributing/README.md#choose-a-client) for device verification. [Earlier design work](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign) is available in Git history.

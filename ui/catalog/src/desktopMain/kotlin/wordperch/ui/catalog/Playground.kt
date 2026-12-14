@@ -113,6 +113,7 @@ internal class PreviewSpeaker : wordperch.ui.screens.Speaker {
 }
 
 private class LibraryPlatform(override val device: Device, private val session: String, memory: MemoryStore) : Platform {
+    override val swipesBack get() = device == Device.PHONE || device == Device.TABLET
     override val speaker = PreviewSpeaker()
     override val store = memory.also {
         it.put("server", previewOrigin)

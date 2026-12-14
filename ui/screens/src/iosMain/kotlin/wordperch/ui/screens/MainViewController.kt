@@ -61,6 +61,7 @@ class IosPlatform : Platform {
     }
 
     override val deviceName: String = UIDevice.currentDevice.name.take(64)
+    override val swipesBack: Boolean get() = true
 
     override val speaker: Speaker by lazy { IosSpeaker() }
     override val screenReaderOn: Boolean get() = platform.UIKit.UIAccessibilityIsVoiceOverRunning()

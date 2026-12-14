@@ -26,6 +26,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -131,8 +138,19 @@ internal class CoverPositions {
             active.clock.animateTo(1f, tween(duration - pickup, easing = LinearEasing))
             if (move === active) cancel()
         }
+        // A back swipe (#102) uncovers the screen beneath. It stays composed once the swipe goes back, so it
+        // doesn't load again.
+        val swipe = model.swipe
+        val beneath = swipe.preview?.takeIf { active == null && it != current }
+        val quiet = wp.reduceMotion
+        val toward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+        val canvas = wp.colors.canvas
         Box(Modifier.fillMaxSize().onGloballyPositioned { root = it.localToRoot(Offset.Zero) }) {
-            val layers = if (active == null) listOf(current) else listOf(active.from, current)
+            val layers = when {
+                active != null -> listOf(active.from, current)
+                beneath != null -> listOf(beneath, current)
+                else -> listOf(current)
+            }
             for (route in layers) key(route) {
                 val leaving = route !== current
                 val guard = if (leaving) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
@@ -141,8 +159,20 @@ internal class CoverPositions {
                             while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                         }
                     } else Modifier
+                val swiping = beneath != null
                 Box(Modifier.fillMaxSize().then(guard).graphicsLayer {
-                    val time = active?.clock?.value ?: 1f
+                    if (active == null) {
+                        val p = swipe.progress
+                        when {
+                            quiet -> if (swiping && !leaving) alpha = 1f - swipe.fade
+                            swiping && leaving -> translationX = -toward * size.width * 0.3f * (1f - p)
+                            swiping -> translationX = toward * size.width * p
+                            // Back acts inside the screen: it gives a little under the finger.
+                            swipe.active -> translationX = toward * size.width * 0.12f * p
+                        }
+                        return@graphicsLayer
+                    }
+                    val time = active.clock.value
                     if (leaving) {
                         val fade = (time / 0.56f).coerceIn(0f, 1f)
                         alpha = (1f - fade) * (1f - (active?.lift?.value ?: 0f) * 0.18f)
@@ -154,8 +184,21 @@ internal class CoverPositions {
                         val f = ((time - delay) / (1f - delay)).coerceIn(0f, 1f)
                         alpha = f * f * (3f - 2f * f)
                     }
-                }) {
-                    CompositionLocalProvider(LocalCoverRoute provides route) { content(route, active != null) }
+                }.then(if (!swiping) Modifier else Modifier.background(canvas).drawWithContent {
+                    drawContent()
+                    if (quiet) return@drawWithContent
+                    val p = swipe.progress
+                    // The screen beneath sits in shade; the one leaving casts a soft edge onto it.
+                    if (leaving) drawRect(Color.Black.copy(alpha = 0.18f * (1f - p)))
+                    else {
+                        val w = 18.dp.toPx()
+                        val x = if (toward > 0) -w else size.width
+                        val shade = listOf(Color.Transparent, Color.Black.copy(alpha = 0.16f * (1f - p)))
+                        drawRect(Brush.horizontalGradient(if (toward > 0) shade else shade.reversed(), x, x + w),
+                            topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    }
+                })) {
+                    CompositionLocalProvider(LocalCoverRoute provides route) { content(route, active != null || leaving) }
                 }
             }
             if (active != null) {

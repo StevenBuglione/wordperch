@@ -665,7 +665,8 @@ fun SettingsScreen(model: AppModel) {
                 else -> false
             }
         }
-        onDispose { model.backStep = null }
+        model.backStepWants = { ui.page != null || phone && chosen != null && !fromExplanation }
+        onDispose { model.backStep = null; model.backStepWants = null }
     }
     LaunchedEffect(chosen) { model.settingsSection = chosen?.let { categories.getOrNull(it)?.name } }
     DisposableEffect(Unit) { onDispose { model.settingsSection = null } }

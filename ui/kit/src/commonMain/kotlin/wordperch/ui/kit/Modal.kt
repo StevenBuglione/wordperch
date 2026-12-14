@@ -47,19 +47,25 @@ import androidx.compose.ui.unit.dp
  * The app consults these before a screen's own Back step.
  */
 class BackLayers {
-    private class Layer(val take: () -> Boolean)
+    private class Layer(val take: () -> Boolean, val wants: () -> Boolean)
 
     private val layers = ArrayList<Layer>()
 
-    /** Opens a layer above the others. [take] returns false to let the press through; call the result to remove it. */
-    fun open(take: () -> Boolean): () -> Unit {
-        val layer = Layer(take)
+    /**
+     * Opens a layer above the others. [take] returns false to let the press through; call the result to remove it.
+     * [wants] says, without acting, whether [take] would take a press now.
+     */
+    fun open(wants: () -> Boolean = { true }, take: () -> Boolean): () -> Unit {
+        val layer = Layer(take, wants)
         layers += layer
         return { layers -= layer }
     }
 
     /** Lets the innermost layer that wants the press take it. False when none does. */
     fun back(): Boolean = layers.toList().asReversed().any { it.take() }
+
+    /** Whether Back would close a layer now rather than leave the screen, as a back swipe needs to know first. */
+    fun wantsBack(): Boolean = layers.any { it.wants() }
 
     /** How many sheets ([WpModal]) are open. While any is, nothing outside them takes a touch or focus. */
     var sheets by mutableIntStateOf(0)
@@ -106,7 +112,7 @@ fun BackLayer(active: Boolean = true, onBack: (() -> Unit)?) {
     val on by rememberUpdatedState(active)
     val step by rememberUpdatedState(onBack)
     DisposableEffect(layers) {
-        val close = layers.open { if (on) { step?.invoke(); true } else false }
+        val close = layers.open({ on }) { if (on) { step?.invoke(); true } else false }
         onDispose(close)
     }
 }

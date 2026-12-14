@@ -7,6 +7,7 @@ import android.speech.RecognizerIntent
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.CompletableDeferred
 import androidx.activity.ComponentActivity
+import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -55,10 +56,16 @@ class MainActivity : ComponentActivity() {
         (model.platform as? AndroidPlatform)?.speech = speech
         (model.platform as? AndroidPlatform)?.askAlerts = askAlerts
         (model.platform as? AndroidPlatform)?.window = this
-        // System Back and the remote's Back key move back through the app before leaving it.
+        // System Back and the remote's Back key move back through the app before leaving it. The predictive back
+        // gesture (Android 14 and later) drives the app's own back swipe (#102): the screen follows the gesture
+        // and the one beneath shows through; letting go commits, as the system decides, and cancelling springs back.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackStarted(backEvent: BackEventCompat) { model.swipe.begin() }
+            override fun handleOnBackProgressed(backEvent: BackEventCompat) { model.swipe.drag(backEvent.progress) }
+            override fun handleOnBackCancelled() { model.swipe.end(false) }
             override fun handleOnBackPressed() {
-                if (!model.back()) finish()
+                if (model.swipe.active) model.swipe.end(true)
+                else if (!model.back()) finish()
             }
         })
         // Development builds: `am start -S -n com.wordperch.app/.MainActivity --es wp.tour library`

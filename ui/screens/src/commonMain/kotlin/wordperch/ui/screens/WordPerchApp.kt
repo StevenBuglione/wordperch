@@ -45,6 +45,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -212,7 +215,12 @@ private fun App(model: AppModel) {
                 // animation WebKit may otherwise keep drawing a bar that no longer takes taps.
                 val viewport = if (wp.reduceMotion && !wp.isTv)
                     Modifier.presentOnChange(model.hideNavigation, current, maxWidth, maxHeight) else Modifier
-                Box(viewport.fillMaxSize().then(space).then(if (record && !wp.a11y.solid) Modifier.wpGlassSource(navGlass) else Modifier)) {
+                // A swipe from the leading edge goes back (#102) where the app runs its own (iPhone, iPad).
+                val swipeScope = rememberCoroutineScope()
+                DisposableEffect(swipeScope) { model.swipe.scope = swipeScope; onDispose { model.swipe.scope = null } }
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                val swipe = if (model.platform.swipesBack && !model.isTv) Modifier.edgeSwipe(model.swipe, rtl, swipeScope) else Modifier
+                Box(viewport.fillMaxSize().then(space).then(swipe).then(if (record && !wp.a11y.solid) Modifier.wpGlassSource(navGlass) else Modifier)) {
                     model.coverPositions.Stage(model, current) { current, moving ->
                         val art = remember { ScreenArt() }
                         art.book?.let { WpAmbientBackdrop(rememberAmbient(rememberCover(model, it)), quiet = art.quiet) }

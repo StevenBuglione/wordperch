@@ -208,8 +208,11 @@ private fun Notebook(model: AppModel, data: NotebookData, reload: () -> Unit) {
                     else -> false
                 }
             }
+            model.backStepWants = {
+                panel.isNotEmpty() || choosing || inspect || search.text.isNotEmpty() || category != "all" || scope != null
+            }
             model.onFind = if (overlay || data.notes.isEmpty()) null else ({ find.requestFocus() })
-            onDispose { model.backStep = null; model.hideNavigation = false; model.onFind = null }
+            onDispose { model.backStep = null; model.backStepWants = null; model.hideNavigation = false; model.onFind = null }
         }
         val select: (DisplayNote) -> Unit = { note ->
             focus.clearFocus()

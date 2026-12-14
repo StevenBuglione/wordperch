@@ -103,6 +103,12 @@ interface Platform {
     /** Whether the reader can hold the screen upright while reading (phones, F-07). */
     val canLockPortrait: Boolean get() = false
     fun lockPortrait(on: Boolean) {}
+    /**
+     * Whether the app runs its own back swipe from the leading edge here ([BackSwipe]): an iPhone and iPad, whose
+     * system gives a full-screen app none. Android's predictive back gesture and a browser's own swipe and history
+     * go back instead, so they leave this off.
+     */
+    val swipesBack: Boolean get() = false
     /** Whether [listen] can hear the reader on this device. */
     val canListen: Boolean get() = false
     /** Asks the system to hear a few words, for a search; null when the reader says nothing or cancels. */
@@ -921,6 +927,29 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** A screen's own first Back step, such as closing an open panel; returns true when it took the press. */
     var backStep: (() -> Boolean)? = null
+
+    /**
+     * Says, without acting, whether [backStep] would take a press now. A screen that sets [backStep] sets this
+     * too, so a back swipe can show the screen beneath when Back is going to leave. Unset, Back is taken to act
+     * inside the screen.
+     */
+    var backStepWants: (() -> Boolean)? = null
+
+    /** Going back with a swipe from the leading edge, or Android's predictive back gesture (#102). */
+    val swipe = BackSwipe(this)
+
+    /** The screen [back] would show now, when it would leave this one; null when it would act inside it or do nothing. */
+    internal fun backPreview(): Route? {
+        if (backActsInside()) return null
+        if (stack.size > 1) return stack[stack.lastIndex - 1]
+        val current = route
+        return if (current is Route.Home && current.tab != "home") tabStacks["home"]?.lastOrNull() ?: Route.Home() else null
+    }
+
+    /** Whether [back] would close or step back inside the screen (a sheet, a panel, a filter) rather than leave it. */
+    internal fun backActsInside(): Boolean =
+        layers.wantsBack() || bookMenu != null || askPane != null || tvInbox || closeOverlay != null ||
+            backStep != null && backStepWants?.invoke() != false
 
     /** An invitation code the owner's link carried (`?invite=`), filled into sign-in. */
     var pendingInvite by mutableStateOf<String?>(null)

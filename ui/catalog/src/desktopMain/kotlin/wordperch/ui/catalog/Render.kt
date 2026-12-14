@@ -169,6 +169,10 @@ private val shots = listOf(
     // A layer already open beneath the comparison, as a note's unsaved changes are (#185).
     Shot("note-conflict-under") { it.tour = "reader:75:controls"; it.layers.open { it.notice = "under"; true } },
     Shot("book-more") { it.tour = "book:75" },
+    // A swipe from the leading edge goes back (#102): from a book, never in the reader, a section page first.
+    Shot("swipe-book") { it.tour = "book:75" },
+    Shot("swipe-reader") { it.tour = "reader:75" },
+    Shot("swipe-settings") { it.tour = "settings:Personalize" },
     Shot("note-save") { it.tour = "reader:75:note" },
     Shot("settings-pick", clicks = listOf("Open on")) { it.tour = "settings:Personalize" },
     Shot("note-later", clicks = listOf("Decide later")) { it.tour = "reader:75:controls" },
@@ -375,11 +379,15 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "book-more", "note-save" -> device != Device.TV
     // Reading-app passwords are made from a reader's own sign-in; a TV has no such row.
     "reading-apps", "reading-apps-made" -> device == Device.TV
+    // The app's own back swipe runs on an iPhone and iPad; a browser and Android go back their own way.
+    "swipe-book", "swipe-reader", "swipe-settings" -> device == Device.TV || device == Device.WEB
     else -> false
 }
 
 internal class FakePlatform(override val device: Device, private val server: FakeServer, private val preview: String = "") : Platform {
     override val noteProposer = proposerFor(preview)
+    // The Playground and scenes stand in for an iPhone and iPad, whose back swipe the app runs itself (#102).
+    override val swipesBack get() = device == Device.PHONE || device == Device.TABLET
     override fun accounts(server: String, reader: String): PersonalAccounts? {
         val notes = preview.startsWith("highlight-plan-")
         if (!(notes || preview.startsWith("account-") || preview == "intelligence")) return null
@@ -1706,6 +1714,63 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 }
             }
         }
+        // #102: a swipe from the leading edge goes back one step, the same step as Back. Fails on the code before it.
+        if (shot.key in setOf("swipe-book", "swipe-reader", "swipe-settings")) {
+            fun settle() { repeat(4) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            val y = 0.55f
+            // A finger from [from] to [to] (shares of the width) over [steps] moves of [every] ms; lifted unless [hold].
+            fun drag(from: Float, to: Float, steps: Int, every: Long, hold: Boolean = false, rise: Float = 0f) {
+                onRoot().performTouchInput {
+                    val start = androidx.compose.ui.geometry.Offset(width * from, height * y)
+                    down(start)
+                    for (i in 1..steps) moveTo(start + androidx.compose.ui.geometry.Offset(width * (to - from) * i / steps, -height * rise * i / steps), delayMillis = every)
+                    if (!hold) up()
+                }
+                settle()
+            }
+            fun lift() { onRoot().performTouchInput { up() }; settle() }
+            val edge = 4f / size.width
+            when (shot.key) {
+                "swipe-book" -> {
+                    check(model.route is Route.Book && model.stack.size > 1) { "$name: the scene starts on a book over Home" }
+                    // Held a quarter of the way, the book follows the finger and Home shows beneath.
+                    drag(edge, 0.25f, 20, 32, hold = true)
+                    check(swiping(model)) { "$name: a drag from the leading edge should uncover the screen beneath" }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-held.png"))
+                    lift()
+                    check(model.route is Route.Book) { "$name: letting go short of a third should stay on the book" }
+                    // A slow drag past a third goes back.
+                    drag(edge, 0.6f, 30, 32)
+                    check(model.route == Route.Home()) { "$name: a drag past a third should go back to Home, was ${model.route}" }
+                    // A quick flick from the edge goes back from a short distance.
+                    runOnUiThread { model.open(Route.Book("75", "")) }; settle()
+                    drag(edge, 0.16f, 3, 16)
+                    check(model.route == Route.Home()) { "$name: a flick should go back, was ${model.route}" }
+                    // A drag that starts away from the edge, or runs up the screen, belongs to the page.
+                    runOnUiThread { model.open(Route.Book("75", "")) }; settle()
+                    drag(0.4f, 0.95f, 30, 32)
+                    check(model.route is Route.Book) { "$name: a drag from mid-screen should not go back" }
+                    drag(edge, 0.1f, 20, 32, rise = 0.3f)
+                    check(model.route is Route.Book) { "$name: an upward scroll from the edge should not go back" }
+                }
+                // In the reader a swipe turns the page; only the back button goes back.
+                "swipe-reader" -> {
+                    check(model.route is Route.Reader) { "$name: the scene starts in the reader" }
+                    drag(edge, 0.7f, 30, 32)
+                    check(model.route is Route.Reader) { "$name: a swipe in the reader should never go back, was ${model.route}" }
+                }
+                // On a phone a section page is a step of its own: the swipe returns to the list first.
+                "swipe-settings" -> {
+                    if (sectionPage(model)) {
+                        check(model.settingsSection != null) { "$name: the scene starts on a section page" }
+                        drag(edge, 0.6f, 30, 32)
+                        check(model.settingsSection == null && model.route == Route.Home("settings")) { "$name: the swipe should return to the sections, was ${model.route} ${model.settingsSection}" }
+                    }
+                    drag(edge, 0.6f, 30, 32)
+                    check(model.route == Route.Home()) { "$name: from Settings the swipe goes back to Home, was ${model.route}" }
+                }
+            }
+        }
         // A paused player keeps every essential action on screen, apart from the others, and only its own.
         if (shot.key in setOf("focus-paused", "listen", "focus-large", "listen-large")) {
             val screen = androidx.compose.ui.geometry.Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
@@ -2247,3 +2312,8 @@ private fun androidx.compose.ui.test.ComposeUiTest.tabScene(key: String, name: S
     settle()
     check(stack() == listOf(Route.Home())) { "$name: Back from Library should go Home, not ${stack()}" }
 }
+
+/** Whether a back swipe is under way and uncovering the screen beneath (#102). */
+private fun swiping(model: AppModel) = model.swipe.active && model.swipe.preview != null
+/** Whether Settings shows its section as a page of its own, a step for Back (a phone). */
+private fun sectionPage(model: AppModel) = model.backStepWants?.invoke() == true
