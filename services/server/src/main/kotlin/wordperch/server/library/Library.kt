@@ -87,8 +87,11 @@ internal class Library(
     private val clock: Clock = Clock.systemUTC(),
     trust: SSLContext? = null,
     private val comparisons: Boolean = false,
-) : AutoCloseable {
+) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
+
+    override fun seal(token: String, context: String): ByteArray = cipher.encrypt(token.encodeToByteArray(), context.encodeToByteArray())
+    override fun open(sealed: ByteArray, context: String): String = cipher.decrypt(sealed, context.encodeToByteArray()).decodeToString()
     private val kavita = Kavita(base, trust)
     /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
     private val catalog = Catalog(store, kavita, connection, clock)
@@ -3750,9 +3753,15 @@ internal class ReaderFailure(val reason: String) : Exception(reason)
 internal data class ShelfAsk(val query: String = "", val author: Int? = null, val series: Int? = null, val status: String = "all", val sort: String = "added")
 internal data class OriginalEpub(val path: Path, val sha256: String)
 
-/** A session used now ends [Store.READER_SESSION_SECONDS] from now; written at most once a day per session. */
+/**
+ * A session used now ends [Store.READER_SESSION_SECONDS] from now; written at most once a day per session. A session
+ * from an identity-provider sign-in lasts only as long as the provider keeps confirming it, so use doesn't extend it.
+ */
 internal fun renewReaderSession(db: Connection, verifier: ByteArray, now: Long): Boolean =
-    db.prepareStatement("UPDATE reader_session SET expiry=? WHERE verifier=? AND expiry>? AND expiry<?").use {
+    db.prepareStatement("""
+        UPDATE reader_session SET expiry=? WHERE verifier=? AND expiry>? AND expiry<?
+            AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=reader_session.verifier)
+    """).use {
         it.setLong(1, now + Store.READER_SESSION_SECONDS)
         it.setBytes(2, verifier)
         it.setLong(3, now)

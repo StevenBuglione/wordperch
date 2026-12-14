@@ -397,6 +397,29 @@
         }
       }
     },
+    "/api/v2/auth/oidc/backchannel-logout": {
+      "post": {
+        "operationId": "receiveOidcBackChannelLogout",
+        "description": "The identity provider's back-channel logout (OpenID Connect Back-Channel Logout 1.0). The provider posts a signed logout token from its own server, with no cookie. WordPerch ends every sign-in the token names by account (sub) or provider session (sid), with the reader and owner sessions and TVs paired from them. A token is acted on once.",
+        "requestBody": {
+          "required": true,
+          "content": {"application/x-www-form-urlencoded": {"schema": {
+            "type": "object",
+            "required": ["logout_token"],
+            "properties": {"logout_token": {"type": "string", "description": "A JWT the provider signed for this client"}}
+          }}}
+        },
+        "responses": {
+          "200": {"description": "Accepted; the named sign-ins have ended"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/pairings": {
       "post": {
         "operationId": "requestDisplayPairing",

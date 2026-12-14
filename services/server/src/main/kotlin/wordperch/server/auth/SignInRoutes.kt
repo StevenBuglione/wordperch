@@ -1,18 +1,27 @@
 package wordperch.server.auth
 
+import io.ktor.http.ContentType
 import io.ktor.http.Cookie
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.parseQueryString
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.plugins.ratelimit.rateLimit
+import io.ktor.server.request.contentType
+import io.ktor.server.request.receiveChannel
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import kotlinx.coroutines.Dispatchers
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.withContext
+import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import wordperch.server.ServerContext
 import wordperch.server.admin.owner
@@ -55,6 +64,7 @@ import java.time.Instant
 )
 
 private const val PENDING_SECONDS = 10 * 60L
+private const val LOGOUT_BODY_BYTES = 32_768L
 private const val bindingCookie = "wordperch-oidc"
 
 /**
@@ -181,6 +191,10 @@ internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
             }
             val ownerToken = if (role == "administrator") withContext(Dispatchers.IO) { store.issueOwnerSession() } else null
             if (readerToken == null && ownerToken == null) return@get call.finish(base, "oidc_not_linked")
+            // Recorded before the browser gets anything, so every session from this sign-in ends when the provider ends it.
+            ctx.providerSessions?.let { sessions ->
+                withContext(Dispatchers.IO) { sessions.record(identity, role, principal.takeIf { readerToken != null }, readerToken, ownerToken) }
+            }
             readerToken?.let {
                 call.response.cookies.append(Cookie(readerCookie, it, httpOnly = true, secure = secure, maxAge = Store.READER_COOKIE_SECONDS,
                     path = base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
@@ -190,6 +204,33 @@ internal fun signInRoutes(route: Route, ctx: ServerContext) = with(route) {
                     path = base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))
             }
             call.finish(base, if (readerToken != null) "signed_in" else "owner_signed_in")
+        }
+    }
+
+    // The provider calls this from its own server when an account signs out or loses access there
+    // (OpenID Connect Back-Channel Logout 1.0). It carries no cookie; the signed logout token is the authority.
+    rateLimit(oidcSignInLimit) {
+        post("/api/v2/auth/oidc/backchannel-logout") {
+            call.response.header(HttpHeaders.CacheControl, "no-store")
+            val sessions = ctx.providerSessions ?: return@post call.error(HttpStatusCode.NotFound, "oidc_not_configured")
+            if (!call.request.contentType().match(ContentType.Application.FormUrlEncoded)) {
+                return@post call.error(HttpStatusCode.UnsupportedMediaType, "expected_form")
+            }
+            val body = call.request.receiveChannel().readBuffer(LOGOUT_BODY_BYTES + 1).readByteArray()
+            if (body.size > LOGOUT_BODY_BYTES) return@post call.error(HttpStatusCode.PayloadTooLarge, "request_too_large")
+            val token = try {
+                parseQueryString(body.decodeToString(throwOnInvalidSequence = true)).getAll("logout_token")?.singleOrNull()
+            } catch (_: Exception) { null } ?: return@post call.error(HttpStatusCode.BadRequest, "invalid_request")
+            try {
+                withContext(Dispatchers.IO) { sessions.logout(token) }
+            } catch (failure: OidcFailure) {
+                // The provider can retry an unreachable key set; anything else about the token is final.
+                return@post call.error(
+                    if (failure.reason == "oidc_unavailable") HttpStatusCode.ServiceUnavailable else HttpStatusCode.BadRequest,
+                    if (failure.reason == "oidc_unavailable") "oidc_unavailable" else "invalid_request",
+                )
+            }
+            call.respond(HttpStatusCode.OK, "")
         }
     }
 

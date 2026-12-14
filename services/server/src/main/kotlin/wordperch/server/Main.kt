@@ -265,6 +265,7 @@ internal fun Application.wordperch(
     push: PushOptions = PushOptions(null, false, "mailto:wordperch@localhost"),
     demo: RuntimeBroker? = null,
     oidc: wordperch.server.auth.OpenIdConnect? = null,
+    providerSessions: wordperch.server.auth.ProviderSessions? = oidc?.let { wordperch.server.auth.ProviderSessions(store, it, { setup?.active }) },
 ) {
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
@@ -345,7 +346,20 @@ internal fun Application.wordperch(
             delay(1500)
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc)
+    // Identity-provider sign-ins end when the provider ends them; see ProviderSessions for the time bounds.
+    if (providerSessions != null) launch(Dispatchers.IO) {
+        while (isActive) {
+            delay(60_000)
+            try {
+                providerSessions.round()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                System.err.println("Identity-provider session check failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -451,4 +465,5 @@ internal class ServerContext(
     val demo: RuntimeBroker? = null,
     /** The owner's identity provider, when one is configured. */
     val oidc: wordperch.server.auth.OpenIdConnect? = null,
+    val providerSessions: wordperch.server.auth.ProviderSessions? = null,
 )

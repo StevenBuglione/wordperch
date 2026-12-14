@@ -57,6 +57,10 @@ internal data class OidcSettings(
     val adminRoles: Set<String> = emptySet(),
     /** Plain HTTP to the provider, for a household provider on a private network. Loopback is always allowed. */
     val allowHttp: Boolean = false,
+    /** How often WordPerch asks the provider, with each sign-in's refresh token, whether the account still has access. */
+    val checkSeconds: Long = 15 * 60L,
+    /** How long a sign-in lasts after the provider last confirmed it. Without a refresh token, that is the sign-in itself. */
+    val confirmedSeconds: Long = 12 * 3600L,
 ) {
     init {
         require(clientId.isNotBlank() && clientId.length <= 256) { "Set WORDPERCH_OIDC_CLIENT_ID." }
@@ -65,6 +69,10 @@ internal data class OidcSettings(
         require(roleClaim.matches(Regex("[A-Za-z0-9_:/.-]{1,128}"))) { "Name the role claim with letters, digits and dots." }
         requireEndpoint(issuer, allowHttp)
         requireEndpoint(redirectUri, true)
+        require(checkSeconds in 60..86_400) { "Check sign-ins every 1 to 1440 minutes." }
+        require(confirmedSeconds in 600..30 * 86_400L && confirmedSeconds >= 2 * checkSeconds) {
+            "Let a sign-in last 10 minutes to 30 days, and at least twice the check interval."
+        }
     }
 
     override fun toString() = "OidcSettings(issuer=$issuer, clientId=$clientId, name=$name)"
@@ -88,9 +96,15 @@ internal data class OidcSettings(
                 readerRoles = list("WORDPERCH_OIDC_READER_ROLES").toSet(),
                 adminRoles = list("WORDPERCH_OIDC_ADMIN_ROLES").toSet(),
                 allowHttp = allowHttp,
+                checkSeconds = number(env, "WORDPERCH_OIDC_CHECK_MINUTES")?.times(60) ?: 15 * 60L,
+                confirmedSeconds = number(env, "WORDPERCH_OIDC_SESSION_HOURS")?.times(3600) ?: 12 * 3600L,
             )
         }
     }
+}
+
+private fun number(env: Map<String, String>, name: String): Long? = env[name]?.trim()?.takeIf(String::isNotEmpty)?.let {
+    requireNotNull(it.toLongOrNull()?.takeIf { value -> value > 0 }) { "Set $name to a whole number." }
 }
 
 private val loopback = setOf("localhost", "127.0.0.1", "[::1]", "::1")
@@ -105,7 +119,32 @@ private fun requireEndpoint(value: String, allowHttp: Boolean): URI {
 internal class OidcFailure(val reason: String) : Exception(reason)
 
 /** Who the provider says signed in, and the role their claims map to. */
-internal data class OidcIdentity(val issuer: String, val subject: String, val name: String?, val role: String?)
+internal data class OidcIdentity(
+    val issuer: String,
+    val subject: String,
+    val name: String?,
+    val role: String?,
+    /** The provider's session ID, for a back-channel logout that names the session rather than the account. */
+    val sid: String? = null,
+    val refreshToken: String? = null,
+) {
+    override fun toString() = "OidcIdentity(issuer=$issuer, subject=$subject, role=$role)"
+}
+
+/** What the provider said when WordPerch used a sign-in's refresh token. */
+internal sealed interface OidcRefresh {
+    /** The provider no longer honours the sign-in: the account, its access or the grant is gone. */
+    data object Rejected : OidcRefresh
+    /** The provider couldn't be asked just now. */
+    data object Unavailable : OidcRefresh
+    /** Still valid. [claims] is null when the provider sent no new ID token to read the account's role from. */
+    data class Renewed(val refreshToken: String?, val claims: JsonObject?) : OidcRefresh {
+        override fun toString() = "Renewed"
+    }
+}
+
+/** A verified back-channel logout token: the account, the provider session, or both. */
+internal data class OidcLogout(val issuer: String, val subject: String?, val sid: String?, val jti: String, val expiresAt: Long)
 
 /** Where to send the browser, with the values the callback must find again. */
 internal data class OidcAuthorization(val url: String, val state: String, val nonce: String, val codeVerifier: String)
@@ -173,14 +212,7 @@ internal class OpenIdConnect(
             "redirect_uri" to settings.redirectUri,
             "code_verifier" to codeVerifier,
         )
-        val request = HttpRequest.newBuilder(URI(endpoints.token)).timeout(Duration.ofSeconds(15))
-            .header("Content-Type", "application/x-www-form-urlencoded").header("Accept", "application/json")
-        if (settings.clientSecret != null) {
-            // client_secret_basic: both parts are form-encoded before joining (RFC 6749 2.3.1).
-            val pair = enc(settings.clientId) + ":" + enc(settings.clientSecret)
-            request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(pair.toByteArray(StandardCharsets.UTF_8)))
-        } else fields += "client_id" to settings.clientId
-        val response = send(request.POST(HttpRequest.BodyPublishers.ofString(form(*fields.toTypedArray()))).build())
+        val response = tokenRequest(endpoints, fields)
         if (response.first !in 200..299) throw OidcFailure("oidc_code_rejected")
         val body = parse(response.second)
         val idToken = (body["id_token"] as? JsonPrimitive)?.contentOrNull ?: throw OidcFailure("oidc_token_invalid")
@@ -189,8 +221,79 @@ internal class OpenIdConnect(
             ?: throw OidcFailure("oidc_token_invalid")
         val name = listOf("preferred_username", "name", "email").firstNotNullOfOrNull { (claims[it] as? JsonPrimitive)?.contentOrNull }
             ?.trim()?.take(128)?.takeIf { it.isNotEmpty() && it.none(Char::isISOControl) }
-        return OidcIdentity(endpoints.issuer, subject, name, role(claims))
+        return OidcIdentity(endpoints.issuer, subject, name, role(claims), sid(claims), refreshToken(body))
     }
+
+    /**
+     * Uses a sign-in's refresh token (RFC 6749 6). A refused grant means the provider ended the sign-in; a new ID token
+     * must name the same account (OIDC Core 12.2), and its claims give the account's current role.
+     */
+    suspend fun refresh(refreshToken: String, subject: String): OidcRefresh {
+        val endpoints = try { discovery() } catch (_: OidcFailure) { return OidcRefresh.Unavailable }
+        val response = try {
+            tokenRequest(endpoints, mutableListOf("grant_type" to "refresh_token", "refresh_token" to refreshToken))
+        } catch (_: OidcFailure) {
+            return OidcRefresh.Unavailable
+        }
+        if (response.first == 400 || response.first == 401) {
+            val error = try { (parse(response.second)["error"] as? JsonPrimitive)?.contentOrNull } catch (_: OidcFailure) { null }
+            // invalid_grant: the refresh token was revoked or expired, or the account was disabled (RFC 6749 5.2).
+            return if (error == null || error == "invalid_grant" || response.first == 401) OidcRefresh.Rejected else OidcRefresh.Unavailable
+        }
+        if (response.first !in 200..299) return OidcRefresh.Unavailable
+        val body = try { parse(response.second) } catch (_: OidcFailure) { return OidcRefresh.Unavailable }
+        val idToken = (body["id_token"] as? JsonPrimitive)?.contentOrNull
+        val claims = idToken?.let {
+            val claims = try { verify(it, endpoints.issuer, nonce = null) } catch (failure: OidcFailure) {
+                return if (failure.reason == "oidc_unavailable") OidcRefresh.Unavailable else OidcRefresh.Rejected
+            }
+            if ((claims["sub"] as? JsonPrimitive)?.contentOrNull != subject) return OidcRefresh.Rejected
+            claims
+        }
+        return OidcRefresh.Renewed(refreshToken(body), claims)
+    }
+
+    /** Checks a back-channel logout token (OpenID Connect Back-Channel Logout 1.0, 2.6). */
+    suspend fun verifyLogout(token: String): OidcLogout {
+        val issuer = discovery().issuer
+        val (header, claims) = verifySigned(token, issuer)
+        // Explicitly typed logout tokens are recommended but not required; any other type is refused.
+        (header["typ"] as? JsonPrimitive)?.contentOrNull?.lowercase()?.removePrefix("application/")?.let {
+            if (it != "logout+jwt" && it != "jwt") throw OidcFailure("oidc_token_invalid")
+        }
+        val events = claims["events"] as? JsonObject ?: throw OidcFailure("oidc_token_invalid")
+        if (events[LOGOUT_EVENT] !is JsonObject) throw OidcFailure("oidc_token_invalid")
+        // A logout token is never an ID token: refusing a nonce keeps one from being replayed as the other.
+        if (claims["nonce"] != null) throw OidcFailure("oidc_token_invalid")
+        fun text(name: String) = (claims[name] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() && it.length <= 255 }
+        val subject = text("sub")
+        val sid = text("sid")
+        if (subject == null && sid == null) throw OidcFailure("oidc_token_invalid")
+        val jti = text("jti") ?: throw OidcFailure("oidc_token_invalid")
+        val now = clock.instant().epochSecond
+        val issued = (claims["iat"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull ?: throw OidcFailure("oidc_token_invalid")
+        if (issued < now - LOGOUT_AGE_SECONDS) throw OidcFailure("oidc_token_expired")
+        val expiry = (claims["exp"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
+        if (expiry != null && expiry + SKEW_SECONDS <= now) throw OidcFailure("oidc_token_expired")
+        return OidcLogout(issuer, subject, sid, jti, maxOf(expiry ?: 0, issued + LOGOUT_AGE_SECONDS) + SKEW_SECONDS)
+    }
+
+    private suspend fun tokenRequest(endpoints: Discovery, fields: MutableList<Pair<String, String>>): Pair<Int, ByteArray> {
+        val request = HttpRequest.newBuilder(URI(endpoints.token)).timeout(Duration.ofSeconds(15))
+            .header("Content-Type", "application/x-www-form-urlencoded").header("Accept", "application/json")
+        if (settings.clientSecret != null) {
+            // client_secret_basic: both parts are form-encoded before joining (RFC 6749 2.3.1).
+            val pair = enc(settings.clientId) + ":" + enc(settings.clientSecret)
+            request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(pair.toByteArray(StandardCharsets.UTF_8)))
+        } else fields += "client_id" to settings.clientId
+        return send(request.POST(HttpRequest.BodyPublishers.ofString(form(*fields.toTypedArray()))).build())
+    }
+
+    private fun refreshToken(body: JsonObject) =
+        (body["refresh_token"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() && it.length <= 4096 }
+
+    private fun sid(claims: JsonObject) =
+        (claims["sid"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() && it.length <= 255 }
 
     /** "administrator", "reader", or null when the claims grant neither. */
     internal fun role(claims: JsonObject): String? {
@@ -202,8 +305,24 @@ internal class OpenIdConnect(
         }
     }
 
-    /** The payload of a signed ID token, after the signature, issuer, audience, time and nonce checks (OIDC Core 3.1.3.7). */
-    internal suspend fun verify(token: String, issuer: String, nonce: String): JsonObject {
+    /**
+     * The payload of a signed ID token, after the signature, issuer, audience, time and nonce checks (OIDC Core 3.1.3.7).
+     * A null [nonce] is for an ID token from a refresh, which need not repeat one.
+     */
+    internal suspend fun verify(token: String, issuer: String, nonce: String?): JsonObject {
+        val claims = verifySigned(token, issuer).second
+        val now = clock.instant().epochSecond
+        val expiry = (claims["exp"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull ?: throw OidcFailure("oidc_token_invalid")
+        if (expiry + SKEW_SECONDS <= now) throw OidcFailure("oidc_token_expired")
+        if (nonce != null) {
+            val sent = (claims["nonce"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw OidcFailure("oidc_token_invalid")
+            if (!MessageDigest.isEqual(sent.toByteArray(), nonce.toByteArray())) throw OidcFailure("oidc_token_invalid")
+        }
+        return claims
+    }
+
+    /** The header and payload of a JWT the provider signed for this client: signature, issuer, audience, iat and nbf. */
+    private suspend fun verifySigned(token: String, issuer: String): Pair<JsonObject, JsonObject> {
         val parts = token.split('.')
         if (parts.size != 3 || token.length > 16_384) throw OidcFailure("oidc_token_invalid")
         val header = decodeObject(parts[0])
@@ -228,13 +347,9 @@ internal class OpenIdConnect(
         if (settings.clientId !in audience) throw OidcFailure("oidc_token_invalid")
         if (audience.size > 1 && text("azp") != settings.clientId) throw OidcFailure("oidc_token_invalid")
         val now = clock.instant().epochSecond
-        val expiry = number("exp") ?: throw OidcFailure("oidc_token_invalid")
-        if (expiry + SKEW_SECONDS <= now) throw OidcFailure("oidc_token_expired")
         number("iat")?.let { if (it - SKEW_SECONDS > now) throw OidcFailure("oidc_token_invalid") }
         number("nbf")?.let { if (it - SKEW_SECONDS > now) throw OidcFailure("oidc_token_invalid") }
-        val sent = text("nonce") ?: throw OidcFailure("oidc_token_invalid")
-        if (!MessageDigest.isEqual(sent.toByteArray(), nonce.toByteArray())) throw OidcFailure("oidc_token_invalid")
-        return claims
+        return header to claims
     }
 
     private suspend fun signingKeys(kid: String?, algorithm: Algorithm, refresh: Boolean): List<PublicKey> {
@@ -292,6 +407,9 @@ internal class OpenIdConnect(
         private const val CACHE_MILLIS = 60 * 60 * 1000L
         private const val REFRESH_MILLIS = 60 * 1000L
         private const val SKEW_SECONDS = 120L
+        /** A logout token older than this is refused, so the replay record can forget it after the same time. */
+        private const val LOGOUT_AGE_SECONDS = 10 * 60L
+        private const val LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout"
         private const val MAX_RESPONSE = 256 * 1024
 
         /** Strings found at a dotted claim path: one string, a list of strings, or a space-separated string. */

@@ -97,8 +97,11 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
                 val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
                 val code = call.displayCode() ?: return@post
                 val id = call.displayId()
-                library.manageDisplays(call.request.cookies[readerCookie]) { db, user, now ->
+                val readerToken = call.request.cookies[readerCookie]
+                library.manageDisplays(readerToken) { db, user, now ->
                     approveDisplay(db, user, id, code, now)
+                    // A TV approved from an identity-provider sign-in ends when that sign-in does.
+                    wordperch.server.auth.ProviderSessions.recordDisplay(db, readerToken, id)
                 }
                 call.privateResponse()
                 call.respond(HttpStatusCode.NoContent)

@@ -86,6 +86,16 @@ internal class FakeIdentityProvider : AutoCloseable {
     private val stranger: KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     var discoveredIssuer = issuer
     var tokenRequests = 0
+    /** Whether a code exchange also returns a refresh token. */
+    var issueRefresh = false
+    var refreshRequests = 0
+    /** The provider is down for refreshes. */
+    var refreshDown = false
+    /** Accounts disabled at the provider: their refresh tokens are refused. */
+    val disabled: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** An account's current groups, put in the ID token a refresh returns. */
+    val groupsOf = ConcurrentHashMap<String, List<String>>()
+    private val refreshTokens = ConcurrentHashMap<String, String>()
 
     data class Approval(val challenge: String, val redirect: String, val token: () -> String)
     private val codes = ConcurrentHashMap<String, Approval>()
@@ -109,11 +119,23 @@ internal class FakeIdentityProvider : AutoCloseable {
                     val basic = "Basic " + Base64.getEncoder().encodeToString("$clientId:$secret".toByteArray())
                     val approval = form["code"]?.let(codes::remove)
                     val expected = form["code_verifier"]?.let { b64(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }
-                    if (exchange.requestHeaders.getFirst("Authorization") != basic || approval == null || form["grant_type"] != "authorization_code" ||
+                    if (exchange.requestHeaders.getFirst("Authorization") != basic) {
+                        status = 401
+                        """{"error":"invalid_client"}"""
+                    } else if (form["grant_type"] == "refresh_token") refresh(form["refresh_token"]).let { (code, body) -> status = code; body }
+                    else if (approval == null || form["grant_type"] != "authorization_code" ||
                         expected != approval.challenge || form["redirect_uri"] != approval.redirect) {
                         status = 400
                         """{"error":"invalid_grant"}"""
-                    } else """{"access_token":"opaque","token_type":"Bearer","id_token":"${approval.token()}"}"""
+                    } else {
+                        val idToken = approval.token()
+                        val refresh = if (issueRefresh) {
+                            val subject = Json.parseToJsonElement(Base64.getUrlDecoder().decode(idToken.split('.')[1]).decodeToString())
+                                .jsonObject["sub"]!!.jsonPrimitive.content
+                            ""","refresh_token":"${newRefresh(subject)}""""
+                        } else ""
+                        """{"access_token":"opaque","token_type":"Bearer","id_token":"$idToken"$refresh}"""
+                    }
                 }
                 else -> { status = 404; "{}" }
             }.encodeToByteArray()
@@ -146,6 +168,30 @@ internal class FakeIdentityProvider : AutoCloseable {
 
     fun signedByStranger(claims: JsonObject) = sign(claims, key = stranger)
 
+    private fun newRefresh(subject: String) = ("rt-" + b64(ByteArray(16).also { java.security.SecureRandom().nextBytes(it) })).also { refreshTokens[it] = subject }
+
+    /** A refresh: rotates the token and returns a new ID token with the account's current groups and no nonce. */
+    private fun refresh(token: String?): Pair<Int, String> {
+        refreshRequests++
+        if (refreshDown) return 503 to "{}"
+        val subject = token?.let(refreshTokens::remove)
+        if (subject == null || subject in disabled) return 400 to """{"error":"invalid_grant"}"""
+        val claims = JsonObject(claims(subject, "unused", groupsOf[subject].orEmpty()) - "nonce")
+        return 200 to """{"access_token":"opaque","token_type":"Bearer","refresh_token":"${newRefresh(subject)}","id_token":"${sign(claims)}"}"""
+    }
+
+    /** A back-channel logout token. [edit] changes the claims for the refusal tests. */
+    fun logoutToken(subject: String?, sid: String?, jti: String = "jti-" + System.nanoTime(),
+                    issuedAt: Long = System.currentTimeMillis() / 1000, edit: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}): String {
+        val claims = buildJsonObject {
+            put("iss", issuer); put("aud", clientId); put("iat", issuedAt); put("exp", issuedAt + 120); put("jti", jti)
+            subject?.let { put("sub", it) }
+            sid?.let { put("sid", it) }
+            put("events", buildJsonObject { put("http://schemas.openid.net/event/backchannel-logout", buildJsonObject {}) })
+        }
+        return sign(JsonObject(claims + buildJsonObject(edit)))
+    }
+
     /** The person approves at the provider: the code the browser carries back to the callback. */
     fun approve(authorizeUrl: String, token: (nonce: String) -> String): Pair<String, String> {
         val q = query(authorizeUrl)
@@ -160,7 +206,7 @@ internal class FakeIdentityProvider : AutoCloseable {
 }
 
 /** A Kavita stand-in: two libraries, a book in each, and an account for each key. All synthetic. */
-private class FakeKavita : AutoCloseable {
+internal class FakeKavita : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val origin = "http://127.0.0.1:${http.address.port}"
     init {

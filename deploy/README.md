@@ -54,8 +54,18 @@ Readers can also sign in with a household identity provider that speaks OpenID C
 | `WORDPERCH_OIDC_ROLE_CLAIM` | The claim holding group or role names. Defaults to `groups`. A dotted path such as `realm_access.roles` reaches a nested claim. |
 | `WORDPERCH_OIDC_READER_ROLES` | Optional, comma-separated. Only accounts with one of these values may sign in as a reader. Empty allows any linked account. |
 | `WORDPERCH_OIDC_ADMIN_ROLES` | Optional, comma-separated. Accounts with one of these values also get an owner session. Empty gives the provider no admin rights. |
+| `WORDPERCH_OIDC_CHECK_MINUTES` | Optional. How often WordPerch asks the provider whether each sign-in still has access. Defaults to 15. |
+| `WORDPERCH_OIDC_SESSION_HOURS` | Optional. How long a provider sign-in lasts after the provider last confirmed it. Defaults to 12. At least twice the check interval. |
 
 A reader first signs in with Kavita, then links their provider account in **Settings → Account**. From then on either sign-in works. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
+
+### When the provider removes access
+
+A sign-in through the provider lasts only while the provider keeps confirming it. This covers the reader session, an owner session and any TV paired from that session. Kavita sign-ins aren't affected; manage those in Kavita. WordPerch ends a provider sign-in in three ways:
+
+- **Back-channel logout, at once.** Register `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/backchannel-logout` as the client's back-channel logout URI. When an account signs out at the provider, or the provider ends its sessions, the sign-ins it names end straight away. Turn on the provider's session ID (`sid`) option so a single sign-out ends only that session.
+- **Refresh checks, within `WORDPERCH_OIDC_CHECK_MINUTES` plus a minute.** When the provider issues refresh tokens, WordPerch uses each sign-in's token on that interval. Some providers need the `offline_access` scope in `WORDPERCH_OIDC_SCOPES` for this. A refused token or a disabled account ends the sign-in. So does an account whose groups no longer grant a role. An administrator who is now only a reader loses the owner session and keeps reading. Refresh tokens are sealed with the installation key.
+- **The session window, within `WORDPERCH_OIDC_SESSION_HOURS`.** A sign-in the provider hasn't confirmed in that time ends, even if the provider can't be reached. Without refresh tokens, nothing renews a sign-in, so readers sign in again, and re-pair TVs, after that many hours.
 
 The owner can narrow what each reader may do in **Admin → Readers**: which of their Kavita libraries they see, and whether they can download books, upload archives and metadata, edit metadata and use Intelligence. Everything is allowed until the owner changes it. These limits add to the Kavita account's own permissions and are enforced by the server for the reader's devices and paired TVs.
 

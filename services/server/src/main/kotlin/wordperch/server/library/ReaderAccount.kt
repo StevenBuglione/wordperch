@@ -523,7 +523,7 @@ internal object ReaderAccountStore {
         "ask_history", "reader_preference", "reader_book_mark", "reader_book_rating", "push_device",
         "reader_inbox_item", "reader_finish_event", "note_draft", "reader_study",
         "reader_note_revision", "reader_note_absorbed", "note_suggestion", "note_operation",
-        "reader_oidc_identity", "oidc_pending",
+        "reader_oidc_identity", "oidc_pending", "oidc_sign_in",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */
