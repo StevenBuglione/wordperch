@@ -45,6 +45,10 @@ class FakeEngine(
     val calls: MutableList<Call> = java.util.Collections.synchronizedList(mutableListOf())
     val images = mutableMapOf("localhost/agent:1" to "sha256:" + "a".repeat(64), "alpine:3.22" to "b".repeat(64))
     val imageLabels = mutableMapOf<String, Map<String, String>>()
+    /** Each image build: its tag and the Containerfile it was given. */
+    val builds: MutableList<Pair<String, String>> = java.util.Collections.synchronizedList(mutableListOf())
+    /** Set to make the next builds report this error, as an engine does in its build stream. */
+    var buildError: String? = null
     val volumes: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
     val networks = mutableMapOf<String, Boolean>()
     val connected = mutableMapOf<String, MutableSet<String>>()
@@ -71,12 +75,36 @@ class FakeEngine(
     private fun reply(status: Int, body: JsonElement? = null) =
         EngineReply(status, body?.let { Json.encodeToString(JsonElement.serializer(), it).encodeToByteArray() } ?: ByteArray(0))
 
+    /** A build: the image id is the digest of the context, and the labels come from the Containerfile's LABEL lines. */
+    private fun build(path: String, context: ByteArray): EngineReply {
+        val tag = java.net.URLDecoder.decode(path.substringAfter("t=").substringBefore('&'), Charsets.UTF_8)
+        val size = context.copyOfRange(124, 135).decodeToString().trim().toInt(8)
+        val containerfile = context.copyOfRange(512, 512 + size).decodeToString()
+        builds += tag to containerfile
+        buildError?.let { return EngineReply(200, "{\"stream\":\"Step 1\"}\n{\"error\":${JsonPrimitive(it)}}\n".encodeToByteArray()) }
+        val id = "sha256:" + java.security.MessageDigest.getInstance("SHA-256").digest(context).joinToString("") { "%02x".format(it) }
+        images[tag] = id
+        imageLabels[id] = containerfile.lines().filter { it.startsWith("LABEL ") }.associate { line ->
+            val (k, v) = line.removePrefix("LABEL ").split("\"=\"", limit = 2)
+            Json.decodeFromString<String>(k + "\"") to Json.decodeFromString<String>("\"" + v)
+        }
+        return EngineReply(200, "{\"stream\":\"Successfully built\"}\n".encodeToByteArray())
+    }
+
     private fun imageId(reference: String): String? = images[reference] ?: images.values.firstOrNull { it == reference || "sha256:$it" == reference }
 
     @Synchronized
     override fun exchange(method: String, path: String, body: ByteArray?, timeoutSeconds: Long, contentType: String): EngineReply {
         val json = body?.takeIf { contentType == EngineTransport.JSON }?.let { Json.parseToJsonElement(it.decodeToString()) }
         calls += Call(method, path, json)
+        if (method == "POST" && path.substringBefore('?').endsWith("/build")) return build(path, body ?: ByteArray(0))
+        if (method == "DELETE" && path.substringBefore('?').removePrefix("/v1.41").startsWith("/images/")) {
+            val reference = java.net.URLDecoder.decode(path.substringBefore('?').removePrefix("/v1.41").removePrefix("/images/"), Charsets.UTF_8)
+            val id = imageId(reference) ?: return reply(404)
+            images.entries.removeIf { it.key == reference || it.value == id }
+            if (id !in images.values) imageLabels.remove(id)
+            return reply(200, buildJsonArray { })
+        }
         if (path.startsWith("/v4.0.0/libpod/containers/")) {
             val spec = containers[path.split('/')[4]] ?: return reply(404)
             return if (kind == EngineKind.PODMAN) reply(200, libpodTamper(libpodInspect(spec))) else reply(404)

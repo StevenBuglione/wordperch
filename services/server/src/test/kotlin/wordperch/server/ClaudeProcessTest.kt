@@ -12,6 +12,7 @@ import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineKind
 import wordperch.intelligence.sandbox.EngineStatus
+import wordperch.intelligence.sandbox.RuntimeStatus
 
 /** The fixed Claude process boundary (#69) with a stand-in binary and engine. No network, account, container or real Claude build. */
 class ClaudeProcessTest {
@@ -324,6 +325,23 @@ class ClaudeProcessTest {
         assertEquals(BinaryRefusal.MISSING, assertFailsWith<ClaudeBinaryRefused> { ClaudeBinaries(null).resolve() }.refusal)
         assertTrue(BinaryRefusal.entries.all { "Claude Code" !in it.reason })
         assertEquals(64, AnthropicBuilds.linuxX64.getValue("2.1.337").length)
+    }
+
+    @Test fun claudesImageIsBuiltLocallyAndNamesItsHarness() {
+        val glibc = Files.createDirectory(root.resolve("glibc"))
+        for (name in ClaudeImage.LIBRARIES + "ld-linux-x86-64.so.2") Files.writeString(glibc.resolve(name), "synthetic")
+        val trust = Files.writeString(root.resolve("ca.pem"), "synthetic")
+        val runtime = AgentRuntime(engine.ready(null), ByteArray(32))
+        val id = ClaudeImage.build(runtime, install, glibc, trust)
+        val (tag, containerfile) = engine.engine.builds.single()
+        assertTrue(tag.startsWith("localhost/wordperch-claude:${install.version}-") && containerfile.startsWith("FROM scratch\n"))
+        // The runtime status (#178) finds it by the harness labels; each run checks the digest label.
+        assertEquals(mapOf(ClaudeImage.LABEL to digest(binary), RuntimeStatus.PROGRAM_LABEL to "claude",
+            RuntimeStatus.VERSION_LABEL to install.version), runtime.labels(id).filterKeys { it != "dev.wordperch.agent" })
+        // Bytes that changed after verification are refused before anything is built.
+        assertEquals(ClaudeProblem.BINARY, assertFailsWith<ClaudeFailure> {
+            ClaudeImage.build(runtime, install, glibc, trust, "changed".encodeToByteArray()) }.problem)
+        assertEquals(1, engine.engine.builds.size)
     }
 
     @Test fun eachReaderHasTheirOwnVolumeNamedWithoutTheReader() {

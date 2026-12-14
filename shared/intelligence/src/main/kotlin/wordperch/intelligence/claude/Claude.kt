@@ -20,6 +20,7 @@ import wordperch.intelligence.sandbox.EngineFailure
 import wordperch.intelligence.sandbox.SandboxNetwork
 import wordperch.intelligence.sandbox.SandboxRefused
 import wordperch.intelligence.sandbox.SandboxRole
+import wordperch.intelligence.sandbox.RuntimeStatus
 import wordperch.intelligence.sandbox.SandboxRun
 import wordperch.intelligence.sandbox.TarEntry
 import wordperch.intelligence.PassagePlan
@@ -321,7 +322,9 @@ object ClaudeImage {
         if (digest != install.sha256) throw ClaudeFailure(ClaudeProblem.BINARY, "The program changed after it was verified")
         val files = runtimeFiles(glibc, trustStore) + TarEntry(BINARY.removePrefix("/"), binary, 0x1ed)
         val tag = "localhost/wordperch-claude:${install.version}-${digest.take(16)}"
-        return runtime.buildImage(tag, files, SandboxRun.AGENT_USER, listOf(BINARY), mapOf(LABEL to digest))
+        // The harness labels let the owner's runtime status (#178) see Claude's installed version.
+        return runtime.buildImage(tag, files, SandboxRun.AGENT_USER, listOf(BINARY), mapOf(LABEL to digest,
+            RuntimeStatus.PROGRAM_LABEL to ClaudeContainers.PROVIDER, RuntimeStatus.VERSION_LABEL to install.version))
     }
 
     /** Everything but the program: folders, the loader and libraries, the trust store and the user entry. */
