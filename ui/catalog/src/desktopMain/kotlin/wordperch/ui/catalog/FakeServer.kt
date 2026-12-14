@@ -146,6 +146,11 @@ class FakeServer(
      * Sam or Robin; "admin-lending" is the owner's switch. All synthetic.
      */
     private val loanFixture: String? = null,
+    /**
+     * An "admin-libraries…" scene (#186): Kavita first, then a folder shelf and a disabled one. "none" offers no kind to
+     * add, as a server without #133's folders does. Every name, place and count is made up.
+     */
+    private val librariesFixture: String? = null,
 ) {
     // Loans as a server keeps them between the scene's requests (#100).
     private val loanDue = 1_799_798_400L // Jan 13, 2027, UTC
@@ -309,6 +314,17 @@ class FakeServer(
     private val OPENAI_SAYS = "\"cost\":\"Billed to your own OpenAI API account.\",\"dataHandling\":\"Sends the passage you choose to the OpenAI API.\""
 
     /** The "ai-…" scenes' answers; null outside them, where the reader has no AI accounts to sign in to. */
+    /** The owner's libraries for an "admin-libraries…" scene. */
+    private fun libraries(scene: String): String {
+        val kinds = if (scene == "none") "[]" else """[{"id":"folder","name":"Folder","location":"Folder on this server","example":"/srv/books"}]"""
+        return """{"libraries":[
+            {"id":"home","name":"Kavita","kind":"Kavita","location":"http://kavita:5000","first":true,"state":"connected","books":${fixture.books.size}},
+            {"id":"member-family","name":"Family shelf","kind":"Folder","location":"/srv/books/family","first":false,"state":"connected","books":214},
+            {"id":"member-archive","name":"Old paperbacks","kind":"Folder","location":"/srv/books/archive","first":false,"state":"disabled","books":1380},
+            {"id":"member-school","name":"School reading","kind":"Folder","location":"/mnt/school","first":false,"state":"unavailable","books":null}],
+            "kinds":$kinds}"""
+    }
+
     private fun aiAnswer(path: String, method: String, tv: Boolean): Pair<HttpStatusCode, String>? {
         val scene = aiFixture ?: return null
         val now = System.currentTimeMillis() / 1000
@@ -761,7 +777,8 @@ class FakeServer(
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
-            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            librariesFixture != null && path.contains("/admin/libraries") -> ok(libraries(librariesFixture))
+            (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
             (oidcFixture || usageFixture == "admin") && path.endsWith("/admin/readers") -> ok("""{"readers":[
                 {"id":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}","active":true,"signedIn":true,"devices":[{"id":"d1","name":"Living room TV","expiresAt":2000000000}],"oidcLinked":true},
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")

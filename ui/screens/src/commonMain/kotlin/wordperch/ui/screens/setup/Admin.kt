@@ -153,6 +153,23 @@ import wordperch.ui.screens.Session
 import wordperch.ui.screens.failure
 import wordperch.ui.screens.library.SectionLabel
 import wordperch.ui.screens.reader.operationUuid
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
+import wordperch.client.AdminLibraries
+import wordperch.client.AdminLibrary
+import wordperch.client.LibraryKind
+import wordperch.client.NewLibrary
+import wordperch.client.adminLibraries
+import wordperch.client.addLibrary
+import wordperch.client.enableLibrary
+import wordperch.client.orderLibraries
+import wordperch.client.removeLibrary
+import wordperch.ui.kit.WpIconButton
 
 /*
  * The server's own pages, for its owner, as the prototype's admin boards lay them out: a side bar of
@@ -644,32 +661,249 @@ private fun Meter(label: String, percent: Int?) {
 private fun LibrariesPage(model: AppModel, overview: Live<AdminOverview>) {
     val c = wp.colors
     var connected by remember { mutableStateOf<String?>(null) }
-    PageHeader("Libraries", "Your books come from your Kavita server. WordPerch reads them through each reader's own Kavita account.")
     val value = overview.value
-    if (value == null) { Pending(overview.problem, overview.reload); return }
-    val origin = value.kavitaOrigin
-    if (origin != null) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 22.dp, vertical = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpIconView(WpIcons.plug, 20f, c.text2)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WpText("Kavita at $origin", 16f, c.text1, weight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Dot(c.text1)
-                    WpText(listOfNotNull("Connected", value.books?.let { "${grouped(it)} books" }).joinToString(". "), 14f, c.text3)
-                }
-            }
-        }
-    } else {
+    if (value == null) {
+        PageHeader("Libraries", null)
+        Pending(overview.problem, overview.reload)
+        return
+    }
+    if (value.kavitaOrigin == null) {
+        PageHeader("Libraries", "Your books come from your Kavita server. WordPerch reads them through each reader's own Kavita account.")
         Panel {
             WpText("Connect Kavita", 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             ConnectKavitaForm(model, { version -> connected = version; overview.reload() })
         }
+        Note(connected?.let { "Connected to Kavita $it." })
+        return
     }
-    Note(connected?.let { "Connected to Kavita $it." })
-    if (origin != null) {
-        SectionLabel("Replace Kavita", Modifier.padding(top = 40.dp))
-        ReplaceLibrary(model) { overview.reload() }
+    LibraryList(model)
+    SectionLabel("Replace Kavita", Modifier.padding(top = 40.dp))
+    ReplaceLibrary(model) { overview.reload() }
+}
+
+/*
+ * The owner's libraries (#186). Kavita, the library readers sign in to, stays first; the others follow in the owner's
+ * order, which readers see too. Drag a library by its handle, or use Move up and Move down; on TV only those two move
+ * it, and nothing else changes there. Removing a library keeps what readers made with its books.
+ */
+@Composable
+private fun LibraryList(model: AppModel) {
+    val client = model.client ?: return
+    val tv = wp.isTv
+    val live = rememberLive(client) { client.adminLibraries() }
+    var shown by remember { mutableStateOf<AdminLibraries?>(null) }
+    LaunchedEffect(live.value) { live.value?.let { shown = it } }
+    var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    PageHeader("Libraries", "Readers sign in through the first library. The others follow it in this order wherever books are listed.") {
+        if (!tv) WpButton("Add library", { adding = true; problem = null }, icon = WpIcons.plus)
+    }
+    val all = shown
+    if (all == null) { Pending(live.problem, live.reload); return }
+    val first = all.libraries.filter { it.first }
+    var others by remember { mutableStateOf(emptyList<AdminLibrary>()) }
+    LaunchedEffect(all) { others = all.libraries.filterNot { it.first } }
+    /** Sends a change; the list the server answers with is the one shown. */
+    fun change(block: suspend () -> AdminLibraries) {
+        if (busy) return
+        busy = true
+        problem = null
+        scope.launch {
+            try { shown = block() } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                problem = "Couldn't change your libraries. ${adminProblem(e)}"
+                others = all.libraries.filterNot { it.first }
+                live.reload()
+            }
+            busy = false
+        }
+    }
+    fun save(order: List<AdminLibrary>) {
+        if (busy || order.map { it.id } == all.libraries.filterNot { it.first }.map { it.id }) return
+        others = order
+        change { client.orderLibraries(order.map { it.id }) }
+    }
+    if (adding) AddLibrary(model, all.kinds, { adding = false }) { shown = it; adding = false }
+    // Dragging: the row held, and how far it has moved since it last changed places.
+    var held by remember { mutableStateOf<String?>(null) }
+    var moved by remember { mutableFloatStateOf(0f) }
+    val heights = remember { mutableStateMapOf<String, Int>() }
+    Column(Modifier.fillMaxWidth().padding(top = if (adding) 24.dp else 0.dp)) {
+        first.forEach { library -> key(library.id) { LibraryRow(library, null, removing = false) } }
+        others.forEachIndexed { i, library ->
+            key(library.id) {
+                val moves = LibraryMoves(
+                    up = if (i > 0) { { save(others.toMutableList().apply { add(i - 1, removeAt(i)) }) } } else null,
+                    down = if (i < others.lastIndex) { { save(others.toMutableList().apply { add(i + 1, removeAt(i)) }) } } else null,
+                    toggle = { change { client.enableLibrary(library.id, library.state == "disabled") } },
+                    remove = { removing = library.id },
+                    drag = if (tv) null else Modifier.pointerInput(library.id) {
+                        detectDragGestures(
+                            onDragStart = { held = library.id; moved = 0f },
+                            onDragEnd = { held = null; moved = 0f; save(others) },
+                            onDragCancel = { held = null; moved = 0f; others = all.libraries.filterNot { it.first } },
+                        ) { change, drag ->
+                            change.consume()
+                            moved += drag.y
+                            val list = others
+                            val at = list.indexOfFirst { it.id == library.id }
+                            val next = list.getOrNull(at + 1)
+                            val previous = list.getOrNull(at - 1)
+                            if (next != null && moved > (heights[next.id] ?: 0) / 2f) {
+                                moved -= heights[next.id] ?: 0
+                                others = list.toMutableList().apply { add(at + 1, removeAt(at)) }
+                            } else if (previous != null && moved < -(heights[previous.id] ?: 0) / 2f) {
+                                moved += heights[previous.id] ?: 0
+                                others = list.toMutableList().apply { add(at - 1, removeAt(at)) }
+                            }
+                        }
+                    },
+                )
+                Box(Modifier.onSizeChanged { heights[library.id] = it.height }.zIndex(if (held == library.id) 1f else 0f)
+                    .graphicsLayer { translationY = if (held == library.id) moved else 0f }) {
+                    LibraryRow(library, moves, removing = removing == library.id, lifted = held == library.id,
+                        confirm = { removing = null; change { client.removeLibrary(library.id) } }, cancel = { removing = null })
+                }
+            }
+        }
+    }
+    if (others.isEmpty() && !tv) Note("Add a library to offer its books beside Kavita's, to every reader you allow.")
+    ProblemLine(problem)
+}
+
+/** What a library beside the first can do. Null [up] or [down]: it can't move that way. Null [drag]: no handle. */
+private class LibraryMoves(
+    val up: (() -> Unit)?, val down: (() -> Unit)?, val toggle: () -> Unit, val remove: () -> Unit, val drag: Modifier?,
+)
+
+@Composable
+private fun LibraryRow(
+    library: AdminLibrary, moves: LibraryMoves?, removing: Boolean, lifted: Boolean = false,
+    confirm: () -> Unit = {}, cancel: () -> Unit = {},
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val phone = wp.isPhone
+    val status = when (library.state) {
+        "disabled" -> "Disabled. Readers don't see it."
+        "unavailable" -> "Unavailable. WordPerch can't open it right now."
+        else -> listOfNotNull("Connected", library.books?.let { plural(it, "book", "books") }).joinToString(" · ")
+    }
+    val rule = c.hairline
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (lifted) c.fill2 else Color.Transparent)
+        .drawBehind { if (!lifted) drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 8.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The first library has no handle; the others keep their place in line with it.
+            val drag = moves?.drag
+            if (!tv) Box(Modifier.size(24.dp, 40.dp).then(drag ?: Modifier).then(if (drag != null) Modifier.semantics {
+                contentDescription = "Drag to reorder ${library.name}"
+            } else Modifier), contentAlignment = Alignment.Center) {
+                if (drag != null) WpIconView(WpIcons.gripVertical, 18f, c.text3)
+            }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(c.fill2), contentAlignment = Alignment.Center) {
+                WpIconView(WpIcons.libraryBig, 20f, c.text2)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    WpText(library.name, 16f, c.text1, Modifier.weight(1f, fill = false), weight = FontWeight.SemiBold, maxLines = 1)
+                    if (library.first) WpText("Readers sign in here", 12f, c.text2,
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(c.control).padding(horizontal = 8.dp, vertical = 3.dp), maxLines = 1)
+                }
+                WpText("${library.kind} · ${library.location}", 14f, c.text3, maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Dot(when (library.state) { "disabled" -> c.text3; "unavailable" -> c.error; else -> c.text1 })
+                    WpText(status, 14f, c.text2, maxLines = 2)
+                }
+            }
+            if (moves != null && !phone) LibraryActions(library, moves)
+        }
+        if (moves != null && phone) Row(Modifier.fillMaxWidth().padding(start = 38.dp)) { LibraryActions(library, moves) }
+        if (removing) Panel(Modifier.padding(start = if (phone) 0.dp else 38.dp)) {
+            WpText("Remove ${library.name}?", 16f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            WpText("Readers lose its books from their library. Their notes, highlights and places in those books stay, " +
+                "and come back if you add the same library again.", 15f, c.text2, lineHeight = 21f / 15f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                WpButton("Cancel", cancel, kind = ButtonKind.SECONDARY)
+                WpButton("Remove library", confirm, icon = WpIcons.trash2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryActions(library: AdminLibrary, moves: LibraryMoves) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        MoveButton(WpIcons.arrowUp, "Move ${library.name} up", moves.up)
+        MoveButton(WpIcons.arrowDown, "Move ${library.name} down", moves.down)
+        if (!wp.isTv) {
+            WpButton(if (library.state == "disabled") "Enable" else "Disable", moves.toggle, kind = ButtonKind.SECONDARY, compact = true)
+            WpButton("Remove", moves.remove, kind = ButtonKind.SECONDARY, compact = true)
+        }
+    }
+}
+
+/** Move up or down, or an empty space where the library can't move further, so the buttons beside it stay put. */
+@Composable
+private fun MoveButton(icon: WpIcon, label: String, onClick: (() -> Unit)?) {
+    if (onClick == null) Box(Modifier.size(wp.sizes.controlHeight.dp)) else WpIconButton(icon, label, onClick)
+}
+
+/** Adds a library of a kind this server has installed. Kavita isn't one: readers reach it through their own accounts. */
+@Composable
+private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> Unit, added: (AdminLibraries) -> Unit) {
+    val c = wp.colors
+    var kind by remember { mutableStateOf(kinds.firstOrNull()) }
+    val name = rememberTextFieldState()
+    val location = rememberTextFieldState()
+    val credential = rememberTextFieldState()
+    var busy by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    Panel {
+        WpText("Add a library", 18f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+        val chosen = kind
+        if (chosen == null) {
+            WpText("No other kind of library is installed on this server. Kavita stays the library readers sign in to, " +
+                "since each reader reaches it through their own account.", 15f, c.text2, lineHeight = 21f / 15f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { WpButton("Close", cancel, kind = ButtonKind.SECONDARY) }
+            return@Panel
+        }
+        if (kinds.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            kinds.forEach { k -> WpChip(k.name, k.id == chosen.id, { kind = k; problem = null }) }
+        }
+        LabelledField("Name", name, "Family shelf", help = "What readers see beside its sections.")
+        LabelledField(chosen.location, location, chosen.example)
+        chosen.credential?.let { LabelledField(it, credential, it, secret = true) }
+        ProblemLine(problem)
+        val ready = name.text.isNotBlank() && location.text.isNotBlank() && (chosen.credential == null || credential.text.isNotBlank())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            WpButton("Cancel", cancel, kind = ButtonKind.SECONDARY, enabled = !busy)
+            WpButton(if (busy) "Checking…" else "Add library", {
+                val client = model.client
+                if (client != null && ready && !busy) scope.launch {
+                    busy = true
+                    problem = null
+                    try {
+                        added(client.addLibrary(NewLibrary(chosen.id, name.text.toString().trim(), location.text.toString().trim(),
+                            credential.text.toString().takeIf { chosen.credential != null })))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        problem = when ((e as? ApiException)?.code) {
+                            "library_unreachable" -> "WordPerch couldn't open that library. Check where it is" +
+                                (chosen.credential?.let { " and the ${it.lowercase()}" } ?: "") + ", then try again."
+                            "library_already_added" -> "That library is already on the list."
+                            "invalid_library" -> "Check the library's name and where it is."
+                            else -> adminProblem(e)
+                        }
+                    }
+                    busy = false
+                }
+            }, enabled = ready && !busy)
+        }
     }
 }
 

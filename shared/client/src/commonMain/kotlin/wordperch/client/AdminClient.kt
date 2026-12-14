@@ -13,6 +13,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 
@@ -49,6 +50,24 @@ suspend fun WordPerchClient.previewReplacement(origin: String, authKey: String):
 
 suspend fun WordPerchClient.activateReplacement(reviewId: String, authKey: String): SourceReplacementResult =
     change(HttpMethod.Post, "api/v2/admin/library/replacement/activate") { json(SourceReplacementInput(reviewId, authKey.trim())) }.expect()
+
+/** Every library in the owner's order, the one readers sign in to first, and the kinds that can be added (#186). */
+suspend fun WordPerchClient.adminLibraries(): AdminLibraries = http.get("api/v2/admin/libraries").expect()
+
+/** Adds a library beside the first, last in the order. The server checks that it answers before it is added. */
+suspend fun WordPerchClient.addLibrary(library: NewLibrary): AdminLibraries =
+    change(HttpMethod.Post, "api/v2/admin/libraries") { json(library) }.expect()
+
+/** Puts the libraries beside the first in [ids]' order; the first library stays first. */
+suspend fun WordPerchClient.orderLibraries(ids: List<String>): AdminLibraries =
+    change(HttpMethod.Put, "api/v2/admin/libraries/order") { json(LibraryOrder(ids)) }.expect()
+
+suspend fun WordPerchClient.enableLibrary(id: String, enabled: Boolean): AdminLibraries =
+    change(HttpMethod.Put, "api/v2/admin/libraries/${id.encodeURLParameter()}") { json(LibraryChange(enabled)) }.expect()
+
+/** Takes a library off the list. What readers made with its books stays, and adding the same place again brings it back. */
+suspend fun WordPerchClient.removeLibrary(id: String): AdminLibraries =
+    change(HttpMethod.Delete, "api/v2/admin/libraries/${id.encodeURLParameter()}").expect()
 
 suspend fun WordPerchClient.adminReaders(): AdminReaders = http.get("api/v2/admin/readers").expect()
 

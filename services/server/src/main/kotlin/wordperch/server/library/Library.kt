@@ -127,6 +127,8 @@ internal class Library(
     private val connection = source.id
     /** How every library's IDs read in the API: this one's as they are, another's qualified by its key. */
     private val ids = LibraryIds(connection, members.associate { it.key to it.connection })
+    /** The libraries beside this one that it serves, by connection. */
+    internal val memberConnections: Set<String> get() = members.mapTo(mutableSetOf()) { it.connection }
 
     /** Each reader's Kavita key lives in their vault; `library_reader.key_ciphertext` holds only a link generation. */
     private val vault = CredentialVault(store, { cipher }, clock)

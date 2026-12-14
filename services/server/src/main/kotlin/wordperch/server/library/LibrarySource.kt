@@ -47,9 +47,11 @@ internal fun installSource(db: Connection, generation: Int, origin: String, inst
 internal class MemberRow(
     val connection: String, val key: String, val name: String, val provider: String, val origin: String, val sealedLink: ByteArray,
 ) {
-    /** What the owner's link is sealed with, so a link can't be moved to another library's row. */
-    val context: ByteArray get() = "wordperch.library-member/v1/$connection".encodeToByteArray()
+    val context: ByteArray get() = memberLinkContext(connection)
 }
+
+/** What the owner's link to a library is sealed with, so a link can't be moved to another library's row. */
+internal fun memberLinkContext(connection: String): ByteArray = "wordperch.library-member/v1/$connection".encodeToByteArray()
 
 /** The enabled libraries beside the first, in the owner's order. */
 internal fun memberRows(db: Connection): List<MemberRow> = db.prepareStatement("""

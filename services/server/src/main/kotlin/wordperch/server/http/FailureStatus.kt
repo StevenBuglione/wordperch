@@ -48,6 +48,10 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     // A chapter is completed only once it has been read through (#181).
     "chapter_not_read" -> HttpStatusCode.Conflict
     "invalid_completion" -> HttpStatusCode.UnprocessableEntity
+    // The owner's other libraries (#186).
+    "invalid_library", "library_unreachable" -> HttpStatusCode.UnprocessableEntity
+    "library_not_found" -> HttpStatusCode.NotFound
+    "library_already_added", "library_order_changed", "first_library_fixed" -> HttpStatusCode.Conflict
     // Reading-app passwords (#129).
     "invalid_reading_app" -> HttpStatusCode.UnprocessableEntity
     "reading_app_limit" -> HttpStatusCode.TooManyRequests

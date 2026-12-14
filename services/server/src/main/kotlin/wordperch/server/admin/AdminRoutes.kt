@@ -9,12 +9,18 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.put
+import io.ktor.server.routing.post
+import io.ktor.server.routing.delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import wordperch.server.ServerContext
 import wordperch.server.http.*
 import wordperch.server.library.activeSource
+import wordperch.server.library.LibraryChange
+import wordperch.server.library.LibraryOrder
+import wordperch.server.library.NewLibrary
+import wordperch.server.library.ReaderFailure
 import java.lang.management.ManagementFactory
 import java.nio.file.Files
 import java.time.Instant
@@ -145,6 +151,42 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
         }
         call.privateResponse()
         call.respond(AdminReaders(readers))
+    }
+
+    // The owner's libraries (#186): the first one, then the others in the owner's order.
+    get("/api/v2/admin/libraries") {
+        call.owner(ctx) ?: return@get
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        call.privateResponse()
+        call.respond(setup.libraries())
+    }
+    post("/api/v2/admin/libraries") {
+        call.sourceOwner(store, ctx.config) ?: return@post
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        val body = call.sourceRequest<NewLibrary>("invalid_library", 8192) ?: return@post
+        call.privateResponse()
+        call.respond(HttpStatusCode.Created, setup.addLibrary(body))
+    }
+    put("/api/v2/admin/libraries/order") {
+        call.sourceOwner(store, ctx.config) ?: return@put
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        val body = call.sourceRequest<LibraryOrder>("invalid_library", 65536) ?: return@put
+        call.privateResponse()
+        call.respond(setup.orderLibraries(body))
+    }
+    put("/api/v2/admin/libraries/{id}") {
+        call.sourceOwner(store, ctx.config) ?: return@put
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        val id = call.parameters["id"].orEmpty()
+        val body = call.sourceRequest<LibraryChange>("invalid_library") ?: return@put
+        call.privateResponse()
+        call.respond(setup.enableLibrary(id, body))
+    }
+    delete("/api/v2/admin/libraries/{id}") {
+        call.sourceOwner(store, ctx.config) ?: return@delete
+        val setup = ctx.setup ?: throw ReaderFailure("source_not_configured")
+        call.privateResponse()
+        call.respond(setup.removeLibrary(call.parameters["id"].orEmpty()))
     }
 
     get("/api/v2/admin/settings") {

@@ -22,6 +22,23 @@ import kotlinx.serialization.Serializable
     val diskUsedBytes: Long? = null, val diskTotalBytes: Long? = null,
 )
 
+/**
+ * A library on the owner's list (#186). [first] is the one readers sign in to: it stays first and can only be replaced.
+ * [state] is "connected", "disabled" or "unavailable"; [books] is null until a reader's first sync of it.
+ */
+@Serializable data class AdminLibrary(
+    val id: String, val name: String, val kind: String, val location: String, val first: Boolean = false,
+    val state: String = "connected", val books: Int? = null,
+)
+
+/** A kind of library the owner can add: what its [location] field is called, an [example], and its [credential]'s label, if any. */
+@Serializable data class LibraryKind(val id: String, val name: String, val location: String, val example: String = "", val credential: String? = null)
+
+@Serializable data class AdminLibraries(val libraries: List<AdminLibrary> = emptyList(), val kinds: List<LibraryKind> = emptyList())
+@Serializable data class NewLibrary(val provider: String, val name: String, val location: String, val credential: String? = null)
+@Serializable data class LibraryOrder(val ids: List<String>)
+@Serializable data class LibraryChange(val enabled: Boolean)
+
 @Serializable data class AdminOverview(
     val version: String,
     val uptimeSeconds: Long,

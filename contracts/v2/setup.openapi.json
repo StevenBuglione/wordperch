@@ -2148,6 +2148,208 @@
     "/api/v2/admin/home": {"get": {"operationId": "adminHome", "summary": "The owner's Home controls with today's and tomorrow's editions", "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}, "put": {"operationId": "updateAdminHome", "summary": "Turns the household model, a theme or freezing on or off, or pins a theme", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeChange"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/admin/home/dates": {"post": {"operationId": "addAdminHomeDate", "summary": "Adds a date of the owner's, such as a book club meeting", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeDateInput"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/admin/home/dates/{id}": {"delete": {"operationId": "removeAdminHomeDate", "summary": "Removes a date of the owner's", "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}, "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}]}},
+    "/api/v2/admin/libraries": {
+      "get": {
+        "operationId": "adminLibraries",
+        "description": "Every library in the owner's order (#186): the library readers sign in to, always first, then the others. Also the kinds of library this server can add. Owner session only.",
+        "responses": {
+          "200": {
+            "description": "The libraries and the kinds that can be added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLibraries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "adminLibraryAdd",
+        "description": "Adds a library beside the first, last in the order, once it answers with the owner's link. Adding a place that was removed brings back its ID, so readers' permissions and links to its books still work.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLibrary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The libraries, the new one last",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLibraries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/libraries/order": {
+      "put": {
+        "operationId": "adminLibraryOrder",
+        "description": "Puts the libraries beside the first in this order. The first library stays first and isn't named.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The libraries in their new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLibraries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/admin/libraries/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      ],
+      "put": {
+        "operationId": "adminLibraryEnable",
+        "description": "Turns a library beside the first on or off. A disabled library stays listed and isn't served to readers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LibraryChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The libraries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLibraries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "adminLibraryRemove",
+        "description": "Takes a library beside the first off the list. What readers made with its books stays, and adding the same place again brings it back.",
+        "responses": {
+          "200": {
+            "description": "The libraries that remain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLibraries"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/admin/settings": {
       "get": {
         "operationId": "adminSettings",
@@ -8961,6 +9163,174 @@
           "readers": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/AdminReader"}
+          }
+        }
+      },
+      "AdminLibrary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "location",
+          "first",
+          "state",
+          "books"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The library's connection. Another library's is member-<key>."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "description": "The kind's name, such as Kavita."
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 2048,
+            "description": "Where the library is, as the owner gave it."
+          },
+          "first": {
+            "type": "boolean",
+            "description": "The library readers sign in to. It stays first and can only be replaced."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "disabled",
+              "unavailable"
+            ]
+          },
+          "books": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Null before a reader's first sync of it."
+          }
+        }
+      },
+      "LibraryKind": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "location",
+          "example"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string",
+            "description": "What its location is, as a field label."
+          },
+          "example": {
+            "type": "string"
+          },
+          "credential": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label of the credential it needs, or null for none."
+          }
+        }
+      },
+      "AdminLibraries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "libraries",
+          "kinds"
+        ],
+        "properties": {
+          "libraries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLibrary"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryKind"
+            }
+          }
+        }
+      },
+      "NewLibrary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "name",
+          "location"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "A kind's id."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "credential": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 4096
+          }
+        }
+      },
+      "LibraryOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "description": "Every library beside the first, once each."
+          }
+        }
+      },
+      "LibraryChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           }
         }
       },

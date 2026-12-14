@@ -4,8 +4,10 @@ package wordperch.ui.kit
 /** Lucide outline icons on a 24-unit grid, drawn with a 2-unit round stroke. */
 object WpIcons {
     val accessibility: WpIcon = WpIcon("accessibility", listOf("M13.76 17.5a5 5 0 0 0-6.88-6", "M18 19v-5.78a1 1 0 0 0-1.196-.98L13 13", "M4.24 14.5a5 5 0 0 0 6.88 6", "m5 8 2.527-2.527a1 1 0 0 1 1.091-.215l4.802 2a.5.5 0 0 1 .215.753L11.14 11.5", "M15 4a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"))
+    val arrowDown: WpIcon = WpIcon("arrow-down", listOf("M12 5v14", "m19 12-7 7-7-7"))
     val arrowLeft: WpIcon = WpIcon("arrow-left", listOf("m12 19-7-7 7-7", "M19 12H5"))
     val arrowRight: WpIcon = WpIcon("arrow-right", listOf("M5 12h14", "m12 5 7 7-7 7"))
+    val arrowUp: WpIcon = WpIcon("arrow-up", listOf("m5 12 7-7 7 7", "M12 19V5"))
     val audioLines: WpIcon = WpIcon("audio-lines", listOf("M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3"))
     val bell: WpIcon = WpIcon("bell", listOf("M10.268 21a2 2 0 0 0 3.464 0", "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"))
     val book: WpIcon = WpIcon("book", listOf("M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"))
@@ -25,6 +27,7 @@ object WpIcons {
     val ellipsis: WpIcon = WpIcon("ellipsis", listOf("M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"))
     val externalLink: WpIcon = WpIcon("external-link", listOf("M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"))
     val eye: WpIcon = WpIcon("eye", listOf("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"))
+    val gripVertical: WpIcon = WpIcon("grip-vertical", listOf("M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M8 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"))
     val headphones: WpIcon = WpIcon("headphones", listOf("M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"))
     val highlighter: WpIcon = WpIcon("highlighter", listOf("m9 11-6 6v3h9l3-3", "m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"))
     val history: WpIcon = WpIcon("history", listOf("M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"))

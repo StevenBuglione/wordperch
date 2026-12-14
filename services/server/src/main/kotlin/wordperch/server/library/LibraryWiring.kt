@@ -4,6 +4,7 @@ import wordperch.plugin.api.library.LibraryProvider
 import wordperch.plugins.kavita.Kavita
 import wordperch.plugins.kavita.KavitaLibraryProvider
 import wordperch.plugins.kavita.kavitaTrust
+import kotlinx.serialization.Serializable
 import java.net.URI
 import java.nio.file.Path
 import javax.net.ssl.SSLContext
@@ -22,14 +23,35 @@ internal object LibraryWiring {
     fun origin(value: String, allowPrivateHttp: Boolean): URI = Kavita.parse(value, allowPrivateHttp)
 
     /**
-     * A provider for a library beside the first, reached through the owner's link, or null when [provider] can't be one.
-     * A library with accounts of its own isn't shared through one person's account: everyone's progress and grants
-     * there would become theirs (docs/v2.0/platform/credential-vault.md). So Kavita isn't offered here; #133's folders
-     * are the first library that is.
+     * The kinds of library the owner can add beside the first (#186). A library with accounts of its own isn't shared
+     * through one person's account: everyone's progress and grants there would become theirs
+     * (docs/v2.0/platform/credential-vault.md). So Kavita isn't one; #133's folders are the first that is.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun shared(provider: String, base: URI): LibraryProvider? = null
+    val shared: SharedLibraries = SharedLibraries.NONE
 
     /** Trust for a library served with the owner's own certificate authority. */
     fun trust(caPath: Path?): SSLContext? = kavitaTrust(caPath)
+}
+
+/**
+ * A kind of library the owner can add beside the first: its provider's [id], the [name] the owner sees, what its
+ * [location] is ("Folder on this server") with an [example], and the label of a [credential] it needs, if any.
+ */
+@Serializable internal data class LibraryKind(
+    val id: String, val name: String, val location: String, val example: String, val credential: String? = null,
+)
+
+/** The libraries this server can open beside the first, and how it opens one. */
+internal interface SharedLibraries {
+    val kinds: List<LibraryKind>
+
+    /** A provider for the library at [location], or null when [provider] isn't one of [kinds]. */
+    fun open(provider: String, location: String): LibraryProvider?
+
+    companion object {
+        val NONE = object : SharedLibraries {
+            override val kinds = emptyList<LibraryKind>()
+            override fun open(provider: String, location: String): LibraryProvider? = null
+        }
+    }
 }

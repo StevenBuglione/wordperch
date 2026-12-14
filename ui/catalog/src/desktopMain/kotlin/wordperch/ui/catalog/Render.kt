@@ -341,6 +341,10 @@ private val shots = listOf(
     // bounds for OpenRouter, and without for OpenAI.
     Shot("ai-consent", clicks = listOf("May run Explain, Recaps and Quizzes · Needs sign-in again", "Sending your text")) { it.tour = "settings:Intelligence" },
     Shot("ai-consent-openai", clicks = listOf("May run Explain", "Sending your text")) { it.tour = "settings:Intelligence" },
+    Shot("admin-libraries") { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
+    Shot("admin-libraries-add", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
+    Shot("admin-libraries-remove", clicks = listOf("Remove")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
+    Shot("admin-libraries-none", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
@@ -640,7 +644,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -736,7 +740,8 @@ fun main(args: Array<String>) {
         pluginUiFixture = shot.key.startsWith("plugin-ui-"),
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
-        loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" })
+        loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
+        librariesFixture = shot.key.takeIf { it.startsWith("admin-libraries") }?.let { if (it == "admin-libraries-none") "none" else "list" })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.

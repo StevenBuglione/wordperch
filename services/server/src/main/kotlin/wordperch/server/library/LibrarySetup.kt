@@ -28,6 +28,8 @@ internal class LibrarySetup(
     private val caPath: Path? = null,
     private val clock: Clock = Clock.systemUTC(),
     private val comparisons: Boolean = false,
+    /** The kinds of library the owner can add beside the first (#186). */
+    private val shared: SharedLibraries = LibraryWiring.shared,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(LibrarySetup::class.java)
     private val lock = Mutex()
@@ -139,13 +141,91 @@ internal class LibrarySetup(
         SourceReplacementResult(source.generation)
     }
 
+    /** Every library in the owner's order, the first one first, and the kinds the owner can add (#186). */
+    suspend fun libraries(): AdminLibraries = withContext(Dispatchers.IO) {
+        val served = active?.memberConnections.orEmpty()
+        val list = store.dataSource.connection.use { db ->
+            buildList {
+                activeSource(db)?.let { home ->
+                    add(AdminLibrary(home.id, "Kavita", "Kavita", home.origin, first = true,
+                        state = if (active != null) "connected" else "unavailable", books = libraryBooks(db, home.id)))
+                }
+                for (m in memberEntries(db)) add(AdminLibrary(m.connection, m.name, shared.kinds.firstOrNull { it.id == m.provider }?.name ?: m.provider,
+                    m.location, first = false, state = when { !m.enabled -> "disabled"; m.connection in served -> "connected"; else -> "unavailable" },
+                    books = libraryBooks(db, m.connection)))
+            }
+        }
+        AdminLibraries(list, shared.kinds)
+    }
+
+    /** Adds a library beside the first, once it answers with the owner's link, and serves it at once. */
+    suspend fun addLibrary(input: NewLibrary): AdminLibraries = lock.withLock {
+        val name = libraryName(input.name)
+        val location = input.location.trim()
+        if (location.isEmpty() || location.length > 2048 || location.any(Char::isISOControl)) throw ReaderFailure("invalid_library")
+        val kind = shared.kinds.firstOrNull { it.id == input.provider } ?: throw ReaderFailure("invalid_library")
+        val credential = input.credential?.takeIf { it.isNotEmpty() }
+        if ((kind.credential != null) != (credential != null)) throw ReaderFailure("invalid_library")
+        if (active == null) throw ReaderFailure("source_not_configured")
+        val link = credential.orEmpty()
+        val provider = try { shared.open(kind.id, location) } catch (_: Exception) { null } ?: throw ReaderFailure("library_unreachable")
+        provider.use {
+            try { it.libraries(ReaderLink(link)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                throw ReaderFailure("library_unreachable")
+            }
+        }
+        val cipher = withContext(Dispatchers.IO) { encryptionKey() }
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (memberEntries(db).any { it.provider == kind.id && it.location == location }) throw ReaderFailure("library_already_added")
+                val (key, reused) = memberPlace(db, name, location)
+                val sealed = cipher.encrypt(link.encodeToByteArray(), memberLinkContext("member-$key"))
+                insertMember(db, key, reused, name, kind.id, location, sealed, clock.instant().epochSecond)
+            }
+        }
+        reload(cipher)
+        libraries()
+    }
+
+    /** Puts the libraries beside the first in [order]. The first stays first. */
+    suspend fun orderLibraries(order: LibraryOrder): AdminLibraries = changeMembers { db, now -> orderMembers(db, order.ids, now) }
+
+    suspend fun enableLibrary(id: String, change: LibraryChange): AdminLibraries = changeMembers { db, now ->
+        if (activeSource(db)?.id == id) throw ReaderFailure("first_library_fixed")
+        enableMember(db, id, change.enabled, now)
+    }
+
+    /** Takes a library off the list. What readers made with its books stays, and adding the same place again brings it back. */
+    suspend fun removeLibrary(id: String): AdminLibraries = changeMembers { db, now ->
+        if (activeSource(db)?.id == id) throw ReaderFailure("first_library_fixed")
+        removeMember(db, id, now)
+    }
+
+    private suspend fun changeMembers(change: (java.sql.Connection, Long) -> Unit): AdminLibraries = lock.withLock {
+        val cipher = withContext(Dispatchers.IO) {
+            store.transaction { db -> change(db, clock.instant().epochSecond) }
+            encryptionKey()
+        }
+        reload(cipher)
+        libraries()
+    }
+
+    /** Serves the libraries as they are now listed: the first one unchanged, the others opened again in the owner's order. */
+    private suspend fun reload(cipher: com.google.crypto.tink.Aead) = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+        val source = store.dataSource.connection.use(::activeSource) ?: return@withContext
+        val base = parse(source.origin)
+        val previous = active
+        active = Library(store, source, base, cipher, admitReaders, assets, pageSize, clock, trust(base), comparisons, members = members(cipher))
+        previous?.close()
+    }
+
     /**
      * The libraries beside the first that this server can reach, in the owner's order. One whose provider isn't built in
      * here, or whose link no longer opens, is left out with a warning, and the others still serve readers.
      */
     private fun members(cipher: com.google.crypto.tink.Aead): List<MemberLibrary> =
         store.dataSource.connection.use(::memberRows).mapNotNull { row ->
-            val provider = try { LibraryWiring.shared(row.provider, URI(row.origin)) } catch (_: Exception) { null }
+            val provider = try { shared.open(row.provider, row.origin) } catch (_: Exception) { null }
             val link = try { cipher.decrypt(row.sealedLink, row.context).decodeToString() } catch (_: java.security.GeneralSecurityException) { null }
             if (provider == null || link == null) {
                 provider?.close()

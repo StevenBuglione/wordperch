@@ -10,6 +10,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
 class WordPerchClientTest {
@@ -112,6 +113,25 @@ class WordPerchClientTest {
         assertEquals("@shelf/item-α10", client.seriesDetail("@shelf/item-α10").id)
         client.authorDetail("@shelf/7")
         assertEquals(listOf("/api/v2/series/%40shelf%2Fitem-%CE%B110", "/api/v2/authors/%40shelf%2F7"), seen)
+    }
+
+    @Test fun theOwnersLibraryChangesCarryTheServersOriginAndTheirCodes() = runTest {
+        val seen = mutableListOf<String>()
+        val list = """{"libraries":[{"id":"home","name":"Kavita","kind":"Kavita","location":"http://kavita:5000","first":true,"state":"connected","books":3}],"kinds":[]}"""
+        val engine = MockEngine { request ->
+            seen += "${request.method.value} ${request.url.encodedPath} ${request.headers["Origin"]}"
+            if (request.method.value == "POST") respond("""{"code":"library_unreachable"}""", HttpStatusCode.UnprocessableEntity, jsonHeaders)
+            else respond(list, HttpStatusCode.OK, jsonHeaders)
+        }
+        val client = WordPerchClient("https://x.test:8443", engine = HttpClient(engine))
+        assertEquals(listOf(true), client.adminLibraries().libraries.map { it.first })
+        assertEquals("library_unreachable", assertFailsWith<ApiException> { client.addLibrary(NewLibrary("folder", "Shelf", "/srv/books")) }.code)
+        client.orderLibraries(listOf("member-b", "member-a"))
+        client.enableLibrary("member-a", false)
+        client.removeLibrary("member-a")
+        assertEquals(listOf("GET /api/v2/admin/libraries null", "POST /api/v2/admin/libraries https://x.test:8443",
+            "PUT /api/v2/admin/libraries/order https://x.test:8443", "PUT /api/v2/admin/libraries/member-a https://x.test:8443",
+            "DELETE /api/v2/admin/libraries/member-a https://x.test:8443"), seen)
     }
 
     @Test fun failuresCarryTheServerCode() = runTest {
