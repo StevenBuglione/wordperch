@@ -25,6 +25,19 @@ Core's side is [`ReaderProviders`](../../../services/server/src/main/kotlin/word
 - A task runs only if its exact capability is declared **and** the reader's connection permits it on the shared inference path (`ReaderConnection.permits`). Claude is the only server-held path qualified today, so a new provider stays unavailable until its path is qualified in `shared/core`.
 - Provider failures become `<provider id>_<problem>` reasons. An undeclared task or modality is `intelligence_conflict`.
 
+## Route per task
+
+**Decided December 13, 2026, by the parent session under the owner's delegation.** This reconciles [#154](https://github.com/StevenBuglione/wordperch/issues/154), which keeps plain HTTP providers in the server process, with [#157](https://github.com/StevenBuglione/wordperch/issues/157), which makes OpenCode the harness for API keys and OpenRouter. WordPerch chooses the route by **whether the task needs tools, not by provider**.
+
+| Task | Route | Needs |
+| --- | --- | --- |
+| Tool-free: Explain, quiz, recap, word help, and any other single structured completion | A built-in in-process provider, `IN_PROCESS` with `READER_KEY` ([#172](https://github.com/StevenBuglione/wordperch/issues/172)) | Nothing beyond the server |
+| Agent tasks that use tools: WordPerch MCP ([#109](https://github.com/StevenBuglione/wordperch/issues/109)), `/work` files, the web | The OpenCode recipe, `HARNESS` ([#157](https://github.com/StevenBuglione/wordperch/issues/157)), optional | Docker or Podman |
+
+- The reader chooses a provider and an account once. WordPerch picks the route for each task. Both routes use the same key from the reader's vault ([#91](https://github.com/StevenBuglione/wordperch/issues/91)); the recipe route passes it into the container.
+- Without a container engine, agent tasks show "Needs Docker or Podman on your server". Tool-free tasks keep working.
+- Both routes record the same receipt and `Usage` shape, and keep [#68](https://github.com/StevenBuglione/wordperch/issues/68)'s guarantees: the named route only, a receipt that matches the provider's generation record, and cancellation that closes the upstream request.
+
 ## Answers to the research questions
 
 **Do provider terms allow server-side use of a personal plan?** This is tracked per provider, not decided by the contract. The contract makes the existing rule enforceable: a provider cannot run for a reader until its `InferencePath` is qualified for server-held connections, and its declaration cannot widen that path.
@@ -60,7 +73,7 @@ Core's side is [`ReaderProviders`](../../../services/server/src/main/kotlin/word
 | --- | --- | --- |
 | Claude | `ClaudeProvider` behind the contract. `ClaudeReaders` is a thin blocking view over `ReaderProviders` for the lab and tests. | Routes and Settings ([#155](https://github.com/StevenBuglione/wordperch/issues/155)); the managed image from the recipe ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). |
 | Antigravity | Developer lab only. | A built-in provider with an ACP recipe ([#156](https://github.com/StevenBuglione/wordperch/issues/156)). |
-| OpenRouter, API keys | Device-side `shared/accounts`. | A server-side provider with `READER_KEY` (#91 vault), or the OpenCode recipe ([#157](https://github.com/StevenBuglione/wordperch/issues/157)). |
+| OpenRouter, API keys | Device-side `shared/accounts`. | The in-process provider for tool-free tasks ([#172](https://github.com/StevenBuglione/wordperch/issues/172)), and the OpenCode recipe for agent tasks ([#157](https://github.com/StevenBuglione/wordperch/issues/157)). See [route per task](#route-per-task). |
 | ChatGPT and Codex | Device-side runtime (`apps/connector`, `apps/personal`, `RuntimeBroker`). | A server-side provider after the terms review ([#170](https://github.com/StevenBuglione/wordperch/issues/170)); then retire the device-side runtime ([#171](https://github.com/StevenBuglione/wordperch/issues/171)). |
 | Ollama | `LocalReadingProvider` behind `ReadingProvider`. | `IntelligenceProvider` with account `NONE`, as the core boundary's first deliverable ([#169](https://github.com/StevenBuglione/wordperch/issues/169)). |
 
