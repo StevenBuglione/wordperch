@@ -84,6 +84,8 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
     val reason: String? = null,
     /** The harness that runs it, such as `opencode`: Settings lists it under that harness (#207). */
     val harness: String? = null,
+    /** The provider's declared badge letters (#202), such as `OR`: the chat's account picker draws them (#211). */
+    val monogram: String? = null,
 )
 
 /**
@@ -175,7 +177,7 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
             AiConnection(entry.id, entry.label, entry.domain, state, entry.method, kept?.lastUsedAt,
                 entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" },
                 declared.tasks.map { it.task }, entry.cost ?: declared.disclosure.cost,
-                entry.dataHandling ?: declared.disclosure.dataHandling, notFor, entry.harness)
+                entry.dataHandling ?: declared.disclosure.dataHandling, notFor, entry.harness, declared.branding?.monogram)
         }
         call.privateResponse()
         call.respond(AiConnections(connections, signInHere = token != null))

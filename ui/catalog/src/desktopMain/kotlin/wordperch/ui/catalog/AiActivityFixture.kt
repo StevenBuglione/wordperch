@@ -46,16 +46,16 @@ internal fun AppModel.withAiActivity(open: Boolean = false) {
 /** The composer chip's accounts, as a reader with a Claude plan, a ChatGPT plan and the free route would see them. */
 internal val chatModels = wordperch.study.AiModels(
     accounts = listOf(
-        wordperch.study.AiModelAccount("claude", "anthropic", "Claude", "C", "your plan", "Uses your Claude plan’s limits",
+        wordperch.study.AiModelAccount("claude", "anthropic", "Claude", "CL", "your plan", "Uses your Claude plan’s limits",
             "Sent to Anthropic under your plan’s settings", models = listOf(
                 wordperch.study.AiModel("opus-5.5", "Opus 5.5", "Best for long, careful answers"),
                 wordperch.study.AiModel("sonnet-5.5", "Sonnet 5.5", "Fast and thorough"),
                 wordperch.study.AiModel("haiku-5.5", "Haiku 5.5", "Quickest"))),
-        wordperch.study.AiModelAccount("chatgpt", "openai", "ChatGPT", "G", "your plan", "Uses your ChatGPT plan’s limits",
+        wordperch.study.AiModelAccount("chatgpt", "openai", "ChatGPT", "CG", "your plan", "Uses your ChatGPT plan’s limits",
             "Sent to OpenAI under your plan’s settings", models = listOf(
                 wordperch.study.AiModel("gpt-5.5", "GPT-5.5", "Best for long answers"),
                 wordperch.study.AiModel("gpt-5.5-mini", "GPT-5.5 mini", "Quicker"))),
-        wordperch.study.AiModelAccount("openrouter-free", "openrouter", "Free · OpenRouter", "O", null, "No cost. Answers one request at a time",
+        wordperch.study.AiModelAccount("openrouter-free", "openrouter", "Free · OpenRouter", "OR", null, "No cost. Answers one request at a time",
             "Free models may keep what’s sent", free = true, models = listOf(wordperch.study.AiModel("free", "Any free model"))),
     ),
     defaults = mapOf("ask" to wordperch.study.AiModelChoice("claude", "opus-5.5")),

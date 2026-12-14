@@ -3,8 +3,9 @@ package wordperch.ui.screens
 import wordperch.client.AiConnection
 import wordperch.ui.screens.ai.ProviderFamily
 import wordperch.ui.screens.ai.byFamily
-import wordperch.ui.screens.ai.freeNoticeKey
-import wordperch.ui.screens.ai.freeRoute
+import wordperch.ui.screens.ai.FREE_COST
+import wordperch.ui.screens.ai.PAID_ROUTER_COST
+import wordperch.ui.screens.ai.chatLines
 import wordperch.ui.screens.ai.pickerAction
 import wordperch.ui.screens.ai.sendRefusal
 import kotlin.test.Test
@@ -34,10 +35,17 @@ class ProvidersTest {
         assertNull(conn("codex", "not_for_you").pickerAction())
     }
 
-    @Test fun onlyOpenRouterThroughOpenCodeIsTheFreeRoute() {
-        assertTrue(conn("openrouter", method = "api_key", harness = "opencode").freeRoute)
-        assertFalse(conn("openrouter", method = "api_key").freeRoute)
-        assertFalse(conn("claude", harness = "opencode").freeRoute)
+    @Test fun openRouterSaysWhatItCostsByFreeModelsOnly() {
+        val router = conn("openrouter", method = "api_key", harness = "opencode").copy(cost = "Paid from your own OpenRouter credits.")
+        assertEquals(FREE_COST, router.chatLines(freeOnly = true).first)
+        assertEquals(PAID_ROUTER_COST, router.chatLines(freeOnly = false).first)
+    }
+
+    @Test fun chatGptSaysWhatAQuestionSendsNotWhatTalkSends() {
+        val chatgpt = conn("chatgpt").copy(dataHandling = "Sends what you say to OpenAI while you talk.")
+        assertEquals("Sends the passage you choose and your question to OpenAI.", chatgpt.chatLines(true).second)
+        val claude = conn("claude").copy(cost = "Uses your Claude plan's allowance.", dataHandling = "Sends the passage to Anthropic.")
+        assertEquals("Uses your Claude plan's allowance." to "Sends the passage to Anthropic.", claude.chatLines(true))
     }
 
     @Test fun aRefusedQuestionSaysWhyAndThatNothingWasSent() {
@@ -46,8 +54,4 @@ class ProvidersTest {
         assertTrue(sendRefusal("something_new").endsWith("Nothing was sent."))
     }
 
-    @Test fun theFreeNoticeIsRememberedPerReader() {
-        assertEquals("ai.freeNotice.r1", freeNoticeKey("r1"))
-        assertEquals("ai.freeNotice.display", freeNoticeKey(null))
-    }
 }

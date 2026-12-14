@@ -120,10 +120,10 @@ internal fun ChatConversation(
     var connecting by remember { mutableStateOf(false) }
     // The free-model notice comes before the first answer from a free model; this is what waits on it.
     var afterNotice by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val noticeKey = freeNoticeKey((model.session as? wordperch.ui.screens.Session.Reader)?.profile?.id)
+    // The server's own record of the free models' terms (#207) decides, so one agreement holds on every device.
     fun freeFirst(next: AiModelChoice?, then: () -> Unit) {
-        val free = models.resolve(next)?.first?.free == true
-        if (free && model.platform.store.get(noticeKey) == null) afterNotice = then else then()
+        if (models.resolve(next)?.first?.free != true) { then(); return }
+        scope.launch { if (model.freeTermsAccepted()) then() else afterNotice = then }
     }
     var bookChip by remember(threadId) { mutableStateOf(true) }
     val live = thread?.liveTask
@@ -208,7 +208,7 @@ internal fun ChatConversation(
     }
     if (connecting) ProviderPicker(model) { connecting = false }
     afterNotice?.let { then ->
-        FreeModelNotice(onUse = { model.platform.store.put(noticeKey, "seen"); afterNotice = null; then() }, onCancel = { afterNotice = null })
+        FreeModelNotice(model, onAccepted = { afterNotice = null; then() }, onCancel = { afterNotice = null })
     }
 }
 
@@ -559,11 +559,14 @@ private fun ModelSheet(models: AiModels, choice: AiModelChoice?, onClose: () -> 
             WpSheet("Model for this chat", Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 4.dp)) {
                     for (account in models.accounts) {
-                        Column(Modifier.padding(top = if (tv) 18.dp else 12.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            WpText(account.account?.let { "${account.label} · $it" } ?: account.label, if (tv) 26f else 16f, c.text1,
-                                Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-                            WpText(account.costLine, if (tv) 22f else 13f, c.text2)
-                            WpText(account.privacyLine, if (tv) 22f else 13f, if (account.free) c.accent("amber") ?: c.text2 else c.text3)
+                        Row(Modifier.padding(top = if (tv) 18.dp else 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
+                            ProviderBadge(account.monogram, if (tv) 48f else 32f)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                WpText(account.account?.let { "${account.label} · $it" } ?: account.label, if (tv) 26f else 16f, c.text1,
+                                    Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+                                WpText(account.costLine, if (tv) 22f else 13f, c.text2)
+                                WpText(account.privacyLine, if (tv) 22f else 13f, if (account.free) c.accent("amber") ?: c.text2 else c.text3)
+                            }
                         }
                         val rows = if (account.free) account.models.take(1) else account.models
                         for (m in rows) {

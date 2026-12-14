@@ -687,6 +687,8 @@ sealed class ViewNode {
     val reason: String? = null,
     /** The harness that runs it, such as `opencode`: Settings lists it under that harness (#207). */
     val harness: String? = null,
+    /** The provider's declared badge letters (#202), such as `OR`. */
+    val monogram: String? = null,
 )
 /** The reader's AI connections. [signInHere] is false on a TV, which only shows them and a QR code. */
 @Serializable data class AiConnections(val connections: List<AiConnection> = emptyList(), val signInHere: Boolean = false)
