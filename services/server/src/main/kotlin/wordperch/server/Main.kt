@@ -224,10 +224,12 @@ private fun run(args: Array<String>) {
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
     )?.let { wordperch.server.auth.OpenIdConnect(it) }
+    // Agent images are checked once a day and updated only while idle, or only on request (#154).
+    val agentImages = wordperch.server.providers.AgentImages.system(env, state)
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env), oidc = oidc)
+                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages)
         }.start(wait = true)
     } finally {
         setup.active?.close()
@@ -270,6 +272,7 @@ internal fun Application.wordperch(
     oidc: wordperch.server.auth.OpenIdConnect? = null,
     providerSessions: wordperch.server.auth.ProviderSessions? = oidc?.let { wordperch.server.auth.ProviderSessions(store, it, { setup?.active }) },
     agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
+    agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
 ) {
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
@@ -363,7 +366,7 @@ internal fun Application.wordperch(
             }
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime)
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -474,4 +477,6 @@ internal class ServerContext(
     val providerSessions: wordperch.server.auth.ProviderSessions? = null,
     /** The container engine and agent programs, for the owner's status (#178). */
     val agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
+    /** The agent images' update schedule and its results (#154). */
+    val agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
 )

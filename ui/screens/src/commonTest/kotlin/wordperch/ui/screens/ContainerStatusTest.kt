@@ -8,7 +8,10 @@ import wordperch.client.ContainerEngine
 import wordperch.client.HarnessReadiness
 import wordperch.ui.screens.setup.containerEngine
 import wordperch.ui.screens.setup.containersNote
+import wordperch.ui.screens.setup.harnessCheckNote
 import wordperch.ui.screens.setup.harnessState
+import wordperch.ui.screens.setup.updateSchedule
+import wordperch.client.HarnessCheck
 
 /** The owner's container status in words (#178). */
 class ContainerStatusTest {
@@ -43,5 +46,16 @@ class ContainerStatusTest {
             containersNote(AgentRuntimeStatus(unavailable = "The container engine did not answer")))
         assertEquals("No agent program is installed yet, so tasks that use tools can’t run. Everything else still works.",
             containersNote(AgentRuntimeStatus(engine, harnesses = listOf(claude("not_installed")))))
+    }
+
+    @Test fun theUpdateScheduleAndAFailedCheckAreExplained() {
+        assertEquals("Daily, while not in use", updateSchedule(AgentRuntimeStatus()))
+        assertEquals("When you ask", updateSchedule(AgentRuntimeStatus(updates = "manual")))
+        assertNull(harnessCheckNote(claude("ready")))
+        assertNull(harnessCheckNote(claude("ready").copy(lastCheck = HarnessCheck(1, "unchanged"))))
+        assertEquals("The last Claude update didn’t go through, so the current version stays in place. Claude did not start.",
+            harnessCheckNote(claude("ready").copy(lastCheck = HarnessCheck(1, "failed", listOf("Claude did not start")))))
+        assertEquals("A Claude update is waiting until no one is using it.",
+            harnessCheckNote(claude("ready").copy(lastCheck = HarnessCheck(1, "waiting_for_idle"))))
     }
 }

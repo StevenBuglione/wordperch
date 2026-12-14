@@ -102,8 +102,23 @@ class EgressProxy internal constructor(
  * Builds the proxy image from [binary], a static build of `tools/dev/opencode/egress`, `FROM scratch` with nothing else
  * in it. The tag and the `dev.wordperch.egress.sha256` label carry the binary's digest. Nothing is pulled.
  */
-fun AgentRuntime.buildEgressImage(binary: Path): String {
-    val bytes = Files.readAllBytes(binary)
+fun AgentRuntime.buildEgressImage(binary: Path): String = buildEgressImage(Files.readAllBytes(binary))
+
+/**
+ * Builds the proxy image from the static build that ships with the server for the engine's architecture
+ * (`wordperch/agent/egress-linux-<arch>` on the classpath, built by `:services:server:egressJar`). Refused when this
+ * server was built without it.
+ */
+fun AgentRuntime.buildBundledEgressImage(classLoader: ClassLoader = EgressProxy::class.java.classLoader): String {
+    val architecture = ready().facts.architecture
+    if (architecture !in setOf("amd64", "arm64")) throw SandboxRefused("The egress proxy is not built for $architecture engines")
+    val bytes = classLoader.getResourceAsStream("wordperch/agent/egress-linux-$architecture")?.use { it.readBytes() }
+        ?: throw SandboxRefused("This server was built without the egress proxy")
+    return buildEgressImage(bytes)
+}
+
+/** Builds the proxy image from a static build of `tools/dev/opencode/egress`. */
+fun AgentRuntime.buildEgressImage(bytes: ByteArray): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     return buildImage("localhost/wordperch-egress:${digest.take(16)}", listOf(TarEntry("egress", bytes, 0x1ed)),
         EgressProxy.USER, listOf("/egress"), mapOf(EgressProxy.LABEL to digest))

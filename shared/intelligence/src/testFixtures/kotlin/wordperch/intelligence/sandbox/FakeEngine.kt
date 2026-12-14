@@ -39,6 +39,8 @@ class FakeEngine(
     var kind: EngineKind = EngineKind.PODMAN,
     var rootless: Boolean = true,
     var reportRootlessInCompat: Boolean = false,
+    /** What `/version` reports as `Arch`, in the engine's own spelling. */
+    var architecture: String = "x86_64",
 ) : EngineTransport {
     data class Call(val method: String, val path: String, val body: JsonElement?)
 
@@ -132,7 +134,7 @@ class FakeEngine(
         val route = path.removePrefix("/v1.41")
         val bare = route.substringBefore('?')
         return when {
-            method == "GET" && bare == "/version" -> reply(200, buildJsonObject { put("Version", "5.4.0"); put("ApiVersion", "1.41") })
+            method == "GET" && bare == "/version" -> reply(200, buildJsonObject { put("Version", "5.4.0"); put("ApiVersion", "1.41"); put("Arch", architecture) })
             method == "GET" && bare == "/info" -> reply(200, buildJsonObject {
                 putJsonArray("SecurityOptions") {
                     add(JsonPrimitive("name=seccomp,profile=default"))

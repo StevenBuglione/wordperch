@@ -1020,6 +1020,10 @@ private fun AgentContainers(status: Live<AgentRuntimeStatus>) {
     SettingLine("Containers", containerEngine(value))
     value.warning?.let { WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 12.dp), lineHeight = 20f / 14f) }
     for (harness in value.harnesses) SettingLine(harness.label, harnessState(harness))
+    if (value.engine != null) SettingLine("Updates", updateSchedule(value))
+    for (harness in value.harnesses) harnessCheckNote(harness)?.let {
+        WpText(it, 14f, c.text2, Modifier.padding(start = 4.dp, top = 12.dp), lineHeight = 20f / 14f)
+    }
     containersNote(value)?.let { WpText(it, 13f, c.text3, Modifier.padding(top = 14.dp, start = 4.dp), lineHeight = 18f / 13f) }
 }
 
@@ -1040,6 +1044,21 @@ internal fun harnessState(harness: HarnessReadiness): String = when (harness.sta
     "update_available" -> "Update available"
     "not_installed" -> "Not installed"
     else -> "Needs Docker or Podman"
+}
+
+/** How agent programs are kept up to date (#154). */
+internal fun updateSchedule(status: AgentRuntimeStatus): String =
+    if (status.updates == "manual") "When you ask" else "Daily, while not in use"
+
+/** One sentence when the last update check of [harness] failed or is waiting; the working version stays in place. */
+internal fun harnessCheckNote(harness: HarnessReadiness): String? {
+    val check = harness.lastCheck ?: return null
+    return when (check.outcome) {
+        "failed" -> "The last ${harness.label} update didn’t go through, so the current version stays in place." +
+            (check.reasons.firstOrNull()?.let { " ${it.trimEnd('.')}." } ?: "")
+        "waiting_for_idle" -> "A ${harness.label} update is waiting until no one is using it."
+        else -> null
+    }
 }
 
 /** One sentence when no agent program can run, so the owner knows what still works. */

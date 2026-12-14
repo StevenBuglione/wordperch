@@ -41,8 +41,12 @@ import kotlinx.serialization.Serializable
 @Serializable data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean, val virtualMachine: Boolean = false)
 
 /** One agent program: `ready`, `update_available`, `not_installed` or `needs_engine`. */
+/** The last update check of one agent program (#154): `updated`, `unchanged`, `failed` or `waiting_for_idle`. */
+@Serializable data class HarnessCheck(val at: Long, val outcome: String, val reasons: List<String> = emptyList())
+
 @Serializable data class HarnessReadiness(
     val id: String, val label: String, val version: String, val installed: String? = null, val state: String,
+    val lastCheck: HarnessCheck? = null,
 )
 
 /** The agent runtime's status for the owner (#178). [warning] is set for a rootful engine. */
@@ -51,6 +55,8 @@ import kotlinx.serialization.Serializable
     val warning: String? = null,
     val unavailable: String? = null,
     val harnesses: List<HarnessReadiness> = emptyList(),
+    /** `daily` (once a day, applied only while idle) or `manual`. */
+    val updates: String = "daily",
 )
 
 @Serializable data class AdminDevice(val id: String, val name: String, val expiresAt: Long)

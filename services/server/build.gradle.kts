@@ -89,3 +89,50 @@ kotlin.sourceSets.test {
     kotlin.srcDir(rootDir.resolve("shared/lab/src/main/kotlin"))
     kotlin.srcDir(rootDir.resolve("shared/lab/src/test/kotlin"))
 }
+
+// The egress proxy that agent containers reach the internet through (#154, #176). It ships with the server for each
+// Linux architecture an engine (or the Linux VM of Docker Desktop or Podman machine) runs, in its own jar on the
+// distribution's classpath. It is built here from tools/dev/opencode/egress with the local Go (WORDPERCH_GO or `go` on
+// PATH), as a static binary; nothing is downloaded (GOPROXY=off). Without Go the distribution is built without it, and
+// agent programs then refuse to start; `-Pwordperch.egress=required` (household releases) fails the build instead.
+// Tests never need it: they use stand-ins.
+val egressSource = rootDir.resolve("tools/dev/opencode")
+val egressOutput = layout.buildDirectory.dir("egress/classes")
+val goTool: String? = providers.environmentVariable("WORDPERCH_GO").orNull?.takeIf { File(it).canExecute() }
+    ?: System.getenv("PATH").orEmpty().split(File.pathSeparator).map { File(it, "go") }.firstOrNull { it.canExecute() }?.path
+val egressRequired = providers.gradleProperty("wordperch.egress").orNull == "required"
+val egressBinaries = listOf("amd64", "arm64").map { arch ->
+    tasks.register<Exec>("egressLinux${arch.replaceFirstChar(Char::uppercase)}") {
+        group = "distribution"
+        description = "Builds the egress proxy for linux/$arch with the local Go."
+        val output = egressOutput.map { it.file("wordperch/agent/egress-linux-$arch") }
+        val cache = layout.buildDirectory.dir("egress/go")
+        inputs.dir(egressSource.resolve("egress"))
+        inputs.file(egressSource.resolve("go.mod"))
+        outputs.file(output)
+        onlyIf("Go is installed") {
+            if (goTool == null && egressRequired) throw GradleException("Go is needed to build the egress proxy (set WORDPERCH_GO or put go on PATH)")
+            if (goTool == null) logger.warn("Go not found: the server is built without the egress proxy, so agent programs cannot start.")
+            goTool != null
+        }
+        workingDir(egressSource)
+        executable(goTool ?: "go")
+        environment("CGO_ENABLED", "0")
+        environment("GOOS", "linux")
+        environment("GOARCH", arch)
+        environment("GOPROXY", "off")
+        environment("GOTOOLCHAIN", "local")
+        environment("GOFLAGS", "-trimpath -mod=mod -buildvcs=false")
+        environment("GOCACHE", cache.get().dir("cache").asFile.path)
+        environment("GOPATH", cache.get().dir("path").asFile.path)
+        args("build", "-ldflags=-s -w -buildid=", "-o", output.get().asFile.path, "./egress")
+    }
+}
+val egressJar = tasks.register<Jar>("egressJar") {
+    group = "distribution"
+    archiveBaseName = "wordperch-egress"
+    from(egressOutput)
+    dependsOn(egressBinaries)
+}
+tasks.named<CreateStartScripts>("startScripts") { classpath = classpath!! + files(egressJar) }
+distributions.main { contents { into("lib") { from(egressJar) } } }

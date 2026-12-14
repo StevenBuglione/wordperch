@@ -2,7 +2,9 @@ package wordperch.server.admin
 
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -14,15 +16,21 @@ import wordperch.intelligence.sandbox.HarnessState
 import wordperch.intelligence.sandbox.RuntimeReport
 import wordperch.intelligence.sandbox.RuntimeStatus
 import wordperch.server.ServerContext
+import wordperch.server.http.error
 import wordperch.server.http.privateResponse
+import wordperch.server.providers.AgentImages
 import wordperch.server.providers.ClaudeProvider
 
 /** The container engine WordPerch found. No socket path, image id or account detail. */
 @Serializable internal data class ContainerEngine(val kind: String, val version: String, val rootless: Boolean, val virtualMachine: Boolean)
 
+/** The last update check of one program: `updated`, `unchanged`, `failed` or `waiting_for_idle`, and why it failed. */
+@Serializable internal data class HarnessCheck(val at: Long, val outcome: String, val reasons: List<String> = emptyList())
+
 /** One agent program: the version its recipe expects, the version installed, and `ready`, `update_available`, `not_installed` or `needs_engine`. */
 @Serializable internal data class HarnessReadiness(
     val id: String, val label: String, val version: String, val installed: String?, val state: String,
+    val lastCheck: HarnessCheck? = null,
 )
 
 /** The agent runtime as the owner's AI page shows it (#178). */
@@ -33,6 +41,8 @@ import wordperch.server.providers.ClaudeProvider
     /** Why no engine can be used, when none can. */
     val unavailable: String?,
     val harnesses: List<HarnessReadiness>,
+    /** `daily` (checked once a day, updated only while idle) or `manual`. */
+    val updates: String = "daily",
 )
 
 /**
@@ -66,7 +76,7 @@ internal fun interface AgentRuntimeProbe {
     }
 }
 
-internal fun RuntimeReport.view() = AgentRuntimeStatus(
+internal fun RuntimeReport.view(images: AgentImages = AgentImages.none()) = AgentRuntimeStatus(
     engine = engine?.let { ContainerEngine(if (it.kind == EngineKind.PODMAN) "podman" else "docker", it.version, it.rootless, it.virtualMachine) },
     warning = warning,
     unavailable = unavailable,
@@ -76,8 +86,11 @@ internal fun RuntimeReport.view() = AgentRuntimeStatus(
             HarnessState.UPDATE_AVAILABLE -> "update_available"
             HarnessState.NOT_INSTALLED -> "not_installed"
             HarnessState.NEEDS_ENGINE -> "needs_engine"
+        }, images.last()[it.harness.program]?.let { check ->
+            HarnessCheck(check.at.epochSecond, check.outcome.name.lowercase(), check.reasons)
         })
     },
+    updates = images.schedule,
 )
 
 /** The container engine and the agent programs, for the server's owner only. */
@@ -86,6 +99,15 @@ internal fun Route.agentRuntimeRoutes(ctx: ServerContext) {
         call.owner(ctx) ?: return@get
         val report = withContext(Dispatchers.IO) { ctx.agentRuntime.report() }
         call.privateResponse()
-        call.respond(report.view())
+        call.respond(report.view(ctx.agentImages))
+    }
+    // The owner's manual update: check now, build if the recipe changed, qualify, and switch only while idle.
+    post("/api/v2/admin/agent-runtime/{program}/update") {
+        call.owner(ctx) ?: return@post
+        call.privateResponse()
+        val program = call.parameters["program"].orEmpty()
+        if (!Regex("[a-z][a-z0-9-]{0,31}").matches(program) || !ctx.agentImages.request(program))
+            return@post call.error(HttpStatusCode.NotFound, "harness_not_found")
+        call.respond(HttpStatusCode.Accepted, mapOf("status" to "checking"))
     }
 }

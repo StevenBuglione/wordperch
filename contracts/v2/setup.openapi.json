@@ -1987,6 +1987,18 @@
         }
       }
     },
+    "/api/v2/admin/agent-runtime/{program}/update": {
+      "parameters": [{"name": "program", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}],
+      "post": {
+        "operationId": "adminUpdateAgentImage",
+        "description": "The owner's manual update: check the recipe, build and qualify a new image if it changed, and switch to it only while the program is idle. Answers at once; the result shows in the status.",
+        "responses": {
+          "202": {"description": "Checking"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/admin/readers": {
       "get": {
         "operationId": "adminReaders",
@@ -8099,7 +8111,8 @@
           "engine": {"oneOf": [{"$ref": "#/components/schemas/ContainerEngine"}, {"type": "null"}]},
           "warning": {"type": ["string", "null"], "description": "Set when the engine runs as root"},
           "unavailable": {"type": ["string", "null"], "description": "Why no engine can be used, when none can"},
-          "harnesses": {"type": "array", "items": {"$ref": "#/components/schemas/HarnessReadiness"}}
+          "harnesses": {"type": "array", "items": {"$ref": "#/components/schemas/HarnessReadiness"}},
+          "updates": {"type": "string", "enum": ["daily", "manual"], "description": "Daily checks applied only while idle, or only when the owner asks"}
         }
       },
       "ContainerEngine": {
@@ -8122,7 +8135,18 @@
           "label": {"type": "string"},
           "version": {"type": "string", "description": "The version the recipe expects"},
           "installed": {"type": ["string", "null"]},
-          "state": {"type": "string", "enum": ["ready", "update_available", "not_installed", "needs_engine"]}
+          "state": {"type": "string", "enum": ["ready", "update_available", "not_installed", "needs_engine"]},
+          "lastCheck": {"oneOf": [{"$ref": "#/components/schemas/HarnessCheck"}, {"type": "null"}]}
+        }
+      },
+      "HarnessCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "outcome"],
+        "properties": {
+          "at": {"type": "integer", "format": "int64"},
+          "outcome": {"type": "string", "enum": ["updated", "unchanged", "failed", "waiting_for_idle"]},
+          "reasons": {"type": "array", "items": {"type": "string"}, "description": "Why a check failed, for the owner. A failed check keeps the working image."}
         }
       },
       "AdminDevice": {

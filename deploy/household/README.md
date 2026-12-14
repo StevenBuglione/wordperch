@@ -149,6 +149,8 @@ On Linux, the server and its engine must run as the same user. The socket must b
 
 The owner's AI page shows such an engine as "Docker Desktop (virtual machine)" or "Podman (virtual machine)", with no rootful warning. Windows (Podman machine or Docker Desktop on their named pipes) is designed and tested only with stand-ins so far. See the [agent runtime record](../../docs/v2.0/platform/agent-runtime.md#macos-and-windows). Running the server inside WSL counts as Linux.
 
+WordPerch checks its agent images once a day and updates one only while no one is using it. To update only when you ask, set `WORDPERCH_AGENT_UPDATES=manual`. The egress proxy that agent containers use is built into the server distribution. Downloading Anthropic's releases for Claude is not turned on yet, so Settings shows that Claude's update didn't go through, and nothing is downloaded.
+
 ## Native iPhone
 
 Sign in to the Mac desktop with the account that owns the signing identity. The SSH command runs a one-time build in that user's login session so Xcode can use the usual keychain. Approve any signing prompt on the Mac. Never put a keychain password in a build script. A successful local development signature does not confirm App Store Connect access.

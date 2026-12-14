@@ -330,10 +330,13 @@ class FakeServer(
             }
             containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
                 "ready" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
-                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready"}]}"""
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready",
+                    "lastCheck":{"at":1765700000,"outcome":"unchanged"}}],"updates":"daily"}"""
                 "rootful" -> """{"engine":{"kind":"docker","version":"28.0.1","rootless":false},
                     "warning":"The container engine runs as root. Anyone who can use it controls this computer. Agent programs still run as an unprivileged user without capabilities, but prefer rootless Podman or Docker.","unavailable":null,
-                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.2.9","state":"update_available"}]}"""
+                    "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.2.9","state":"update_available",
+                    "lastCheck":{"at":1765700000,"outcome":"failed","reasons":["The program could not be fetched: Automatic downloads of this program aren't turned on yet"]}}],
+                    "updates":"daily"}"""
                 "vm" -> """{"engine":{"kind":"docker","version":"29.3.1","rootless":false,"virtualMachine":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready"}]}"""
                 else -> """{"engine":null,"warning":null,"unavailable":"Needs Docker or Podman on your server",

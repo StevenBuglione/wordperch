@@ -37,6 +37,8 @@ data class EngineFacts(
     val apiVersion: String,
     val rootless: Boolean,
     val virtualMachine: Boolean = false,
+    /** The engine's own architecture, as Go names it (`amd64`, `arm64`): the Linux VM's on macOS and Windows. */
+    val architecture: String = "amd64",
 )
 
 /**
@@ -187,7 +189,8 @@ object EngineDiscovery {
                 host["security"]!!.jsonObject["rootless"]!!.jsonPrimitive.booleanOrNull == true
             }.getOrDefault(false)
         }
-        return EngineFacts(kind, version.text("Version"), version.text("ApiVersion"), rootless)
+        val architecture = when (val arch = version.text("Arch")) { "x86_64" -> "amd64"; "aarch64" -> "arm64"; else -> arch }
+        return EngineFacts(kind, version.text("Version"), version.text("ApiVersion"), rootless, architecture = architecture)
     }
 
     private fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.contentOrNull?.take(40) ?: "unknown"

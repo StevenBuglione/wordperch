@@ -36,6 +36,7 @@ import wordperch.intelligence.sandbox.startEgress
 import wordperch.server.library.ReaderFailure
 import wordperch.server.providers.ClaudeReaders
 import wordperch.server.providers.ClaudeVolumes
+import wordperch.server.providers.claudeQualification
 import wordperch.study.providers.SignInSurface
 
 /**
@@ -263,24 +264,8 @@ internal object ClaudeLab {
         val layout = ClaudeImage.layout(glibc, trust)
         val source = LocalProgram(install.binary)
         fun recipe(revision: String, sha256: String = install.sha256) = ImageRecipe("claude", install.version, sha256, revision)
-        val smoke = SmokeTest { image ->
-            val containers = ClaudeContainers(runtime, image, prepare, proxy)
-            val reader = "lab-images-" + java.util.UUID.randomUUID()
-            try {
-                val volume = containers.volume(reader)
-                val process = runtime.start(containers.sandboxRun(volume, listOf("--version")).copy(image = image))
-                process.outputStream.close()
-                val version = process.inputStream.readAllBytes().decodeToString()
-                process.waitFor(60, TimeUnit.SECONDS)
-                val account = ClaudeReaders(ClaudeVolumes(ClaudeBinaries(managed = install.binary), containers)).status(reader)
-                buildList {
-                    if (install.version !in version) add("Claude reported another version")
-                    if (account != ClaudeAccount.SIGNED_OUT) add("Claude did not report signed out in an empty volume")
-                }
-            } finally {
-                runCatching { containers.removeVolume(reader) }
-            }
-        }
+        // The server's own qualification (#154); the synthetic Explain, canary and tool checks need a signed-in reader.
+        val smoke = claudeQualification(runtime, install, prepare, proxy)
         val failures = mutableListOf<String>()
         fun expect(condition: Boolean, what: String) { println((if (condition) "  ok   " else "  FAIL ") + what); if (!condition) failures += what }
         try {

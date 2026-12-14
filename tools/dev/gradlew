@@ -29,4 +29,5 @@ if [[ -e /etc/NIXOS ]]; then
   export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 cd "$root"
-exec nix shell nixpkgs#jdk17 -c ./gradlew "${extra[@]}" "$@"
+# Go builds the egress proxy that ships with the server (#154). Both come from the local Nix store.
+exec nix shell nixpkgs#jdk17 nixpkgs#go -c ./gradlew "${extra[@]}" "$@"

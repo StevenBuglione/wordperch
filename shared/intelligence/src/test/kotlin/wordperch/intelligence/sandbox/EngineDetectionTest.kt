@@ -51,7 +51,7 @@ class FakePipe(private val routes: (String, String) -> Pair<Int, String>) {
     companion object {
         fun engine(version: String, components: String, securityOptions: String, libpodRootless: Boolean? = null) = FakePipe { method, path ->
             when {
-                method == "GET" && path == "/version" -> 200 to """{"Version":"$version","ApiVersion":"1.41","Components":[$components]}"""
+                method == "GET" && path == "/version" -> 200 to """{"Version":"$version","ApiVersion":"1.41","Arch":"aarch64","Components":[$components]}"""
                 method == "GET" && path == "/info" -> 200 to """{"SecurityOptions":$securityOptions}"""
                 path == "/v4.0.0/libpod/info" && libpodRootless != null -> 200 to """{"host":{"security":{"rootless":$libpodRootless}}}"""
                 else -> 404 to "{}"
@@ -117,7 +117,7 @@ class EngineDetectionTest {
     fun dockerDesktopOnMacIsReadyWithoutTheRootfulWarning() {
         val status = detect(mac, mapOf(dockerDesktopSocket to FakePipe.dockerDesktop()))
         assertIs<EngineStatus.Ready>(status)
-        assertEquals(EngineFacts(EngineKind.DOCKER, "29.3.1", "1.41", rootless = false, virtualMachine = true), status.facts)
+        assertEquals(EngineFacts(EngineKind.DOCKER, "29.3.1", "1.41", rootless = false, virtualMachine = true, architecture = "arm64"), status.facts)
         // Root in Docker Desktop's machine is not root on this Mac, so this is not the rootful case and needs no consent.
         assertNull(status.warning)
     }
@@ -126,7 +126,7 @@ class EngineDetectionTest {
     fun podmanMachineIsPreferredOverDockerDesktop() {
         val status = detect(mac, mapOf(dockerDesktopSocket to FakePipe.dockerDesktop(), podman5Socket to FakePipe.podmanMachine()))
         assertIs<EngineStatus.Ready>(status)
-        assertEquals(EngineFacts(EngineKind.PODMAN, "5.6.0", "1.41", rootless = true, virtualMachine = true), status.facts)
+        assertEquals(EngineFacts(EngineKind.PODMAN, "5.6.0", "1.41", rootless = true, virtualMachine = true, architecture = "arm64"), status.facts)
     }
 
     @Test

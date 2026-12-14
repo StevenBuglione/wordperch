@@ -13,6 +13,8 @@ import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineKind
 import wordperch.intelligence.sandbox.EngineStatus
 import wordperch.intelligence.sandbox.RuntimeStatus
+import wordperch.intelligence.sandbox.SmokeTest
+import wordperch.server.providers.claudeQualification
 
 /** The fixed Claude process boundary (#69) with a stand-in binary and engine. No network, account, container or real Claude build. */
 class ClaudeProcessTest {
@@ -342,6 +344,22 @@ class ClaudeProcessTest {
         assertEquals(ClaudeProblem.BINARY, assertFailsWith<ClaudeFailure> {
             ClaudeImage.build(runtime, install, glibc, trust, "changed".encodeToByteArray()) }.problem)
         assertEquals(1, engine.engine.builds.size)
+    }
+
+    @Test fun aNewImageQualifiesOnlyWhenClaudeAnswersAsExpected() {
+        val runtime = AgentRuntime(engine.ready(null), ByteArray(32))
+        fun qualify(account: String, version: String, checks: List<SmokeTest> = emptyList()): List<String> {
+            current = fake(account, events = { listOf("$version (Claude Code)") })
+            return claudeQualification(runtime, install, engine.prepare, { ClaudeFakeEngine.PROXY }, checks).failures(engine.image)
+        }
+        assertEquals(emptyList(), qualify(status(loggedIn = false), "9.9.9"))
+        assertEquals(listOf("Claude reported another version"), qualify(status(loggedIn = false), "9.9.8"))
+        assertEquals(listOf("Claude did not report signed out in an empty volume"), qualify(status(), "9.9.9"))
+        // The hook for the checks that need a signed-in reader: Explain, canaries and a refused tool.
+        assertEquals(listOf("the canary was read"), qualify(status(loggedIn = false), "9.9.9", listOf(SmokeTest { listOf("the canary was read") })))
+        // Each check used a fresh volume, removed afterwards; the version ran in the sandbox with that volume only.
+        assertTrue(launches.any { (command, _, _) -> command == listOf(ClaudeImage.BINARY, "--version") })
+        assertTrue(engine.engine.volumes.none { it.startsWith("wp-agent-claude-") && it != volume })
     }
 
     @Test fun eachReaderHasTheirOwnVolumeNamedWithoutTheReader() {

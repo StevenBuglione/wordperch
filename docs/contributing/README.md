@@ -33,7 +33,7 @@ Local `.dev-stack*` directories hold sample or private Playground state. The def
 
 ### Run a sample library
 
-Use JDK 17, Python 3 and Docker. The desktop renderer uses a JDK 21 toolchain. The Gradle wrapper manages the web toolchain. On the NixOS workstation, first run `nix-build tools/android/sdk.nix -o .android-sdk` and substitute `tools/dev/gradlew` for `./gradlew`. Use `nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py` to start the stack there.
+Use JDK 17, Python 3 and Docker. Go 1.26 builds the egress proxy that ships with the server; without it the server is built without the proxy. The desktop renderer uses a JDK 21 toolchain. The Gradle wrapper manages the web toolchain. On the NixOS workstation, first run `nix-build tools/android/sdk.nix -o .android-sdk` and substitute `tools/dev/gradlew` for `./gradlew`. Use `nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py` to start the stack there.
 
 ```sh
 ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution

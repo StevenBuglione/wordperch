@@ -423,7 +423,7 @@ def build(number):
     require(commit == output("git", "rev-parse", "origin/main"), "Check out the tested main commit first")
     with release_source(commit) as src:
         # Keep a temporary release checkout out of long-lived development daemons.
-        run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "check",
+        run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "-Pwordperch.egress=required", "check",
             ":services:server:installDist", ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution",
             ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
@@ -557,7 +557,7 @@ def patch_web(rollback, report):
             target = verify_web_patch(number, source)
         else:
             with release_source(source) as src:
-                run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
+                run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "-Pwordperch.egress=required",
                     ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution", cwd=src)
                 verify_browser_startup(src)
                 target = stage_web(number, source, src / "apps/web-kmp/build/dist/wasmJs/productionExecutable")

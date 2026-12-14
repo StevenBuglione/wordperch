@@ -60,7 +60,9 @@ In both cases the proxy accepts only `CONNECT` to port 443 of a host whose every
 
 When either side of a tunnel ends, the proxy closes both at once. A cancelled or killed agent never leaves an upstream stream running ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
 
-`buildEgressImage` builds the proxy image `FROM scratch` from a static build of the proxy, tagged and labelled with the binary's SHA-256. Nothing is pulled. No server builds it yet, because no server code starts an agent until #155. Then the server distribution must carry the proxy binary.
+`buildEgressImage` builds the proxy image `FROM scratch` from a static build of the proxy, tagged and labelled with the binary's SHA-256. Nothing is pulled.
+
+The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). `:services:server:egressJar` compiles it with the local Go as static `linux/amd64` and `linux/arm64` binaries, with `GOPROXY=off`, so nothing is downloaded. They go in `lib/wordperch-egress-*.jar` on the distribution's classpath. `buildBundledEgressImage` picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server built without Go has no proxy, and agent programs then refuse to start. Household releases pass `-Pwordperch.egress=required`, so their build fails instead. `tools/dev/gradlew` brings Go from the local Nix store. Elsewhere, put Go 1.26 on `PATH` or set `WORDPERCH_GO`. The Docker image in `deploy/Dockerfile` is built without the proxy.
 
 ## Claude on the runtime
 
@@ -84,7 +86,15 @@ The developer [Claude lab](../../../tools/dev/claude_reader_lab.py) runs the sam
 - **Ledger.** `FileImageLedger` records each program's current and previous image in one private file, replaced atomically.
 - **Rollback.** It swaps the current and previous images, provided the previous one is still on the engine.
 
-Whether updates run on the owner's command or on a schedule is a server setting. It arrives with the server wiring in #155.
+### Update schedule
+
+`ImageUpdates` runs the checks for the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)).
+
+- **Daily, only when idle.** By default each program is checked once a day. A check builds the image only if the recipe changed, then verifies and qualifies it. While any agent container of that program is running, the check waits and tries again 15 minutes later, so an image is never replaced under a reader's request.
+- **Manual.** Set `WORDPERCH_AGENT_UPDATES=manual`, and checks run only when the owner asks with `POST /api/v2/admin/agent-runtime/{program}/update`. That request also waits for idle.
+- **What the owner sees.** The last check of each program is shown: `updated`, `unchanged`, `failed` with its reasons, or `waiting_for_idle`. A failed check keeps the working image. Settings → AI and X-Ray shows the schedule and any failed or waiting check, read-only on TV.
+- **Qualification hook.** `claudeQualification` checks that the image reports the recipe's version, and that Claude reports signed out in an empty volume. Its `checks` list holds the rest of the qualification: a synthetic Explain, the canary files and a refused tool. Those need a signed-in reader, so they are supplied by the caller.
+- **Claude's source.** Claude's recipe uses `VendorDownload.PENDING`. Downloading Anthropic's releases, and checking their signatures, wait for the owner's approval. Until then each check fails with "Automatic downloads of this program aren't turned on yet". Nothing is downloaded or built, and the working image, if any, stays.
 
 ## Verified on this workstation
 
@@ -210,8 +220,8 @@ tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sand
 ## Next slices
 
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
-2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). Shipping the proxy binary with the server and turning its log into task receipts come with #155.
-3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). Still to do: the vendor download source (it needs the owner's approval), signature checks, the provider's full smoke test, and the update schedule in the server (#155).
+2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). It now ships with the server (#154). Turning its log into task receipts comes with #155.
+3. Done: recipe images with verification, update and rollback ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). The daily, idle-only schedule, the owner's manual update and the qualification hook are in the server (#154). Still to do: the vendor download source and signature checks (they need the owner's approval), and the Explain, canary and tool-refusal checks for the hook (they need a signed-in reader, #155).
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images and Claude's lab image carry the two harness labels.
 5. Done on macOS: detection and the live checks with Docker Desktop (#179). Windows is designed and tested with stand-ins only; its live checks wait for Windows hardware.
 6. Move the OpenCode lab launcher onto the runtime.
