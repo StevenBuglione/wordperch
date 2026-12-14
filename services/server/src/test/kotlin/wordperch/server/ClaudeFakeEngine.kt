@@ -44,7 +44,7 @@ class ClaudeFakeEngine(private val root: Path, kind: EngineKind = EngineKind.POD
         engine.onAttach = { id, spec -> FakeEngine.processStream(launch(spec).also { running[id] = it }) }
         // A killed container ends with SIGKILL's code, as on a real engine.
         engine.onWait = { id -> if (id in killed) 137 else running[id]?.let { if (it.waitFor(30, TimeUnit.SECONDS)) it.exitValue() else 137 } ?: engine.exitCode }
-        engine.onKill = { id -> killed += id; running.remove(id)?.destroyForcibly() }
+        engine.onKill = { id -> killed += id; running.remove(id)?.let(::killAll) }
     }
 
     /** The folder standing for one volume, created as the preparation step leaves it. */
@@ -96,7 +96,7 @@ class ClaudeFakeEngine(private val root: Path, kind: EngineKind = EngineKind.POD
             override fun read() = bytes.read()
         }
         return StandIn(inner.outputStream, inner.inputStream, java.io.SequenceInputStream(inner.errorStream, report),
-            inner.onExit().thenApply { it.exitValue() }) { inner.destroyForcibly() }
+            inner.onExit().thenApply { it.exitValue() }) { killAll(inner) }
     }
 
     /** What `claudelaunch store <sha256>` does: replaces the sign-in only if it is still the one the run started from. */
@@ -171,4 +171,11 @@ class ClaudeFakeEngine(private val root: Path, kind: EngineKind = EngineKind.POD
         const val PROXY = "http://10.89.0.2:3128"
         const val CREDENTIALS = ".credentials.json"
     }
+}
+
+/** Stops a stand-in container's whole process tree, as killing a real container does. */
+private fun killAll(process: Process) {
+    // A stand-in made of streams has no process handle; its own kill stops what it runs.
+    runCatching { process.descendants().forEach { it.destroyForcibly() } }
+    process.destroyForcibly()
 }

@@ -73,7 +73,7 @@ class ClaudeProcessTest {
             launches += Triple(command, env, work)
             val out = root.resolve("out-${launches.size}")
             Files.writeString(out, if ("status" in command) account else events(work).joinToString("\n"))
-            ProcessBuilder("sh", "-c", if (hang && "status" !in command) "cat >/dev/null; sleep 30" else "cat >/dev/null; cat \"$1\"",
+            ProcessBuilder("sh", "-c", if (hang && "status" !in command) "cat >/dev/null; sleep 30; true" else "cat >/dev/null; cat \"$1\"",
                 "fake", out.toString()).directory(work.toFile()).start()
         }
 
