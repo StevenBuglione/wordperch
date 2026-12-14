@@ -4,7 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 tools/dev/gradlew --console=plain -PwordperchApproval=true :apps:web-kmp:verifyWebDistribution
-tools/dev/gradlew --console=plain :apps:web-kmp:verifyWebDistribution :apps:connector:test :apps:connector:installDist :services:server:distZip
+tools/dev/gradlew --console=plain :apps:web-kmp:verifyWebDistribution :apps:connector:test :apps:connector:labClasses :apps:connector:installDist :services:server:distZip
 target="$root/apps/connector/build/reader-preview"
 mkdir -p "$target"
 nix build --out-link "$target/python" --impure --expr 'let pkgs = (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}; in pkgs.python3.withPackages (ps: [ps.playwright])'

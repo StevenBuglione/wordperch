@@ -124,10 +124,10 @@ class PlanExplainTest {
             java.util.zip.GZIPOutputStream(data).use { it.write(text.encodeToByteArray()) }
             return data.toByteArray()
         }
-        assertEquals(text, completedExplanation(ExplainLab.decodeStream(gzip(response), "gzip"), "chosen"))
-        assertEquals(text, completedExplanation(ExplainLab.decodeStream(response.encodeToByteArray(), "identity"), "chosen"))
+        assertEquals(text, completedExplanation(PlanResponses.decodeStream(gzip(response), "gzip"), "chosen"))
+        assertEquals(text, completedExplanation(PlanResponses.decodeStream(response.encodeToByteArray(), "identity"), "chosen"))
         for (input in listOf("<html>Login</html>", """{"text":"unverified"}""", "data: " + "a".repeat(262144))) {
-            assertFailsWith<ProviderFailure> { ExplainLab.decodeStream(gzip(input), "gzip") }
+            assertFailsWith<ProviderFailure> { PlanResponses.decodeStream(gzip(input), "gzip") }
         }
     }
 

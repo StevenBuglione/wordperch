@@ -31,7 +31,7 @@ import wordperch.server.providers.ClaudeVolumes
 import wordperch.study.providers.SignInSurface
 
 /**
- * Test sources only. Started by tools/dev/claude_reader_lab.py on the developer's own workstation. Runs the
+ * Lab sources only (src/lab, never on a test classpath). Started by tools/dev/claude_reader_lab.py on the developer's own workstation. Runs the
  * server's per-reader Claude flow for one lab reader, on WordPerch's agent runtime (#154, #175): Claude runs only in
  * a sandbox container on Claude's internal network, and the egress proxy container admits only Anthropic's hosts.
  * Every image is built here from local files; nothing is pulled. `WORDPERCH_CLAUDE_ROOTFUL=allow` admits a rootful

@@ -3,6 +3,7 @@ package wordperch.lab
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,7 +14,8 @@ import kotlin.test.assertTrue
 /**
  * Fails if this test JVM could reach the owner's real AI sign-ins (#163): the kept lab profiles under
  * `~/.local/state/wordperch/lab`, the provider CLIs' `~/.claude` and `~/.codex`, their keys, or the desktop keyring.
- * The wordperch.test-isolation convention gives every Gradle test task a fresh home under build/test-home.
+ * The wordperch.test-isolation convention gives every Gradle test task a fresh home under build/test-home. The live labs
+ * themselves live in the `lab` source set (wordperch.lab convention), which the tests never compile or load (#168).
  */
 class SealedTestHomeTest {
     private val home = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize()
@@ -56,6 +58,21 @@ class SealedTestHomeTest {
             "GEMINI_API_KEY", "GOOGLE_API_KEY", "DBUS_SESSION_BUS_ADDRESS")) assertNull(System.getenv(name), name)
         val keys = System.getenv().keys.filter { it.endsWith("_API_KEY") || it.endsWith("_AUTH_TOKEN") || it.endsWith("_OAUTH_TOKEN") }
         assertEquals(emptyList(), keys)
+    }
+
+    @Test fun noLiveLabIsOnTheTestClasspath() {
+        val lab = Regex("""wordperch/(?!lab/).*Lab(Kt)?(\$[^/]*)?\.class""")
+        val found = mutableListOf<String>()
+        for (entry in System.getProperty("java.class.path").split(File.pathSeparator).map(::File)) {
+            assertTrue("/classes/kotlin/lab" !in entry.invariantSeparatorsPath, "$entry")
+            when {
+                entry.isDirectory -> entry.walkTopDown().filter { it.isFile }
+                    .map { it.relativeTo(entry).invariantSeparatorsPath }.filterTo(found) { lab.matches(it) }
+                entry.isFile && entry.name.endsWith(".jar") && "/build/" in entry.invariantSeparatorsPath ->
+                    ZipFile(entry).use { jar -> jar.entries().asSequence().map { it.name }.filterTo(found) { lab.matches(it) } }
+            }
+        }
+        assertEquals(emptyList(), found)
     }
 
     @Test fun labsRefuseToStartAndTheKeptProfileLookupRefusesTheRealHome() {

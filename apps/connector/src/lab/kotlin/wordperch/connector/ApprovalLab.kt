@@ -33,7 +33,7 @@ internal object ApprovalLab {
     private class Host(private val runtime: Runtime, reader: String, private val live: Boolean, private val kind: String) : AccountHandler {
         private val command = AccountCommand(reader, Provider.CHATGPT, AccountAction.STATUS)
         private val account = personalAccount(runtime.link, command)
-        private val registration = ProviderLab.local(Route.CHATGPT)
+        private val registration = LabLogin.local(Route.CHATGPT)
         private val vault: Vault = if (live) LabVault(account, SecretService(registration.slot), registration) else TestVault()
         private val sample = when (kind) {
             NoteTrial.live -> AccountSample.NOTES_PLAN

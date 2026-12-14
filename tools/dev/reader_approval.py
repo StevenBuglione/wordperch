@@ -118,7 +118,7 @@ class Host:
             mode = "--notes-chatgpt" if live else "--notes-practice"
         self.lines = queue.Queue(32)
         cp = os.pathsep.join(str(ROOT/"apps/connector/build"/name)
-                             for name in ("classes/kotlin/test", "install/wordperch-connector/lib/*"))
+                             for name in ("classes/kotlin/lab", "classes/kotlin/test", "install/wordperch-connector/lib/*"))
         self.process = subprocess.Popen(["java", "-XX:-HeapDumpOnOutOfMemoryError", "-XX:-CreateCoredumpOnCrash",
             "-cp", cp, "wordperch.connector.ApprovalLab", origin, mode],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)

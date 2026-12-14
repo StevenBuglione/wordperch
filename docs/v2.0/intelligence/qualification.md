@@ -378,7 +378,7 @@ On December 13, 2026, Chromium 156 on Linux ran the production Kotlin/Wasm bundl
 Use JDK 17, Python 3 and disposable storage. The [Android check](../../../tests/integration/android_accounts.py) needs the Android SDK command-line tools, emulator, hardware virtualization and `system-images;android-36;default;x86_64`. The [Linux check](../../../tests/integration/linux_accounts.py) needs `dbus-run-session`, `dbus-send`, `gnome-keyring-daemon` and `secret-tool` on PATH. It creates its own login collection, session bus and home directory. Neither check needs a provider login.
 
 ```sh
-tools/dev/gradlew :apps:connector:test :apps:connector:distZip \
+tools/dev/gradlew :apps:connector:test :apps:connector:labClasses :apps:connector:distZip \
   :apps:android:assembleDebug :apps:android:assembleDebugAndroidTest
 python3 -I tests/integration/android_accounts.py
 python3 -I tests/integration/linux_accounts.py

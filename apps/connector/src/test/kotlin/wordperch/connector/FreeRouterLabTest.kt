@@ -201,17 +201,17 @@ class FreeRouterLabTest {
         val root = Files.createTempDirectory("free-lab")
         val owner = Files.getAttribute(root, "unix:uid") as Int
         val profile = KeptVault.location(mapOf("XDG_STATE_HOME" to root.resolve("state").toString()), root)
-        val slot = ProviderLab.local(Route.OPENROUTER).slot
+        val slot = LabLogin.local(Route.OPENROUTER).slot
         val repo = Files.createDirectories(root.resolve("repo"))
         assertNull(KeptVault.open(profile, slot, listOf(repo), owner, create = false))
         val vault = assertNotNull(KeptVault.open(profile, slot, listOf(repo), owner, create = true))
         assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(profile)))
         assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(profile.parent)))
         val session = Session("fixture-secret", Long.MAX_VALUE, limitCents = 1)
-        vault.exclusive { vault.save(ProviderLab.local(Route.OPENROUTER), Connection(session = session)) }
+        vault.exclusive { vault.save(LabLogin.local(Route.OPENROUTER), Connection(session = session)) }
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(profile.resolve("key.json"))))
         val again = assertNotNull(KeptVault.open(profile, slot, listOf(repo), owner, create = false))
-        assertEquals(session, again.connection(ProviderLab.local(Route.OPENROUTER))?.session)
+        assertEquals(session, again.connection(LabLogin.local(Route.OPENROUTER))?.session)
         assertFails { again.read("another-slot") }
 
         Files.setPosixFilePermissions(profile.resolve("key.json"), PosixFilePermissions.fromString("rw-r--r--"))

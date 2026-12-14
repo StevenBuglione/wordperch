@@ -21,9 +21,9 @@ if [[ ${1:-} == openrouter-free ]]; then
         wrapper=./gradlew
         runtime=(java)
     fi
-    "$wrapper" --quiet :apps:connector:installDist :apps:connector:testClasses
+    "$wrapper" --quiet :apps:connector:installDist :apps:connector:labClasses
     exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-      -cp 'apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
+      -cp 'apps/connector/build/classes/kotlin/lab:apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
       wordperch.connector.FreeRouterLab "$@"
 fi
 if [[ $# == 2 && $1 == chatgpt-reader && $2 =~ ^http://127[.]0[.]0[.]1:[0-9]{1,5}$ ]]; then
@@ -41,7 +41,7 @@ else
     wrapper=./gradlew
     runtime=(java)
 fi
-"$wrapper" --quiet :apps:connector:installDist :apps:connector:testClasses
+"$wrapper" --quiet :apps:connector:installDist :apps:connector:labClasses
 exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-  -cp 'apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
+  -cp 'apps/connector/build/classes/kotlin/lab:apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
   wordperch.connector.ProviderLab "$@"

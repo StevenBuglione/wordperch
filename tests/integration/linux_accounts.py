@@ -14,8 +14,9 @@ def main():
     with TemporaryDirectory() as folder:
         root = Path(folder)
         connector = binary(root, "apps/connector", "wordperch-connector")
-        classes = ROOT / "apps/connector/build/classes/kotlin/test"
-        cp = os.pathsep.join((str(classes), str(Path(connector).parents[1] / "lib/*")))
+        build = ROOT / "apps/connector/build/classes/kotlin"
+        assert (build / "lab/wordperch/connector/AccountRecoveryLab.class").is_file(), "Build :apps:connector:labClasses"
+        cp = os.pathsep.join((str(build / "lab"), str(build / "test"), str(Path(connector).parents[1] / "lib/*")))
         # Build the environment from scratch. Never inherit the desktop bus, keyring
         # socket, config or data paths. The test daemon owns a new temporary login.
         env = dict(PATH=os.environ["PATH"], LANG="C.UTF-8", HOME=folder, TMPDIR=folder)

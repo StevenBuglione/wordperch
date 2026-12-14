@@ -10,10 +10,10 @@ class ProviderLabTest {
 
     @Test fun loginPromptsWaitForAnExplicitDecisionAndStopOnEndOfInput() {
         val attempts = ArrayDeque(listOf("", " ", "yes", "continue", " coNnecT ", "skip"))
-        assertTrue(ProviderLab.confirmLogin { attempts.removeFirst() })
+        assertTrue(LabLogin.confirmLogin { attempts.removeFirst() })
         assertEquals(listOf("skip"), attempts.toList())
-        assertFalse(ProviderLab.confirmLogin { attempts.removeFirst() })
-        assertFalse(ProviderLab.confirmLogin { null })
+        assertFalse(LabLogin.confirmLogin { attempts.removeFirst() })
+        assertFalse(LabLogin.confirmLogin { null })
     }
 
     @Test fun chatGptUsesAPersistentUuidUrnIncludingForTheFirstDesktopProbe() {

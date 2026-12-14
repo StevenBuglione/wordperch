@@ -11,13 +11,13 @@ import wordperch.intelligence.PassagePlan
 import wordperch.intelligence.PlanTrial
 import wordperch.study.providers.*
 
-/** Test sources only. The KMP account bridge cannot request work. A separate local pipe can
+/** Lab sources only (src/lab, never on a test classpath). The KMP account bridge cannot request work. A separate local pipe can
  * release one fixed sample on the selected account. No model, prompt or secret in the pipe. */
 internal object PersonalLiveLab {
     private class Trial(origin: String, reader: String, provider: Provider, private val passage: Boolean = false) : AccountHandler {
         private val command = AccountCommand(reader, provider, AccountAction.STATUS)
         private val account = personalAccount(personalScope(origin, reader), command)
-        private val registration = if (provider == Provider.CHATGPT) ProviderLab.local(Route.CHATGPT) else account
+        private val registration = if (provider == Provider.CHATGPT) LabLogin.local(Route.CHATGPT) else account
         val vault = LabVault(account, SecretService(registration.slot), registration)
         private val accounts = PersonalRuntime(origin, reader, vault, Browser(::openBrowser), ::AccountTransport)
         private val cleanup = if (provider == Provider.CHATGPT) AccountAction.REVOKE else AccountAction.REMOVE

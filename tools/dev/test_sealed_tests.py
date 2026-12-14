@@ -86,6 +86,13 @@ class LabsRefuse(unittest.TestCase):
             self.assertNotEqual(0, run.returncode, lab.name)
             self.assertIn(lab_state.REFUSAL, run.stderr, lab.name)
 
+    def test_kotlin_labs_live_in_their_own_source_set(self):
+        # The wordperch.lab convention keeps src/lab off every test classpath (#168).
+        stray = [p.relative_to(ROOT) for p in ROOT.glob("**/src/*[Tt]est/**/*Lab.kt") if "build" not in p.relative_to(ROOT).parts]
+        self.assertEqual([], stray)
+        self.assertTrue(list(ROOT.glob("apps/connector/src/lab/kotlin/**/ProviderLab.kt")))
+        self.assertTrue(list(ROOT.glob("services/server/src/lab/kotlin/**/ClaudeLab.kt")))
+
     def test_the_kept_profile_lookup_refuses_the_real_home(self):
         for state in (str(OWNER / ".local/state"), str(ROOT.parent / "state")):
             with patch.dict(os.environ, {"XDG_STATE_HOME": state}):

@@ -2,6 +2,7 @@ plugins {
     id("wordperch.jvm")
     alias(libs.plugins.kotlin.serialization)
     application
+    id("wordperch.lab")
 }
 
 application {

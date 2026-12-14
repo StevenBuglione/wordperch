@@ -24,7 +24,8 @@ def check(mode, output):
         sys.path.insert(0, str(ROOT / "tests/integration"))
         from personal_passage import library as passage_library, exercise
         with passage_library() as (wp, reader, book, connector, _, profile), sync_playwright() as pw:
-            cp = os.pathsep.join((str(ROOT / "apps/connector/build/classes/kotlin/test"),
+            cp = os.pathsep.join((str(ROOT / "apps/connector/build/classes/kotlin/lab"),
+                                  str(ROOT / "apps/connector/build/classes/kotlin/test"),
                                   str(Path(connector).parents[1] / "lib/*")))
             browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
                 args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
@@ -42,7 +43,7 @@ def check(mode, output):
     chat = mode == "--one-chatgpt-explain"
     require(chat or mode == "--openrouter-account", "Choose a specific live check")
     build = ROOT / "apps/connector/build"
-    cp = os.pathsep.join(str(build / p) for p in ("classes/kotlin/test", "install/wordperch-connector/lib/*"))
+    cp = os.pathsep.join(str(build / p) for p in ("classes/kotlin/lab", "classes/kotlin/test", "install/wordperch-connector/lib/*"))
     with library() as (wp, reader, _), sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])

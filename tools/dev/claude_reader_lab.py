@@ -87,10 +87,10 @@ def binary():
 
 
 def classpath():
-    subprocess.run([str(ROOT / "tools/dev/gradlew"), "-q", ":services:server:installDist", ":services:server:testClasses"],
+    subprocess.run([str(ROOT / "tools/dev/gradlew"), "-q", ":services:server:installDist", ":services:server:labClasses"],
                    cwd=ROOT, check=True, timeout=900)
     build = ROOT / "services/server/build"
-    return os.pathsep.join(str(build / p) for p in ("classes/kotlin/test", "install/wordperch/lib/*"))
+    return os.pathsep.join(str(build / p) for p in ("classes/kotlin/lab", "classes/kotlin/test", "install/wordperch/lib/*"))
 
 
 def java():
