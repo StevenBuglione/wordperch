@@ -51,6 +51,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    /// iPhone turns sideways unless the reader holds it upright; iPad turns every way.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+        return IosOrientationKt.readerHoldsUpright() ? .portrait : .allButUpsideDown
+    }
+
     /// Asks iOS to run the check in about 15 minutes or later; iOS decides when, from how WordPerch is used.
     static func scheduleCheck() {
         guard IosBackgroundKt.backgroundChecksWanted() else {

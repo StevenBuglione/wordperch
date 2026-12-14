@@ -24,7 +24,11 @@ targets:
           UIColorName: ""
         CADisableMinimumFrameDurationOnPhone: true
         UIRequiresFullScreen: false
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # iPhone turns sideways but never upside down; the reader can hold it upright (its Orientation setting).
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

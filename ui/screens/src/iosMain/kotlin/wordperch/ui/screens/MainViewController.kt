@@ -66,6 +66,9 @@ class IosPlatform : Platform {
     override val screenReaderOn: Boolean get() = platform.UIKit.UIAccessibilityIsVoiceOverRunning()
     // The screen's own brightness is kept and given back when the reader closes the book.
     private var deviceBrightness: Double? = null
+    override val canLockPortrait: Boolean get() = device == Device.PHONE
+    override fun lockPortrait(on: Boolean) = holdUpright(on)
+
     override val canSetBrightness: Boolean get() = true
     override fun screenBrightness(level: Float?) {
         val screen = platform.UIKit.UIScreen.mainScreen

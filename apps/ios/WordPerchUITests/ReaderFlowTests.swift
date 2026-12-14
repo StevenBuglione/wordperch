@@ -127,33 +127,7 @@ final class ReaderFlowTests: XCTestCase {
             wait(item, label)
             item.tap()
         }
-        app.launch()
-        let address = field()
-        wait(address, "server")
-        let origin = "http://127.0.0.1:\(port)"
-        type(origin, into: address)
-        // A cold simulator can still be finishing its keyboard transition after
-        // typeText returns. Wait for Compose to publish the full address first.
-        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", origin), object: address)
-        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 6), .completed)
-        // Fresh iPhones may put the QuickPath lesson over the keyboard. Its first
-        // outside tap is consumed, and it has a second button named Continue.
-        let lesson = text(containing: "Speed up your typing by sliding your finger")
-        if lesson.waitForExistence(timeout: 4) {
-            let bottom = lesson.frame.maxY
-            let actions = app.buttons.matching(NSPredicate(format: "label == 'Continue'"))
-            let dismiss = try XCTUnwrap(actions.allElementsBoundByIndex.first { $0.frame.midY > bottom })
-            dismiss.tap()
-            XCTAssertTrue(lesson.waitForNonExistence(timeout: 6))
-        }
-        element("Continue").tap()
-        tap("Use an API key instead")
-        wait(field(), "key")
-        type("synthetic-reader", into: field())
-        element("Sign in").tap()
-        wait(text(containing: "Welcome"), "welcome")
-        button("Page").tap()
-        button("Start reading").tap()
+        try openStudy(port)
         wait(text(containing: "Resume quiz"), "resume")
         // Compose can publish semantics before the first painted Home frame.
         Thread.sleep(forTimeInterval: 0.9)
@@ -242,7 +216,137 @@ final class ReaderFlowTests: XCTestCase {
         wait(text(containing: "Reveal answer"), "resumed-reveal")
         keep("resumed-quiz")
     }
+
+    /// Turning the iPhone sideways turns WordPerch with it, and the reader's Orientation setting can hold it upright.
+    func testTurnsSideways() throws {
+        guard let value = ProcessInfo.processInfo.environment["WP_STUDY_PORT"], let port = UInt16(value), port > 1023 else {
+            throw XCTSkip("Run tests/integration/apple_study.py --test testTurnsSideways on a disposable simulator.")
+        }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPad already turns every way.") }
+        try openStudy(port)
+        let home = text(containing: "Resume quiz")
+        need(home, "home")
+        for (side, name) in [(UIDeviceOrientation.landscapeLeft, "left"), (.landscapeRight, "right")] {
+            turn(side)
+            XCTAssertTrue(lies(wide: true), "Home turns \(name)")
+            XCTAssertTrue(home.isHittable, "Home stays usable turned \(name)")
+            keep("home-landscape-" + name, screen: true)
+        }
+        turn(.portrait)
+        XCTAssertTrue(lies(wide: false), "Home turns back upright")
+
+        text(containing: "Saved explanation").tap()
+        need(text(containing: "Read passage"), "read")
+        text(containing: "Read passage").tap()
+        let passage = app.staticTexts["At dusk the wind swung around and the rain stopped."]
+        need(passage, "reader", timeout: 30)
+        turn(.landscapeLeft)
+        XCTAssertTrue(lies(wide: true), "The reader turns with Auto-rotate, the default")
+        Thread.sleep(forTimeInterval: 1)
+        keep("reader-landscape", screen: true)
+
+        // Hold it upright from the reader's Display settings while the iPhone stays sideways.
+        let display = element("Display")
+        if !display.waitForExistence(timeout: 3) || !display.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        need(display, "display")
+        display.tap()
+        reach("Portrait")
+        keep("reader-display-landscape", screen: true)
+        element("Portrait").tap()
+        XCTAssertTrue(lies(wide: false), "Portrait holds the reader upright even with the iPhone sideways")
+        keep("reader-held-upright")
+        reach("Auto-rotate")
+        element("Auto-rotate").tap()
+        XCTAssertTrue(lies(wide: true), "Auto-rotate lets it turn again")
+        reach("Portrait")
+        element("Portrait").tap()
+        XCTAssertTrue(lies(wide: false), "held upright again")
+
+        // Leaving the reader lets the rest of WordPerch turn.
+        element("Close Display").tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        if !(back().exists && back().isHittable) {
+            // The reader's tools hide while reading; a tap in the page brings them back.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
+        need(back(), "back")
+        back().tap()
+        XCTAssertTrue(passage.waitForNonExistence(timeout: 10), "the reader closes")
+        XCTAssertTrue(lies(wide: true), "Outside the reader the iPhone turns sideways again")
+        keep("left-reader-landscape", screen: true)
+        turn(.portrait)
+    }
     #endif
+
+    /// Connects to the isolated study fixture, signs in with its synthetic key and goes past Welcome to Home.
+    private func openStudy(_ port: UInt16) throws {
+        app.launch()
+        let address = field()
+        need(address, "server")
+        let origin = "http://127.0.0.1:\(port)"
+        type(origin, into: address)
+        // A cold simulator can still be finishing its keyboard transition after
+        // typeText returns. Wait for Compose to publish the full address first.
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", origin), object: address)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 6), .completed)
+        // Fresh iPhones may put the QuickPath lesson over the keyboard. Its first
+        // outside tap is consumed, and it has a second button named Continue.
+        let lesson = text(containing: "Speed up your typing by sliding your finger")
+        if lesson.waitForExistence(timeout: 4) {
+            let bottom = lesson.frame.maxY
+            let actions = app.buttons.matching(NSPredicate(format: "label == 'Continue'"))
+            let dismiss = try XCTUnwrap(actions.allElementsBoundByIndex.first { $0.frame.midY > bottom })
+            dismiss.tap()
+            XCTAssertTrue(lesson.waitForNonExistence(timeout: 6))
+        }
+        element("Continue").tap()
+        let useKey = text(containing: "Use an API key instead")
+        need(useKey, "use-key")
+        useKey.tap()
+        need(field(), "key")
+        type("synthetic-reader", into: field())
+        element("Sign in").tap()
+        need(text(containing: "Welcome"), "welcome")
+        button("Page").tap()
+        button("Start reading").tap()
+    }
+
+    private func need(_ item: XCUIElement, _ label: String, timeout: TimeInterval = 12) {
+        guard item.waitForExistence(timeout: timeout) else {
+            keep("missing-" + label)
+            XCTFail("Missing \(label)")
+            return
+        }
+    }
+
+    /// Turned sideways the Display panel docks on the right and Orientation sits at its end: scroll the panel to it.
+    private func reach(_ label: String) {
+        let choice = element(label)
+        for _ in 0..<6 where !(choice.exists && choice.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.25)))
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        need(choice, label)
+    }
+
+    private func turn(_ side: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = side
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Whether WordPerch's window lies wide (sideways) or tall, waiting up to five seconds for a turn to finish.
+    private func lies(wide: Bool) -> Bool {
+        let window = app.windows.firstMatch
+        for _ in 0..<10 {
+            let frame = window.frame
+            if (frame.width > frame.height) == wide { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
 
     /// Compose text fields appear as text views (secure ones as secure text fields) to XCUITest.
     private func field() -> XCUIElement {
@@ -289,8 +393,9 @@ final class ReaderFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
 
-    private func keep(_ name: String) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
+    /// The whole screen as the reader sees it; `screen` captures it from the display, the right way up when turned sideways.
+    private func keep(_ name: String, screen: Bool = false) {
+        let shot = XCTAttachment(screenshot: screen ? XCUIScreen.main.screenshot() : app.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)

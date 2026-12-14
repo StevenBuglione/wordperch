@@ -30,8 +30,12 @@ def check_profile_guard(wp, book, reader):
 
 
 @contextmanager
-def saved_study(*, with_position=False):
-    """Grade up to a self-check on one reader, then let a different client resume it."""
+def saved_study(*, with_position=False, keep_place=True):
+    """Grade up to a self-check on one reader, then let a different client resume it.
+
+    keep_place: the walkthrough only reviews citations, so the reading position must not move. A walkthrough
+    that reads in the cited passage for a while (turning the iPhone sideways) passes False.
+    """
     with demo.fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         books.epub = demo.sample_publication(CHAPTER)
         books.inferences = []
@@ -81,7 +85,7 @@ def saved_study(*, with_position=False):
             assert not books.inferences and before[3] == after[3], "Unexpected inference or usage change"
             assert before[0] == after[0], "The original quiz or grades changed"
             assert before[1] == after[1], "The saved notes or their citations changed"
-            assert before[2] == after[2], ("Reviewing the citation moved the reading position",
+            assert not keep_place or before[2] == after[2], ("Reviewing the citation moved the reading position",
                                           [[row[3:5] for row in state[2]] for state in (before, after)])
         finally:
             demo.stop(process)
