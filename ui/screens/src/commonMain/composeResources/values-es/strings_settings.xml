@@ -329,6 +329,8 @@
     <string name="settings_connect">Conectar</string>
     <string name="settings_not_offered">%1$s · Tu servidor no lo ofrece</string>
     <string name="settings_no_longer_offered">Tu servidor ya no ofrece %1$s, así que nada usa esto. Quítalo si no lo necesitas.</string>
+    <!-- An account chosen elsewhere, such as from the chat, that the server stopped offering. -->
+    <string name="settings_account_withdrawn">Tu servidor ya no ofrece esa cuenta.</string>
     <string name="settings_personal_connections">Conexiones personales</string>
     <string name="settings_try_connector">Probar el conector</string>
     <string name="settings_none_available">Ninguna disponible</string>
@@ -995,6 +997,8 @@
     <string name="settings_unlinked_library">%1$s desvinculada.</string>
     <string name="settings_link_library">Vincular %1$s</string>
     <string name="settings_link_library_intro">Tu cuenta en %1$s decide qué libros suyos ves. Solo los ves tú.</string>
+    <!-- What another library calls the key a reader links, when it doesn't name it. -->
+    <string name="settings_access_key">Clave de acceso</string>
     <string name="settings_library_linked_done">Vinculada. Los libros de %1$s aparecerán en tu biblioteca en breve.</string>
     <string name="settings_library_rejected">%1$s no lo aceptó. Revísalo y vuelve a intentarlo.</string>
     <string name="settings_library_no_answer">%1$s no respondió. Inténtalo de nuevo más tarde.</string>

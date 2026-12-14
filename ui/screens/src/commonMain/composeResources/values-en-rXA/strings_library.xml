@@ -472,5 +472,7 @@
     <string name="library_shelf_no_collections">⟦Ýöû ĥåʋé ñö çöļļéçţîöñš ýéţ. Ñåɱé öñé ţö šţåŕţ îţ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="library_home_no_library_title">⟦Ñö ļîƀŕåŕý šĥåŕéđ ŵîţĥ ýöû ýéţ ŏñé ţŵŏ ţ⟧</string>
     <string name="library_home_no_library">⟦Ýöû'ŕé šîĝñéđ îñ åš %1$s, ƀûţ ţĥåţ Ķåʋîţå åççöûñţ çåñ'ţ šéé åñý ļîƀŕåŕý öñ ţĥîš šéŕʋéŕ. Åšķ ţĥé öŵñéŕ ţö ĝîʋé îţ åççéšš ţö å ļîƀŕåŕý îñ Ķåʋîţå, ţĥéñ çĥéçķ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţé⟧</string>
+    <string name="library_home_no_library_title_tv">⟦Ñö ļîƀŕåŕý šĥåŕéđ ŵîţĥ %1$s ýéţ ŏñé ţŵŏ⟧</string>
+    <string name="library_home_no_library_tv">⟦Ţĥåţ Ķåʋîţå åççöûñţ çåñ'ţ šéé åñý ļîƀŕåŕý öñ ţĥîš šéŕʋéŕ. Åšķ ţĥé öŵñéŕ ţö ĝîʋé îţ åççéšš îñ Ķåʋîţå, ţĥéñ çĥéçķ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ é⟧</string>
     <string name="library_check_again">⟦Çĥéçķ åĝåîñ ŏñé⟧</string>
 </resources>

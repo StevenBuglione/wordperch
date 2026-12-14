@@ -42,6 +42,8 @@ import wordperch.ui.screens.tv.TvNow
 import wordperch.ui.tokens.Device
 import wordperch.ui.tokens.Mode
 import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.app_explain_passage
+import wordperch.ui.screens.resources.app_explain_passage_quote
 import wordperch.ui.screens.resources.app_back
 import wordperch.ui.screens.resources.app_card_changed_elsewhere
 import wordperch.ui.screens.resources.app_connect_enter_address
@@ -570,10 +572,11 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
      */
     fun askAboutPassage(quote: String, bookId: String, title: String, chapter: Int?, mode: String) {
         if (!canAsk) { notice = INTELLIGENCE_OFF; return }
-        val question = if (mode == "explain") "Explain this passage" else null
-        if (aiChats == null) { ask(if (mode == "explain") "Explain this passage: “${quote.take(400)}”" else null, bookId, title); return }
+        val question = if (mode == "explain") tr(Res.string.app_explain_passage) else null
+        val explained = tr(Res.string.app_explain_passage_quote, quote.take(400))
+        if (aiChats == null) { ask(if (mode == "explain") explained else null, bookId, title); return }
         if (isTv || route !is Route.Reader) {
-            open(Route.Chat(book = bookId, bookTitle = title, mode = mode, question = question?.let { "$it: “${quote.take(400)}”" }))
+            open(Route.Chat(book = bookId, bookTitle = title, mode = mode, question = question?.let { explained }))
             return
         }
         askPane = AskPane(bookId, title, question, mode, quote, chapter)
@@ -885,7 +888,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     internal fun connectAiAccount(provider: String? = null) {
         if (isTv) return
         pendingAiConnect = provider
-        requestedSettingsSection = "Intelligence"
+        requestedSettingsSection = "Intelligence" // i18n-ignore: a settings section id
         open(Route.Home("settings"))
     }
 

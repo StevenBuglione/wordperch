@@ -84,6 +84,43 @@ import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Route
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ai_any_free_model
+import wordperch.ui.screens.resources.ai_ask_about_book
+import wordperch.ui.screens.resources.ai_ask_again
+import wordperch.ui.screens.resources.ai_connect_another
+import wordperch.ui.screens.resources.ai_copied
+import wordperch.ui.screens.resources.ai_copy_answer
+import wordperch.ui.screens.resources.ai_empty_any
+import wordperch.ui.screens.resources.ai_empty_any_note
+import wordperch.ui.screens.resources.ai_empty_book_note
+import wordperch.ui.screens.resources.ai_feature_explain
+import wordperch.ui.screens.resources.ai_model_chip_description
+import wordperch.ui.screens.resources.ai_model_sheet_title
+import wordperch.ui.screens.resources.ai_open_full_screen
+import wordperch.ui.screens.resources.ai_placeholder_any
+import wordperch.ui.screens.resources.ai_placeholder_explain
+import wordperch.ui.screens.resources.ai_placeholder_follow_up
+import wordperch.ui.screens.resources.ai_placeholder_recap
+import wordperch.ui.screens.resources.ai_placeholder_study
+import wordperch.ui.screens.resources.ai_placeholder_words
+import wordperch.ui.screens.resources.ai_remove_context
+import wordperch.ui.screens.resources.ai_selected_passage
+import wordperch.ui.screens.resources.ai_send
+import wordperch.ui.screens.resources.ai_send_busy
+import wordperch.ui.screens.resources.ai_send_no_model
+import wordperch.ui.screens.resources.ai_send_refused
+import wordperch.ui.screens.resources.ai_send_unreachable
+import wordperch.ui.screens.resources.ai_send_unsupported
+import wordperch.ui.screens.resources.ai_starting
+import wordperch.ui.screens.resources.ai_stop
+import wordperch.ui.screens.resources.ai_stopped_nothing_more
+import wordperch.ui.screens.resources.common_back
+import wordperch.ui.screens.resources.common_close
+import wordperch.ui.screens.resources.common_done
+import wordperch.ui.screens.resources.study_minimize
 
 /** What a new chat is about before its first question: the preset, and the book up to where the reader is. */
 internal class ChatStart(val mode: String, val book: String?, val bookTitle: String?, val upToChapter: Int?)
@@ -159,7 +196,7 @@ internal fun ChatConversation(
                 picked = null
             } catch (e: CancellationException) { throw e }
             catch (e: wordperch.client.ApiException) { model.notice = sendRefusal(e.code); if (e.code == "ai_model_required" && !tv) connecting = true }
-            catch (_: Throwable) { model.notice = "Couldn’t reach your server. Nothing was sent." }
+            catch (_: Throwable) { model.notice = tr(Res.string.ai_send_unreachable) }
         } }
     }
     var asked by remember(initial) { mutableStateOf(false) }
@@ -207,7 +244,7 @@ internal fun ChatConversation(
             context = context.filter { it.kind == "book" }, removeBook = { bookChip = false },
             chip = models.chipLabel(choice), onChip = { picking = true },
             running = live != null, onStop = stop, onSend = ::send,
-            placeholder = if (messages.isEmpty()) placeholderFor(mode, start.bookTitle) else "Ask a follow-up",
+            placeholder = if (messages.isEmpty()) placeholderFor(mode, start.bookTitle) else stringResource(Res.string.ai_placeholder_follow_up),
         )
     }
     if (picking) ModelSheet(models, choice, onClose = { picking = false }, onConnect = { picking = false; connecting = true }) { next ->
@@ -246,19 +283,20 @@ internal fun Modifier.dismissesKeyboard(dismiss: () -> Unit): Modifier = pointer
 }
 
 /** Why the server didn't take a question, in the reader's words. Nothing was sent in any of them. */
-internal fun sendRefusal(code: String): String = when (code) {
-    "ai_model_required" -> "Connect an AI account to ask. Nothing was sent."
-    "ai_thread_busy" -> "This chat is still answering. Ask again when it’s done."
-    "ai_thread_mode_unsupported" -> "This kind of chat can’t take new questions yet. Nothing was sent."
-    else -> "Your server didn’t take the question. Nothing was sent."
-}
+internal fun sendRefusal(code: String): String = tr(when (code) {
+    "ai_model_required" -> Res.string.ai_send_no_model
+    "ai_thread_busy" -> Res.string.ai_send_busy
+    "ai_thread_mode_unsupported" -> Res.string.ai_send_unsupported
+    else -> Res.string.ai_send_refused
+})
 
-private fun placeholderFor(mode: String, book: String?) = when (mode) {
-    "explain" -> "Ask about this passage"
-    "words" -> "Ask about a word"
-    "recap" -> "What should the recap cover?"
-    "study" -> "What should the quiz cover?"
-    else -> if (book != null) "Ask about $book" else "Ask anything about your books"
+@Composable
+private fun placeholderFor(mode: String, book: String?): String = when (mode) {
+    "explain" -> stringResource(Res.string.ai_placeholder_explain)
+    "words" -> stringResource(Res.string.ai_placeholder_words)
+    "recap" -> stringResource(Res.string.ai_placeholder_recap)
+    "study" -> stringResource(Res.string.ai_placeholder_study)
+    else -> if (book != null) stringResource(Res.string.ai_ask_about_book, book) else stringResource(Res.string.ai_placeholder_any)
 }
 
 @Composable
@@ -271,13 +309,13 @@ private fun ChatHeader(model: AppModel, title: String, expanded: Boolean) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val side = 84.dp
         if (!tv) Box(Modifier.size(width = side, height = 40.dp), contentAlignment = Alignment.CenterStart) {
-            if (!expanded) RoundIcon(WpIcons.chevronLeft, "Back") { model.back() }
+            if (!expanded) RoundIcon(WpIcons.chevronLeft, stringResource(Res.string.common_back)) { model.back() }
         }
         WpText(title, if (tv) 30f else 16f, if (tv) c.text1 else c.text2, Modifier.weight(1f).semantics { heading() },
             weight = FontWeight.SemiBold, maxLines = 1, align = if (tv) androidx.compose.ui.text.style.TextAlign.Start
             else androidx.compose.ui.text.style.TextAlign.Center)
         if (!tv) Box(Modifier.size(width = side, height = 40.dp), contentAlignment = Alignment.CenterEnd) {
-            if (expanded) WpButton("Done", { model.back() }, kind = ButtonKind.SECONDARY, compact = true)
+            if (expanded) WpButton(stringResource(Res.string.common_done), { model.back() }, kind = ButtonKind.SECONDARY, compact = true)
         }
     }
 }
@@ -299,11 +337,12 @@ private fun EmptyChat(mode: String, book: String?, selection: AiContext?) {
     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(top = if (tv) 40.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         selection?.quote?.let { Quote(it) }
-        WpText(when (mode) {
-            "explain" -> "Explain"
-            else -> if (book != null) "Ask about $book" else "Ask about your books"
+        WpText(when {
+            mode == "explain" -> stringResource(Res.string.ai_feature_explain)
+            book != null -> stringResource(Res.string.ai_ask_about_book, book)
+            else -> stringResource(Res.string.ai_empty_any)
         }, if (tv) 40f else 24f, c.text1, weight = FontWeight.SemiBold, book = true)
-        WpText(if (book != null) "Answers use only the pages you’ve read." else "Pick a book, or ask across what you’ve read.",
+        WpText(stringResource(if (book != null) Res.string.ai_empty_book_note else Res.string.ai_empty_any_note),
             if (tv) 24f else 15f, c.text2)
     }
 }
@@ -371,7 +410,7 @@ private fun AssistantTurn(model: AppModel, m: AiMessage, task: AiTask?, now: Lon
 private fun Ended(task: AiTask) {
     val (line, tone) = task.detail(task.finishedAt ?: task.startedAt)
     val c = wp.colors
-    WpText(if (task.status == AiTaskStatus.STOPPED) "Stopped. Nothing more will be written." else line,
+    WpText(if (task.status == AiTaskStatus.STOPPED) stringResource(Res.string.ai_stopped_nothing_more) else line,
         if (wp.isTv) 26f else 15f, when (tone) { Tone.PROBLEM -> c.error; Tone.WAITING -> c.accent("amber") ?: c.text2; Tone.PLAIN -> c.text2 },
         Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
@@ -388,7 +427,7 @@ private fun PendingTurn(model: AppModel, id: String, task: AiTask?, now: Long) {
     val tv = wp.isTv
     val text by remember(id, model.aiActivity) { model.aiActivity?.answer(id) ?: kotlinx.coroutines.flow.flowOf("") }.collectAsState("")
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
-        StepsLine(task?.stepsLine(now) ?: "Starting", done = false)
+        StepsLine(task?.stepsLine(now) ?: stringResource(Res.string.ai_starting), done = false)
         if (text.isNotBlank()) WpText(text, if (tv) 32f else 17f, c.text1, lineHeight = 1.45f)
     }
 }
@@ -424,8 +463,10 @@ private fun Cite(label: String) {
 private fun AnswerActions(model: AppModel, text: String, onRetry: (() -> Unit)?) {
     @Suppress("DEPRECATION") val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        SmallIcon(WpIcons.copy, "Copy answer") { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); model.notice = "Copied" }
-        onRetry?.let { SmallIcon(WpIcons.rotateCw, "Ask again", it) }
+        SmallIcon(WpIcons.copy, stringResource(Res.string.ai_copy_answer)) {
+            clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); model.notice = tr(Res.string.ai_copied)
+        }
+        onRetry?.let { SmallIcon(WpIcons.rotateCw, stringResource(Res.string.ai_ask_again), it) }
     }
 }
 
@@ -459,7 +500,7 @@ private fun Composer(
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(40.dp)).background(c.raised).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             context.firstOrNull()?.let { ContextChip(it.label, null) }
-            if (running && onStop != null) TvPill("Stop", WpIcons.square, Modifier, onStop)
+            if (running && onStop != null) TvPill(stringResource(Res.string.ai_stop), WpIcons.square, Modifier, onStop)
             TvField(field, placeholder, Modifier.weight(1f), submit)
             ModelChip(chip, onChip)
         }
@@ -484,8 +525,8 @@ private fun Composer(
             ModelChip(chip, onChip)
             Spacer(Modifier.weight(1f))
             val empty = field.text.isBlank()
-            if (running && onStop != null) SendButton(WpIcons.square, "Stop", lit = true, onStop)
-            else SendButton(WpIcons.arrowUp, "Send", lit = !empty) { submit() }
+            if (running && onStop != null) SendButton(WpIcons.square, stringResource(Res.string.ai_stop), lit = true, onStop)
+            else SendButton(WpIcons.arrowUp, stringResource(Res.string.ai_send), lit = !empty) { submit() }
         }
     }
 }
@@ -502,7 +543,8 @@ private fun ContextChip(label: String, remove: (() -> Unit)?) {
         WpText(label, if (tv) 24f else 14f, c.text1, maxLines = 1)
         if (remove != null) {
             val i = rememberInteraction()
-            Box(Modifier.size(28.dp).clip(CircleShape).semantics { contentDescription = "Don’t include $label" }.wpTap(i, remove)
+            val removeLabel = stringResource(Res.string.ai_remove_context, label)
+            Box(Modifier.size(28.dp).clip(CircleShape).semantics { contentDescription = removeLabel }.wpTap(i, remove)
                 .background(if (i.focused || i.hovered) c.selected else Color.Transparent), contentAlignment = Alignment.Center) {
                 WpIconView(WpIcons.x, 14f, c.text2)
             }
@@ -517,7 +559,8 @@ private fun ModelChip(label: String, onClick: () -> Unit) {
     val tv = wp.isTv
     val i = rememberInteraction()
     val lit = tv && i.focused
-    Row(Modifier.clip(CircleShape).semantics { contentDescription = "Model: $label. Change" }.wpTap(i, onClick)
+    val spoken = stringResource(Res.string.ai_model_chip_description, label)
+    Row(Modifier.clip(CircleShape).semantics { contentDescription = spoken }.wpTap(i, onClick)
         .background(if (lit) c.primary else if (tv) c.control else if (i.focused || i.hovered) c.fill2 else Color.Transparent)
         .padding(horizontal = if (tv) 24.dp else 10.dp, vertical = if (tv) 14.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -592,7 +635,7 @@ private fun ModelSheet(models: AiModels, choice: AiModelChoice?, onClose: () -> 
             else -> Modifier.widthIn(max = 480.dp)
         }
         Box(frame) {
-            WpSheet("Model for this chat", Modifier.fillMaxWidth()) {
+            WpSheet(stringResource(Res.string.ai_model_sheet_title), Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 4.dp)) {
                     for (account in models.accounts) {
                         Row(Modifier.padding(top = if (tv) 18.dp else 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
@@ -607,7 +650,7 @@ private fun ModelSheet(models: AiModels, choice: AiModelChoice?, onClose: () -> 
                         val rows = if (account.free) account.models.take(1) else account.models
                         for (m in rows) {
                             val on = current?.first?.id == account.id && (account.free || current.second?.id == m.id)
-                            ModelRow(if (account.free) "Any free model" else m.label, m.hint, on,
+                            ModelRow(if (account.free) stringResource(Res.string.ai_any_free_model) else m.label, m.hint, on,
                                 if (on) Modifier.focusRequester(landing) else Modifier) { onPick(AiModelChoice(account.id, m.id)) }
                         }
                     }
@@ -645,7 +688,7 @@ private fun ConnectRow(onClick: () -> Unit) {
         .background(if (i.hovered || i.focused) c.fill2 else Color.Transparent).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         WpIconView(WpIcons.plus, 18f, c.text1)
-        WpText("Connect another account", 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+        WpText(stringResource(Res.string.ai_connect_another), 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
         WpIconView(WpIcons.chevronRight, 16f, c.text2)
     }
 }
@@ -657,7 +700,8 @@ private fun ConnectRow(onClick: () -> Unit) {
 @Composable
 internal fun PaneChat(model: AppModel, chats: AiChats, pane: AppModel.AskPane, host: wordperch.ui.screens.study.AskPaneHost) {
     var thread by remember(pane) { mutableStateOf<String?>(null) }
-    val selection = pane.quote?.let { AiContext("selection", "Selected passage", pane.bookId, pane.chapter, quote = it) }
+    val passage = stringResource(Res.string.ai_selected_passage)
+    val selection = pane.quote?.let { AiContext("selection", passage, pane.bookId, pane.chapter, quote = it) }
     val start = remember(pane) { ChatStart(pane.mode, pane.bookId, pane.title.ifBlank { null }, pane.chapter) }
     ChatConversation(model, chats, null, start, header = false, first = pane.question, selection = selection,
         onThread = { thread = it },
@@ -674,9 +718,9 @@ private fun PaneTop(title: String, host: wordperch.ui.screens.study.AskPaneHost,
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         WpText(title, 15f, c.text2, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.SemiBold, maxLines = 1)
-        SmallIcon(WpIcons.externalLink, "Open full screen", onExpand)
-        SmallIcon(WpIcons.minus, "Minimize") { host.setMode("bar") }
-        SmallIcon(WpIcons.x, "Close", host.close)
+        SmallIcon(WpIcons.externalLink, stringResource(Res.string.ai_open_full_screen), onExpand)
+        SmallIcon(WpIcons.minus, stringResource(Res.string.study_minimize)) { host.setMode("bar") }
+        SmallIcon(WpIcons.x, stringResource(Res.string.common_close), host.close)
     }
 }
 

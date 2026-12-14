@@ -540,4 +540,6 @@
     <string name="setup_signin_invitation_other_account">⟦Ţĥîš îñʋîţåţîöñ îš ƒöŕ å đîƒƒéŕéñţ Ķåʋîţå åççöûñţ. Šîĝñ îñ ŵîţĥ ţĥé åççöûñţ ţĥé öŵñéŕ îñʋîţéđ, öŕ åšķ ţĥéɱ ƒöŕ å ñéŵ îñʋîţåţîöñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
     <string name="app_tab_chats">⟦Çĥåţš ŏñ⟧</string>
     <string name="tv_reader_ask_page">⟦Åšķ åƀöûţ ţĥîš þåĝé ŏñé ţŵ⟧</string>
+    <string name="app_explain_passage">⟦Éхþļåîñ ţĥîš þåššåĝé ŏñé ţŵ⟧</string>
+    <string name="app_explain_passage_quote">⟦Éхþļåîñ ţĥîš þåššåĝé: “%1$s” ŏñé ţŵŏ⟧</string>
 </resources>

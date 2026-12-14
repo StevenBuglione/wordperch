@@ -47,6 +47,22 @@ import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Route
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ai_chat_more
+import wordperch.ui.screens.resources.ai_chats_empty_body
+import wordperch.ui.screens.resources.ai_chats_empty_title
+import wordperch.ui.screens.resources.ai_delete_chat
+import wordperch.ui.screens.resources.ai_group_earlier
+import wordperch.ui.screens.resources.ai_group_pinned
+import wordperch.ui.screens.resources.ai_group_this_week
+import wordperch.ui.screens.resources.ai_group_today
+import wordperch.ui.screens.resources.ai_group_yesterday
+import wordperch.ui.screens.resources.ai_new_chat
+import wordperch.ui.screens.resources.ai_pin
+import wordperch.ui.screens.resources.ai_unpin
+import wordperch.ui.screens.resources.app_tab_chats
 
 /**
  * Chats (#211): every conversation the reader has had, whichever feature started it, newest first with pinned ones on
@@ -72,15 +88,15 @@ internal fun ChatsScreen(model: AppModel) {
                 // Below the navigation that tablets, the web and the TV keep at the top, as Notes sits.
                 top = if (wp.isPhone) 18.dp else wordperch.ui.screens.library.pageTop() + if (tv) 6.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Chats", if (tv) 58f else if (wp.isPhone) 34f else 40f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold)
+            WpText(stringResource(Res.string.app_tab_chats), if (tv) 58f else if (wp.isPhone) 34f else 40f, c.text1, Modifier.weight(1f).semantics { heading() }, weight = FontWeight.Bold)
             // Elsewhere the navigation row already holds the indicator.
             if (wp.isPhone) AiIndicator(model)
             NewChat { model.open(Route.Chat()) }
         }
         if (groups.isEmpty()) {
             Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = pad, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                WpText("No chats yet", if (tv) 32f else 20f, c.text1, weight = FontWeight.SemiBold)
-                WpText("Ask about a book, explain a passage or look up a word, and the conversation is kept here.",
+                WpText(stringResource(Res.string.ai_chats_empty_title), if (tv) 32f else 20f, c.text1, weight = FontWeight.SemiBold)
+                WpText(stringResource(Res.string.ai_chats_empty_body),
                     if (tv) 24f else 15f, c.text2)
             }
             return
@@ -110,13 +126,13 @@ internal fun ChatsScreen(model: AppModel) {
 internal fun List<AiThread>.grouped(now: Long): List<Pair<String, List<AiThread>>> {
     val day = 86_400_000L
     val startOfToday = now - now % day
-    fun label(t: AiThread) = when {
-        t.pinned -> "Pinned"
-        t.updatedAt >= startOfToday -> "Today"
-        t.updatedAt >= startOfToday - day -> "Yesterday"
-        t.updatedAt >= startOfToday - 6 * day -> "This week"
-        else -> "Earlier"
-    }
+    fun label(t: AiThread) = tr(when {
+        t.pinned -> Res.string.ai_group_pinned
+        t.updatedAt >= startOfToday -> Res.string.ai_group_today
+        t.updatedAt >= startOfToday - day -> Res.string.ai_group_yesterday
+        t.updatedAt >= startOfToday - 6 * day -> Res.string.ai_group_this_week
+        else -> Res.string.ai_group_earlier
+    })
     return groupBy(::label).toList()
 }
 
@@ -149,7 +165,8 @@ private fun ThreadRow(t: AiThread, live: wordperch.study.AiTask?, now: Long, onO
         if (!wp.isPhone) t.bookTitle?.let { WpText(it, if (tv) 24f else 13f, if (lit) ink else c.text3, Modifier.widthIn(max = if (tv) 360.dp else 200.dp), maxLines = 1) }
         if (onMenu != null) {
             val m = rememberInteraction()
-            Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = "More for ${t.title}" }.wpTap(m, onMenu)
+            val more = stringResource(Res.string.ai_chat_more, t.title)
+            Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = more }.wpTap(m, onMenu)
                 .background(if (m.focused || m.hovered) c.selected else Color.Transparent), contentAlignment = Alignment.Center) {
                 WpIconView(WpIcons.ellipsis, 18f, c.text2)
             }
@@ -163,12 +180,13 @@ private fun NewChat(onClick: () -> Unit) {
     val tv = wp.isTv
     val i = rememberInteraction()
     val lit = tv && i.focused
-    Row(Modifier.clip(CircleShape).semantics { contentDescription = "New chat" }.wpTap(i, onClick)
+    val label = stringResource(Res.string.ai_new_chat)
+    Row(Modifier.clip(CircleShape).semantics { contentDescription = label }.wpTap(i, onClick)
         .background(if (lit) c.primary else c.control).padding(horizontal = if (tv) 26.dp else 14.dp, vertical = if (tv) 14.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val ink = if (lit) c.textOnPrimary else c.text1
         WpIconView(WpIcons.penLine, if (tv) 24f else 16f, ink)
-        WpText("New chat", if (tv) 26f else 15f, ink, weight = FontWeight.SemiBold, maxLines = 1)
+        WpText(label, if (tv) 26f else 15f, ink, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -178,8 +196,8 @@ private fun ThreadMenu(t: AiThread, onClose: () -> Unit, onPin: () -> Unit, onDe
         Box(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.widthIn(max = 420.dp)) {
             WpSheet(t.title, Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    MenuRow(WpIcons.mapPin, if (t.pinned) "Unpin" else "Pin to the top", wp.colors.text1, onPin)
-                    MenuRow(WpIcons.x, "Delete chat", wp.colors.error, onDelete)
+                    MenuRow(WpIcons.mapPin, stringResource(if (t.pinned) Res.string.ai_unpin else Res.string.ai_pin), wp.colors.text1, onPin)
+                    MenuRow(WpIcons.x, stringResource(Res.string.ai_delete_chat), wp.colors.error, onDelete)
                 }
             }
         }

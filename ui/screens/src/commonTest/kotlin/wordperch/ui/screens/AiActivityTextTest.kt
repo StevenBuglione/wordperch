@@ -20,6 +20,9 @@ import wordperch.ui.screens.ai.elapsed
 import wordperch.ui.screens.ai.sections
 import wordperch.ui.screens.ai.summary
 import wordperch.ui.screens.ai.tally
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,6 +30,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AiActivityTextTest {
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private val claude = AiTaskProvider("claude", "Claude", "C", "your Claude plan", "Opus 5.5")
     private val free = AiTaskProvider("openrouter-free", "Free · OpenRouter", "O", "free · may keep text", "a free model", free = true)
 

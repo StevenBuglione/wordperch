@@ -137,6 +137,8 @@ import wordperch.ui.screens.i18n.LocalUiLocale
 import wordperch.ui.screens.i18n.number
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.reader_selection_word
+import wordperch.ui.screens.resources.reader_original_highlighted
 import wordperch.ui.screens.resources.common_back
 import wordperch.ui.screens.resources.common_cancel
 import wordperch.ui.screens.resources.common_close
@@ -1434,25 +1436,31 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
                 val existing = notes.firstOrNull { it.href == passage.href && it.start < passage.end && it.end > passage.start }
                 val chapter = map.section(passage.href)?.chapter
                 val close = { sheet = null; picked = null; word = null }
+                val markLabel = stringResource(if (existing == null) Res.string.reader_highlight
+                    else if (existing.body.isBlank()) Res.string.reader_highlighted else Res.string.reader_your_note)
+                val noteLabel = stringResource(Res.string.reader_note)
+                val askLabel = stringResource(Res.string.reader_ask)
+                val explainLabel = stringResource(Res.string.reader_explain)
+                val wordLabel = stringResource(Res.string.reader_selection_word)
                 val actions = buildList {
-                    add(SelectionAction(if (existing == null) "Highlight" else if (existing.body.isBlank()) "Highlighted" else "Your note", WpIcons.highlighter) {
+                    add(SelectionAction(markLabel, WpIcons.highlighter) {
                         if (existing != null) sheet = "note"
                         else {
                             val quote = passage.text.take(4000).dropLastWhile { it.isHighSurrogate() }
                             addNote(ReaderNoteInput(passage.href, passage.start, minOf(passage.end, passage.start + quote.length), quote, "", chapter),
-                                "Highlighted.", close)
+                                tr(Res.string.reader_original_highlighted), close)
                         }
                     })
-                    add(SelectionAction("Note", WpIcons.notebookPen) { sheet = "note" })
+                    add(SelectionAction(noteLabel, WpIcons.notebookPen) { sheet = "note" })
                     if (model.canAsk && model.aiChats != null) for ((mode, label, icon) in listOf(
-                        Triple("ask", "Ask", WpIcons.messageCircle), Triple("explain", "Explain", WpIcons.lightbulb))) {
+                        Triple("ask", askLabel, WpIcons.messageCircle), Triple("explain", explainLabel, WpIcons.lightbulb))) {
                         add(SelectionAction(label, icon) {
                             val quote = (existing?.quote ?: passage.text).trim()
                             close()
                             model.askAboutPassage(quote, bookId, title, chapter, mode)
                         })
                     }
-                    if (word != null) add(SelectionAction("Word", WpIcons.wholeWord) { sheet = "word" })
+                    if (word != null) add(SelectionAction(wordLabel, WpIcons.wholeWord) { sheet = "word" })
                 }
                 SelectionMenu(actions, selectedAt, pressAt, close)
             }

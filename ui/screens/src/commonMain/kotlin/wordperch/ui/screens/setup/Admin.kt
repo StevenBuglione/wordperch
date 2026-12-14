@@ -814,6 +814,10 @@ import wordperch.ui.screens.resources.common_keep_editing
 import wordperch.ui.screens.resources.common_loading
 import wordperch.ui.screens.resources.common_off
 import wordperch.ui.screens.resources.common_on
+import wordperch.ui.screens.resources.admin_codex_voice_needs_plan
+import wordperch.ui.screens.resources.admin_codex_voice_off
+import wordperch.ui.screens.resources.admin_codex_voice_on
+import wordperch.ui.screens.resources.admin_codex_voice_on_you
 import wordperch.ui.screens.resources.common_remove
 import wordperch.ui.screens.resources.common_save
 import wordperch.ui.screens.resources.common_saving
@@ -3745,14 +3749,16 @@ private fun CodexOperator(client: WordPerchClient) {
         }
         // The voice is a separate choice, only ever the operator's, so it needs the plan on first.
         val voice = settings.value?.codexVoice == true
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).semantics { stateDescription = if (voice) "On" else "Off" },
+        val voiceState = stringResource(if (voice) Res.string.common_on else Res.string.common_off)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).semantics { stateDescription = voiceState },
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WpText(CODEX_VOICE_SWITCH, 15f, c.text1, weight = FontWeight.Medium)
                 WpText(when {
-                    !now -> "Needs the plan above on first."
-                    voice -> "On for ${settings.value?.codexOperatorName ?: "you"}, on their own phone, tablet or computer, never on a TV."
-                    else -> "Off. Turning it on lets the operator talk with ChatGPT about the passage they’re reading."
+                    !now -> stringResource(Res.string.admin_codex_voice_needs_plan)
+                    voice -> settings.value?.codexOperatorName?.let { stringResource(Res.string.admin_codex_voice_on, it) }
+                        ?: stringResource(Res.string.admin_codex_voice_on_you)
+                    else -> stringResource(Res.string.admin_codex_voice_off)
                 }, 13f, c.text3, lineHeight = 18f / 13f)
             }
             Toggle(voice, CODEX_VOICE_SWITCH, actions.busy == null && (now || voice)) { next ->

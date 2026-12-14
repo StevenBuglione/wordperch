@@ -153,6 +153,8 @@ import wordperch.ui.screens.resources.library_up_next
 import wordperch.ui.screens.resources.library_check_again
 import wordperch.ui.screens.resources.library_home_no_library
 import wordperch.ui.screens.resources.library_home_no_library_title
+import wordperch.ui.screens.resources.library_home_no_library_title_tv
+import wordperch.ui.screens.resources.library_home_no_library_tv
 import wordperch.ui.screens.i18n.stringResource
 import wordperch.ui.screens.i18n.pluralStringResource
 import wordperch.ui.screens.i18n.tr
@@ -777,10 +779,10 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, s
     // The library is down (#93): said quietly under the book, reachable with the remote but never focused first.
     if (home.libraryOffline && !search) TvLibraryOffline(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = if (hero) 36.dp else 0.dp))
     if (home.books.isEmpty() && home.noLibrary && !search) {
-        WpStateBlock(WpIcons.library, "No library shared with ${home.readerName} yet",
-            "That Kavita account can't see any library on this server. Ask the owner to give it access in Kavita, then check again.",
+        WpStateBlock(WpIcons.library, stringResource(Res.string.library_home_no_library_title_tv, home.readerName),
+            stringResource(Res.string.library_home_no_library_tv),
             // Clear of the tab bar, in the middle of the screen where Home's book would be.
-            Modifier.fillMaxWidth().padding(top = 300.dp), primary = StateAction("Check again", again, WpIcons.rotateCcw))
+            Modifier.fillMaxWidth().padding(top = 300.dp), primary = StateAction(stringResource(Res.string.library_check_again), again, WpIcons.rotateCcw))
         return
     }
     if (home.books.isEmpty()) {

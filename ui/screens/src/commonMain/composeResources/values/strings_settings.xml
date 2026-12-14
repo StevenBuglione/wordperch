@@ -329,6 +329,8 @@
     <string name="settings_connect">Connect</string>
     <string name="settings_not_offered">%1$s · Not offered by your server</string>
     <string name="settings_no_longer_offered">Your server no longer offers %1$s, so nothing uses this. Remove it if you don’t need it.</string>
+    <!-- An account chosen elsewhere, such as from the chat, that the server stopped offering. -->
+    <string name="settings_account_withdrawn">Your server no longer offers that account.</string>
     <string name="settings_personal_connections">Personal connections</string>
     <string name="settings_try_connector">Try the connector</string>
     <string name="settings_none_available">None available</string>
@@ -995,6 +997,8 @@
     <string name="settings_unlinked_library">Unlinked %1$s.</string>
     <string name="settings_link_library">Link %1$s</string>
     <string name="settings_link_library_intro">Your account on %1$s decides which of its books you see. Only you see them.</string>
+    <!-- What another library calls the key a reader links, when it doesn't name it. -->
+    <string name="settings_access_key">Access key</string>
     <string name="settings_library_linked_done">Linked. Books from %1$s will appear in your library shortly.</string>
     <string name="settings_library_rejected">%1$s didn't accept that. Check it and try again.</string>
     <string name="settings_library_no_answer">%1$s didn't answer. Try again later.</string>

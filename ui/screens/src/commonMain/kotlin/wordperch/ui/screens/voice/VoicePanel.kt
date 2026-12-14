@@ -65,10 +65,15 @@ import wordperch.ui.screens.resources.study_voice_audio_off
 import wordperch.ui.screens.resources.study_voice_book_only
 import wordperch.ui.screens.resources.study_voice_detail
 import wordperch.ui.screens.resources.study_voice_end
+import wordperch.ui.screens.resources.study_voice_end_short
+import wordperch.ui.screens.resources.study_voice_interrupt
 import wordperch.ui.screens.resources.study_voice_line_answer
 import wordperch.ui.screens.resources.study_voice_line_answer_stopped
 import wordperch.ui.screens.resources.study_voice_line_you
 import wordperch.ui.screens.resources.study_voice_line_you_stopped
+import wordperch.ui.screens.resources.study_voice_mic_on
+import wordperch.ui.screens.resources.study_voice_mute
+import wordperch.ui.screens.resources.study_voice_now_stopped
 import wordperch.ui.screens.resources.study_voice_privacy
 import wordperch.ui.screens.resources.study_voice_privacy_tv
 import wordperch.ui.screens.resources.study_voice_reconnect
@@ -138,7 +143,8 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
             if (phase == VoicePhase.LISTENING) {
                 Box(Modifier.size(if (tv) 12.dp else 8.dp).clip(CircleShape).background(c.error))
-                WpText("Microphone on", small, c.text1, Modifier.semantics { contentDescription = "Microphone on" }, weight = FontWeight.Medium, maxLines = 1)
+                val micOn = stringResource(Res.string.study_voice_mic_on)
+                WpText(micOn, small, c.text1, Modifier.semantics { contentDescription = micOn }, weight = FontWeight.Medium, maxLines = 1)
             } else Activity(phase in setOf(VoicePhase.THINKING, VoicePhase.ANSWERING, VoicePhase.CONNECTING), tv)
         }
         // The status, announced politely; a lost connection or a refusal interrupts.
@@ -148,7 +154,8 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
 
         // The words heard now, or the latest answer, large; the conversation before them, smaller.
         val now = conversation.hearing.takeIf { it.isNotBlank() }?.let { "“$it”" } ?: conversation.lines.lastOrNull()?.let { line ->
-            if (line.fromReader) "“${line.text.trim()}”" else line.text.trim() + if (line.interrupted) " (stopped)" else ""
+            if (line.fromReader) "“${line.text.trim()}”"
+            else if (line.interrupted) stringResource(Res.string.study_voice_now_stopped, line.text.trim()) else line.text.trim()
         }
         val earlier = if (conversation.hearing.isNotBlank()) conversation.lines else conversation.lines.dropLast(1)
         if (earlier.isNotEmpty()) {
@@ -157,8 +164,13 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
             Column(Modifier.fillMaxWidth().heightIn(max = if (tv) 150.dp else 110.dp).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (line in earlier) {
-                    val who = if (line.fromReader) "You" else "Answer"
-                    WpText("$who: ${line.text.trim()}" + if (line.interrupted) " (stopped)" else "", small,
+                    val said = line.text.trim()
+                    WpText(stringResource(when {
+                        line.fromReader && line.interrupted -> Res.string.study_voice_line_you_stopped
+                        line.fromReader -> Res.string.study_voice_line_you
+                        line.interrupted -> Res.string.study_voice_line_answer_stopped
+                        else -> Res.string.study_voice_line_answer
+                    }, said), small,
                         if (line.fromReader) c.text3 else c.text2, lineHeight = 1.4f)
                 }
             }
@@ -167,11 +179,12 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
 
         // Where the conversation goes, and how answers arrive.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Detail("Scope", "This book only", small)
-            Detail("Account", conversation.account, small)
-            Detail("Audio", if (conversation.replies == VoiceReplies.SPOKEN) conversation.audioDestination else "Off, text only", small)
+            Detail(stringResource(Res.string.study_voice_scope), stringResource(Res.string.study_voice_book_only), small)
+            Detail(stringResource(Res.string.study_voice_account), conversation.account, small)
+            Detail(stringResource(Res.string.study_voice_audio), if (conversation.replies == VoiceReplies.SPOKEN) conversation.audioDestination
+                else stringResource(Res.string.study_voice_audio_off), small)
         }
-        WpSegmented(listOf("Spoken answers", "Text only"), if (conversation.replies == VoiceReplies.SPOKEN) 0 else 1,
+        WpSegmented(listOf(stringResource(Res.string.study_voice_spoken), stringResource(Res.string.study_voice_text_only)), if (conversation.replies == VoiceReplies.SPOKEN) 0 else 1,
             { conversation.choose(if (it == 0) VoiceReplies.SPOKEN else VoiceReplies.TEXT) }, Modifier.fillMaxWidth())
 
         val typing = !tv && (phase in setOf(VoicePhase.READY, VoicePhase.TIMED_OUT) ||
@@ -180,17 +193,20 @@ internal fun VoicePanel(conversation: VoiceConversation, modifier: Modifier = Mo
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 40.dp else 28.dp, Alignment.CenterHorizontally)) {
             val lead = Modifier.focusRequester(first)
             when (phase) {
-                VoicePhase.CONNECTING -> RoundAction("Stop", WpIcons.x, ::end, lead)
+                VoicePhase.CONNECTING -> RoundAction(stringResource(Res.string.study_stop), WpIcons.x, ::end, lead)
                 VoicePhase.READY, VoicePhase.TIMED_OUT ->
-                    if (conversation.canHear) RoundAction("Speak", WpIcons.mic, conversation::speak, lead)
-                VoicePhase.LISTENING -> RoundAction("Stop listening", WpIcons.micOff, conversation::interrupt, lead, caption = "Mute")
-                VoicePhase.THINKING, VoicePhase.ANSWERING -> RoundAction("Stop", WpIcons.square, conversation::interrupt, lead, caption = "Interrupt")
-                VoicePhase.DROPPED -> RoundAction("Reconnect", WpIcons.refreshCw, conversation::resume, lead)
-                VoicePhase.PAUSED -> RoundAction("Continue", WpIcons.play, conversation::resume, lead)
+                    if (conversation.canHear) RoundAction(stringResource(Res.string.study_voice_speak), WpIcons.mic, conversation::speak, lead)
+                VoicePhase.LISTENING -> RoundAction(stringResource(Res.string.study_voice_stop_listening), WpIcons.micOff, conversation::interrupt, lead,
+                    caption = stringResource(Res.string.study_voice_mute))
+                VoicePhase.THINKING, VoicePhase.ANSWERING -> RoundAction(stringResource(Res.string.study_stop), WpIcons.square, conversation::interrupt, lead,
+                    caption = stringResource(Res.string.study_voice_interrupt))
+                VoicePhase.DROPPED -> RoundAction(stringResource(Res.string.study_voice_reconnect), WpIcons.refreshCw, conversation::resume, lead)
+                VoicePhase.PAUSED -> RoundAction(stringResource(Res.string.study_continue), WpIcons.play, conversation::resume, lead)
                 VoicePhase.DENIED, VoicePhase.ENDED -> Unit
             }
             val leadless = phase == VoicePhase.DENIED || (phase in setOf(VoicePhase.READY, VoicePhase.TIMED_OUT) && !conversation.canHear)
-            RoundAction("End conversation", WpIcons.x, ::end, if (leadless && !typing) lead else Modifier, caption = "End", danger = true)
+            RoundAction(stringResource(Res.string.study_voice_end), WpIcons.x, ::end, if (leadless && !typing) lead else Modifier,
+                caption = stringResource(Res.string.study_voice_end_short), danger = true)
         }
         if (typing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val field = if (!conversation.canHear) Modifier.weight(1f).focusRequester(first) else Modifier.weight(1f)

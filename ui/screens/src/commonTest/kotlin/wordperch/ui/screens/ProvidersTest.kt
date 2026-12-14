@@ -8,6 +8,10 @@ import wordperch.ui.screens.ai.PAID_ROUTER_COST
 import wordperch.ui.screens.ai.chatLines
 import wordperch.ui.screens.ai.pickerAction
 import wordperch.ui.screens.ai.sendRefusal
+import kotlinx.coroutines.test.runTest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -15,6 +19,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProvidersTest {
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private fun conn(provider: String, state: String = "signed_out", method: String = "device_code", harness: String? = null) =
         AiConnection(provider, provider, "$provider.example", state, method, harness = harness)
 

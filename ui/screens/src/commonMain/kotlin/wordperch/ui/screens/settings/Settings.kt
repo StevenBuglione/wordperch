@@ -779,6 +779,8 @@ import wordperch.ui.screens.resources.settings_opencode_not_ready
 import wordperch.ui.screens.resources.settings_opencode_note
 import wordperch.ui.screens.resources.settings_opencode_note_tv
 import wordperch.ui.screens.resources.settings_opencode_off
+import wordperch.ui.screens.resources.settings_account_withdrawn
+import wordperch.ui.screens.resources.settings_access_key
 import wordperch.ui.screens.resources.settings_other_apps
 import wordperch.ui.screens.resources.settings_other_apps_note
 import wordperch.ui.screens.resources.settings_outcome_unknown
@@ -2206,7 +2208,7 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         if (tv) return@LaunchedEffect
         val connection = state.connections.connections.firstOrNull { it.provider == provider }
         when {
-            connection == null -> ui.note = "Your server no longer offers that account."
+            connection == null -> ui.note = tr(Res.string.settings_account_withdrawn)
             connection.harness == OPENCODE -> {
                 val parent = openCodePage(model, ui)
                 ui.page = Page(connection.label, parent = parent) { KeyAccount(model, ui, connection.provider) }
@@ -2224,7 +2226,7 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
         if (tv) return@LaunchedEffect
         val offered = state.connections.connections.filter { it.provider == provider }
         val connection = offered.firstOrNull { it.state == "connected" } ?: offered.firstOrNull()
-        if (connection == null) { ui.note = "Your server no longer offers that account."; return@LaunchedEffect }
+        if (connection == null) { ui.note = tr(Res.string.settings_account_withdrawn); return@LaunchedEffect }
         val parent = if (connection.harness == OPENCODE) openCodePage(model, ui) else null
         ui.page = Page(connection.label, parent = parent) { KeyAccount(model, ui, connection.provider) }
         // The approval is what's asked for, not the free models' notice the page may otherwise show first.
@@ -3889,7 +3891,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WpText(stringResource(Res.string.settings_link_library_intro, library.name),
                         if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
-                    WpField(text, library.credential, Modifier.fillMaxWidth(), icon = null, secret = true, autoFocus = true)
+                    WpField(text, library.credential ?: stringResource(Res.string.settings_access_key), Modifier.fillMaxWidth(), icon = null, secret = true, autoFocus = true)
                     WpText(stringResource(Res.string.settings_secret_note), if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
                 }

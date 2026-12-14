@@ -743,6 +743,11 @@
     <string name="admin_rollback_nothing">No hay nada a lo que volver.</string>
     <string name="admin_codex_voice_needs_operator">Activa primero el plan de ChatGPT del operador.</string>
     <string name="admin_codex_voice_switch">Permitir la voz de ChatGPT del operador a través de Codex</string>
+    <string name="admin_codex_voice_needs_plan">Primero activa el plan de arriba.</string>
+    <!-- %1$s is the operator's name. -->
+    <string name="admin_codex_voice_on">Activada para %1$s, en su propio teléfono, tableta o computadora, nunca en una TV.</string>
+    <string name="admin_codex_voice_on_you">Activada para ti, en tu propio teléfono, tableta o computadora, nunca en una TV.</string>
+    <string name="admin_codex_voice_off">Desactivada. Al activarla, el operador puede hablar con ChatGPT sobre el pasaje que está leyendo.</string>
     <string name="admin_codex_voice_term_personal">Solo para uso no comercial. Los términos de OpenAI limitan la voz de ChatGPT a un uso no comercial, como tu propia lectura en casa.</string>
     <string name="admin_codex_voice_term_microphone">El micrófono solo se abre después de tocar Hablar, para una pregunta cada vez, y el lector muestra cuándo está escuchando.</string>
     <string name="admin_codex_voice_term_no_audio">No se guarda ningún audio. Tu voz y la respuesta pasan por la memoria de tu servidor; tu historial solo guarda cuándo empezó y terminó cada conversación.</string>

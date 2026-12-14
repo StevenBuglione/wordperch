@@ -140,6 +140,7 @@ import wordperch.ui.screens.resources.library_up_next_none_note
 import wordperch.ui.screens.resources.library_up_next_note
 import wordperch.ui.screens.resources.library_up_next_take_off
 import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.resources.app_tab_search
 import wordperch.ui.screens.i18n.pluralStringResource
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.i18n.number
@@ -322,7 +323,7 @@ fun LibraryScreen(model: AppModel) {
     }
     // Search lives here, in the Library's header, rather than in the tab bar (#211).
     val searchButton: @Composable () -> Unit = {
-        if (wp.isPhone) wordperch.ui.kit.WpIconButton(WpIcons.search, "Search", { model.tab("search") })
+        if (wp.isPhone) wordperch.ui.kit.WpIconButton(WpIcons.search, stringResource(Res.string.app_tab_search), { model.tab("search") })
         else {
             val control = rememberInteraction()
             val c = wp.colors
@@ -333,7 +334,7 @@ fun LibraryScreen(model: AppModel) {
                 .padding(horizontal = if (tv) 28.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WpIconView(WpIcons.search, if (tv) 28f else 18f, ink)
-                WpText("Search", if (tv) 27f else 14f, ink, weight = FontWeight.Medium, maxLines = 1)
+                WpText(stringResource(Res.string.app_tab_search), if (tv) 27f else 14f, ink, weight = FontWeight.Medium, maxLines = 1)
             }
         }
     }

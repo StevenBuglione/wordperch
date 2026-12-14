@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI chats, the AI activity list and AI accounts in a chat (#139, #211). English is the source; see docs/contributing/translations.md. -->
+<resources>
+    <!-- The feature a chat or task belongs to, as the chat's presets name it -->
+    <string name="ai_feature_ask">Ask</string>
+    <string name="ai_feature_explain">Explain</string>
+    <string name="ai_feature_recap">Recap</string>
+    <string name="ai_feature_study">Study</string>
+    <string name="ai_feature_compare">Compare</string>
+    <string name="ai_feature_words">Words</string>
+    <string name="ai_feature_xray">X-Ray</string>
+    <string name="ai_feature_talk">Talk</string>
+    <string name="ai_feature_notes">Notes</string>
+    <string name="ai_feature_prepare_books">Prepare books</string>
+    <string name="ai_feature_home_edition">Home edition</string>
+    <string name="ai_feature_preview">Preview</string>
+    <string name="ai_feature_other">AI</string>
+
+    <!-- Who answered and how long it took -->
+    <string name="ai_free_model">free model</string>
+    <string name="ai_elapsed_seconds">%1$d s</string>
+
+    <!-- The activity indicator, as a screen reader says it -->
+    <plurals name="ai_tally_running_waiting">
+        <item quantity="one">%1$d AI task running, %2$d waiting</item>
+        <item quantity="other">%1$d AI tasks running, %2$d waiting</item>
+    </plurals>
+    <plurals name="ai_tally_running">
+        <item quantity="one">%1$d AI task running</item>
+        <item quantity="other">%1$d AI tasks running</item>
+    </plurals>
+    <plurals name="ai_tally_waiting">
+        <item quantity="one">%1$d AI task waiting</item>
+        <item quantity="other">%1$d AI tasks waiting</item>
+    </plurals>
+    <string name="ai_tally_finished">AI tasks finished</string>
+    <string name="ai_indicator_done">Done</string>
+
+    <!-- Activity -->
+    <string name="ai_activity_title">Activity</string>
+    <string name="ai_activity_empty">Nothing running. Answers, recaps and quizzes show here while they’re being written.</string>
+    <string name="ai_section_running">Running</string>
+    <string name="ai_section_waiting">Waiting</string>
+    <string name="ai_section_earlier">Earlier</string>
+    <plurals name="ai_summary_running_waiting">
+        <item quantity="one">%1$d running, %2$d waiting.</item>
+        <item quantity="other">%1$d running, %2$d waiting.</item>
+    </plurals>
+    <plurals name="ai_summary_running">
+        <item quantity="one">%1$d running.</item>
+        <item quantity="other">%1$d running.</item>
+    </plurals>
+    <plurals name="ai_summary_waiting">
+        <item quantity="one">%1$d waiting.</item>
+        <item quantity="other">%1$d waiting.</item>
+    </plurals>
+    <string name="ai_summary_free_queue">The free model answers one request at a time.</string>
+    <string name="ai_stop">Stop</string>
+    <string name="ai_open">Open</string>
+    <string name="ai_review">Review</string>
+    <string name="ai_stopping">Stopping…</string>
+    <string name="ai_stop_failed">Couldn’t reach your server to stop it. It may still finish.</string>
+    <string name="ai_usage_link">Usage, limits and costs</string>
+
+    <!-- A task's line in Activity -->
+    <string name="ai_row_waiting_free">%1$s · waiting for the free model</string>
+    <string name="ai_row_waiting_turn">%1$s · waiting for its turn</string>
+    <plurals name="ai_row_waiting_free_ahead">
+        <item quantity="one">%1$s · waiting for the free model, %2$d ahead</item>
+        <item quantity="other">%1$s · waiting for the free model, %2$d ahead</item>
+    </plurals>
+    <plurals name="ai_row_waiting_turn_ahead">
+        <item quantity="one">%1$s · waiting for its turn, %2$d ahead</item>
+        <item quantity="other">%1$s · waiting for its turn, %2$d ahead</item>
+    </plurals>
+    <string name="ai_stopped_restart">Stopped when your server restarted</string>
+    <string name="ai_stopped_by_owner">Stopped by your server’s owner · %1$s</string>
+    <string name="ai_stopped_by_you">Stopped by you · %1$s</string>
+    <string name="ai_failed">Didn’t finish</string>
+    <string name="ai_failed_busy">The model was busy. Nothing was sent</string>
+    <string name="ai_failed_signed_out">The account was signed out</string>
+    <string name="ai_failed_outcome_unknown">Didn’t finish. Check your plan before retrying</string>
+    <string name="ai_failed_timeout">The model didn’t answer in time</string>
+
+    <!-- Why a task never ran, and where to change it -->
+    <string name="ai_path_intelligence">Settings → Intelligence</string>
+    <string name="ai_path_account">Settings → Intelligence → %1$s</string>
+    <string name="ai_path_openrouter">Settings → Intelligence → OpenCode → OpenRouter</string>
+    <string name="ai_service_fallback">AI</string>
+    <string name="ai_refused_free_terms">Accept the free-models notice in %1$s</string>
+    <string name="ai_refused_spend_limits">Set a spending limit for your OpenRouter key in %1$s</string>
+    <string name="ai_refused_consent">Approve sending your text with your %1$s key in %2$s</string>
+    <string name="ai_refused_limit_spend">This could pass today’s spending limit for your %1$s key. Raise it in %2$s</string>
+    <string name="ai_refused_quota">This could cost more than your limit for one request. Raise it in %1$s</string>
+    <string name="ai_refused_signed_out">Add a new %1$s key in %2$s</string>
+    <string name="ai_refused_book_private_titled">“%1$s” is private from AI. Change it in the book’s menu</string>
+    <string name="ai_refused_book_private">This book is private from AI. Change it in the book’s menu</string>
+    <string name="ai_refused_limit_daily">You’ve reached today’s AI limit. See your usage in %1$s</string>
+    <string name="ai_refused_limit_monthly">You’ve reached this month’s AI limit. See your usage in %1$s</string>
+    <string name="ai_refused_account_required">Choose another AI account for this in %1$s</string>
+    <string name="ai_refused_grant">Choose a model you’re allowed to use in %1$s</string>
+    <string name="ai_refused_confirmation">Confirm what this costs, then ask again</string>
+    <string name="ai_refused_study_consent">Allow study prompts for this book when you start the quiz</string>
+    <string name="ai_refused_comparisons">You’ve used your comparisons for now</string>
+    <string name="ai_refused_credit">Your OpenRouter key’s credit is used up. Raise it at openrouter.ai</string>
+    <string name="ai_refused_router_account">OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai</string>
+    <string name="ai_refused_busy">The model was busy. Try again shortly</string>
+    <string name="ai_refused_owner">Your server’s owner hasn’t allowed this for you</string>
+    <string name="ai_refused_read_first">Read a little of this book first</string>
+    <string name="ai_refused_not_sent">Not sent</string>
+    <string name="ai_refused_other">Your server didn’t allow this. Nothing was sent</string>
+
+    <!-- Chats -->
+    <string name="ai_chats_empty_title">No chats yet</string>
+    <string name="ai_chats_empty_body">Ask about a book, explain a passage or look up a word, and the conversation is kept here.</string>
+    <string name="ai_group_pinned">Pinned</string>
+    <string name="ai_group_today">Today</string>
+    <string name="ai_group_yesterday">Yesterday</string>
+    <string name="ai_group_this_week">This week</string>
+    <string name="ai_group_earlier">Earlier</string>
+    <string name="ai_chat_more">More for %1$s</string>
+    <string name="ai_new_chat">New chat</string>
+    <string name="ai_pin">Pin to the top</string>
+    <string name="ai_unpin">Unpin</string>
+    <string name="ai_delete_chat">Delete chat</string>
+    <string name="ai_thread_waiting">%1$s · waiting</string>
+    <string name="ai_thread_writing">%1$s · writing %2$s</string>
+
+    <!-- A chat -->
+    <string name="ai_send_unreachable">Couldn’t reach your server. Nothing was sent.</string>
+    <string name="ai_send_no_model">Connect an AI account to ask. Nothing was sent.</string>
+    <string name="ai_send_busy">This chat is still answering. Ask again when it’s done.</string>
+    <string name="ai_send_unsupported">This kind of chat can’t take new questions yet. Nothing was sent.</string>
+    <string name="ai_send_refused">Your server didn’t take the question. Nothing was sent.</string>
+    <string name="ai_placeholder_follow_up">Ask a follow-up</string>
+    <string name="ai_placeholder_explain">Ask about this passage</string>
+    <string name="ai_placeholder_words">Ask about a word</string>
+    <string name="ai_placeholder_recap">What should the recap cover?</string>
+    <string name="ai_placeholder_study">What should the quiz cover?</string>
+    <string name="ai_placeholder_any">Ask anything about your books</string>
+    <string name="ai_ask_about_book">Ask about %1$s</string>
+    <string name="ai_empty_any">Ask about your books</string>
+    <string name="ai_empty_book_note">Answers use only the pages you’ve read.</string>
+    <string name="ai_empty_any_note">Pick a book, or ask across what you’ve read.</string>
+    <string name="ai_stopped_nothing_more">Stopped. Nothing more will be written.</string>
+    <string name="ai_starting">Starting</string>
+    <string name="ai_starting_elapsed">Starting · %1$s</string>
+    <string name="ai_copy_answer">Copy answer</string>
+    <string name="ai_copied">Copied</string>
+    <string name="ai_ask_again">Ask again</string>
+    <string name="ai_send">Send</string>
+    <string name="ai_remove_context">Don’t include %1$s</string>
+    <string name="ai_model_chip_description">Model: %1$s. Change</string>
+    <string name="ai_model_sheet_title">Model for this chat</string>
+    <string name="ai_any_free_model">Any free model</string>
+    <string name="ai_connect_another">Connect another account</string>
+    <string name="ai_selected_passage">Selected passage</string>
+    <string name="ai_open_full_screen">Open full screen</string>
+
+    <!-- Where an answer may read, what it sent and how it stands -->
+    <string name="ai_choose_model">Choose a model</string>
+    <string name="ai_book_scope">%1$s · up to Chapter %2$d</string>
+    <string name="ai_book_scope_tv">%1$s · up to Ch. %2$d</string>
+    <plurals name="ai_sent_items">
+        <item quantity="one">%1$d item sent to %2$s</item>
+        <item quantity="other">%1$d items sent to %2$s</item>
+    </plurals>
+    <plurals name="ai_sent_passages">
+        <item quantity="one">%1$d passage sent to %2$s</item>
+        <item quantity="other">%1$d passages sent to %2$s</item>
+    </plurals>
+    <plurals name="ai_sent_notes">
+        <item quantity="one">%1$d note sent to %2$s</item>
+        <item quantity="other">%1$d notes sent to %2$s</item>
+    </plurals>
+    <plurals name="ai_count_passages">
+        <item quantity="one">%1$d passage</item>
+        <item quantity="other">%1$d passages</item>
+    </plurals>
+    <plurals name="ai_count_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <string name="ai_sent_passages_and_notes">%1$s and %2$s sent to %3$s</string>
+    <string name="ai_sent_question">Your question sent to %1$s</string>
+    <string name="ai_steps_waiting_free">Waiting for the free model</string>
+    <string name="ai_steps_waiting_turn">Waiting for its turn</string>
+    <plurals name="ai_steps_waiting_free_ahead">
+        <item quantity="one">Waiting for the free model, %1$d ahead</item>
+        <item quantity="other">Waiting for the free model, %1$d ahead</item>
+    </plurals>
+    <plurals name="ai_steps_waiting_turn_ahead">
+        <item quantity="one">Waiting for its turn, %1$d ahead</item>
+        <item quantity="other">Waiting for its turn, %1$d ahead</item>
+    </plurals>
+
+    <!-- AI accounts -->
+    <string name="ai_sign_in">Sign in</string>
+    <string name="ai_state_connected">Connected</string>
+    <string name="ai_state_not_for_you">Not available for you</string>
+    <string name="ai_state_unavailable">Unavailable right now</string>
+    <string name="ai_state_needs_sign_in">Needs you to sign in again</string>
+    <string name="ai_state_not_connected">Not connected</string>
+    <string name="ai_chatgpt_privacy">Sends the passage you choose and your question to OpenAI.</string>
+    <string name="ai_free_cost">Free models · nothing is charged</string>
+    <string name="ai_free_privacy">Free models may keep and use what you send, including book passages.</string>
+    <string name="ai_paid_router_cost">Billed to your own OpenRouter key, within the limits you set.</string>
+    <string name="ai_paid_router_privacy">Zero-retention models only. Sends the passage you choose and your question to OpenRouter.</string>
+    <string name="ai_connect_title">Connect an account</string>
+    <string name="ai_connect_note">Your sign-in or key stays on your server. Each answer says which account it used and what was sent.</string>
+    <string name="ai_connect_unreachable">Couldn’t reach your server.</string>
+    <string name="ai_connect_none">Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.</string>
+    <string name="ai_openrouter_free">OpenRouter · free models</string>
+
+    <!-- Before a chat first uses a free model -->
+    <string name="ai_free_title">Before you use a free model</string>
+    <string name="ai_free_cost_note">Free through OpenRouter. Nothing is charged to you.</string>
+    <string name="ai_free_queue_note">It answers one request at a time, so an answer may wait its turn.</string>
+    <string name="ai_free_privacy_note">The free model’s provider may keep the passages, notes and questions WordPerch sends, and use them to improve its service. Don’t use it for anything you’d keep private.</string>
+    <string name="ai_free_same_agreement">This is the same agreement as in Settings, for all your devices. You can withdraw it there, and pick another model any time.</string>
+    <string name="ai_free_scan">Scan with your phone to agree there. Nothing to type here.</string>
+    <string name="ai_free_qr">Code to scan with your phone’s camera</string>
+    <string name="ai_free_save_failed">Couldn’t save that. Check your connection and try again.</string>
+    <string name="ai_use_free_models">Use free models</string>
+</resources>

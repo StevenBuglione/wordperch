@@ -503,5 +503,8 @@
     <string name="library_shelf_no_collections">Aún no tienes colecciones. Ponle nombre a una para crearla.</string>
     <string name="library_home_no_library_title">Aún no se ha compartido ninguna biblioteca contigo</string>
     <string name="library_home_no_library">Iniciaste sesión como %1$s, pero esa cuenta de Kavita no ve ninguna biblioteca en este servidor. Pide al propietario que le dé acceso a una biblioteca en Kavita y vuelve a comprobarlo.</string>
+    <!-- The TV's version, read across the room. %1$s is the reader's name. -->
+    <string name="library_home_no_library_title_tv">Aún no se ha compartido ninguna biblioteca con %1$s</string>
+    <string name="library_home_no_library_tv">Esa cuenta de Kavita no ve ninguna biblioteca en este servidor. Pide al propietario que le dé acceso en Kavita y vuelve a comprobarlo.</string>
     <string name="library_check_again">Volver a comprobar</string>
 </resources>

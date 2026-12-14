@@ -68,6 +68,15 @@ import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
 import wordperch.ui.tokens.Motion
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ai_activity_empty
+import wordperch.ui.screens.resources.ai_activity_title
+import wordperch.ui.screens.resources.ai_indicator_done
+import wordperch.ui.screens.resources.ai_stop_failed
+import wordperch.ui.screens.resources.ai_stopping
+import wordperch.ui.screens.resources.ai_usage_link
 
 /**
  * The activity indicator (#211): how many AI tasks are running or waiting, beside the Inbox. It shows "Done" when
@@ -100,7 +109,7 @@ internal fun AiIndicator(model: AppModel, modifier: Modifier = Modifier) {
         val icon = if (tv) 26f else 16f
         val quiet = Modifier.clearAndSetSemantics { }
         if (tally.badge > 0) Spinner(icon, ink, quiet) else WpIconView(WpIcons.check, icon, ink, quiet)
-        WpText(if (tally.badge > 0) tally.badge.toString() else "Done", if (tv) 24f else 14f, ink, quiet,
+        WpText(if (tally.badge > 0) tally.badge.toString() else stringResource(Res.string.ai_indicator_done), if (tv) 24f else 14f, ink, quiet,
             weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -137,7 +146,7 @@ internal fun AiActivitySheet(model: AppModel) {
         scope.launch {
             note = try { feed.cancel(task.id); null }
             catch (e: CancellationException) { throw e }
-            catch (_: Throwable) { "Couldn’t reach your server to stop it. It may still finish." }
+            catch (_: Throwable) { tr(Res.string.ai_stop_failed) }
             finally { busy = null }
         }
     }
@@ -159,7 +168,7 @@ internal fun AiActivitySheet(model: AppModel) {
                 tv -> Modifier.width(760.dp).fillMaxHeight()
                 else -> Modifier.padding(top = 64.dp, end = 24.dp).width(460.dp).heightIn(max = maxHeight - 96.dp)
             }
-            WpSheet("Activity", frame) {
+            WpSheet(stringResource(Res.string.ai_activity_title), frame) {
                 ActivityBody(model, tasks, now, busy, note, act)
             }
         }
@@ -181,10 +190,10 @@ private fun ActivityBody(model: AppModel, tasks: List<AiTask>, now: Long, busy: 
         val first = sections.flatMap { it.second }.firstOrNull { it.action(canOpen, !tv) != null }?.id
         val entry = remember { FocusRequester() }
         if (tv && first != null) LaunchedEffect(Unit) { runCatching { entry.requestFocus() } }
-        if (sections.isEmpty()) WpText("Nothing running. Answers, recaps and quizzes show here while they’re being written.",
+        if (sections.isEmpty()) WpText(stringResource(Res.string.ai_activity_empty),
             small, c.text2, lineHeight = 1.35f)
         for ((section, rows) in sections) {
-            WpText(section.title, if (tv) 22f else 14f, c.text3,
+            WpText(stringResource(section.title), if (tv) 22f else 14f, c.text3,
                 Modifier.padding(top = if (tv) 16.dp else 12.dp, bottom = 4.dp).semantics { heading() }, weight = FontWeight.Medium)
             for (task in rows) key(task.id) {
                 AiActivityRow(task, now, task.action(canOpen, !tv), busy == task.id,
@@ -226,7 +235,7 @@ internal fun AiActivityRow(task: AiTask, now: Long, action: AiRowAction?, busy: 
                     maxLines = 2, lineHeight = 1.3f)
             }
         }
-        if (action != null) WpButton(if (busy) "Stopping…" else action.label, { onAction(action) }, actionModifier,
+        if (action != null) WpButton(stringResource(if (busy) Res.string.ai_stopping else action.label), { onAction(action) }, actionModifier,
             kind = ButtonKind.SECONDARY, compact = true, enabled = !busy)
     }
 }
@@ -238,7 +247,7 @@ private fun UsageLink(onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(wp.sizes.radiusRow.dp)).wpTap(i, onClick)
         .background(if (i.focused || i.hovered) c.fill2 else Color.Transparent).padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        WpText("Usage, limits and costs", 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
+        WpText(stringResource(Res.string.ai_usage_link), 16f, c.text1, Modifier.weight(1f), weight = FontWeight.Medium)
         WpIconView(WpIcons.chevronRight, 18f, c.text2)
     }
 }

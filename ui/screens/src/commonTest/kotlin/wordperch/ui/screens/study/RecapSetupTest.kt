@@ -1,12 +1,17 @@
 package wordperch.ui.screens.study
 
 import kotlin.test.*
+import kotlinx.coroutines.test.runTest
 import wordperch.study.RecapBoundary
 import wordperch.study.RecapScopes
 import wordperch.study.StudyRequest
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
 
 /** The personal recap's setup (#61): what each choice covers, and the request it makes. */
 class RecapSetupTest {
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private val scopes = RecapScopes(12, RecapBoundary(12, 12, "The Crossing"), RecapBoundary(9, 12, "The Crossing"), listOf("Mara", "Tamsin"))
 
     @Test fun everyScopeSaysWhereItEnds() {

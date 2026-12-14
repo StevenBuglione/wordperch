@@ -25,11 +25,16 @@ import wordperch.ui.screens.ai.line
 import wordperch.ui.screens.ai.ordered
 import wordperch.ui.screens.ai.stepsLine
 import wordperch.ui.screens.ai.titleFrom
+import wordperch.ui.screens.i18n.UiLocale
+import wordperch.ui.screens.i18n.Words
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ChatTextTest {
+    @BeforeTest fun english() = runTest { Words.load(UiLocale("en")) }
+
     private val models = AiModels(
         listOf(
             AiModelAccount("claude", "anthropic", "Claude", "C", "your plan", "Uses your plan’s limits", "Sent to Anthropic",

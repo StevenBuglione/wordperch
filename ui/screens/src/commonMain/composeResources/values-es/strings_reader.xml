@@ -95,6 +95,8 @@
     <string name="reader_gestures_slide_to_cancel">Desliza hacia arriba para cancelar</string>
     <string name="reader_gestures_release_to_jump">Suelta para saltar</string>
     <string name="reader_gestures_remote_hint">Selecciona para saltar   ·   Atrás para cancelar</string>
+    <!-- The screen-reader action that shows the progress bar. -->
+    <string name="reader_gestures_show_progress">Mostrar progreso</string>
     <!-- ReaderChrome: the player's controls -->
     <string name="reader_chrome_mode_focus">Enfoque</string>
     <string name="reader_chrome_mode_listen">Escuchar</string>
@@ -447,4 +449,6 @@
     <string name="reader_chapter_line_minutes_left">Capítulo %1$d % · Quedan %2$d min</string>
     <string name="reader_chapter_brief_under_a_minute">%1$d % · &lt;1 min</string>
     <string name="reader_chapter_brief_minutes_left">%1$d % · %2$d min</string>
+    <!-- The selection menu's action that looks up the selected word. -->
+    <string name="reader_selection_word">Palabra</string>
 </resources>

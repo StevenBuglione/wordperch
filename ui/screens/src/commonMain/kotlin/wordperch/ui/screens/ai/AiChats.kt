@@ -11,6 +11,9 @@ import wordperch.study.AiModels
 import wordperch.study.AiPart
 import wordperch.study.AiRole
 import wordperch.study.AiThread
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ai_new_chat
 
 /**
  * The reader's conversations (#211): every AI feature is a thread on this one store, the way ChatGPT and Claude keep
@@ -66,7 +69,7 @@ class MemoryAiChats(
 
     override suspend fun create(mode: String, book: String?, bookTitle: String?, choice: AiModelChoice?): AiThread {
         val at = now()
-        val t = AiThread(newId(), "New chat", mode, book, bookTitle, choice = choice ?: catalog.value.defaults[mode],
+        val t = AiThread(newId(), tr(Res.string.ai_new_chat), mode, book, bookTitle, choice = choice ?: catalog.value.defaults[mode],
             createdAt = at, updatedAt = at)
         list.update { listOf(t) + it }
         return t
@@ -119,7 +122,7 @@ internal fun List<AiThread>.ordered(): List<AiThread> =
 internal fun titleFrom(question: String): String {
     val words = question.trim().trimEnd('?', '.', '!').split(Regex("\\s+"))
     val title = words.take(6).joinToString(" ")
-    return (if (words.size > 6) "$title…" else title).replaceFirstChar { it.uppercase() }.ifBlank { "New chat" }
+    return (if (words.size > 6) "$title…" else title).replaceFirstChar { it.uppercase() }.ifBlank { tr(Res.string.ai_new_chat) }
 }
 
 internal fun firstSentence(text: String): String {

@@ -88,6 +88,7 @@
     <string name="reader_gestures_slide_to_cancel">⟦Šļîđé ûþ ţö çåñçéļ ŏñé ţ⟧</string>
     <string name="reader_gestures_release_to_jump">⟦Ŕéļéåšé ţö ĵûɱþ ŏñé⟧</string>
     <string name="reader_gestures_remote_hint">⟦Šéļéçţ ţö ĵûɱþ   ·   Ɓåçķ ţö çåñçéļ ŏñé ţŵŏ ţĥ⟧</string>
+    <string name="reader_gestures_show_progress">⟦Šĥöŵ þŕöĝŕéšš ŏñé⟧</string>
     <string name="reader_chrome_mode_focus">⟦Ƒöçûš ŏñ⟧</string>
     <string name="reader_chrome_mode_listen">⟦Ļîšţéñ ŏñ⟧</string>
     <string name="reader_chrome_mode_page">⟦Þåĝé ŏ⟧</string>
@@ -434,4 +435,5 @@
     <string name="reader_chapter_line_minutes_left">⟦Çĥåþţéŕ %1$d% · %2$d ɱîñ ļéƒţ ŏñé ţŵ⟧</string>
     <string name="reader_chapter_brief_under_a_minute">⟦%1$d% · &lt;1 ɱîñ ŏñé⟧</string>
     <string name="reader_chapter_brief_minutes_left">⟦%1$d% · %2$d ɱîñ ŏñ⟧</string>
+    <string name="reader_selection_word">⟦Ŵöŕđ ŏ⟧</string>
 </resources>

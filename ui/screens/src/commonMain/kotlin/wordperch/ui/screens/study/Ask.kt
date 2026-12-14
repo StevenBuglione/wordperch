@@ -121,6 +121,7 @@ import wordperch.ui.screens.resources.study_pinned
 import wordperch.ui.screens.resources.study_quiz_me
 import wordperch.ui.screens.resources.study_read_her_last_scene
 import wordperch.ui.screens.resources.study_read_his_last_scene
+import wordperch.ui.screens.resources.study_moments_so_far
 import wordperch.ui.screens.resources.study_read_the_last_scene
 import wordperch.ui.screens.resources.study_save_to_notebook
 import wordperch.ui.screens.resources.study_saved_to_notebook
@@ -495,7 +496,7 @@ private fun Moments(model: AppModel, book: AskBook, a: AskAnswer) {
     if (a.moments.isEmpty()) return
     val c = wp.colors
     val tv = wp.isTv
-    WpText(a.momentsLabel, if (tv) 22f else 14f, c.text1, Modifier.padding(top = 6.dp).semantics { heading() }, weight = FontWeight.SemiBold)
+    WpText(a.momentsLabel ?: stringResource(Res.string.study_moments_so_far), if (tv) 22f else 14f, c.text1, Modifier.padding(top = 6.dp).semantics { heading() }, weight = FontWeight.SemiBold)
     for (m in a.moments) {
         val i = rememberInteraction()
         val lit = tv && i.focused
@@ -531,8 +532,8 @@ private fun NoteBlock(chapter: Int?, body: String) {
 private fun AnswerActions(model: AppModel, book: AskBook, a: AskAnswer) {
     val last = a.moments.lastOrNull() ?: return
     val lastLabel = when {
-        a.momentsLabel.startsWith("His") -> stringResource(Res.string.study_read_his_last_scene)
-        a.momentsLabel.startsWith("Her") -> stringResource(Res.string.study_read_her_last_scene)
+        a.momentsLabel?.startsWith("His") == true -> stringResource(Res.string.study_read_his_last_scene)
+        a.momentsLabel?.startsWith("Her") == true -> stringResource(Res.string.study_read_her_last_scene)
         wp.isPhone -> stringResource(Res.string.study_last_scene)
         else -> stringResource(Res.string.study_read_the_last_scene)
     }

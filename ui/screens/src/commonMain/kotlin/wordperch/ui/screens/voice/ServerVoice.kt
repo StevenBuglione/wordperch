@@ -12,6 +12,9 @@ import wordperch.client.VoiceAvailability
 import wordperch.client.VoiceFrame
 import wordperch.client.VoiceSession
 import wordperch.client.WordPerchClient
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.study_voice_device_speaker
 
 /**
  * The device's microphone and speaker for a live voice (#170): 24 kHz 16-bit mono PCM, little-endian. Nothing is
@@ -50,7 +53,7 @@ class ServerVoice(
 
     override var account by mutableStateOf("ChatGPT")
         private set
-    override val audioDestination = "This device's speaker"
+    override val audioDestination get() = tr(Res.string.study_voice_device_speaker)
     override val canHear = true
     override var ready by mutableStateOf(false)
         private set

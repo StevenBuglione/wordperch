@@ -329,6 +329,7 @@
     <string name="settings_connect">⟦Çöññéçţ ŏñ⟧</string>
     <string name="settings_not_offered">⟦%1$s · Ñöţ öƒƒéŕéđ ƀý ýöûŕ šéŕʋéŕ ŏñé ţŵŏ ţ⟧</string>
     <string name="settings_no_longer_offered">⟦Ýöûŕ šéŕʋéŕ ñö ļöñĝéŕ öƒƒéŕš %1$s, šö ñöţĥîñĝ ûšéš ţĥîš. Ŕéɱöʋé îţ îƒ ýöû đöñ’ţ ñééđ îţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
+    <string name="settings_account_withdrawn">⟦Ýöûŕ šéŕʋéŕ ñö ļöñĝéŕ öƒƒéŕš ţĥåţ åççöûñţ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_personal_connections">⟦Þéŕšöñåļ çöññéçţîöñš ŏñé ţŵ⟧</string>
     <string name="settings_try_connector">⟦Ţŕý ţĥé çöññéçţöŕ ŏñé ţ⟧</string>
     <string name="settings_none_available">⟦Ñöñé åʋåîļåƀļé ŏñé⟧</string>
@@ -995,6 +996,7 @@
     <string name="settings_unlinked_library">⟦Ûñļîñķéđ %1$s. ŏñé⟧</string>
     <string name="settings_link_library">⟦Ļîñķ %1$s ŏñ⟧</string>
     <string name="settings_link_library_intro">⟦Ýöûŕ åççöûñţ öñ %1$s đéçîđéš ŵĥîçĥ öƒ îţš ƀööķš ýöû šéé. Öñļý ýöû šéé ţĥéɱ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <string name="settings_access_key">⟦Åççéšš ķéý ŏñé⟧</string>
     <string name="settings_library_linked_done">⟦Ļîñķéđ. Ɓööķš ƒŕöɱ %1$s ŵîļļ åþþéåŕ îñ ýöûŕ ļîƀŕåŕý šĥöŕţļý. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="settings_library_rejected">⟦%1$s đîđñ'ţ åççéþţ ţĥåţ. Çĥéçķ îţ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé⟧</string>
     <string name="settings_library_no_answer">⟦%1$s đîđñ'ţ åñšŵéŕ. Ţŕý åĝåîñ ļåţéŕ. ŏñé ţŵŏ ţĥ⟧</string>

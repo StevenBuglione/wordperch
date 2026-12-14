@@ -483,7 +483,8 @@ sealed class ViewNode {
     val subtitle: String? = null,
     val facts: List<String> = emptyList(),
     val because: String? = null,
-    val momentsLabel: String = "Moments so far",
+    /** The heading over [moments], such as "Her moments so far"; the interface supplies its own when null. */
+    val momentsLabel: String? = null,
     val moments: List<AskMoment> = emptyList(),
     val note: AskNote? = null,
     val chapters: List<Int> = emptyList(),
@@ -658,11 +659,11 @@ sealed class ViewNode {
 /** A secret on its way to the server. */
 /**
  * Where the reader stands with another library whose readers link their own accounts (#186): its [id], [name], what it
- * calls the key ([credential]), and [state]: "linked", "needs_relink" (the library refused the key) or "not_linked".
+ * calls the key ([credential], or null for the interface's own word), and [state]: "linked", "needs_relink" (the library refused the key) or "not_linked".
  * [account] is their account's name there.
  */
 @Serializable data class LibraryAccount(
-    val id: String, val name: String, val credential: String = "Access key", val state: String = "not_linked",
+    val id: String, val name: String, val credential: String? = null, val state: String = "not_linked",
     val account: String? = null, val linkedAt: Long? = null,
 )
 @Serializable data class LibraryAccounts(val libraries: List<LibraryAccount> = emptyList())

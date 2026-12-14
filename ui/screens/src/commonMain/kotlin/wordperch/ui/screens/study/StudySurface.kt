@@ -51,6 +51,7 @@ import wordperch.ui.screens.resources.study_card_passage_prompt
 import wordperch.ui.screens.resources.study_card_passage_title
 import wordperch.ui.screens.resources.study_ch_short
 import wordperch.ui.screens.resources.study_chapter
+import wordperch.ui.screens.resources.study_chapters_range
 import wordperch.ui.screens.resources.study_checking_answer
 import wordperch.ui.screens.resources.study_continue
 import wordperch.ui.screens.resources.study_continue_reading
@@ -78,9 +79,11 @@ import wordperch.ui.screens.resources.study_more_to_read
 import wordperch.ui.screens.resources.study_n_of_m
 import wordperch.ui.screens.resources.study_new_quiz
 import wordperch.ui.screens.resources.study_passages
+import wordperch.ui.screens.resources.study_withheld
 import wordperch.ui.screens.resources.study_preparing_ai
 import wordperch.ui.screens.resources.study_preparing_questions
 import wordperch.ui.screens.resources.study_previously_in
+import wordperch.ui.screens.resources.study_recap_scope_since
 import wordperch.ui.screens.resources.study_progress_local
 import wordperch.ui.screens.resources.study_progress_ollama
 import wordperch.ui.screens.resources.study_quiz_gone
@@ -144,7 +147,7 @@ internal fun StudySource.moment() = AskMoment(chapter, tr(Res.string.study_chapt
  * The study components a result shows and reads aloud one at a time. With [EvidenceKind] and "Question" they
  * cover the whole component catalog, so no approved component is dropped without a spoken equivalent (#64).
  */
-internal val STORY_KINDS = setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy")
+internal val STORY_KINDS = setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy") // i18n-ignore: component kinds the code matches
 
 /** What each of a result's [STORY_KINDS] says aloud, as plain text: a detail reads its whole passage. */
 internal fun StudyPage.storyLines(): List<String> = blocks.filter { it.kind in STORY_KINDS }
@@ -656,7 +659,7 @@ private fun StudyStory(
         }
         // What a model wrote that no passage supports is left out, and only counted (#61).
         if (!page.preparing && page.withheld > 0) WpText(
-            "Not shown: ${page.withheld} ${if (page.withheld == 1) "line" else "lines"} the passages don’t support",
+            pluralStringResource(Res.plurals.study_withheld, page.withheld, page.withheld),
             14f * k, c.text3)
     }, side = {
         StudyEvidence(model, page, source, evidence, current.ai && !detail) {
@@ -675,11 +678,13 @@ private fun StudyStory(
 /** Above a recap: its scope as chosen, as in "Since you last read · Chapters 3–5 · Mara" (#61). */
 internal fun recapEyebrow(request: StudyRequest, upTo: Int?): String {
     val from = request.from
+    val chapter = request.chapter
     val scope = when {
-        from != null -> "Since you last read" + (upTo?.takeIf { it > from }?.let { " · Chapters $from–$it" } ?: "")
-        request.chapter != null -> "Chapter ${request.chapter}"
+        from != null -> tr(Res.string.study_recap_scope_since) +
+            (upTo?.takeIf { it > from }?.let { " · " + tr(Res.string.study_chapters_range, from, it) } ?: "")
+        chapter != null -> tr(Res.string.study_chapter, chapter)
         request.person != null -> null
-        else -> "Previously in"
+        else -> tr(Res.string.study_previously_in)
     }
     return listOfNotNull(scope, request.person).joinToString(" · ")
 }

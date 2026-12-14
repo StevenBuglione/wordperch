@@ -636,4 +636,7 @@
     <string name="setup_signin_invitation_other_account">This invitation is for a different Kavita account. Sign in with the account the owner invited, or ask them for a new invitation.</string>
     <string name="app_tab_chats">Chats</string>
     <string name="tv_reader_ask_page">Ask about this page</string>
+    <!-- What the reader asks when they choose Explain on a selected passage (#211). %1$s is the passage. -->
+    <string name="app_explain_passage">Explain this passage</string>
+    <string name="app_explain_passage_quote">Explain this passage: “%1$s”</string>
 </resources>

@@ -167,6 +167,8 @@
     <string name="study_your_note_chapter">Tu nota, capítulo %1$d</string>
     <string name="study_your_note">Tu nota</string>
     <string name="study_read_his_last_scene">Leer su última escena</string>
+    <!-- The heading over an answer's moments when the server doesn't name them. -->
+    <string name="study_moments_so_far">Momentos hasta ahora</string>
     <string name="study_read_her_last_scene">Leer su última escena</string>
     <string name="study_last_scene">Última escena</string>
     <string name="study_read_the_last_scene">Leer la última escena</string>
@@ -425,4 +427,38 @@
     <!-- %2$s is a count of passages, as study_passages. -->
     <string name="study_route_uses_plan">Usa tu plan de %1$s · %2$s</string>
     <string name="study_route_account">Tu cuenta de %1$s · %2$s</string>
+    <!-- Talk (#211): the microphone's state beside the system's own indicator. -->
+    <string name="study_voice_mic_on">Micrófono activado</string>
+    <!-- The latest answer, cut short by the reader. %1$s is the answer's words. -->
+    <string name="study_voice_now_stopped">%1$s (detenida)</string>
+    <!-- Short captions under the round controls; the full action is study_voice_stop_listening, study_stop and study_voice_end. -->
+    <string name="study_voice_mute">Silenciar</string>
+    <string name="study_voice_interrupt">Interrumpir</string>
+    <string name="study_voice_end_short">Terminar</string>
+    <!-- Where spoken answers play. -->
+    <string name="study_voice_device_speaker">El altavoz de este dispositivo</string>
+    <!-- The personal recap's setup (#61). -->
+    <string name="study_recap_looking">Revisando lo que has leído…</string>
+    <string name="study_recap_cover">Qué incluir</string>
+    <string name="study_recap_scope_chapter">Este capítulo</string>
+    <string name="study_recap_scope_since">Desde tu última lectura</string>
+    <string name="study_recap_scope_all">Todo hasta ahora</string>
+    <string name="study_recap_length">Extensión</string>
+    <string name="study_recap_brief">Breve</string>
+    <string name="study_recap_detailed">Detallado</string>
+    <string name="study_recap_perspective">Perspectiva</string>
+    <string name="study_recap_book_order">El orden del libro</string>
+    <string name="study_recap_privacy">Los resúmenes usan solo lo que has leído. No se envía nada hasta que eliges Resumen.</string>
+    <!-- Where a recap ends: the reader's place. %1$d is a chapter number; %2$s is its title. -->
+    <string name="study_recap_up_to">Hasta el capítulo %1$d</string>
+    <string name="study_recap_up_to_titled">Hasta el capítulo %1$d, «%2$s»</string>
+    <!-- %1$d is a chapter number; %2$s is its title. -->
+    <string name="study_chapter_titled">Capítulo %1$d, «%2$s»</string>
+    <!-- A range of chapters, such as Chapters 3–5. -->
+    <string name="study_chapters_range">Capítulos %1$d–%2$d</string>
+    <!-- What a model wrote that no passage supports is left out, and only counted. -->
+    <plurals name="study_withheld">
+        <item quantity="one">No se muestra: %1$d línea que los pasajes no respaldan</item>
+        <item quantity="other">No se muestran: %1$d líneas que los pasajes no respaldan</item>
+    </plurals>
 </resources>

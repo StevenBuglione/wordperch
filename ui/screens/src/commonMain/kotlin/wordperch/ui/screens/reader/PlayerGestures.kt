@@ -43,6 +43,7 @@ import wordperch.ui.screens.resources.reader_gestures_canceled
 import wordperch.ui.screens.resources.reader_gestures_original_position
 import wordperch.ui.screens.resources.reader_gestures_playback_speed
 import wordperch.ui.screens.resources.reader_gestures_reading_position
+import wordperch.ui.screens.resources.reader_gestures_show_progress
 import wordperch.ui.screens.resources.reader_gestures_release_to_jump
 import wordperch.ui.screens.resources.reader_gestures_release_to_keep
 import wordperch.ui.screens.resources.reader_gestures_remote_hint
@@ -196,7 +197,7 @@ internal fun TouchTimeline(
             stateDescription = target.label(shown)
             setProgress { target.move(it.coerceIn(0f, 1f)); true }
         } else spoken?.let { stateDescription = it }
-        onClick("Show progress") { tap(); true }
+        onClick(tr(Res.string.reader_gestures_show_progress)) { tap(); true }
     }.pointerInput(Unit) { detectTapGestures { tap() } }.then(if (target == null) Modifier else Modifier
         .pointerInput(rtl) {
             fun update(p: androidx.compose.ui.geometry.Offset) {

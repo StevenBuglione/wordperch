@@ -835,6 +835,11 @@
     <string name="admin_rollback_nothing">There is nothing to roll back to.</string>
     <string name="admin_codex_voice_needs_operator">Turn on the operator’s ChatGPT plan first.</string>
     <string name="admin_codex_voice_switch">Allow the operator’s ChatGPT voice through Codex</string>
+    <string name="admin_codex_voice_needs_plan">Needs the plan above on first.</string>
+    <!-- %1$s is the operator's name. -->
+    <string name="admin_codex_voice_on">On for %1$s, on their own phone, tablet or computer, never on a TV.</string>
+    <string name="admin_codex_voice_on_you">On for you, on your own phone, tablet or computer, never on a TV.</string>
+    <string name="admin_codex_voice_off">Off. Turning it on lets the operator talk with ChatGPT about the passage they’re reading.</string>
     <string name="admin_codex_voice_term_personal">Non-commercial use only. OpenAI’s terms limit ChatGPT voice output to non-commercial use, such as your own reading at home.</string>
     <string name="admin_codex_voice_term_microphone">The microphone opens only after you tap Talk, for one question at a time, and the reader shows when it’s listening.</string>
     <string name="admin_codex_voice_term_no_audio">No audio is kept. Your speech and the voice pass through your server in memory; your history keeps only when each talk started and ended.</string>

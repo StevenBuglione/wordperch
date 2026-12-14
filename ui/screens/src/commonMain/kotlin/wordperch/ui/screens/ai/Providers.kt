@@ -45,13 +45,48 @@ import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
 import wordperch.ui.screens.Load
 import wordperch.ui.screens.rememberLoad
+import wordperch.ui.screens.i18n.stringResource
+import wordperch.ui.screens.i18n.tr
+import wordperch.ui.screens.resources.Res
+import wordperch.ui.screens.resources.ai_chatgpt_privacy
+import wordperch.ui.screens.resources.ai_connect_none
+import wordperch.ui.screens.resources.ai_connect_note
+import wordperch.ui.screens.resources.ai_connect_title
+import wordperch.ui.screens.resources.ai_connect_unreachable
+import wordperch.ui.screens.resources.ai_free_cost
+import wordperch.ui.screens.resources.ai_free_cost_note
+import wordperch.ui.screens.resources.ai_free_privacy
+import wordperch.ui.screens.resources.ai_free_privacy_note
+import wordperch.ui.screens.resources.ai_free_qr
+import wordperch.ui.screens.resources.ai_free_queue_note
+import wordperch.ui.screens.resources.ai_free_same_agreement
+import wordperch.ui.screens.resources.ai_free_save_failed
+import wordperch.ui.screens.resources.ai_free_scan
+import wordperch.ui.screens.resources.ai_free_title
+import wordperch.ui.screens.resources.ai_openrouter_free
+import wordperch.ui.screens.resources.ai_paid_router_cost
+import wordperch.ui.screens.resources.ai_paid_router_privacy
+import wordperch.ui.screens.resources.ai_sign_in
+import wordperch.ui.screens.resources.ai_state_connected
+import wordperch.ui.screens.resources.ai_state_needs_sign_in
+import wordperch.ui.screens.resources.ai_state_not_connected
+import wordperch.ui.screens.resources.ai_state_not_for_you
+import wordperch.ui.screens.resources.ai_state_unavailable
+import wordperch.ui.screens.resources.ai_use_free_models
+import wordperch.ui.screens.resources.common_loading
+import wordperch.ui.screens.resources.common_saving
+import wordperch.ui.screens.resources.common_try_again
+import wordperch.ui.screens.resources.options_consent_not_now
+import wordperch.ui.screens.resources.settings_add_key
+import wordperch.ui.screens.resources.settings_replace_key
+import wordperch.ui.screens.resources.settings_sign_in_again
 
 /** The three families a chat may use (#211), in the order the picker lists them. Nothing else is offered. */
 internal enum class ProviderFamily(val label: String, val monogram: String, val providers: Set<String>) {
     // The monograms are the providers' own declared ones (#202); a connection's declaration wins when it has one.
-    CLAUDE("Claude", "CL", setOf("claude")),
-    CHATGPT("ChatGPT", "CG", setOf("chatgpt", "codex", "openai")),
-    OPENROUTER("OpenRouter", "OR", setOf("openrouter")),
+    CLAUDE("Claude", "CL", setOf("claude")), // i18n-ignore: a provider's name and badge letters
+    CHATGPT("ChatGPT", "CG", setOf("chatgpt", "codex", "openai")), // i18n-ignore: a provider's name and badge letters
+    OPENROUTER("OpenRouter", "OR", setOf("openrouter")), // i18n-ignore: a provider's name and badge letters
 }
 
 /**
@@ -66,17 +101,17 @@ internal fun AiConnection.pickerAction(): String? = when (state) {
     "connected" -> null
     "not_for_you" -> null
     "unavailable" -> null
-    "needs_sign_in" -> if (method == "api_key") "Replace key" else "Sign in again"
-    else -> if (method == "api_key") "Add key" else "Sign in"
+    "needs_sign_in" -> tr(if (method == "api_key") Res.string.settings_replace_key else Res.string.settings_sign_in_again)
+    else -> tr(if (method == "api_key") Res.string.settings_add_key else Res.string.ai_sign_in)
 }
 
-internal fun AiConnection.pickerState(): String = when (state) {
-    "connected" -> "Connected"
-    "not_for_you" -> "Not available for you"
-    "unavailable" -> "Unavailable right now"
-    "needs_sign_in" -> "Needs you to sign in again"
-    else -> "Not connected"
-}
+internal fun AiConnection.pickerState(): String = tr(when (state) {
+    "connected" -> Res.string.ai_state_connected
+    "not_for_you" -> Res.string.ai_state_not_for_you
+    "unavailable" -> Res.string.ai_state_unavailable
+    "needs_sign_in" -> Res.string.ai_state_needs_sign_in
+    else -> Res.string.ai_state_not_connected
+})
 
 /**
  * What a row says it costs and where the text goes, for a chat (#211). OpenRouter follows the reader's Free models only
@@ -85,14 +120,14 @@ internal fun AiConnection.pickerState(): String = when (state) {
 internal fun AiConnection.chatLines(freeOnly: Boolean): Pair<String?, String?> = when {
     provider == "openrouter" && freeOnly -> FREE_COST to FREE_PRIVACY
     provider == "openrouter" -> PAID_ROUTER_COST to PAID_ROUTER_PRIVACY
-    provider == "chatgpt" || provider == "codex" -> cost to "Sends the passage you choose and your question to OpenAI."
+    provider == "chatgpt" || provider == "codex" -> cost to tr(Res.string.ai_chatgpt_privacy)
     else -> cost to dataHandling
 }
 
-internal const val FREE_COST = "Free models · nothing is charged"
-internal const val FREE_PRIVACY = "Free models may keep and use what you send, including book passages."
-internal const val PAID_ROUTER_COST = "Billed to your own OpenRouter key, within the limits you set."
-internal const val PAID_ROUTER_PRIVACY = "Zero-retention models only. Sends the passage you choose and your question to OpenRouter."
+internal val FREE_COST: String get() = tr(Res.string.ai_free_cost)
+internal val FREE_PRIVACY: String get() = tr(Res.string.ai_free_privacy)
+internal val PAID_ROUTER_COST: String get() = tr(Res.string.ai_paid_router_cost)
+internal val PAID_ROUTER_PRIVACY: String get() = tr(Res.string.ai_paid_router_privacy)
 
 /** The reader's OpenRouter choice and their acceptance of its free models' terms, as the server keeps them (#207). */
 internal suspend fun AppModel.freeTerms(): wordperch.study.IntelligencePreferences? {
@@ -128,19 +163,19 @@ internal fun ProviderPicker(model: AppModel, onClose: () -> Unit) {
     val freeOnly = (terms.state as? Load.Ready)?.value?.openRouterFreeOnly ?: true
     WpModal(onClose) {
         Box(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.widthIn(max = 480.dp)) {
-            WpSheet("Connect an account", Modifier.fillMaxWidth()) {
+            WpSheet(stringResource(Res.string.ai_connect_title), Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WpText("Your sign-in or key stays on your server. Each answer says which account it used and what was sent.",
+                    WpText(stringResource(Res.string.ai_connect_note),
                         14f, c.text2, Modifier.padding(bottom = 8.dp))
                     when (val state = load.state) {
-                        is Load.Loading -> WpText("Loading…", 15f, c.text2)
+                        is Load.Loading -> WpText(stringResource(Res.string.common_loading), 15f, c.text2)
                         is Load.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WpText("Couldn’t reach your server.", 15f, c.text2, Modifier.weight(1f))
-                            WpButton("Try again", load.retry, kind = ButtonKind.SECONDARY, compact = true)
+                            WpText(stringResource(Res.string.ai_connect_unreachable), 15f, c.text2, Modifier.weight(1f))
+                            WpButton(stringResource(Res.string.common_try_again), load.retry, kind = ButtonKind.SECONDARY, compact = true)
                         }
                         is Load.Ready -> {
                             val families = state.value.connections.byFamily()
-                            if (families.isEmpty()) WpText("Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.", 15f, c.text2)
+                            if (families.isEmpty()) WpText(stringResource(Res.string.ai_connect_none), 15f, c.text2)
                             for ((family, connections) in families) for (connection in connections) {
                                 ProviderRow(family, connection, freeOnly) { onClose(); model.connectAiAccount(connection.provider) }
                             }
@@ -168,7 +203,7 @@ private fun ProviderRow(family: ProviderFamily, connection: AiConnection, freeOn
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // The family's name, and the service's own when it differs: "ChatGPT · OpenAI API".
             val title = if (connection.label == family.label) family.label else "${family.label} · ${connection.label}"
-            WpText(if (free) "OpenRouter · free models" else title, 16f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
+            WpText(if (free) stringResource(Res.string.ai_openrouter_free) else title, 16f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             WpText(connection.pickerState(), 13f, if (connection.state == "connected") c.text2 else c.text3)
             cost?.let { WpText(it, 13f, c.text2, lineHeight = 1.35f) }
             privacy?.let { WpText(it, 13f, if (free) c.accent("amber") ?: c.text2 else c.text3, lineHeight = 1.35f) }
@@ -219,7 +254,7 @@ internal fun FreeModelNotice(model: AppModel, onAccepted: () -> Unit, onCancel: 
             scope.launch {
                 try { model.acceptFreeTerms(); onAccepted() }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { problem = "Couldn’t save that. Check your connection and try again." }
+                catch (_: Exception) { problem = tr(Res.string.ai_free_save_failed) }
                 finally { saving = false }
             }
         }
@@ -230,29 +265,28 @@ internal fun FreeModelNotice(model: AppModel, onAccepted: () -> Unit, onCancel: 
             tv -> Modifier.widthIn(max = 900.dp)
             else -> Modifier.widthIn(max = 460.dp)
         }) {
-            WpSheet("Before you use a free model", Modifier.fillMaxWidth()) {
+            WpSheet(stringResource(Res.string.ai_free_title), Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
                     val size = if (tv) 26f else 15f
-                    Notice(WpIcons.circleCheck, "Free through OpenRouter. Nothing is charged to you.", size)
-                    Notice(WpIcons.hourglass, "It answers one request at a time, so an answer may wait its turn.", size)
-                    Notice(WpIcons.eye, "The free model’s provider may keep the passages, notes and questions WordPerch sends, " +
-                        "and use them to improve its service. Don’t use it for anything you’d keep private.", size, warn = true)
-                    WpText("This is the same agreement as in Settings, for all your devices. You can withdraw it there, " +
-                        "and pick another model any time.", if (tv) 22f else 13f, c.text3)
+                    Notice(WpIcons.circleCheck, stringResource(Res.string.ai_free_cost_note), size)
+                    Notice(WpIcons.hourglass, stringResource(Res.string.ai_free_queue_note), size)
+                    Notice(WpIcons.eye, stringResource(Res.string.ai_free_privacy_note), size, warn = true)
+                    WpText(stringResource(Res.string.ai_free_same_agreement), if (tv) 22f else 13f, c.text3)
                     problem?.let { WpText(it, if (tv) 22f else 13f, c.error) }
                     if (tv) {
-                        WpText("Scan with your phone to agree there. Nothing to type here.", 22f, c.text2)
+                        WpText(stringResource(Res.string.ai_free_scan), 22f, c.text2)
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(260.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFFF5F5F7)).padding(20.dp),
                                 contentAlignment = Alignment.Center) {
                                 wordperch.ui.kit.WpQrCode(wordperch.ui.screens.settings.freeTermsLink(model.server.orEmpty()),
-                                    "Code to scan with your phone's camera", Modifier.fillMaxSize())
+                                    stringResource(Res.string.ai_free_qr), Modifier.fillMaxSize())
                             }
                         }
-                        WpButton("Not now", onCancel, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+                        WpButton(stringResource(Res.string.options_consent_not_now), onCancel, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
                     } else Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                        WpButton("Not now", onCancel, kind = ButtonKind.SECONDARY, compact = true)
-                        WpButton(if (saving) "Saving…" else "Use free models", onUse, compact = true, enabled = !saving)
+                        WpButton(stringResource(Res.string.options_consent_not_now), onCancel, kind = ButtonKind.SECONDARY, compact = true)
+                        WpButton(stringResource(if (saving) Res.string.common_saving else Res.string.ai_use_free_models), onUse, compact = true,
+                            enabled = !saving)
                     }
                 }
             }

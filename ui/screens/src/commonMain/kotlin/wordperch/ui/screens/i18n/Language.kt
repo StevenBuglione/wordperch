@@ -47,7 +47,7 @@ val uiLanguages: List<UiLanguage> = listOf(
  * The string catalogs in ui/screens' composeResources, one strings_<name>.xml per area. tools/i18n/catalog check
  * keeps this list matching the files.
  */
-internal val catalogs = listOf("common", "admin", "app", "library", "notes", "reader", "options", "settings", "study")
+internal val catalogs = listOf("common", "admin", "ai", "app", "library", "notes", "reader", "options", "settings", "study")
 
 /** Languages written right to left. None is translated yet; the layout follows them when one is. */
 private val rightToLeft = setOf("ar", "fa", "he", "ur", "yi")
