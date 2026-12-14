@@ -63,6 +63,10 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "font_too_large" -> HttpStatusCode.PayloadTooLarge
     "font_limit" -> HttpStatusCode.Conflict
     "font_not_found" -> HttpStatusCode.NotFound
+    // Collections and smart shelves (#135).
+    "invalid_shelf", "invalid_shelf_order" -> HttpStatusCode.UnprocessableEntity
+    "shelf_limit", "shelf_full" -> HttpStatusCode.Conflict
+    "shelf_not_found" -> HttpStatusCode.NotFound
     // Readers' automations (#108).
     "invalid_automation" -> HttpStatusCode.UnprocessableEntity
     "automation_limit" -> HttpStatusCode.TooManyRequests

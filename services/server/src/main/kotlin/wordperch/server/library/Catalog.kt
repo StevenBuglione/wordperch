@@ -1,5 +1,6 @@
 package wordperch.server.library
 
+import wordperch.reader.ShelfRules
 import wordperch.plugin.api.library.AgeLimit
 import wordperch.plugin.api.library.BookListing
 import wordperch.plugin.api.library.LibraryFailure
@@ -343,8 +344,8 @@ internal class Catalog(
         }
         val insert = db.prepareStatement("""
             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, book_id, position, number, title, sort_title,
-                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                summary, genres, release_year, language, isbn, word_count, pages, age_rating, readable, added_at, copy_id, tags, format)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """)
         val writer = db.prepareStatement("INSERT OR IGNORE INTO catalog_writer VALUES(?,?,?,?,?,?)")
         val progress = db.prepareStatement("""
@@ -377,6 +378,7 @@ internal class Catalog(
             insert.setString(19, ids.getValue(chapter).id)
             insert.setString(20, json.encodeToString(ListSerializer(String.serializer()),
                 c.tags.mapNotNull { genreName(it) }.distinctBy { it.lowercase() }.take(12)))
+            insert.setString(21, formatOf(c.formats))
             insert.addBatch()
             // A name with no letters is a tagging slip, such as an ISBN in the writer field.
             c.writers.mapNotNull { p -> p.name?.trim()?.takeIf { n -> n.any(Char::isLetter) }?.let { upstreamId(p.id) to it } }.distinctBy { it.first }
@@ -510,6 +512,7 @@ internal class Catalog(
             }
             query.only?.let { ids -> where.append(" AND b.book_id IN (${ids.joinToString(",") { "?" }.ifEmpty { "NULL" }})"); args.addAll(ids) }
             query.except?.takeIf { it.isNotEmpty() }?.let { ids -> where.append(" AND b.book_id NOT IN (${ids.joinToString(",") { "?" }})"); args.addAll(ids) }
+            query.rules?.let { r -> where.append(" AND (").append(r.sql).append(")"); args.addAll(r.args) }
             val text = query.text?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
             var rank = ""
             val rankArgs = ArrayList<String>()
@@ -529,6 +532,8 @@ internal class Catalog(
                 "title" -> "b.sort_title, length(b.upstream_series), b.upstream_series, b.position"
                 "author" -> "(SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1) IS NULL, (SELECT lower(w.name) FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), b.sort_title"
                 "series" -> "b.position, b.number"
+                // A collection's own order (#135); a book it no longer holds can't be listed, so none sorts last by accident.
+                "shelf" -> "(SELECT k.position FROM reader_shelf_book k WHERE k.shelf_id=${sqlList(listOfNotNull(query.collection))} AND k.book_id=b.book_id), b.book_id"
                 else -> "s.added_at DESC, length(b.upstream_series) DESC, b.upstream_series DESC, b.position"
             }
             val from = "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series WHERE $where"
@@ -542,6 +547,58 @@ internal class Catalog(
             }
             rows to total
         }
+
+    /**
+     * A smart shelf's rules (#135), apart from read state, as one SQL condition: every rule must match, and a rule matches
+     * any of its values. [wpm] turns a length in hours into words; a book whose length isn't known matches no length rule.
+     * [reader] is whose ratings count.
+     */
+    fun ruleCondition(rules: ShelfRules, reader: String, wpm: Int, now: java.time.Instant): RuleCondition {
+        val parts = ArrayList<String>()
+        val args = ArrayList<Any>()
+        fun marks(n: Int) = List(n) { "?" }.joinToString(",")
+        if (rules.authors.isNotEmpty()) {
+            val people = rules.authors.mapNotNull { ids.parse(it) }
+            parts += if (people.isEmpty()) "0" else people.joinToString(" OR ", "(", ")") { (from, person) ->
+                args += from; args += person
+                "(b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?))"
+            }
+        }
+        if (rules.series.isNotEmpty()) {
+            val series = rules.series.mapNotNull { ids.parse(it) }
+            parts += if (series.isEmpty()) "0" else series.joinToString(" OR ", "(", ")") { (from, id) -> args += from; args += id; "(b.connection_id=? AND b.upstream_series=?)" }
+        }
+        if (rules.genres.isNotEmpty()) {
+            val names = rules.genres.map { it.trim().trimStart('#').trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
+            parts += "EXISTS (SELECT 1 FROM json_each(b.genres) g WHERE lower(g.value) IN (${marks(names.size).ifEmpty { "NULL" }}))"
+            args.addAll(names)
+        }
+        if (rules.formats.isNotEmpty()) { parts += "b.format IN (${marks(rules.formats.size)})"; args.addAll(rules.formats) }
+        if (rules.ratings.isNotEmpty()) {
+            val given = rules.ratings.filter { it != "unrated" }
+            val any = ArrayList<String>()
+            if (given.isNotEmpty()) {
+                any += "EXISTS (SELECT 1 FROM reader_book_rating r WHERE r.principal_id=? AND r.book_id=b.book_id AND r.rating IN (${marks(given.size)}))"
+                args += reader; args.addAll(given)
+            }
+            if ("unrated" in rules.ratings) { any += "NOT EXISTS (SELECT 1 FROM reader_book_rating r WHERE r.principal_id=? AND r.book_id=b.book_id)"; args += reader }
+            parts += any.joinToString(" OR ", "(", ")")
+        }
+        rules.addedWithinDays?.let { days ->
+            parts += "substr(b.added_at, 1, 10) >= ?"
+            args += java.time.LocalDate.ofInstant(now, java.time.ZoneOffset.UTC).minusDays(days.toLong()).toString()
+        }
+        val perHour = 60L * wpm
+        rules.minHours?.let { parts += "b.word_count > 0 AND b.word_count >= ?"; args += (it * perHour).toLong().coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+        rules.maxHours?.let { parts += "b.word_count > 0 AND b.word_count <= ?"; args += (it * perHour).toLong().coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+        if (rules.libraries.isNotEmpty()) {
+            val scopes = ids.byConnection(rules.libraries)
+            parts += if (scopes.isEmpty()) "0" else scopes.entries.joinToString(" OR ", "(", ")") { (from, sections) ->
+                "(b.connection_id=${sqlList(listOf(from))} AND s.library_id IN (${sqlList(sections)}))"
+            }
+        }
+        return RuleCondition(parts.ifEmpty { listOf("1") }.joinToString(" AND "), args)
+    }
 
     /** One book, wherever it is: callers check the reader may see its library. */
     /**
@@ -650,8 +707,8 @@ internal class Catalog(
         /** The failure a sync the owner cancelled records, so the reader's next visit doesn't start it again at once. */
         const val STOPPED_BY_OWNER = "cancelled"
         /** Raised when the way books are read from Kavita changes, so the next sync reads every series again. */
-        /** 6: tags (#99). */
-        const val FORMAT = 6
+        /** 6: tags (#99). 7: each book's format, for smart shelves (#135). */
+        const val FORMAT = 7
         /** A title's sort key: lower case, without a leading article. */
         fun sortKey(title: String): String = title.lowercase().trim().replace(Regex("^(the|a|an)\\s+"), "")
         /** "Frank Herbert" sorts under H; "Le Guin, Ursula K." already leads with the surname. */
@@ -715,7 +772,14 @@ internal data class KavitaProgress(val pagesRead: Int, val pages: Int, val lastR
 internal data class BookQuery(
     val text: String? = null, val author: String? = null, val series: String? = null, val only: Collection<String>? = null,
     val except: Collection<String>? = null, val sort: String = "added", val offset: Int = 0, val limit: Int = 30,
+    /** A smart shelf's rules (#135), as [Catalog.ruleCondition] writes them; read state is in [only] and [except]. */
+    val rules: RuleCondition? = null,
+    /** A collection whose order "shelf" sorts by (#135). */
+    val collection: String? = null,
 )
+
+/** A smart shelf's rules as an SQL condition over `b` (catalog_book) and `s` (catalog_series), with its arguments. */
+internal data class RuleCondition(val sql: String, val args: List<Any>)
 
 /**
  * A title as a reader would write it: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir". Libraries name
@@ -733,6 +797,11 @@ internal fun sqlList(ids: Collection<String>): String = ids.joinToString(",") { 
 
 /** The files WordPerch reads: EPUB, PDF (#124), and comic archives as CBZ, CB7 and CBR or their plain names (#125). */
 internal val READABLE_FORMATS = setOf(".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar")
+
+/** A book's format for smart shelves (#135): "epub", "pdf" or "comic", from its files' extensions; null when none reads. */
+internal fun formatOf(extensions: List<String>): String? = extensions.map { it.lowercase() }.firstNotNullOfOrNull { ext ->
+    when (ext) { ".epub" -> "epub"; ".pdf" -> "pdf"; in READABLE_FORMATS -> "comic"; else -> null }
+}
 
 /** Kavita syncs in the job queue (#150): one kind for every library on the server, each sync run by its own catalog. */
 internal class CatalogSyncKind : JobKind {

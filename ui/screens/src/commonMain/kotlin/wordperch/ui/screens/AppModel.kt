@@ -411,6 +411,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** Home's rows on this device, in order, each shown or hidden; kept on the device, like the theme. */
     var homeRows: List<HomeRow> by mutableStateOf(HomeRow.read(store.get(HomeRow.KEY)))
         private set
+    /** The reader's shelves shown on Home (#135), kept so Home draws them at once when it shows again. */
+    internal var homeShelves: List<wordperch.ui.screens.library.HomeShelfRow> by mutableStateOf(emptyList())
 
     fun arrangeHome(rows: List<HomeRow>) {
         homeRows = rows

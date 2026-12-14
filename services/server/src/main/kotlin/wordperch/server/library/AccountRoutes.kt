@@ -135,6 +135,64 @@ internal fun Route.accountRoutes(ctx: ServerContext) {
                 call.respond(HttpStatusCode.NoContent)
             }
         }
+        // Collections and smart shelves (#135): a TV reads them; only the reader's own devices change them.
+        get("$prefix/shelves") {
+            val book = call.request.queryParameters["book"]?.takeIf { it.length in 1..200 }
+            call.privateResponse()
+            call.respond(active().shelves(call.token(), display, book))
+        }
+        get("$prefix/shelves/{id}") {
+            val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("shelf_not_found")
+            call.privateResponse()
+            call.respond(active().shelf(call.token(), display, id))
+        }
+        if (!display) {
+            post("$prefix/shelves") {
+                if (!call.trustedMutation(config)) return@post
+                val input = call.sourceRequest<wordperch.reader.ShelfInput>("invalid_shelf", 20_000) ?: return@post
+                call.privateResponse()
+                call.respond(active().createShelf(call.token(), input))
+            }
+            put("$prefix/shelves/order") {
+                if (!call.trustedMutation(config)) return@put
+                val order = call.sourceRequest<wordperch.reader.ShelfOrder>("invalid_shelf_order", 20_000) ?: return@put
+                active().orderShelves(call.token(), order)
+                call.respond(HttpStatusCode.NoContent)
+            }
+            post("$prefix/shelves/preview") {
+                if (!call.trustedMutation(config)) return@post
+                val rules = call.sourceRequest<wordperch.reader.ShelfRules>("invalid_shelf", 20_000) ?: return@post
+                call.privateResponse()
+                call.respond(active().previewShelf(call.token(), rules, call.request.queryParameters["wpm"]?.toIntOrNull()))
+            }
+            put("$prefix/shelves/{id}") {
+                if (!call.trustedMutation(config)) return@put
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("shelf_not_found")
+                val input = call.sourceRequest<wordperch.reader.ShelfInput>("invalid_shelf", 20_000) ?: return@put
+                call.privateResponse()
+                call.respond(active().updateShelf(call.token(), id, input))
+            }
+            delete("$prefix/shelves/{id}") {
+                if (!call.trustedMutation(config)) return@delete
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("shelf_not_found")
+                active().removeShelf(call.token(), id)
+                call.respond(HttpStatusCode.NoContent)
+            }
+            post("$prefix/shelves/{id}/books") {
+                if (!call.trustedMutation(config)) return@post
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("shelf_not_found")
+                val change = call.sourceRequest<wordperch.reader.ShelfBooksChange>("invalid_shelf", 200_000) ?: return@post
+                call.privateResponse()
+                call.respond(active().changeShelfBooks(call.token(), id, change))
+            }
+            put("$prefix/shelves/{id}/books/order") {
+                if (!call.trustedMutation(config)) return@put
+                val id = call.parameters["id"]?.takeIf { it.length in 8..64 } ?: throw ReaderFailure("shelf_not_found")
+                val order = call.sourceRequest<wordperch.reader.ShelfOrder>("invalid_shelf_order", 1_100_000) ?: return@put
+                active().orderShelfBooks(call.token(), id, order)
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
         get("$prefix/books/{id}/marks") {
             val id = call.parameters["id"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("book_not_found")
             call.privateResponse()

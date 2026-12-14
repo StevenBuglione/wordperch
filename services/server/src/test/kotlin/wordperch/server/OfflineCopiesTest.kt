@@ -76,11 +76,11 @@ internal class OfflineKavita : AutoCloseable {
     val admins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     class Book(val chapter: Int, val title: String, val number: Int?)
-    class Series(val id: Int, val library: Int, val name: String, val books: List<Book>)
+    class Series(val id: Int, val library: Int, val name: String, val books: List<Book>, val genre: String? = null)
 
     val series = listOf(
-        Series(1, 1, "The Lantern Road", listOf(Book(11, "The Lantern Road", 1), Book(12, "The River Gate", 2), Book(13, "The Last Ferry", 3))),
-        Series(2, 1, "Mara's Key", listOf(Book(21, "Mara's Key", null))),
+        Series(1, 1, "The Lantern Road", listOf(Book(11, "The Lantern Road", 1), Book(12, "The River Gate", 2), Book(13, "The Last Ferry", 3)), "Mystery"),
+        Series(2, 1, "Mara's Key", listOf(Book(21, "Mara's Key", null)), "Fantasy"),
         Series(4, 2, "Archive Notes", listOf(Book(41, "Archive Notes", null))),
     )
 
@@ -99,9 +99,9 @@ internal class OfflineKavita : AutoCloseable {
         }
     }.toByteArray()
 
-    private fun chapterJson(book: Book, key: String) = """{"id":${book.chapter},"titleName":"${book.title}","title":"${book.chapter}","pages":100,
+    private fun chapterJson(book: Book, key: String, genre: String? = series.first { book in it.books }.genre) = """{"id":${book.chapter},"titleName":"${book.title}","title":"${book.chapter}","pages":100,
         "pagesRead":${if (key == "1" && book.chapter == 12) 40 else 0},"ageRating":0,"releaseDate":"2001-06-01T00:00:00",
-        "summary":"A synthetic book.","genres":[],"language":"en","wordCount":30000,
+        "summary":"A synthetic book.","genres":[${genre?.let { "{\"title\":\"$it\"}" } ?: ""}],"language":"en","wordCount":30000,
         "writers":[{"id":1,"name":"Ada Marlow"}],"files":[{"extension":".epub"}],"minNumber":${book.number ?: 0}}"""
 
     init {

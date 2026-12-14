@@ -32,6 +32,8 @@ internal data class ReaderArchive(
     val finishes: List<ArchiveFinish> = emptyList(),
     /** The reader's own goals, if they set any. */
     val goals: ArchiveGoals? = null,
+    /** Collections and smart shelves (#135), in the reader's order, each collection with its books in its order. */
+    val shelves: List<ArchiveShelf> = emptyList(),
 ) {
     companion object { const val FORMAT = "wordperch-reader-archive" }
 }
@@ -73,6 +75,13 @@ internal data class ArchiveFinish(val bookId: String, val title: String, val at:
 @Serializable
 internal data class ArchiveGoals(val booksPerYear: Int? = null, val minutesPerDay: Int? = null)
 
+/** A collection with its books by ID, or a smart shelf with its rules. */
+@Serializable
+internal data class ArchiveShelf(
+    val kind: String, val name: String, val description: String? = null, val rules: wordperch.reader.ShelfRules? = null,
+    val sort: String = "added", val shared: Boolean = false, val home: Boolean = false, val books: List<String> = emptyList(),
+)
+
 /** What an import put back, and what it couldn't. */
 @Serializable
 internal data class ImportReport(
@@ -89,6 +98,8 @@ internal data class ImportReport(
     val finishes: Int = 0,
     /** 1 when the reader's goals were put back. */
     val goals: Int = 0,
+    /** Collections and smart shelves put back (#135). */
+    val shelves: Int = 0,
     /** Already on the server, so left as they are. */
     val alreadyHere: Int = 0,
     /** Books in the archive this reader can't open here. */
@@ -187,8 +198,12 @@ internal object ReaderArchiveStore {
         }
         val goals = wordperch.server.reading.ReadingStatsStore.goals(db, principal).takeIf { it.revision > 0 && (it.booksPerYear != null || it.minutesPerDay != null) }
             ?.let { ArchiveGoals(it.booksPerYear, it.minutesPerDay) }
+        val shelves = ShelfStore.list(db, principal, "").mine.map { shelf ->
+            ArchiveShelf(shelf.kind, shelf.name, shelf.description, shelf.rules, shelf.sort, shelf.shared, shelf.home,
+                if (shelf.smart) emptyList() else ShelfStore.books(db, shelf.id))
+        }
         return ReaderArchive(exportedAt = now, notes = notes, bookmarks = bookmarks, places = places, marks = marks, ratings = ratings, chapters = chapters,
-            readingTime = readingTime, finishes = finishes, goals = goals)
+            readingTime = readingTime, finishes = finishes, goals = goals, shelves = shelves)
     }
 
     /**
@@ -388,6 +403,19 @@ internal object ReaderArchiveStore {
                 goals = 1
             } else here++
         }
-        return ImportReport(notes, bookmarks, places, marks, ratings, chapters, readingTime, finishes, goals, here, missing.toList(), unplaced.take(50))
+        // A shelf the reader already has by that name and kind stays as it is; a collection keeps books not here yet, by ID.
+        var shelves = 0
+        val have = ShelfStore.list(db, principal, "").mine.map { it.kind to it.name.lowercase() }.toMutableSet()
+        for (a in archive.shelves) {
+            val input = wordperch.reader.ShelfInput(a.kind, a.name, a.description, a.rules, a.sort, a.shared, a.home)
+            if (!input.valid) continue
+            if (!have.add(a.kind to a.name.trim().lowercase())) { here++; continue }
+            val made = try { ShelfStore.create(db, principal, input, now) } catch (e: ReaderFailure) { if (e.reason == "shelf_limit") break else throw e }
+            a.books.distinct().take(wordperch.reader.ReaderShelves.MAX_BOOKS).chunked(500).forEach { chunk ->
+                ShelfStore.changeBooks(db, principal, made.id, wordperch.reader.ShelfBooksChange(add = chunk.filter { it.isNotBlank() && it.length <= 200 }.ifEmpty { return@forEach }), now)
+            }
+            shelves++
+        }
+        return ImportReport(notes, bookmarks, places, marks, ratings, chapters, readingTime, finishes, goals, shelves, here, missing.toList(), unplaced.take(50))
     }
 }

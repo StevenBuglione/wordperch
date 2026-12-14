@@ -383,6 +383,18 @@ private val shots = listOf(
     Shot("fonts", clicks = listOf("Your fonts")) { it.tour = "settings:Reading" },
     Shot("fonts-family", clicks = listOf("Your fonts", "Harbor Display")) { it.tour = "settings:Reading" },
     Shot("page-display-fonts") { it.platform.store.put("reader.font", "font:Harbor Display"); it.tour = "reader:75:type" },
+    // Collections and smart shelves (#135): the Library's Shelves, a collection, a smart shelf and its rules, a new
+    // collection, Home's shelf rows and Add to collection from a book's menu. A TV browses them and changes nothing.
+    Shot("shelves", clicks = listOf("Shelves")) { it.tab("library") },
+    Shot("shelf-collection") { it.tab("library"); it.open(Route.Shelf("shelf", "shelf-evenings", "Long evenings")) },
+    Shot("shelf-shared") { it.tab("library"); it.open(Route.Shelf("shelf", "shelf-family", "Family favorites")) },
+    Shot("shelf-smart") { it.tab("library"); it.open(Route.Shelf("shelf", "shelf-unread-sf", "Unread science fiction")) },
+    Shot("shelf-smart-edit") { it.tab("library"); it.open(Route.Shelf("shelf-edit", "shelf-unread-sf", "Unread science fiction")) },
+    Shot("shelf-new-collection") { it.tab("library"); it.open(Route.Shelf("shelf-new", "collection", "New collection")) },
+    Shot("shelf-arrange") { it.tab("library"); it.open(Route.Shelf("shelf-arrange", "shelf-evenings", "Long evenings")) },
+    Shot("shelves-arrange") { it.tab("library"); it.open(Route.Shelf("shelves-arrange", "", "Arrange shelves")) },
+    Shot("home-shelves", scrollTo = "Long evenings"),
+    Shot("book-menu-collections", clicks = listOf("Add to collection")) { it.tour = "book:75:menu" },
     Shot("page-display-custom", clicks = listOf("Layout")) {
         it.platform.store.put("reader.paragraphs", "0.6"); it.platform.store.put("reader.indent", "medium"); it.tour = "reader:75:type"
     },
@@ -491,6 +503,8 @@ private val shots = listOf(
 /** Scenes that only a touch screen or only a keyboard exercises. */
 private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "talk-text", "talk-denied" -> device == Device.TV
+    // A TV browses shelves but makes and changes them nowhere: no editor, arranging or Add to collection (#135).
+    "shelf-smart-edit", "shelf-new-collection", "shelf-arrange", "shelves-arrange", "book-menu-collections" -> device == Device.TV
     // A TV shows Your reading without changing it, so there are no dates to correct (#140).
     "reading-stats-book" -> device == Device.TV
     // A TV's Display steps through presets with the remote; Custom is on touch screens and the web (#144).
@@ -760,6 +774,7 @@ fun main(args: Array<String>) {
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
         pluginsFixture = shot.key.startsWith("plugins-"),
         pluginUiFixture = shot.key.startsWith("plugin-ui-"),
+        shelvesFixture = shot.key.startsWith("shelf") || shot.key in setOf("shelves", "shelves-arrange", "home-shelves", "book-menu-collections"),
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
@@ -944,6 +959,20 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            } else if (shot.key == "shelves") {
+                // A TV shows Shelves once the reader's shelves have arrived (#135): wait for them, then pick it.
+                val chip = androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label)
+                repeat(40) {
+                    if (onAllNodes(chip).fetchSemanticsNodes().isNotEmpty()) return@repeat
+                    Thread.sleep(30)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(100)
+                    waitForIdle()
+                }
+                val row = onAllNodes(chip).onFirst()
+                runCatching { row.performScrollTo() }
+                mainClock.advanceTimeBy(300)
+                row.performSemanticsAction(SemanticsActions.OnClick)
             } else if (shot.key.startsWith("ai-")) {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 // Rows scroll into view; the sheet's own buttons are already there.

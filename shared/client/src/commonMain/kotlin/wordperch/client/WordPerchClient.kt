@@ -106,9 +106,11 @@ class WordPerchClient(
 
     /** A page of books: every book, or only one writer's ([author]) or one series' ([series]). */
     /** A page of books; [status] is all, reading, unread or finished, [sort] added, title or author. */
+    /** A page of the catalog; with [shelf], of one of the reader's collections or smart shelves (#135), [wpm] for its length rules. */
     suspend fun shelf(
         cursor: String? = null, author: String? = null, series: String? = null, query: String = "", status: String = "all", sort: String = "added",
-    ): Shelf = http.get("api/v2/books") { shelfParameters(cursor, author, series, query, status, sort) }.ok()
+        shelf: String? = null, wpm: Int? = null,
+    ): Shelf = http.get("api/v2/books") { shelfParameters(cursor, author, series, query, status, sort, shelf, wpm) }.ok()
     suspend fun authors(): Authors = http.get("api/v2/authors").ok()
     suspend fun series(): SeriesGroups = http.get("api/v2/series").ok()
     suspend fun seriesDetail(id: String): SeriesDetail = http.get("api/v2/series/${id.encodeURLParameter()}").ok()
@@ -683,7 +685,8 @@ class WordPerchClient(
     /** One writer's or one series' books, as a paired TV sees them. */
     suspend fun displayShelf(
         cursor: String? = null, author: String? = null, series: String? = null, query: String = "", status: String = "all", sort: String = "added",
-    ): Shelf = http.get("api/v2/display/books") { shelfParameters(cursor, author, series, query, status, sort) }.ok()
+        shelf: String? = null, wpm: Int? = null,
+    ): Shelf = http.get("api/v2/display/books") { shelfParameters(cursor, author, series, query, status, sort, shelf, wpm) }.ok()
     suspend fun displayAuthors(): Authors = http.get("api/v2/display/authors").ok()
     suspend fun displaySeries(): SeriesGroups = http.get("api/v2/display/series").ok()
     suspend fun displaySeriesDetail(id: String): SeriesDetail = http.get("api/v2/display/series/${id.encodeURLParameter()}").ok()
@@ -883,6 +886,27 @@ class WordPerchClient(
         http.post("${me(false)}/stats/finishes") { mutation(); contentType(ContentType.Application.Json); setBody(change) }
             .ok<wordperch.reader.FinishDates>().finishes
     /** The fonts the reader added for their own reading (#144); a paired TV reads them too. */
+    // Collections and smart shelves (#135). A TV reads them; only the reader's own devices change them.
+    /** The reader's shelves and the household's shared collections; with [book], each collection says whether it holds it. */
+    suspend fun shelves(display: Boolean = false, book: String? = null): wordperch.reader.ReaderShelves =
+        http.get("${me(display)}/shelves") { book?.let { parameter("book", it) } }.ok()
+    suspend fun shelfInfo(id: String, display: Boolean = false): wordperch.reader.ReaderShelf = http.get("${me(display)}/shelves/$id").ok()
+    suspend fun createShelf(input: wordperch.reader.ShelfInput): wordperch.reader.ReaderShelf =
+        http.post("${me(false)}/shelves") { mutation(); contentType(ContentType.Application.Json); setBody(input) }.ok()
+    suspend fun updateShelf(id: String, input: wordperch.reader.ShelfInput): wordperch.reader.ReaderShelf =
+        http.put("${me(false)}/shelves/$id") { mutation(); contentType(ContentType.Application.Json); setBody(input) }.ok()
+    suspend fun removeShelf(id: String) { http.delete("${me(false)}/shelves/$id") { mutation() }.ok<Unit>() }
+    suspend fun orderShelves(ids: List<String>) {
+        http.put("${me(false)}/shelves/order") { mutation(); contentType(ContentType.Application.Json); setBody(wordperch.reader.ShelfOrder(ids)) }.ok<Unit>()
+    }
+    suspend fun changeShelfBooks(id: String, add: List<String> = emptyList(), remove: List<String> = emptyList()): wordperch.reader.ReaderShelf =
+        http.post("${me(false)}/shelves/$id/books") { mutation(); contentType(ContentType.Application.Json); setBody(wordperch.reader.ShelfBooksChange(add, remove)) }.ok()
+    suspend fun orderShelfBooks(id: String, books: List<String>) {
+        http.put("${me(false)}/shelves/$id/books/order") { mutation(); contentType(ContentType.Application.Json); setBody(wordperch.reader.ShelfOrder(books)) }.ok<Unit>()
+    }
+    /** How many books [rules] would hold, at the reader's [wpm]. */
+    suspend fun previewShelf(rules: wordperch.reader.ShelfRules, wpm: Int? = null): wordperch.reader.ShelfPreview =
+        http.post("${me(false)}/shelves/preview") { mutation(); wpm?.let { parameter("wpm", it) }; contentType(ContentType.Application.Json); setBody(rules) }.ok()
     suspend fun fonts(display: Boolean = false): wordperch.reader.ReaderFonts = http.get("${me(display)}/fonts").ok()
     /** One of the reader's fonts as plain OpenType, or null once it's gone. */
     suspend fun fontFile(id: String, display: Boolean = false): ByteArray? = http.get("${me(display)}/fonts/$id").bytesOrNull()
@@ -1033,9 +1057,11 @@ sealed interface SaveResult {
 
 
 private fun io.ktor.client.request.HttpRequestBuilder.shelfParameters(
-    cursor: String?, author: String?, series: String?, query: String, status: String, sort: String,
+    cursor: String?, author: String?, series: String?, query: String, status: String, sort: String, shelf: String? = null, wpm: Int? = null,
 ) {
     cursor?.let { parameter("cursor", it) }
+    shelf?.let { parameter("shelf", it) }
+    wpm?.let { parameter("wpm", it) }
     author?.let { parameter("author", it) }
     series?.let { parameter("series", it) }
     if (query.isNotBlank()) parameter("query", query)

@@ -68,9 +68,13 @@ internal fun shelfAsk(params: io.ktor.http.Parameters): ShelfAsk? {
     val author = params["author"]?.let { providerIdParam(it) ?: return null }
     val series = params["series"]?.let { providerIdParam(it) ?: return null }
     val status = params["status"] ?: "all"
-    val sort = params["sort"] ?: "added"
-    if (query.length > 100 || status !in setOf("all", "reading", "unread", "finished") || sort !in setOf("added", "title", "author")) return null
-    return ShelfAsk(query, author, series, status, sort)
+    // One of the reader's collections or smart shelves (#135), in its own order unless another is asked for.
+    val shelf = params["shelf"]?.let { id -> id.takeIf { it.length in 8..64 && it.all { c -> c.isLetterOrDigit() || c == '-' || c == '_' } } ?: return null }
+    val wpm = params["wpm"]?.let { it.toIntOrNull()?.takeIf { w -> w in 60..2400 } ?: return null }
+    val sorts = if (shelf != null) setOf("added", "title", "author", "shelf") else setOf("added", "title", "author")
+    val sort = params["sort"] ?: if (shelf != null) "shelf" else "added"
+    if (query.length > 100 || status !in setOf("all", "reading", "unread", "finished") || sort !in sorts) return null
+    return ShelfAsk(query, author, series, status, sort, shelf, wpm)
 }
 
 internal fun Route.catalogRoutes(ctx: ServerContext) {

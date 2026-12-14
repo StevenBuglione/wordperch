@@ -749,8 +749,10 @@ internal class Library(
 
     /** Before the reader's first catalog sync finishes: Kavita's own list, newest first, with what Kavita can filter. */
     private suspend fun liveShelf(grant: Grant, ask: ShelfAsk, cursor: String?, bound: String): Shelf {
-        if (ask.series != null || ask.status != "all") {
+        if (ask.series != null || ask.status != "all" || ask.shelf != null) {
             if (cursor != null) throw ReaderFailure("invalid_catalog_cursor")
+            // A shelf the reader may not open is missing, even before the catalog has their books.
+            ask.shelf?.let { id -> withContext(Dispatchers.IO) { store.dataSource.connection.use { db -> ShelfStore.get(db, grant.id, connection, id) } } }
             val view = readerView(grant)
             return Shelf(view.libraries.values.sorted(), emptyList(), null, 0, syncing = syncing(view))
         }
@@ -860,9 +862,11 @@ internal class Library(
                 val states = readingStates(db, grant.id)
                 val reading = states.filterValues { it.status == "reading" }.keys
                 val finished = states.filterValues { it.status == "finished" }.keys
-                val base = BookQuery(text = ask.query, author = ask.author, series = ask.series, sort = ask.sort)
+                val asked = BookQuery(text = ask.query, author = ask.author, series = ask.series, sort = ask.sort)
+                // A collection or smart shelf (#135) narrows the catalog as it is now; its books have no reading tabs.
+                val base = ask.shelf?.let { shelfQuery(db, grant, it, asked, reading, finished, ask.wpm) } ?: asked
                 val libs = view.libraries.keys
-                val (rows, total) = when (ask.status) {
+                val (rows, total) = when (if (ask.shelf != null) "all" else ask.status) {
                     // The books being read come most recent first, as Home has them.
                     "reading" -> catalog.books(libs, view.age, base.copy(only = reading, limit = 1000)).let { (all, n) ->
                         all.sortedByDescending { states[it.id]?.recency ?: 0 }.drop((page - 1) * pageSize).take(pageSize) to n
@@ -880,6 +884,50 @@ internal class Library(
                 val more = page * pageSize < total && page < 1000
                 Shelf(view.libraries.values.sorted(), rows.map { shelfBook(it, view.libraries, states[it.id]) },
                     if (more) encodeCursor(grant, scope, page + 1) else null, total, counts, syncing(view))
+            }
+        }
+    }
+
+    /**
+     * [query] narrowed to one of the reader's collections or smart shelves, or a collection shared with them (#135). A
+     * collection is its books, in its own order unless another is asked for; a smart shelf is its rules, with read state
+     * from the reader's own [reading] and [finished]. Each is read as the catalog is now, within the reader's libraries.
+     */
+    private fun shelfQuery(db: Connection, grant: Grant, id: String, query: BookQuery, reading: Set<String>, finished: Set<String>, wpm: Int?): BookQuery {
+        val shelf = ShelfStore.get(db, grant.id, connection, id)
+        val sort = if (query.sort == "shelf") (if (shelf.sort == "manual") "shelf" else shelf.sort) else query.sort
+        if (!shelf.smart) return query.copy(only = ShelfStore.books(db, id), collection = id, sort = sort)
+        val rules = shelf.rules ?: wordperch.reader.ShelfRules()
+        return rulesQuery(rules, grant.id, query.copy(sort = sort), reading, finished, wpm)
+    }
+
+    /** [query] narrowed by smart-shelf [rules] for [reader]: read state from their own books, the rest in SQL. */
+    private fun rulesQuery(rules: wordperch.reader.ShelfRules, reader: String, query: BookQuery, reading: Set<String>, finished: Set<String>, wpm: Int?): BookQuery {
+        val states = rules.states.toSet()
+        var only: Set<String>? = null
+        var except: Set<String>? = null
+        if (states.isNotEmpty() && states.size < 3) {
+            if ("unread" in states) except = (if ("reading" in states) emptySet() else reading) + (if ("finished" in states) emptySet() else finished)
+            else only = (if ("reading" in states) reading else emptySet()) + (if ("finished" in states) finished else emptySet())
+        }
+        val speed = wpm?.takeIf { it in 60..2400 } ?: HomeShelves.DEFAULT_WPM
+        return query.copy(only = only, except = except, rules = catalog.ruleCondition(rules, reader, speed, clock.instant()))
+    }
+
+    /** How many books a smart shelf's [rules] would hold now, with the first few, while the reader edits them (#135). */
+    suspend fun previewShelf(token: String?, rules: wordperch.reader.ShelfRules, wpm: Int?): wordperch.reader.ShelfPreview {
+        if (!rules.valid) throw ReaderFailure("invalid_shelf")
+        val grant = grant(token)
+        val view = readerView(grant)
+        if (!view.ready) return wordperch.reader.ShelfPreview(0)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val states = readingStates(db, grant.id)
+                val query = rulesQuery(rules, grant.id, BookQuery(limit = 6), states.filterValues { it.status == "reading" }.keys,
+                    states.filterValues { it.status == "finished" }.keys, wpm)
+                val (rows, total) = catalog.books(view.libraries.keys, view.age, query)
+                wordperch.reader.ShelfPreview(total, rows.map { it.id })
             }
         }
     }
@@ -3653,6 +3701,33 @@ internal class Library(
         account(token, display) { db, g -> ReaderAccountStore.data(db, g.id) }
 
     // Reader fonts (#144): only the reader's own sessions and paired TV list or fetch them.
+    // Collections and smart shelves (#135). A TV reads its reader's; only their own devices change them.
+    suspend fun shelves(token: String?, display: Boolean = false, book: String? = null): wordperch.reader.ReaderShelves {
+        val listed = account(token, display) { db, g -> ShelfStore.list(db, g.id, connection, book) }
+        val view = readerView(if (display) displayGrant(token).second else grant(token))
+        return listed.copy(libraries = view.libraries.map { (id, name) -> wordperch.reader.ShelfLibrary(id, name) }.sortedBy { it.name.lowercase() })
+    }
+
+    suspend fun shelf(token: String?, display: Boolean, id: String): wordperch.reader.ReaderShelf =
+        account(token, display) { db, g -> ShelfStore.get(db, g.id, connection, id) }
+
+    suspend fun createShelf(token: String?, input: wordperch.reader.ShelfInput): wordperch.reader.ReaderShelf =
+        account(token, false, write = true) { db, g -> ShelfStore.create(db, g.id, input, clock.instant().epochSecond) }
+
+    suspend fun updateShelf(token: String?, id: String, input: wordperch.reader.ShelfInput): wordperch.reader.ReaderShelf =
+        account(token, false, write = true) { db, g -> ShelfStore.update(db, g.id, id, input, clock.instant().epochSecond) }
+
+    suspend fun removeShelf(token: String?, id: String) = account(token, false, write = true) { db, g -> ShelfStore.remove(db, g.id, id) }
+
+    suspend fun orderShelves(token: String?, order: wordperch.reader.ShelfOrder) =
+        account(token, false, write = true) { db, g -> ShelfStore.order(db, g.id, order) }
+
+    suspend fun changeShelfBooks(token: String?, id: String, change: wordperch.reader.ShelfBooksChange): wordperch.reader.ReaderShelf =
+        account(token, false, write = true) { db, g -> ShelfStore.changeBooks(db, g.id, id, change, clock.instant().epochSecond) }
+
+    suspend fun orderShelfBooks(token: String?, id: String, order: wordperch.reader.ShelfOrder) =
+        account(token, false, write = true) { db, g -> ShelfStore.orderBooks(db, g.id, id, order, clock.instant().epochSecond) }
+
     suspend fun fonts(token: String?, display: Boolean = false): wordperch.reader.ReaderFonts =
         account(token, display) { db, g -> wordperch.server.fonts.ReaderFontStore.list(db, g.id) }
 
@@ -5108,7 +5183,13 @@ internal fun nearestSpelling(query: String, names: List<String>): String? {
 )
 internal class ReaderFailure(val reason: String) : Exception(reason)
 /** What a reader asks of the shelf: a search, one writer's or series' books, a reading state and an order. */
-internal data class ShelfAsk(val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added")
+internal data class ShelfAsk(
+    val query: String = "", val author: String? = null, val series: String? = null, val status: String = "all", val sort: String = "added",
+    /** One of the reader's collections or smart shelves (#135); [sort] "shelf" is its own order. */
+    val shelf: String? = null,
+    /** The asking device's reading speed, for a smart shelf's length rules. */
+    val wpm: Int? = null,
+)
 /** A prepared book's original file: an EPUB, or a PDF when [pdf] (#124). */
 internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Boolean = false, val title: String? = null, val comic: Comic.Kind? = null) {
     val contentType: String get() = when (comic) {

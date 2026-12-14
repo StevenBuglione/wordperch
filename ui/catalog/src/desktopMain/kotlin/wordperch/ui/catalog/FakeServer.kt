@@ -159,7 +159,33 @@ class FakeServer(
     private val librariesFixture: String? = null,
     /** A "jobs" scene (#150): the owner's Admin → Jobs, and a reader's read-only list in Settings. Synthetic jobs. */
     private val jobsFixture: Boolean = false,
+    /**
+     * A shelves scene (#135): two collections and a smart shelf of the reader's, one on Home, and a collection Sam
+     * shares. The shelf and household names are made up; their books are the fixture's.
+     */
+    private val shelvesFixture: Boolean = false,
 ) {
+    // The reader's shelves as a server keeps them between the scene's requests (#135).
+    private val shelfRules = wordperch.reader.ShelfRules(genres = listOf("Science fiction"), states = listOf("unread"), maxHours = 12.0)
+    private var readerShelves = if (!shelvesFixture) emptyList() else listOf(
+        wordperch.reader.ReaderShelf("shelf-evenings", "collection", "Long evenings", "Big books for the winter, in the order to read them.",
+            sort = "manual", shared = true, home = true, books = 5),
+        wordperch.reader.ReaderShelf("shelf-unread-sf", "smart", "Unread science fiction", rules = shelfRules, sort = "added", home = true),
+        wordperch.reader.ReaderShelf("shelf-trip", "collection", "Summer trip", books = 3, sort = "manual"),
+    )
+    private val sharedShelves = if (!shelvesFixture) emptyList() else listOf(
+        wordperch.reader.ReaderShelf("shelf-family", "collection", "Family favorites", "Everyone's best so far.", sort = "manual",
+            shared = true, books = 4, mine = false, owner = "Sam"),
+    )
+    /** Each shelf's books, by fixture position: what the catalog lists when the shelf is opened. */
+    private fun shelfBooks(id: String): List<Int> = when (id) {
+        "shelf-evenings" -> listOf(0, 4, 10, 2, 6)
+        "shelf-unread-sf" -> listOf(1, 4, 6, 9, 10, 11)
+        "shelf-trip" -> listOf(7, 9, 3)
+        "shelf-family" -> listOf(5, 2, 0, 7)
+        else -> emptyList()
+    }
+
     // Loans as a server keeps them between the scene's requests (#100).
     private val loanDue = 1_799_798_400L // Jan 13, 2027, UTC
     private var loanRenewed = false
@@ -770,6 +796,50 @@ class FakeServer(
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         if (setupFixture != null) setupAnswer(request.method.value, path, request.body.toByteArray().decodeToString())?.let { (status, body) -> return respond(body, status, type) }
         return when {
+            // Collections and smart shelves (#135).
+            path.endsWith("/me/shelves") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.reader.ReaderShelves(
+                // Asked about one book, each collection says whether it holds it.
+                request.url.parameters["book"]?.let { book ->
+                    val at = fixture.books.indexOfFirst { it.id == book }
+                    readerShelves.map { if (it.smart) it else it.copy(holds = at in shelfBooks(it.id)) }
+                } ?: readerShelves, sharedShelves, libraries = listOf(wordperch.reader.ShelfLibrary("1", "Books"), wordperch.reader.ShelfLibrary("2", "Comics")))))
+            path.endsWith("/me/shelves/preview") -> ok("""{"books":6}""")
+            path.endsWith("/me/shelves") -> {
+                val input = json.decodeFromString<wordperch.reader.ShelfInput>(request.body.toByteArray().decodeToString())
+                val made = wordperch.reader.ReaderShelf("shelf-new-${readerShelves.size}", input.kind, input.name, input.description, input.rules,
+                    input.sort ?: "added", input.shared, input.home, books = if (input.kind == "smart") null else 0)
+                readerShelves = readerShelves + made
+                ok(json.encodeToString(made))
+            }
+            path.contains("/me/shelves/") -> {
+                val shelfId = path.substringAfter("/me/shelves/").substringBefore('/')
+                val shelf = (readerShelves + sharedShelves).firstOrNull { it.id == shelfId }
+                when {
+                    shelf == null -> respond("""{"code":"shelf_not_found"}""", HttpStatusCode.NotFound, type)
+                    request.method == io.ktor.http.HttpMethod.Delete -> { readerShelves = readerShelves - shelf; respond("", HttpStatusCode.NoContent) }
+                    path.endsWith("/order") -> respond("", HttpStatusCode.NoContent)
+                    request.method == io.ktor.http.HttpMethod.Post -> ok(json.encodeToString(shelf.copy(books = (shelf.books ?: 0) + 1)))
+                    request.method == io.ktor.http.HttpMethod.Put -> {
+                        val input = json.decodeFromString<wordperch.reader.ShelfInput>(request.body.toByteArray().decodeToString())
+                        val changed = shelf.copy(name = input.name, description = input.description, rules = input.rules, sort = input.sort ?: shelf.sort,
+                            shared = input.shared, home = input.home)
+                        readerShelves = readerShelves.map { if (it.id == shelfId) changed else it }
+                        ok(json.encodeToString(changed))
+                    }
+                    else -> ok(json.encodeToString(shelf))
+                }
+            }
+            (path.endsWith("/api/v2/books") || path.endsWith("/api/v2/display/books")) && request.url.parameters["shelf"] != null -> {
+                val picks = shelfBooks(request.url.parameters["shelf"]!!).mapNotNull { fixture.books.getOrNull(it) }
+                ok(buildJsonObject {
+                    put("libraries", JsonArray(listOf(JsonPrimitive("Books"))))
+                    put("books", JsonArray(picks.map {
+                        buildJsonObject { put("id", it.id); put("title", it.title); put("library", "Books"); put("author", it.author); put("progressPercent", it.progress) }
+                    }))
+                    put("total", picks.size)
+                    put("nextCursor", JsonNull)
+                })
+            }
             // The reader's accounts on their server (#91): Kavita in use, an OpenRouter key the provider stopped accepting.
             path.endsWith("/me/fonts") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.reader.ReaderFonts(readerFonts)))
             path.contains("/me/fonts/") -> {

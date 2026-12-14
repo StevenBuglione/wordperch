@@ -189,6 +189,13 @@ internal object ReaderHistory {
         // #144: fonts readers added, as the checked plain OpenType bytes (here only a header).
         71 to listOf("""INSERT INTO reader_font VALUES('font-aaaaaaaa', 'alice', 'Harbor Serif', 'Italic', 400, 1, 0, 'woff2', 'harbor-italic.woff2', 'Latin', 12, '${"a".repeat(64)}', X'000100000001000000000000', 1700001900),
             ('font-bbbbbbbb', 'bob', 'Night Sans', 'Regular', 700, 0, 1, 'ttf', 'night.ttf', 'Latin,Han', 12, '${"b".repeat(64)}', X'4F54544F0001000000000000', 1700001901)"""),
+        // #135: a reader's collection, shared with the household, and a smart shelf of saved rules.
+        74 to listOf(
+            """INSERT INTO reader_shelf VALUES
+                ('shelf-aaaaaaaaaaaaaaaa', 'alice', 'collection', 'Harbor evenings', 'For winding down', NULL, 'manual', 1, 1, 0, 1700002000, 1700002100),
+                ('shelf-bbbbbbbbbbbbbbbb', 'alice', 'smart', 'Short mysteries', NULL, '{"genres":["Mystery"],"maxHours":4.0}', 'title', 0, 0, 1, 1700002001, 1700002001)""",
+            """INSERT INTO reader_shelf_book VALUES('alice', 'shelf-aaaaaaaaaaaaaaaa', 'night', 0, 1700002100), ('alice', 'shelf-aaaaaaaaaaaaaaaa', 'harbor', 1, 1700002100)""",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -285,6 +292,8 @@ internal object ReaderHistory {
         Fact("reading goals", 69, "SELECT * FROM reader_reading_goal ORDER BY 1"),
         Fact("loans", 70, "SELECT * FROM book_loan ORDER BY id"),
         Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
+        Fact("shelves", 74, "SELECT * FROM reader_shelf ORDER BY id"),
+        Fact("shelf books", 74, "SELECT * FROM reader_shelf_book ORDER BY shelf_id, position"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

@@ -144,7 +144,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
     BackLayer(active = reporting) { reporting = false }
     val draft = rememberDraftGuard(reporting && report.text.isNotBlank())
     Box(frame) {
-        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; page == "lend" -> if (borrowed != null) "Borrowed" else "Lend"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
+        WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "collections" -> "Add to collection"; page == "over" -> "Start over?"; page == "lend" -> if (borrowed != null) "Borrowed" else "Lend"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
             val scroll = rememberScrollState()
             LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
@@ -193,6 +193,11 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                                     .onFailure { note = failure(it).message }
                             }
                         }, enabled = name.text.isNotBlank(), compact = true)
+                    }
+                    WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
+                } else if (page == "collections") {
+                    CollectionsMenu(model, bookId, { note = it }) { icon, label, isFirst, go ->
+                        MenuRow(icon, label, if (isFirst) Modifier.focusRequester(first) else Modifier, go)
                     }
                     WpButton("Back", { page = null; note = null }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
                 } else if (page == "lend") {
@@ -260,6 +265,8 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                         }
                         // Kavita's lists change only from the reader's own devices, not a shared TV.
                         if (!display) MenuRow(WpIcons.list, "Add to list") { note = null; page = "lists" }
+                        // Collections (#135) change only from the reader's own devices too.
+                        if (!display) MenuRow(WpIcons.libraryBig, "Add to collection") { note = null; page = "collections" }
                         loans?.let { l ->
                             if (l.borrowed != null) MenuRow(WpIcons.users, "Borrowed from ${l.borrowed!!.lender}") { note = null; page = "lend" }
                             else if (l.enabled || l.lent.isNotEmpty()) MenuRow(WpIcons.users, if (l.lent.isEmpty()) "Lend" else "Lent to ${l.lent.joinToString { it.borrower }}") { note = null; page = "lend" }

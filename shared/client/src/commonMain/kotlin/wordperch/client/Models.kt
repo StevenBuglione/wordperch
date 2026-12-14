@@ -306,7 +306,7 @@ import kotlinx.serialization.json.JsonElement
 /** What an import put back, what was already there, and what it couldn't place. */
 @Serializable data class ImportReport(
     val notes: Int = 0, val bookmarks: Int = 0, val places: Int = 0, val marks: Int = 0, val ratings: Int = 0,
-    val chapters: Int = 0, val readingTime: Int = 0, val finishes: Int = 0, val goals: Int = 0,
+    val chapters: Int = 0, val readingTime: Int = 0, val finishes: Int = 0, val goals: Int = 0, val shelves: Int = 0,
     val alreadyHere: Int = 0, val missingBooks: List<String> = emptyList(), val unplaced: List<String> = emptyList(),
 )
 

@@ -101,15 +101,15 @@ internal data class LibraryOrigin(
 )
 
 /** A book on the library shelf. */
-private data class LibraryItem(val id: String, val title: String, val author: String?, val progress: Int, val status: String = "unread")
+internal data class LibraryItem(val id: String, val title: String, val author: String?, val progress: Int, val status: String = "unread")
 
-private fun ShelfBook.item() = LibraryItem(id, title, author, progressPercent, status)
+internal fun ShelfBook.item() = LibraryItem(id, title, author, progressPercent, status)
 
 /** Tile sizes from the prototype: cover width, column gap, row gap, cover radius and track height. */
-private data class Grid(val cover: Float, val gap: Float, val rowGap: Float, val radius: Float, val track: Float)
+internal data class Grid(val cover: Float, val gap: Float, val rowGap: Float, val radius: Float, val track: Float)
 
 @Composable
-private fun grid() = when {
+internal fun grid() = when {
     wp.isTv -> Grid(248f, 40f, 44f, 10f, 5f)
     wp.isPhone -> Grid(94f, 14f, 22f, 6f, 3f)
     else -> Grid(144f, 30f, 30f, 7f, 3f)
@@ -144,6 +144,10 @@ fun LibraryScreen(model: AppModel) {
     // The reader's Kavita reading lists, shown in place of the grid under Lists.
     var lists by remember(client) { mutableStateOf<List<ReadingListSummary>?>(null) }
     LaunchedEffect(client) { lists = runCatching { client.readingLists(display = tv) }.getOrNull() }
+    // The reader's collections and smart shelves (#135), and those the household shares, under Shelves.
+    var shelves by remember(client) { mutableStateOf<wordperch.reader.ReaderShelves?>(null) }
+    var shelvesFailed by remember(client) { mutableStateOf<Load.Failed?>(null) }
+    var shelvesAttempt by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
     var request by remember(client) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -173,7 +177,11 @@ fun LibraryScreen(model: AppModel) {
         }
     }
     LaunchedEffect(client, view, sort) {
-        if (view == "lists" || view == "saved") request?.cancel() else page(true)
+        if (view == "lists" || view == "saved" || view == "shelves") request?.cancel() else page(true)
+    }
+    LaunchedEffect(client, view == "shelves", shelvesAttempt) {
+        shelvesFailed = null
+        runCatching { client.shelves(display = tv) }.onSuccess { shelves = it }.onFailure { if (shelves == null) shelvesFailed = failure(it) }
     }
 
     val focus = remember { FocusRequester() }
@@ -265,7 +273,7 @@ fun LibraryScreen(model: AppModel) {
     }
     val pageState = state
     val local = model.saved.kept
-    val showSort = view != "lists" && (view != "saved" || local.size > 1)
+    val showSort = view != "lists" && view != "shelves" && (view != "saved" || local.size > 1)
     Box(Modifier.fillMaxSize()) {
         ShelfGrid(g, top = if (LocalShortPhone.current) 4.dp else if (wp.isPhone) 14.dp else null, state = gridState, header = {
             if (wp.isPhone) {
@@ -310,6 +318,9 @@ fun LibraryScreen(model: AppModel) {
                     }
                     // Lists shows once the reader has a reading list in Kavita.
                     if (!lists.isNullOrEmpty()) WpChip("Lists", view == "lists", { view = "lists" }, count = lists?.size)
+                    // A TV shows Shelves once there's one to browse; elsewhere it's where they're made.
+                    val shelfCount = shelves?.let { it.mine.size + it.shared.size }
+                    if (!tv || (shelfCount ?: 0) > 0 || view == "shelves") WpChip("Shelves", view == "shelves", { view = "shelves" }, count = shelfCount?.takeIf { it > 0 })
                 }
                 if (wp.isPhone && !LocalShortPhone.current && scroll.canScrollForward) {
                     wordperch.ui.kit.WpIconButton(WpIcons.chevronRight, "More filters", {
@@ -336,6 +347,10 @@ fun LibraryScreen(model: AppModel) {
                     wordperch.ui.kit.WpListRow(e.title, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString("  ·  "),
                         { model.open(Route.Reader(e.bookId, e.title)) }, Modifier.fillMaxWidth(), trailing = WpIcons.chevronRight)
                 }
+                return@ShelfGrid
+            }
+            if (view == "shelves") {
+                shelfRows(model, shelves, tv, shelvesFailed) { shelvesAttempt++ }
                 return@ShelfGrid
             }
             if (view == "lists") {
@@ -400,6 +415,10 @@ fun ShelfScreen(model: AppModel, route: Route.Shelf) {
         "author-list" -> AuthorsScreen(model)
         "list" -> ReadingListPage(model, route)
         "upnext" -> UpNextPage(model)
+        "shelf" -> ReaderShelfPage(model, route)
+        "shelf-new", "shelf-edit" -> ShelfEditorPage(model, route)
+        "shelf-arrange" -> ArrangeShelfPage(model, route)
+        "shelves-arrange" -> ArrangeShelvesPage(model)
         else -> CatalogPage(model, route)
     }
 }
@@ -407,7 +426,7 @@ fun ShelfScreen(model: AppModel, route: Route.Shelf) {
 /** The library's cover grid with a header above it, sized from the prototype. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ShelfGrid(g: Grid, top: Dp? = null, state: LazyGridState = rememberLazyGridState(), header: @Composable ColumnScope.() -> Unit, content: LazyGridScope.() -> Unit) {
+internal fun ShelfGrid(g: Grid, top: Dp? = null, state: LazyGridState = rememberLazyGridState(), header: @Composable ColumnScope.() -> Unit, content: LazyGridScope.() -> Unit) {
     val margin = wp.sizes.spaceMarginX.dp
     val pad = top ?: when { wp.isTv -> 176.dp; wp.isPhone -> pageTop(); else -> 80.dp }
     val density = LocalDensity.current
@@ -437,7 +456,7 @@ private fun ShelfGrid(g: Grid, top: Dp? = null, state: LazyGridState = rememberL
 }
 
 @Composable
-private fun LibraryTile(
+internal fun LibraryTile(
     model: AppModel, book: LibraryItem, g: Grid, restore: FocusRequester? = null,
     beforeOpen: () -> Unit = {}, onFocus: () -> Unit,
 ) {

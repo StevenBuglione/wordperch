@@ -547,6 +547,8 @@ internal object ReaderAccountStore {
         "automation_event", "automation",
         // Fonts the reader added (#144).
         "reader_font",
+        // Collections and smart shelves (#135): a collection's books, then the shelves.
+        "reader_shelf_book", "reader_shelf",
         // Server jobs (#150) run for this reader: their syncs and the pages drawn for their books.
         "server_job",
     )

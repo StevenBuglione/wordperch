@@ -827,16 +827,8 @@
       "get": {
         "operationId": "readerShelf",
         "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "schema": {"type": "string", "maxLength": 100}
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {"type": "string", "maxLength": 200}
-          },
+          {"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string", "maxLength": 200}},
           {
             "name": "author",
             "in": "query",
@@ -857,7 +849,20 @@
           {
             "name": "sort",
             "in": "query",
-            "schema": {"type": "string", "enum": ["added", "title", "author"], "default": "added"}
+            "schema": {"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"},
+            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then."
+          },
+          {
+            "name": "shelf",
+            "in": "query",
+            "description": "Only the books of one of the reader's collections or smart shelves, or a collection shared with them (#135).",
+            "schema": {"type": "string", "minLength": 8, "maxLength": 64}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "The device's reading speed, for a smart shelf's length rules.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
           }
         ],
         "responses": {
@@ -869,7 +874,8 @@
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -1947,16 +1953,8 @@
       "get": {
         "operationId": "displayShelf",
         "parameters": [
-          {
-            "name": "query",
-            "in": "query",
-            "schema": {"type": "string", "maxLength": 100}
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {"type": "string", "maxLength": 200}
-          },
+          {"name": "query", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string", "maxLength": 200}},
           {
             "name": "author",
             "in": "query",
@@ -1977,7 +1975,20 @@
           {
             "name": "sort",
             "in": "query",
-            "schema": {"type": "string", "enum": ["added", "title", "author"], "default": "added"}
+            "schema": {"type": "string", "enum": ["added", "title", "author", "shelf"], "default": "added"},
+            "description": "\"shelf\", with shelf, is the shelf's own order, and the default then."
+          },
+          {
+            "name": "shelf",
+            "in": "query",
+            "description": "Only the books of one of the reader's collections or smart shelves, or a collection shared with them (#135).",
+            "schema": {"type": "string", "minLength": 8, "maxLength": 64}
+          },
+          {
+            "name": "wpm",
+            "in": "query",
+            "description": "The device's reading speed, for a smart shelf's length rules.",
+            "schema": {"type": "integer", "minimum": 60, "maximum": 2400}
           }
         ],
         "responses": {
@@ -1989,7 +2000,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
+          "503": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -5351,6 +5363,164 @@
           "403": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves": {
+      "get": {
+        "operationId": "readerShelves",
+        "description": "The reader's collections and smart shelves in their order, then the collections the household shares with them.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "description": "With a book, each of the reader's collections says whether it holds it.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Shelves", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelves"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "createReaderShelf",
+        "description": "Makes a collection or smart shelf.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfInput"}}}},
+        "responses": {
+          "200": {"description": "Shelf", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves/{id}": {
+      "get": {
+        "operationId": "readerShelfInfo",
+        "description": "One of the reader's shelves, or a collection shared with them.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "responses": {
+          "200": {"description": "Shelf", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "put": {
+        "operationId": "updateReaderShelf",
+        "description": "Changes one of the reader's own shelves; its kind stays.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfInput"}}}},
+        "responses": {
+          "200": {"description": "Shelf", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "removeReaderShelf",
+        "description": "Deletes one of the reader's own shelves.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "responses": {
+          "204": {"description": "Deleted"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves/order": {
+      "put": {
+        "operationId": "orderReaderShelves",
+        "description": "Puts every one of the reader's shelves in order.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfOrder"}}}},
+        "responses": {
+          "204": {"description": "Ordered"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves/preview": {
+      "post": {
+        "operationId": "previewReaderShelf",
+        "description": "How many books smart-shelf rules would hold now.",
+        "parameters": [{"name": "wpm", "in": "query", "schema": {"type": "integer", "minimum": 60, "maximum": 2400}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfRules"}}}},
+        "responses": {
+          "200": {"description": "Count", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfPreview"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves/{id}/books": {
+      "post": {
+        "operationId": "changeReaderShelfBooks",
+        "description": "Adds books to the end of a collection and takes others out.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfBooksChange"}}}},
+        "responses": {
+          "200": {"description": "Shelf", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/shelves/{id}/books/order": {
+      "put": {
+        "operationId": "orderReaderShelfBooks",
+        "description": "Puts every book of a collection in order.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfOrder"}}}},
+        "responses": {
+          "204": {"description": "Ordered"},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/shelves": {
+      "get": {
+        "operationId": "displayReaderShelves",
+        "description": "The reader's collections and smart shelves in their order, then the collections the household shares with them.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "description": "With a book, each of the reader's collections says whether it holds it.",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Shelves", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelves"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/display/me/shelves/{id}": {
+      "get": {
+        "operationId": "displayReaderShelfInfo",
+        "description": "One of the reader's shelves, or a collection shared with them.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "minLength": 8, "maxLength": 64}}],
+        "responses": {
+          "200": {"description": "Shelf", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -12474,6 +12644,74 @@
         },
         "required": ["bookId"]
       },
+      "ShelfLibrary": {"type": "object", "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}},
+      "ShelfRules": {
+        "type": "object",
+        "description": "Every rule given must match; a list matches any of its values.",
+        "properties": {
+          "authors": {"type": "array", "items": {"type": "string"}, "maxItems": 50},
+          "series": {"type": "array", "items": {"type": "string"}, "maxItems": 50},
+          "genres": {"type": "array", "items": {"type": "string"}, "maxItems": 50},
+          "formats": {"type": "array", "items": {"type": "string", "enum": ["epub", "pdf", "comic"]}},
+          "states": {"type": "array", "items": {"type": "string", "enum": ["unread", "reading", "finished"]}},
+          "ratings": {"type": "array", "items": {"type": "string", "enum": ["loved", "liked", "not", "unrated"]}},
+          "addedWithinDays": {"type": "integer", "minimum": 1, "maximum": 36500},
+          "minHours": {"type": "number", "minimum": 0},
+          "maxHours": {"type": "number", "minimum": 0},
+          "libraries": {"type": "array", "items": {"type": "string"}, "maxItems": 50}
+        }
+      },
+      "ReaderShelf": {
+        "type": "object",
+        "required": ["id", "kind", "name"],
+        "properties": {
+          "id": {"type": "string"},
+          "kind": {"type": "string", "enum": ["collection", "smart"]},
+          "name": {"type": "string"},
+          "description": {"type": "string"},
+          "rules": {"$ref": "#/components/schemas/ShelfRules"},
+          "sort": {"type": "string", "enum": ["added", "title", "author", "manual"]},
+          "shared": {"type": "boolean"},
+          "home": {"type": "boolean"},
+          "books": {"type": "integer"},
+          "mine": {"type": "boolean"},
+          "owner": {"type": "string"},
+          "holds": {"type": "boolean"},
+          "updatedAt": {"type": "integer", "format": "int64"}
+        }
+      },
+      "ReaderShelves": {
+        "type": "object",
+        "properties": {
+          "mine": {"type": "array", "items": {"$ref": "#/components/schemas/ReaderShelf"}},
+          "shared": {"type": "array", "items": {"$ref": "#/components/schemas/ReaderShelf"}},
+          "maxShelves": {"type": "integer"},
+          "maxBooks": {"type": "integer"}, "libraries": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfLibrary"}}
+        }
+      },
+      "ShelfInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["collection", "smart"]},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "description": {"type": "string", "maxLength": 500},
+          "rules": {"$ref": "#/components/schemas/ShelfRules"},
+          "sort": {"type": "string", "enum": ["added", "title", "author", "manual"]},
+          "shared": {"type": "boolean"},
+          "home": {"type": "boolean"}
+        }
+      },
+      "ShelfBooksChange": {
+        "type": "object",
+        "properties": {"add": {"type": "array", "items": {"type": "string"}}, "remove": {"type": "array", "items": {"type": "string"}}}
+      },
+      "ShelfOrder": {"type": "object", "required": ["ids"], "properties": {"ids": {"type": "array", "items": {"type": "string"}}}},
+      "ShelfPreview": {
+        "type": "object",
+        "required": ["books"],
+        "properties": {"books": {"type": "integer"}, "sample": {"type": "array", "items": {"type": "string"}}}
+      },
       "ReaderFont": {
         "type": "object",
         "properties": {
@@ -12523,6 +12761,7 @@
           "readingTime": {"type": "integer"},
           "finishes": {"type": "integer"},
           "goals": {"type": "integer"},
+          "shelves": {"type": "integer", "description": "Collections and smart shelves put back."},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {
             "type": "array",
