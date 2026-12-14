@@ -49,13 +49,14 @@ When a catalog sync finds a copy the mirror has not seen, core asks whether it i
 | 3 | **File hash**: SHA-256 of the file core downloaded | When a copy is first prepared | If an edition with the same hash and text version exists under another work, and the new copy's work has no reading state yet (no checkpoint, note, mark, rating, study or confirmed reading), the copy moves to that work as `hash`. Otherwise it creates a suggestion. |
 
 - **Only the owner decides.** Readers never see a suggestion or answer one; works are shared by the household, so the owner settles them in Admin (decided for #137, which replaces the reader-facing **Same book** and **Different books** first planned here).
-  - `GET /api/v2/admin/works/matches` lists the automatic `identifier` and `hash` links, the likely pairs strongest first (ISBN, then title and author, then title alone), and every decision. A pair of works that one library lists apart is marked `sameLibrary`: it is only ever a suggestion.
+  - `GET /api/v2/admin/works/matches` lists the automatic `identifier` and `hash` links, the likely pairs strongest first (the same file, then ISBN, then title and author, then title alone), and every decision. A pair of works that one library lists apart is marked `sameLibrary`: it is only ever a suggestion.
   - `POST /api/v2/admin/works/{work}/copies/{copy}/split` moves a copy that joined by itself to a new work of its own, and records the two as `different`.
   - `POST /api/v2/admin/works/decisions` records two works as `different`, so they are never suggested or matched again. `DELETE /api/v2/admin/works/decisions/{a}/{b}` takes a decision back; copies stay where they are.
   - Merging two works the owner says are the same is #137's, as described under [Merging two works](#merging-two-works).
 - **Splitting** moves a copy to a new work of its own. A reader's notes and reading stay with the work they were made on.
 - **Within one library** nothing changes: Kavita's series and chapters still decide books, and an identifier links a copy only to a work that has no copy in the same library.
 - **What is built (#187, first part).** Catalog sync stores each entry's checked ISBN-13 (`catalog_book.isbn13`, filled once for entries stored before it), and links a new copy as `identifier` when exactly one work has that ISBN-13. Lists, Search and Home show one entry per work, from the first library in the owner's order that the reader sees, and opening a book tries its copies in that order. A series listed live before the catalog read it already has a work of its own; the first time the catalog lists that copy, it joins the identified work too, provided no row anywhere refers to its own work yet.
+- **The file hash, as built.** Two works with an edition prepared from the same file are the strongest suggestion (`file`). Moving a copy to another work when it is first prepared would change the ID the reader just opened, and nothing resolves `work_alias` yet. So the automatic step of signal 3 waits for #137's merge: grouping a work with no reading state into the one with the same file, whose alias keeps the opened ID working.
 
 ### Merging two works
 

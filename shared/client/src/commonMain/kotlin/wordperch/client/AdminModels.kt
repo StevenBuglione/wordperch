@@ -50,7 +50,7 @@ import kotlinx.serialization.Serializable
 
 /** One library's entry for a work, as the owner reads it (#187). */
 @Serializable data class MatchBook(val work: String, val title: String, val library: String, val writers: List<String> = emptyList())
-/** Two works that may be one book: [reason] is "isbn", "title_and_author" or "title". */
+/** Two works that may be one book: [reason] is "file", "isbn", "title_and_author" or "title". */
 @Serializable data class WorkSuggestion(val a: MatchBook, val b: MatchBook, val reason: String, val sameLibrary: Boolean = false)
 /** A copy that joined another library's work by itself, as "identifier" or "hash". */
 @Serializable data class WorkAutoLink(

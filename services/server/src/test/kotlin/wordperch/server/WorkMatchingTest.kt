@@ -164,6 +164,19 @@ class WorkMatchingTest {
         assertEquals(if (lanterns == 1) 1 else 0, joined)
     }
 
+    @Test fun theSameFileIsTheStrongestSuggestionAndJoinsNothing() = scenario { world ->
+        val library = world.library
+        val token = library.signIn(ContractLibrary.reader.secret, null)
+        val riverside = library.syncedShelf(token, 6).books.filter { it.title == "Riverside Tales" }.map { it.id }
+        fun pair() = world.store.dataSource.connection.use { WorkMatches.matches(it, emptyMap()) }.suggestions
+            .single { setOf(it.a.work, it.b.work) == riverside.toSet() }
+        assertEquals("title_and_author", pair().reason)
+        // Both libraries hold the same synthetic file. Once both copies are read, the file says they're one book.
+        riverside.forEach { library.prepare(token, it) }
+        assertEquals("file", pair().reason)
+        assertEquals(2, library.syncedShelf(token, 6).books.count { it.title == "Riverside Tales" }, "only the owner joins two works")
+    }
+
     @Test fun aReaderWhoCantSeeTheFirstLibrarysCopyReadsTheSecondOnes() = scenario { world ->
         val library = world.library
         val token = library.signIn(ContractLibrary.reader.secret, null)

@@ -14,7 +14,7 @@ internal object WorkMatches {
     @Serializable
     data class MatchBook(val work: String, val title: String, val library: String, val writers: List<String> = emptyList())
 
-    /** Two works that may be one book, and why: "isbn", "title_and_author" or "title". [sameLibrary] when both are in one library. */
+    /** Two works that may be one book, and why: "file", "isbn", "title_and_author" or "title". [sameLibrary] when both are in one library. */
     @Serializable
     data class Suggestion(val a: MatchBook, val b: MatchBook, val reason: String, val sameLibrary: Boolean)
 
@@ -60,9 +60,15 @@ internal object WorkMatches {
             st.executeQuery().use { r -> buildList { while (r.next()) add(Decision(book(r.getString(1)), book(r.getString(2)), r.getString(3), r.getString(4), r.getLong(5))) } }
         }
         val settled = decided.map { it.a.work to it.b.work }.toSet()
-        val pairs = BookMatching.pairs(first.values.map { BookMatching.Entry(it.work, it.title, it.isbn, it.writers) }, settled)
+        // Two works with an edition read from the same file, as the same text.
+        val sameFile = db.prepareStatement("""
+            SELECT DISTINCT a.series_id, b.series_id FROM reading_edition a JOIN reading_edition b
+            ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id
+        """).use { st -> st.executeQuery().use { r -> buildSet { while (r.next()) add(r.getString(1) to r.getString(2)) } } }
+        val pairs = BookMatching.pairs(first.values.map { BookMatching.Entry(it.work, it.title, it.isbn, it.writers) }, settled, sameFile)
         val suggestions = pairs.map { p ->
             val reason = when (p.confidence) {
+                BookMatching.Confidence.FILE -> "file"
                 BookMatching.Confidence.ISBN -> "isbn"
                 BookMatching.Confidence.TITLE_AND_AUTHOR -> "title_and_author"
                 BookMatching.Confidence.TITLE -> "title"

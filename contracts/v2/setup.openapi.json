@@ -10400,7 +10400,7 @@
             "type": "object", "additionalProperties": false, "required": ["a", "b", "reason", "sameLibrary"],
             "properties": {
               "a": {"$ref": "#/components/schemas/MatchBook"}, "b": {"$ref": "#/components/schemas/MatchBook"},
-              "reason": {"type": "string", "enum": ["isbn", "title_and_author", "title"]},
+              "reason": {"type": "string", "enum": ["file", "isbn", "title_and_author", "title"], "description": "file: both were read from the same file."},
               "sameLibrary": {"type": "boolean", "description": "Both works are in one library only."}
             }}},
           "links": {"type": "array", "items": {

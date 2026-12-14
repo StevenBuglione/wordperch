@@ -9,7 +9,8 @@ import java.text.Normalizer
  */
 object BookMatching {
     /** How sure a suggestion is, strongest first. */
-    enum class Confidence { ISBN, TITLE_AND_AUTHOR, TITLE }
+    /** Strongest first. [FILE]: both works were read from the same file. */
+    enum class Confidence { FILE, ISBN, TITLE_AND_AUTHOR, TITLE }
 
     /**
      * [raw] as an ISBN-13 with a valid check digit: an ISBN-10 is converted, and hyphens and spaces are dropped.
@@ -64,7 +65,7 @@ object BookMatching {
      * Every likely pair among [entries], strongest first. Entries of the same work are one book already. A pair in
      * [settled] (merged, or marked not duplicates) is never suggested again.
      */
-    fun pairs(entries: List<Entry>, settled: Set<kotlin.Pair<String, String>> = emptySet()): List<Pair> {
+    fun pairs(entries: List<Entry>, settled: Set<kotlin.Pair<String, String>> = emptySet(), sameFile: Set<kotlin.Pair<String, String>> = emptySet()): List<Pair> {
         val found = HashMap<kotlin.Pair<String, String>, Confidence>()
         fun offer(x: Entry, y: Entry, c: Confidence) {
             if (x.work == y.work) return
@@ -73,6 +74,9 @@ object BookMatching {
             val had = found[key]
             if (had == null || c < had) found[key] = c
         }
+        // Works [sameFile] names were prepared from one file (#187). The file says it is one book, but only the owner joins them.
+        val byWork = entries.associateBy { it.work }
+        for ((a, b) in sameFile) { val x = byWork[a] ?: continue; val y = byWork[b] ?: continue; offer(x, y, Confidence.FILE) }
         entries.mapNotNull { e -> isbn13(e.isbn)?.let { it to e } }.groupBy({ it.first }, { it.second }).values.forEach { same ->
             for (i in same.indices) for (j in i + 1 until same.size) offer(same[i], same[j], Confidence.ISBN)
         }
