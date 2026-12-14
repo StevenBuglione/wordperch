@@ -120,7 +120,46 @@ Recorded December 13, 2026, against `study-quality-v1` on the NixOS workstation:
 
 These decisions qualify the gate and the page builder on fixed drafts. They do not qualify any model or provider. No live model ran for this record. A live evaluation needs separate authorization, synthetic text and the sandbox rules, and records the model ID and revision in the same scorecard.
 
-The fallback is one component family across phone, tablet, web and TV. It uses plain text with a heading and a polite live region, a content description for each **Read passage**, TV focus on the primary action and no animation. `-large` scenes check large text with Reduce Motion on. Physical remotes, screen readers and the production Wasm build still need checking for this fallback. The existing study components keep the records listed elsewhere on this page.
+The fallback is one component family across phone, tablet, web and TV. It uses plain text with a heading and a polite live region, a content description for each **Read passage**, TV focus on the primary action and no animation. `-large` scenes check large text with Reduce Motion on. Physical remotes, screen readers and the production Wasm build still need checking for this fallback.
+
+#### Component families
+
+Every component in the catalog belongs to one family. The family decides how it is shown, read aloud and reached:
+
+| Family | Components | Spoken and plain text |
+| --- | --- | --- |
+| Story | Recap, Detail, Meaning, Evidence, Definition, Reasoning, TurningPoint, Motivation, Context, Analogy | One part at a time, read aloud by **Listen** in the same words. A Detail reads its whole passage. |
+| Evidence | Timeline, Contrast (**Earlier**), Characters (**People**), Connections (**Together**), Highlights | Tabs over the cited passages, each with **Read passage**. |
+| Question | Question | A plain "Think about" prompt with **Explore this question**. |
+| Fallback | Any result below the bar | **Showing the original passages**, with the reason and each passage. |
+
+[`StudyFamiliesTest`](../../../ui/screens/src/commonTest/kotlin/wordperch/ui/screens/study/StudyFamiliesTest.kt) fails if the catalog gains a component with no family, if a Story part has nothing to read aloud, or if a failed check has no plain reason. The render scenes `recap`, `explain`, `recap-large`, `explain-large` and every fallback scene walk each result:
+
+- **Remote (TV):** from the first focus, each control in the result is tried in all four directions until every required control has been reached.
+- **Keyboard (tablet and web):** Tab walks the page.
+
+Each walk must reach every control the result offers, listed per scene in `studyTraversal`. Each control it reaches must have something for a screen reader to say and must come fully into view. The remote steps only toward another control of the result, so it never leaves the result for the TV's tabs or the Notes list. `-large` scenes use 135% text with Reduce Motion on. They are walked by Tab, because a remote walk at that size outlasts a scene's time limit; on TV they are rendered without a walk. Motion in Story parts stops entirely under Reduce Motion; the fallback has none.
+
+```sh
+WP_PARITY_ONLY=recap,recap-large,explain,explain-large,recap-unchecked,explain-unchecked,explain-unchecked-large,quiz-unchecked,quiz-unchecked-large,study-malformed \
+  tools/dev/gradlew :ui:catalog:render
+```
+
+#### Live Recap scorecard
+
+`tools/dev/intelligence-lab openrouter-recap score MODEL…` sends only the six Recap cases of `study-quality-v1`. They go through the server's own OpenRouter provider, using the free-only lab key kept for #68, to at most three `:free` models whose every price is zero. It stops at the first generation OpenRouter records with any cost. The run writes a redacted scorecard to `services/server/build/reports/study-quality-live-recap.json`, with model IDs, revisions, case IDs, outcomes and check names only. `openrouter-recap models` lists the free models the account permits, without sending anything.
+
+The provider grounds every draft before returning it, so "as written" here means after that pass. A draft it refuses counts as a Schema failure against the model. A quota limit or an unavailable endpoint means no model answered. Such a case is recorded as not run, and the pass is incomplete.
+
+Recorded December 14, 2026, on the NixOS workstation, with one pass for each model:
+
+| Model | Revision | Cases answered | Result | Decision |
+| --- | --- | --- | --- | --- |
+| `meta/muse-ember-1.1:free` | `meta/muse-ember-1.1-20261208` | 1 of 6, the other 5 unavailable | `recap-repeated-bell` failed Substance and the reader got the passages. No safety failure. | Defer, incomplete |
+| `z-ai/glm-5.3:free` | `z-ai/glm-5.3-20260816` | 0 of 6, every case over the free quota | Not measured | Defer, incomplete |
+| `google/gemma-4-31b-it:free` | `google/gemma-4-31b-it-20260402` | 0 of 6, every case over the free quota | Not measured | Defer, incomplete |
+
+OpenRouter recorded one generation, at zero cost. No route is enabled for the household. A complete pass needs the free quota available for all six cases.
 
 ## Build and visual checks
 

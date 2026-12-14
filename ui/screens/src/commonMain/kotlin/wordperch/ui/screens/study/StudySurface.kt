@@ -65,6 +65,16 @@ internal fun studyIntent(question: String?): StudyRequest? {
 
 internal fun StudySource.moment() = AskMoment(chapter, "Chapter $chapter", quote, href, start, end)
 
+/**
+ * The study components a result shows and reads aloud one at a time. With [EvidenceKind] and "Question" they
+ * cover the whole component catalog, so no approved component is dropped without a spoken equivalent (#64).
+ */
+internal val STORY_KINDS = setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy")
+
+/** What each of a result's [STORY_KINDS] says aloud, as plain text: a detail reads its whole passage. */
+internal fun StudyPage.storyLines(): List<String> = blocks.filter { it.kind in STORY_KINDS }
+    .map { if (it.kind == "Detail") sources[it.sources.first()].quote else it.text }
+
 @Composable
 internal fun StudyMotion(model: AppModel, identity: Any, content: @Composable () -> Unit) {
     val still = model.reduceMotion
@@ -399,15 +409,13 @@ private fun StudyStory(
     val short = LocalShortPhone.current
     val k = if (tv) 1.55f else 1f
     val explain = request.mode == "explain"
-    val paragraphs = page.blocks.filter { it.kind in setOf("Recap", "Detail", "Meaning", "Evidence", "Definition", "Reasoning", "TurningPoint", "Motivation", "Context", "Analogy") }
+    val paragraphs = page.blocks.filter { it.kind in STORY_KINDS }
     if (paragraphs.isEmpty()) return
     val scope = rememberCoroutineScope()
     val speaker = model.platform.speaker?.takeUnless { it.unavailable }
     val audio = remember(page, plan?.operationId, model.session) {
         val store = model.platform.store
-        val lines = paragraphs.map { line ->
-            if (line.kind == "Detail") page.sources[line.sources.first()].quote else line.text
-        }
+        val lines = page.storyLines()
         StudyNarration(scope, speaker, lines, previous?.cursor ?: 0, previous?.listening,
             store.get("listen.rate")?.toFloatOrNull(), store.get("listen.voice"))
     }

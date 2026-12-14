@@ -3,6 +3,7 @@ package wordperch.ui.catalog
 import wordperch.study.providers.*
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -142,7 +143,24 @@ private val notePlan = noteModels + "Sample B"
 private val noteSend = notePlan + "Send for approval"
 
 private val largeTextPreviews = setOf("account-leave-large", "account-switch-large", "study-home-large", "recap-people-large", "focus-large", "listen-large",
-    "explain-unchecked-large", "quiz-unchecked-large", "quiz-feedback-large")
+    "explain-unchecked-large", "quiz-unchecked-large", "quiz-feedback-large", "recap-large", "explain-large")
+
+/**
+ * The controls the remote (from the first focus, in every direction) and the keyboard (by Tab) must reach in
+ * each study result and its plain fallback (#64). Every control reached must also name itself and be in view.
+ */
+private val studyTraversal = run {
+    val recap = listOf("Quick", "Story", "Deep", "Listen to recap", "Read passage in chapter ", "Timeline", "People", "Together",
+        "Highlights", "Quiz me", "Explore this question")
+    val explain = listOf("Meaning", "Simplify", "Earlier", "Motives", "Reasoning", "Imagery", "Terms", "Listen to explanation",
+        "Read passage in chapter 7", "People", "Together", "Highlights", "Test myself", "Explore this question")
+    val passages = listOf("Use passages", "Done", "Read passage in chapter 7")
+    mapOf("recap" to recap, "recap-large" to recap, "explain" to explain, "explain-large" to explain,
+        "recap-unchecked" to passages, "explain-unchecked" to passages, "explain-unchecked-large" to passages,
+        "quiz-unchecked" to listOf("Quiz from passages", "Done", "Read passage in chapter 7"),
+        "quiz-unchecked-large" to listOf("Quiz from passages", "Done", "Read passage in chapter 7"),
+        "study-malformed" to listOf("Use passages"))
+}
 
 private val shots = listOf(
     Shot("home"),
@@ -519,6 +537,8 @@ private val shots = listOf(
     Shot("recap") { it.tour = "ask:75:Recap" },
     Shot("recap-people") { it.tour = "ask:75:Recap" },
     Shot("recap-people-large") { it.tour = "ask:75:Recap" },
+    Shot("recap-large") { it.tour = "ask:75:Recap" },
+    Shot("explain-large", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("explain-people", clicks = listOf("Explain")) { it.tab("notebook") },
     Shot("recap-paused") { it.tour = "ask:75:Recap" },
     Shot("chapter-recap") { it.tour = "ask:75:Recap chapter 4" },
@@ -1884,6 +1904,132 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 mainClock.advanceTimeBy(100)
                 waitForIdle()
                 Thread.sleep(30)
+            }
+        }
+        val keyboard = device == "tablet" || device == "web"
+        // A remote walk at large text outlasts a scene's time limit; tablet and web walk the large scenes by Tab,
+        // and a TV renders them without a walk.
+        studyTraversal[shot.key]?.takeIf { model.isTv && shot.key !in largeTextPreviews || keyboard }?.let { required ->
+            if (shot.key in largeTextPreviews) check(model.reduceMotion) { "$name: large text runs with Reduce Motion" }
+            fun focusedNode() = onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()
+            fun said(n: androidx.compose.ui.semantics.SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ").ifBlank { n.children.joinToString(" ") { said(it) } }.trim()
+            fun whole(n: androidx.compose.ui.semantics.SemanticsNode) = androidx.compose.ui.geometry.Rect(n.positionInRoot, n.size.toSize())
+            // Controls by what a screen reader says: a lazy list rebuilds a control it scrolled away, with a new id.
+            val seen = linkedSetOf<String>()
+            fun settle(ms: Long) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                mainClock.advanceTimeBy(ms)
+                waitForIdle()
+            }
+            // A lighter settle than [remote]: a focus move takes a frame or two, and every TV frame is costly to draw.
+            // Only a control still scrolling into view gets more time, in [note].
+            fun step(key: Key) {
+                onRoot().performKeyInput { pressKey(key) }
+                settle(32)
+            }
+            fun inView(n: androidx.compose.ui.semantics.SemanticsNode) = n.boundsInRoot.let { b ->
+                b.height >= minOf(n.size.height.toFloat(), size.height * 0.9f) - 1 && b.width >= n.size.width - 1
+            }
+            fun note(how: String): androidx.compose.ui.semantics.SemanticsNode? {
+                var n = focusedNode() ?: return null
+                val label = said(n)
+                check(label.isNotBlank()) { "$name: a control reached $how has nothing for a screen reader to say" }
+                if (seen.add(label)) {
+                    repeat(4) {
+                        if (inView(n)) return@repeat
+                        settle(160)
+                        n = focusedNode() ?: return null
+                    }
+                    check(inView(n)) { "$name: \"$label\" took the focus without coming into view (${n.boundsInRoot} of ${n.size})" }
+                }
+                return n
+            }
+            if (model.isTv) {
+                // From the first focus, every direction from every control in the result, as far as it leads. The
+                // result's area is where its own controls lie, scrolled or not; the TV's tabs and anything else
+                // outside it is named but not followed, as moving there could leave the result.
+                val start = note("first") ?: error("$name: nothing has the remote's focus")
+                val marks = required.flatMap { want ->
+                    onAllNodes(androidx.compose.ui.test.hasText(want, substring = true) or
+                        androidx.compose.ui.test.hasContentDescription(want, substring = true)).fetchSemanticsNodes()
+                }.plus(start).associate { said(it) to whole(it) }
+                val first = marks.values.reduce { a, b -> androidx.compose.ui.geometry.Rect(minOf(a.left, b.left), minOf(a.top, b.top),
+                    maxOf(a.right, b.right), maxOf(a.bottom, b.bottom)) }.inflate(24f)
+                fun controls() = onAllNodes(androidx.compose.ui.test.SemanticsMatcher("focusable") { SemanticsActions.RequestFocus in it.config })
+                    .fetchSemanticsNodes().map { said(it) to whole(it) }
+                // Where the area is now: it scrolls with the result, measured by a control of the result still composed.
+                fun area(now: List<Pair<String, androidx.compose.ui.geometry.Rect>> = controls()): androidx.compose.ui.geometry.Rect {
+                    val (label, at) = now.firstOrNull { it.first in marks } ?: return first
+                    val was = marks.getValue(label)
+                    return first.translate(at.left - was.left, at.top - was.top)
+                }
+                fun named(label: String) = androidx.compose.ui.test.SemanticsMatcher("says \"$label\"") {
+                    SemanticsActions.RequestFocus in it.config && said(it) == label
+                }
+                // Back to a control the walk found: still composed, or scrolled back into a lazy list.
+                fun reach(label: String): Boolean {
+                    if (focusedNode()?.let(::said) == label) return true
+                    if (onAllNodes(named(label)).fetchSemanticsNodes().isEmpty()) {
+                        for (list in onAllNodes(androidx.compose.ui.test.hasScrollToIndexAction()).fetchSemanticsNodes()) {
+                            runCatching { onNode(androidx.compose.ui.test.SemanticsMatcher("list ${list.id}") { it.id == list.id }).performScrollToNode(named(label)) }
+                            if (onAllNodes(named(label)).fetchSemanticsNodes().isNotEmpty()) break
+                        }
+                    }
+                    if (onAllNodes(named(label)).fetchSemanticsNodes().isEmpty()) return false
+                    onAllNodes(named(label)).onFirst().performSemanticsAction(SemanticsActions.RequestFocus)
+                    settle(32)
+                    return focusedNode()?.let(::said) == label
+                }
+                if (System.getenv("WP_WALK_DEBUG") != null) {
+                    println("walk $name area ${area()}")
+                    onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().forEach {
+                        println("walk $name control \"${said(it)}\" ${whole(it)} focus=${SemanticsActions.RequestFocus in it.config}")
+                    }
+                }
+                val queue = ArrayDeque(listOf(said(start)))
+                val expanded = mutableSetOf<String>()
+                fun done() = required.all { want -> seen.any { it.contains(want) } }
+                // Stops once every required control is reached: a full walk of a TV result outlasts a scene's time limit.
+                while (queue.isNotEmpty() && expanded.size < 36 && !done()) {
+                    val label = queue.removeFirst()
+                    if (!expanded.add(label)) continue
+                    for (key in listOf(Key.DirectionDown, Key.DirectionRight, Key.DirectionLeft, Key.DirectionUp)) {
+                        if (done()) break
+                        if (!reach(label)) {
+                            if (System.getenv("WP_WALK_DEBUG") != null) println("walk $name: can't return to \"$label\"; focus on \"${focusedNode()?.let(::said)}\", ${onAllNodes(named(label)).fetchSemanticsNodes().size} found")
+                            break
+                        }
+                        // Only toward another control of the result. Beyond its edge lie the TV's tabs and, beside
+                        // Notes, the list whose focus picks another note, so a step there would leave the result.
+                        val here = whole(focusedNode() ?: break)
+                        val all = controls()
+                        val now = area(all)
+                        val others = all.map { it.second }.filter { it != here && now.contains(it.center) }
+                        val ahead = when (key) {
+                            Key.DirectionDown -> others.any { it.top >= here.bottom - 1 }
+                            Key.DirectionUp -> others.any { it.bottom <= here.top + 1 }
+                            Key.DirectionRight -> others.any { it.left >= here.right - 1 }
+                            else -> others.any { it.right <= here.left + 1 }
+                        }
+                        if (!ahead) {
+                            if (System.getenv("WP_WALK_DEBUG") != null) println("walk $name: nothing $key of \"$label\" at $here")
+                            continue
+                        }
+                        step(key)
+                        val next = note("with $key from \"$label\"") ?: continue
+                        if (System.getenv("WP_WALK_DEBUG") != null) println("walk $name: \"$label\" $key -> \"${said(next)}\" at ${whole(next)}")
+                        if (said(next) !in expanded && area().contains(whole(next).center)) queue.add(said(next))
+                    }
+                }
+            } else repeat(48) {
+                step(Key.Tab)
+                note("by Tab")
+            }
+            println("walked $name by ${if (model.isTv) "remote" else "Tab"}: ${seen.size} controls, ${seen.joinToString(" | ")}")
+            val missing = required.filter { want -> seen.none { it.contains(want) } }
+            check(missing.isEmpty()) {
+                "$name: the ${if (model.isTv) "remote" else "keyboard"} never reaches $missing; it reached $seen"
             }
         }
         if (shot.key.startsWith("inbox-")) {

@@ -207,7 +207,7 @@ internal object RouterLab {
      * The key #68's lab keeps, read only. The profile must be a 0700 folder and the key a 0600 file, both the
      * developer's own, outside the repository and the household install. Nothing here writes, links or removes it.
      */
-    private class KeptKey(private val file: Path) : ReaderKeys {
+    internal class KeptKey(private val file: Path) : ReaderKeys {
         companion object {
             fun open(): KeptKey? {
                 val home = Path.of(System.getProperty("user.home"))
