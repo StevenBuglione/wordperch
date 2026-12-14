@@ -81,11 +81,25 @@ internal object ClaudeLab {
         val pending = readers.begin(READER, SignInSurface.DESKTOP)
         println("\nOpen this Claude sign-in page in your browser and sign in with your own Claude plan:\n")
         println(pending.authorizeUrl)
-        println("\nClaude then shows a one-time code. Paste it here and press Enter (it is not shown or saved):")
-        val code = System.console()?.readPassword("> ")?.concatToString() ?: readlnOrNull().orEmpty()
-        val account = readers.complete(READER, SignInSurface.DESKTOP, pending.id, code.trim())
-        println("Account $account")
-        if (account != ClaudeAccount.PLAN) exitProcess(3)
+        println("\nClaude then shows a one-time code. Copy it with Ctrl+Shift+C, paste it here with Ctrl+Shift+V and press Enter.")
+        println("It is not shown or saved.")
+        for (attempt in 1..3) {
+            val code = System.console()?.readPassword("> ")?.concatToString() ?: readlnOrNull().orEmpty()
+            val account = try {
+                readers.complete(READER, SignInSurface.DESKTOP, pending.id, code)
+            } catch (failure: ReaderFailure) {
+                val detail = (failure.cause as? ClaudeFailure)?.detail
+                if (failure.reason == "claude_sign_in_code_format" && attempt < 3) {
+                    println("That is not Claude's code ($detail). Copy it again with Ctrl+Shift+C and paste it with Ctrl+Shift+V:")
+                    continue
+                }
+                println("Sign-in failed: ${failure.reason}" + (detail?.let { " — $it" } ?: ""))
+                exitProcess(3)
+            }
+            println("Account $account")
+            if (account != ClaudeAccount.PLAN) exitProcess(3)
+            return
+        }
     }
 
     /** Cancel while the Explain process runs. Nothing may come back and no child may survive. */

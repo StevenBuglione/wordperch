@@ -249,12 +249,48 @@ class ClaudeProcessTest {
         assertFailsWith<ClaudeFailure> { flow.submit("abcDEF123_-#state") }
         assertFalse("abcDEF" in flow.toString())
 
-        for (bad in listOf("short", "has space 12345", "line\nbreak123", "x".repeat(513), "ünïcode1234", "a;rm -rf /"))
+        for (bad in listOf("short", "has space 12345", "line\nbreak123", "x".repeat(2049), "ünïcode1234", "a;rm -rf /",
+            "\u0016abcdefgh123", "tab\tcode1234"))
             assertFalse(ClaudeSignIn.validCode(bad), bad)
         for (url in listOf("http://claude.ai/oauth/authorize?x=1", "https://claude.ai.evil.test/oauth/authorize?x=1",
             "https://evil.test/?u=https://claude.ai/oauth/authorize", "https://user@claude.ai/oauth/authorize?x=1",
             "https://claude.ai/oauth/authorize", "https://claude.ai:444/oauth/authorize?x=1", "https://claude.ai/login?x=1"))
             assertFalse(ClaudeSignIn.validAuthorizeUrl(url), url)
+    }
+
+    /** The shapes Claude 2.1.337 really prints and accepts, and a refusal the reader can act on. */
+    @Test fun aRefusedSignInSaysWhyWithoutTheCodeOrAnyToken() {
+        val short = "https://claude.ai/oauth/authorize?Zq-8xWm3TbV0kLp2Rr7NcY5eHu4AdJs_9gQfOiXv1nB6tE"
+        assertTrue(ClaudeSignIn.validAuthorizeUrl(short))
+        val code = "Xk3vR9pLm2QwT8zN5bYcH7dJ4fGs6aE1uI0oPyKe_-AbCdEf#Zq-8xWm3TbV0kLp2Rr7NcY5eHu4AdJs"
+        assertTrue(ClaudeSignIn.validCode(code))
+        assertEquals(code, ClaudeSignIn.cleanCode("\u001b[200~ $code\n\u001b[201~"))
+        assertEquals("1 characters, control characters, perhaps from Ctrl+V in a terminal", ClaudeSignIn.describeCode("\u0016"))
+
+        val rejected: FakeClaude = { command, env, work ->
+            if ("login" in command) ProcessBuilder("sh", "-c",
+                "printf '\\033[1mOpening browser to sign in…\\033[0m\\nIf the browser didn\\047t open, visit:\\n$short\\nPaste code here if prompted > '; " +
+                    "read code; echo \"Couldn't log in: That code wasn't accepted. It may be incomplete. Token $code\" >&2; exit 1")
+                .directory(work.toFile()).start()
+            else fake(status(loggedIn = false))(command, env, work)
+        }
+        val flow = session(rejected).beginSignIn(5)
+        assertEquals(short, flow.authorizeUrl)
+        // A damaged paste never reaches Claude and leaves the sign-in open.
+        val damaged = assertFailsWith<ClaudeFailure> { flow.submit("\u0016") }
+        assertEquals(ClaudeProblem.SIGN_IN, damaged.problem)
+        assertTrue("Ctrl+V" in damaged.detail!!)
+        val refused = assertFailsWith<ClaudeFailure> { flow.submit(code) }
+        assertEquals(ClaudeProblem.SIGN_IN, refused.problem)
+        val detail = refused.detail!!
+        assertTrue(detail.startsWith("Claude exited with code 1. Claude said: "), detail)
+        assertTrue("That code wasn't accepted" in detail, detail)
+        for (secret in listOf(code, code.substringBefore('#'), code.substringAfter('#'), short, "Zq-8xWm3TbV0kLp2", "\u001b"))
+            assertFalse(secret in detail, detail)
+
+        val quiet: FakeClaude = { _, _, work -> ProcessBuilder("sh", "-c", "echo 'Unable to start: no TTY' >&2; sleep 30").directory(work.toFile()).start() }
+        val none = assertFailsWith<ClaudeFailure> { session(quiet).beginSignIn(1) }
+        assertTrue("no claude.ai sign-in address" in none.detail!! && "Unable to start: no TTY" in none.detail!!, none.detail)
     }
 
     @Test fun aSignInWithoutAnthropicsAddressIsStoppedAndCanBeCancelled() {

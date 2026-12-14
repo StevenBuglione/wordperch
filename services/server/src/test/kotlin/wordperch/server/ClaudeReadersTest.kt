@@ -94,12 +94,18 @@ class ClaudeReadersTest {
         val pending = readers.begin("reader-a", SignInSurface.PHONE)
         assertEquals("claude_sign_in_invalid", failure { readers.complete("reader-b", SignInSurface.PHONE, pending.id, "good-code-123") })
         readers.cancelSignIn("reader-b", pending.id)
-        assertEquals(ClaudeAccount.PLAN, readers.complete("reader-a", SignInSurface.PHONE, pending.id, "good-code-123"))
+        // A damaged paste is refused before Claude sees it and keeps the sign-in open. Its reason never holds the code.
+        val damaged = assertFailsWith<ReaderFailure> { readers.complete("reader-a", SignInSurface.PHONE, pending.id, "good\u0016code-123") }
+        assertEquals("claude_sign_in_code_format", damaged.reason)
+        assertFalse("good" in (damaged.cause as ClaudeFailure).detail!!)
+        // What a terminal adds around a paste is removed.
+        assertEquals(ClaudeAccount.PLAN, readers.complete("reader-a", SignInSurface.PHONE, pending.id, "\u001b[200~good-code-123\u001b[201~\n"))
         assertEquals("claude_sign_in_invalid", failure { readers.complete("reader-a", SignInSurface.PHONE, pending.id, "good-code-123") })
         assertEquals(ClaudeAccount.SIGNED_OUT, readers.status("reader-b"))
-        // A wrong code leaves the reader signed out, with no retry on the same flow.
+        // A code Claude refuses fails with Claude's reason and leaves the reader signed out, with no retry on the same flow.
         val second = readers.begin("reader-b", SignInSurface.TABLET)
-        assertEquals(ClaudeAccount.SIGNED_OUT, readers.complete("reader-b", SignInSurface.TABLET, second.id, "wrong-code-456"))
+        assertEquals("claude_sign_in_failed", failure { readers.complete("reader-b", SignInSurface.TABLET, second.id, "wrong-code-456") })
+        assertEquals("claude_sign_in_invalid", failure { readers.complete("reader-b", SignInSurface.TABLET, second.id, "good-code-123") })
         // An expired flow is gone.
         val late = readers.begin("reader-b", SignInSurface.DESKTOP)
         clock += ClaudeReaders.SIGN_IN_SECONDS

@@ -57,7 +57,11 @@ object ClaudeRoute {
 enum class ClaudeProblem { BINARY, SANDBOX, PROFILE, SIGNED_OUT, ACCOUNT, SIGN_IN, ISOLATION, MODEL, RESPONSE, EVIDENCE, CANCELLED, TIMEOUT }
 
 /** Carries a category only. No output, account detail, code or path can become a diagnostic. */
-class ClaudeFailure(val problem: ClaudeProblem) : Exception(problem.name)
+/**
+ * [detail] says what went wrong in words safe to show an operator: an exit code, a timeout or Claude's own error
+ * line with long tokens removed. It never holds a code, a token or an address.
+ */
+class ClaudeFailure(val problem: ClaudeProblem, val detail: String? = null) : Exception(problem.name)
 
 // ---- Which binary ---------------------------------------------------------------------------------------------
 
@@ -422,19 +426,32 @@ class ClaudeSignIn private constructor(
     private val session: ClaudeSession,
     private val run: ClaudeRun,
     val authorizeUrl: String,
+    private val transcript: Transcript,
 ) {
     private val used = AtomicBoolean()
     override fun toString() = "ClaudeSignIn(redacted)"
 
+    /**
+     * Sends [code] to Claude once. A code that is not in Claude's format never reaches Claude and does not use up
+     * the sign-in, so the reader can paste it again.
+     */
     fun submit(code: String, seconds: Long = 60): ClaudeAccount {
+        if (!validCode(code)) throw ClaudeFailure(ClaudeProblem.SIGN_IN, "The code is not in Claude's format: " + describeCode(code))
+        if (!used.compareAndSet(false, true)) throw ClaudeFailure(ClaudeProblem.SIGN_IN, "This sign-in was already used")
         try {
             val process = run.process
-            if (!used.compareAndSet(false, true) || !process.isAlive) throw ClaudeFailure(ClaudeProblem.SIGN_IN)
-            if (!validCode(code)) throw ClaudeFailure(ClaudeProblem.SIGN_IN)
+            if (!process.isAlive) {
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude stopped (exit ${process.exitValue()}) before the code arrived" + transcript.said())
+            }
             guarded(ClaudeProblem.SIGN_IN) {
                 process.outputStream.use { it.write((code + "\n").encodeToByteArray()); it.flush() }
             }
-            if (!process.waitFor(seconds, TimeUnit.SECONDS)) throw ClaudeFailure(ClaudeProblem.TIMEOUT)
+            if (!process.waitFor(seconds, TimeUnit.SECONDS)) {
+                throw ClaudeFailure(ClaudeProblem.TIMEOUT, "Claude did not finish within $seconds s" + transcript.said())
+            }
+            if (process.exitValue() != 0) {
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude exited with code ${process.exitValue()}" + transcript.said())
+            }
         } finally {
             close()
         }
@@ -446,8 +463,25 @@ class ClaudeSignIn private constructor(
     private fun close() = run.close()
 
     companion object {
-        /** Anthropic's code is letters, digits and a few URL-safe marks. Nothing else reaches the process. */
-        fun validCode(code: String) = code.length in 8..512 && code.all { it.isLetterOrDigit() && it.code < 128 || it in "-_.~#" }
+        /**
+         * Claude's page shows one line of printable ASCII, such as `code#state`. Spaces, control characters and
+         * anything longer never reach the process, so the code cannot add a second line.
+         */
+        fun validCode(code: String) = code.length in 8..2048 && code.all { it.code in 0x21..0x7e }
+
+        /**
+         * What a reader pasted, minus what a terminal or clipboard adds around it: surrounding whitespace and the
+         * bracketed-paste markers. Inner characters are kept, so a damaged code is still refused.
+         */
+        fun cleanCode(pasted: String) = pasted.replace("\u001b[200~", "").replace("\u001b[201~", "").trim()
+
+        /** The shape of a refused code, for the reader to fix it. Never its characters. */
+        fun describeCode(code: String): String = buildList {
+            add("${code.length} characters")
+            if (code.any { it.isISOControl() }) add("control characters, perhaps from Ctrl+V in a terminal")
+            if (code.any { it.isWhitespace() && !it.isISOControl() }) add("spaces")
+            if (code.any { it.code > 0x7e }) add("non-ASCII characters")
+        }.joinToString(", ")
 
         /** Only Anthropic's authorization page on claude.ai. */
         fun validAuthorizeUrl(text: String): Boolean = runCatching {
@@ -465,7 +499,9 @@ class ClaudeSignIn private constructor(
             }
             val process = run.process
             val found = LinkedBlockingQueue<String>(1)
-            // Keep draining so the process never blocks. Only the first valid authorization line is kept.
+            val transcript = Transcript()
+            // Keep draining so the process never blocks. Only the first valid authorization line is kept. Other
+            // lines are kept redacted, for the reason a sign-in failed.
             Thread {
                 runCatching {
                     process.inputStream.bufferedReader().use { reader ->
@@ -475,20 +511,57 @@ class ClaudeSignIn private constructor(
                             total += line.length
                             if (total > 1 shl 20) break
                             val candidate = line.trim().substringAfterLast(' ')
-                            if (found.isEmpty() && validAuthorizeUrl(candidate)) found.offer(candidate)
+                            if (found.isEmpty() && validAuthorizeUrl(candidate)) found.offer(candidate) else transcript.add(line)
                         }
                     }
                 }
             }.apply { isDaemon = true; start() }
-            Thread { runCatching { process.errorStream.use { it.transferTo(java.io.OutputStream.nullOutputStream()) } } }
-                .apply { isDaemon = true; start() }
+            Thread {
+                runCatching {
+                    process.errorStream.bufferedReader().use { reader ->
+                        var total = 0
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            total += line.length
+                            if (total <= 1 shl 20) transcript.add(line)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true; start() }
             val url = found.poll(seconds, TimeUnit.SECONDS)
             if (url == null) {
                 run.close()
-                throw ClaudeFailure(ClaudeProblem.SIGN_IN)
+                throw ClaudeFailure(ClaudeProblem.SIGN_IN, "Claude printed no claude.ai sign-in address within $seconds s" + transcript.said())
             }
-            return ClaudeSignIn(session, run, url)
+            return ClaudeSignIn(session, run, url, transcript)
         }
+    }
+}
+
+/**
+ * The last few lines Claude printed during sign-in, for the failure reason. Escape codes are removed and any run of
+ * 16 or more token-like characters becomes `…`, so no code, token or address survives.
+ */
+internal class Transcript {
+    private val lines = java.util.ArrayDeque<String>()
+
+    @Synchronized fun add(raw: String) {
+        val line = redact(raw)
+        if (line.isEmpty() || line.startsWith("Paste code here")) return
+        lines.addLast(line)
+        while (lines.size > 3) lines.removeFirst()
+    }
+
+    @Synchronized fun said(): String = if (lines.isEmpty()) "" else ". Claude said: " + lines.joinToString(" / ")
+
+    companion object {
+        fun redact(raw: String): String = raw
+            .replace(Regex("\u001b\\[[0-9;?]*[A-Za-z]|\u001b\\][^\u0007]*\u0007"), "")
+            .replace(Regex("https?://\\S+"), "…")
+            .replace(Regex("[A-Za-z0-9_\\-.~#+/=%]{16,}"), "…")
+            .filter { !it.isISOControl() }
+            .trim()
+            .take(240)
     }
 }
 

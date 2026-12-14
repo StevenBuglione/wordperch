@@ -116,9 +116,20 @@ internal class ClaudeReaders(
     fun complete(reader: String, surface: SignInSurface, id: String, code: String): ClaudeAccount {
         if (!SignInStep.RELAY_CODE.allowedOn(surface)) throw ReaderFailure("claude_sign_in_on_tv")
         prune()
+        val pasted = ClaudeSignIn.cleanCode(code)
         val flow = flows[id]
-        if (flow == null || flow.owner != reader || !flows.remove(id, flow)) throw ReaderFailure("claude_sign_in_invalid")
-        return try { flow.signIn.submit(code) } catch (_: ClaudeFailure) { throw ReaderFailure("claude_sign_in_failed") }
+        if (flow == null || flow.owner != reader) throw ReaderFailure("claude_sign_in_invalid")
+        // A code in the wrong shape never reaches Claude and keeps the sign-in open, so the reader can paste again.
+        if (!ClaudeSignIn.validCode(pasted)) {
+            throw ReaderFailure("claude_sign_in_code_format").apply {
+                initCause(ClaudeFailure(ClaudeProblem.SIGN_IN, ClaudeSignIn.describeCode(pasted)))
+            }
+        }
+        if (!flows.remove(id, flow)) throw ReaderFailure("claude_sign_in_invalid")
+        // The cause carries a redacted reason for the operator. It never holds the code.
+        return try { flow.signIn.submit(pasted) } catch (failure: ClaudeFailure) {
+            throw ReaderFailure("claude_sign_in_failed").apply { initCause(failure) }
+        }
     }
 
     fun cancelSignIn(reader: String, id: String) {
