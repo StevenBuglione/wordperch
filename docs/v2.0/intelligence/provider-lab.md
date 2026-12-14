@@ -292,7 +292,7 @@ Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/a
 4. **Parity with #68.**
    - **Routing.** `providers.openrouter.body.provider` is sent as is. With `only: ["wordperch-no-such-upstream"]`, OpenRouter itself replied (404): the request's `provider.only` permits only that upstream, while the model is served by `google-vertex` and `meta`. The other steps used `only: ["meta"]`, `allow_fallbacks: false`, `require_parameters: true` and a zero `max_price`.
    - **Cancel.** `session/cancel` closed the generation's connection 14–17 ms later and returned `stopReason: cancelled`.
-   - **Receipts (gap).** OpenCode exposes no generation ID: not in ACP, not in `session export`, and not in its debug log. So no receipt could be matched to OpenRouter's record, and upstream `cancelled` is unconfirmed ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
+   - **Receipts (gap, fixed in result 9).** OpenCode exposes no generation ID: not in ACP, not in `session export`, and not in its debug log. So no receipt could be matched to OpenRouter's record, and upstream `cancelled` was unconfirmed ([#159](https://github.com/StevenBuglione/wordperch/issues/159)).
    - **Model choice (gap, fixed in result 8).** ACP offered 341 OpenRouter models for switching ([#160](https://github.com/StevenBuglione/wordperch/issues/160)).
    - **Key read-back.** Before and after: limit USD 0.01, no reset, USD 0 used. The day's free requests went from 996 to 952 over all steps on both engines.
 5. **Sign-in (documented only; no subscription was signed in).** `auth login` without a terminal needs `--method` and `--answer`. The flows suited to a container relay are:
@@ -369,7 +369,27 @@ Reproduce the offline parts with `nix shell nixpkgs#go -c python3 -I tools/dev/a
    - **Live, `trial --step pin`, both engines.** Only `session/new`; no prompt reaches a model. The session offered exactly `wordperch/meta/muse-ember-1.1:free`. The client refused its own model change before sending it. Raw changes sent past the client, to `openrouter/openai/gpt-5` and `wordperch/openai/gpt-5`, were both rejected by OpenCode itself (`model not found`), so the relay had nothing to refuse and forwarded no request. Egress: only the refused `models.opencode.ai`.
    - **Explain on the pinned provider** (Docker) returned valid JSON with both quotes verbatim; the relay logged one `POST` naming the free model. The price gate checked the route was still $0 before each run.
 
-**Cleanup.** The trial containers, networks and volumes were removed. The images stay on both engines: `localhost/wordperch-opencode-trial:2.5.1-r3`, `localhost/wordperch-egress:r4` and `localhost/wordperch-trial-tools:r3` (and the superseded `r1`, `r2` and `egress:r3` builds). Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
+9. **Receipts and cancellation ([#159](https://github.com/StevenBuglione/wordperch/issues/159), December 14, 2026).** OpenCode still exposes no generation ID, so the key relay (recipe `r5`) reads it on the way through. Each completion's response passes to OpenCode unchanged, while the relay keeps only:
+   - the generation ID;
+   - the finish reason;
+   - the usage the response reports;
+   - an error code.
+
+   It adds them to that request's log line with an outcome: `complete` when the response ended, or `client_closed` when OpenCode hung up first. It then reads `/api/v1/generation` for that ID with the kept key, retrying every 15 s while the record lags, and logs the record's model, provider, token counts, total cost, finish reasons, `cancelled` and `streamed`. Nothing of the request or the answer is read or kept. Responses are read uncompressed, so the agent's own `Accept-Encoding` no longer reaches OpenRouter. A hang-up mid-stream used to skip the request's log line (the proxy aborts the handler), and now writes it.
+   - **Receipt.** The lab's `receipts()` pairs each completion with its record. A receipt matches when the record exists, names the pinned model (or its dated slug), and has the same native prompt and completion tokens and the same cost as the response. OpenRouter's normalized `tokens_*` differ from both, so they aren't compared. A cut stream matches when the record shows it stopped: `cancelled`, or no finish reason.
+   - **Stand-ins.** `go test -race ./...` covers:
+     - a streamed answer passed through byte for byte, matched to a record that lags twice, read with the kept key, with no content or key in the log;
+     - a cancel that closes the upstream request and is logged `client_closed`;
+     - a plain JSON answer, and a record that never appears (`found: false`);
+     - no record lookups for anything but completions.
+
+     `test_opencode_sandbox.py` covers matching, mismatches (tokens, cost, model, missing record), cancels and dated slugs.
+   - **Live, free model, price gate $0 before each run.**
+     - **Explain** on Docker and Podman returned valid JSON with verbatim quotes. On both, the record was found on the second read, 15 s after the answer, and matched: same generation, `meta/muse-ember-1.1-20261208:free`, provider Meta, native tokens 1,285 prompt and 544 or 446 completion, finish `stop`, cost USD 0.
+     - In an earlier Docker run, the record was still missing after the relay's three minutes. The lab relay now waits ten.
+     - **Cancel** on both engines: the reasoning model sent its first visible text after 26–44 s. `session/cancel` then gave `stopReason: cancelled`, and the relay logged `client_closed`. The record showed no finish reason and 150 and 242 completion tokens at USD 0, but `cancelled: false`, as on the direct route in #17. So the stream's stop is confirmed; OpenRouter's flag is not set on this upstream.
+
+**Cleanup.** The trial containers, networks and volumes were removed. The images stay on both engines: `localhost/wordperch-opencode-trial:2.5.1-r3`, `localhost/wordperch-egress:r5` and `localhost/wordperch-trial-tools:r3` (and the superseded `r1`, `r2`, `egress:r3` and `egress:r4` builds). Private transcripts, export files and proxy logs stay outside the repository in `${XDG_STATE_HOME}/wordperch/lab/opencode-trial/` (0700). They were scanned for key-shaped strings before they were written.
 
 Reproduce:
 1. `nix shell nixpkgs#go -c python3 -I tools/dev/opencode_sandbox.py build --engine docker|podman --release opencode-linux-x64.tar.gz`, or `build --relay-only` to rebuild only the egress and relay image

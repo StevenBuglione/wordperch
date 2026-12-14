@@ -469,6 +469,60 @@ class Staging(TestCase):
             lab["stage_workspace"](link)
 
 
+class Receipts(TestCase):
+    """#159: receipts line up the relay's view of each answer with OpenRouter's record."""
+
+    def relay(self, outcome="complete", usage=None, record=None):
+        lines = [{"event": "start"},
+                 {"decision": "allow", "method": "GET", "path": "/api/v1/models/user", "status": 200},
+                 {"decision": "allow", "method": "POST", "path": "/api/v1/chat/completions", "model": lab["MODEL"],
+                  "status": 200, "generation": "gen-1", "outcome": outcome, "finish": "stop",
+                  **({"usage": usage} if usage else {})}]
+        if record is not None:
+            lines.append({"event": "record", "generation": "gen-1", "found": True, "attempts": 3, **record})
+        return lines
+
+    good = {"model": "meta/muse-ember-1.1-20261201:free", "provider_name": "Meta", "total_cost": 0,
+            "tokens_prompt": 120, "tokens_completion": 40, "native_tokens_prompt": 118, "native_tokens_completion": 40,
+            "cancelled": False}
+
+    def test_a_matching_record_makes_a_receipt(self):
+        [receipt] = lab["receipts"](self.relay(usage={"prompt_tokens": 118, "completion_tokens": 40, "cost": 0},
+                                               record=self.good))
+        self.assertTrue(receipt["matched"], receipt)
+        self.assertEqual(receipt["generation"], "gen-1")
+        self.assertEqual(receipt["record"]["provider_name"], "Meta")
+
+    def test_a_mismatch_or_a_missing_record_is_not_a_receipt(self):
+        for usage, record in [({"prompt_tokens": 118, "completion_tokens": 41, "cost": 0}, self.good),
+                              ({"prompt_tokens": 118, "completion_tokens": 40, "cost": 0.0001}, self.good),
+                              ({"prompt_tokens": 118, "completion_tokens": 40}, {**self.good, "model": "openai/gpt-5"}),
+                              ({"prompt_tokens": 118, "completion_tokens": 40}, None)]:
+            with self.subTest(usage=usage, record=record and record["model"]):
+                [receipt] = lab["receipts"](self.relay(usage=usage, record=record))
+                self.assertFalse(receipt["matched"])
+        lines = self.relay(usage={"prompt_tokens": 1, "completion_tokens": 1})
+        lines.append({"event": "record", "generation": "gen-1", "found": False, "attempts": 13, "status": 404})
+        self.assertFalse(lab["receipts"](lines)[0]["matched"])
+
+    def test_a_cancel_needs_a_record_that_stopped(self):
+        stopped = {**self.good, "finish_reason": None, "native_finish_reason": None}
+        for record in ({**self.good, "cancelled": True}, stopped):
+            [cut] = lab["receipts"](self.relay(outcome="client_closed", record=record))
+            self.assertTrue(cut["matched"], record)
+        # A record that finished normally doesn't confirm the cancel.
+        [finished] = lab["receipts"](self.relay(outcome="client_closed", record={**self.good, "finish_reason": "stop"}))
+        self.assertFalse(finished["matched"])
+        self.assertEqual(finished["checks"], {"model": True, "stopped": False})
+
+    def test_dated_slugs(self):
+        same = lab["same_model"]
+        self.assertTrue(same("meta/muse-ember-1.1:free"))
+        self.assertTrue(same("meta/muse-ember-1.1-20261201:free"))
+        for other in ("meta/muse-ember-1.1", "meta/muse-ember-1.1-2026:free", "meta/muse-ember-1.12:free", None):
+            self.assertFalse(same(other), other)
+
+
 class TrialRules(TestCase):
     def test_wordperchs_sessions_have_one_model_to_choose_from(self):
         """#160: every config WordPerch would use names its own provider with exactly one model."""

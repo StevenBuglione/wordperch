@@ -11,22 +11,74 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const testKey = "test-bearer-not-a-real-key"
 
 func relayTo(t *testing.T, upstream http.HandlerFunc) (*httptest.Server, *bytes.Buffer) {
+	rl, _, log := relayWith(t, upstream)
+	return rl, log
+}
+
+// relayWith also returns the relay, whose record reads retry quickly here.
+func relayWith(t *testing.T, upstream http.HandlerFunc) (*httptest.Server, *relay, *bytes.Buffer) {
 	t.Helper()
 	up := httptest.NewServer(upstream)
 	t.Cleanup(up.Close)
 	target, _ := url.Parse(up.URL)
 	var log bytes.Buffer
+	logMu.Lock()
 	logTo = &log
-	t.Cleanup(func() { logTo = os.Stdout })
-	rl := httptest.NewServer(newRelay(target, testKey, "meta/muse-ember-1.1:free", http.DefaultTransport))
-	t.Cleanup(rl.Close)
-	return rl, &log
+	logMu.Unlock()
+	handler := newRelay(target, testKey, "meta/muse-ember-1.1:free", http.DefaultTransport)
+	handler.records.every, handler.records.limit = 10*time.Millisecond, 300*time.Millisecond
+	rl := httptest.NewServer(handler)
+	t.Cleanup(func() {
+		rl.Close()
+		handler.inflight.Wait()
+		logMu.Lock()
+		logTo = os.Stdout
+		logMu.Unlock()
+	})
+	return rl, handler, &log
+}
+
+// lines reads the relay's log so far, one decoded object per line.
+func lines(log *bytes.Buffer) []map[string]any {
+	logMu.Lock()
+	defer logMu.Unlock()
+	var out []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(log.String()), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(line), &m) == nil {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func find(log *bytes.Buffer, match func(map[string]any) bool, wait time.Duration) map[string]any {
+	deadline := time.Now().Add(wait)
+	for {
+		for _, line := range lines(log) {
+			if match(line) {
+				return line
+			}
+		}
+		if time.Now().After(deadline) {
+			return nil
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func rawLog(log *bytes.Buffer) string {
+	logMu.Lock()
+	defer logMu.Unlock()
+	return log.String()
 }
 
 func TestTheRelayReplacesTheClientsAuthorization(t *testing.T) {
@@ -47,7 +99,8 @@ func TestTheRelayReplacesTheClientsAuthorization(t *testing.T) {
 	if seen.Get("Authorization") != "Bearer "+testKey || seen.Get("Cookie") != "" || path != "/api/v1/chat/completions" {
 		t.Fatalf("upstream saw %v at %s", seen, path)
 	}
-	if strings.Contains(log.String(), testKey) || strings.Contains(log.String(), "messages") {
+	find(log, func(m map[string]any) bool { return m["path"] == "/api/v1/chat/completions" }, time.Second)
+	if strings.Contains(rawLog(log), testKey) || strings.Contains(rawLog(log), "messages") {
 		t.Fatal("the log carries the key or the body")
 	}
 }
@@ -147,7 +200,7 @@ func TestTheCatalogueListsOnlyThePinnedModel(t *testing.T) {
 			t.Fatal("the filtered catalogue still claims an encoding")
 		}
 	}
-	if !strings.Contains(log.String(), `"kept":1`) || !strings.Contains(log.String(), `"listed":3`) {
+	if find(log, func(m map[string]any) bool { return m["kept"] == 1.0 && m["listed"] == 3.0 }, time.Second) == nil {
 		t.Fatalf("log: %s", log)
 	}
 }
@@ -195,7 +248,9 @@ func TestAReadersOwnKeyCannotReachAModelTheyDidNotChoose(t *testing.T) {
 	if len(reached) != 0 {
 		t.Fatalf("refused requests reached the upstream: %v", reached)
 	}
-	if !strings.Contains(log.String(), `"model":"openai/some-paid-model","path":"/api/v1/chat/completions","reason":"model"`) {
+	if find(log, func(m map[string]any) bool {
+		return m["model"] == "openai/some-paid-model" && m["path"] == "/api/v1/chat/completions" && m["reason"] == "model"
+	}, time.Second) == nil {
 		t.Fatalf("a refused model isn't logged by name: %s", log)
 	}
 	// The chosen model still works, alone or as its own fallback, and its own endpoints page is allowed.
@@ -207,5 +262,167 @@ func TestAReadersOwnKeyCannotReachAModelTheyDidNotChoose(t *testing.T) {
 	}
 	if resp, _ := http.Get(rl.URL + "/api/v1/models/" + pinned + "/endpoints"); resp.StatusCode != 200 {
 		t.Errorf("pinned endpoints: %d", resp.StatusCode)
+	}
+}
+
+const secret = "Mara left the old iron key"
+
+func completionRequest(t *testing.T, rl *httptest.Server, stream bool) *http.Request {
+	t.Helper()
+	body := `{"model":"meta/muse-ember-1.1:free","stream":` + map[bool]string{true: "true", false: "false"}[stream] +
+		`,"messages":[{"role":"user","content":"` + secret + `"}]}`
+	req, _ := http.NewRequest("POST", rl.URL+"/api/v1/chat/completions", strings.NewReader(body))
+	req.Header.Set("Accept-Encoding", "gzip, br")
+	return req
+}
+
+func TestAStreamedAnswerIsMatchedToItsGenerationRecord(t *testing.T) {
+	var asked atomic.Int32
+	var recordAuth atomic.Value
+	stream := ": OPENROUTER PROCESSING\n\n" +
+		`data: {"id":"gen-abc123","choices":[{"delta":{"content":"` + secret + `"},"finish_reason":null}]}` + "\n\n" +
+		`data: {"id":"gen-abc123","choices":[{"delta":{"content":" with Jory."},"finish_reason":"stop"}]}` + "\n\n" +
+		`data: {"id":"gen-abc123","choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17,"cost":0.000021}}` + "\n\n" +
+		"data: [DONE]\n\n"
+	rl, _, log := relayWith(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/chat/completions":
+			if r.Header.Get("Accept-Encoding") == "br" {
+				t.Error("the agent's encoding reached the upstream")
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			io.WriteString(w, stream)
+		case "/api/v1/generation":
+			recordAuth.Store(r.Header.Get("Authorization"))
+			if r.URL.Query().Get("id") != "gen-abc123" || asked.Add(1) < 3 {
+				http.NotFound(w, r) // the record lags
+				return
+			}
+			io.WriteString(w, `{"data":{"id":"gen-abc123","model":"meta/muse-ember-1.1-20261201:free","provider_name":"Meta",`+
+				`"total_cost":0.000021,"tokens_prompt":12,"tokens_completion":5,"native_tokens_prompt":12,`+
+				`"native_tokens_completion":5,"finish_reason":"stop","native_finish_reason":"stop","cancelled":false,`+
+				`"streamed":true,"origin":"https://example.invalid/private","app_id":7}}`)
+		}
+	})
+	resp, err := http.DefaultClient.Do(completionRequest(t, rl, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if string(got) != stream {
+		t.Fatalf("the agent did not get the stream unchanged:\n%s", got)
+	}
+	line := find(log, func(m map[string]any) bool { return m["path"] == "/api/v1/chat/completions" }, time.Second)
+	if line == nil || line["generation"] != "gen-abc123" || line["outcome"] != "complete" || line["finish"] != "stop" {
+		t.Fatalf("request line: %v", line)
+	}
+	if u, _ := line["usage"].(map[string]any); u["prompt_tokens"] != 12.0 || u["completion_tokens"] != 5.0 || u["cost"] != 0.000021 {
+		t.Fatalf("usage: %v", line["usage"])
+	}
+	rec := find(log, func(m map[string]any) bool { return m["event"] == "record" }, 2*time.Second)
+	if rec == nil || rec["found"] != true || rec["attempts"] != 3.0 || rec["cancelled"] != false ||
+		rec["total_cost"] != 0.000021 || rec["native_tokens_completion"] != 5.0 || rec["provider_name"] != "Meta" {
+		t.Fatalf("record line: %v", rec)
+	}
+	if _, kept := rec["origin"]; kept {
+		t.Fatal("the record line keeps fields a receipt doesn't need")
+	}
+	if recordAuth.Load() != "Bearer "+testKey {
+		t.Fatal("the record was not read with the kept key")
+	}
+	all := rawLog(log)
+	if strings.Contains(all, secret) || strings.Contains(all, "Jory") || strings.Contains(all, testKey) {
+		t.Fatalf("the log carries content or the key:\n%s", all)
+	}
+}
+
+func TestACancelIsLoggedAndClosesTheUpstream(t *testing.T) {
+	upstreamClosed := make(chan struct{})
+	rl, _, log := relayWith(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/chat/completions":
+			w.Header().Set("Content-Type", "text/event-stream")
+			io.WriteString(w, `data: {"id":"gen-cxl","choices":[{"delta":{"content":"`+secret+`"}}]}`+"\n\n")
+			w.(http.Flusher).Flush()
+			<-r.Context().Done() // a long answer, until the relay hangs up
+			close(upstreamClosed)
+		case "/api/v1/generation":
+			io.WriteString(w, `{"data":{"id":"gen-cxl","cancelled":true,"finish_reason":null,"native_finish_reason":"cancelled",`+
+				`"tokens_prompt":12,"tokens_completion":3,"total_cost":0}}`)
+		}
+	})
+	resp, err := http.DefaultClient.Do(completionRequest(t, rl, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := make([]byte, 16)
+	if _, err := io.ReadFull(resp.Body, first); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close() // the agent cancels
+	select {
+	case <-upstreamClosed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the upstream request stayed open after the agent hung up")
+	}
+	line := find(log, func(m map[string]any) bool { return m["path"] == "/api/v1/chat/completions" }, 2*time.Second)
+	if line == nil || line["generation"] != "gen-cxl" || line["outcome"] != "client_closed" {
+		t.Fatalf("request line: %v", line)
+	}
+	rec := find(log, func(m map[string]any) bool { return m["event"] == "record" }, 2*time.Second)
+	if rec == nil || rec["cancelled"] != true || rec["native_finish_reason"] != "cancelled" {
+		t.Fatalf("record line: %v", rec)
+	}
+}
+
+func TestAPlainAnswerAndAMissingRecord(t *testing.T) {
+	rl, _, log := relayWith(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/chat/completions":
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"id":"gen-plain","choices":[{"message":{"content":"`+secret+`"},"finish_reason":"length"}],`+
+				`"usage":{"prompt_tokens":9,"completion_tokens":40}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	resp, err := http.DefaultClient.Do(completionRequest(t, rl, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	line := find(log, func(m map[string]any) bool { return m["path"] == "/api/v1/chat/completions" }, time.Second)
+	if line == nil || line["generation"] != "gen-plain" || line["outcome"] != "complete" || line["finish"] != "length" {
+		t.Fatalf("request line: %v", line)
+	}
+	rec := find(log, func(m map[string]any) bool { return m["event"] == "record" }, 2*time.Second)
+	if rec == nil || rec["found"] != false || rec["status"] != 404.0 {
+		t.Fatalf("a record that never appears is logged as not found: %v", rec)
+	}
+	if strings.Contains(rawLog(log), secret) {
+		t.Fatal("the log carries content")
+	}
+}
+
+func TestOnlyCompletionsAreWatched(t *testing.T) {
+	var records atomic.Int32
+	rl, _, log := relayWith(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/generation" {
+			records.Add(1)
+		}
+		io.WriteString(w, `{"id":"gen-not-a-completion","data":{}}`)
+	})
+	resp, _ := http.Get(rl.URL + "/api/v1/key")
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	line := find(log, func(m map[string]any) bool { return m["path"] == "/api/v1/key" }, time.Second)
+	if line == nil || line["generation"] != nil || line["outcome"] != nil {
+		t.Fatalf("a GET was treated as a completion: %v", line)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if records.Load() != 0 {
+		t.Fatal("the relay asked for a record without a completion")
 	}
 }

@@ -16,6 +16,14 @@
 // name. The model catalogues (GET /api/v1/models and /api/v1/models/user) are answered with that
 // one model only; detail pages for any other model are refused. The pin holds
 // whatever key the relay carries, including a reader's own key with no spending ceiling.
+//
+// Receipts come from here too (#159). OpenCode never exposes OpenRouter's generation id, so the
+// relay reads it as each completion passes through unchanged, together with the finish reason and
+// the usage figures the response reports, and adds them to that request's line with its outcome:
+// "complete" when the response ended, "client_closed" when the agent hung up first (a cancel).
+// It then reads OpenRouter's generation record for that id, retrying while the record lags, and
+// logs the record's tokens, cost, provider, finish and `cancelled` as an "event":"record" line.
+// None of this reads or keeps any text of the request or the answer.
 package main
 
 import (
@@ -88,8 +96,183 @@ func findBearer(node any) string {
 }
 
 type relay struct {
-	proxy *httputil.ReverseProxy
-	model string
+	proxy    *httputil.ReverseProxy
+	model    string
+	records  *records
+	inflight sync.WaitGroup
+}
+
+// usage is what a completion reports about itself. OpenRouter's counts are the upstream's own.
+type usage struct {
+	PromptTokens     *int64   `json:"prompt_tokens"`
+	CompletionTokens *int64   `json:"completion_tokens"`
+	Cost             *float64 `json:"cost"`
+}
+
+// generation watches one completion's response body as the proxy copies it, unchanged, and keeps
+// only OpenRouter's generation id, the finish reason, the usage figures and an error code.
+type generation struct {
+	io.ReadCloser
+	sse    bool
+	buf    []byte
+	mu     sync.Mutex
+	id     string
+	finish string
+	usage  *usage
+	code   any
+	eof    bool
+}
+
+const maxWatched = 8 << 20
+
+type chunk struct {
+	ID      string `json:"id"`
+	Choices []struct {
+		FinishReason *string `json:"finish_reason"`
+	} `json:"choices"`
+	Usage *usage `json:"usage"`
+	Error *struct {
+		Code any `json:"code"`
+	} `json:"error"`
+}
+
+func (g *generation) take(data []byte) {
+	var c chunk
+	if json.Unmarshal(data, &c) != nil {
+		return
+	}
+	if c.ID != "" && g.id == "" {
+		g.id = c.ID
+	}
+	for _, choice := range c.Choices {
+		if choice.FinishReason != nil && *choice.FinishReason != "" {
+			g.finish = *choice.FinishReason
+		}
+	}
+	if c.Usage != nil {
+		g.usage = c.Usage
+	}
+	if c.Error != nil {
+		g.code = c.Error.Code
+	}
+}
+
+func (g *generation) Read(p []byte) (int, error) {
+	n, err := g.ReadCloser.Read(p)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if len(g.buf)+n <= maxWatched {
+		g.buf = append(g.buf, p[:n]...)
+	} else {
+		g.buf = g.buf[:0] // a line this long is no event the relay needs
+	}
+	if g.sse {
+		for {
+			end := bytes.IndexByte(g.buf, '\n')
+			if end < 0 {
+				break
+			}
+			line := bytes.TrimSpace(g.buf[:end])
+			g.buf = g.buf[end+1:]
+			if data, ok := bytes.CutPrefix(line, []byte("data:")); ok {
+				g.take(bytes.TrimSpace(data))
+			}
+		}
+	}
+	if err == io.EOF {
+		g.eof = true
+		if !g.sse {
+			g.take(g.buf)
+		}
+	}
+	return n, err
+}
+
+// facts adds what the response said about itself to the request's log line.
+func (g *generation) facts(entry map[string]any) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.id != "" {
+		entry["generation"] = g.id
+	}
+	if g.finish != "" {
+		entry["finish"] = g.finish
+	}
+	if g.code != nil {
+		entry["error_code"] = g.code
+	}
+	if g.usage != nil {
+		entry["usage"] = g.usage
+	}
+	if g.eof {
+		entry["outcome"] = "complete"
+	} else {
+		entry["outcome"] = "client_closed"
+	}
+}
+
+type slotKey struct{}
+
+// records reads OpenRouter's generation record for each id the relay saw, after the response.
+type records struct {
+	client *http.Client
+	base   *url.URL
+	key    string
+	every  time.Duration
+	limit  time.Duration
+}
+
+// The record's fields that make a receipt. Nothing else in it is logged.
+var recordFields = []string{"model", "provider_name", "total_cost", "tokens_prompt", "tokens_completion",
+	"native_tokens_prompt", "native_tokens_completion", "native_tokens_reasoning", "finish_reason",
+	"native_finish_reason", "cancelled", "streamed", "is_byok", "upstream_id"}
+
+func (rs *records) fetch(id string) {
+	deadline := time.Now().Add(rs.limit)
+	for attempt := 1; ; attempt++ {
+		status, data := rs.once(id)
+		if status == http.StatusOK && data != nil {
+			line := map[string]any{"event": "record", "generation": id, "found": true, "attempts": attempt}
+			for _, name := range recordFields {
+				if value, ok := data[name]; ok {
+					line[name] = value
+				}
+			}
+			record(line)
+			return
+		}
+		// 404 while the record lags; anything else is retried the same way until the limit.
+		if time.Now().Add(rs.every).After(deadline) {
+			record(map[string]any{"event": "record", "generation": id, "found": false, "attempts": attempt, "status": status})
+			return
+		}
+		time.Sleep(rs.every)
+	}
+}
+
+func (rs *records) once(id string) (int, map[string]any) {
+	target := *rs.base
+	target.Path = "/api/v1/generation"
+	target.RawQuery = url.Values{"id": {id}}.Encode()
+	req, _ := http.NewRequest(http.MethodGet, target.String(), nil)
+	req.Header.Set("Authorization", "Bearer "+rs.key)
+	resp, err := rs.client.Do(req)
+	if err != nil {
+		return 0, nil
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Data map[string]any `json:"data"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body) != nil {
+		return resp.StatusCode, nil
+	}
+	return resp.StatusCode, body.Data
+}
+
+// completions are the paths whose responses carry a generation id.
+func completion(path string) bool {
+	return path == "/api/v1/chat/completions" || path == "/api/v1/completions" || path == "/api/v1/responses"
 }
 
 const catalogue = "/api/v1/models"
@@ -133,6 +316,8 @@ func onlyPinned(resp *http.Response, model string) error {
 }
 
 func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper) *relay {
+	rs := &records{client: &http.Client{Transport: transport, Timeout: 30 * time.Second}, base: upstream, key: key,
+		every: 15 * time.Second, limit: 3 * time.Minute}
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(upstream)
@@ -142,14 +327,19 @@ func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper)
 				r.Out.Header.Del(name)
 			}
 			r.Out.Header.Set("Authorization", "Bearer "+key)
-			if catalogues[r.In.URL.Path] {
-				// Read the catalogue in plain text so it can be filtered.
-				r.Out.Header.Del("Accept-Encoding")
-			}
+			// Read responses in plain text, so the catalogue can be filtered and completions read.
+			// The transport still asks for gzip itself and decompresses it.
+			r.Out.Header.Del("Accept-Encoding")
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			if catalogues[resp.Request.URL.Path] && resp.StatusCode == http.StatusOK {
 				return onlyPinned(resp, model)
+			}
+			if slot, ok := resp.Request.Context().Value(slotKey{}).(**generation); ok && completion(resp.Request.URL.Path) {
+				g := &generation{ReadCloser: resp.Body,
+					sse: strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")}
+				resp.Body = g
+				*slot = g
 			}
 			return nil
 		},
@@ -161,7 +351,7 @@ func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper)
 			w.WriteHeader(http.StatusBadGateway)
 		},
 	}
-	return &relay{proxy: proxy, model: model}
+	return &relay{proxy: proxy, model: model, records: rs}
 }
 
 type counter struct {
@@ -249,11 +439,26 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		r.ContentLength = int64(len(body))
 	}
+	var watched *generation
+	if r.Method == http.MethodPost && completion(r.URL.Path) {
+		r = r.WithContext(context.WithValue(r.Context(), slotKey{}, &watched))
+	}
 	out := &counter{ResponseWriter: w}
+	// When the agent hangs up mid-stream the proxy aborts the handler with a panic, so the line,
+	// with its client_closed outcome, is written on the way out.
+	defer func() {
+		entry["decision"], entry["status"], entry["down"] = "allow", out.status, out.bytes
+		entry["ms"] = time.Since(start).Milliseconds()
+		if watched != nil {
+			watched.facts(entry)
+		}
+		record(entry)
+		if id, ok := entry["generation"].(string); ok && rl.records != nil {
+			rl.inflight.Add(1)
+			go func() { defer rl.inflight.Done(); rl.records.fetch(id) }()
+		}
+	}()
 	rl.proxy.ServeHTTP(out, r)
-	entry["decision"], entry["status"], entry["down"] = "allow", out.status, out.bytes
-	entry["ms"] = time.Since(start).Milliseconds()
-	record(entry)
 }
 
 func public(ip net.IP) bool {
@@ -293,6 +498,8 @@ func main() {
 	keyFile := flag.String("key", "/run/wordperch/openrouter.json", "the kept key record")
 	host := flag.String("upstream", "openrouter.ai", "the one upstream host")
 	model := flag.String("model", "", "the one model a request may name")
+	every := flag.Duration("record-every", 15*time.Second, "how often to ask for a lagging generation record")
+	limit := flag.Duration("record-for", 3*time.Minute, "how long to keep asking")
 	flag.Parse()
 	if *model == "" {
 		os.Stderr.WriteString("relay: needs a model\n")
@@ -306,8 +513,9 @@ func main() {
 	}
 	upstream := &url.URL{Scheme: "https", Host: *host}
 	record(map[string]any{"event": "start", "upstream": *host, "model": *model})
-	server := &http.Server{Addr: *listen, Handler: newRelay(upstream, key, *model, upstreamTransport(*host)),
-		ReadHeaderTimeout: 15 * time.Second}
+	handler := newRelay(upstream, key, *model, upstreamTransport(*host))
+	handler.records.every, handler.records.limit = *every, *limit
+	server := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 15 * time.Second}
 	if err := server.ListenAndServe(); err != nil {
 		os.Exit(3)
 	}

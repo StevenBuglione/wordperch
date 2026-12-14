@@ -66,9 +66,10 @@ RELEASE_URL = f"https://github.com/anomalyco/opencode/releases/download/v{VERSIO
 # debian:stable-slim, multi-platform index digest, 2026-12-13. glibc build needs only libc.
 BASE = "docker.io/library/debian@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab"
 RECIPE = "r3"
-# r4: the relay pins the session's model and filters the model catalogue (#160). OpenCode's own
-# image and the stub tool server are unchanged from r3, so only the relay's image is rebuilt.
-RELAY_RECIPE = "r4"
+# r4: the relay pins the session's model and filters the model catalogue (#160). r5: it reads each
+# answer's generation id and OpenRouter's record for it (#159). OpenCode's own image and the stub
+# tool server are unchanged from r3, so only the relay's image is rebuilt.
+RELAY_RECIPE = "r5"
 IMAGE = f"localhost/wordperch-opencode-trial:{VERSION}-{RECIPE}"
 EGRESS_IMAGE = f"localhost/wordperch-egress:{RELAY_RECIPE}"
 TOOLS_IMAGE = f"localhost/wordperch-trial-tools:{RECIPE}"
@@ -494,6 +495,9 @@ def egress_spec(*, network: str, allow: list[str], open_web: bool = False) -> di
     }
 
 
+RECORD_EVERY, RECORD_FOR = 15, 600
+
+
 def relay_spec(*, network: str, key: Path) -> dict:
     """The key relay. It is the only container that mounts the key. It runs as the container's
     uid 0 with no capabilities: a rootless engine maps that uid to the host user, who owns the
@@ -501,7 +505,9 @@ def relay_spec(*, network: str, key: Path) -> dict:
     return {
         "Image": EGRESS_IMAGE,
         "Entrypoint": RELAY_ENTRY,
-        "Cmd": ["-listen", f":{RELAY_PORT}", "-key", KEY_TARGET, "-upstream", API_HOST, "-model", MODEL],
+        # Generation records have lagged past three minutes on the free model (#159), so the lab waits longer.
+        "Cmd": ["-listen", f":{RELAY_PORT}", "-key", KEY_TARGET, "-upstream", API_HOST, "-model", MODEL,
+                "-record-every", f"{RECORD_EVERY}s", "-record-for", f"{RECORD_FOR}s"],
         "User": "0:0",
         "Env": [],
         "HostConfig": {
@@ -1637,6 +1643,72 @@ def export_session(trial: Trial, session: str, label: str) -> dict:
             "error": err.decode(errors="replace")[-400:] if code else ""}
 
 
+def same_model(named: str | None, pinned: str = MODEL) -> bool:
+    """A generation record names the catalog's dated slug (`model-YYYYMMDD:variant`)."""
+    if not isinstance(named, str):
+        return False
+    base, _, variant = pinned.partition(":")
+    got, _, got_variant = named.partition(":")
+    return got_variant == variant and (got == base or re.fullmatch(re.escape(base) + r"-\d{8}", got) is not None)
+
+
+RECORD_KEYS = ("model", "provider_name", "total_cost", "tokens_prompt", "tokens_completion", "native_tokens_prompt",
+               "native_tokens_completion", "native_tokens_reasoning", "finish_reason", "native_finish_reason",
+               "cancelled", "streamed")
+
+
+def receipts(relay: list[dict]) -> list[dict]:
+    """#159: one receipt per completion the relay carried, matched to OpenRouter's generation record.
+    The relay read the id, finish and usage from the response and logged the record's figures;
+    this only lines them up. Matched means: the record was found, names the pinned model, and its
+    token counts and cost equal what the response reported."""
+    found = {e.get("generation"): e for e in relay if e.get("event") == "record"}
+    out = []
+    for entry in relay:
+        if entry.get("decision") != "allow" or entry.get("method") != "POST" or "outcome" not in entry:
+            continue
+        generation = entry.get("generation")
+        record = found.get(generation) if generation else None
+        usage = entry.get("usage") or {}
+        receipt = {"generation": generation, "model": entry.get("model"), "outcome": entry.get("outcome"),
+                   "finish": entry.get("finish"), "status": entry.get("status"),
+                   "reported": {k: usage.get(k) for k in ("prompt_tokens", "completion_tokens", "cost")},
+                   "record": {k: record.get(k) for k in RECORD_KEYS} if record and record.get("found") else None}
+        checks = {}
+        if receipt["record"]:
+            rec = receipt["record"]
+            checks["model"] = same_model(rec.get("model"))
+            if usage:
+                prompt_tokens = rec.get("native_tokens_prompt", rec.get("tokens_prompt"))
+                completion_tokens = rec.get("native_tokens_completion", rec.get("tokens_completion"))
+                checks["prompt_tokens"] = usage.get("prompt_tokens") == prompt_tokens
+                checks["completion_tokens"] = usage.get("completion_tokens") == completion_tokens
+            if usage.get("cost") is not None:
+                checks["cost"] = isinstance(rec.get("total_cost"), (int, float)) and abs(usage["cost"] - rec["total_cost"]) < 1e-9
+            if entry.get("outcome") == "client_closed":
+                # OpenRouter's `cancelled` flag stayed false for cut streams on this upstream, on the
+                # direct route too (#17). A record with no finish reason shows the stream stopped.
+                checks["stopped"] = rec.get("cancelled") is True or (
+                    rec.get("finish_reason") is None and rec.get("native_finish_reason") is None)
+        receipt["checks"] = checks
+        receipt["matched"] = bool(receipt["record"]) and all(checks.values())
+        out.append(receipt)
+    return out
+
+
+def wait_for_records(trial: "Trial", limit: float = RECORD_FOR + 30, every: float = 10) -> list[dict]:
+    """The relay reads each generation record after its answer, retrying while it lags (up to
+    RECORD_FOR). Wait until every completion it saw has a record line, found or not."""
+    deadline = time.time() + limit
+    while True:
+        relay = trial.relay_log()
+        wanted = {e["generation"] for e in relay if e.get("generation")}
+        done = {e.get("generation") for e in relay if e.get("event") == "record"}
+        if wanted <= done or time.time() > deadline:
+            return relay
+        time.sleep(every)
+
+
 def step_explain(engine: Engine, args, kind: str = "hardened", label: str = "explain") -> dict:
     report = {"route": free_route_now(), "config": kind}
     key = check_key_file(key_path())
@@ -1658,6 +1730,9 @@ def step_explain(engine: Engine, args, kind: str = "hardened", label: str = "exp
         report["log_hosts"] = sorted(set(re.findall(r"https?://([a-z0-9.-]+)", logs)))
         report["export"] = export_session(trial, results["session"], label)
         report["egress"] = summarize_egress(trial.egress_log())
+        if trial.relay:
+            report["receipts"] = receipts(wait_for_records(trial))
+            report["receipts_matched"] = bool(report["receipts"]) and all(r["matched"] for r in report["receipts"])
         report["out"] = str(trial.out)
     keep(Path(report["out"]) / f"{label}-report.json", json.dumps(report, indent=1, default=str).encode())
     return report
@@ -1706,6 +1781,11 @@ def step_cancel(engine: Engine, args) -> dict:
         events = trial.egress_log()
         report["egress"] = summarize_egress(events)
         report["export"] = export_session(trial, results["session"], "cancel")
+        if trial.relay:
+            report["receipts"] = receipts(wait_for_records(trial))
+            # The cancelled answer: the relay saw the agent hang up, and OpenRouter recorded it as cancelled.
+            cut = [r for r in report["receipts"] if r["outcome"] == "client_closed"]
+            report["cancel_confirmed"] = bool(cut) and all(r["matched"] for r in cut)
         report["out"] = str(trial.out)
     keep(Path(report["out"]) / "cancel-report.json", json.dumps(report, indent=1, default=str).encode())
     return report
