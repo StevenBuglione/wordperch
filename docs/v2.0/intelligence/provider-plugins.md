@@ -100,7 +100,7 @@ The provider is not registered in any route yet, so no reader can reach it befor
 ## First deliverable
 
 **Done December 13, 2026:**
-- [x] The contract is in `plugins/api`, as plugin API 1.1. #52 added `ProviderProblem.QUOTA` and `Usage.estimated` (1.4).
+- [x] The contract is in `plugins/api`, as plugin API 1.1. #52 added `ProviderProblem.QUOTA` and `Usage.estimated` (1.4). #101 added `SignIn.finished` (1.5).
 - [x] Claude runs behind it as a built-in provider, with no change in behaviour: the six `ClaudeReadersTest` cases pass unchanged.
 - [x] Core's policy lives in `ReaderProviders`. Its tests cover failure naming, undeclared tasks and modalities, unqualified paths, one task per reader, cancellation, and a request made for another reader.
 - [x] The contract suite, `ProviderContract`, ships as test fixtures of `plugins/api`. The fake provider (with and without accounts) and Claude, on a stand-in binary and engine, pass it.

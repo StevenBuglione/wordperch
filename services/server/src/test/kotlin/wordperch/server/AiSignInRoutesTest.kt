@@ -147,14 +147,18 @@ class AiSignInRoutesTest {
         val view = json(get(tv))
         assertEquals("false", view["signInHere"]!!.jsonPrimitive.content)
         assertEquals("true", json(get(reader))["signInHere"]!!.jsonPrimitive.content)
-        for (path in listOf("claude/sign-in", "claude/handoff")) {
-            val refused = post(path, tv)
-            assertEquals(HttpStatusCode.Forbidden, refused.status)
-            assertTrue("ai_sign_in_on_tv" in refused.bodyAsText())
-        }
+        val refused = post("claude/sign-in", tv)
+        assertEquals(HttpStatusCode.Forbidden, refused.status)
+        assertTrue("ai_sign_in_on_tv" in refused.bodyAsText())
         assertEquals(HttpStatusCode.Forbidden, delete("claude", tv).status)
         assertEquals(HttpStatusCode.Forbidden, post("claude/handoff/redeem", tv, """{"reference":"x"}""").status)
+        // The TV may show a QR code for its reader. Only that reader's phone can redeem it, and the sign-in happens there.
+        val shown = json(post("claude/handoff", tv))["reference"]!!.jsonPrimitive.content
         assertTrue(provider.begun.isEmpty())
+        assertFalse(post("claude/handoff/redeem", other, """{"reference":"$shown"}""").status.isSuccess())
+        val again = json(post("claude/handoff", tv))["reference"]!!.jsonPrimitive.content
+        assertEquals(HttpStatusCode.OK, post("claude/handoff/redeem", reader, """{"reference":"$again"}""").status)
+        assertEquals(listOf("one"), provider.begun)
         // Nobody signed in gets nothing.
         assertEquals(HttpStatusCode.Unauthorized, client.get("/api/v2/me/ai").status)
     }

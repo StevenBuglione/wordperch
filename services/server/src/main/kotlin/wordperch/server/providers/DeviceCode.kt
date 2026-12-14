@@ -100,6 +100,7 @@ internal class DeviceCodeAccounts(
         private val stopped = AtomicBoolean()
         /** Completed when polling ends: true once the token is in the vault, false for a refusal, expiry or cancel. */
         private val outcome = java.util.concurrent.CompletableFuture<Boolean>()
+        override val finished: Boolean? get() = if (outcome.isDone) outcome.getNow(false) else null
         @Volatile private var next: ScheduledFuture<*>? = null
 
         init { schedule() }

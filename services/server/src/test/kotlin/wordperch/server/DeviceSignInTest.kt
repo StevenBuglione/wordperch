@@ -130,9 +130,17 @@ class DeviceSignInTest {
                     assertEquals("https://provider.example.test/device", view["authorizeUrl"]!!.jsonPrimitive.content)
                     assertEquals("provider.example.test", view["domain"]!!.jsonPrimitive.content)
 
-                    // The server polls by itself; the reader's screen only asks whether they are connected.
+                    // The server polls the provider by itself; the reader's screen only asks how the sign-in stands.
+                    val flow = view["flow"]!!.jsonPrimitive.content
+                    suspend fun progress(cookie: String = "$readerCookie=${f.reader}") = Json.parseToJsonElement(
+                        client.get("/api/v2/me/ai/claude/sign-in/$flow") { header(HttpHeaders.Cookie, cookie) }.kept().bodyAsText()
+                    ).jsonObject["state"]!!.jsonPrimitive.content
+                    assertEquals("cancelled", progress("$readerCookie=${f.other}"), "another reader learns nothing of this flow")
                     var tries = 0
-                    while (state() != "connected" && tries++ < 200) delay(25)
+                    var now = progress()
+                    while (now == "waiting" && tries++ < 200) { delay(25); now = progress() }
+                    assertEquals("connected", now)
+                    assertEquals("cancelled", progress(), "a finished flow is let go")
                     assertEquals("connected", state())
                     assertEquals("signed_out", state("$readerCookie=${f.other}"))
                     assertEquals(4, provider.polls.get(), "pending, slow down, pending, granted; then no more polls")
@@ -169,6 +177,7 @@ class DeviceSignInTest {
             delay(100)
             assertEquals(2, provider.polls.get(), "nothing after access_denied")
             assertNull(keys.stored["one"])
+            assertEquals(false, signIn.finished, "the screen can say the provider refused")
             signIn.cancel()
         }
         // A provider that names a page on another host never reaches the reader.
@@ -192,6 +201,7 @@ class DeviceSignInTest {
         // Confirming waits for the provider's answer, as the contract for device codes says.
         StandInProvider(listOf(pending, granted)).use { provider ->
             val signIn = DeviceCodeAccounts(provider.authorization(), keys, minimumInterval = 1, second = 10).beginSignIn("two")
+            assertNull(signIn.finished)
             assertEquals(wordperch.plugin.api.AccountStatus.CONNECTED, signIn.submit(signIn.prepare("")))
             assertTrue(keys.stored.getValue("two").contains(token))
         }

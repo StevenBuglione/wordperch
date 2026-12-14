@@ -473,3 +473,24 @@ sealed class ViewNode {
 @Serializable class CredentialInput(val secret: String, val label: String? = null) {
     override fun toString() = "CredentialInput(redacted)"
 }
+/**
+ * One AI provider the reader signs in to with their own account (#101). [state] is `signed_out`, `connected`,
+ * `needs_sign_in`, `other_account` or `unavailable`; [method] is `device_code`, `paste_code` or `api_key`. The token
+ * stays on the server: nothing here is a secret.
+ */
+@Serializable data class AiConnection(
+    val provider: String, val label: String, val domain: String, val state: String,
+    val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
+)
+/** The reader's AI connections. [signInHere] is false on a TV, which only shows them and a QR code. */
+@Serializable data class AiConnections(val connections: List<AiConnection> = emptyList(), val signInHere: Boolean = false)
+/** A sign-in under way: the provider's own page and, for a device-code sign-in, the code to enter there. */
+@Serializable data class AiSignInStarted(val flow: String, val authorizeUrl: String, val domain: String, val expiresAt: Long, val userCode: String? = null)
+/** `waiting`, `connected`, `refused`, `expired` or `cancelled`. */
+@Serializable data class AiSignInProgress(val provider: String, val state: String)
+/** A single-use reference for the QR code, bound to this reader. */
+@Serializable data class AiHandoff(val reference: String, val expiresAt: Long)
+@Serializable data class AiAccount(val provider: String, val state: String)
+@Serializable data class AiDisconnected(val provider: String, val removed: Boolean)
+@Serializable internal class AiCode(val code: String) { override fun toString() = "AiCode(redacted)" }
+@Serializable internal class AiHandoffRedeem(val reference: String) { override fun toString() = "AiHandoffRedeem(redacted)" }

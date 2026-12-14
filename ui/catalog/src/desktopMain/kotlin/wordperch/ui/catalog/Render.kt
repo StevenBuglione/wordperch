@@ -264,6 +264,17 @@ private val shots = listOf(
     Shot("oidc-admin-permissions", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
     Shot("oidc-admin-invite", clicks = listOf("Invite a reader")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
     // The owner's AI page with the container engine and agent programs (#178): rootless, rootful, and none.
+    // AI accounts (#101): the list on every device; Connect's sheet in each state on phone, tablet and web; the TV's QR code.
+    Shot("ai-accounts") { it.tour = "settings:Intelligence" },
+    Shot("ai-code", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-qr", clicks = listOf("Connect", "Scan to sign in on another device")) { it.tour = "settings:Intelligence" },
+    Shot("ai-done", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-expired", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-refused", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-cancelled", clicks = listOf("Connect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-key", clicks = listOf("Replace key")) { it.tour = "settings:Intelligence" },
+    Shot("ai-disconnect", clicks = listOf("Disconnect")) { it.tour = "settings:Intelligence" },
+    Shot("ai-tv-qr", clicks = listOf("Show QR")) { it.tour = "settings:Intelligence" },
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-unavailable") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
@@ -388,6 +399,9 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "reading-apps", "reading-apps-made" -> device == Device.TV
     // The app's own back swipe runs on an iPhone and iPad; a browser and Android go back their own way.
     "swipe-book", "swipe-reader", "swipe-settings" -> device == Device.TV || device == Device.WEB
+    // A TV signs in to nothing: it shows the accounts and a QR code. Phones, tablets and the web never show the TV's.
+    "ai-tv-qr" -> device != Device.TV
+    "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect" -> device == Device.TV
     else -> false
 }
 
@@ -580,7 +594,8 @@ fun main(args: Array<String>) {
         oidcFixture = shot.key.startsWith("oidc-"),
         limitsFixture = shot.key.startsWith("limits-"),
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
-        usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"))
+        usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
+        aiFixture = shot.key.takeIf { it.startsWith("ai-") })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.
@@ -729,6 +744,19 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 row.performScrollTo()
                 mainClock.advanceTimeBy(500)
                 row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+            } else if (shot.key.startsWith("ai-")) {
+                val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
+                // Rows scroll into view; the sheet's own buttons are already there.
+                runCatching { row.performScrollTo() }
+                mainClock.advanceTimeBy(500)
+                row.assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+                // The sheet asks the server how the sign-in stands every 3 seconds; let one answer arrive.
+                if (shot.key in setOf("ai-done", "ai-expired", "ai-refused", "ai-cancelled")) repeat(30) {
+                    Thread.sleep(30)
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                    mainClock.advanceTimeBy(100)
+                    waitForIdle()
+                }
             } else if (shot.key == "word-translate" && label == "Spanish" || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key in setOf("book-confirm", "book-report", "activity", "connector") || shot.key == "usage-activity") {
                 val row = onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst()
                 val fixedAction = shot.key.startsWith("account-leave") &&

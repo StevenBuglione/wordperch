@@ -184,6 +184,9 @@ private class SettingsUi {
     var secretFor by mutableStateOf<CredentialSlot?>(null)
     /** Changes when a secret is linked, replaced or removed, so the list loads again. */
     var vault by mutableStateOf(0)
+    /** The Connect sheet for an AI account (#101), and a count that reloads the accounts after a change. */
+    var ai by mutableStateOf<AiSheetRequest?>(null)
+    var aiReload by mutableStateOf(0)
 
     fun beforeLeaving(model: AppModel, departure: Departure, finish: () -> Unit) {
         if (review != null) return
@@ -839,6 +842,55 @@ private fun ProviderSettings(model: AppModel, ui: SettingsUi, connectedAccounts:
     }
 }
 
+/**
+ * The AI accounts each reader signs in to with their own account (#101). The sign-in stays on the server. A TV only
+ * shows them, with a QR code the reader's phone scans to sign in there. Nothing shows when the owner turned none on.
+ */
+@Composable
+private fun AiAccounts(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val load = key(client, model.session, ui.aiReload) { rememberLoad { client.aiConnections() } }
+    val state = (load.state as? Load.Ready)?.value ?: return
+    if (state.connections.isEmpty()) return
+    val tv = model.isTv || !state.signInHere
+    // A QR code scanned on this phone: start that provider's sign-in here, as the same reader.
+    val pending = model.pendingAiHandoff
+    LaunchedEffect(pending, state) {
+        val (provider, reference) = pending ?: return@LaunchedEffect
+        model.pendingAiHandoff = null
+        if (tv) return@LaunchedEffect
+        val connection = state.connections.firstOrNull { it.provider == provider }
+        if (connection == null) ui.note = "That QR code is for an AI account your server no longer offers."
+        else ui.ai = AiSheetRequest(connection, reference = reference)
+    }
+    val now = remember(state) { kotlin.time.Clock.System.now().epochSeconds }
+    Group("Your AI accounts", if (tv) "Sign in from your phone or the web. Your sign-in stays on your server, never on this TV."
+        else "Sign in with your own account. Your sign-in stays on your server, never on this device.") {
+        for (connection in state.connections) {
+            val key = connection.method == "api_key"
+            val trailing = when {
+                tv && connection.state == "connected" -> Trailing.None
+                tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, tv = true) }
+                connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) {
+                    ui.confirm = Confirm("Disconnect ${connection.label}?",
+                        "This removes your ${connection.label} sign-in from your server, on all your devices. " +
+                            "To end it at ${connection.domain} too, sign out there.", "Disconnect") {
+                        val gone = client.disconnectAi(connection.provider)
+                        ui.aiReload++
+                        if (!gone.removed) ui.note = "Couldn’t confirm sign-out at ${connection.domain}. Sign out there to finish."
+                    }
+                }
+                connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
+                connection.state == "needs_sign_in" -> Trailing.Action(if (key) "Replace key" else "Sign in again", ButtonKind.PRIMARY) {
+                    ui.ai = AiSheetRequest(connection)
+                }
+                else -> Trailing.Action(if (key) "Add key" else "Connect", ButtonKind.PRIMARY) { ui.ai = AiSheetRequest(connection) }
+            }
+            Option(connection.label, trailing, aiRowNote(connection, now, tv))
+        }
+    }
+}
+
 @Composable
 private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Boolean = false) {
     val client = model.client ?: return
@@ -953,6 +1005,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             }))
             Option("Sources only", Trailing.Value("Always available"), "View passages and practice questions directly from your book.")
         }
+        AiAccounts(model, ui)
         return
     }
     val fallback = when (state.localState) {
@@ -990,6 +1043,7 @@ private fun IntelligenceSettings(model: AppModel, ui: SettingsUi, features: Bool
             ui.page = Page(title) { key(client, model.session) { PersonalConnections(model, client, ui, state.planTrialAvailable) } }
         }, if (state.planTrialAvailable) "Link this reader for a one-time ChatGPT trial." else "A private sample with no account or charges.")
     }
+    AiAccounts(model, ui)
     ProviderSettings(model, ui)
     val missing = state.missingFavorites()
     if (missing.isNotEmpty() || state.models.any { it.id in prefs.favorites || readingTasks.any(it::supports) }) Group("Favorites", "Favorites appear first, in the order you add them.") {
@@ -1804,8 +1858,8 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         }
     }
     val review = ui.review
-    if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && !ui.planInfo && review == null) return
-    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.planInfo = false; ui.review = null }
+    if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && !ui.planInfo && review == null && ui.ai == null) return
+    val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.planInfo = false; ui.review = null; ui.ai = null }
     val checking = review != null && !review.opened && review.items == null
     if (review != null && review.selected == null) {
         LaunchedEffect(review) {
@@ -1828,6 +1882,14 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         if (waiting) return@WpModal
         Box(frame) {
         if (review != null) DepartureSheet(model, review, sheet, close)
+        ui.ai?.let { request ->
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            if (client != null) key(request) {
+                AiConnectSheet(request, client, model.server.orEmpty(), aiSurface(wp.isPhone, wp.device == wordperch.ui.tokens.Device.TABLET),
+                    scope, { model.platform.openUrl(it) }, { clipboard.setText(androidx.compose.ui.text.AnnotatedString(it)) },
+                    sheet, { if (ui.ai === request) ui.ai = null }, { ui.aiReload++ })
+            }
+        }
         if (ui.planInfo) WpSheet("ChatGPT connected", sheet) {
             WpText(if (ui.planSample) "The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings."
                 else "Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.",

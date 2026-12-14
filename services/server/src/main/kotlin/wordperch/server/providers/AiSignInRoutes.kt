@@ -19,6 +19,8 @@ import wordperch.server.http.readerCookie
 import wordperch.server.http.sourceRequest
 import wordperch.server.http.trustedMutation
 import wordperch.server.library.ReaderFailure
+import wordperch.server.vault.CredentialVault
+import wordperch.server.vault.VaultSlot
 import wordperch.study.providers.SignInSurface
 
 /**
@@ -27,8 +29,21 @@ import wordperch.study.providers.SignInSurface
  * the reader's vault or their own sandbox volume, and no answer carries it.
  */
 internal class AiSignIns(entries: List<Entry> = emptyList()) {
-    /** One provider: its name, the domain the reader signs in at, and core's side of its reader accounts. */
-    class Entry(val id: String, val label: String, val domain: String, val connections: ReaderProviders)
+    /**
+     * One provider: its name, the domain the reader signs in at, and core's side of its reader accounts. [method] is
+     * how the reader signs in: `device_code`, `paste_code` or `api_key`. [slot] is where the vault keeps this reader's
+     * token or key, when it keeps one, for "last used" and "needs sign-in again". An `api_key` provider's key is
+     * pasted through the vault's own route, so its slot must be one a reader may link.
+     */
+    class Entry(
+        val id: String, val label: String, val domain: String, val connections: ReaderProviders,
+        val method: String = "device_code", val slot: VaultSlot? = null,
+    ) {
+        init {
+            require(method in setOf("device_code", "paste_code", "api_key")) { "method" }
+            require(method != "api_key" || slot?.readerLinked == true) { "an api_key provider needs a slot readers link" }
+        }
+    }
 
     private val byId = entries.associateBy { it.id }
     val entries: List<Entry> get() = byId.values.toList()
@@ -36,8 +51,15 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
     operator fun get(id: String): Entry = byId[id] ?: throw ReaderFailure("ai_provider_not_found")
 }
 
-/** One provider's connection for this reader: `signed_out`, `connected`, `other_account` or `unavailable`. */
-@Serializable internal data class AiConnection(val provider: String, val label: String, val domain: String, val state: String)
+/**
+ * One provider's connection for this reader: `signed_out`, `connected`, `needs_sign_in` (the provider refused the
+ * token or it expired), `other_account` or `unavailable`. [method] says which sheet Connect opens. [credential] names
+ * the vault slot (`kind/provider`) an `api_key` provider's key is pasted into. [lastUsedAt] is when a task last used it.
+ */
+@Serializable internal data class AiConnection(
+    val provider: String, val label: String, val domain: String, val state: String,
+    val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
+)
 
 /**
  * The reader's AI connections. [signInHere] is false on a TV: it shows each connection, and "Connect from your
@@ -58,6 +80,9 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
 @Serializable internal data class AiHandoff(val reference: String, val expiresAt: Long)
 
 @Serializable internal data class AiAccount(val provider: String, val state: String)
+
+/** A device-code sign-in's progress: `waiting`, `connected`, `refused`, `expired` or `cancelled`. */
+@Serializable internal data class AiSignInProgress(val provider: String, val state: String)
 
 @Serializable internal data class AiDisconnected(val provider: String, val removed: Boolean)
 
@@ -112,9 +137,16 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
         val library = active()
         // A paired TV acts for the reader who approved it, read-only.
         val reader = if (token != null) library.readerId(token) else library.displayReader(display).id
+        val held = if (ctx.aiSignIns.entries.any { it.slot != null })
+            runCatching { CredentialVault(ctx.store, { library.vaultKey }).statuses(reader) }.getOrDefault(emptyList()) else emptyList()
         val connections = ctx.aiSignIns.entries.map { entry ->
-            val state = runCatching { withContext(Dispatchers.IO) { entry.connections.status(reader) }.wire() }.getOrDefault("unavailable")
-            AiConnection(entry.id, entry.label, entry.domain, state)
+            val kept = entry.slot?.let { slot -> held.firstOrNull { it.kind == slot.kind && it.provider == slot.provider } }
+            val state = when (kept?.state) {
+                "needs_relink", "expired" -> "needs_sign_in"
+                else -> runCatching { withContext(Dispatchers.IO) { entry.connections.status(reader) }.wire() }.getOrDefault("unavailable")
+            }
+            AiConnection(entry.id, entry.label, entry.domain, state, entry.method, kept?.lastUsedAt,
+                entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" })
         }
         call.privateResponse()
         call.respond(AiConnections(connections, signInHere = token != null))
@@ -139,6 +171,14 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
         call.respond(AiAccount(entry.id, status.wire()))
     }
 
+    // The sheet asks every few seconds while the reader finishes at the provider; the server polls the provider itself.
+    get("/api/v2/me/ai/{provider}/sign-in/{flow}") {
+        val (reader, _) = call.signer() ?: return@get
+        val entry = provider(call)
+        call.privateResponse()
+        call.respond(AiSignInProgress(entry.id, entry.connections.progress(reader, call.parameters["flow"].orEmpty())))
+    }
+
     delete("/api/v2/me/ai/{provider}/sign-in/{flow}") {
         if (!call.trustedMutation(config)) return@delete
         val (reader, _) = call.signer() ?: return@delete
@@ -146,10 +186,17 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
         call.respond(HttpStatusCode.NoContent)
     }
 
-    // The QR code: shown on the device that started, scanned by the same reader's phone, which then signs in.
+    // The QR code: shown on any of the reader's devices, the TV included, and scanned by the same reader's phone,
+    // which then signs in. A TV makes it for the reader who approved it; it carries nothing the TV could use.
     post("/api/v2/me/ai/{provider}/handoff") {
         if (!call.trustedMutation(config)) return@post
-        val (reader, surface) = call.signer() ?: return@post
+        val token = call.request.cookies[readerCookie]
+        val display = call.request.cookies[displayCookie]
+        val (reader, surface) = when {
+            token != null -> call.signer() ?: return@post
+            display != null -> active().displayReader(display).id to SignInSurface.TV
+            else -> return@post call.error(HttpStatusCode.Unauthorized, "sign_in_required")
+        }
         val reference = provider(call).connections.handoff(reader, surface)
         call.privateResponse()
         call.respond(AiHandoff(reference.reference, reference.expiresAt))

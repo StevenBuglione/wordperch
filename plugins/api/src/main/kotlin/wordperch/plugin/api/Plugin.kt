@@ -14,8 +14,9 @@ object PluginApi {
      * 3: drafts for Ask, X-Ray, Word and study sets ([Draft.Answer], [Draft.Entity], [Draft.Definition],
      *    [Draft.StudySet]) and the request fields they need.
      * 4: [ProviderProblem.QUOTA] and [Usage.estimated], so a receipt can tell a refusal and an estimate apart.
+     * 5: [SignIn.finished], so a device-code sign-in's screen can say it was refused or expired (#101).
      */
-    const val MINOR: Int = 4
+    const val MINOR: Int = 5
 }
 
 /**

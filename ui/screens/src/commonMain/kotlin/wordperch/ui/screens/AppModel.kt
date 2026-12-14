@@ -956,6 +956,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     /** An invitation code the owner's link carried (`?invite=`), filled into sign-in. */
     var pendingInvite by mutableStateOf<String?>(null)
 
+    /** A scanned AI sign-in QR code (`?connect=<provider>&handoff=<reference>`), started in Settings → Intelligence (#101). */
+    var pendingAiHandoff by mutableStateOf<Pair<String, String>?>(null)
+
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)
 

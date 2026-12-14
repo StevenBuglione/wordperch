@@ -117,6 +117,11 @@ class FakeServer(
      * owner's view. Every provider, model, token count and cost is made up.
      */
     private val usageFixture: String? = null,
+    /**
+     * An "ai-…" scene (#101): the reader's AI accounts in Settings → Intelligence. Claude signs in with a device code,
+     * ChatGPT is connected, OpenRouter's key needs replacing. The key says how Claude's sign-in ends.
+     */
+    private val aiFixture: String? = null,
 ) {
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
@@ -135,7 +140,38 @@ class FakeServer(
         return """{"slots":[$slots],"credentials":[$kept]}"""
     }
 
+    /** Whether the scene's Claude sign-in has finished, so the accounts reload as connected. */
+    @Volatile private var claudeConnected = false
     private val limits = if (limitsFixture) ""","permissions":{"download":false,"upload":false,"metadata":false,"intelligence":false}""" else ""
+
+    /** The "ai-…" scenes' answers; null outside them, where the reader has no AI accounts to sign in to. */
+    private fun aiAnswer(path: String, method: String, tv: Boolean): Pair<HttpStatusCode, String>? {
+        val scene = aiFixture ?: return null
+        val now = System.currentTimeMillis() / 1000
+        val ok = HttpStatusCode.OK
+        return when {
+            path.endsWith("/me/ai") -> {
+                val claude = if (claudeConnected) "\"state\":\"connected\",\"lastUsedAt\":null" else "\"state\":\"signed_out\""
+                ok to """{"signInHere":${!tv},"connections":[
+                    {"provider":"claude","label":"Claude","domain":"claude.ai",$claude,"method":"device_code"},
+                    {"provider":"chatgpt","label":"ChatGPT","domain":"auth.openai.com","state":"connected","method":"device_code","lastUsedAt":${now - 86_400}},
+                    {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai","state":"needs_sign_in","method":"api_key","credential":"intelligence/openrouter","lastUsedAt":${now - 9 * 86_400}}]}"""
+            }
+            path.endsWith("/sign-in") && method == "POST" ->
+                ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://claude.ai/device","domain":"claude.ai","expiresAt":${now + 600},"userCode":"WDJB-MJHT"}"""
+            path.contains("/sign-in/") && method == "GET" -> {
+                val state = when (scene) {
+                    "ai-done" -> "connected"; "ai-refused" -> "refused"; "ai-expired" -> "expired"; "ai-cancelled" -> "cancelled"; else -> "waiting"
+                }
+                if (state == "connected") claudeConnected = true
+                ok to """{"provider":"claude","state":"$state"}"""
+            }
+            path.contains("/sign-in/") && method == "DELETE" -> HttpStatusCode.NoContent to ""
+            path.endsWith("/handoff") -> ok to """{"reference":"qr-${"7".repeat(40)}","expiresAt":${now + 300}}"""
+            method == "DELETE" -> ok to """{"provider":"chatgpt","removed":true}"""
+            else -> null
+        }
+    }
 
     /** While true, the "down" Inbox fixture answers like a server that cannot be reached. */
     @Volatile var inboxDown = inboxFixture == "down"
@@ -403,6 +439,8 @@ class FakeServer(
                 else -> """{"engine":null,"warning":null,"unavailable":"Needs Docker or Podman on your server",
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":null,"state":"needs_engine"}]}"""
             })
+            path.contains("/me/ai") -> aiAnswer(path, request.method.value, tv)?.let { (status, body) -> respond(body, status, type) }
+                ?: ok("""{"connections":[],"signInHere":${!tv}}""")
             containersFixture != null && path.endsWith("/admin/intelligence") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")

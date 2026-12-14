@@ -210,6 +210,12 @@ interface SignIn {
     val userCode: String? get() = null
 
     /**
+     * For a device-code sign-in: null while the reader hasn't finished at the provider, true once they are signed in,
+     * false once the provider refused or the code expired. Lets the screen say what happened without waiting on [submit].
+     */
+    val finished: Boolean? get() = null
+
+    /**
      * Returns [pasted] cleaned and ready to [submit], or throws [ProviderFailure] with
      * [ProviderProblem.SIGN_IN_CODE_FORMAT]. A refused shape leaves the sign-in open for another paste.
      */

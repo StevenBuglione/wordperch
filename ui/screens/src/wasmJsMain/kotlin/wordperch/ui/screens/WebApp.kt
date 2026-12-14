@@ -254,6 +254,8 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
     installAdminHooks()
     val model = AppModel(platform, MainScope())
     inviteFromUrl()?.takeIf { it.isNotBlank() }?.let { model.pendingInvite = it }
+    aiHandoffFromUrl()?.split(' ')?.takeIf { it.size == 2 && Regex("[a-z][a-z0-9-]{0,31}").matches(it[0]) && it[1].length in 16..256 }
+        ?.let { (provider, reference) -> model.pendingAiHandoff = provider to reference; model.tour = "settings:Intelligence" }
     signInResultFromUrl()?.takeIf { it.matches(Regex("[a-z_]{1,40}")) }?.let { model.signInResult = it }
     val router = WebRouter(model, web.server)
     router.start()
@@ -364,6 +366,18 @@ private fun inviteFromUrl(): String? = js("""(() => {
     const code = new URLSearchParams(location.search).get('invite') || new URLSearchParams(location.hash.split('?')[1] || '').get('invite');
     if (code) history.replaceState(history.state, '', location.pathname + '#/');
     return code;
+})()""")
+
+/**
+ * A scanned AI sign-in QR code, from `?connect=<provider>&handoff=<reference>`, as "provider reference". It is taken out
+ * of the address at once, so the single-use reference stays out of history and bookmarks.
+ */
+private fun aiHandoffFromUrl(): String? = js("""(() => {
+    const q = new URLSearchParams(location.search);
+    const provider = q.get('connect'), reference = q.get('handoff');
+    if (!provider || !reference) return null;
+    history.replaceState(history.state, '', location.pathname + '#/settings/intelligence');
+    return provider + ' ' + reference;
 })()""")
 
 /** The result of an identity-provider sign-in, from `?signin=`; taken out of the address once read. */

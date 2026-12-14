@@ -153,6 +153,23 @@ internal class ReaderProviders(
         return guarded { flow.signIn.submit(prepared) }
     }
 
+    /**
+     * Where this reader's device-code sign-in stands: `waiting`, `connected`, `refused`, `expired`, or `cancelled` once
+     * the flow is gone (cancelled on another device or replaced by a newer sign-in). A finished flow is let go.
+     */
+    fun progress(reader: String, flowId: String): String {
+        val flow = flows[flowId]?.takeIf { it.owner == reader } ?: return "cancelled"
+        if (flow.expires <= now()) {
+            if (flows.remove(flowId, flow)) flow.signIn.cancel()
+            return "expired"
+        }
+        return when (flow.signIn.finished) {
+            null -> "waiting"
+            true -> { flows.remove(flowId, flow); "connected" }
+            false -> { flows.remove(flowId, flow); "refused" }
+        }
+    }
+
     fun cancelSignIn(reader: String, flowId: String) {
         val flow = flows[flowId] ?: return
         if (flow.owner == reader && flows.remove(flowId, flow)) flow.signIn.cancel()

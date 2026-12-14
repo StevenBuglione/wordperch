@@ -1,0 +1,372 @@
+package wordperch.ui.screens.settings
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import wordperch.client.AiConnection
+import wordperch.client.AiSignInStarted
+import wordperch.client.ApiException
+import wordperch.client.WordPerchClient
+import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.WpButton
+import wordperch.ui.kit.WpField
+import wordperch.ui.kit.WpIconView
+import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpQrCode
+import wordperch.ui.kit.WpSheet
+import wordperch.ui.kit.WpText
+import wordperch.ui.kit.wp
+
+/**
+ * The Connect sheet for one AI provider (#101). [tv] shows only the QR code, which the reader's phone scans to sign in
+ * there. [reference] is a scanned QR code's handoff, redeemed here to start the provider's sign-in on this device.
+ * The provider's token stays on the server: this sheet only ever holds a code the reader types at the provider.
+ */
+internal class AiSheetRequest(val connection: AiConnection, val tv: Boolean = false, val reference: String? = null)
+
+/** Where the sheet is. Every step has its own words, and none of them is a dead end. */
+internal enum class AiStep { STARTING, CODE, PASTE, KEY, QR, DONE, EXPIRED, REFUSED, CANCELLED, FAILED }
+
+/** The sign-in surface the server is told about: where the reader is. A TV never signs in. */
+internal fun aiSurface(phone: Boolean, tablet: Boolean): String = when {
+    phone -> "phone"
+    tablet -> "tablet"
+    else -> "web"
+}
+
+/** "Connected · last used today", or what the row says in each other state. */
+internal fun aiRowNote(connection: AiConnection, now: Long, tv: Boolean): String = when (connection.state) {
+    "connected" -> "Connected · " + (connection.lastUsedAt?.let { "last used " + ago(it, now) } ?: "not used yet")
+    "needs_sign_in" -> if (connection.method == "api_key") "Needs a new key. ${connection.domain} stopped accepting the one you added."
+        else "Needs sign-in again. ${connection.domain} stopped accepting your sign-in."
+    "other_account" -> "Signed in with a different account at ${connection.domain}."
+    "unavailable" -> "Can’t check right now. Try again in a moment."
+    else -> if (tv) "Connect from your phone or the web." else when (connection.method) {
+        "api_key" -> "Not connected. Uses your own API key."
+        else -> "Not connected. You sign in at ${connection.domain}."
+    }
+}
+
+private fun ago(at: Long, now: Long): String {
+    val days = ((now - at).coerceAtLeast(0) / 86_400).toInt()
+    return when (days) {
+        0 -> "today"
+        1 -> "yesterday"
+        in 2..13 -> "$days days ago"
+        in 14..59 -> "${days / 7} weeks ago"
+        else -> "${days / 30} months ago"
+    }
+}
+
+/** The words for a step that ended without connecting, and the button that starts over. */
+internal fun aiEnding(step: AiStep, domain: String): Pair<String, String> = when (step) {
+    AiStep.EXPIRED -> "The code expired before the sign-in finished. Nothing was saved." to "Get a new code"
+    AiStep.REFUSED -> "$domain didn’t allow the sign-in. Nothing was saved." to "Try again"
+    AiStep.CANCELLED -> "The sign-in was cancelled. Nothing was saved." to "Start again"
+    else -> "Couldn’t reach your server. Check your connection." to "Try again"
+}
+
+private fun nowSeconds(): Long = kotlin.time.Clock.System.now().epochSeconds
+
+/**
+ * The sheet itself, in the standard [WpSheet]. [scope] outlives the sheet, so closing it still cancels a sign-in under
+ * way. [connected] runs once the provider has the reader signed in, before the sheet closes itself.
+ */
+@Composable
+internal fun AiConnectSheet(
+    request: AiSheetRequest, client: WordPerchClient, server: String, surface: String, scope: CoroutineScope,
+    open: (String) -> Unit, copy: (String) -> Unit, modifier: Modifier, close: () -> Unit, connected: () -> Unit,
+    /** For renders: the step to show at once. */
+    initial: AiStep? = null,
+) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val connection = request.connection
+    var attempt by remember { mutableIntStateOf(0) }
+    var step by remember { mutableStateOf(initial ?: AiStep.STARTING) }
+    var started by remember { mutableStateOf<AiSignInStarted?>(null) }
+    var qr by remember { mutableStateOf<String?>(null) }
+    var qrExpires by remember { mutableStateOf(0L) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var copied by remember { mutableStateOf(false) }
+    val finish by rememberUpdatedState(connected)
+    val done by rememberUpdatedState(close)
+
+    suspend fun showQr() {
+        val handoff = client.aiHandoff(connection.provider, if (tv) "tv" else surface)
+        qr = "${server.trimEnd('/')}/reader/?connect=${connection.provider}&handoff=${handoff.reference}"
+        qrExpires = handoff.expiresAt
+        step = AiStep.QR
+    }
+
+    // Start (and start again): the QR code on a TV, the key field, or the provider's own sign-in.
+    LaunchedEffect(attempt) {
+        if (initial != null && attempt == 0 && initial != AiStep.STARTING) return@LaunchedEffect
+        problem = null
+        try {
+            when {
+                request.tv -> showQr()
+                connection.method == "api_key" -> step = AiStep.KEY
+                else -> {
+                    val begun = request.reference?.takeIf { attempt == 0 }
+                        ?.let { client.redeemAiHandoff(connection.provider, it, surface) }
+                        ?: client.beginAiSignIn(connection.provider, surface)
+                    started = begun
+                    step = if (begun.userCode != null) AiStep.CODE else AiStep.PASTE
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            problem = (e as? ApiException)?.code?.let(::aiProblem)
+            step = AiStep.FAILED
+        }
+    }
+    // A device code: the server collects the token; the sheet only asks how the sign-in stands.
+    LaunchedEffect(step, started) {
+        val flow = started ?: return@LaunchedEffect
+        if (step != AiStep.CODE) return@LaunchedEffect
+        while (true) {
+            delay(3000)
+            if (nowSeconds() >= flow.expiresAt) { step = AiStep.EXPIRED; return@LaunchedEffect }
+            val now = runCatching { client.aiSignInProgress(connection.provider, flow.flow).state }.getOrNull() ?: continue
+            step = when (now) {
+                "connected" -> AiStep.DONE
+                "refused" -> AiStep.REFUSED
+                "expired" -> AiStep.EXPIRED
+                "cancelled" -> AiStep.CANCELLED
+                else -> continue
+            }
+            return@LaunchedEffect
+        }
+    }
+    // A QR code: the reader finishes on their phone, so watch for the connection to appear.
+    LaunchedEffect(step, qr) {
+        if (step != AiStep.QR || qr == null) return@LaunchedEffect
+        while (true) {
+            delay(3000)
+            if (nowSeconds() >= qrExpires) { step = AiStep.EXPIRED; return@LaunchedEffect }
+            val now = runCatching { client.aiConnections().connections.firstOrNull { it.provider == connection.provider } }.getOrNull()
+            if (now?.state == "connected") { step = AiStep.DONE; return@LaunchedEffect }
+        }
+    }
+    // Done: a check, then the sheet closes itself.
+    LaunchedEffect(step) {
+        if (step != AiStep.DONE || initial == AiStep.DONE) return@LaunchedEffect
+        finish()
+        delay(1600)
+        done()
+    }
+    // Closing mid-sign-in cancels it on the server, so it stops asking the provider.
+    DisposableEffect(Unit) {
+        onDispose {
+            val flow = started
+            if (flow != null && step in setOf(AiStep.CODE, AiStep.PASTE)) scope.launch {
+                runCatching { client.cancelAiSignIn(connection.provider, flow.flow) }
+            }
+        }
+    }
+
+    val title = when (step) {
+        AiStep.DONE -> "Connected"
+        AiStep.QR -> if (tv) "Connect ${connection.label}" else "Scan to sign in"
+        else -> "Connect ${connection.label}"
+    }
+    val body = if (tv) 24f else 15f
+    WpSheet(title, modifier) {
+        // Short screens, such as a phone on its side, scroll the sheet rather than cut it off.
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(wp.metrics.sheetGap.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        when (step) {
+            AiStep.STARTING -> Waiting("Starting sign-in…")
+            AiStep.CODE -> {
+                val flow = started
+                WpText("Enter this code at ${flow?.domain ?: connection.domain} to connect your account.", body, c.text2,
+                    Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                Code(flow?.userCode.orEmpty())
+                if (!tv) WpButton(if (copied) "Copied" else "Copy code", {
+                    flow?.userCode?.let(copy); copied = true
+                }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = if (copied) WpIcons.check else WpIcons.copy)
+                WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), icon = WpIcons.externalLink)
+                Waiting("Waiting for you to finish signing in…")
+                WpButton("Scan to sign in on another device", {
+                    val gone = started
+                    started = null
+                    scope.launch {
+                        gone?.let { runCatching { client.cancelAiSignIn(connection.provider, it.flow) } }
+                        runCatching { showQr() }.onFailure { step = AiStep.FAILED }
+                    }
+                }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY, icon = WpIcons.smartphone)
+            }
+            AiStep.PASTE -> {
+                val flow = started
+                val code = rememberTextFieldState()
+                var sending by remember { mutableStateOf(false) }
+                WpText("Sign in at ${flow?.domain ?: connection.domain}, then paste the code it shows you here.", body, c.text2,
+                    Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                WpButton("Open sign-in page", { flow?.authorizeUrl?.let(open) }, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY,
+                    icon = WpIcons.externalLink)
+                WpField(code, "Paste the code from ${flow?.domain ?: connection.domain}", Modifier.fillMaxWidth(), icon = null, secret = true)
+                problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                WpButton(if (sending) "Connecting…" else "Connect", {
+                    val f = flow ?: return@WpButton
+                    sending = true
+                    scope.launch {
+                        try {
+                            client.completeAiSignIn(connection.provider, f.flow, code.text.toString().trim(), surface)
+                            step = AiStep.DONE
+                        } catch (e: Throwable) {
+                            problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t connect. Check the code and try again."
+                        } finally { sending = false }
+                    }
+                }, Modifier.fillMaxWidth(), enabled = !sending && code.text.isNotBlank())
+            }
+            AiStep.KEY -> {
+                val key = rememberTextFieldState()
+                var sending by remember { mutableStateOf(false) }
+                WpText("Your key is sealed on your server and never shown again. Only your requests use it.", body, c.text2,
+                    Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                WpField(key, "Paste your API key", Modifier.fillMaxWidth(), icon = null, secret = true)
+                problem?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Cancel", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(if (sending) "Saving…" else "Save key", {
+                        val slot = connection.credential ?: return@WpButton
+                        sending = true
+                        scope.launch {
+                            try {
+                                client.linkAiKey(slot, key.text.toString().trim())
+                                step = AiStep.DONE
+                            } catch (e: Throwable) {
+                                problem = (e as? ApiException)?.code?.let(::aiProblem) ?: "Couldn’t save the key. Check it and try again."
+                            } finally { sending = false }
+                        }
+                    }, Modifier.weight(1f), enabled = !sending && key.text.isNotBlank())
+                }
+            }
+            AiStep.QR -> {
+                WpText(if (tv) "Scan with your phone’s camera and sign in to ${connection.domain} there. This TV shows it once you’re done."
+                    else "Scan with another phone or tablet and sign in to ${connection.domain} there. It connects on all your devices.", body, c.text2,
+                    Modifier.fillMaxWidth(), lineHeight = 1.45f, align = TextAlign.Center)
+                Box(Modifier.size(if (tv) 360.dp else 220.dp).clip(RoundedCornerShape(if (tv) 24.dp else 18.dp))
+                    .background(Color(0xFFF5F5F7)).padding(if (tv) 28.dp else 18.dp), contentAlignment = Alignment.Center) {
+                    qr?.let { WpQrCode(it, "Code to scan with your phone's camera", Modifier.fillMaxSize()) }
+                }
+                Waiting(if (tv) "Waiting for you to finish on your phone…" else "Waiting for you to finish on the other device…")
+                WpButton(if (tv) "Done" else "Cancel", close, Modifier.fillMaxWidth(), kind = ButtonKind.SECONDARY)
+            }
+            AiStep.DONE -> {
+                Box(Modifier.size(if (tv) 88.dp else 64.dp).clip(CircleShape).background(c.selected), contentAlignment = Alignment.Center) {
+                    WpIconView(WpIcons.check, if (tv) 44f else 32f, c.text1)
+                }
+                WpText("${connection.label} is connected. Your sign-in stays on your server.", body, c.text2,
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center, lineHeight = 1.45f)
+            }
+            AiStep.EXPIRED, AiStep.REFUSED, AiStep.CANCELLED, AiStep.FAILED -> {
+                val (words, again) = aiEnding(step, started?.domain ?: connection.domain)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    WpIconView(WpIcons.circleAlert, if (tv) 28f else 20f, c.text2)
+                    WpText(problem ?: words, body, c.text2, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 1.45f)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Close", close, Modifier.weight(1f), kind = ButtonKind.SECONDARY)
+                    WpButton(again, { started = null; qr = null; step = AiStep.STARTING; attempt++ }, Modifier.weight(1f))
+                }
+            }
+        }
+        }
+    }
+}
+
+/** What the server's refusal means for the reader, or null to use the step's own words. */
+internal fun aiProblem(code: String): String? = when {
+    code.endsWith("_sign_in_busy") -> "Too many sign-ins at once. Wait a minute, then try again."
+    code.endsWith("_sign_in_code_format") -> "That doesn’t look like the code. Copy it again and paste it here."
+    code.endsWith("_sign_in_invalid") -> "That sign-in ended. Start again to get a new one."
+    code.endsWith("_handoff_invalid") -> "That QR code was already used or has expired. Show a new one and scan again."
+    code == "ai_provider_not_found" -> "Your server’s owner turned this provider off."
+    code.startsWith("credential_") -> "Couldn’t save the key. Check it and try again."
+    else -> null
+}
+
+/** The device code, one fixed-width cell per character so it reads as monospace in every font. */
+@Composable
+private fun Code(code: String) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val cell = if (tv) 54.dp else 36.dp
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 20.dp else 14.dp)).background(c.control)
+        .padding(vertical = if (tv) 22.dp else 16.dp).semantics(mergeDescendants = true) {
+            contentDescription = "Code " + code.toList().joinToString(" ")
+        }, horizontalArrangement = Arrangement.Center) {
+        for (ch in code) Box(Modifier.width(if (ch == '-') cell / 2 else cell), contentAlignment = Alignment.Center) {
+            WpText(ch.toString(), if (tv) 48f else 32f, if (ch == '-') c.text3 else c.text1, weight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** A calm spinner beside what the sheet is waiting for. */
+@Composable
+private fun Waiting(words: String) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val turn by rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart))
+    Row(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        val color = c.text3
+        Canvas(Modifier.size(if (tv) 26.dp else 18.dp)) {
+            val stroke = size.minDimension / 9
+            drawArc(color.copy(alpha = 0.25f), 0f, 360f, false, Offset(stroke / 2, stroke / 2),
+                Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+            drawArc(color, turn, 90f, false, Offset(stroke / 2, stroke / 2),
+                Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+        WpText(words, if (tv) 22f else 14f, c.text3)
+    }
+}

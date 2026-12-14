@@ -225,6 +225,30 @@ class WordPerchClient(
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
+    // AI providers the reader signs in to with their own account (#101). [surface] is "phone", "tablet", "desktop" or
+    // "web": where the reader is. A TV reads the connections and may show a QR code, but never signs in.
+    suspend fun aiConnections(): AiConnections = http.get("api/v2/me/ai").ok()
+    suspend fun beginAiSignIn(provider: String, surface: String): AiSignInStarted =
+        http.post("api/v2/me/ai/$provider/sign-in") { mutation(); header("X-WordPerch-Surface", surface) }.ok()
+    suspend fun aiSignInProgress(provider: String, flow: String): AiSignInProgress = http.get("api/v2/me/ai/$provider/sign-in/$flow").ok()
+    /** Passes the provider's code once. Only the account category comes back. */
+    suspend fun completeAiSignIn(provider: String, flow: String, code: String, surface: String): AiAccount =
+        http.post("api/v2/me/ai/$provider/sign-in/$flow") {
+            mutation(); header("X-WordPerch-Surface", surface); contentType(ContentType.Application.Json); setBody(AiCode(code))
+        }.ok()
+    suspend fun cancelAiSignIn(provider: String, flow: String) { http.delete("api/v2/me/ai/$provider/sign-in/$flow") { mutation() }.ok<Unit>() }
+    suspend fun aiHandoff(provider: String, surface: String): AiHandoff =
+        http.post("api/v2/me/ai/$provider/handoff") { mutation(); header("X-WordPerch-Surface", surface) }.ok()
+    suspend fun redeemAiHandoff(provider: String, reference: String, surface: String): AiSignInStarted =
+        http.post("api/v2/me/ai/$provider/handoff/redeem") {
+            mutation(); header("X-WordPerch-Surface", surface); contentType(ContentType.Application.Json); setBody(AiHandoffRedeem(reference))
+        }.ok()
+    suspend fun disconnectAi(provider: String): AiDisconnected = http.delete("api/v2/me/ai/$provider") { mutation() }.ok()
+    /** Seals an API key in this reader's vault slot (`kind/provider`). The key is never returned. */
+    suspend fun linkAiKey(credential: String, key: String) {
+        linkCredential(credential.substringBefore('/'), credential.substringAfter('/'), key)
+    }
+
     suspend fun bookPrivacy(book: String, change: BookPrivacy, expectedReader: String? = null): BookPrivacy =
         http.put("api/v2/me/books/$book/intelligence") {
             if (expectedReader != null) header("X-WordPerch-Reader", expectedReader)
