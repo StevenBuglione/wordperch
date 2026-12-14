@@ -21,9 +21,13 @@ class LiveEngineTest {
         assumeTrue("set -Pwordperch.test.engines to run the live sandbox checks", sockets.isNotEmpty())
         return sockets.map { path ->
             val kind = if ("podman" in path) EngineKind.PODMAN else EngineKind.DOCKER
-            val status = EngineDiscovery.detect(listOf(EngineSocket(kind, Path.of(path), rootless = true)), allowRootful = false)
+            // On macOS and Windows the engine runs in the user's own virtual machine (#179).
+            val vm = HostSystem.current() != HostSystem.LINUX
+            val socket = EngineSocket(kind, Path.of(path), rootless = !vm, virtualMachine = vm, namedPipe = path.startsWith(EngineDiscovery.PIPE_PREFIX))
+            val status = EngineDiscovery.detect(listOf(socket), allowRootful = false)
             assertIs<EngineStatus.Ready>(status, "$kind at the named socket")
-            assertTrue(status.facts.rootless)
+            assertTrue(status.facts.rootless || status.facts.virtualMachine)
+            println("live engine: ${status.facts}")
             kind to AgentRuntime(status, ByteArray(32).also(SecureRandom()::nextBytes))
         }
     }

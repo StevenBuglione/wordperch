@@ -26,4 +26,12 @@ tasks.test {
     providers.gradleProperty("wordperch.test.engines").orNull?.let { systemProperty("wordperch.test.engines", it) }
     // A static build of tools/dev/opencode/egress for the proxy checks; without it they use the lab's local image.
     providers.gradleProperty("wordperch.test.egress").orNull?.let { systemProperty("wordperch.test.egress", it) }
+    // -Pwordperch.test.detect=<expected> runs detection on this computer's standard places (#179): ready, none or not-running.
+    providers.gradleProperty("wordperch.test.detect").orNull?.let {
+        systemProperty("wordperch.test.detect", it)
+        // Only this opt-in check sees the real folders where an engine listens; every other test keeps the sealed home.
+        systemProperty("wordperch.test.realHome", System.getProperty("user.home"))
+        System.getenv("TMPDIR")?.let { tmp -> systemProperty("wordperch.test.realTmp", tmp) }
+        System.getenv("XDG_RUNTIME_DIR")?.let { run -> systemProperty("wordperch.test.realRuntime", run) }
+    }
 }

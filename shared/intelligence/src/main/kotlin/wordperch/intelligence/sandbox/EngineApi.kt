@@ -124,18 +124,18 @@ class UnixSocketTransport(val socket: Path) : EngineTransport {
             return status to headers
         }
 
-        private fun readExactly(input: InputStream, size: Int): ByteArray {
+        internal fun readExactly(input: InputStream, size: Int): ByteArray {
             if (size !in 0..LIMIT) throw java.io.IOException("reply too large")
             return input.readNBytes(size).also { if (it.size != size) throw java.io.EOFException() }
         }
 
-        private fun readLimited(input: InputStream): ByteArray {
+        internal fun readLimited(input: InputStream): ByteArray {
             val bytes = input.readNBytes(LIMIT + 1)
             if (bytes.size > LIMIT) throw java.io.IOException("reply too large")
             return bytes
         }
 
-        private fun readChunked(input: InputStream): ByteArray {
+        internal fun readChunked(input: InputStream): ByteArray {
             val out = ByteArrayOutputStream()
             while (true) {
                 val size = readLine(input).substringBefore(';').trim().toInt(16)

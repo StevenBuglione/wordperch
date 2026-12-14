@@ -133,6 +133,22 @@ systemctl --user enable --now wordperch-stable.service wordperch-tv.service word
 
 The host must stay powered on and reachable. User lingering enables startup before desktop login and affects other enabled user services too. Check with `loginctl show-user "$USER" -p Linger`.
 
+### Container engine for agent tasks
+
+Agent programs such as Claude run only in containers that the server starts through the [agent runtime](../../docs/v2.0/platform/agent-runtime.md). Without an engine, agent tasks show "Needs Docker or Podman on your server" and tool-free tasks keep working. WordPerch looks only at each engine's standard place, as the user the server runs as, and never pulls an image.
+
+| System | Engine | Setup | Where WordPerch looks |
+| --- | --- | --- | --- |
+| Linux | Rootless Podman (preferred) | Install Podman, then `systemctl --user enable --now podman.socket`. | `$XDG_RUNTIME_DIR/podman/podman.sock` |
+| Linux | Rootless Docker | Install Docker's rootless extras, then `dockerd-rootless-setuptool.sh install` and `systemctl --user enable --now docker`. | `$XDG_RUNTIME_DIR/docker.sock` |
+| Linux | Rootful Docker or Podman | Not recommended. Used only when the owner allows it, and then always with a warning, because its socket controls the whole computer. | `/run/podman/podman.sock`, `/run/docker.sock`, `/var/run/docker.sock` |
+| macOS | Podman machine (preferred) | `podman machine init`, then `podman machine start`. Start it again after each restart. | `$TMPDIR/podman/podman-machine-default-api.sock` (Podman 5) or `~/.local/share/containers/podman/machine/…/podman.sock` (Podman 4) |
+| macOS | Docker Desktop | Install and open Docker Desktop. Turn on **Start Docker Desktop when you sign in**, and keep the user signed in. | `~/.docker/run/docker.sock` |
+
+On Linux, the server and its engine must run as the same user. The socket must belong to that user, and a rootless engine must report itself rootless. On macOS, the engine runs its containers in a Linux virtual machine that belongs to the signed-in user. Root inside that machine is not root on the Mac, so Docker Desktop needs no rootful consent there. The socket must still belong to the server's user. The shared `/var/run/docker.sock` link is never used, because it can lead to another user's engine. If an engine is installed but not running, the server says so: "Docker or Podman is installed but not running on your server. Start it, then check again".
+
+Windows (Podman machine or Docker Desktop on their named pipes) is designed and tested only with stand-ins so far. See the [agent runtime record](../../docs/v2.0/platform/agent-runtime.md#macos-and-windows). Running the server inside WSL counts as Linux.
+
 ## Native iPhone
 
 Sign in to the Mac desktop with the account that owns the signing identity. The SSH command runs a one-time build in that user's login session so Xcode can use the usual keychain. Approve any signing prompt on the Mac. Never put a keychain password in a build script. A successful local development signature does not confirm App Store Connect access.

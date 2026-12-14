@@ -7,7 +7,7 @@
 | Part | Behaviour |
 | --- | --- |
 | Engine API client (`EngineApi.kt`) | Speaks the Docker Engine API over the engine's Unix socket. Rootless and rootful Docker and Podman all serve it. WordPerch never runs the engine's command-line program and never pulls an image. |
-| Engine detection (`Engines.kt`) | Looks only at the standard sockets. Order of preference: rootless Podman, rootless Docker, then rootful Podman and Docker. A rootless socket must belong to the server's user, and the engine must report that it runs rootless. Podman's compatible `/info` can omit that, so Podman's own API is asked. A rootful engine is refused unless the owner allows it, and then it always carries a warning that its socket is root-equivalent. With no engine, the status is "Needs Docker or Podman on your server". |
+| Engine detection (`Engines.kt`) | Looks only at the standard places for the server's operating system (`EngineDiscovery.standard`). On Linux the order of preference is rootless Podman, rootless Docker, then rootful Podman and Docker. A rootless socket must belong to the server's user, and the engine must report that it runs rootless. Podman's compatible `/info` can omit that, so Podman's own API is asked. A rootful engine is refused unless the owner allows it, and then it always carries a warning that its socket is root-equivalent. macOS and Windows are described [below](#macos-and-windows). With no engine, the status is "Needs Docker or Podman on your server". If an engine's socket is there but nothing answers, it is "Docker or Podman is installed but not running on your server. Start it, then check again". |
 | Sandbox shape and gate (`Sandbox.kt`) | Builds the create request for three roles: agent, volume preparation and egress proxy. The gate refuses any request that is missing or weakens a setting before the container exists. |
 | Read-back | After the engine creates the container, its inspection must show every setting. A failed check removes the container unstarted. Podman's compatible API lists dropped capabilities by name rather than `ALL`, so for Podman the runtime reads the bounding and effective capability sets from Podman's own API. |
 | Runtime manager (`AgentRuntime.kt`) | Resolves local images, makes per-reader volumes, creates the internal and egress networks, and starts attached containers. It also sweeps leftover containers at startup. Nothing starts without an engine, and there is no host-process fallback. |
@@ -112,6 +112,28 @@ The owner's **AI and X-Ray** page in the browser starts with an **Agent programs
 
 The Playground scenes `admin-containers-ready`, `admin-containers-rootful` and `admin-containers-unavailable` render the three states. Readers and TVs do not see this block.
 
+## macOS and Windows
+
+[#179](https://github.com/StevenBuglione/wordperch/issues/179). On both systems the engine runs its containers in a Linux virtual machine that belongs to the signed-in user. Detection marks such an engine `virtualMachine`. It may run as root inside its own machine (Docker Desktop does), and that is not root on the host. So it is accepted without the rootful consent and warning. The machine can reach only what the engine shares from the host, and that is the user's own files. Every container setting in the sandbox still applies inside the machine.
+
+| System | Places, in order of preference | Ownership |
+| --- | --- | --- |
+| macOS | Podman 5 machine at `$TMPDIR/podman/podman-machine-default-api.sock`, then Podman 4 machine under `~/.local/share/containers/podman/machine` (`podman.sock`, `applehv/podman.sock`, `qemu/podman.sock`), then Docker Desktop at `~/.docker/run/docker.sock` | The socket must belong to the server's user. The shared `/var/run/docker.sock` is only a link to some user's socket, so it is not a candidate. Without `/proc`, the user id is read from a new temporary file. |
+| Windows | Named pipes `\\.\pipe\podman-machine-default`, `\\.\pipe\dockerDesktopLinuxEngine`, `\\.\pipe\docker_engine` | A pipe has no owner to compare. Its access list admits only its owner (and, for Docker Desktop, the `docker-users` group), so a refused connection is skipped. Podman can answer on `docker_engine`. The engine's own version report then names it Podman, so its capabilities are read from Podman's API. |
+
+`NamedPipeTransport.kt` speaks the same HTTP/1.1 as the Unix socket, one request per connection. It opens the pipe for overlapped I/O, so reading a container's output never blocks writing its input. Standard input ends with a zero-length message, which is how the engines' pipe servers read a closed write side. **This transport has not run on Windows.** It is tested only with an in-memory pipe. Before Windows is supported, the live checks must pass there, including the end of standard input.
+
+### Verified on a Mac
+
+On December 14, 2026, the checks ran on an M1 Mac mini with 16 GB, macOS 26.4 (25E246) and Temurin 25.0.4. Docker Desktop 4.67.0 (CLI 29.3.1) was installed but not running. Its socket file was still at `~/.docker/run/docker.sock`, owned by the user.
+
+- Detection on the Mac's own folders found that socket. It got no answer and reported "Docker or Podman is installed but not running on your server. Start it, then check again". Nothing was started.
+- The detection and pipe tests passed on the Mac's Java: 14 tests, including refusing to start anything without an engine and finding the user id without `/proc`.
+
+The Mac's Gradle cache lacked two library jars, and `--offline` refused to fetch them. So the test classes and their jars were built on the workstation and copied to the Mac. JUnit then ran there directly. Nothing was downloaded or installed on the Mac.
+
+The live sandbox checks with a running engine are still open on macOS. They need Docker Desktop started and an `arm64` `alpine:3.22` image already on it.
+
 ## Verification
 
 ```sh
@@ -133,11 +155,20 @@ tools/dev/claude_reader_lab.py --check                              # Podman, no
 WORDPERCH_CLAUDE_ENGINE=docker tools/dev/claude_reader_lab.py --check
 ```
 
+Detection on this computer's own standard places, with no socket named, runs when you say what to expect: `ready`, `none` or `not-running`. Only this check sees the real home and temporary folder.
+
+```sh
+tools/dev/gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sandbox.LiveDetectionTest' -Pwordperch.test.detect=ready
+# On a Mac with Docker Desktop running and arm64 alpine:3.22 loaded:
+./gradlew :shared:intelligence:test --tests 'wordperch.intelligence.sandbox.Live*' \
+  -Pwordperch.test.detect=ready -Pwordperch.test.engines=$HOME/.docker/run/docker.sock
+```
+
 ## Next slices
 
 1. Done: Claude on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)).
 2. Done: the egress proxy container ([#176](https://github.com/StevenBuglione/wordperch/issues/176)). Shipping the proxy binary with the server and turning its log into task receipts come with #155.
 3. Build recipe images from a `HarnessRecipe`, with verification, update and rollback.
 4. Done: the owner's status for the engine and each harness ([#178](https://github.com/StevenBuglione/wordperch/issues/178), see *Owner status*). Recipe images must carry the two harness labels.
-5. Check engines on macOS and Windows.
+5. Check engines on macOS and Windows: detection is done, and a stopped Docker Desktop has been checked on a Mac. The live checks with a running engine on macOS, and everything on Windows hardware, are still to do (#179).
 6. Move the OpenCode lab launcher onto the runtime.

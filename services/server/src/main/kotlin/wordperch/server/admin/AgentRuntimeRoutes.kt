@@ -3,7 +3,6 @@ package wordperch.server.admin
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
-import java.nio.file.Path
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -55,10 +54,11 @@ internal fun interface AgentRuntimeProbe {
                 synchronized(this) {
                     val now = System.nanoTime()
                     cached?.takeIf { now - it.first < 10_000_000_000L }?.let { return@AgentRuntimeProbe it.second }
-                    val runtime = env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() }?.let { Path.of(it) }
+                    // The standard places for this system: Linux sockets, or the Mac's and Windows' per-user engines (#179).
+                    val places = EngineDiscovery.standard(env = { name -> env[name]?.takeIf { it.isNotBlank() } })
                     // A rootful engine is reported with its warning; whether agents may use it is the runtime's call.
-                    val status: EngineStatus = runCatching { EngineDiscovery.detect(EngineDiscovery.candidates(runtime), allowRootful = true) }
-                        .getOrElse { EngineStatus.Unavailable("Needs Docker or Podman on your server") }
+                    val status: EngineStatus = runCatching { EngineDiscovery.detect(places, allowRootful = true) }
+                        .getOrElse { EngineStatus.Unavailable(EngineDiscovery.NONE) }
                     RuntimeStatus.report(status, harnesses()).also { cached = now to it }
                 }
             }
