@@ -116,8 +116,21 @@ class SeriesVolumesTest {
         error("The catalog never listed $count books")
     }
 
+    /**
+     * [path] once the reader's catalog is ready. The book list answers while the first sync is still running, but a
+     * series and next-issue answer 503 catalog_not_ready until it finishes, which on a busy machine can be a moment later.
+     */
+    private suspend fun ApplicationTestBuilder.settled(session: String, path: String): HttpResponse {
+        repeat(100) {
+            val response = get(session, path)
+            if (response.status != HttpStatusCode.ServiceUnavailable) return response
+            delay(100)
+        }
+        error("$path never stopped answering 503")
+    }
+
     private suspend fun ApplicationTestBuilder.series(session: String, id: String): JsonObject {
-        val response = get(session, "series/$id")
+        val response = settled(session, "series/$id")
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
         return json(response)
     }
@@ -125,7 +138,7 @@ class SeriesVolumesTest {
     private fun JsonObject.missing() = this["missing"]?.jsonArray?.map { it.jsonPrimitive.int }.orEmpty()
 
     private suspend fun ApplicationTestBuilder.next(session: String, book: String): Pair<String?, List<Int>> {
-        val response = get(session, "books/$book/next-issue")
+        val response = settled(session, "books/$book/next-issue")
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
         val body = json(response)
         val next = (body["book"] as? JsonObject)?.get("title")?.jsonPrimitive?.content
@@ -151,7 +164,7 @@ class SeriesVolumesTest {
 
         // Bob's libraries don't hold the series, so it isn't there for him at all.
         books(bob, 1)
-        assertEquals(HttpStatusCode.NotFound, get(bob, "series/$seriesId").status)
+        assertEquals(HttpStatusCode.NotFound, settled(bob, "series/$seriesId").status)
     }
 
     @Test
