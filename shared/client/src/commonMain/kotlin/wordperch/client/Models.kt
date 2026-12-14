@@ -26,6 +26,8 @@ import kotlinx.serialization.json.JsonElement
     val id: ProviderId, val name: String, val author: String? = null, val authorId: ProviderId? = null, val books: List<ShelfBook> = emptyList(),
     val summary: String? = null, val genres: List<String> = emptyList(), val firstYear: Int? = null, val lastYear: Int? = null,
     val next: String? = null, val read: Int = 0,
+    /** The whole volume numbers the reader's libraries lack (#136): dimmed placeholders that open nothing. */
+    val missing: List<Int> = emptyList(),
 )
 @Serializable data class AuthorDetail(
     val id: ProviderId, val name: String, val books: List<ShelfBook> = emptyList(), val read: Int = 0, val reading: Int = 0, val series: Int = 0,
@@ -104,7 +106,8 @@ import kotlinx.serialization.json.JsonElement
     val series: String? = null, val number: String? = null,
 )
 /** The issue to read after a comic (#125), or null at the end of its series. */
-@Serializable data class NextIssue(val book: ShelfBook? = null)
+/** The next issue, and the issues before it that the reader's library lacks, which reading on skips (#136). */
+@Serializable data class NextIssue(val book: ShelfBook? = null, val skipped: List<Int> = emptyList())
 /** A word on a page as printed: its stretch of the chapter's text, and its box as fractions of the page from the top left. */
 @Serializable data class PdfWord(val start: Int, val end: Int, val x: Float, val y: Float, val w: Float, val h: Float, val text: String)
 /** The words on one page of a text PDF, in reading order, in chapter [href]. A scan's pages have none. */
@@ -229,6 +232,8 @@ import kotlinx.serialization.json.JsonElement
     val wordsLeft: Int? = null, val words: Int? = null,
     /** Another reader lent the book to this one (#100): from whom, and until when. */
     val loan: BorrowedLoan? = null,
+    /** A line about where the book falls, such as "Book 4 isn't in your library" under Next in your series (#136). */
+    val note: String? = null,
 )
 /** A way back into the book in progress: a recap, the cast, a quiz or new notes. */
 @Serializable data class CatchUp(val kind: String, val title: String, val body: String)

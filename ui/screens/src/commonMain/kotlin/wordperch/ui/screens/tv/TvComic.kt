@@ -1,5 +1,6 @@
 package wordperch.ui.screens.tv
 
+import wordperch.reader.SeriesVolumes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +95,10 @@ private fun TvComicPages(model: AppModel, client: WordPerchClient, bookId: Strin
     LaunchedEffect(bookId, open.editionId) { marks.load(bookId) }
     val prefs = remember(layout, bookId) { ComicPrefs(look.deviceStore, comicKey(layout, bookId), layout.direction) }
     var next by remember(bookId) { mutableStateOf<ShelfBook?>(null) }
-    LaunchedEffect(bookId) { next = runCatching { client.nextIssue(bookId, display = true).book }.getOrNull() }
+    var skipped by remember(bookId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(bookId) {
+        runCatching { client.nextIssue(bookId, display = true) }.getOrNull()?.let { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+    }
     // A TV has no scroll: one page or two.
     val two = prefs.layout(wide = true) != "single"
     val views = remember(layout, two) { comicViews(layout.pages, two) }
@@ -183,7 +187,7 @@ private fun TvComicPages(model: AppModel, client: WordPerchClient, bookId: Strin
             }
             Box(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.TopCenter) {
                 if (atEnd) {
-                    TvComicEnd(open.title, next)
+                    TvComicEnd(open.title, next, skipped)
                     return@Box
                 }
                 val pages = views[view]
@@ -214,7 +218,7 @@ private fun TvComicPages(model: AppModel, client: WordPerchClient, bookId: Strin
 
 /** The end of an issue on the TV: Select opens the next one, or goes back when there isn't one. */
 @Composable
-private fun TvComicEnd(title: String, next: ShelfBook?) {
+private fun TvComicEnd(title: String, next: ShelfBook?, skipped: String? = null) {
     val c = wp.colors
     Box(Modifier.fillMaxSize().padding(bottom = 120.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 760.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -226,6 +230,7 @@ private fun TvComicEnd(title: String, next: ShelfBook?) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     WpText("Next issue", 20f, c.textOnPrimary.copy(alpha = 0.8f), weight = FontWeight.SemiBold)
                     WpText(next.title, 32f, c.textOnPrimary, weight = FontWeight.SemiBold, maxLines = 2)
+                    skipped?.let { WpText(it, 22f, c.textOnPrimary.copy(alpha = 0.8f), maxLines = 2) }
                     WpText("Select to read it", 20f, c.textOnPrimary.copy(alpha = 0.8f))
                 }
             } else {

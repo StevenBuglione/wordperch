@@ -659,6 +659,40 @@ internal class Catalog(
     }
 
     /** The Kavita series of each of these books. */
+    /**
+     * What the catalog knows of series [id]'s expected book count (#136), and whether it was read for the series as it
+     * is now and within a week. Null for a series the catalog doesn't have.
+     */
+    fun seriesTotal(id: String, now: Long): SeriesTotal? {
+        val (from, series) = ids.parse(id) ?: return null
+        val upstream = series.toLongOrNull() ?: return null
+        return store.dataSource.connection.use { db ->
+            db.prepareStatement("""
+                SELECT total_count, total_for IS changed_at AND total_checked_at >= ? FROM catalog_series WHERE connection_id=? AND upstream_id=?
+            """).use { st ->
+                st.setLong(1, now - SERIES_TOTAL_SECONDS); st.setString(2, from); st.setLong(3, upstream)
+                st.executeQuery().use { r ->
+                    if (!r.next()) null else {
+                        val total = r.getInt(1).takeIf { !r.wasNull() }
+                        SeriesTotal(from, series, total, r.getInt(2) == 1)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Keeps the count [total] read for series [upstream] just now, for the series as it is now. */
+    fun keepSeriesTotal(from: String, upstream: String, total: Int?, now: Long) {
+        val id = upstream.toLongOrNull() ?: return
+        store.dataSource.connection.use { db ->
+            db.prepareStatement("UPDATE catalog_series SET total_count=?, total_for=changed_at, total_checked_at=? WHERE connection_id=? AND upstream_id=?").use { st ->
+                if (total != null && total in 1..100_000) st.setInt(1, total) else st.setNull(1, java.sql.Types.INTEGER)
+                st.setLong(2, now); st.setString(3, from); st.setLong(4, id)
+                st.executeUpdate()
+            }
+        }
+    }
+
     fun seriesOf(books: Collection<String>): Map<String, String> = if (books.isEmpty()) emptyMap() else store.dataSource.connection.use { db ->
         db.prepareStatement("""
             SELECT book_id, upstream_series, connection_id FROM catalog_book WHERE book_id IN (${books.joinToString(",") { "?" }})
@@ -764,6 +798,12 @@ internal data class CatalogBook(
 ) {
     val author: String? get() = writers.firstOrNull()?.name
 }
+/** A series' expected book count as the catalog keeps it; [fresh] when there's no need to ask the library again. */
+internal data class SeriesTotal(val connection: String, val upstream: String, val total: Int?, val fresh: Boolean)
+
+/** How long a series' expected count is trusted before the library is asked again. */
+internal const val SERIES_TOTAL_SECONDS = 7 * 24 * 60 * 60L
+
 internal data class CatalogSeries(
     val id: String, val name: String, val books: Int, val author: String?, val firstYear: Int?, val lastYear: Int?, val addedAt: String, val firstBook: String?,
 )

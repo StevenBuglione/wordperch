@@ -1,5 +1,15 @@
 package wordperch.ui.screens.library
 
+import wordperch.ui.kit.rememberInteraction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import wordperch.reader.SeriesVolumes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -221,13 +231,11 @@ internal fun SeriesDetailPane(model: AppModel, id: String, modifier: Modifier = 
         Column(verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
             WpText(detail.name, if (tv) 64f else if (wp.isPhone) 30f else 36f, c.text1, Modifier.semantics { heading() }, book = true, maxLines = 2)
             val years = listOfNotNull(detail.firstYear, detail.lastYear).distinct().joinToString("–")
-            val line = listOfNotNull(detail.author, if (detail.books.size == 1) "1 book in your library" else "${detail.books.size} books in your library", years.ifEmpty { null }).joinToString(". ") +
-                if (detail.read > 0) ". You finished ${detail.read}." else "."
-            WpText(line, if (tv) 26f else 15f, c.text2, maxLines = 2)
+            listOfNotNull(detail.author, years.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let { WpText(it, if (tv) 26f else 15f, c.text2, maxLines = 2) }
+            // "7 of 9 owned · 5 read": the volumes the library lacks count toward the series (#136).
+            WpText(SeriesVolumes.summary(detail.books.size, detail.missing.size, detail.read), if (tv) 24f else 14f, c.text3, maxLines = 1)
             if (reading != null) {
-                val number = detail.books.indexOf(reading) + 1
-                WpProgressLine(reading.progressPercent / 100f, "Book $number of ${detail.books.size}, ${reading.progressPercent}% into ${reading.title}",
-                    Modifier.padding(top = 4.dp), color = c.text3)
+                WpProgressLine(reading.progressPercent / 100f, readingLine(detail, reading), Modifier.padding(top = 4.dp), color = c.text3)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -244,11 +252,11 @@ internal fun SeriesDetailPane(model: AppModel, id: String, modifier: Modifier = 
                 WpButton("More by ${detail.author}", { model.open(Route.Shelf("author", aid, detail.author.orEmpty())) }, kind = ButtonKind.SECONDARY)
             }
         }
-        BookStrip(model, detail.books, numbered = true)
+        VolumeStrip(model, seriesVolumes(detail.books, detail.missing))
         if (reading != null) {
             Column(verticalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 8.dp)) {
                 SectionHeading("Where you are")
-                val number = detail.books.indexOf(reading) + 1
+                val number = reading.number?.let(::formatNumber) ?: "${detail.books.indexOf(reading) + 1}"
                 WpText("Book $number, ${reading.title}. ${reading.progressPercent}% read.", if (tv) 26f else 16f, c.text1, book = true, maxLines = 2)
                 if (model.canAsk) Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 10.dp)) {
                     WpButton("Recap ${detail.name} so far", { model.ask(CatchUpAsk.RECAP, reading.id, reading.title) }, kind = ButtonKind.DIMMED, compact = !tv)
@@ -451,6 +459,93 @@ internal fun BookStrip(model: AppModel, books: List<ShelfBook>, numbered: Boolea
                 WpText(statusLine(b), if (tv) 20f else 12f, c.text3, maxLines = 1)
             }
         }
+    }
+}
+
+/** One place in a series (#136): a book the reader has, or a volume their library lacks. */
+internal sealed interface SeriesVolume {
+    data class Owned(val book: ShelfBook) : SeriesVolume
+    data class Missing(val number: Int) : SeriesVolume
+}
+
+/**
+ * A series' books and missing volumes in number order: missing 3 goes before the first book numbered above 3, missing
+ * volumes past the last numbered book follow it, and books without a number come last, as the server orders them.
+ */
+internal fun seriesVolumes(books: List<ShelfBook>, missing: List<Int>): List<SeriesVolume> {
+    val gaps = ArrayDeque(missing.distinct().sorted())
+    val out = ArrayList<SeriesVolume>(books.size + gaps.size)
+    val (numbered, loose) = books.partition { it.number != null }
+    for (b in numbered) {
+        while (gaps.isNotEmpty() && gaps.first() < b.number!!) out += SeriesVolume.Missing(gaps.removeFirst())
+        out += SeriesVolume.Owned(b)
+    }
+    while (gaps.isNotEmpty()) out += SeriesVolume.Missing(gaps.removeFirst())
+    loose.mapTo(out) { SeriesVolume.Owned(it) }
+    return out
+}
+
+/** A series volume's state (#136): Read, Reading with how far, or Unread. */
+internal fun volumeStatus(b: ShelfBook): String = when (b.status) {
+    "finished" -> "Read"
+    "reading" -> "Reading · ${b.progressPercent}%"
+    else -> "Unread"
+}
+
+/** "Book 4 of 9, 34% into Title": by the book's own number, out of every volume the series has. */
+internal fun readingLine(detail: SeriesDetail, reading: ShelfBook): String {
+    val number = reading.number?.let(::formatNumber) ?: "${detail.books.indexOf(reading) + 1}"
+    return "Book $number of ${detail.books.size + detail.missing.size}, ${reading.progressPercent}% into ${reading.title}"
+}
+
+/**
+ * A series' volumes in order (#136): covers of the books the reader has, and dimmed placeholders for the ones their
+ * library lacks. A placeholder takes focus, so a remote moves across it, but opens nothing and asks for no cover.
+ */
+@Composable
+private fun VolumeStrip(model: AppModel, volumes: List<SeriesVolume>) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val width = if (tv) 180f else if (wp.isPhone) 92f else 112f
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(if (tv) 28.dp else 14.dp)) {
+        items(volumes, key = { v -> when (v) { is SeriesVolume.Owned -> v.book.id; is SeriesVolume.Missing -> "missing:${v.number}" } }) { v ->
+            Column(Modifier.width(width.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 6.dp)) {
+                when (v) {
+                    is SeriesVolume.Owned -> {
+                        val b = v.book
+                        WpCover(b.title, dimensions = DpSize(width.dp, (width * 1.5f).dp), radius = if (tv) 8.dp else 6.dp,
+                            onClick = { model.open(Route.Book(b.id, b.title)) }) { CoverArt(model, b.id) }
+                        WpText(if (b.number != null) "${formatNumber(b.number!!)}. ${b.title}" else b.title, if (tv) 22f else 13f, c.text2, maxLines = 2)
+                        WpText(volumeStatus(b), if (tv) 20f else 12f, if (b.status == "reading") c.text2 else c.text3, maxLines = 1)
+                    }
+                    is SeriesVolume.Missing -> {
+                        MissingVolume(v.number, width)
+                        WpText("Book ${v.number}", if (tv) 22f else 13f, c.text3, Modifier.clearAndSetSemantics { }, maxLines = 2)
+                        WpText("Missing", if (tv) 20f else 12f, c.text3.copy(alpha = 0.7f), Modifier.clearAndSetSemantics { }, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A dimmed placeholder the size of a cover, with the volume's number. */
+@Composable
+private fun MissingVolume(number: Int, width: Float) {
+    val c = wp.colors
+    val tv = wp.isTv
+    val i = rememberInteraction()
+    val shape = RoundedCornerShape(if (tv) 8.dp else 6.dp)
+    Box(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = "Book $number, not in your library" }
+            .focusable(interactionSource = i.source)
+            .size(width.dp, (width * 1.5f).dp)
+            .clip(shape)
+            .background(c.raised.copy(alpha = 0.45f))
+            .border(if (i.focused) 3.dp else 1.dp, if (i.focused) c.focusRing else c.hairline, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        WpText("$number", width * 0.32f, c.text3.copy(alpha = 0.55f), Modifier.clearAndSetSemantics { }, book = true, weight = FontWeight.Medium)
     }
 }
 

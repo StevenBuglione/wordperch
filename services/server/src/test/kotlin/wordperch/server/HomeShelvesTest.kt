@@ -39,6 +39,26 @@ class HomeShelvesTest {
         assertFalse("s2-2" in next.books, "a book in progress stays in Continue reading")
     }
 
+    @Test fun nextInYourSeriesSkipsMissingVolumesAndSaysWhich() {
+        // s1 numbered 1, 2, 2.5, 5: past 2 comes 2.5, then 5 with 3 and 4 missing. s3 numbered 1, 2, 4, 6: past 1 comes 2.
+        val numbered = library.map { b ->
+            when (b.series) {
+                "s1" -> b.copy(number = listOf(1.0, 2.0, 2.5, 5.0)[b.position - 1])
+                "s3" -> b.copy(number = listOf(1.0, 2.0, 4.0, 6.0)[b.position - 1])
+                else -> b
+            }
+        }
+        val past = history.copy(finished = history.finished + "s1-3")
+        val row = HomeShelves.curate("reader-1", day, now, 250, numbered, past).single { it.id == "series" }
+        assertEquals(setOf("s1-4", "s3-2", "s4-2"), row.books.toSet())
+        assertEquals(mapOf("s1-4" to "Books 3 and 4 aren't in your library"), row.notes)
+        // A reader who hides missing volumes isn't told.
+        assertEquals(emptyMap(), HomeShelves.curate("reader-1", day, now, 250, numbered, past, missingNotes = false).single { it.id == "series" }.notes)
+        // Out-of-order positions still read by number: 2.5 comes after 2 even when the library lists it last.
+        val shuffled = numbered.map { if (it.id == "s1-3") it.copy(position = 9) else it }
+        assertEquals(setOf("s1-3", "s3-2", "s4-2"), HomeShelves.curate("reader-1", day, now, 250, shuffled, history).single { it.id == "series" }.books.toSet())
+    }
+
     @Test fun rowsWithFewerThanThreeBooksAreLeftOut() {
         val sparse = History(setOf("s1-1"), emptySet(), emptyMap(), emptySet())
         assertNull(curate(h = sparse).firstOrNull { it.id == "series" }, "one next book isn't a row")

@@ -38,6 +38,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -223,6 +225,8 @@ private val shots = listOf(
     Shot("reader-comic-zoom", tap = 0.5f to 0.5f) { it.open(Route.Reader("75", "Sky Harbor #1")) },
     Shot("reader-comic-end") { it.open(Route.Reader("75", "Sky Harbor #1")) },
     Shot("reader-manga-end") { it.open(Route.Reader("75", "Lantern Alley #1")) },
+    // The next issue the library has is #4 (#136): the end of the issue says #2 and #3 aren't there.
+    Shot("reader-comic-end-gap") { it.open(Route.Reader("75", "Sky Harbor #1")) },
     Shot("book-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
@@ -392,6 +396,11 @@ private val shots = listOf(
     Shot("shelf-smart-edit") { it.tab("library"); it.open(Route.Shelf("shelf-edit", "shelf-unread-sf", "Unread science fiction")) },
     Shot("shelf-new-collection") { it.tab("library"); it.open(Route.Shelf("shelf-new", "collection", "New collection")) },
     Shot("shelf-arrange") { it.tab("library"); it.open(Route.Shelf("shelf-arrange", "shelf-evenings", "Long evenings")) },
+    // Owned, read and missing volumes (#136): The Tide Atlas owns 1, 2, 2.5 and 4 of 6.
+    Shot("series-gaps") { it.tab("series"); it.open(Route.Shelf("series", "s-tide", "The Tide Atlas")) },
+    Shot("series-tab") { it.tab("series") },
+    Shot("series-gaps-hidden") { it.tab("series"); it.open(Route.Shelf("series", "s-tide", "The Tide Atlas")) },
+    Shot("home-curated-series-gap", scrollTo = "What comes next in series you're reading"),
     Shot("shelves-arrange") { it.tab("library"); it.open(Route.Shelf("shelves-arrange", "", "Arrange shelves")) },
     Shot("home-shelves", scrollTo = "Long evenings"),
     Shot("book-menu-collections", clicks = listOf("Add to collection")) { it.tour = "book:75:menu" },
@@ -743,7 +752,7 @@ fun main(args: Array<String>) {
         comic = when (shot.key) {
             "reader-comic", "reader-comic-display", "reader-comic-zoom" -> "sky:2"
             "reader-comic-spread" -> "sky:5"
-            "reader-comic-end" -> "sky:10"
+            "reader-comic-end", "reader-comic-end-gap" -> "sky:10"
             "reader-manga" -> "lantern:4"
             "reader-manga-end" -> "lantern:5"
             else -> null
@@ -775,6 +784,9 @@ fun main(args: Array<String>) {
         pluginsFixture = shot.key.startsWith("plugins-"),
         pluginUiFixture = shot.key.startsWith("plugin-ui-"),
         shelvesFixture = shot.key.startsWith("shelf") || shot.key in setOf("shelves", "shelves-arrange", "home-shelves", "book-menu-collections"),
+        hideMissing = shot.key == "series-gaps-hidden",
+        comicGap = shot.key == "reader-comic-end-gap",
+        seriesNote = shot.key == "home-curated-series-gap",
         offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" },
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
@@ -898,7 +910,7 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             waitForIdle()
         }
         // The last page turned on to the end of the issue: the right side for a comic, the left for a manga (#125).
-        if (shot.key in setOf("reader-comic-end", "reader-manga-end")) {
+        if (shot.key in setOf("reader-comic-end", "reader-manga-end", "reader-comic-end-gap")) {
             val manga = shot.key == "reader-manga-end"
             if (model.isTv) onRoot().performKeyInput { pressKey(if (manga) Key.DirectionLeft else Key.DirectionRight) }
             else onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * (if (manga) 0.08f else 0.92f), height * 0.5f)) }
@@ -1051,6 +1063,26 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         shot.scrollTo?.let { label ->
             onAllNodes(androidx.compose.ui.test.hasText(label)).onFirst().performScrollTo()
             mainClock.advanceTimeBy(500)
+        }
+        // A missing volume takes the remote's focus like a cover, and Select on it opens nothing (#136).
+        if (shot.key == "series-gaps" && model.isTv) {
+            val gap = onAllNodes(androidx.compose.ui.test.hasContentDescription("Book 3, not in your library")).onFirst()
+            gap.performSemanticsAction(SemanticsActions.RequestFocus)
+            mainClock.advanceTimeBy(400)
+            gap.assertIsFocused()
+            val before = model.route
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+            mainClock.advanceTimeBy(400)
+            check(model.route == before) { "$name: a missing volume should open nothing" }
+        }
+        // The row's note sits under its covers (#136): bring the whole row up, by focus on a TV and a swipe elsewhere.
+        if (shot.key == "home-curated-series-gap") {
+            // Leviathan Wakes is the row's first book, the one with the note; Recently added's copy comes before it.
+            if (model.isTv) onAllNodes(androidx.compose.ui.test.hasContentDescription("Leviathan Wakes")).onLast()
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+            else onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.45f) }
+            mainClock.advanceTimeBy(800)
+            waitForIdle()
         }
         fun visible(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or
             androidx.compose.ui.test.hasText(label)).onFirst().assertIsDisplayed()

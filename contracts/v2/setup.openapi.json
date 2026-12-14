@@ -9054,7 +9054,8 @@
           "minutes": {"type": "integer", "minimum": 0},
           "wordsLeft": {"type": "integer", "minimum": 0, "description": "Words left from the reader's place to the end of the book."},
           "words": {"type": "integer", "minimum": 0},
-          "loan": {"$ref": "#/components/schemas/BorrowedLoan", "description": "Another reader lent the book to this one (#100)"}
+          "loan": {"$ref": "#/components/schemas/BorrowedLoan", "description": "Another reader lent the book to this one (#100)"},
+          "note": {"type": ["string", "null"], "description": "A line about where the book falls, such as \"Book 4 isn't in your library\" under Next in your series (#136)."}
         }
       },
       "CatchUp": {
@@ -9849,7 +9850,12 @@
           "firstYear": {"type": ["integer", "null"]},
           "lastYear": {"type": ["integer", "null"]},
           "next": {"type": ["string", "null"], "description": "The book to open next."},
-          "read": {"type": "integer", "minimum": 0}
+          "read": {"type": "integer", "minimum": 0},
+          "missing": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1},
+            "description": "The whole volume numbers the reader's libraries lack, from the series' own numbering and its library's expected count (#136). Empty when none, or when the reader hides missing volumes."
+          }
         }
       },
       "AuthorDetail": {
@@ -11622,7 +11628,7 @@
           "values": {
             "type": "object",
             "additionalProperties": {"type": "string"},
-            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0."
+            "description": "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136)."
           }
         }
       },
@@ -11735,7 +11741,8 @@
         "type": "object",
         "required": ["book"],
         "properties": {
-          "book": {"oneOf": [{"$ref": "#/components/schemas/ShelfBook"}, {"type": "null"}], "description": "The issue to read next, or null at the end of the series."}
+          "book": {"oneOf": [{"$ref": "#/components/schemas/ShelfBook"}, {"type": "null"}], "description": "The issue to read next, or null at the end of the series."},
+          "skipped": {"type": "array", "items": {"type": "integer", "minimum": 1}, "description": "Whole issue numbers between this issue and the next that the reader's library lacks (#136)."}
         }
       },
       "PdfWords": {

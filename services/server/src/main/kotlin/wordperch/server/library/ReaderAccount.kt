@@ -128,7 +128,12 @@ internal object ReaderAccountStore {
         // A daily nudge to read, in each phone's and tablet's own time; the device schedules it itself.
         "notify.reminder" to ("off" to { v: String -> v in REMINDER }),
         "ask.keepDays" to ("90" to { v: String -> v in setOf("7", "30", "90", "365", "0") }),
+        // Whether series show the volumes the reader's library lacks (#136): placeholders, "7 of 9", and what reading on skips.
+        "library.missingVolumes" to ("show" to { v: String -> v in setOf("show", "hide") }),
     )
+
+    /** Whether the reader chose to hide the volumes their library lacks (#136). */
+    fun hidesMissing(db: Connection, principal: String): Boolean = preferences(db, principal).values["library.missingVolumes"] == "hide"
 
     fun preferences(db: Connection, principal: String): ReaderPreferences {
         val stored = db.prepareStatement("SELECT name, value FROM reader_preference WHERE principal_id=?").use {

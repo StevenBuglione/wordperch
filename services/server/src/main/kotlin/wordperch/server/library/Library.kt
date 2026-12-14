@@ -1,5 +1,7 @@
 package wordperch.server.library
 
+import kotlinx.coroutines.withTimeoutOrNull
+import wordperch.reader.SeriesVolumes
 import wordperch.library.ProviderId
 import wordperch.plugin.api.library.AgeLimit
 import wordperch.plugin.api.library.Cover
@@ -957,10 +959,12 @@ internal class Library(
     private suspend fun seriesDetailFor(grant: Grant, id: String): SeriesDetail {
         val view = readerView(grant)
         if (!view.ready) throw ReaderFailure("catalog_not_ready")
-        return withContext(Dispatchers.IO) {
+        var hide = false
+        val detail = withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 val states = readingStates(db, grant.id)
-                val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(series = id, sort = "series", limit = 500))
+                hide = ReaderAccountStore.hidesMissing(db, grant.id)
+                val rows = inSeriesOrder(catalog.books(view.libraries.keys, view.age, BookQuery(series = id, sort = "series", limit = 500)).first)
                 if (rows.isEmpty()) throw ReaderFailure("series_not_found")
                 val books = rows.map { shelfBook(it, view.libraries, states[it.id]) }
                 val author = rows.flatMap { it.writers }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
@@ -971,6 +975,27 @@ internal class Library(
                     rows.mapNotNull { it.year }.minOrNull(), rows.mapNotNull { it.year }.maxOrNull(), next, books.count { it.status == "finished" })
             }
         }
+        // The volumes the reader's libraries lack (#136), from the numbering they have and the series' expected count.
+        if (hide) return detail
+        return detail.copy(missing = SeriesVolumes.missing(detail.books.map { it.number }, seriesTotal(grant, id)))
+    }
+
+    /**
+     * Series [id]'s expected book count from its library's metadata (#136), such as a comic's ComicInfo Count. Read
+     * when the series changed since it was last read, or a week on, and only from this server's own library, with the
+     * reader's own key; a slow or failed answer leaves the last count known.
+     */
+    private suspend fun seriesTotal(grant: Grant, id: String): Int? {
+        val now = clock.instant().epochSecond
+        val known = withContext(Dispatchers.IO) { catalog.seriesTotal(id, now) } ?: return null
+        if (known.fresh || known.connection != connection) return known.total
+        val read = withTimeoutOrNull(SERIES_TOTAL_WAIT_MS) {
+            try { Result.success(provider.seriesMetadata(ReaderLink(keyOf(grant)), known.upstream).totalCount) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        } ?: return known.total
+        val total = read.getOrNull()
+        withContext(Dispatchers.IO) { catalog.keepSeriesTotal(known.connection, known.upstream, total, now) }
+        return total
     }
 
     /*
@@ -1928,10 +1953,10 @@ internal class Library(
                     HomeShelves.curate(
                         grant.id, day, clock.instant().epochSecond,
                         wpm ?: HomeShelves.DEFAULT_WPM,
-                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title) },
+                        all.map { HomeShelves.Book(it.id, it.upstreamSeries, it.seriesBooks, it.position, it.wordCount, it.writers.map { w -> w.id }, it.genres + it.tags, it.title, it.number) },
                         HomeShelves.History(finished, touched.keys, touched,
                             ReaderAccountStore.marked(db, grant.id, "hidden").toSet() + ReaderAccountStore.marked(db, grant.id, "next"), lastFinished),
-                        themes,
+                        themes, missingNotes = !ReaderAccountStore.hidesMissing(db, grant.id),
                     ).map { row -> row to row.books.mapNotNull(byId::get) }
                 }
                 // Books back on the shelf leave Continue reading for their own row.
@@ -1969,7 +1994,7 @@ internal class Library(
                     DisplayCinemaShelf(row.id, row.title, row.why, row.theme, row.accent, row.lead, picked.map { b ->
                         (started + kavitaOnly).firstOrNull { it.first.id == b.id }?.first
                             ?: cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id] ?: shelfSummaries[b.id], coverPath(b.id, device)).copy(author = b.author)
-                    })
+                    }.map { b -> row.notes[b.id]?.let { b.copy(note = it) } ?: b })
                 }
                 val presentation = device?.let { d ->
                     readDisplayPresentation(db, grant.id, d.id)?.let { acknowledgeDisplayPresentation(db, d.id, grant.id, it.revision) }
@@ -2062,10 +2087,15 @@ internal class Library(
         val grant = if (display) displayGrant(token).second else grant(token)
         withBook(grant, id) { _, _, _, _ -> }
         val facts = catalogFacts(grant, id)
+        val hide = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderAccountStore.hidesMissing(it, grant.id) } }
         if (facts != null && facts.second.size > 1) {
-            val books = facts.second
+            val books = inSeriesOrder(facts.second) { it.number }
             val at = books.indexOfFirst { it.id == id }
-            return NextIssue(books.getOrNull(at + 1)?.takeIf { at >= 0 })
+            val next = books.getOrNull(at + 1)?.takeIf { at >= 0 }
+            // Missing issues between this one and the next are skipped, and the end of the issue says so (#136).
+            val skipped = if (hide || next == null) emptyList()
+                else SeriesVolumes.skipped(books[at].number, next.number, SeriesVolumes.missing(books.map { it.number }))
+            return NextIssue(next, skipped)
         }
         // ComicInfo, from the copy WordPerch prepared: Kavita had no series with this book in it.
         val digest = withContext(Dispatchers.IO) {
@@ -2088,10 +2118,11 @@ internal class Library(
             store.dataSource.connection.use { db ->
                 val states = readingStates(db, grant.id)
                 val (rows, _) = catalog.books(view.libraries.keys, view.age, BookQuery(text = series, except = listOf(id), sort = "series", limit = 500))
-                val next = rows.mapNotNull { book -> comicIssueNumber(book, series)?.let { book to it } }
-                    .filter { it.second > number }
-                    .minWithOrNull(compareBy({ it.second }, { it.first.position }))?.first
-                NextIssue(next?.let { shelfBook(it, view.libraries, states[it.id]) })
+                val numbered = rows.mapNotNull { book -> comicIssueNumber(book, series)?.let { book to it } }
+                val next = numbered.filter { it.second > number }.minWithOrNull(compareBy({ it.second }, { it.first.position }))
+                val skipped = if (hide || next == null) emptyList()
+                    else SeriesVolumes.skipped(number, next.second, SeriesVolumes.missing(numbered.map { it.second } + number))
+                NextIssue(next?.first?.let { shelfBook(it, view.libraries, states[it.id]) }, skipped)
             }
         }
     }
@@ -5128,6 +5159,8 @@ internal const val AGENT_BOOK_CHARS = 12_000
     val summary: String? = null, val genres: List<String> = emptyList(), val firstYear: Int? = null, val lastYear: Int? = null,
     /** The book to open next: the one being read, else the first not finished. */
     val next: String? = null, val read: Int = 0,
+    /** The whole volume numbers the reader's libraries lack (#136); empty when none, or when the reader hides them. */
+    val missing: List<Int> = emptyList(),
 )
 @Serializable internal data class AuthorDetail(
     val id: ProviderId, val name: String, val books: List<ShelfBook>, val read: Int = 0, val reading: Int = 0, val series: Int = 0,
@@ -5230,7 +5263,18 @@ internal data class OriginalEpub(val path: Path, val sha256: String, val pdf: Bo
 }
 
 /** The issue to read after this one (#125), or null at the end of the series. */
-@Serializable internal data class NextIssue(val book: ShelfBook?)
+/** The next issue, and the whole numbers before it that the reader's library lacks, which reading on skips (#136). */
+@Serializable internal data class NextIssue(val book: ShelfBook?, val skipped: List<Int> = emptyList())
+
+/** How long a series page waits for its library's expected count before showing what it knows (#136). */
+internal const val SERIES_TOTAL_WAIT_MS = 2_500L
+
+/** Books in their series' order: by their numbers, 2.5 between 2 and 3, then the library's own order for the rest. */
+internal fun inSeriesOrder(rows: List<CatalogBook>): List<CatalogBook> =
+    rows.withIndex().sortedWith(compareBy<IndexedValue<CatalogBook>>({ it.value.number == null }, { it.value.number }, { it.index })).map { it.value }
+
+internal fun <T> inSeriesOrder(rows: List<T>, number: (T) -> Double?): List<T> =
+    rows.withIndex().sortedWith(compareBy<IndexedValue<T>>({ number(it.value) == null }, { number(it.value) }, { it.index })).map { it.value }
 
 /** An issue number as ComicInfo or a title writes it: "2", "002", "2.5" or "#2"; null for "Annual". */
 internal fun issueNumber(text: String?): Double? = text?.trim()?.removePrefix("#")?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }

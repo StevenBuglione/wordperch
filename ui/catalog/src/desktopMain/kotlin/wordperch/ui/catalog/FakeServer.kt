@@ -164,6 +164,12 @@ class FakeServer(
      * shares. The shelf and household names are made up; their books are the fixture's.
      */
     private val shelvesFixture: Boolean = false,
+    /** The reader hides the volumes their library lacks (#136). */
+    hideMissing: Boolean = false,
+    /** Sky Harbor's next issue in the library is #4: #2 and #3 are missing (#136). */
+    private val comicGap: Boolean = false,
+    /** Next in your series says what it skips for its first book (#136). */
+    private val seriesNote: Boolean = false,
 ) {
     // The reader's shelves as a server keeps them between the scene's requests (#135).
     private val shelfRules = wordperch.reader.ShelfRules(genres = listOf("Science fiction"), states = listOf("unread"), maxHours = 12.0)
@@ -178,6 +184,25 @@ class FakeServer(
             shared = true, books = 4, mine = false, owner = "Sam"),
     )
     /** Each shelf's books, by fixture position: what the catalog lists when the shelf is opened. */
+    /** The reader's settings on the server, as Settings shows and changes them. */
+    private var preferences: Map<String, String> = mapOf("library.missingVolumes" to if (hideMissing) "hide" else "show")
+
+    /** A series page's answer (#136): The Tide Atlas has gaps; The Lantern Road has every book. */
+    private fun seriesFixture(id: String): wordperch.client.SeriesDetail {
+        val hide = preferences["library.missingVolumes"] == "hide"
+        fun book(id: String, title: String, number: Double, status: String = "unread", percent: Int = 0, author: String = "Mara Quell") =
+            wordperch.client.ShelfBook(id, title, "Books", author, percent, "The Tide Atlas", "s-tide", number, status = status)
+        return if (id == "s-lantern") wordperch.client.SeriesDetail("s-lantern", "The Lantern Road", "Ada Marlow", null, listOf(
+            book("lantern-1", "The Lantern Road", 1.0, "finished", 100, "Ada Marlow"), book("lantern-2", "The River Gate", 2.0, "finished", 100, "Ada Marlow"),
+            book("lantern-3", "The Last Ferry", 3.0, "finished", 100, "Ada Marlow"),
+        ), "Three mysteries along one river.", listOf("mystery"), 2001, 2004, null, 3)
+        else wordperch.client.SeriesDetail("s-tide", "The Tide Atlas", "Mara Quell", null, listOf(
+            book("tide-1", "The Tide Atlas", 1.0, "finished", 100), book("tide-2", "Salt Roads", 2.0, "reading", 34),
+            book("tide-25", "A Harbor Between", 2.5), book("tide-4", "The Drowned Bells", 4.0),
+        ), "A cartographer charts the coasts that the sea keeps rearranging.", listOf("fantasy", "sea"), 2016, 2023, "tide-2", 1,
+            missing = if (hide) emptyList() else listOf(3, 5, 6))
+    }
+
     private fun shelfBooks(id: String): List<Int> = when (id) {
         "shelf-evenings" -> listOf(0, 4, 10, 2, 6)
         "shelf-unread-sf" -> listOf(1, 4, 6, 9, 10, 11)
@@ -520,7 +545,11 @@ class FakeServer(
                         else -> "Started, then left for six months or more"
                     })
                     if (id == "season") { put("theme", "holiday"); put("accent", "pine"); put("lead", true) }
-                    put("books", JsonArray(books.map { book(fixture.book(it), tv) }))
+                    put("books", JsonArray(books.map { b ->
+                        // What reading on skips (#136): the series' third book isn't in the library.
+                        if (seriesNote && id == "series" && b == books.first()) JsonObject(book(fixture.book(b), tv) + ("note" to JsonPrimitive("Book 3 isn't in your library")))
+                        else book(fixture.book(b), tv)
+                    }))
                 })
             })
             fixture.passage?.let { p -> put("passage", buildJsonObject { put("text", p.text); p.chapter?.let { put("chapter", it) } }) }
@@ -796,6 +825,17 @@ class FakeServer(
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         if (setupFixture != null) setupAnswer(request.method.value, path, request.body.toByteArray().decodeToString())?.let { (status, body) -> return respond(body, status, type) }
         return when {
+            // A series with gaps (#136): The Tide Atlas, owned 1, 2, 2.5 and 4 of 6. Every title is made up.
+            Regex(".*/api/v2/(display/)?series").matches(path) -> ok(json.encodeToString(wordperch.client.SeriesGroups(listOf(
+                wordperch.client.SeriesGroup("s-tide", "The Tide Atlas", 4, "Mara Quell", null, 2016, 2023, 1, "reading"),
+                wordperch.client.SeriesGroup("s-lantern", "The Lantern Road", 3, "Ada Marlow", null, 2001, 2004, 3, "finished"),
+            ))))
+            Regex(".*/api/v2/(display/)?series/[^/]+").matches(path) -> ok(json.encodeToString(seriesFixture(path.substringAfterLast('/'))))
+            path.endsWith("/me/preferences") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.client.ReaderPreferences(preferences)))
+            path.endsWith("/me/preferences") && request.method == io.ktor.http.HttpMethod.Put -> {
+                preferences = preferences + json.decodeFromString<wordperch.client.ReaderPreferences>(request.body.toByteArray().decodeToString()).values
+                ok(json.encodeToString(wordperch.client.ReaderPreferences(preferences)))
+            }
             // Collections and smart shelves (#135).
             path.endsWith("/me/shelves") && request.method == io.ktor.http.HttpMethod.Get -> ok(json.encodeToString(wordperch.reader.ReaderShelves(
                 // Asked about one book, each collection says whether it holds it.
@@ -1158,7 +1198,9 @@ class FakeServer(
                         waiting.incrementAndGet()
                         try { coverGate.await() } finally { waiting.decrementAndGet() }
                     }
-                    respond(cover(fixture.book(id!!)), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
+                    // A book only a scene's own series has (#136) has no cover here, and shows its typeset title.
+                    fixture.books.firstOrNull { it.id == id }?.let { respond(cover(it), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png")) }
+                        ?: respond("""{"code":"not_found"}""", HttpStatusCode.NotFound, type)
                 }
             }
             path.endsWith("/marks") -> ok("""{"finished":false,"hidden":false,"next":false}""")
@@ -1171,7 +1213,7 @@ class FakeServer(
                 HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "image/png"))
             comic != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/notes").matches(path) -> ok("""{"notes":[]}""")
             comic != null && request.method == io.ktor.http.HttpMethod.Get && Regex(".*/books/[^/]+/bookmarks").matches(path) -> ok("""{"bookmarks":[]}""")
-            comic != null && path.endsWith("/next-issue") -> ok(FixtureComic.next(comicKind))
+            comic != null && path.endsWith("/next-issue") -> ok(if (comicGap) FixtureComic.nextPastGap() else FixtureComic.next(comicKind))
             comic != null && path.endsWith("/progress") && request.method == io.ktor.http.HttpMethod.Get ->
                 ok("""{"href":"comic-page-%04d","offset":0,"revision":1}""".format(comicStart))
             comic != null && path.endsWith("/open") -> ok(buildJsonObject {

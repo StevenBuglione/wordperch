@@ -57,6 +57,9 @@ internal object FixtureComic {
     fun next(kind: String): String =
         if (kind == "lantern") """{"book":null}""" else """{"book":{"id":"76","title":"Sky Harbor #2","library":"Comics","series":"Sky Harbor","number":2.0}}"""
 
+    /** Sky Harbor's next issue the library has is #4: reading on skips #2 and #3 (#136). */
+    fun nextPastGap(): String = """{"book":{"id":"76","title":"Sky Harbor #4","library":"Comics","series":"Sky Harbor","number":4.0},"skipped":[2,3]}"""
+
     fun page(kind: String, page: Int, width: Int): ByteArray = drawn.getOrPut(Triple(kind, page, width)) {
         val source = pages(kind)[page - 1]
         val w = minOf(width, source.width)

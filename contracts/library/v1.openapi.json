@@ -1293,6 +1293,14 @@
             "items": {
               "type": "string"
             }
+          },
+          "totalCount": {
+            "description": "How many books the series has in all, published or planned, as the library's metadata says (ComicInfo Count, for example). Omitted or null when unknown.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         },
         "required": [

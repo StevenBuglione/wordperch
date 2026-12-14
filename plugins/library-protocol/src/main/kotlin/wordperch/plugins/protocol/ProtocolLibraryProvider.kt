@@ -121,7 +121,7 @@ class ProtocolLibraryProvider private constructor(
         get(SeriesRefBody.serializer(), link, "v1", "series", series).toRef()
 
     override suspend fun seriesMetadata(link: ReaderLink, series: String): SeriesMetadata =
-        get(SeriesMetadataBody.serializer(), link, "v1", "series", series, "metadata").let { SeriesMetadata(it.summary, it.genres, it.releaseYear, it.writers) }
+        get(SeriesMetadataBody.serializer(), link, "v1", "series", series, "metadata").let { SeriesMetadata(it.summary, it.genres, it.releaseYear, it.writers, it.totalCount?.takeIf { n -> n > 0 }) }
 
     override suspend fun search(link: ReaderLink, query: String): List<SeriesRef> =
         get(LIST(SeriesRefBody.serializer()), link, "v1", "search", query = mapOf("q" to query)).map(SeriesRefBody::toRef)

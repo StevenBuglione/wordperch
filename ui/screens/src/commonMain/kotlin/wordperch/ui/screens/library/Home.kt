@@ -618,6 +618,8 @@ private fun BookRail(model: AppModel, label: String, others: List<DisplayBook>, 
                     // Where the reader is in it: the one gold mark.
                     if (progress) WpProgressLine(b.progressPercent / 100f, "${b.progressPercent}%", track = size.width.value - 44f, gap = 8f, size = 12f, color = wp.colors.text3)
                     else WpText(b.author ?: b.title, 13f, wp.colors.text3, maxLines = 1)
+                    // What reading on to it skips: "Book 4 isn't in your library" (#136).
+                    b.note?.let { WpText(it, 12f, wp.colors.text3, maxLines = 3, lineHeight = 1.3f) }
                 }
             }
         }
@@ -782,7 +784,11 @@ private fun TvRows(model: AppModel, home: DisplayHome, featured: DisplayBook?, s
         else -> shelfFor(home, row)?.takeIf { !search }?.let { shelf ->
             TvRail(if (above) 50.dp else 0.dp, shelf.title, shelf.why, shelf.accent) {
                 items(shelf.books, key = { it.id }) { book ->
-                    WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                    Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WpCover(book.title, dimensions = DpSize(220.dp, 330.dp), radius = 10.dp, onClick = { model.open(Route.Book(book.id, book.title)) }) { CoverArt(model, book.id) }
+                        // What reading on to it skips (#136).
+                        book.note?.let { WpText(it, 20f, wp.colors.text3, maxLines = 3, lineHeight = 1.3f) }
+                    }
                 }
             }
             above = true

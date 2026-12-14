@@ -88,7 +88,7 @@ class KavitaLibraryProvider(private val client: Kavita) : LibraryProvider {
 
     override suspend fun seriesMetadata(link: ReaderLink, series: String) = client.metadata(link.secret, id(series)).let { m ->
         SeriesMetadata(m.summary, m.genres.mapNotNull { it.title ?: it.name }, m.releaseYear.takeIf { it > 0 },
-            m.writers.mapNotNull { it.name ?: it.title })
+            m.writers.mapNotNull { it.name ?: it.title }, m.totalCount.takeIf { it > 0 })
     }
 
     override suspend fun search(link: ReaderLink, query: String) = client.search(link.secret, query).map { it.ref() }

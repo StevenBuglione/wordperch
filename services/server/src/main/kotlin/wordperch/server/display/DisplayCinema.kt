@@ -33,6 +33,8 @@ internal data class DisplayCinemaBook(
     val words: Int? = null,
     /** Another reader lent the book to this one (#100): from whom, and until when. */
     val loan: wordperch.server.library.BorrowedLoan? = null,
+    /** A line about where the book falls, such as "Book 4 isn't in your library" under Next in your series (#136). */
+    val note: String? = null,
 )
 
 /** One card under "Since you last read": a recap, the cast, a quiz or new notes. */

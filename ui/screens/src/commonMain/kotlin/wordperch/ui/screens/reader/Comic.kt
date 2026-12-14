@@ -1,5 +1,6 @@
 package wordperch.ui.screens.reader
 
+import wordperch.reader.SeriesVolumes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -193,7 +194,11 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
     val marks = remember(edition) { PageMarks(client, edition, display = false, text = false) }
     LaunchedEffect(bookId, edition) { marks.load(bookId) }
     var next by remember(bookId) { mutableStateOf<ShelfBook?>(null) }
-    LaunchedEffect(bookId) { next = runCatching { client.nextIssue(bookId).book }.getOrNull() }
+    // What reading on skips: "Issue 4 isn't in your library" (#136).
+    var skipped by remember(bookId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(bookId) {
+        runCatching { client.nextIssue(bookId) }.getOrNull()?.let { next = it.book; skipped = SeriesVolumes.skippedText(it.skipped, "Issue") }
+    }
     val place = remember(edition) { ComicPlace(model, client, edition, checkpoint?.revision ?: 0) }
     // The page the reader is on, which outlasts a change of layout; and whether they have reached the end.
     var page by remember(edition) { mutableIntStateOf(layout.pages.indexOfFirst { it.href == checkpoint?.href }.coerceAtLeast(0)) }
@@ -237,10 +242,10 @@ private fun ComicPages(model: AppModel, client: WordPerchClient, bookId: String,
         }
         key(mode) {
             if (mode == "scroll") ComicScroll(images, layout, page, next, title, { page = it; atEnd = false }, { atEnd = true }, goTo, { goTo = null },
-                onNext = { b -> model.open(Route.Reader(b.id, b.title)) }, onClose = { model.back() })
+                onNext = { b -> model.open(Route.Reader(b.id, b.title)) }, onClose = { model.back() }, skipped = skipped)
             else ComicPager(images, marks, layout, views, prefs.rtl, page, next, title, chrome,
                 onPage = { page = it; atEnd = false }, onEnd = { atEnd = true }, onChrome = { chrome = !chrome }, goTo = goTo, onGone = { goTo = null },
-                onNext = { b -> model.open(Route.Reader(b.id, b.title)) }, onClose = { model.back() })
+                onNext = { b -> model.open(Route.Reader(b.id, b.title)) }, onClose = { model.back() }, skipped = skipped)
         }
         if (chrome || mode == "scroll") Box(Modifier.align(Alignment.TopCenter)) {
             val shown = views.getOrNull(viewOf(views, page)).orEmpty()
@@ -289,7 +294,7 @@ internal fun ColumnScope.ComicOptions(prefs: ComicPrefs, look: ReaderLook, model
 private fun ComicPager(
     images: PageImages, marks: PageMarks, layout: PdfLayout, views: List<List<Int>>, rtl: Boolean, page: Int, next: ShelfBook?, title: String,
     chrome: Boolean, onPage: (Int) -> Unit, onEnd: () -> Unit, onChrome: () -> Unit, goTo: Int?, onGone: () -> Unit,
-    onNext: (ShelfBook) -> Unit, onClose: () -> Unit,
+    onNext: (ShelfBook) -> Unit, onClose: () -> Unit, skipped: String? = null,
 ) {
     val pager = rememberPagerState(initialPage = viewOf(views, page)) { views.size + 1 }
     val scope = rememberCoroutineScope()
@@ -342,7 +347,7 @@ private fun ComicPager(
             key = { it },
         ) { v ->
             if (v >= views.size) {
-                ComicEnd(title, next, onNext, onClose)
+                ComicEnd(title, next, onNext, onClose, skipped)
                 return@HorizontalPager
             }
             val shown = if (v == pager.currentPage) Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY } else Modifier
@@ -378,7 +383,7 @@ private fun ComicView(images: PageImages, marks: PageMarks, layout: PdfLayout, p
 /** The pages one under another, each the screen's width up to a comfortable size, with the end of the issue last. */
 @Composable
 private fun ComicScroll(images: PageImages, layout: PdfLayout, page: Int, next: ShelfBook?, title: String, onPage: (Int) -> Unit, onEnd: () -> Unit,
-    goTo: Int?, onGone: () -> Unit, onNext: (ShelfBook) -> Unit, onClose: () -> Unit) {
+    goTo: Int?, onGone: () -> Unit, onNext: (ShelfBook) -> Unit, onClose: () -> Unit, skipped: String? = null) {
     val list = rememberLazyListState(page)
     val density = LocalDensity.current
     LaunchedEffect(list) {
@@ -395,14 +400,14 @@ private fun ComicScroll(images: PageImages, layout: PdfLayout, page: Int, next: 
                 val aspect = (p.width / p.height).takeIf { it.isFinite() && it > 0f } ?: 0.66f
                 PdfPageImage(images, i + 1, layout.pages.size, pageWidth(layout.widths, with(density) { width.toPx() }), aspect, Modifier.width(width))
             }
-            item(key = "end") { Box(Modifier.fillMaxWidth().heightIn(min = 420.dp)) { ComicEnd(title, next, onNext, onClose) } }
+            item(key = "end") { Box(Modifier.fillMaxWidth().heightIn(min = 420.dp)) { ComicEnd(title, next, onNext, onClose, skipped) } }
         }
     }
 }
 
 /** The end of an issue: the next one in its series, or word that this is the last there is. */
 @Composable
-internal fun ComicEnd(title: String, next: ShelfBook?, onNext: (ShelfBook) -> Unit, onClose: () -> Unit) {
+internal fun ComicEnd(title: String, next: ShelfBook?, onNext: (ShelfBook) -> Unit, onClose: () -> Unit, skipped: String? = null) {
     val c = wp.colors
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -414,6 +419,7 @@ internal fun ComicEnd(title: String, next: ShelfBook?, onNext: (ShelfBook) -> Un
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WpText("Next issue", 13f, c.text3, weight = FontWeight.SemiBold)
                     WpText(next.title, 18f, c.text1, weight = FontWeight.Medium, maxLines = 2)
+                    skipped?.let { WpText(it, 14f, c.text3, maxLines = 2) }
                     Spacer(Modifier.height(8.dp))
                     WpButton("Read next issue", { onNext(next) }, icon = WpIcons.arrowRight, modifier = Modifier.fillMaxWidth())
                 }

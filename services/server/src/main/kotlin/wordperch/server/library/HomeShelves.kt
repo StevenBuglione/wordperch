@@ -1,5 +1,6 @@
 package wordperch.server.library
 
+import wordperch.reader.SeriesVolumes
 import java.time.LocalDate
 
 /**
@@ -27,6 +28,8 @@ internal object HomeShelves {
     data class Book(
         val id: String, val series: String, val seriesBooks: Int, val position: Int, val words: Long,
         val writers: List<String>, val genres: List<String> = emptyList(), val title: String = id,
+        /** Its number in the series, when the library gives one: the series' order, and its gaps (#136). */
+        val number: Double? = null,
     )
 
     /**
@@ -49,6 +52,8 @@ internal object HomeShelves {
     data class Row(
         val id: String, val title: String, val books: List<String>, val why: String? = null,
         val theme: String? = null, val accent: String? = null, val lead: Boolean = false,
+        /** A line under a book, by its ID: what reading on to it skips, "Book 4 isn't in your library" (#136). */
+        val notes: Map<String, String> = emptyMap(),
     )
 
     /** A well-mixed sort key, so each day's order is unrelated to the last. */
@@ -64,10 +69,13 @@ internal object HomeShelves {
     fun curate(
         reader: String, day: LocalDate, now: Long, wpm: Int, books: List<Book>, history: History,
         themes: List<Theme> = calendarThemes(day, books),
+        /** Whether Next in your series says which volumes it skips; off when the reader hides missing volumes (#136). */
+        missingNotes: Boolean = true,
     ): List<Row> {
         val speed = wpm.takeIf { it in 60..2400 } ?: DEFAULT_WPM
         val byId = books.associateBy { it.id }
-        val bySeries = books.filter { it.seriesBooks > 1 }.groupBy { it.series }.mapValues { (_, b) -> b.sortedBy { it.position } }
+        val bySeries = books.filter { it.seriesBooks > 1 }.groupBy { it.series }
+            .mapValues { (_, b) -> b.sortedWith(compareBy({ it.number == null }, { it.number }, { it.position })) }
         // The same reader on the same day gets the same picks in the same order.
         fun daily(ids: Collection<String>) = ids.sortedBy { key("$reader|$day|$it") }
         val used = HashSet<String>(history.taken)
@@ -95,11 +103,17 @@ internal object HomeShelves {
             take(ranked)?.let { Row("season", t.title, it, t.why, t.theme, t.accent, t.lead || t.pinned) }
         }
         val series = {
+            val notes = HashMap<String, String>()
             val next = daily(bySeries.values.mapNotNull { s ->
                 val last = s.indexOfLast { it.id in history.finished }.takeIf { it >= 0 } ?: return@mapNotNull null
-                s.drop(last + 1).firstOrNull { it.id !in history.finished }?.takeIf(::untouched)?.id
+                val book = s.drop(last + 1).firstOrNull { it.id !in history.finished }?.takeIf(::untouched) ?: return@mapNotNull null
+                // The series' next owned book, past any the reader's library lacks; the row says which it skips.
+                if (missingNotes) SeriesVolumes.skippedText(SeriesVolumes.skipped(s[last].number, book.number, SeriesVolumes.missing(s.map { it.number })))
+                    ?.let { notes[book.id] = it }
+                book.id
             })
-            take(next)?.let { Row("series", "Next in your series", it, "What comes next in series you're reading") }
+            take(next)?.let { picked -> Row("series", "Next in your series", picked, "What comes next in series you're reading",
+                notes = notes.filterKeys { it in picked }) }
         }
         val authors = {
             val favourites = books.filter { it.id in history.finished }.flatMap { it.writers }.toSet()

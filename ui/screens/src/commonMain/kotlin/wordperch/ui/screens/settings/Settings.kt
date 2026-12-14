@@ -599,6 +599,12 @@ fun SettingsScreen(model: AppModel) {
                     "For your server's owner: readers, libraries, plugins and AI.")
             }
             SavedHere(model, ui)
+            // A series shows the volumes the reader's library lacks (#136), unless they'd rather not see them. On every device.
+            Group("Series") {
+                Option("Hide missing volumes", Trailing.Toggle(server["library.missingVolumes", "show"] == "hide") { on ->
+                    server.set("library.missingVolumes", if (on) "hide" else "show")
+                }, "Leave out the books in a series that your library doesn't have, and stop saying which ones reading on skips.")
+            }
             // Other e-reader apps read this reader's library over OPDS (#129). Made from a reader's own sign-in, never on a TV.
             if (reader != null && !wp.isTv) Group("Other reading apps", "Other apps don't sync your place with WordPerch.") {
                 Option("Reading apps", Trailing.Next { ui.page = Page("Reading apps") { ReadingApps(model, ui) } },

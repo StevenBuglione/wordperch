@@ -449,6 +449,8 @@ fun bookTitle(name: String): String = name.replaceFirst(Regex("^\\(\\d{4}\\)\\s+
     val genres: List<KavitaNamed> = emptyList(),
     val releaseYear: Int = 0,
     val writers: List<KavitaNamed> = emptyList(),
+    /** The series' expected number of books, which Kavita reads from ComicInfo's Count; 0 when unknown. */
+    val totalCount: Int = 0,
 )
 @Serializable private data class KavitaSearch(val series: List<KavitaSearchItem>)
 @Serializable private data class KavitaSearchItem(val seriesId: Int, val libraryId: Int, val name: String)

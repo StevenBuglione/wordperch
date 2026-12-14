@@ -39,7 +39,7 @@ import wordperch.plugin.api.library.SeriesRef
 
 @Serializable internal class SeriesPageBody(val rows: List<SeriesRefBody>, val hasMore: Boolean, val total: Int?)
 
-@Serializable internal class SeriesMetadataBody(val summary: String?, val genres: List<String>, val releaseYear: Int?, val writers: List<String>)
+@Serializable internal class SeriesMetadataBody(val summary: String?, val genres: List<String>, val releaseYear: Int?, val writers: List<String>, val totalCount: Int? = null)
 
 @Serializable internal class PersonBody(val id: String, val name: String?) {
     fun toPerson() = Person(id, name)

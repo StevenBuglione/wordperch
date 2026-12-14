@@ -58,7 +58,12 @@ import wordperch.server.ops.verifyDatabaseBackup
  * Stories library and is partway through The River Gate in Kavita's own reader; Bob (key 2) sees only the Archive.
  * Every book, title and name here is made up.
  */
-internal class OfflineKavita : AutoCloseable {
+internal class OfflineKavita(
+    /** More series, after the ones below (#136). */
+    extra: List<Series> = emptyList(),
+    /** Each series' expected book count, as Kavita's series metadata gives it from ComicInfo's Count (#136). */
+    val totals: MutableMap<Int, Int> = java.util.concurrent.ConcurrentHashMap(),
+) : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val origin = "http://127.0.0.1:${http.address.port}"
     /** Every request fails as an unreachable library would. */
@@ -75,14 +80,21 @@ internal class OfflineKavita : AutoCloseable {
     /** Accounts that are Kavita administrators; key "3" sees no library at all. */
     val admins: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    class Book(val chapter: Int, val title: String, val number: Int?)
+    /** A book; [exact] is a number such as 2.5 that [number] can't hold. */
+    class Book(val chapter: Int, val title: String, val number: Int?, val exact: Double? = null) {
+        val printed: String get() = exact?.toString() ?: number?.toString() ?: "0"
+    }
     class Series(val id: Int, val library: Int, val name: String, val books: List<Book>, val genre: String? = null)
 
     val series = listOf(
         Series(1, 1, "The Lantern Road", listOf(Book(11, "The Lantern Road", 1), Book(12, "The River Gate", 2), Book(13, "The Last Ferry", 3)), "Mystery"),
         Series(2, 1, "Mara's Key", listOf(Book(21, "Mara's Key", null)), "Fantasy"),
         Series(4, 2, "Archive Notes", listOf(Book(41, "Archive Notes", null))),
-    )
+    ) + extra
+    /** Series metadata fails, as from a Kavita that's struggling, while everything else answers. */
+    @Volatile var metadataFails = false
+    /** How many times a series' metadata was asked for. */
+    val metadataReads = java.util.concurrent.atomic.AtomicInteger()
 
     private fun epub(title: String): ByteArray = ByteArrayOutputStream().also { bytes ->
         ZipOutputStream(bytes).use { zip ->
@@ -102,7 +114,7 @@ internal class OfflineKavita : AutoCloseable {
     private fun chapterJson(book: Book, key: String, genre: String? = series.first { book in it.books }.genre) = """{"id":${book.chapter},"titleName":"${book.title}","title":"${book.chapter}","pages":100,
         "pagesRead":${if (key == "1" && book.chapter == 12) 40 else 0},"ageRating":0,"releaseDate":"2001-06-01T00:00:00",
         "summary":"A synthetic book.","genres":[${genre?.let { "{\"title\":\"$it\"}" } ?: ""}],"language":"en","wordCount":30000,
-        "writers":[{"id":1,"name":"Ada Marlow"}],"files":[{"extension":".epub"}],"minNumber":${book.number ?: 0}}"""
+        "writers":[{"id":1,"name":"Ada Marlow"}],"files":[{"extension":".epub"}],"minNumber":${book.printed}}"""
 
     init {
         http.createContext("/") { exchange ->
@@ -131,10 +143,14 @@ internal class OfflineKavita : AutoCloseable {
                 }
                 "/api/Series/series-detail" -> visible.singleOrNull { it.id == query["seriesId"]?.toInt() }?.let { s ->
                     if (s.books.size == 1) """{"specials":[${chapterJson(s.books.single(), key)}]}"""
-                    else s.books.joinToString(",", """{"volumes":[""", "]}") { """{"name":"","minNumber":${it.number},"chapters":[${chapterJson(it, key)}]}""" }
+                    else s.books.joinToString(",", """{"volumes":[""", "]}") { """{"name":"","minNumber":${it.printed},"chapters":[${chapterJson(it, key)}]}""" }
                 } ?: run { status = 404; "{}" }
                 "/api/Series/volumes" -> series.single { it.id == query["seriesId"]?.toInt() }.books
-                    .joinToString(",", "[", "]") { """{"minNumber":${it.number ?: 0},"chapters":[{"id":${it.chapter},"titleName":"${it.title}"}]}""" }
+                    .joinToString(",", "[", "]") { """{"minNumber":${it.printed},"chapters":[{"id":${it.chapter},"titleName":"${it.title}"}]}""" }
+                "/api/Series/metadata" -> if (metadataFails) { status = 500; "{}" } else visible.singleOrNull { it.id == query["seriesId"]?.toInt() }?.let { s ->
+                    metadataReads.incrementAndGet()
+                    """{"summary":"A synthetic series.","releaseYear":2001,"writers":[{"name":"Ada Marlow"}],"totalCount":${totals[s.id] ?: 0}}"""
+                } ?: run { status = 404; "{}" }
                 "/api/Search/search" -> """{"series":[]}"""
                 "/api/Download/chapter" -> {
                     val book = series.flatMap { it.books }.single { it.chapter == query["chapterId"]?.toInt() }

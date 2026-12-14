@@ -195,7 +195,14 @@ sealed interface SeriesFilter {
     data class Collection(val collection: String) : SeriesFilter
 }
 
-data class SeriesMetadata(val summary: String?, val genres: List<String>, val releaseYear: Int?, val writers: List<String>)
+data class SeriesMetadata(
+    val summary: String?, val genres: List<String>, val releaseYear: Int?, val writers: List<String>,
+    /**
+     * How many books the series has in all, published or planned, as the library's own metadata says (a comic's
+     * ComicInfo `Count`, for example); null when it doesn't say. Core shows the ones the reader lacks as missing (#136).
+     */
+    val totalCount: Int? = null,
+)
 
 data class Person(val id: String, val name: String?)
 
