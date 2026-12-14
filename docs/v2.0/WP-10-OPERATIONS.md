@@ -89,9 +89,9 @@ How an incomplete backup failed:
 
 ## Upgrade and rehearse rollback
 
-WordPerch builds from source. Keep the current image and a verified backup before upgrading. Build the candidate from the intended Git commit using the [deployment guide](../../deploy/README.md). Run the rollback drill on disposable volumes first. If you need to roll back a live installation, use the earlier image with a separate restore of its matching backup. Keep the newer state for reconciliation of any writes since the snapshot.
+WordPerch builds from source. Keep the current image and a verified backup before upgrading. Build the candidate from the intended Git commit using the [deployment guide](../../deploy/README.md). Run the rollback drill on disposable volumes first. If you need to roll back a live installation, follow [Roll back and keep later writes](#roll-back-and-keep-later-writes).
 
-`./tools/verify upgrade-restore <previous-image> <candidate-image>` runs a disposable old-image install, takes an online snapshot, migrates the live volume, and verifies the owner session and a new recovery. It restores the earlier snapshot into a separate volume, starts the old image, verifies that newer sessions cannot access it and reopens the newer installation to check that its accepted changes remain intact. The first drill passed from SQLite schema 16 to 20. It used two local amd64 images and distinct fixture volumes. Automatic rollback, post-write reconciliation, disk failures and a second operator host still need separate drills.
+`./tools/verify upgrade-restore <previous-image> <candidate-image>` runs a disposable old-image install, takes an online snapshot, migrates the live volume, and verifies the owner session and a new recovery. It restores the earlier snapshot into a separate volume, starts the old image, verifies that newer sessions cannot access it and reopens the newer installation to check that its accepted changes remain intact. The first drill passed from SQLite schema 16 to 20. It used two local amd64 images and distinct fixture volumes. Interrupted upgrades, a full disk and replaying later writes are covered below. A second host is covered in [Recover on a second host](#recover-on-a-second-host).
 
 With a restored or freshly built local image, `WORDPERCH_TEST_MANAGED_RESTORE=1 ./tools/verify install --library managed --ingress private-https` also rehearses stock Kavita configuration recovery. It stops the disposable upstream, snapshots its config, restores the archive to a new volume, reuses the pinned image and keeps the original config separate. Two fresh Chromium sessions opened their distinct libraries and resumed the WordPerch bookmarks using their original Kavita keys. The local archive-to-health drill took 5.9 seconds with a small synthetic library and an image already present. Recover original media separately.
 
@@ -103,4 +103,47 @@ The same library is backed up and restored at the newest schema with `backup cre
 
 **An older build refuses a newer database.** A build stops at startup if the database has a migration it does not know: "This database is at schema 55, made by a newer WordPerch. This build reads schema 54 at most. Nothing was changed." `backup restore` refuses a newer snapshot the same way, and leaves no destination folder. The test checks that every table is unchanged after the refusal, and that the newer build still opens the database. Until this check, Flyway skipped migrations it did not know, and an older build started on the newer schema. To go back to an earlier build, restore a backup from before the upgrade with that build, as `tools/release/household restore` does. Keep the newer state for reconciliation.
 
-**Limits.** The walk covers the tables listed above. Other tables, such as preferences, the inbox, plugins, metadata jobs and imported legacy material, are carried by the same migrations but are not checked here. A database that a newer build has upgraded cannot be used by the older build. Rolling back means losing writes made since the backup, until they are reconciled by hand from the preserved newer state. [#11](https://github.com/StevenBuglione/wordperch/issues/11) tracks preserving those writes automatically. Saves from two devices after a reconnect were checked in [#9](https://github.com/StevenBuglione/wordperch/issues/9). Recovery on a second host is under [Recover on a second host](#recover-on-a-second-host).
+**Limits.** The walk covers the tables listed above. Other tables, such as preferences, the inbox, plugins, metadata jobs and imported legacy material, are carried by the same migrations but are not checked here. A database that a newer build has upgraded cannot be used by the older build. To keep writes made since the backup through a rollback, see [Roll back and keep later writes](#roll-back-and-keep-later-writes). Saves from two devices after a reconnect were checked in [#9](https://github.com/StevenBuglione/wordperch/issues/9). Recovery on a second host is under [Recover on a second host](#recover-on-a-second-host).
+
+### When an upgrade is interrupted
+
+Before it applies a migration, the server copies its database to `wordperch.before-upgrade.sqlite3` in the state folder. It removes the copy once the upgrade finishes. Readers can write only after the upgrade, so the copy holds every write. If a start finds the copy, the previous upgrade stopped partway: power was lost, the process was killed or the disk filled. The server puts the copy back and runs the upgrade again. Keep free space for one more copy of the database during an upgrade.
+
+[InterruptedMigrationTest](../../services/server/src/test/kotlin/wordperch/server/InterruptedMigrationTest.kt) kills the server at the end of every migration, after the migration's work and before its commit. V8, V33 and V55 commit their own work, so it also kills them after their first statement and just before they commit. A normal start must then finish at the newest schema, with no failed migration, no copy left and the reader's data unchanged. Without the copy, a kill after V33 or V55 had committed, but before Flyway recorded it, left a database that no start could upgrade. Each such start failed on the same migration.
+
+If an upgrade fails with an error rather than an interruption, the copy stays and the database keeps its earlier schema. The earlier build can still start on it. The household updater stops before it switches builds if the disk lacks room for three copies of the data: a trial snapshot, its rehearsal copy and the snapshot taken while the service is stopped. A restore checks for room for two copies first. A disk that fills during a copy leaves the live data in place and publishes no snapshot. If the build was already switched, the service restarts on the earlier build.
+
+### Roll back and keep later writes
+
+Prefer a forward fix: build and promote a higher build number. Readers keep everything they wrote, and there is nothing to reconcile. Roll back to a snapshot only when the newer build cannot be fixed in time. If the candidate fails readiness after the switch, the updater does not switch back by itself. The `before-<build>` snapshot taken while the service was stopped holds the data from just before the switch.
+
+1. **Stop new writes.** Stop the service, or pause reading.
+2. **Export what readers wrote since the snapshot.** Run this with the server's environment, while the newer data is still live:
+
+   ```
+   wordperch backup export-since <snapshot> <writes.json>
+   ```
+
+   `<snapshot>` is a `backup create` folder, a household snapshot under `backups/` or a database file. The command reads both databases read-only and migrates neither, so the newer or the earlier build can run it. It refuses a snapshot from another installation and an existing output file. It writes `writes.json` owner-only. The file lists places, confirmed coverage, notes and highlights with their revisions, offline drafts, bookmarks, book marks, ratings, finished books, study notes, study state and flashcard reviews that are new or changed since the snapshot. It also lists those that readers removed. It contains readers' notes, so keep it private and delete it once the import is verified.
+3. **Restore the snapshot with its own build.** On the household, use `./tools/release/household restore <snapshot>`. Elsewhere, use `backup restore` into a new state folder with the earlier image. The newer data stays under `retained-*` or in its old folder. If you skipped step 2, run it now with `WORDPERCH_STATE_DIR` pointing at that retained `state` folder.
+4. **Replay the writes.** With the restored build, run:
+
+   ```
+   wordperch backup import-writes <writes.json>
+   ```
+
+   Its summary counts what it applied, what it kept because the restored server had a newer value, what it removed and what it skipped. For each thing a reader changed on both servers, the version saved later wins. A place compares save time then revision, a note compares its update time then revision, and study state and flashcard reviews compare their revision. A removal applies only where the row is still exactly as it was in the snapshot. Rows for a reader, book or edition the restored server does not know are skipped and named. Connect or rescan the library, then run the import again. It is safe to repeat. It refuses a file from another installation.
+5. **Check before readers resume.** Confirm readiness, then check each reader's places, notes and bookmarks. Readers sign in again, and TVs pair again. Re-link vault entries changed since the snapshot, and redo preferences, inbox replies and Intelligence history from that time, because the file does not carry them.
+
+`import-writes` needs a build that has the command. Builds made before December 14, 2026 do not. To roll back to one of those, restore with it and run the import with a newer build that knows the restored schema.
+
+[WritesSinceTest](../../services/server/src/test/kotlin/wordperch/server/WritesSinceTest.kt) writes after a snapshot, rolls back and edits again on the restored server, then imports. The test checks:
+
+- newer edits, removals and later places are carried;
+- a note edited again after the rollback keeps that edit;
+- a note on a book that arrived after the snapshot is skipped and reported;
+- a second import changes nothing;
+- the commands refuse other installations;
+- household snapshots and bare database files work like `backup create` folders.
+
+The household tests rehearse a forward fix that keeps a write made after the previous promotion. They also show that a candidate failing readiness after the switch stays selected and leaves a verified `before-<build>` snapshot. A restore from that snapshot brings back the earlier build and data, and keeps the candidate's write in `retained-*`.

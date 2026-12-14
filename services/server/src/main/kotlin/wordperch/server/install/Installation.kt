@@ -4,10 +4,13 @@ import wordperch.server.assistant.*
 
 import org.flywaydb.core.Flyway
 import org.sqlite.SQLiteConfig
+import org.sqlite.SQLiteConnection
 import org.sqlite.SQLiteDataSource
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
 import java.security.MessageDigest
@@ -41,6 +44,9 @@ internal fun requireKnownSchema(flyway: Flyway) {
     )
 }
 private val migrationLock = Any()
+
+/** The database as it was before the upgrade in progress. Its presence at startup means that upgrade was interrupted. */
+internal const val upgradeCopy = "wordperch.before-upgrade.sqlite3"
 private val tokenPattern = Regex("[A-Za-z0-9_-]{43}")
 
 internal fun secretToken(): String = Base64.getUrlEncoder().withoutPadding()
@@ -53,6 +59,7 @@ internal class Store(
     assets: Path,
     private val clock: Clock = Clock.systemUTC(),
     migrations: Array<String> = bundledMigrations,
+    openDataSource: (SQLiteConfig) -> SQLiteDataSource = ::SQLiteDataSource,
 ) {
     /** Where the database lives, so admin can show how full its disk is. */
     internal val statePath: Path = state
@@ -72,13 +79,12 @@ internal class Store(
             setJournalMode(SQLiteConfig.JournalMode.WAL)
             setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE)
         }
-        dataSource = SQLiteDataSource(config).apply { url = "jdbc:sqlite:${state.resolve("wordperch.sqlite3")}" }
+        dataSource = openDataSource(config).apply { url = "jdbc:sqlite:${state.resolve("wordperch.sqlite3")}" }
         synchronized(migrationLock) {
             FileChannel.open(state.resolve(".schema.lock"), CREATE, WRITE).use { channel ->
                 channel.lock().use {
                     val flyway = Flyway.configure().dataSource(dataSource).locations(*migrations).cleanDisabled(true).load()
-                    requireKnownSchema(flyway)
-                    flyway.migrate()
+                    upgradeFromCopy(state, flyway)
                     dataSource.connection.use { db ->
                         db.prepareStatement("INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,?)").use {
                             it.setString(1, UUID.randomUUID().toString())
@@ -88,6 +94,37 @@ internal class Store(
                 }
             }
         }
+    }
+
+    /**
+     * Upgrade so that a process killed partway leaves a database the next start can finish (#11). Three migrations
+     * (V8, V33, V55) commit their own work, and a kill after that but before Flyway records them would otherwise leave
+     * a database no start can upgrade. Before any pending migration, keep a copy of the database. Nothing serves
+     * readers until the upgrade ends, so if a start finds that copy, the previous upgrade stopped partway and the copy
+     * holds every write: put it back and upgrade again.
+     */
+    private fun upgradeFromCopy(state: Path, flyway: Flyway) {
+        val copy = state.resolve(upgradeCopy)
+        val partial = state.resolve("$upgradeCopy.partial")
+        Files.deleteIfExists(partial)
+        if (Files.exists(copy)) {
+            dataSource.connection.use { db ->
+                val result = db.unwrap(SQLiteConnection::class.java).database.restore("main", copy.toString(), null)
+                check(result == 0) { "Could not put back the database from before an interrupted upgrade (SQLite $result). It is kept at $copy." }
+            }
+        }
+        requireKnownSchema(flyway)
+        if (flyway.info().pending().isNotEmpty() && !Files.exists(copy)) {
+            dataSource.connection.use { db ->
+                val result = db.unwrap(SQLiteConnection::class.java).database.backup("main", partial.toString(), null)
+                check(result == 0) { "Could not copy the database before upgrading it (SQLite $result). Check free space in $state." }
+            }
+            runCatching { Files.setPosixFilePermissions(partial, PosixFilePermissions.fromString("rw-------")) }
+            FileChannel.open(partial, WRITE).use { it.force(true) }
+            Files.move(partial, copy, StandardCopyOption.ATOMIC_MOVE)
+        }
+        flyway.migrate()
+        Files.deleteIfExists(copy)
     }
 
     private fun requireWritableDirectory(path: Path) {

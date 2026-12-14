@@ -204,6 +204,85 @@ esac
         self.assertEqual([], calls)
         self.assertEqual("200", (self.root / "current").resolve().name)
 
+    def test_a_forward_fix_keeps_writes_made_after_the_previous_promotion(self):
+        self.edit()  # A reader writes on build 200 after it was promoted.
+        calls = []
+        with patch.dict(self.h["promote"].__globals__, service=calls.append, ready=lambda: None, rehearse=lambda *_: None):
+            self.h["promote"](201)
+        self.assertEqual(["stop", "start"], calls)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        with closing(sqlite3.connect(self.db)) as conn:
+            self.assertEqual("later", conn.execute("select body from reader_note").fetchone()[0])
+
+    def test_failed_readiness_after_the_switch_keeps_the_frozen_copy_for_a_restore(self):
+        calls = []
+
+        def service(action):
+            calls.append(action)
+            if action == "start" and (self.root / "current").resolve().name == "201":
+                self.edit()  # The candidate migrates and accepts a write before it fails its readiness check.
+
+        def ready():
+            calls.append("ready")
+            if calls.count("ready") > 1:
+                raise self.h["HouseholdError"]("Readiness failed. Check the service before allowing more writes.")
+
+        with patch.dict(self.h["promote"].__globals__, service=service, ready=ready, rehearse=lambda *_: None):
+            with self.assertRaisesRegex(RuntimeError, "Readiness failed"):
+                self.h["promote"](201)
+        self.assertEqual(["ready", "stop", "start", "ready"], calls)
+        # Nothing reverts on its own once the candidate could take writes.
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        frozen = next((self.root / "backups").glob("before-201-*"))
+        self.assertEqual("200", self.h["verify"](frozen))
+        with closing(sqlite3.connect(frozen / "data" / self.h["DB"])) as conn:
+            self.assertEqual("original", conn.execute("select body from reader_note").fetchone()[0])
+        with patch.dict(self.h["restore"].__globals__, service=lambda _: None, ready=lambda: None):
+            self.h["restore"](frozen.name)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        for file, value in [(self.db, "original"), (next(self.root.glob("retained-*/state/*.sqlite3")), "later")]:
+            with closing(sqlite3.connect(file)) as conn:
+                self.assertEqual(value, conn.execute("select body from reader_note").fetchone()[0])
+
+    def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
+        calls = []
+        live = self.db.read_bytes()
+        full = Mock(return_value=Mock(free=0))
+        with patch.dict(self.h["promote"].__globals__, service=calls.append, ready=lambda: None, rehearse=lambda *_: None), \
+                patch("shutil.disk_usage", full):
+            with self.assertRaisesRegex(RuntimeError, "Not enough free space"):
+                self.h["promote"](201)
+            with self.assertRaisesRegex(RuntimeError, "Not enough free space"):
+                self.h["backup"]("manual")
+        self.assertEqual([], calls)
+        self.assertEqual([], list((self.root / "backups").iterdir()))
+
+        # The disk fills while the service is stopped for the final snapshot.
+        copytree = __import__("shutil").copytree
+        copies = []
+
+        def fill(*args, **kw):
+            copies.append(args[0])
+            if len(copies) > 2:
+                raise OSError(28, "No space left on device")
+            return copytree(*args, **kw)
+
+        with patch.dict(self.h["promote"].__globals__, service=calls.append, ready=lambda: None, rehearse=lambda *_: None), \
+                patch("shutil.copytree", side_effect=fill):
+            with self.assertRaisesRegex(OSError, "No space left"):
+                self.h["promote"](201)
+        self.assertEqual(["stop", "start"], calls)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        self.assertEqual(live, self.db.read_bytes())
+        self.assertEqual(["trial"], [path.name.split("-")[0] for path in (self.root / "backups").iterdir()])
+
+        snapshot = next((self.root / "backups").iterdir())
+        with patch.dict(self.h["restore"].__globals__, service=calls.append, ready=lambda: None), patch("shutil.disk_usage", full):
+            with self.assertRaisesRegex(RuntimeError, "Not enough free space"):
+                self.h["restore"](snapshot.name)
+        self.assertEqual(["stop", "start"], calls)
+        self.assertEqual(live, self.db.read_bytes())
+
     def test_damaged_recovery_still_verifies_backup_and_keeps_damaged_files(self):
         snap = self.h["backup"]("manual")
         self.db.write_bytes(b"damaged")

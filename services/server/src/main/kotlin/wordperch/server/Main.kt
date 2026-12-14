@@ -141,8 +141,19 @@ private fun run(args: Array<String>) {
     }
     val state = Path(env["WORDPERCH_STATE_DIR"] ?: "data/state").toAbsolutePath().normalize()
     val assets = Path(env["WORDPERCH_ASSETS_DIR"] ?: "data/assets").toAbsolutePath().normalize()
+    // Reads the server's database without migrating it, so any build can export from a database another build made.
+    if (args.size == 4 && args[0] == "backup" && args[1] == "export-since") {
+        println(Json.encodeToString(exportWritesSince(state, Path(args[2]), Path(args[3])).kinds.mapValues { (_, it) ->
+            mapOf("changed" to it.changed.size, "removed" to it.removed.size)
+        }))
+        return
+    }
     // Invalid commands and key initialization must leave the library untouched.
     val store by lazy { Store(state, assets) }
+    if (args.size == 3 && args[0] == "backup" && args[1] == "import-writes") {
+        println(Json.encodeToString(importWrites(store, Path(args[2]))))
+        return
+    }
     if (args.size == 3 && args[0] == "backup" && args[1] == "create") {
         println(Json.encodeToString(backupDatabase(store, Path(args[2]))))
         return
@@ -156,7 +167,7 @@ private fun run(args: Array<String>) {
             listOf("admin", "claim") -> println(store.issue(recovery = false))
             listOf("admin", "recover") -> println(store.issue(recovery = true))
             listOf("admin", "init-key") -> initializeKey(Path(requireNotNull(env["WORDPERCH_KEY_FILE"])))
-            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>]")
+            else -> error("Usage: wordperch [relay|admin claim|admin recover|admin init-key|backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes <writes.json>]")
         }
         return
     }
