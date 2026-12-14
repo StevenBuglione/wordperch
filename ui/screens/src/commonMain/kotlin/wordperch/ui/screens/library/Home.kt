@@ -37,6 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.focusGroup
@@ -569,21 +573,22 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { TvScrollSpec(170.dp.toPx(), 60.dp.toPx()) } }
     val ready = (home.state as? Load.Ready)?.value
+    val scroll = rememberScrollState()
     if (!search) Backdrop(model, ready?.featured?.id)
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = s.spaceMarginY.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = s.spaceMarginY.dp)) {
             if (search) WpField(query, "Search your library", Modifier.padding(start = s.spaceMarginX.dp, top = 170.dp, bottom = 40.dp).width(880.dp))
             when (val st = home.state) {
                 Load.Loading -> if (search) Box(Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 170.dp)) { Skeletons(4) } else HomeSkeleton()
                 is Load.Failed -> Failed(model, st, home.retry, Modifier.fillMaxWidth())
-                is Load.Ready -> TvHomeContent(model, st.value, search)
+                is Load.Ready -> TvHomeContent(model, st.value, search, scroll)
             }
         }
     }
 }
 
 @Composable
-private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
+private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, scroll: ScrollState) {
     val featured = home.featured
     val first = remember { FocusRequester() }
     val hero = !search && featured != null
@@ -595,7 +600,12 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean) {
         model.tvStudyOrigin = null
         if (origin == null) runCatching { first.requestFocus() }
     }
-    if (hero) TvHero(model, home, featured, first)
+    // Focus coming back to the featured book from the rows brings the whole of it back, title and cover included.
+    // Scrolling only as far as the focused button would leave the top of the book under the tab bar.
+    val scope = rememberCoroutineScope()
+    if (hero) Box(Modifier.onFocusChanged { if (it.hasFocus && scroll.value > 0) scope.launch { scroll.animateScrollTo(0) } }) {
+        TvHero(model, home, featured, first)
+    }
     if (home.books.isEmpty()) {
         WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
             if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())

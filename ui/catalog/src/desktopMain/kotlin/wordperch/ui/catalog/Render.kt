@@ -419,6 +419,9 @@ internal class FakePlatform(override val device: Device, private val server: Fak
  * and optionally a folder of cover images named by book id.
  */
 fun main(args: Array<String>) {
+    // A TV scene walks the remote through the screen, and each press settles for a while; Compose's test
+    // runner otherwise stops a scene after kotlinx's default minute. Set before the first test starts.
+    System.setProperty("kotlinx.coroutines.test.default_timeout", "3m")
     val out = File(args.getOrNull(0) ?: "build/catalog").apply { mkdirs() }
     val fixture = Fixture.load(File(args.getOrNull(1) ?: "design/fixtures/sample.json"))
     val covers = args.getOrNull(2)?.let(::File)?.takeIf { it.isDirectory }
@@ -1161,6 +1164,22 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                 val card = label(focused())
                 remote(Key.DirectionUp)
                 check(focused().id == hero.id) { "$name: Up from \"$card\" should return to \"$start\", not \"${label(focused())}\"" }
+                // From deep in the rows, coming back up shows the whole featured book again, not just its buttons
+                // under the tab bar (#120, seen on a BRAVIA with several rows).
+                fun top(id: Int): Float {
+                    fun find(node: androidx.compose.ui.semantics.SemanticsNode): androidx.compose.ui.semantics.SemanticsNode? =
+                        if (node.id == id) node else node.children.firstNotNullOfOrNull { find(it) }
+                    return find(onRoot(useUnmergedTree = true).fetchSemanticsNode())!!.boundsInRoot.top
+                }
+                val home = top(hero.id)
+                repeat(3) { remote(Key.DirectionDown) }
+                check(top(hero.id) < home - 100f) { "$name: Down through the rows should scroll Home (button at ${top(hero.id)}, started at $home)" }
+                var ups = 0
+                while (focused().id != hero.id && ups++ < 6) remote(Key.DirectionUp)
+                check(focused().id == hero.id) { "$name: Up from deep in the rows should reach \"$start\", not \"${label(focused())}\"" }
+                check(kotlin.math.abs(top(hero.id) - home) < 1f) {
+                    "$name: back on \"$start\", Home should scroll to the top (button at ${top(hero.id)}, at the top it is at $home)"
+                }
             } else {
                 // Search results have no featured book above them: Up from the first result reaches the search field.
                 visible("andy")
