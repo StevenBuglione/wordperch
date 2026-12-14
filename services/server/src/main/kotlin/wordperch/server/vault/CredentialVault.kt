@@ -22,6 +22,8 @@ internal enum class VaultSlot(
     /** Whether a reader may paste this secret through Settings. Otherwise only the provider's own sign-in writes it. */
     val readerLinked: Boolean = true,
 ) {
+    /** The reader's Kavita account: its Auth Key, which the library provider uses for every call on their behalf. */
+    KAVITA("library", "kavita", "api_key", "Kavita account"),
     /** A reader's own OpenRouter API key, for tool-free Intelligence tasks run on the server (#172). */
     OPENROUTER("intelligence", "openrouter", "api_key", "OpenRouter API key"),
     /** A reader's own OpenAI API key, for tool-free Intelligence tasks run on the server (#170). */
@@ -122,53 +124,73 @@ internal class CredentialVault(
      */
     fun link(principal: String, slot: VaultSlot, secret: String, label: String? = null, expiresAt: Long? = null,
              actor: String = "reader"): CredentialStatus {
-        val value = if (slot.method == "api_key") secret.trim() else secret
-        if (value.length !in 8..MAX_SECRET || value.any(Char::isISOControl)) throw ReaderFailure("invalid_credential")
-        val name = label?.trim()?.takeIf(String::isNotEmpty)
-        if (name != null && (name.length > 60 || name.any(Char::isISOControl))) throw ReaderFailure("invalid_credential")
-        val aead = installationKey() ?: throw ReaderFailure("reader_unavailable")
-        store.transaction { db ->
-            val now = clock.instant().epochSecond
-            val existing = db.prepareStatement("SELECT handle FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?").use {
-                it.setString(1, principal)
-                it.setString(2, slot.kind)
-                it.setString(3, slot.provider)
-                it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
-            }
-            val handle = existing ?: UUID.randomUUID().toString()
-            val sealed = seal(dataKey(db, aead, principal, now), value.encodeToByteArray(), context(principal, handle, slot))
-            if (existing == null) db.prepareStatement("""
-                INSERT INTO reader_credential(handle,principal_id,kind,provider,method,label,ciphertext,state,expires_at,created_at,updated_at)
-                VALUES(?,?,?,?,?,?,?,'linked',?,?,?)
-            """).use {
-                it.setString(1, handle)
-                it.setString(2, principal)
-                it.setString(3, slot.kind)
-                it.setString(4, slot.provider)
-                it.setString(5, slot.method)
-                it.setString(6, name)
-                it.setBytes(7, sealed)
-                it.setObject(8, expiresAt)
-                it.setLong(9, now)
-                it.setLong(10, now)
-                it.executeUpdate()
-            } else db.prepareStatement("""
-                UPDATE reader_credential SET ciphertext=?,label=?,state='linked',expires_at=?,updated_at=? WHERE handle=?
-            """).use {
-                it.setBytes(1, sealed)
-                it.setString(2, name)
-                it.setObject(3, expiresAt)
-                it.setLong(4, now)
-                it.setString(5, handle)
-                it.executeUpdate()
-            }
-            audit(db, principal, handle, slot, if (existing == null) "linked" else "replaced", actor, now)
-        }
+        store.transaction { db -> link(db, principal, slot, secret, label, expiresAt, actor) }
         return statuses(principal).single { it.kind == slot.kind && it.provider == slot.provider }
     }
 
+    /** [link] inside the caller's transaction. Returns the handle. */
+    fun link(db: Connection, principal: String, slot: VaultSlot, secret: String, label: String? = null, expiresAt: Long? = null,
+             actor: String = "reader"): String {
+        val value = if (slot.method == "api_key") secret.trim() else secret
+        if (value.length !in 1..MAX_SECRET || value.any(Char::isISOControl)) throw ReaderFailure("invalid_credential")
+        val name = label?.trim()?.takeIf(String::isNotEmpty)
+        if (name != null && (name.length > 60 || name.any(Char::isISOControl))) throw ReaderFailure("invalid_credential")
+        val aead = installationKey() ?: throw ReaderFailure("reader_unavailable")
+        val now = clock.instant().epochSecond
+        val existing = handleOf(db, principal, slot)
+        val handle = existing ?: UUID.randomUUID().toString()
+        val sealed = seal(dataKey(db, aead, principal, now), value.encodeToByteArray(), context(principal, handle, slot))
+        if (existing == null) db.prepareStatement("""
+            INSERT INTO reader_credential(handle,principal_id,kind,provider,method,label,ciphertext,state,expires_at,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,'linked',?,?,?)
+        """).use {
+            it.setString(1, handle)
+            it.setString(2, principal)
+            it.setString(3, slot.kind)
+            it.setString(4, slot.provider)
+            it.setString(5, slot.method)
+            it.setString(6, name)
+            it.setBytes(7, sealed)
+            it.setObject(8, expiresAt)
+            it.setLong(9, now)
+            it.setLong(10, now)
+            it.executeUpdate()
+        } else db.prepareStatement("""
+            UPDATE reader_credential SET ciphertext=?,label=?,state='linked',expires_at=?,updated_at=? WHERE handle=?
+        """).use {
+            it.setBytes(1, sealed)
+            it.setString(2, name)
+            it.setObject(3, expiresAt)
+            it.setLong(4, now)
+            it.setString(5, handle)
+            it.executeUpdate()
+        }
+        audit(db, principal, handle, slot, if (existing == null) "linked" else "replaced", actor, now)
+        return handle
+    }
+
+    /** The handle in [slot] for [principal], whatever its state, or null. */
+    fun handleOf(db: Connection, principal: String, slot: VaultSlot): String? =
+        db.prepareStatement("SELECT handle FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?").use {
+            it.setString(1, principal)
+            it.setString(2, slot.kind)
+            it.setString(3, slot.provider)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+
+    /** The slot a reader's [handle] is in, or null when it isn't theirs. */
+    fun slotOf(principal: String, handle: String): VaultSlot? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT kind,provider FROM reader_credential WHERE principal_id=? AND handle=?").use {
+            it.setString(1, principal)
+            it.setString(2, handle)
+            it.executeQuery().use { rows -> if (rows.next()) VaultSlot.of(rows.getString(1), rows.getString(2)) else null }
+        }
+    }
+
     /** Removes one of the reader's own credentials. A handle that isn't theirs is not found. */
-    fun remove(principal: String, handle: String, actor: String = "reader") = store.transaction { db ->
+    fun remove(principal: String, handle: String, actor: String = "reader") = store.transaction { db -> remove(db, principal, handle, actor) }
+
+    fun remove(db: Connection, principal: String, handle: String, actor: String = "reader") {
         val slot = db.prepareStatement("DELETE FROM reader_credential WHERE principal_id=? AND handle=? RETURNING kind,provider").use {
             it.setString(1, principal)
             it.setString(2, handle)
@@ -178,7 +200,9 @@ internal class CredentialVault(
     }
 
     /** Marks a credential the provider refused, so Settings asks the reader to link it again. */
-    fun needsRelink(principal: String, slot: VaultSlot) = store.transaction { db ->
+    fun needsRelink(principal: String, slot: VaultSlot) = store.transaction { db -> needsRelink(db, principal, slot) }
+
+    fun needsRelink(db: Connection, principal: String, slot: VaultSlot) {
         val handle = db.prepareStatement("""
             UPDATE reader_credential SET state='needs_relink',updated_at=? WHERE principal_id=? AND kind=? AND provider=? AND state='linked'
             RETURNING handle
@@ -194,32 +218,48 @@ internal class CredentialVault(
 
     /**
      * Opens the reader's secret in [slot] for [block], the only way a secret leaves the vault. Throws
-     * `credential_required` when there is none, it has expired or the provider refused it.
+     * `credential_required` when there is none, it has expired or the provider refused it. The time of last use is
+     * kept to the nearest few minutes, so reading a secret on every request doesn't write on every request.
      */
     fun <T> use(principal: String, slot: VaultSlot, block: (VaultSecret) -> T): T {
-        val aead = installationKey() ?: throw ReaderFailure("reader_unavailable")
-        val (handle, sealed) = store.transaction { db ->
-            val now = clock.instant().epochSecond
-            val row = db.prepareStatement("""
-                SELECT handle,ciphertext FROM reader_credential WHERE principal_id=? AND kind=? AND provider=? AND state='linked'
-                    AND (expires_at IS NULL OR expires_at>?)
-            """).use {
-                it.setString(1, principal)
-                it.setString(2, slot.kind)
-                it.setString(3, slot.provider)
-                it.setLong(4, now)
-                it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getBytes(2) else null }
-            } ?: throw ReaderFailure("credential_required")
-            db.prepareStatement("UPDATE reader_credential SET last_used_at=? WHERE handle=?").use {
+        val now = clock.instant().epochSecond
+        val (opened, stale) = store.dataSource.connection.use { db -> read(db, principal, slot, now) }
+            ?: throw ReaderFailure("credential_required")
+        if (stale) store.transaction { db ->
+            db.prepareStatement("UPDATE reader_credential SET last_used_at=? WHERE principal_id=? AND kind=? AND provider=?").use {
                 it.setLong(1, now)
-                it.setString(2, row.first)
+                it.setString(2, principal)
+                it.setString(3, slot.kind)
+                it.setString(4, slot.provider)
                 it.executeUpdate()
             }
-            row
         }
-        val key = store.dataSource.connection.use { db -> existingKey(db, aead, principal) } ?: throw ReaderFailure("credential_required")
-        val plain = open(key, sealed, context(principal, handle, slot)) ?: throw ReaderFailure("credential_required")
-        return block(VaultSecret(plain.decodeToString()))
+        return block(opened)
+    }
+
+    /** The usable secret in [slot], read on the caller's connection without marking it used; null when there is none. */
+    fun peek(db: Connection, principal: String, slot: VaultSlot, refused: Boolean = false): VaultSecret? =
+        read(db, principal, slot, clock.instant().epochSecond, refused)?.first
+
+    /** With [refused], also a secret the provider refused or that has expired, to compare with one offered again. */
+    private fun read(db: Connection, principal: String, slot: VaultSlot, now: Long, refused: Boolean = false): Pair<VaultSecret, Boolean>? {
+        val aead = installationKey() ?: throw ReaderFailure("reader_unavailable")
+        val row = db.prepareStatement("""
+            SELECT handle,ciphertext,last_used_at FROM reader_credential WHERE principal_id=? AND kind=? AND provider=?
+                AND (? OR (state='linked' AND (expires_at IS NULL OR expires_at>?)))
+        """).use {
+            it.setString(1, principal)
+            it.setString(2, slot.kind)
+            it.setString(3, slot.provider)
+            it.setBoolean(4, refused)
+            it.setLong(5, now)
+            it.executeQuery().use { rows ->
+                if (rows.next()) Triple(rows.getString(1), rows.getBytes(2), rows.getLong(3).takeIf { rows.getObject(3) != null }) else null
+            }
+        } ?: return null
+        val key = existingKey(db, aead, principal) ?: return null
+        val plain = open(key, row.second, context(principal, row.first, slot)) ?: return null
+        return VaultSecret(plain.decodeToString()) to (row.third == null || now - row.third!! >= USE_RESOLUTION)
     }
 
     private fun dataKey(db: Connection, aead: Aead, principal: String, now: Long): ByteArray =
@@ -281,6 +321,8 @@ internal class CredentialVault(
 
     companion object {
         const val MAX_SECRET = 8192
+        /** How finely the time of last use is kept, in seconds. */
+        const val USE_RESOLUTION = 300L
 
         /** For the owner's reader list: which secrets each reader keeps and their state. It never reads ciphertext. */
         fun summaries(db: Connection, now: Long): Map<String, List<wordperch.server.admin.AdminCredential>> =

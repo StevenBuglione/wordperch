@@ -101,6 +101,12 @@ class CredentialVaultTest {
         }
     }
 
+    /** The reader's OpenRouter entries in a credential list; their Kavita account is there too. */
+    private fun HttpResponse.openRouter() = kotlinx.coroutines.runBlocking {
+        Json.parseToJsonElement(bodyAsText()).jsonObject["credentials"]!!.jsonArray
+            .filter { it.jsonObject["provider"]!!.jsonPrimitive.content == "openrouter" }
+    }
+
     private fun assertNoSecret(text: String, values: List<String> = listOf(secret, replacement)) {
         for (value in values) {
             assertFalse(value in text, "a secret appeared in plain text")
@@ -146,10 +152,12 @@ class CredentialVaultTest {
                             header(HttpHeaders.Origin, origin)
                         }.seen()
 
-                    // Nothing yet; the reader sees which slots they may fill.
-                    val empty = Json.parseToJsonElement(list().bodyAsText()).jsonObject
-                    assertTrue(empty["credentials"]!!.jsonArray.isEmpty())
-                    assertEquals(setOf("openrouter", "openai"), empty["slots"]!!.jsonArray.map { it.jsonObject["provider"]!!.jsonPrimitive.content }.toSet())
+                    // Only their Kavita account so far, moved in when the server started; the reader sees which slots they may fill.
+                    val empty = list()
+                    assertTrue(empty.openRouter().isEmpty())
+                    val listed = Json.parseToJsonElement(empty.bodyAsText()).jsonObject
+                    assertEquals(setOf("kavita", "openrouter", "openai"), listed["slots"]!!.jsonArray.map { it.jsonObject["provider"]!!.jsonPrimitive.content }.toSet())
+                    assertEquals("kavita", listed["credentials"]!!.jsonArray.single().jsonObject["provider"]!!.jsonPrimitive.content)
                     // Only Codex's own sign-in writes its slot (#170); a reader can't paste one in.
                     assertEquals(HttpStatusCode.NotFound, link("""{"secret":"$secret"}""", path = "intelligence/codex").status)
 
@@ -180,11 +188,10 @@ class CredentialVaultTest {
                     assertEquals(kotlinx.serialization.json.JsonNull, replaced["label"])
                     val vault = CredentialVault(f.store, { setup.active!!.vaultKey })
                     assertEquals(replacement, vault.use("one", VaultSlot.OPENROUTER) { it.reveal() })
-                    assertEquals(handle, Json.parseToJsonElement(list().bodyAsText()).jsonObject["credentials"]!!.jsonArray.single()
-                        .jsonObject["handle"]!!.jsonPrimitive.content)
+                    assertEquals(handle, list().openRouter().single().jsonObject["handle"]!!.jsonPrimitive.content)
 
                     // Another reader sees nothing of it and can't remove it.
-                    assertTrue(Json.parseToJsonElement(list("$readerCookie=${f.other}").bodyAsText()).jsonObject["credentials"]!!.jsonArray.isEmpty())
+                    assertTrue(list("$readerCookie=${f.other}").openRouter().isEmpty())
                     assertEquals(HttpStatusCode.NotFound, remove(handle, "$readerCookie=${f.other}").status)
                     assertFailsWith<ReaderFailure> { vault.use("two", VaultSlot.OPENROUTER) { it.reveal() } }
 
@@ -193,19 +200,19 @@ class CredentialVaultTest {
                     assertEquals(HttpStatusCode.OK, readers.status)
                     val one = Json.parseToJsonElement(readers.bodyAsText()).jsonObject["readers"]!!.jsonArray
                         .single { it.jsonObject["id"]!!.jsonPrimitive.content == "one" }.jsonObject
-                    val kept = one["credentials"]!!.jsonArray.single().jsonObject
+                    val kept = one["credentials"]!!.jsonArray.single { it.jsonObject["provider"]!!.jsonPrimitive.content == "openrouter" }.jsonObject
                     assertEquals(setOf("kind", "provider", "state", "updatedAt"), kept.keys)
                     assertEquals("linked", kept["state"]!!.jsonPrimitive.content)
                     assertFalse(handle in readers.bodyAsText())
 
                     assertEquals(HttpStatusCode.NoContent, remove(handle).status)
                     assertEquals(HttpStatusCode.NotFound, remove(handle).status)
-                    assertTrue(Json.parseToJsonElement(list().bodyAsText()).jsonObject["credentials"]!!.jsonArray.isEmpty())
+                    assertTrue(list().openRouter().isEmpty())
                     assertFailsWith<ReaderFailure> { vault.use("one", VaultSlot.OPENROUTER) { it.reveal() } }
 
                     // The audit says what happened, by whom, and nothing else.
                     f.store.dataSource.connection.use { db ->
-                        db.createStatement().executeQuery("SELECT action,actor FROM credential_audit WHERE principal_id='one' ORDER BY id").use {
+                        db.createStatement().executeQuery("SELECT action,actor FROM credential_audit WHERE principal_id='one' AND provider='openrouter' ORDER BY id").use {
                             val actions = buildList { while (it.next()) add(it.getString(1) + "/" + it.getString(2)) }
                             assertEquals(listOf("linked/reader", "replaced/reader", "removed/reader"), actions)
                         }
@@ -286,20 +293,20 @@ class CredentialVaultTest {
             val vault = CredentialVault(f.store, { key }, clock)
             vault.link("one", VaultSlot.OPENROUTER, secret, expiresAt = now.epochSecond + 60)
             assertEquals(secret, vault.use("one", VaultSlot.OPENROUTER, VaultSecret::reveal))
-            assertEquals(now.epochSecond, vault.statuses("one").single().lastUsedAt)
+            assertEquals(now.epochSecond, vault.statuses("one").single { it.provider == "openrouter" }.lastUsedAt)
 
             now = now.plusSeconds(60)
-            assertEquals("expired", vault.statuses("one").single().state)
+            assertEquals("expired", vault.statuses("one").single { it.provider == "openrouter" }.state)
             assertEquals("credential_required", assertFailsWith<ReaderFailure> { vault.use("one", VaultSlot.OPENROUTER) { it } }.reason)
 
             vault.link("one", VaultSlot.OPENROUTER, replacement)
             vault.needsRelink("one", VaultSlot.OPENROUTER)
-            assertEquals("needs_relink", vault.statuses("one").single().state)
+            assertEquals("needs_relink", vault.statuses("one").single { it.provider == "openrouter" }.state)
             assertEquals("credential_required", assertFailsWith<ReaderFailure> { vault.use("one", VaultSlot.OPENROUTER) { it } }.reason)
             vault.link("one", VaultSlot.OPENROUTER, secret)
-            assertEquals("linked", vault.statuses("one").single().state)
+            assertEquals("linked", vault.statuses("one").single { it.provider == "openrouter" }.state)
             f.store.dataSource.connection.use { db ->
-                db.createStatement().executeQuery("SELECT action,actor FROM credential_audit ORDER BY id").use {
+                db.createStatement().executeQuery("SELECT action,actor FROM credential_audit WHERE provider='openrouter' ORDER BY id").use {
                     val actions = buildList { while (it.next()) add(it.getString(1) + "/" + it.getString(2)) }
                     assertEquals(listOf("linked/reader", "replaced/reader", "needs_relink/server", "replaced/reader"), actions)
                 }
@@ -321,7 +328,7 @@ class CredentialVaultTest {
                 fun count(sql: String) = db.createStatement().executeQuery(sql).use { it.next(); it.getInt(1) }
                 assertEquals(0, count("SELECT count(*) FROM reader_credential WHERE principal_id='one'"))
                 assertEquals(0, count("SELECT count(*) FROM reader_vault_key WHERE principal_id='one'"))
-                assertEquals(1, count("SELECT count(*) FROM credential_audit WHERE principal_id='one'"))
+                assertEquals(1, count("SELECT count(*) FROM credential_audit WHERE principal_id='one' AND provider='openrouter'"))
                 // The audit has no column that could hold a value.
                 val columns = db.createStatement().executeQuery("PRAGMA table_info(credential_audit)").use {
                     buildSet { while (it.next()) add(it.getString(2)) }

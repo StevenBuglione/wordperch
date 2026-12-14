@@ -17,6 +17,9 @@ import wordperch.server.http.sourceRequest
 import wordperch.server.http.trustedMutation
 import wordperch.server.library.ReaderFailure
 
+/** The shortest secret a reader may paste; every provider's keys are longer. */
+private const val MIN_SECRET = 8
+
 @Serializable internal data class CredentialList(val slots: List<CredentialSlot>, val credentials: List<CredentialStatus>)
 
 /** A secret on its way in. It is never echoed back, and the type has no readable form. */
@@ -47,8 +50,14 @@ internal fun Route.vaultRoutes(ctx: ServerContext) {
         val slot = VaultSlot.of(call.parameters["kind"].orEmpty(), call.parameters["provider"].orEmpty())
             ?.takeIf { it.readerLinked } ?: throw ReaderFailure("credential_slot_not_found")
         val input = call.sourceRequest<CredentialInput>("invalid_credential", CredentialVault.MAX_SECRET + 512L) ?: return@put
+        if (input.secret.trim().length < MIN_SECRET) throw ReaderFailure("invalid_credential")
         val vault = vault()
-        val status = withContext(Dispatchers.IO) { vault.link(principal, slot, input.secret, input.label) }
+        // A Kavita key is checked with Kavita first: it must belong to the account the reader signed in with.
+        if (slot == VaultSlot.KAVITA) active().relinkKavita(call.request.cookies[readerCookie], input.secret.trim())
+        val status = withContext(Dispatchers.IO) {
+            if (slot != VaultSlot.KAVITA) vault.link(principal, slot, input.secret, input.label)
+            vault.statuses(principal).single { it.kind == slot.kind && it.provider == slot.provider }
+        }
         call.privateResponse()
         call.respond(status)
     }
@@ -57,7 +66,10 @@ internal fun Route.vaultRoutes(ctx: ServerContext) {
         val principal = call.principal()
         val handle = call.parameters["handle"]?.takeIf { it.length in 1..64 } ?: throw ReaderFailure("credential_not_found")
         val vault = vault()
-        withContext(Dispatchers.IO) { vault.remove(principal, handle) }
+        // Removing the Kavita key signs the reader out everywhere, since WordPerch can't reach their library without it.
+        if (withContext(Dispatchers.IO) { vault.slotOf(principal, handle) } == VaultSlot.KAVITA) {
+            active().unlinkKavita(call.request.cookies[readerCookie], handle)
+        } else withContext(Dispatchers.IO) { vault.remove(principal, handle) }
         call.respond(HttpStatusCode.NoContent)
     }
 }

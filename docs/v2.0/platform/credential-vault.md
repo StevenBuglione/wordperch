@@ -18,7 +18,7 @@ Taken from the [#89 survey](library-provider.md#fit-with-other-libraries-survey-
 
 | Library | Preferred link | Fallback |
 | --- | --- | --- |
-| Kavita | The reader's own Auth Key (today's `library_reader.key_ciphertext`) | Username and password, exchanged once for the key (`PASSWORD_EXCHANGE`). The password is not kept. |
+| Kavita | The reader's own Auth Key, in the `library/kavita` slot | Username and password, exchanged once for the key (`PASSWORD_EXCHANGE`). The password is not kept. |
 | Komga 1.x | A per-user `X-API-Key` | Basic, kept as a `password_exchange` secret only when the server has no key support |
 | Audiobookshelf | A per-user bearer token | Username and password exchanged for the token |
 | calibre content server, Calibre-Web, OPDS | — | Basic or digest, kept as a password. These have no token. |
@@ -74,11 +74,32 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 
 As a mutation check, a planted debug log of the secret fails two of its tests. Run `tools/dev/gradlew :services:server:test`.
 
+## Kavita keys in the vault (second slice)
+
+Each reader's Kavita Auth Key lives in their `library/kavita` slot. Every library call, the catalog sync and a paired TV read it through `CredentialVault.use`.
+
+**Upgrading.** Migration `V59__kavita_keys_in_vault.sql` adds `library_reader.key_in_vault`. SQL can't open the old sealed keys, so the server moves them itself when it starts with the installation key loaded:
+
+1. Each key is opened with its old associated data and linked into the reader's vault. The audit records `linked` by `server`.
+2. A random 32-byte **link generation** replaces the sealed key in `library_reader.key_ciphertext`. The generation keeps the column's old job: a response to an older key can't suspend a newer link. SQLite's secure delete is on while the rows change.
+3. A key that doesn't open with this installation key stays where it is. The reader signs in with Kavita again, which links a new key.
+
+A row that hasn't moved yet is read the old way, so a half-upgraded database keeps working.
+
+**Signing in, replacing and removing.** Signing in with Kavita links the key, or keeps the link when the key is the same. When Kavita refuses a key, the reader's sessions end, as before, and the slot shows `needs_relink`. Replacing the key from Settings checks it with Kavita first: it must belong to the same Kavita account. Removing it signs the reader out on every device, because WordPerch can't reach their library without it. Deleting a profile removes the key with the rest of the vault.
+
+**Verification.** `KavitaKeysInVaultTest` builds a pre-vault database with two synthetic keys, a session and a paired TV, then restarts the server on it. It checks:
+
+- that both keys moved, the rows hold neither the key nor the old ciphertext, and neither appears anywhere in the database files after a checkpoint;
+- that the existing session, the TV and the owner's library list work;
+- that the catalog sync ran with the key read back from the vault, against a stand-in Kavita that refuses any other key;
+- that signing in with the same key makes no second copy, and a restart has nothing left to move;
+- that a refused key turns into `needs_relink`, and signing in with a new key for the same account links it again.
+
 ## Next slices
 
-1. **Kavita reader links into the vault.** Move `library_reader.key_ciphertext` into a `library/kavita` slot with a migration that rewraps each key. `Library` then reads links through `use`.
-2. **Settings.** A Compose "Connected accounts" list over these routes for phone, tablet and web. On the TV it is read-only.
-3. **#172** reads the OpenRouter slot ([done](../intelligence/provider-plugins.md#openrouter-in-process-provider): a refused key marks it `needs_relink`, and disconnecting removes it). **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
+1. **Settings.** A Compose "Connected accounts" list over these routes for phone, tablet and web. On the TV it is read-only.
+2. **#172** reads the OpenRouter slot ([done](../intelligence/provider-plugins.md#openrouter-in-process-provider): a refused key marks it `needs_relink`, and disconnecting removes it). **#101** writes OAuth tokens into `intelligence` slots and refreshes them, marking `needs_relink` on refusal.
 
 ## Dependencies
 

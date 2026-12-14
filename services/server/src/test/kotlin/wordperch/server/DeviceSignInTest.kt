@@ -153,7 +153,8 @@ class DeviceSignInTest {
                         header(HttpHeaders.Origin, origin)
                     }
                     assertEquals("signed_out", state())
-                    assertTrue(vault.statuses("one").isEmpty())
+                    // Their Kavita account stays linked (#91); only the AI sign-in goes.
+                    assertTrue(vault.statuses("one").none { it.kind == "intelligence" })
                 }
             }
         }

@@ -34,6 +34,9 @@ import wordperch.server.reading.*
 import wordperch.server.study.*
 
 import com.google.crypto.tink.Aead
+import wordperch.server.vault.CredentialVault
+import wordperch.server.vault.VaultSecret
+import wordperch.server.vault.VaultSlot
 import com.google.crypto.tink.InsecureSecretKeyAccess
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.aead.AeadConfig2026
@@ -106,6 +109,89 @@ internal class Library(
 ) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
 
+    /** Each reader's Kavita key lives in their vault; `library_reader.key_ciphertext` holds only a link generation. */
+    private val vault = CredentialVault(store, { cipher }, clock)
+    init { moveKeysIntoVault() }
+
+    /**
+     * Moves Kavita keys still sealed in `library_reader`, by servers before #91, into each reader's vault, and puts a
+     * random link generation where the key was. Secure delete zeroes what the old value leaves behind in the file. A key
+     * that doesn't open with this installation key stays as it is until the reader signs in again.
+     */
+    private fun moveKeysIntoVault() = store.transaction { db ->
+        val legacy = db.prepareStatement("SELECT id,connection_id,upstream_id,key_ciphertext FROM library_reader WHERE key_in_vault=0").use {
+            it.executeQuery().use { rows ->
+                buildList { while (rows.next()) add(listOf(rows.getString(1), rows.getString(2), rows.getString(3), rows.getBytes(4))) }
+            }
+        }
+        if (legacy.isEmpty()) return@transaction
+        db.createStatement().use { it.execute("PRAGMA secure_delete=ON") }
+        try {
+            for ((id, owner, upstream, sealed) in legacy) {
+                val key = try {
+                    cipher.decrypt(sealed as ByteArray, "$owner/$id/$upstream".encodeToByteArray()).decodeToString()
+                } catch (_: java.security.GeneralSecurityException) { continue }
+                vault.link(db, id as String, VaultSlot.KAVITA, key, actor = "server")
+                db.prepareStatement("UPDATE library_reader SET key_ciphertext=?,key_in_vault=1 WHERE id=?").use {
+                    it.setBytes(1, generation())
+                    it.setString(2, id)
+                    it.executeUpdate()
+                }
+            }
+        } finally {
+            db.createStatement().use { it.execute("PRAGMA secure_delete=OFF") }
+        }
+    }
+
+    private fun generation() = ByteArray(32).also(java.security.SecureRandom()::nextBytes)
+
+    /** The reader's Kavita key: from their vault, or sealed in the reader row when this server hasn't moved it yet. */
+    private suspend fun keyOf(grant: Grant): String = withContext(Dispatchers.IO) {
+        if (!grant.inVault) cipher.decrypt(grant.fence, scope(grant.id, grant.upstreamId)).decodeToString()
+        else try {
+            vault.use(grant.id, VaultSlot.KAVITA, VaultSecret::reveal)
+        } catch (missing: ReaderFailure) {
+            // Removed, refused or expired: the reader signs in with Kavita again.
+            throw if (missing.reason == "credential_required") ReaderFailure("sign_in_required") else missing
+        }
+    }
+
+    /** Replaces the reader's Kavita key from Settings. It must belong to the same Kavita account. */
+    suspend fun relinkKavita(token: String?, key: String) {
+        val grant = grant(token)
+        val account = try {
+            provider.account(ReaderLink(key))
+        } catch (refused: LibraryFailure) {
+            throw if (refused.reason == LibraryFailure.KEY_REJECTED) ReaderFailure("invalid_credential") else refused
+        }
+        if (upstreamId(account.id) != grant.upstreamId || (grant.created != null && grant.created != account.createdAt)) {
+            throw ReaderFailure("upstream_identity_changed")
+        }
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                vault.link(db, grant.id, VaultSlot.KAVITA, key)
+                db.prepareStatement("UPDATE library_reader SET key_ciphertext=?,key_in_vault=1 WHERE id=?").use {
+                    it.setBytes(1, generation())
+                    it.setString(2, grant.id)
+                    it.executeUpdate()
+                }
+            }
+        }
+    }
+
+    /** Removes the reader's Kavita key. WordPerch can't reach their library without it, so every device signs out. */
+    suspend fun unlinkKavita(token: String?, handle: String) {
+        val grant = grant(token)
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                vault.remove(db, grant.id, handle)
+                db.prepareStatement("UPDATE library_reader SET active=0 WHERE id=?").use { it.setString(1, grant.id); it.executeUpdate() }
+                db.prepareStatement("DELETE FROM reader_session WHERE reader_id=?").use { it.setString(1, grant.id); it.executeUpdate() }
+            }
+        }
+    }
+
     override fun seal(token: String, context: String): ByteArray = cipher.encrypt(token.encodeToByteArray(), context.encodeToByteArray())
     override fun open(sealed: ByteArray, context: String): String = cipher.decrypt(sealed, context.encodeToByteArray()).decodeToString()
     /** The reader's libraries as Kavita lists them, kept here for lists, series, authors and search. */
@@ -136,18 +222,19 @@ internal class Library(
             store.transaction { db ->
                 requireActiveSource(db)
                 val previous = db.prepareStatement("""
-                    SELECT id,upstream_created_utc,key_ciphertext FROM library_reader WHERE connection_id=? AND upstream_id=?
+                    SELECT id,upstream_created_utc,key_ciphertext,key_in_vault FROM library_reader WHERE connection_id=? AND upstream_id=?
                 """).use {
                     it.setString(1, connection)
                     it.setString(2, upstream)
                     it.executeQuery().use { rows ->
-                        if (rows.next()) ExistingReader(rows.getString(1), rows.getString(2), rows.getBytes(3)) else null
+                        if (rows.next()) ExistingReader(rows.getString(1), rows.getString(2), rows.getBytes(3), rows.getInt(4) == 1) else null
                     }
                 }
                 val keyBytes = key.encodeToByteArray()
                 val previousKey = previous?.let { stored ->
-                    try {
-                        cipher.decrypt(stored.encryptedKey, scope(stored.id, upstream))
+                    if (stored.inVault) vault.peek(db, stored.id, VaultSlot.KAVITA, refused = true)?.reveal()?.encodeToByteArray()
+                    else try {
+                        cipher.decrypt(stored.fence, scope(stored.id, upstream))
                     } catch (_: java.security.GeneralSecurityException) {
                         null
                     }
@@ -165,16 +252,19 @@ internal class Library(
                     throw ReaderFailure("reader_admission_closed")
                 }
                 val principal = previous?.id ?: UUID.randomUUID().toString()
-                val payload = if (sameKey) checkNotNull(previous).encryptedKey else cipher.encrypt(keyBytes, scope(principal, upstream))
+                // The same key, already in the vault and still usable, keeps its link generation; anything else is a new link.
+                val keep = sameKey && previous!!.inVault && vault.peek(db, previous.id, VaultSlot.KAVITA) != null
+                val payload = if (keep) checkNotNull(previous).fence else generation()
                 db.prepareStatement("DELETE FROM reader_session WHERE expiry<=?").use {
                     it.setLong(1, clock.instant().epochSecond)
                     it.executeUpdate()
                 }
                 db.prepareStatement("""
-                    INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active,upstream_created_utc)
-                    VALUES(?,?,?,?,?,1,?)
+                    INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active,upstream_created_utc,key_in_vault)
+                    VALUES(?,?,?,?,?,1,?,1)
                     ON CONFLICT(connection_id,upstream_id) DO UPDATE SET
-                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1,upstream_created_utc=excluded.upstream_created_utc
+                        name=excluded.name,key_ciphertext=excluded.key_ciphertext,active=1,upstream_created_utc=excluded.upstream_created_utc,
+                        key_in_vault=1
                 """).use {
                     it.setString(1, principal)
                     it.setString(2, connection)
@@ -184,6 +274,7 @@ internal class Library(
                     it.setString(6, created)
                     it.executeUpdate()
                 }
+                if (!keep) vault.link(db, principal, VaultSlot.KAVITA, key)
                 val token = secretToken()
                 db.prepareStatement("INSERT INTO reader_session VALUES(?,?,?)").use {
                     it.setBytes(1, verifier(token))
@@ -271,7 +362,7 @@ internal class Library(
     /** For the owner's permission page: every library the reader's Kavita account lists, before WordPerch narrows it. */
     suspend fun kavitaLibrariesOf(principal: String): List<ReaderLibrary> {
         val grant = grantForSchedule(principal)
-        val link = ReaderLink(cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString())
+        val link = ReaderLink(keyOf(grant))
         if (upstreamId(provider.account(link).id) != grant.upstreamId) throw ReaderFailure("upstream_identity_changed")
         return provider.libraries(link).map { ReaderLibrary(upstreamId(it.id), it.name) }.sortedBy { it.name.lowercase() }
     }
@@ -1046,7 +1137,7 @@ internal class Library(
             store.dataSource.connection.use { db ->
                 val now = clock.instant().epochSecond
                 db.prepareStatement("""
-                    SELECT d.id, d.name, d.expires_at, r.id, r.upstream_id, r.name, r.key_ciphertext, r.upstream_created_utc
+                    SELECT d.id, d.name, d.expires_at, r.id, r.upstream_id, r.name, r.key_ciphertext, r.upstream_created_utc, r.key_in_vault
                     FROM display_device d
                     JOIN library_reader r ON r.id = d.principal_id
                     JOIN library_active_source a ON a.connection_id = r.connection_id
@@ -1058,7 +1149,8 @@ internal class Library(
                     it.executeQuery().use { rows ->
                         if (!rows.next()) throw ReaderFailure("sign_in_required")
                         val device = DisplayDevice(rows.getString(1), rows.getString(2), rows.getLong(3))
-                        val grant = Grant(rows.getString(4), rows.getString(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8), verifier(token))
+                        val grant = Grant(rows.getString(4), rows.getString(5), rows.getString(6), rows.getBytes(7), null, rows.getString(8), verifier(token),
+                            inVault = rows.getInt(9) == 1)
                         device to grant
                     }
                 }
@@ -3556,7 +3648,7 @@ internal class Library(
     }
 
     private suspend fun <T> withUpstream(grant: Grant, action: suspend (String, Map<String, String>, LinkedAccount) -> T): T {
-        val key = cipher.decrypt(grant.encryptedKey, scope(grant.id, grant.upstreamId)).decodeToString()
+        val key = keyOf(grant)
         val link = ReaderLink(key)
         try {
             val account = provider.account(link)
@@ -3590,10 +3682,13 @@ internal class Library(
                     // A response from an old key must not suspend a newer link.
                     db.prepareStatement("UPDATE library_reader SET active=0 WHERE id=? AND key_ciphertext=?").use {
                         it.setString(1, grant.id)
-                        it.setBytes(2, grant.encryptedKey)
-                        if (it.executeUpdate() == 1) db.prepareStatement("DELETE FROM reader_session WHERE reader_id=?").use { sessions ->
-                            sessions.setString(1, grant.id)
-                            sessions.executeUpdate()
+                        it.setBytes(2, grant.fence)
+                        if (it.executeUpdate() == 1) {
+                            db.prepareStatement("DELETE FROM reader_session WHERE reader_id=?").use { sessions ->
+                                sessions.setString(1, grant.id)
+                                sessions.executeUpdate()
+                            }
+                            vault.needsRelink(db, grant.id, VaultSlot.KAVITA)
                         }
                     }
                 }
@@ -3609,7 +3704,7 @@ internal class Library(
         (? IS NULL OR EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?))
     """).use {
         it.setString(1, grant.id)
-        it.setBytes(2, grant.encryptedKey)
+        it.setBytes(2, grant.fence)
         it.setString(3, connection)
         it.setBytes(4, grant.sessionVerifier)
         it.setBytes(5, grant.sessionVerifier)
@@ -3651,7 +3746,7 @@ internal class Library(
         withContext(Dispatchers.IO) {
             store.dataSource.connection.use { db ->
                 db.prepareStatement("""
-                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc
+                    SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc,r.key_in_vault
                     FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
                     JOIN library_active_source a ON a.connection_id=r.connection_id
                     WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?
@@ -3661,7 +3756,8 @@ internal class Library(
                     it.setString(3, connection)
                     it.executeQuery().use { rows ->
                         if (!rows.next()) throw ReaderFailure("sign_in_required")
-                        Grant(rows.getString(1), rows.getString(2), rows.getString(3), rows.getBytes(4), digest, rows.getString(5))
+                        Grant(rows.getString(1), rows.getString(2), rows.getString(3), rows.getBytes(4), digest, rows.getString(5),
+                            inVault = rows.getInt(6) == 1)
                     }
                 }.also { renewReaderSession(db, digest, clock.instant().epochSecond) }
             }
@@ -3672,7 +3768,7 @@ internal class Library(
     private suspend fun grantForSchedule(reader: String): Grant = withContext(Dispatchers.IO) {
         store.dataSource.connection.use { db ->
             db.prepareStatement("""
-                SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc FROM library_reader r
+                SELECT r.id,r.upstream_id,r.name,r.key_ciphertext,r.upstream_created_utc,r.key_in_vault FROM library_reader r
                 JOIN library_active_source a ON a.connection_id=r.connection_id
                 WHERE r.id=? AND r.active=1 AND a.connection_id=?
             """).use {
@@ -3680,7 +3776,8 @@ internal class Library(
                 it.setString(2, connection)
                 it.executeQuery().use { rows ->
                     if (!rows.next()) throw ReaderFailure("sign_in_required")
-                    Grant(rows.getString(1), rows.getString(2), rows.getString(3), rows.getBytes(4), null, rows.getString(5))
+                    Grant(rows.getString(1), rows.getString(2), rows.getString(3), rows.getBytes(4), null, rows.getString(5),
+                        inVault = rows.getInt(6) == 1)
                 }
             }
         }
@@ -3690,12 +3787,14 @@ internal class Library(
         if (!sourceIsActive(db, connection)) throw ReaderFailure("source_changed")
     }
 
-    private data class ExistingReader(val id: String, val created: String?, val encryptedKey: ByteArray)
+    private data class ExistingReader(val id: String, val created: String?, val fence: ByteArray, val inVault: Boolean)
     private data class Grant(
-        val id: String, val upstreamId: String, val name: String, val encryptedKey: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
+        val id: String, val upstreamId: String, val name: String, val fence: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
         val displayVerifier: ByteArray? = null,
         /** A reading app proved by one of the reader's app passwords (#129), not a session or a paired display. */
         val app: Boolean = false,
+        /** The key is in the reader's vault and [fence] is a link generation; otherwise [fence] is the sealed key. */
+        val inVault: Boolean = false,
     ) {
         val session: ByteArray get() = checkNotNull(sessionVerifier)
     }

@@ -5545,7 +5545,7 @@
       ],
       "put": {
         "operationId": "linkCredential",
-        "description": "Links a secret in this slot, or replaces the one there and keeps its handle. The secret is never returned.",
+        "description": "Links a secret in this slot, or replaces the one there and keeps its handle. The secret is never returned. A Kavita key must belong to the account the reader signed in with (409 otherwise).",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialInput"}}}},
         "responses": {
           "200": {"description": "Linked", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialStatus"}}}},
@@ -5553,6 +5553,7 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
@@ -5564,6 +5565,7 @@
       "parameters": [{"name": "handle", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
       "delete": {
         "operationId": "removeCredential",
+        "description": "Removes one of the reader's secrets. Removing the Kavita account signs the reader out on every device.",
         "responses": {
           "204": {"description": "Removed"},
           "401": {"$ref": "#/components/responses/Error"},
