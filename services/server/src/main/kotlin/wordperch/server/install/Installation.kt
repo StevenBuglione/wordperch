@@ -69,6 +69,8 @@ internal class Store(
     private val writer = ReentrantLock(true)
     /** Every AI task this database records, running or recent (#212). One per database, so a library switch keeps it. */
     internal val aiTasks: wordperch.server.intelligence.AiTaskStore by lazy { wordperch.server.intelligence.AiTaskStore(this, clock) }
+    /** Saved AI conversations (#211), answered as tasks in [aiTasks]. */
+    internal val aiThreads: wordperch.server.intelligence.AiThreadStore by lazy { wordperch.server.intelligence.AiThreadStore(this, aiTasks, clock) }
 
     init {
         requireWritableDirectory(state)

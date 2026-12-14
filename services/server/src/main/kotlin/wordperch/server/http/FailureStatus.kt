@@ -22,9 +22,10 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "shared_session_missing", "study_note_not_found", "study_note_revision_not_found", "provider_reader_not_found", "provider_not_found",
     "enrichment_not_found", "metadata_batch_not_found", "metadata_job_not_found", "metadata_schedule_not_found",
     "assistant_turn_not_found", "audio_ticket_invalid", "series_not_found", "author_not_found", "note_not_found", "note_revision_not_found", "suggestion_not_found", "bookmark_not_found", "feedback_not_found", "push_device_not_found",
-    "credential_not_found", "credential_slot_not_found", "intelligence_receipt_not_found", "ai_task_not_found" -> HttpStatusCode.NotFound
+    "credential_not_found", "credential_slot_not_found", "intelligence_receipt_not_found", "ai_task_not_found",
+    "ai_thread_not_found" -> HttpStatusCode.NotFound
     // The reader stopped this AI task from Activity or the chat while its request waited (#212).
-    "ai_task_stopped" -> HttpStatusCode.Conflict
+    "ai_task_stopped", "ai_thread_busy" -> HttpStatusCode.Conflict
     "intelligence_limit_daily", "intelligence_limit_monthly", "intelligence_limit_spend" -> HttpStatusCode.TooManyRequests
     // Comparing with a reader's own account (#67): it needs their confirmation, happens once per request, and the
     // combined spend bound can leave nothing for it.
@@ -44,7 +45,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "invalid_enrichment_edit", "invalid_enrichment_export", "invalid_enrichment_import", "unsupported_metadata_bundle",
     "invalid_metadata_batch", "invalid_metadata_schedule", "invalid_assistant_turn", "invalid_clarification_choice",
     "invalid_card_grade", "invalid_dictation_audio", "empty_dictation_transcript" -> HttpStatusCode.UnprocessableEntity
-    "invalid_catalog_cursor", "invalid_export", "invalid_note", "invalid_bookmark", "invalid_word", "invalid_xray", "invalid_markup", "invalid_list", "invalid_preferences", "invalid_goals", "invalid_finish", "invalid_feedback", "invalid_push_device", "invalid_push_endpoint", "invalid_question", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
+    "invalid_catalog_cursor", "invalid_export", "invalid_note", "invalid_bookmark", "invalid_word", "invalid_xray", "invalid_ai_thread", "ai_thread_mode_unsupported", "invalid_markup", "invalid_list", "invalid_preferences", "invalid_goals", "invalid_finish", "invalid_feedback", "invalid_push_device", "invalid_push_endpoint", "invalid_question", "invalid_anchor", "invalid_epub", "unsupported_epub", "unsupported_epub_encryption",
     "epub_text_limit", "epub_size_limit", "incomplete_epub", "invalid_pdf", "unsupported_pdf_encryption", "pdf_text_limit", "invalid_comic", "comic_page_limit", "unsupported_comic_archive", "invalid_fb2", "unsupported_kindle_book", "unsupported_ebook_drm", "not_a_pdf", "invalid_page_request", "invalid_reading_batch", "invalid_study_schedule", "invalid_credential" -> HttpStatusCode.UnprocessableEntity
     "display_client_incompatible" -> HttpStatusCode.UpgradeRequired
     // Archive import and shelf or notebook paging reject a malformed request body or cursor.

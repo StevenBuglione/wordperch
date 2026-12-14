@@ -4660,6 +4660,664 @@
         }
       }
     },
+    "/api/v2/me/ai/threads": {
+      "get": {
+        "operationId": "listReaderAiThreads",
+        "summary": "The reader's saved AI conversations (#211), pinned first, then the most recently used.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "description": "Only threads about this book.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "Only threads in this mode.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words in a title or anything said.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "description": "true for archived threads instead.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Threads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThreads"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createReaderAiThread",
+        "summary": "Starts a conversation in one mode, about a book the reader may open.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAiThread"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/threads/{id}": {
+      "get": {
+        "operationId": "readReaderAiThread",
+        "summary": "A thread and its messages, oldest first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThreadPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeReaderAiThread",
+        "summary": "Renames, pins, archives or picks the model for a thread.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiThreadChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteReaderAiThread",
+        "summary": "Deletes a thread and its messages, stopping an answer being written.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/threads/{id}/messages": {
+      "post": {
+        "operationId": "sendReaderAiMessage",
+        "summary": "Saves the reader's message and starts its answer as an AI task named by the operation id. The answer arrives on the task stream as a message event. A retry with the same operation id is the same send; one answer is written at a time (ai_thread_busy).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved message and its task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSendResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/me/ai/threads/{id}/stop": {
+      "post": {
+        "operationId": "stopReaderAiThread",
+        "summary": "Stops the answer being written in a thread; the thread saves that it was stopped.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/threads": {
+      "get": {
+        "operationId": "listDisplayAiThreads",
+        "summary": "The reader's saved AI conversations (#211), pinned first, then the most recently used. A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "book",
+            "in": "query",
+            "required": false,
+            "description": "Only threads about this book.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "Only threads in this mode.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words in a title or anything said.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "description": "true for archived threads instead.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Threads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThreads"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDisplayAiThread",
+        "summary": "Starts a conversation in one mode, about a book the reader may open. A paired TV uses its reader's.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAiThread"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/threads/{id}": {
+      "get": {
+        "operationId": "readDisplayAiThread",
+        "summary": "A thread and its messages, oldest first. A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThreadPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeDisplayAiThread",
+        "summary": "Renames, pins, archives or picks the model for a thread. A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiThreadChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDisplayAiThread",
+        "summary": "Deletes a thread and its messages, stopping an answer being written. A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/threads/{id}/messages": {
+      "post": {
+        "operationId": "sendDisplayAiMessage",
+        "summary": "Saves the reader's message and starts its answer as an AI task named by the operation id. The answer arrives on the task stream as a message event. A retry with the same operation id is the same send; one answer is written at a time (ai_thread_busy). A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved message and its task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSendResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/threads/{id}/stop": {
+      "post": {
+        "operationId": "stopDisplayAiThread",
+        "summary": "Stops the answer being written in a thread; the thread saves that it was stopped. A paired TV uses its reader's.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The thread's id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The thread",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiThread"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/me/intelligence/usage": {
       "get": {
         "operationId": "readerModelUsage",
@@ -11584,6 +12242,10 @@
           "thread": {
             "type": "string"
           },
+          "message": {
+            "type": "string",
+            "description": "The reader's message in the thread that this run answers."
+          },
           "provider": {
             "$ref": "#/components/schemas/AiTaskProvider"
           },
@@ -11706,7 +12368,7 @@
       },
       "AiTaskEvent": {
         "type": "object",
-        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta) or ping.",
+        "description": "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta) ping, thread (thread) or message (message).",
         "required": [
           "type"
         ],
@@ -11718,7 +12380,9 @@
               "task",
               "step",
               "text",
-              "ping"
+              "ping",
+              "thread",
+              "message"
             ]
           },
           "tasks": {
@@ -11737,6 +12401,484 @@
             "$ref": "#/components/schemas/AiStep"
           },
           "delta": {
+            "type": "string"
+          },
+          "thread": {
+            "$ref": "#/components/schemas/AiThread"
+          },
+          "message": {
+            "$ref": "#/components/schemas/AiMessage"
+          }
+        }
+      },
+      "AiThread": {
+        "type": "object",
+        "description": "A saved conversation (#211).",
+        "required": [
+          "id",
+          "title",
+          "mode",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "description": "ask, explain, words, xray, recap, study or talk."
+          },
+          "book": {
+            "type": "string"
+          },
+          "bookTitle": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean",
+            "default": false
+          },
+          "archived": {
+            "type": "boolean",
+            "default": false
+          },
+          "choice": {
+            "$ref": "#/components/schemas/AiModelChoice"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updatedAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "preview": {
+            "type": "string",
+            "description": "The mode and the live state or last answer, \"Ask · writing\"."
+          },
+          "liveTask": {
+            "type": "string",
+            "description": "The task writing an answer now."
+          },
+          "messages": {
+            "type": "integer",
+            "default": 0
+          }
+        }
+      },
+      "AiModelChoice": {
+        "type": "object",
+        "description": "An account, by its choice id, and one of its models.",
+        "required": [
+          "account"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "AiScope": {
+        "type": "object",
+        "properties": {
+          "upToChapter": {
+            "type": "integer"
+          }
+        }
+      },
+      "AiMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "thread",
+          "role",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "thread": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "reader",
+              "assistant"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiPart"
+            }
+          },
+          "context": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiContext"
+            }
+          },
+          "task": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/AiTaskProvider"
+          },
+          "sent": {
+            "$ref": "#/components/schemas/AiSent"
+          },
+          "elapsedMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AiScope"
+          },
+          "createdAt": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AiContext": {
+        "type": "object",
+        "description": "What a reader attached to a question, drawn as a chip.",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "book, selection, chapter or note."
+          },
+          "label": {
+            "type": "string"
+          },
+          "book": {
+            "type": "string"
+          },
+          "upToChapter": {
+            "type": "integer"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          }
+        }
+      },
+      "AiPart": {
+        "type": "object",
+        "description": "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer) or problem (code, message, retryable).",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "citation",
+              "openui",
+              "action",
+              "followups",
+              "card",
+              "problem"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "chapter": {
+            "type": "integer"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "href": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "program": {
+            "type": "string"
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "action": {
+            "$ref": "#/components/schemas/AiAction"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string"
+          },
+          "data": {
+            "description": "Any JSON: the feature's answer as its own screen reads it."
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiAction": {
+        "type": "object",
+        "description": "A proposed change on a #202 action contract; nothing runs until the reader confirms.",
+        "required": [
+          "id",
+          "contract",
+          "title",
+          "preview",
+          "confirmLabel"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contract": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "preview": {
+            "type": "string"
+          },
+          "confirmLabel": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "default": "proposed",
+            "description": "proposed, confirmed, running, done, cancelled, failed or undone."
+          },
+          "undoUntil": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      },
+      "AiModels": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiModelAccount"
+            }
+          },
+          "defaults": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AiModelChoice"
+            }
+          }
+        }
+      },
+      "AiModelAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "label",
+          "monogram",
+          "costLine",
+          "privacyLine"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "monogram": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "costLine": {
+            "type": "string"
+          },
+          "privacyLine": {
+            "type": "string"
+          },
+          "free": {
+            "type": "boolean",
+            "default": false
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiModel"
+            }
+          }
+        }
+      },
+      "AiModel": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          }
+        }
+      },
+      "AiThreads": {
+        "type": "object",
+        "properties": {
+          "threads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiThread"
+            }
+          }
+        }
+      },
+      "AiThreadPage": {
+        "type": "object",
+        "required": [
+          "thread",
+          "messages"
+        ],
+        "properties": {
+          "thread": {
+            "$ref": "#/components/schemas/AiThread"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiMessage"
+            }
+          }
+        }
+      },
+      "NewAiThread": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "book": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/AiModelChoice"
+          }
+        }
+      },
+      "AiThreadChange": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/AiModelChoice"
+          }
+        }
+      },
+      "AiSend": {
+        "type": "object",
+        "required": [
+          "text",
+          "operationId"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "context": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiContext"
+            }
+          },
+          "choice": {
+            "$ref": "#/components/schemas/AiModelChoice"
+          }
+        }
+      },
+      "AiSendResult": {
+        "type": "object",
+        "required": [
+          "message",
+          "thread",
+          "task"
+        ],
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/AiMessage"
+          },
+          "thread": {
+            "$ref": "#/components/schemas/AiThread"
+          },
+          "task": {
             "type": "string"
           }
         }

@@ -59,8 +59,38 @@ The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The type
 
 It reconnects with backoff and reads the list again after each reconnect. Against a server without these routes, `supported` turns false and nothing is retried.
 
+## Conversations
+
+Saved conversations (#211) are threads the reader keeps on their server: `ai_thread` and `ai_message` (migration V83), deleted with the reader, with a book's data when it is forgotten, or when the reader deletes them.
+
+- **Thread:** a title (the first question until the reader renames it), a mode (ask, explain, words, xray, recap, study or talk), the book, pinned, archived, and the model picked for it (`AiModelChoice`: an account's choice id and a model). The list's `preview` is the mode and the live state or the last answer, "Ask · writing". `liveTask` names the task writing an answer now.
+- **Message:** the reader's (their words, and the context chips they attached: the book up to a chapter, a selection with its quote and locator) or the assistant's, as ordered parts:
+  - `text`;
+  - `openui`, a server-checked OpenUI Lang program;
+  - `citation`, a place in the book;
+  - `card`, a feature's whole answer as its own screen shows it (`ask` or `word`);
+  - `followups`, questions to ask next;
+  - `action`, a proposed change the reader confirms (#202 contracts; confirm and undo come next);
+  - `problem`, why no answer came, in plain words.
+
+  An answer carries its task, provider, what was sent, how long it took, and how far the reader had read.
+- **Answering:** a message is saved at once and answered in the background, so leaving the screen doesn't stop it. Its operation id names the AI task, and the task carries the thread and the message. The answer is saved as the next message when the task ends, written or not, and arrives on the task stream as a `message` event, with a `thread` event for the list. One answer is written at a time in a thread (`ai_thread_busy`, 409). A retry with the same operation id is the same send.
+- **Stop:** `POST .../threads/{id}/stop`, or Stop on the task in Activity, ends the answer on the server; the thread saves "Stopped. Nothing more will be sent."
+
+| Route | Answer |
+|---|---|
+| `GET /api/v2/me/ai/threads?book=&mode=&q=&archived=` | `AiThreads`, pinned first, then the most recently used. `q` searches titles and what was said. |
+| `POST /api/v2/me/ai/threads` | `NewAiThread` (mode, book, title, model choice) makes an `AiThread`. |
+| `GET`, `PATCH`, `DELETE /api/v2/me/ai/threads/{id}` | `AiThreadPage` (the thread and its messages); a rename, pin, archive or model choice; deletion. |
+| `POST /api/v2/me/ai/threads/{id}/messages` | `AiSend` (text, operationId, context chips, model choice) returns `AiSendResult`: the saved message, the thread and the task's id. |
+| `POST /api/v2/me/ai/threads/{id}/stop` | Stops the answer being written. |
+
+The paired TV has the same routes under `/api/v2/display/me/ai/threads`, and answers Ask there. In `shared/client`, `AiConversations` keeps the thread list and each open thread current from the task stream. It sends, stops, renames, archives and deletes.
+
 ## Not yet
 
 - **Streamed text:** only providers that stream can send `text` deltas, and none of the reading providers does yet. Talk shows steps; its spoken answer stays on its own socket.
-- **Threads:** the thread model (persistent titled threads, mode presets, messages carrying OpenUI payloads) is agreed with the #211 design lane before it is built. `AiTask.thread` is reserved for it.
+- **Other thread modes:** a thread answers in Ask and Words now; Explain, X-Ray, Recap, Study and Talk threads can be kept, and a message in one is refused with `ai_thread_mode_unsupported` (422) until those features answer in a thread.
+- **Structured problems and step tenses:** `problem` is still the reason code, and a step has one label. The #211 shapes (refusal, stoppedBy, activeLabel and doneLabel) come next.
+- **Action cards and the model catalog:** confirm, cancel and undo for proposed actions, and `GET /api/v2/me/ai/models` for the composer's model sheet (`AiModels`, its accounts and models, and the reader's default per mode; the types are in place).
 - **UI:** the indicator, the Activity view and the chat belong to #211 slices (c) to (e).

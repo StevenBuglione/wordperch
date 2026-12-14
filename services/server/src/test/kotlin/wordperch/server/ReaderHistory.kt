@@ -215,6 +215,14 @@ internal object ReaderHistory {
             "UPDATE reader_permission SET set_by='groups' WHERE principal_id='bob'",
             "UPDATE reader_oidc_identity SET groups='[\"family\"]' WHERE subject='subject-alice'",
         ),
+        // #211: Alice's saved conversation about The Harbor, her question and the answer.
+        83 to listOf(
+            """INSERT INTO ai_thread(id, principal_id, title, mode, book_id, book_title, pinned, archived, choice, created_at, updated_at, last_line)
+            VALUES('thread-1', 'alice', 'Who wakes first?', 'ask', 'harbor', 'The Harbor', 1, 0, '{"account":"account:claude"}', 1700003000, 1700003100, 'The gulls')""",
+            """INSERT INTO ai_message(id, thread_id, principal_id, role, parts, text, task_id, provider, sent, elapsed_ms, scope, created_at, seq, context) VALUES
+            ('message-1', 'thread-1', 'alice', 'reader', '[{"type":"text","text":"Who wakes first?"}]', 'Who wakes first?', NULL, NULL, NULL, NULL, NULL, 1700003000, 1, '[{"kind":"book","label":"The Harbor · up to Chapter 1"}]'),
+            ('message-2', 'thread-1', 'alice', 'assistant', '[{"type":"text","text":"The gulls"}]', 'The gulls', 'op-2', NULL, NULL, 1400, '{"upToChapter":1}', 1700003100, 2, NULL)""",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -325,6 +333,8 @@ internal object ReaderHistory {
         Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
         Fact("shelves", 74, "SELECT * FROM reader_shelf ORDER BY id"),
         Fact("shelf books", 74, "SELECT * FROM reader_shelf_book ORDER BY shelf_id, position"),
+        Fact("ai threads", 83, "SELECT * FROM ai_thread ORDER BY id"),
+        Fact("ai messages", 83, "SELECT * FROM ai_message ORDER BY id"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */

@@ -518,6 +518,9 @@ internal object ReaderAccountStore {
         deleteWhere(db, "ai_operation", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "ai_book_policy", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "ask_history", "principal_id", "AND book_id=?", principal, book)
+        // Conversations about the book (#211): their messages, then the threads.
+        deleteWhere(db, "ai_message", "principal_id", "AND thread_id IN (SELECT id FROM ai_thread WHERE book_id=?)", principal, book)
+        deleteWhere(db, "ai_thread", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reader_book_mark", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "reading_app_download", "principal_id", "AND book_id=?", principal, book)
         deleteWhere(db, "agent_activity", "principal_id", "AND book_id=?", principal, book)
@@ -556,6 +559,8 @@ internal object ReaderAccountStore {
         "reader_shelf_book", "reader_shelf",
         // Server jobs (#150) run for this reader: their syncs and the pages drawn for their books.
         "server_job",
+        // AI conversations (#211), messages first, and the record of their AI tasks (#212).
+        "ai_message", "ai_thread", "ai_task",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */

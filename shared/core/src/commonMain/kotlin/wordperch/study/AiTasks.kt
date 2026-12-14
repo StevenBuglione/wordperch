@@ -19,8 +19,9 @@ data class AiTask(
     val title: String,
     val book: String? = null,
     val bookTitle: String? = null,
-    /** The conversation thread this run belongs to (#211), once threads exist. */
+    /** The conversation thread this run belongs to (#211), and the reader's message it answers. */
     val thread: String? = null,
+    val message: String? = null,
     val provider: AiTaskProvider? = null,
     val steps: List<AiStep> = emptyList(),
     val startedAt: Long,
@@ -159,4 +160,8 @@ sealed interface AiTaskEvent {
     @Serializable @SerialName("step") data class Step(val id: String, val step: AiStep) : AiTaskEvent
     @Serializable @SerialName("text") data class Text(val id: String, val delta: String) : AiTaskEvent
     @Serializable @SerialName("ping") data object Ping : AiTaskEvent
+    /** A thread was made, renamed, archived or started or finished an answer. */
+    @Serializable @SerialName("thread") data class Thread(val thread: AiThread) : AiTaskEvent
+    /** A message was saved in a thread: the reader's own, or an answer once it is written. */
+    @Serializable @SerialName("message") data class Message(val message: AiMessage) : AiTaskEvent
 }

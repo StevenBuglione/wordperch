@@ -5,7 +5,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -41,6 +44,10 @@ class AiActivity(
     private val _supported = MutableStateFlow(true)
     private val _connected = MutableStateFlow(false)
     private var job: Job? = null
+    private val _conversation = MutableSharedFlow<AiTaskEvent>(extraBufferCapacity = 64)
+
+    /** Threads and messages as the server saves them (#211): what [AiConversations] folds into its lists. */
+    val conversation: SharedFlow<AiTaskEvent> = _conversation.asSharedFlow()
 
     /** Running tasks first, then the ones that ended, newest first in each. */
     val tasks: StateFlow<List<AiTask>> = _tasks.asStateFlow()
@@ -115,6 +122,7 @@ class AiActivity(
                 current + (event.id to task.copy(steps = appended(task.steps, event.step)))
             }
             is AiTaskEvent.Text -> texts.update { it + (event.id to (it[event.id].orEmpty() + event.delta)) }
+            is AiTaskEvent.Thread, is AiTaskEvent.Message -> { _conversation.tryEmit(event); return }
             AiTaskEvent.Ping -> return
         }
         publish()

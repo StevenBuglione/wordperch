@@ -3911,6 +3911,12 @@ internal class Library(
     /** The reader a session acts for, to list and stop their AI tasks (#212). A paired TV acts for its reader. */
     suspend fun aiTaskReader(token: String?, display: Boolean): String = account(token, display) { _, g -> g.id }
 
+    /** The title of a book the reader may open, for a conversation about it (#211). */
+    suspend fun aiThreadBook(token: String?, display: Boolean, book: String): String {
+        val grant = if (display) displayGrant(token).second else grant(token)
+        return withBook(grant, book) { _, row, _, _ -> row.name }
+    }
+
     // Settings: what the server keeps for a reader, on any of their devices. A paired TV acts for its reader.
     private suspend fun <T> account(token: String?, display: Boolean, write: Boolean = false, block: (Connection, Grant) -> T): T {
         val grant = if (display) displayGrant(token).second else grant(token)

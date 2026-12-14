@@ -199,15 +199,25 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
         suspend fun current(): Handle? = currentCoroutineContext()[Key]
     }
 
+    /** Work done for a message in a thread (#211): a task started below it belongs to that thread and message. */
+    class Link(val thread: String, val message: String) : AbstractCoroutineContextElement(Link) {
+        companion object Key : CoroutineContext.Key<Link>
+    }
+
+    /** Tells [reader]'s open streams about a thread or a message, on the same stream as their tasks. */
+    fun announce(reader: String, event: AiTaskEvent) {
+        events.tryEmit(reader to event)
+    }
+
     /** Registers a task and returns its handle; the caller ends it. Prefer [run], which ends it for you. */
     fun start(
         reader: String?, id: String, kind: AiTaskKind, title: String, origin: AiTaskOrigin = AiTaskOrigin.READER,
         book: String? = null, bookTitle: String? = null, provider: AiTaskProvider? = null, thread: String? = null,
-        status: AiTaskStatus = AiTaskStatus.RUNNING, cancellable: Boolean = true,
+        status: AiTaskStatus = AiTaskStatus.RUNNING, cancellable: Boolean = true, message: String? = null,
     ): Handle {
         require(!status.ended)
         val task = AiTask(id = id, kind = kind, status = status, origin = origin, title = title.trim().take(160),
-            book = book, bookTitle = bookTitle?.take(200), thread = thread, provider = provider, startedAt = now(),
+            book = book, bookTitle = bookTitle?.take(200), thread = thread, message = message, provider = provider, startedAt = now(),
             cancellable = cancellable, mode = AiTaskProviders.mode(kind))
         val handle = Handle(reader, task).also { it.cancellable = cancellable }
         // A retried request with the same operation id is the same task: it carries on rather than starting twice.
@@ -221,13 +231,13 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
                 it.executeQuery().use { r -> if (r.next() && r.getString(1) != reader) { live.remove(id); throw ReaderFailure("operation_reused") } }
             }
             db.prepareStatement("""INSERT INTO ai_task(id,principal_id,kind,status,origin,title,book_id,book_title,thread_id,
-                provider,steps,started_at,finished_at,problem,mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?)
+                provider,steps,started_at,finished_at,problem,mode,message_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?)
                 ON CONFLICT(id) DO UPDATE SET status=excluded.status,steps=excluded.steps,started_at=excluded.started_at,
                     finished_at=NULL,problem=NULL,provider=excluded.provider,sent=NULL,retryable=0,summary=NULL""").use {
                 it.setString(1, id); it.setString(2, reader); it.setString(3, kind.wire()); it.setString(4, status.wire())
                 it.setString(5, origin.wire()); it.setString(6, task.title); it.setString(7, book); it.setString(8, task.bookTitle)
                 it.setString(9, thread); it.setString(10, provider?.let { p -> json.encodeToString(AiTaskProvider.serializer(), p) })
-                it.setString(11, "[]"); it.setLong(12, task.startedAt); it.setString(13, task.mode)
+                it.setString(11, "[]"); it.setLong(12, task.startedAt); it.setString(13, task.mode); it.setString(14, message)
                 it.executeUpdate()
             }
             db.prepareStatement("DELETE FROM ai_task WHERE finished_at IS NOT NULL AND finished_at<?").use {
@@ -294,7 +304,9 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             provider?.let(current::provider)
             return work(current)
         }
-        return run(reader, id, kind, title, origin, book, provider = provider, work = work)
+        val link = currentCoroutineContext()[Link]
+        val handle = start(reader, id, kind, title, origin, book, provider = provider, thread = link?.thread, message = link?.message)
+        return run(handle, work)
     }
 
     fun running(id: String): Handle? = live[id]
@@ -363,7 +375,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
     private fun read(where: String, vararg args: Any): List<AiTask> = store.dataSource.connection.use { db: Connection ->
         db.prepareStatement("""SELECT id,kind,status,origin,title,book_id,book_title,thread_id,provider,steps,started_at,
-            finished_at,problem,mode,sent,retryable,summary FROM ai_task WHERE $where ORDER BY started_at DESC,rowid DESC LIMIT 50""").use { statement ->
+            finished_at,problem,mode,sent,retryable,summary,message_id FROM ai_task WHERE $where ORDER BY started_at DESC,rowid DESC LIMIT 50""").use { statement ->
             args.forEachIndexed { i, arg -> statement.setObject(i + 1, arg) }
             statement.executeQuery().use { rows -> buildList { while (rows.next()) add(task(rows)) } }
         }
@@ -382,7 +394,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
             startedAt = r.getLong(11), finishedAt = r.getObject(12)?.let { r.getLong(12) }, problem = r.getString(13),
             cancellable = !status.ended && live[r.getString(1)]?.cancellable == true,
             mode = r.getString(14), sent = r.getString(15)?.let { json.decodeFromString(AiSent.serializer(), it) },
-            retryable = r.getBoolean(16), summary = r.getString(17),
+            retryable = r.getBoolean(16), summary = r.getString(17), message = r.getString(18),
         )
     }
 }

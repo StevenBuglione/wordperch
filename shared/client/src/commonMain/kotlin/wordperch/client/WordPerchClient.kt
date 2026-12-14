@@ -390,6 +390,37 @@ class WordPerchClient(
         }
     }
 
+    private fun aiThreadBase(display: Boolean) = if (display) "api/v2/display/me/ai/threads" else "api/v2/me/ai/threads"
+
+    /** The reader's saved conversations (#211), pinned first, then the most recently used. [q] searches what was said. */
+    suspend fun aiThreads(
+        book: String? = null, mode: String? = null, q: String? = null, archived: Boolean = false, display: Boolean = false,
+    ): AiThreads = http.get(aiThreadBase(display)) {
+        book?.let { parameter("book", it) }; mode?.let { parameter("mode", it) }; q?.let { parameter("q", it) }
+        if (archived) parameter("archived", "true")
+    }.ok()
+
+    suspend fun createAiThread(input: NewAiThread, display: Boolean = false): AiThread =
+        http.post(aiThreadBase(display)) { mutation(); contentType(ContentType.Application.Json); setBody(input) }.ok()
+
+    /** A thread with its messages, oldest first. */
+    suspend fun aiThread(id: String, display: Boolean = false): AiThreadPage = http.get("${aiThreadBase(display)}/${taskId(id)}").ok()
+
+    suspend fun changeAiThread(id: String, change: AiThreadChange, display: Boolean = false): AiThread =
+        http.patch("${aiThreadBase(display)}/${taskId(id)}") { mutation(); contentType(ContentType.Application.Json); setBody(change) }.ok()
+
+    suspend fun deleteAiThread(id: String, display: Boolean = false) {
+        http.delete("${aiThreadBase(display)}/${taskId(id)}") { mutation() }.ok<Unit>()
+    }
+
+    /** Sends a message; its answer arrives on the task stream. [send]'s operation id makes a retry the same send. */
+    suspend fun sendAiMessage(id: String, send: AiSend, display: Boolean = false): AiSendResult =
+        http.post("${aiThreadBase(display)}/${taskId(id)}/messages") { mutation(); contentType(ContentType.Application.Json); setBody(send) }.ok()
+
+    /** Stops the answer being written in a thread. */
+    suspend fun stopAiThread(id: String, display: Boolean = false): AiThread =
+        http.post("${aiThreadBase(display)}/${taskId(id)}/stop") { mutation() }.ok()
+
     /** The owner's view of background AI work, and how many reader tasks are running. */
     suspend fun adminAiTasks(): AdminAiTasks = http.get("api/v2/admin/ai/tasks").ok()
 

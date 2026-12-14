@@ -6,6 +6,8 @@ import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -19,6 +21,8 @@ import wordperch.server.http.displayCookie
 import wordperch.server.http.privateResponse
 import wordperch.server.http.readerCookie
 import wordperch.server.http.trustedMutation
+import wordperch.server.http.sourceRequest
+import wordperch.server.assistant.threadAnswers
 import wordperch.server.library.ReaderFailure
 import wordperch.study.AiTaskEvent
 
@@ -78,6 +82,7 @@ internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS
             call.respond(withContext(Dispatchers.IO) { tasks.cancel(reader, id) })
         }
     }
+    aiThreadRoutes(ctx)
     get("/api/v2/admin/ai/tasks") {
         call.owner(ctx) ?: return@get
         call.privateResponse()
@@ -89,5 +94,75 @@ internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS
         call.owner(ctx) ?: return@post
         val id = call.parameters["id"].orEmpty().takeIf { it.length in 1..64 } ?: throw ReaderFailure("ai_task_not_found")
         call.respond(withContext(Dispatchers.IO) { tasks.cancelBackground(id) })
+    }
+}
+
+/**
+ * Saved conversations (#211): the reader's threads and their messages. A message is answered in the background as an
+ * AI task; the answer arrives on the task stream as a `message` event. A paired TV has the same routes under
+ * `/api/v2/display`.
+ */
+private fun Route.aiThreadRoutes(ctx: ServerContext) {
+    val threads = ctx.store.aiThreads
+    for (display in listOf(false, true)) {
+        val base = if (display) "/api/v2/display/me/ai/threads" else "/api/v2/me/ai/threads"
+        val cookie = if (display) displayCookie else readerCookie
+        suspend fun io.ktor.server.application.ApplicationCall.reader(): String {
+            val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+            return library.aiTaskReader(request.cookies[cookie], display)
+        }
+        fun io.ktor.server.application.ApplicationCall.thread() =
+            parameters["id"].orEmpty().takeIf { it.length in 1..64 } ?: throw ReaderFailure("ai_thread_not_found")
+        get(base) {
+            val reader = call.reader()
+            val q = call.request.queryParameters
+            call.privateResponse()
+            call.respond(withContext(Dispatchers.IO) {
+                threads.list(reader, q["book"], q["mode"], q["q"], q["archived"] == "true")
+            })
+        }
+        post(base) {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@post
+            val reader = call.reader()
+            val input = call.sourceRequest<wordperch.study.NewAiThread>("invalid_ai_thread", 4096) ?: return@post
+            val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val title = input.book?.let { library.aiThreadBook(call.request.cookies[cookie], display, it) }
+            call.respond(withContext(Dispatchers.IO) { threads.create(reader, input, title) })
+        }
+        get("$base/{id}") {
+            val reader = call.reader()
+            call.privateResponse()
+            call.respond(withContext(Dispatchers.IO) { threads.page(reader, call.thread()) })
+        }
+        patch("$base/{id}") {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@patch
+            val reader = call.reader()
+            val input = call.sourceRequest<wordperch.study.AiThreadChange>("invalid_ai_thread", 4096) ?: return@patch
+            call.respond(withContext(Dispatchers.IO) { threads.change(reader, call.thread(), input) })
+        }
+        delete("$base/{id}") {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@delete
+            val reader = call.reader()
+            withContext(Dispatchers.IO) { threads.delete(reader, call.thread()) }
+            call.respond(io.ktor.http.HttpStatusCode.NoContent)
+        }
+        post("$base/{id}/messages") {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@post
+            val reader = call.reader()
+            val input = call.sourceRequest<wordperch.study.AiSend>("invalid_question", 16_384) ?: return@post
+            val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
+            val answer = library.threadAnswers(call.request.cookies[cookie], display, ctx.registry.locals)
+            call.respond(withContext(Dispatchers.IO) { threads.send(reader, call.thread(), input, answer) })
+        }
+        post("$base/{id}/stop") {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@post
+            val reader = call.reader()
+            call.respond(withContext(Dispatchers.IO) { threads.stop(reader, call.thread()) })
+        }
     }
 }
