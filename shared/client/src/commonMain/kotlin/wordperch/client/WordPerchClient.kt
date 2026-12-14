@@ -815,6 +815,37 @@ class WordPerchClient(
         http.delete("api/v2/me/agents/$id") { mutation() }.ok<Unit>()
     }
 
+    /** The reader's automations (#108), and what this server lets them automate. */
+    suspend fun automations(): AutomationList = http.get("api/v2/me/automations").ok()
+
+    /** A new automation. A webhook's signing secret is in the reply only this once. */
+    suspend fun createAutomation(input: AutomationInput): AutomationCreated = http.post("api/v2/me/automations") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(input)
+    }.ok()
+
+    /** Pauses or resumes an automation, renames it, or changes its events. */
+    suspend fun changeAutomation(id: String, change: AutomationChange): Automation = http.patch("api/v2/me/automations/$id") {
+        mutation()
+        contentType(ContentType.Application.Json)
+        setBody(change)
+    }.ok()
+
+    /** Deletes an automation and what it still had to send. */
+    suspend fun deleteAutomation(id: String) {
+        http.delete("api/v2/me/automations/$id") { mutation() }.ok<Unit>()
+    }
+
+    /** An automation's latest sends, newest first: the receipt of everything it sent. */
+    suspend fun automationDeliveries(id: String): AutomationDeliveries = http.get("api/v2/me/automations/$id/deliveries").ok()
+
+    /** Checks the automation can reach where it sends, without sending the reader's data. */
+    suspend fun testAutomation(id: String): AutomationTestResult = http.post("api/v2/me/automations/$id/test") { mutation() }.ok()
+
+    /** Tries the automation's failed sends again, in order. */
+    suspend fun retryAutomation(id: String): Automation = http.post("api/v2/me/automations/$id/retry") { mutation() }.ok()
+
     suspend fun unpair() {
         http.delete("api/v2/display") { mutation() }
     }

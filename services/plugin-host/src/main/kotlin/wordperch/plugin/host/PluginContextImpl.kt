@@ -7,9 +7,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import wordperch.plugin.api.ExtensionPoint
+import wordperch.plugin.api.Hook
 import wordperch.plugin.api.HttpResult
 import wordperch.plugin.api.Permission
 import wordperch.plugin.api.PermissionDenied
+import wordperch.plugin.api.ReaderEvents
 import wordperch.plugin.api.PluginContext
 import wordperch.plugin.api.PluginEndpoint
 import wordperch.plugin.api.PluginHttp
@@ -61,7 +63,15 @@ internal class PluginContextImpl(
     }
 
     override val http: PluginHttp = object : PluginHttp {
-        override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
+        override suspend fun get(url: String, headers: Map<String, String>): HttpResult =
+            send(url, headers) { it.GET() }
+
+        override suspend fun post(url: String, body: String, contentType: String, headers: Map<String, String>): HttpResult {
+            kotlin.require(body.length <= MAX_SENT) { "Requests are limited to 1 MiB." }
+            return send(url, headers + ("Content-Type" to contentType)) { it.POST(HttpRequest.BodyPublishers.ofString(body)) }
+        }
+
+        private suspend fun send(url: String, headers: Map<String, String>, method: (HttpRequest.Builder) -> HttpRequest.Builder): HttpResult {
             val uri = URI(url)
             val host = uri.host?.lowercase() ?: throw IllegalArgumentException("The address has no host.")
             val loopbackTest = this@PluginContextImpl.host.options.allowLoopbackHttp && uri.scheme == "http" && host in setOf("127.0.0.1", "localhost")
@@ -71,7 +81,7 @@ internal class PluginContextImpl(
                 .map { it.removePrefix(Permission.NETWORK_PREFIX) }
                 .any { pattern -> if (pattern.startsWith("*.")) host.endsWith(pattern.substring(1)) else host == pattern }
             if (!allowed) throw PermissionDenied(Permission.network(host))
-            val request = HttpRequest.newBuilder(uri).GET().timeout(Duration.ofSeconds(30))
+            val request = method(HttpRequest.newBuilder(uri)).timeout(Duration.ofSeconds(30))
                 .header("User-Agent", "WordPerch-plugin/${manifest.id}")
             for ((name, value) in headers) request.header(name, value)
             return withContext(Dispatchers.IO) {
@@ -85,6 +95,13 @@ internal class PluginContextImpl(
 
     override fun <T : Any> contribute(point: ExtensionPoint<T>, extension: T) {
         for (permission in point.requires) require(permission)
+        if (extension is Hook) {
+            kotlin.require(Regex("[a-z0-9-]{1,40}").matches(extension.id)) { "A hook's id is 1 to 40 lowercase letters, digits and dashes." }
+            kotlin.require(extension.events.isNotEmpty() && extension.events.all { it in ReaderEvents.KINDS }) { "A hook takes known events only." }
+            for (kind in extension.events) require(ReaderEvents.permission(kind))
+            val clash = loaded.contributions.any { (p, e) -> p == ExtensionPoint.Hooks && e is Hook && e.id == extension.id }
+            kotlin.require(!clash) { "The hook ${extension.id} is already registered." }
+        }
         if (extension is PluginEndpoint) {
             val clash = loaded.contributions.any { (p, e) -> p == ExtensionPoint.Endpoints && e is PluginEndpoint && e.method == extension.method && e.path == extension.path }
             kotlin.require(!clash) { "The endpoint ${extension.method} ${extension.path} is already registered." }
@@ -118,6 +135,7 @@ internal class PluginContextImpl(
 
     companion object {
         const val MAX_BODY = 4 * 1024 * 1024
+        const val MAX_SENT = 1024 * 1024
 
         fun defaultClient(): HttpClient = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)

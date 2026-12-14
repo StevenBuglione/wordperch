@@ -268,7 +268,7 @@ internal object ReaderArchiveStore {
             val input = ReaderNoteInput(at.first, at.second.first, at.second.last + 1, n.quote, n.body, n.chapter,
                 id = n.id.takeIf { exists == null })
             runCatching { ReaderNoteStore.validate(input) }.onFailure { unplaced += n.quote.take(80) }.getOrNull() ?: continue
-            ReaderNoteStore.insert(db, principal, n.anchor.bookId, edition, input, n.createdAt.coerceAtMost(now))
+            ReaderNoteStore.insert(db, principal, n.anchor.bookId, edition, input, n.createdAt.coerceAtMost(now), emit = false)
             notes++
         }
         for (b in archive.bookmarks) {

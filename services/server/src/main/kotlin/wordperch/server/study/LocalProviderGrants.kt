@@ -18,7 +18,7 @@ internal fun canUseProvider(db: Connection, principal: String, profile: String, 
     } && registryPluginChosen(db, principal, profile)
 
 /** A provider from a registry plugin (#95) serves a reader only once they turned that plugin on. */
-private fun registryPluginChosen(db: Connection, principal: String, profile: String): Boolean {
+internal fun registryPluginChosen(db: Connection, principal: String, profile: String): Boolean {
     if (!profile.startsWith("plugin:")) return true
     val plugin = profile.split(':').getOrNull(1) ?: return true
     return db.prepareStatement("""SELECT NOT EXISTS (SELECT 1 FROM plugin_registry_install WHERE plugin_id=?)

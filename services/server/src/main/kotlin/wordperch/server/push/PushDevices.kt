@@ -216,7 +216,8 @@ internal object PushDevices {
         return uri
     }
 
-    private fun private(a: InetAddress): Boolean {
+    /** Addresses on this machine, the home network, Tailscale or reserved ranges. Automations' webhooks use it too (#108). */
+    internal fun private(a: InetAddress): Boolean {
         if (a.isLoopbackAddress || a.isAnyLocalAddress || a.isLinkLocalAddress || a.isSiteLocalAddress || a.isMulticastAddress) return true
         val b = a.address
         if (a is Inet4Address) {

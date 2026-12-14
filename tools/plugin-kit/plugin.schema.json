@@ -38,7 +38,7 @@
     "apiMinor": {
       "type": "integer",
       "minimum": 0,
-      "description": "The plugin API minor built against, such as 7 for 1.7. An older server refuses the plugin plainly."
+      "description": "The plugin API minor built against, such as 9 for 1.9. An older server refuses the plugin plainly."
     },
     "main": {
       "type": "string",
@@ -75,6 +75,17 @@
             "type": "string",
             "pattern": "^network:(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
             "description": "Outbound HTTPS to one host, or *.host for its subdomains."
+          },
+          {
+            "enum": [
+              "events:book.finished",
+              "events:chapter.completed",
+              "events:highlight.created",
+              "events:note.created",
+              "events:quiz.completed",
+              "events:book.added"
+            ],
+            "description": "A hook may receive readers' events of this kind (plugin API 1.9)."
           }
         ]
       }

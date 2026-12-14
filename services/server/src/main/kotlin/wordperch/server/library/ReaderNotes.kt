@@ -128,7 +128,8 @@ internal object ReaderNoteStore {
             it.executeQuery().use { r -> buildList { while (r.next()) add(r.note()) } }
         }
 
-    fun insert(db: Connection, principal: String, book: String, edition: String, input: ReaderNoteInput, now: Long): ReaderNote {
+    /** Saves a new note. [emit] is false for notes restored from an archive, which are not news to automations (#108). */
+    fun insert(db: Connection, principal: String, book: String, edition: String, input: ReaderNoteInput, now: Long, emit: Boolean = true): ReaderNote {
         val id = input.id ?: java.util.UUID.randomUUID().toString()
         if (input.id != null) {
             val owner = db.prepareStatement("SELECT principal_id FROM reader_note WHERE id=?").use {
@@ -155,6 +156,9 @@ internal object ReaderNoteStore {
             it.setLong(11, now); it.setLong(12, now)
             it.executeUpdate()
         }
+        if (emit) wordperch.server.automation.Automations.emit(db, principal,
+            if (input.body.isBlank()) wordperch.plugin.api.ReaderEvents.HIGHLIGHT_CREATED else wordperch.plugin.api.ReaderEvents.NOTE_CREATED,
+            id, book, kotlinx.serialization.json.buildJsonObject { put("note", kotlinx.serialization.json.JsonPrimitive(id)) }, now)
         return ReaderNote(id, book, input.href, input.start, input.end, input.quote.trim(), input.body.trim(), input.chapter, now, now)
     }
 

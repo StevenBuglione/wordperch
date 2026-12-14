@@ -26,7 +26,7 @@ class ManifestCheckTest {
     private val valid = """
         {"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 1, "apiMinor": ${PluginApi.MINOR},
          "main": "com.example.anki.AnkiPlugin", "description": "Sends your highlights to Anki on this computer.",
-         "author": "A reader", "permissions": ["network:anki.example"]}
+         "author": "A reader", "permissions": ["network:anki.example", "events:highlight.created"]}
     """.trimIndent()
 
     private fun problems(text: String) = ManifestCheck.check(text).problems
@@ -60,6 +60,7 @@ class ManifestCheckTest {
             with("permissions", "[\"files:write\"]") to "unknown permission 'files:write'",
             with("permissions", "[\"network:http://x.example\"]") to "unknown permission",
             with("permissions", "[\"storage\", \"storage\"]") to "permissions repeat",
+            with("permissions", "[\"events:book.burned\"]") to "unknown permission 'events:book.burned'",
             with("settings", "[{\"key\": \"Bad key\", \"label\": \"Key\"}]") to "setting key 'Bad key' is invalid",
         )
         for ((text, expected) in cases) {
@@ -111,6 +112,7 @@ class PluginKitSchemaTest {
         val permissions = properties["permissions"]!!.jsonObject["items"]!!.jsonObject["anyOf"]!!.jsonArray.map { it.jsonObject }
         assertEquals(PluginManifest.KNOWN, permissions.mapNotNull { it["const"]?.jsonPrimitive?.content }.toSet())
         assertEquals("network:" + PluginManifest.HOST_PATTERN, permissions.single { "pattern" in it }.let(::pattern))
+        assertEquals(PluginManifest.EVENT_PERMISSIONS, permissions.single { "enum" in it }["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
         val setting = properties["settings"]!!.jsonObject["items"]!!.jsonObject["properties"]!!.jsonObject
         assertEquals(PluginManifest.SETTING_KEY_PATTERN, pattern(setting["key"]!!.jsonObject))
         assertEquals(SettingType.entries.map { it.name }, setting["type"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })

@@ -11,6 +11,7 @@ import wordperch.server.library.accountRoutes
 import wordperch.server.opds.opdsRoutes
 import wordperch.server.library.agentTokenRoutes
 import wordperch.server.mcp.mcpRoutes
+import wordperch.server.automation.automationRoutes
 import wordperch.server.assistant.*
 import wordperch.server.content.*
 import wordperch.server.display.*
@@ -237,6 +238,12 @@ private fun run(args: Array<String>) {
             ?: externalOrigin.takeIf { it.startsWith("https://") } ?: "mailto:wordperch@localhost",
     )
     require(push.relay == null || push.relaySecret != null) { "Set WORDPERCH_PUSH_RELAY_SECRET, the secret the relay was started with." }
+    // Readers' automations (#108). Markdown exports go only under the owner's folder, one folder per reader inside it;
+    // webhooks reach the home network only when the owner allows it.
+    val automationOptions = wordperch.server.automation.AutomationOptions(
+        exportRoot = env["WORDPERCH_AUTOMATION_EXPORT_DIR"]?.takeIf(String::isNotBlank)?.let { java.nio.file.Path.of(it.trim()).toAbsolutePath().normalize() },
+        allowPrivateWebhooks = env["WORDPERCH_AUTOMATION_ALLOW_PRIVATE"] == "true",
+    )
     // Sign-in with the owner's identity provider, beside the Kavita sign-in. Its callback is on the public origin.
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
@@ -253,7 +260,8 @@ private fun run(args: Array<String>) {
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
-                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, aiSignIns = accounts.signIns)
+                demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, aiSignIns = accounts.signIns,
+                automationOptions = automationOptions)
         }.start(wait = true)
     } finally {
         setup.active?.close()
@@ -298,7 +306,24 @@ internal fun Application.wordperch(
     agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
     aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
+    automationOptions: wordperch.server.automation.AutomationOptions = wordperch.server.automation.AutomationOptions(),
+    automationClock: java.time.Clock = java.time.Clock.systemUTC(),
 ) {
+    val automations = if (setup == null) null else wordperch.server.automation.AutomationService(
+        store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock)
+    // Readers' automations deliver their events every few seconds; a failure waits for its retry time (#108).
+    if (automations != null) launch(Dispatchers.IO) {
+        while (isActive) {
+            try {
+                if (setup?.active != null) automations.round()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                System.err.println("Automation delivery round failed: ${e.javaClass.simpleName}")
+            }
+            delay(2_000)
+        }
+    }
     val pushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret)
     // Sweep abandoned work even when its adapter was removed during a restart.
     if (setup != null) launch(Dispatchers.IO) {
@@ -391,7 +416,8 @@ internal fun Application.wordperch(
             }
         }
     }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns)
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns,
+        automations)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
         register(pairingLimit) {
@@ -468,6 +494,7 @@ internal fun Application.wordperch(
             opdsRoutes(ctx)
             agentTokenRoutes(ctx)
             mcpRoutes(ctx)
+            automationRoutes(ctx)
             releaseRoutes()
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
@@ -522,4 +549,6 @@ internal class ServerContext(
     val agentImages: wordperch.server.providers.AgentImages = wordperch.server.providers.AgentImages.none(),
     /** The AI providers readers sign in to with their own accounts (#101). None are on by default. */
     val aiSignIns: wordperch.server.providers.AiSignIns = wordperch.server.providers.AiSignIns(),
+    /** Readers' automations (#108); null until a library is set up. */
+    val automations: wordperch.server.automation.AutomationService? = null,
 )

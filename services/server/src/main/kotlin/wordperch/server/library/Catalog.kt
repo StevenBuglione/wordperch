@@ -236,6 +236,13 @@ internal class Catalog(
         val seriesId = upstreamId(series.id)
         val single = books.size == 1
         val ids = bookIds(db, seriesId, books.map { upstreamId(it.id) }, single)
+        // Books no library listed before are news to readers' automations (#108), except on a library's first sync.
+        val known = db.prepareStatement("SELECT 1 FROM catalog_book WHERE book_id=? LIMIT 1").use { st ->
+            ids.values.map { it.work }.distinct().filter { work -> st.setString(1, work); st.executeQuery().use { it.next() } }.toSet()
+        }
+        val firstSync = db.prepareStatement("SELECT NOT EXISTS (SELECT 1 FROM catalog_sync WHERE connection_id=? AND finished_at IS NOT NULL)").use {
+            it.setString(1, connection); it.executeQuery().use { r -> r.next() && r.getInt(1) == 1 }
+        }
         db.prepareStatement("DELETE FROM catalog_book WHERE connection_id=? AND upstream_series=?").use {
             it.setString(1, connection); it.setString(2, seriesId); it.executeUpdate()
         }
@@ -289,6 +296,9 @@ internal class Catalog(
         }
         insert.executeBatch(); insert.close()
         writer.executeBatch(); writer.close()
+        if (!firstSync) for (work in ids.values.map { it.work }.distinct() - known)
+            wordperch.server.automation.Automations.emitToAll(db, wordperch.plugin.api.ReaderEvents.BOOK_ADDED, work, work,
+                kotlinx.serialization.json.JsonObject(emptyMap()), clock.instant().epochSecond)
         progress.executeBatch(); progress.close()
         db.prepareStatement("UPDATE catalog_series SET book_count=?, detail_changed_at=? || ':' || changed_at WHERE connection_id=? AND upstream_id=?").use {
             it.setInt(1, books.size); it.setInt(2, FORMAT); it.setString(3, connection); it.setString(4, seriesId); it.executeUpdate()

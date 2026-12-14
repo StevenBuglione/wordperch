@@ -76,6 +76,13 @@ import wordperch.client.DisplayDevice
 import wordperch.client.FeedbackInput
 import wordperch.client.PairingCandidate
 import wordperch.client.AgentToken
+import wordperch.client.AutomationChange
+import wordperch.client.AutomationCreated
+import wordperch.client.AutomationDelivery
+import wordperch.client.AutomationInput
+import wordperch.client.AutomationList
+import wordperch.client.AutomationResult
+import wordperch.client.AutomationTarget
 import wordperch.client.ReaderPlugin
 import wordperch.client.AgentTokenCreated
 import wordperch.client.ReadingAppCreated
@@ -592,6 +599,11 @@ fun SettingsScreen(model: AppModel) {
             if (reader != null && !wp.isTv) Group("Your plugins") {
                 Option("Plugins", Trailing.Next { ui.page = Page("Plugins") { ReaderPlugins(model, ui) } },
                     "Turn on, just for you, the plugins your server's owner allowed.")
+            }
+            // The reader's automations send what they do to their notes app, Readwise, a webhook or a plugin (#108). Not on a TV.
+            if (reader != null && !wp.isTv) Group("Your automations", "Only what you choose is sent, and never text from books you keep private.") {
+                Option("Automations", Trailing.Next { ui.page = Page("Automations") { Automations(model, ui) } },
+                    "Send highlights, notes and finished books to an Obsidian folder, Readwise, a webhook or a plugin.")
             }
             // The reader's own AI agents reach the library over MCP (#109), each with a token. Never made on a TV.
             if (reader != null && !wp.isTv && model.permissions.intelligence) Group("Your AI agents", "Agents read only what you can, and quote only what you've read.") {
@@ -2546,6 +2558,185 @@ private fun AgentTokens(model: AppModel, ui: SettingsUi) {
                     Option(token.label, Trailing.Value("Revoked"), "Token ending ${token.hint} · $changes")
                 }
             }
+        }
+    }
+}
+
+/** What each event is called in Settings → Automations (#108). */
+private val automationEvents = linkedMapOf(
+    "highlight.created" to "Highlights", "note.created" to "Notes", "book.finished" to "Finished books",
+    "chapter.completed" to "Completed chapters", "quiz.completed" to "Finished quizzes", "book.added" to "New books in your library",
+)
+
+private fun automationTarget(target: String) = when (target) {
+    "markdown" -> "Markdown folder"
+    "webhook" -> "Webhook"
+    "readwise" -> "Readwise"
+    else -> "Plugin"
+}
+
+private fun automationState(result: AutomationResult?, now: Long): String = when (result?.state) {
+    null -> "Nothing sent yet"
+    "delivered" -> "Sent ${readingAppAgo(result.at, now).lowercase()}"
+    "skipped" -> "Skipped ${readingAppAgo(result.at, now).lowercase()}"
+    "retrying" -> "Trying again soon"
+    else -> "Stopped ${readingAppAgo(result.at, now).lowercase()}"
+}
+
+/**
+ * Settings → Automations (#108): each automation sends the events the reader chose to one place, at least once and in
+ * order, retrying when that place is down. A webhook's signing secret is shown once. Each automation can be paused,
+ * tested, retried and deleted, and lists its recent sends.
+ */
+@Composable
+private fun Automations(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val scope = rememberCoroutineScope()
+    var list by remember(client) { mutableStateOf<AutomationList?>(null) }
+    var made by remember(client) { mutableStateOf<AutomationCreated?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf<AutomationTarget?>(null) }
+    var events by remember { mutableStateOf(setOf("highlight.created", "note.created")) }
+    var open by remember { mutableStateOf<String?>(null) }
+    var sends by remember { mutableStateOf<List<AutomationDelivery>?>(null) }
+    val name = rememberTextFieldState()
+    val detail = rememberTextFieldState()
+    suspend fun reload() {
+        try { list = client.automations() } catch (e: Throwable) { message = failure(e).message }
+    }
+    LaunchedEffect(client) { reload() }
+    made?.let { created ->
+        val secret = created.secret
+        if (secret != null) Group("Signing secret for ${created.automation.label}", "Shown this once. Your receiver checks each request's X-WordPerch-Signature with it.") {
+            Option("Secret", Trailing.Action("Copy", ButtonKind.SECONDARY) {
+                ui.note = when (model.platform.share(secret)) {
+                    wordperch.ui.screens.Shared.COPIED -> "Secret copied."
+                    wordperch.ui.screens.Shared.SHARED -> null
+                    wordperch.ui.screens.Shared.NONE -> "Select the secret to copy it."
+                }
+            }, secret)
+            Option("I've saved it", Trailing.Action("Done", ButtonKind.DIMMED) { made = null })
+        }
+    }
+    val current = list
+    if (current == null) { Group("Automations") { Option(message ?: "Loading", Trailing.None) }; return }
+    Group("Add an automation", "Choose where to send, then what.") {
+        for (target in current.targets) {
+            val key = target.target + (target.hook?.let { ":${target.plugin}:$it" } ?: "")
+            val selected = chosen?.let { it.target + (it.hook?.let { h -> ":${it.plugin}:$h" } ?: "") } == key
+            Option(target.label, when {
+                !target.available -> Trailing.Value("Off")
+                selected -> Trailing.Action("Cancel", ButtonKind.DIMMED) { chosen = null }
+                else -> Trailing.Action("Set up", ButtonKind.SECONDARY) {
+                    chosen = target
+                    events = events.filter { it in target.events }.toSet().ifEmpty { setOf(target.events.first()) }
+                    detail.edit { replace(0, length, "") }
+                }
+            }, target.reason ?: when (target.target) {
+                "markdown" -> "A file for each book, with its highlights and notes, in a folder on this server."
+                "webhook" -> "Each event as signed JSON to an address you choose."
+                "readwise" -> "Each highlight and note to your Readwise library."
+                else -> "From the plugin ${target.plugin}."
+            })
+        }
+    }
+    chosen?.let { target ->
+        Group("What to send") {
+            for (kind in target.events) Option(automationEvents[kind] ?: kind, Trailing.Toggle(kind in events) { on ->
+                events = if (on) events + kind else (events - kind).ifEmpty { events }
+            })
+        }
+        Group("Details") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                WpField(name, "Name, such as Book club", icon = null)
+                when (target.target) {
+                    "webhook" -> WpField(detail, "https:// address", icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Uri)
+                    "markdown" -> WpField(detail, "Folder, such as Reading", icon = null)
+                    "readwise" -> WpField(detail, "Readwise access token", icon = null, secret = true)
+                }
+                WpButton("Add automation", {
+                    scope.launch {
+                        val text = detail.text.toString().trim()
+                        val input = AutomationInput(target.target, name.text.toString().trim().ifEmpty { target.label }.take(60), events.toList(),
+                            url = text.takeIf { target.target == "webhook" }, folder = text.takeIf { target.target == "markdown" },
+                            token = text.takeIf { target.target == "readwise" }, plugin = target.plugin, hook = target.hook)
+                        message = try {
+                            made = client.createAutomation(input)
+                            name.edit { replace(0, length, "") }
+                            detail.edit { replace(0, length, "") }
+                            chosen = null
+                            reload()
+                            null
+                        } catch (e: ApiException) {
+                            when (e.code) {
+                                "invalid_automation" -> when (target.target) {
+                                    "webhook" -> "Use an https:// address."
+                                    "markdown" -> "Use a folder name of letters, numbers, spaces and dashes."
+                                    else -> "Check the details and try again."
+                                }
+                                "automation_limit" -> "You have 20 automations. Delete one you no longer use first."
+                                else -> failure(e).message
+                            }
+                        } catch (e: Throwable) {
+                            failure(e).message
+                        }
+                    }
+                }, kind = ButtonKind.SECONDARY)
+                message?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
+            }
+        }
+    }
+    if (current.automations.isEmpty()) {
+        Group("Your automations") { Option("None yet", Trailing.None, "Each automation you add appears here with what it last sent.") }
+        return
+    }
+    val now = readingAppNow()
+    for (automation in current.automations) {
+        val what = automation.events.joinToString(", ") { (automationEvents[it] ?: it).lowercase() }.replaceFirstChar(Char::uppercase)
+        val waiting = if (automation.waiting > 0) " · ${automation.waiting} waiting" else ""
+        Group(automation.label, "${automationTarget(automation.target)} · $what · ${automationState(automation.last, now)}$waiting") {
+            automation.last?.detail?.let { Option(it, Trailing.None) }
+            Option("Paused", Trailing.Toggle(automation.paused) { paused ->
+                scope.launch {
+                    try { client.changeAutomation(automation.id, AutomationChange(paused = paused)); reload() }
+                    catch (e: Throwable) { ui.note = failure(e).message }
+                }
+            }, "While paused, nothing is sent; what happens is kept and sent in order when you resume.")
+            Option("Send a test", Trailing.Action("Test", ButtonKind.SECONDARY) {
+                scope.launch {
+                    ui.note = try {
+                        val result = client.testAutomation(automation.id)
+                        if (result.state == "delivered") "It worked. ${result.detail.orEmpty()}".trim() else result.detail ?: "It didn't work."
+                    } catch (e: Throwable) { failure(e).message }
+                }
+            }, "Checks it can reach where it sends, without sending your reading.")
+            if (automation.last?.state == "failed") Option("Try failed sends again", Trailing.Action("Retry", ButtonKind.SECONDARY) {
+                scope.launch {
+                    try { client.retryAutomation(automation.id); reload() } catch (e: Throwable) { ui.note = failure(e).message }
+                }
+            })
+            Option("Recent sends", Trailing.Action(if (open == automation.id) "Hide" else "Show", ButtonKind.SECONDARY) {
+                if (open == automation.id) { open = null; sends = null } else {
+                    open = automation.id; sends = null
+                    scope.launch { sends = try { client.automationDeliveries(automation.id).deliveries } catch (e: Throwable) { ui.note = failure(e).message; emptyList() } }
+                }
+            })
+            if (open == automation.id) {
+                val recent = sends
+                when {
+                    recent == null -> Option("Loading", Trailing.None)
+                    recent.isEmpty() -> Option("Nothing sent yet", Trailing.None)
+                    else -> for (send in recent.take(10)) Option(automationEvents[send.kind] ?: send.kind,
+                        Trailing.Value(when (send.state) { "delivered" -> "Sent"; "skipped" -> "Skipped"; "pending" -> "Waiting"; else -> "Stopped" }),
+                        listOfNotNull(readingAppAgo(send.happenedAt, now), send.detail).joinToString(" · "))
+                }
+            }
+            Option("Delete automation", Trailing.Action("Delete", ButtonKind.DIMMED) {
+                ui.confirm = Confirm("Delete ${automation.label}?", "Nothing more is sent, and what was waiting is dropped. What was already sent stays where it went.", "Delete") {
+                    client.deleteAutomation(automation.id)
+                    reload()
+                }
+            })
         }
     }
 }

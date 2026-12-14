@@ -98,7 +98,7 @@ The contract and review catch most of these. Never write code that does them:
      prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is over
      `wordperch-plugin-package-v1:<sha256 in hex>`.
   3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions`
-     as plugin.json, plus `name`, `description` and `publisher`. Set `"pluginApi": {"min": "1.7"}`, matching
+     as plugin.json, plus `name`, `description` and `publisher`. Set `"pluginApi": {"min": "1.9"}`, matching
      plugin.json's `api` and `apiMinor`.
 
   The server refuses a package whose hash, signature, id, version or permissions differ from the entry. It also

@@ -541,6 +541,8 @@ internal object ReaderAccountStore {
         "reading_app_download", "reading_app_password",
         // AI agents over MCP (#109): their activity log first, then the tokens it names.
         "agent_activity", "agent_token", "plugin_reader_choice",
+        // Automations (#108): their deliveries go first, in deleteProfile; then the events and the automations with their sealed secrets.
+        "automation_event", "automation",
     )
 
     /** Deletes the reader's WordPerch profile and signs them out everywhere. Their Kavita account and books stay. */
@@ -548,6 +550,9 @@ internal object ReaderAccountStore {
         db.createStatement().use { it.execute("PRAGMA defer_foreign_keys=ON") }
         removeLegacyReceipts(db, principal)
         deleteWhere(db, "enrichment_field_revision", "owner_principal_id", "AND audience='private'", principal)
+        db.prepareStatement("DELETE FROM automation_delivery WHERE automation_id IN (SELECT id FROM automation WHERE principal_id=?)").use {
+            it.setString(1, principal); it.executeUpdate()
+        }
         for (table in personal) deleteWhere(db, table, "principal_id", "", principal)
         deleteWhere(db, "reader_session", "reader_id", "", principal)
     }
@@ -772,6 +777,9 @@ internal object ReaderAccountStore {
             if (name == "finished" && on && !marks(db, principal, book).finished)
                 db.prepareStatement("INSERT OR IGNORE INTO reader_finish_event(principal_id, book_id, at, source) VALUES(?,?,?,'mark')").use {
                     it.setString(1, principal); it.setString(2, book); it.setLong(3, now); it.executeUpdate()
+                }.also { inserted ->
+                    if (inserted == 1) wordperch.server.automation.Automations.emit(db, principal, wordperch.plugin.api.ReaderEvents.BOOK_FINISHED,
+                        "$book@$now", book, kotlinx.serialization.json.JsonObject(emptyMap()), now)
                 }
             if (on) db.prepareStatement("INSERT OR REPLACE INTO reader_book_mark(principal_id, book_id, mark, at) VALUES(?,?,?,?)").use {
                 it.setString(1, principal); it.setString(2, book); it.setString(3, name); it.setLong(4, now); it.executeUpdate()

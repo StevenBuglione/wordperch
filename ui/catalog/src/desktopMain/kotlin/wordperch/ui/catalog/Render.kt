@@ -255,6 +255,8 @@ private val shots = listOf(
     Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
     Shot("ai-agents", clicks = listOf("AI agents")) { it.tour = "settings:Library and server" },
     Shot("ai-agents-made", clicks = listOf("AI agents", "Make token")) { it.tour = "settings:Library and server" },
+    Shot("automations", clicks = listOf("Automations")) { it.tour = "settings:Library and server" },
+    Shot("automations-setup", clicks = listOf("Automations", "Set up")) { it.tour = "settings:Library and server" },
     Shot("plugins-registry", clicks = listOf("Browse")) { it.reset(wordperch.ui.screens.Route.Admin("plugins")) },
     Shot("plugins-reader", clicks = listOf("Plugins")) { it.tour = "settings:Library and server" },
     Shot("account-empty", clicks = listOf("Delete my profile")) { it.tour = "settings:Account" },
@@ -448,7 +450,7 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-tv-qr" -> device != Device.TV
     "ai-code", "ai-qr", "ai-done", "ai-expired", "ai-refused", "ai-cancelled", "ai-key", "ai-disconnect" -> device == Device.TV
     // Agent tokens too (#109).
-    "ai-agents", "ai-agents-made" -> device == Device.TV
+    "ai-agents", "ai-agents-made", "automations", "automations-setup" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
     "plugins-registry", "plugins-reader" -> device == Device.TV
     // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93); it does say when the library is down.

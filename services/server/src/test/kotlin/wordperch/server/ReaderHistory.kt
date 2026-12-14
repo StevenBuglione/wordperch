@@ -174,6 +174,9 @@ internal object ReaderHistory {
             "INSERT INTO home_date VALUES('date-0000abcd', 'Book club', '2026-03-02', '2026-03-09', '[\"mystery\"]', 1700001600)",
             """INSERT INTO home_setting VALUES(1, '{"ai":true,"frozen":"2026-03-03","off":["summer"],"pinned":"date-0000abcd"}')""",
         ),
+        68 to listOf("""INSERT INTO automation(id, principal_id, target, label, events, config, paused, created_at, updated_at, last_state, last_at, last_detail, secret)
+            VALUES('auto-1', 'alice', 'webhook', 'Book club', '["book.finished"]', '{"url":"https://hooks.test/club"}', 0, 1700001800, 1700001800,
+                'delivered', 1700001801, 'The webhook answered 200.', X'5EC4')"""),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -265,6 +268,7 @@ internal object ReaderHistory {
         Fact("provider consents", 65, "SELECT * FROM reader_spend_consent ORDER BY 1, 2"),
         Fact("Home dates", 67, "SELECT * FROM home_date ORDER BY id"),
         Fact("Home settings", 67, "SELECT * FROM home_setting"),
+        Fact("readers' automations", 68, "SELECT id, principal_id, target, label, events, config, paused, created_at, updated_at, last_state, last_at, last_detail, hex(secret) FROM automation ORDER BY id"),
     )
 
     /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */
@@ -285,6 +289,7 @@ internal object ReaderHistory {
             "work in flight and its record; a restore stops unfinished work, and what a reader keeps becomes a note" to listOf(
                 "study_prompt_job", "dictation_intake", "ai_operation", "assistant_turn"),
             "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
+            "an automation's queue and its recent results; a restore drops them so old sends cannot replay" to listOf("automation_event", "automation_delivery"),
             "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync"),
             "which prepared originals are on disk and when each was last read, reconciled with the files" to listOf("offline_original"),
             "a day's Home edition, what it featured and the model's tags, made again from the catalog and the calendar" to listOf(

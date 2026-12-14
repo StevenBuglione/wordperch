@@ -64,6 +64,10 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import wordperch.plugin.api.EventBook
+import wordperch.plugin.api.ReaderEvents
 import java.net.URI
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -2980,6 +2984,11 @@ internal class Library(
                 val (next, page) = state.answer(input)
                 if (!page.authorized(scope(db))) throw ReaderFailure("invalid_question")
                 saveStudy(db, grant.id, id, edition, next)
+                // The last answer completes the quiz (#108).
+                val session = page.session
+                if (next.active == null && session != null && next.lastSession == session)
+                    wordperch.server.automation.Automations.emit(db, grant.id, ReaderEvents.QUIZ_COMPLETED, session, id,
+                        buildJsonObject { put("correct", page.results.count { it }); put("total", page.questions.size) }, clock.instant().epochSecond)
                 immediate(page)
             }.also { studyOperations.finishQuiz(grant.id, id, edition, it.preview) }
         }
@@ -4353,6 +4362,17 @@ internal class Library(
 
     suspend fun agentSearch(principal: String, query: String): SearchResults = searchFor(appGrant(principal), query)
     suspend fun agentShelf(principal: String, ask: ShelfAsk, cursor: String?): Shelf = appShelf(principal, ask, cursor)
+
+    /**
+     * [book] as the reader's automations name it, or null when they can no longer see it: their libraries, the owner's
+     * narrowing and their age limit, as for an agent (#108).
+     */
+    internal suspend fun automationBook(reader: String, book: String): EventBook? {
+        val grant = try { grantForSchedule(reader) } catch (_: ReaderFailure) { return null }
+        if (visibleBooks(grant, setOf(book)).isEmpty()) return null
+        val listed = withContext(Dispatchers.IO) { catalog.book(book) }
+        return EventBook(book, listed?.title ?: "Untitled", listed?.writers.orEmpty().map { it.name })
+    }
 
     /** Which of [books] the reader may still see: their libraries, the owner's narrowing and their age limit. */
     private suspend fun visibleBooks(grant: Grant, books: Set<String>): Set<String> {

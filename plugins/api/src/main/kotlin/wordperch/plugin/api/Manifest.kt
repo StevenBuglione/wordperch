@@ -35,8 +35,10 @@ data class PluginManifest(
         private val VERSION = Regex(VERSION_PATTERN)
         private val MAIN = Regex(MAIN_PATTERN)
         private val HOST = Regex(HOST_PATTERN)
-        /** The permissions besides `network:<host>`. */
+        /** The permissions besides `network:<host>` and `events:<kind>`. */
         val KNOWN = setOf(Permission.STORAGE, Permission.LIBRARY_READ, Permission.TEXT_READ)
+        /** One `events:<kind>` permission for each kind of reader event a hook can receive (#108). */
+        val EVENT_PERMISSIONS: List<String> = ReaderEvents.KINDS.map(ReaderEvents::permission)
     }
 
     /** The reasons this manifest cannot be loaded; empty when it is valid. */
@@ -50,7 +52,8 @@ data class PluginManifest(
         if (description.length > 400) add("description is limited to 400 characters")
         for (permission in permissions) {
             val host = permission.removePrefix(Permission.NETWORK_PREFIX)
-            val ok = permission in KNOWN || (permission.startsWith(Permission.NETWORK_PREFIX) && HOST.matches(host))
+            val ok = permission in KNOWN || permission in EVENT_PERMISSIONS ||
+                (permission.startsWith(Permission.NETWORK_PREFIX) && HOST.matches(host))
             if (!ok) add("unknown permission '$permission'")
         }
         if (permissions.toSet().size != permissions.size) add("permissions repeat")

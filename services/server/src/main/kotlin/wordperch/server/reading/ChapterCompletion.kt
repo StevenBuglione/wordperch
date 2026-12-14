@@ -102,6 +102,15 @@ internal fun completeChapter(db: Connection, user: String, edition: String, inpu
         it.setLong(4, now)
         it.setString(5, input.mode)
         it.executeUpdate()
+    }.also { changed ->
+        val book = if (changed == 0) null else db.prepareStatement("SELECT series_id FROM reading_edition WHERE id=?").use {
+            it.setString(1, edition); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
+        }
+        // Once for each chapter of each book, however often it is completed again (#108).
+        if (book != null) wordperch.server.automation.Automations.emit(db, user, wordperch.plugin.api.ReaderEvents.CHAPTER_COMPLETED,
+            "$book/${input.href}", book, kotlinx.serialization.json.buildJsonObject {
+                put("href", kotlinx.serialization.json.JsonPrimitive(input.href)); put("edition", kotlinx.serialization.json.JsonPrimitive(edition))
+            }, now)
     }
     return completedChapters(db, user, edition)
 }

@@ -19,8 +19,9 @@ object PluginApi {
      * 7: [PluginManifest.apiMinor], so a plugin names the minor it needs and an older server refuses it plainly (#110).
      * 8: [TaskRequest.onReference], [TaskRequest.maxCost] and [IntelligenceProvider.usage], so a cancelled or unclear
      *    task is billed only as the provider reports and a request is held to the reader's spend bound.
+     * 9: [ExtensionPoint.Hooks], [ReaderEvent] and the `events:<kind>` permissions, for readers' automations (#108).
      */
-    const val MINOR: Int = 8
+    const val MINOR: Int = 9
 }
 
 /**
@@ -74,6 +75,12 @@ sealed class ExtensionPoint<T : Any>(val id: String, val requires: Set<String>) 
 
     /** Declarative views that clients render with their own components. */
     data object Views : ExtensionPoint<PluginView>("view", emptySet())
+
+    /**
+     * Automations readers turn on for themselves (#108). Each [Hook.events] kind needs its `events:<kind>` permission,
+     * which the host checks when the hook is contributed.
+     */
+    data object Hooks : ExtensionPoint<Hook>("hook", emptySet())
 }
 
 object Permission {
@@ -81,6 +88,8 @@ object Permission {
     const val LIBRARY_READ = "library:read"
     const val TEXT_READ = "text:read"
     const val NETWORK_PREFIX = "network:"
+    /** `events:<kind>`: a hook may receive readers' events of that kind (#108). See [ReaderEvents.KINDS]. */
+    const val EVENTS_PREFIX = "events:"
 
     fun network(host: String): String = NETWORK_PREFIX + host
 }
@@ -106,6 +115,13 @@ interface PluginStorage {
 interface PluginHttp {
     /** GETs [url], which must be https and on a granted host. Bodies over 4 MiB are refused. */
     suspend fun get(url: String, headers: Map<String, String> = emptyMap()): HttpResult
+
+    /**
+     * POSTs [body] to [url], under the same rules as [get]. Bodies over 1 MiB are refused. Since plugin API 1.9 (#108),
+     * so a hook can send what it receives.
+     */
+    suspend fun post(url: String, body: String, contentType: String = "application/json", headers: Map<String, String> = emptyMap()): HttpResult =
+        throw UnsupportedOperationException("This server's plugin API is older than 1.9.")
 }
 
 class HttpResult(val status: Int, val body: String, val headers: Map<String, List<String>>)

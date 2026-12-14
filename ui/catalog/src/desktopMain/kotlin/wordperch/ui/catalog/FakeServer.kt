@@ -886,6 +886,24 @@ class FakeServer(
             pluginsFixture && path.endsWith("/api/v2/me/plugins") -> ok(json.parseToJsonElement("""{"plugins":[
                 {"id":"example.streaks","name":"Reading streaks","version":"1.2.0","description":"Counts the days in a row you read.","publisher":"Fixture Press","permissions":["storage"],"on":true},
                 {"id":"example.lookup","name":"Word lookup","version":"1.4.0","description":"Defines a word you select.","publisher":"Fixture Press","permissions":["text:read"],"on":false}]}"""))
+            // Settings → Automations (#108): an Obsidian export, a book club webhook that is retrying, and a paused Readwise push.
+            path.endsWith("/api/v2/me/automations") && request.method == io.ktor.http.HttpMethod.Post -> respond(
+                """{"automation":{"id":"a4","target":"webhook","label":"Book club","events":["book.finished"],"paused":false,"createdAt":1765600000,"url":"https://hooks.example/club"},
+                    "secret":"whsec_Zq8rT1mXv4Kc0pLb7NwYe3HsJd6FgA9uCi2oRk5Q2xk"}""", HttpStatusCode.Created, type)
+            path.endsWith("/api/v2/me/automations") -> ok(json.parseToJsonElement("""{"automations":[
+                {"id":"a1","target":"markdown","label":"Obsidian vault","events":["highlight.created","note.created","book.finished"],"paused":false,"createdAt":1765000000,
+                 "folder":"Reading","last":{"state":"delivered","at":${System.currentTimeMillis() / 1000 - 300}}},
+                {"id":"a2","target":"webhook","label":"Book club","events":["book.finished"],"paused":false,"createdAt":1765100000,"url":"https://hooks.example/club",
+                 "last":{"state":"retrying","at":${System.currentTimeMillis() / 1000 - 120},"detail":"The receiver answered 503. Trying again in 2 minutes."},"waiting":2},
+                {"id":"a3","target":"readwise","label":"Readwise","events":["highlight.created","note.created"],"paused":true,"createdAt":1765200000,
+                 "last":{"state":"delivered","at":${System.currentTimeMillis() / 1000 - 86_400 * 3}}}],
+               "targets":[
+                {"target":"markdown","label":"Markdown folder","events":["highlight.created","note.created","book.finished","chapter.completed","quiz.completed","book.added"]},
+                {"target":"webhook","label":"Webhook","events":["highlight.created","note.created","book.finished","chapter.completed","quiz.completed","book.added"]},
+                {"target":"readwise","label":"Readwise","events":["highlight.created","note.created"]}]}"""))
+            Regex("/api/v2/me/automations/[^/]+/deliveries$").containsMatchIn(path) -> ok(json.parseToJsonElement("""{"deliveries":[
+                {"event":"e3","kind":"book.finished","bookId":"b1","happenedAt":${System.currentTimeMillis() / 1000 - 600},"state":"pending","attempts":2,"detail":"The receiver answered 503."},
+                {"event":"e2","kind":"book.finished","bookId":"b2","happenedAt":${System.currentTimeMillis() / 1000 - 86_400},"state":"delivered","attempts":1}]}"""))
             // Settings → AI agents (#109): one agent that may make changes, one read-only, one revoked. All synthetic.
             path.endsWith("/api/v2/me/agents") && request.method == io.ktor.http.HttpMethod.Post -> respond(
                 """{"token":{"id":"g4","label":"AI agent","hint":"Q2xk","allowChanges":false,"createdAt":1765600000},"secret":"wpa_Zq8rT1mXv4Kc0pLb7NwYe3HsJd6FgA9uCi2oRk5Q2xk"}""",

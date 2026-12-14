@@ -31,7 +31,7 @@ class CardReviewTest {
         org.flywaydb.core.Flyway.configure().dataSource(sqlite).target("49").load().migrate()
         sqlite.connection.use { db ->
             fun add(body: String, user: String = "one") = ReaderNoteStore.insert(db, user, "b", "e",
-                ReaderNoteInput("a.xhtml", 0, 4, "Mara", body), 1)
+                ReaderNoteInput("a.xhtml", 0, 4, "Mara", body), 1, emit = false) // schema 49 predates automations (#108)
             add(card)
             add("A tag in prose #flashcard")
             add("Incomplete\n\n#flashcard")

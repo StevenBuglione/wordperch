@@ -152,6 +152,38 @@ import kotlinx.serialization.json.JsonElement
     override fun toString() = "AgentTokenCreated(${token.id}, secret=redacted)"
 }
 
+/** One of the reader's automations (#108). Secrets never come back from the server. */
+@Serializable data class Automation(
+    val id: String, val target: String, val label: String, val events: List<String>, val paused: Boolean, val createdAt: Long,
+    val url: String? = null, val folder: String? = null, val plugin: String? = null, val hook: String? = null,
+    val last: AutomationResult? = null, val waiting: Int = 0,
+)
+/** [state] is delivered, skipped, retrying or failed. */
+@Serializable data class AutomationResult(val state: String, val at: Long, val detail: String? = null)
+/** Something the reader can automate on this server, and why not when it isn't [available]. */
+@Serializable data class AutomationTarget(
+    val target: String, val label: String, val events: List<String>, val available: Boolean = true, val reason: String? = null,
+    val plugin: String? = null, val hook: String? = null,
+)
+@Serializable data class AutomationList(val automations: List<Automation>, val targets: List<AutomationTarget>)
+@Serializable data class AutomationInput(
+    val target: String, val label: String, val events: List<String>, val url: String? = null, val folder: String? = null,
+    val token: String? = null, val plugin: String? = null, val hook: String? = null,
+) {
+    override fun toString() = "AutomationInput($target, $label, token=${if (token == null) "none" else "redacted"})"
+}
+/** A new automation; a webhook's [secret] is returned this once. */
+@Serializable data class AutomationCreated(val automation: Automation, val secret: String? = null) {
+    override fun toString() = "AutomationCreated(${automation.id}, secret=${if (secret == null) "none" else "redacted"})"
+}
+@Serializable data class AutomationChange(val paused: Boolean? = null, val label: String? = null, val events: List<String>? = null)
+@Serializable data class AutomationDelivery(
+    val event: String, val kind: String, val bookId: String, val happenedAt: Long, val state: String, val attempts: Int,
+    val detail: String? = null, val finishedAt: Long? = null, val nextAt: Long? = null,
+)
+@Serializable data class AutomationDeliveries(val deliveries: List<AutomationDelivery>)
+@Serializable data class AutomationTestResult(val state: String, val detail: String? = null)
+
 @Serializable data class DisplayBook(
     val id: String, val title: String, val library: String, val author: String? = null, val editionId: String? = null,
     val sectionHref: String? = null, val progressPercent: Int = 0, val coverPath: String,

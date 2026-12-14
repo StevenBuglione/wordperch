@@ -1,0 +1,10 @@
+{
+  "id": "fixture.hooks",
+  "name": "Hook recorder",
+  "version": "1.0.0",
+  "api": 1,
+  "apiMinor": 9,
+  "main": "fixture.hooks.HookRecorderPlugin",
+  "description": "A test plugin whose hook records the events it receives in its own storage.",
+  "permissions": ["storage", "events:highlight.created", "events:book.finished"]
+}
