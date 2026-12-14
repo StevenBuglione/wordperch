@@ -477,7 +477,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request("auth/kavita", body={"key": bob_key}, status=403)
             bob_invite = wp.request(invitation_path, body={"upstreamName": "bob"}, session=owner_cookie, status=201)[0]["code"]
             wrong_account, _ = wp.request("auth/kavita", body={"key": viewer_key, "invitation": bob_invite}, status=403)
-            assert wrong_account["code"] == "invitation_invalid_or_expired"
+            assert wrong_account["code"] == "invitation_for_another_account"
             profiles["bob"], cookies["bob"] = wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite})
             wp.request("auth/kavita", body={"key": bob_key, "invitation": bob_invite}, status=403)
             viewer_invite = wp.request(invitation_path, body={"upstreamName": "viewer"}, session=owner_cookie, status=201)[0]["code"]
@@ -500,12 +500,16 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             wp.request(exchange, body={"proof": state["proof"]}, status=409)
             wp.request(exchange, body={"proof": token_urlsafe(32)}, status=404)
             wp.request(approve, body={"code": state["code"]}, session=cookies["alice"], status=204)
-            _, display_cookie = wp.request(exchange, body={"proof": state["proof"]})
-            assert display_cookie.startswith("wordperch-display=")
-            wp.request(exchange, body={"proof": state["proof"]}, status=404)
+            first, lost_cookie = wp.request(exchange, body={"proof": state["proof"]})
+            # The TV lost that answer and asks again: the same TV, with a new credential (#196).
+            again, display_cookie = wp.request(exchange, body={"proof": state["proof"]})
+            assert display_cookie.startswith("wordperch-display=") and again["id"] == first["id"] and display_cookie != lost_cookie
+            wp.request("display", session=lost_cookie, status=401)
             wp.request("display", session=display_cookie)
             wp.request("display", session=display_cookie, method="DELETE", status=204)
             wp.request("display", session=display_cookie, status=401)
+            # A TV that signed out can't come back through its pairing.
+            wp.request(exchange, body={"proof": state["proof"]}, status=404)
             assert wp.request("reader/capabilities", session=cookies["alice"])[0] == {
                 "canBrowse": True, "canRead": True, "reason": None,
             }

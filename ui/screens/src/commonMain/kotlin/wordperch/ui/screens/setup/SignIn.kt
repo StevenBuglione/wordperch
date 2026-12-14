@@ -180,7 +180,9 @@ private fun signInProblem(e: Throwable): String = when (e) {
         "upstream_access_denied" -> "Your library account can't use WordPerch yet. Ask the owner for access."
         "reader_admission_closed" -> "This server isn't taking new readers. Ask the owner for an invitation code."
         "invalid_invitation_format" -> "That invitation code looks incomplete. Copy it again."
-        "invitation_invalid_or_expired" -> "That invitation code has expired or was already used. Ask the owner for a new one."
+        "invitation_expired" -> "This invitation expired. Invitations last an hour, so ask the owner for a new one."
+        "invitation_for_another_account" -> "This invitation is for a different Kavita account. Sign in with the account the owner invited, or ask them for a new invitation."
+        "invitation_invalid_or_expired" -> "That invitation code doesn't work. It may have been used already. Ask the owner for a new one."
         "invitation_limit" -> "This server has as many readers as it allows. Ask the owner."
         "password_sign_in_off" -> "This server signs readers in with its identity provider. Use the button below."
         else -> failure(e).message
@@ -398,7 +400,9 @@ fun PairScreen(model: AppModel) {
             return@LaunchedEffect
         }
         code = issued
-        while (true) {
+        // A new code, another server or leaving this screen drops the code shown, so it can't pair a TV later (#196).
+        var done = false
+        try { while (true) {
             delay(3_000)
             val device = try {
                 client.finishPairing(issued)
@@ -411,9 +415,12 @@ fun PairScreen(model: AppModel) {
                 null
             }
             if (device != null) {
+                done = true
                 model.paired(device)
                 return@LaunchedEffect
             }
+        } } finally {
+            if (!done) model.dropPairing(client, issued)
         }
     }
     val server = model.server?.trimEnd('/').orEmpty()

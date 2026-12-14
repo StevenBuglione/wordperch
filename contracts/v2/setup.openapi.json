@@ -494,6 +494,27 @@
         }
       }
     },
+    "/api/v2/pairings/{id}/cancel": {
+      "post": {
+        "operationId": "cancelDisplayPairing",
+        "description": "The TV drops its pending code, with the proof only it holds. A code already approved is left alone.",
+        "parameters": [{"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayExchange"}}}
+        },
+        "responses": {
+          "204": {"description": "The code no longer pairs a TV"},
+          "400": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "429": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/pairings/{id}/exchange": {
       "post": {
         "operationId": "exchangeDisplayPairing",
@@ -9251,6 +9272,7 @@
           "deviceName": {"type": "string", "description": "The paired display's name; absent for a signed-in reader."},
           "readerName": {"type": "string"},
           "canRead": {"type": "boolean"},
+          "noLibrary": {"type": "boolean", "description": "The reader's Kavita account can see no library on this server, as against a library with no books yet."},
           "featured": {"$ref": "#/components/schemas/HomeBook"},
           "books": {
             "type": "array",

@@ -340,6 +340,12 @@ private val shots = listOf(
     Shot("admin-setup", signedIn = false) { it.reset(wordperch.ui.screens.Route.Admin("")) },
     // A phone or TV reaching a server that isn't set up yet.
     Shot("finish-on-web", signedIn = false) { it.reset(wordperch.ui.screens.Route.FinishOnWeb("https://books.example.com")) },
+    // After setup (#196): a reader whose account sees no library, invitations that expired or are someone else's,
+    // and a TV dropping its code for a new one.
+    Shot("home-no-library"),
+    Shot("sign-in-invite-expired", signedIn = false),
+    Shot("sign-in-invite-other", signedIn = false),
+    Shot("pair-new-code", signedIn = false) { it.reset(wordperch.ui.screens.Route.Pair) },
     // Sign-in with the owner's identity provider beside Kavita, its result, linking it in Settings, and reader permissions.
     Shot("oidc-sign-in", signedIn = false),
     Shot("oidc-sign-in-not-linked", signedIn = false) { it.signInResult = "oidc_not_linked" },
@@ -564,6 +570,9 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     // A TV reaches the progress popover with Down to the line; the reader and focus scenes check it there (#73).
     "reader-progress" -> device == Device.TV
     "talk-text", "talk-denied", "talk-listening" -> device == Device.TV
+    // A TV pairs instead of signing in, and only a TV shows a pairing code (#196).
+    "sign-in-invite-expired", "sign-in-invite-other" -> device == Device.TV
+    "pair-new-code" -> device != Device.TV
     // A TV browses shelves but makes and changes them nowhere: no editor, arranging or Add to collection (#135).
     "shelf-smart-edit", "shelf-new-collection", "shelf-arrange", "shelves-arrange", "book-menu-collections" -> device == Device.TV
     // A TV shows Your reading without changing it, so there are no dates to correct (#140).
@@ -846,6 +855,9 @@ fun main(args: Array<String>) {
         oidcScene = shot.key.takeIf { it.startsWith("oidc-") },
         curatedHome = shot.key.startsWith("home-curated"),
         homeAdmin = shot.key == "admin-home",
+        householdFixture = when (shot.key) {
+            "home-no-library" -> "no-library"; "sign-in-invite-expired" -> "invite-expired"; "sign-in-invite-other" -> "invite-other"; else -> null
+        },
         setupFixture = when (shot.key) {
             "setup-welcome", "setup-walk", "finish-on-web" -> "new"
             "admin-setup" -> "admin"
@@ -2294,6 +2306,43 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     check(onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Off") and lendingRow)
                         .fetchSemanticsNodes().isNotEmpty()) { "$name: the owner can turn lending off" }
                     ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-off.png"))
+                }
+            }
+        }
+        if (shot.key in setOf("home-no-library", "sign-in-invite-expired", "sign-in-invite-other", "pair-new-code")) {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            fun settle() { repeat(8) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(250); waitForIdle() } }
+            fun press(label: String) {
+                val node = onAllNodes((androidx.compose.ui.test.hasText(label) and androidx.compose.ui.test.hasClickAction()) or
+                    (androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText(label)))).onFirst()
+                runCatching { node.performScrollTo() }
+                node.performSemanticsAction(SemanticsActions.OnClick)
+                settle()
+            }
+            settle()
+            when (shot.key) {
+                "home-no-library" -> check(present("No library shared with") && present("can't see any library") && present("Check again") &&
+                    !present("No books yet")) { "$name: a reader whose account sees no library is told so, not that it's empty" }
+                "sign-in-invite-expired", "sign-in-invite-other" -> {
+                    press("I have an invitation code")
+                    // Username, password and the invitation from the link the owner sent.
+                    for ((i, text) in listOf("sam", "synthetic-password", "Q7".repeat(21) + "x").withIndex())
+                        onAllNodes(androidx.compose.ui.test.hasSetTextAction())[i]
+                            .performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString(text)) }
+                    settle()
+                    press("Sign in")
+                    if (shot.key == "sign-in-invite-expired") check(present("This invitation expired") && present("ask the owner for a new one")) {
+                        "$name: an expired invitation says so, with what to do"
+                    } else check(present("for a different Kavita account") && present("the account the owner invited")) {
+                        "$name: an invitation for someone else says so, with what to do"
+                    }
+                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name-refused.png"))
+                }
+                "pair-new-code" -> {
+                    check(present("Scan to sign in") && present("Q5P7 SQT3")) { "$name: the TV shows its code" }
+                    press("New code")
+                    check(server.pairingsCancelled >= 1) { "$name: a new code drops the old one" }
                 }
             }
         }

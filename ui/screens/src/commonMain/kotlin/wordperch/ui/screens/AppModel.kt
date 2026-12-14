@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import wordperch.client.ApiException
 import wordperch.client.DisplayDevice
 import wordperch.client.KeyValueStore
+import wordperch.client.PairingCode
 import wordperch.client.ReaderPermissions
 import wordperch.client.ReaderProfile
 import wordperch.client.StoredCookies
@@ -680,6 +681,11 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         val c = client ?: return
         if (isTv || session !is Session.Reader) return
         scope.launch { alerts.sync(c) }
+    }
+
+    /** Drops a TV code nobody will use, on the app's own scope so it outlives the pairing screen. */
+    fun dropPairing(client: WordPerchClient, code: PairingCode) {
+        scope.launch { try { client.cancelPairing(code) } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
     }
 
     fun paired(device: DisplayDevice) {

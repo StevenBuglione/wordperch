@@ -372,6 +372,8 @@ fun noteTags(body: String): List<String> {
     val shelves: List<HomeShelf> = emptyList(),
     /** Your server can't reach your library: only books you may still read offline are listed (#93). */
     val libraryOffline: Boolean = false,
+    /** The reader's Kavita account can see no library on this server, as against an empty one (#196). */
+    val noLibrary: Boolean = false,
 )
 /**
  * A curated Home row: [id] is "series", "authors", "short", "shelf", "because" or "season"; [title] is the row's heading

@@ -3559,7 +3559,7 @@ private fun ApprovePairing(model: AppModel, paired: suspend () -> Unit) {
                 candidate = client.reviewPairing(code.text.toString())
                 null
             } catch (e: ApiException) {
-                "No TV is waiting with that code. Check it and try again."
+                "No TV is waiting with that code. Check it, or scan the code the TV shows now: a TV drops its old code when it makes a new one."
             } catch (e: Throwable) {
                 failure(e).message
             }

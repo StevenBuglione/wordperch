@@ -215,7 +215,7 @@ fun ReaderHomeScreen(model: AppModel) {
             }
             Backdrop(model, featured?.id)
             Box(Modifier.fillMaxSize()) {
-                if (featured == null) EmptyHome(model, name)
+                if (featured == null) EmptyHome(model, name, st.value, home.retry)
                 else if (wp.isPhone) PhoneHome(model, st.value, featured, name) else TabletHome(model, st.value, featured)
                 // Just above a phone's tab bar, which Home's space already ends at.
                 if (st.value.libraryOffline) LibraryOffline(Modifier.align(Alignment.BottomCenter)
@@ -276,9 +276,14 @@ private fun OfflineHome(model: AppModel) {
 }
 
 @Composable
-private fun EmptyHome(model: AppModel, name: String) {
+private fun EmptyHome(model: AppModel, name: String, home: DisplayHome, again: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        WpStateBlock(WpIcons.library, if (name.isNotBlank()) "Welcome, ${name.substringBefore(' ')}" else "No books yet",
+        // Signed in, but the reader's Kavita account sees no library: only the owner can change that, in Kavita (#196).
+        if (home.noLibrary) WpStateBlock(WpIcons.library, "No library shared with you yet",
+            "You're signed in as ${home.readerName}, but that Kavita account can't see any library on this server. " +
+                "Ask the owner to give it access to a library in Kavita, then check again.",
+            primary = StateAction("Check again", again, WpIcons.rotateCcw))
+        else WpStateBlock(WpIcons.library, if (name.isNotBlank()) "Welcome, ${name.substringBefore(' ')}" else "No books yet",
             "Books in your library appear here. If you expect some, ask the owner to check which libraries you can see.",
             primary = StateAction("Open the library", { model.tab("library") }, WpIcons.library))
     }
@@ -682,14 +687,14 @@ fun TvHomeScreen(model: AppModel, search: Boolean = false) {
             when (val st = home.state) {
                 Load.Loading -> if (search) Box(Modifier.padding(horizontal = s.spaceMarginX.dp, vertical = 170.dp)) { Skeletons(4) } else HomeSkeleton()
                 is Load.Failed -> Failed(model, st, home.retry, Modifier.fillMaxWidth())
-                is Load.Ready -> TvHomeContent(model, st.value, search, scroll)
+                is Load.Ready -> TvHomeContent(model, st.value, search, scroll, home.retry)
             }
         }
     }
 }
 
 @Composable
-private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, scroll: ScrollState) {
+private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, scroll: ScrollState, again: () -> Unit) {
     val featured = home.featured
     val first = remember { FocusRequester() }
     val hero = !search && featured != null
@@ -709,6 +714,13 @@ private fun TvHomeContent(model: AppModel, home: DisplayHome, search: Boolean, s
     }
     // The library is down (#93): said quietly under the book, reachable with the remote but never focused first.
     if (home.libraryOffline && !search) TvLibraryOffline(Modifier.padding(start = wp.sizes.spaceMarginX.dp, top = if (hero) 36.dp else 0.dp))
+    if (home.books.isEmpty() && home.noLibrary && !search) {
+        WpStateBlock(WpIcons.library, "No library shared with ${home.readerName} yet",
+            "That Kavita account can't see any library on this server. Ask the owner to give it access in Kavita, then check again.",
+            // Clear of the tab bar, in the middle of the screen where Home's book would be.
+            Modifier.fillMaxWidth().padding(top = 300.dp), primary = StateAction("Check again", again, WpIcons.rotateCcw))
+        return
+    }
     if (home.books.isEmpty()) {
         WpStateBlock(WpIcons.library, if (search) "No matches" else "No books yet",
             if (search) "Try another title or author." else "Books in ${home.readerName}'s library appear here.", Modifier.fillMaxWidth())

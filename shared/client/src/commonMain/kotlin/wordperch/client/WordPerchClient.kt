@@ -688,6 +688,15 @@ class WordPerchClient(
         return response.ok()
     }
 
+    /** Drops a code this TV no longer shows, so a phone that scanned it hears it's gone (#196). */
+    suspend fun cancelPairing(code: PairingCode) {
+        http.post("api/v2/pairings/${code.id}/cancel") {
+            mutation()
+            contentType(ContentType.Application.Json)
+            setBody(ProofBody(code.proof))
+        }.ok<Unit>()
+    }
+
     // Pairing: the reader side, from a phone, tablet or the web.
     suspend fun reviewPairing(code: String): PairingCandidate = http.post("api/v2/pairings/review") {
         mutation()

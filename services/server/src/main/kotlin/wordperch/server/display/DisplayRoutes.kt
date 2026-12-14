@@ -107,6 +107,15 @@ internal fun Route.displayRoutes(ctx: ServerContext) {
                 call.privateResponse()
                 call.respond(HttpStatusCode.NoContent)
             }
+            post("/{id}/cancel") {
+                if (!call.trustedMutation(config)) return@post
+                val proof = call.sourceRequest<DisplayExchange>("invalid_display_request")?.proof ?: return@post
+                if (!claimFormat.matches(proof)) throw ReaderFailure("invalid_display_request")
+                val id = call.displayId()
+                withContext(Dispatchers.IO) { store.transaction { db -> cancelDisplay(db, id, proof) } }
+                call.privateResponse()
+                call.respond(HttpStatusCode.NoContent)
+            }
             post("/{id}/exchange") {
                 if (!call.trustedMutation(config)) return@post
                 val proof = call.sourceRequest<DisplayExchange>("invalid_display_request")?.proof ?: return@post

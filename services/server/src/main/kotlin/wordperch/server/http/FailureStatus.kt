@@ -10,7 +10,7 @@ internal val signInReasons = setOf("sign_in_required")
  * `ReaderFailureStatusTest` fails when a code the server throws is missing here.
  */
 internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason) {
-    "reader_admission_closed", "invitation_invalid_or_expired", "owner_required",
+    "reader_admission_closed", "invitation_invalid_or_expired", "invitation_expired", "invitation_for_another_account", "owner_required",
     "checkpoint_reader_changed", "kavita_admin_required", "study_prompt_consent_required", "provider_grant_required",
     "study_schedule_grant_required", "remote_provider_consent_required", "curator_grant_required",
     "spoiler_consent_required", "audio_ticket_denied", "book_private", "passage_out_of_reach" -> HttpStatusCode.Forbidden

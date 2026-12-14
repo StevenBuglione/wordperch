@@ -122,6 +122,8 @@ class FakeServer(
      * "admin" is Admin's overview partway through. All synthetic.
      */
     private val setupFixture: String? = null,
+    /** A household after setup (#196): "no-library" (the reader's account sees none), "invite-expired" or "invite-other". */
+    private val householdFixture: String? = null,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
     /** Which "oidc-…" scene (#138): the owner's sign-in page, provider-only sign-in or a scanned TV code. */
@@ -619,6 +621,12 @@ class FakeServer(
     })
 
     private fun home(tv: Boolean, query: String = ""): JsonObject {
+        // Signed in, but the reader's Kavita account sees no library (#196).
+        if (householdFixture == "no-library") return buildJsonObject {
+            if (tv) put("deviceName", fixture.display)
+            put("readerName", "sam"); put("canRead", false); put("books", JsonArray(emptyList())); put("notes", JsonArray(emptyList()))
+            put("noLibrary", true)
+        }
         val current = fixture.book(fixture.current)
         val q = query.trim()
         val matches = fixture.books.filter { q.isEmpty() || it.title.contains(q, true) || it.author.contains(q, true) }
@@ -849,6 +857,8 @@ class FakeServer(
     private val privacy = mutableMapOf<String, BookPrivacy>()
 
     // The household's setup (#76) as the scene changes it.
+    /** TV codes cancelled, for the pairing scene's check (#196). */
+    @Volatile var pairingsCancelled = 0
     private var setupClaimed = setupFixture != null && setupFixture != "new"
     private var setupLibrary = setupFixture in setOf("preview", "preview-empty", "invite", "read", "ready", "admin")
     private var setupEmpty = setupFixture == "preview-empty"
@@ -934,6 +944,15 @@ class FakeServer(
         val chapter = current().chapter ?: 1
         proposals?.answer(request)?.let { (status, body) -> return respond(body, status, type) }
         if (setupFixture != null) setupAnswer(request.method.value, path, request.body.toByteArray().decodeToString())?.let { (status, body) -> return respond(body, status, type) }
+        // A TV dropping its code (#196).
+        if (Regex("/api/v2/pairings/[^/]+/cancel$").containsMatchIn(path)) {
+            pairingsCancelled++
+            return respond("", HttpStatusCode.NoContent, type)
+        }
+        if (path.endsWith("/auth/kavita")) when (householdFixture) {
+            "invite-expired" -> return respond("""{"code":"invitation_expired"}""", HttpStatusCode.Forbidden, type)
+            "invite-other" -> return respond("""{"code":"invitation_for_another_account"}""", HttpStatusCode.Forbidden, type)
+        }
         return when {
             // A series with gaps (#136): The Tide Atlas, owned 1, 2, 2.5 and 4 of 6. Every title is made up.
             Regex(".*/api/v2/(display/)?series").matches(path) -> ok(json.encodeToString(wordperch.client.SeriesGroups(listOf(

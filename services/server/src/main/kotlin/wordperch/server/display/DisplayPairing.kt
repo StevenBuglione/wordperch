@@ -25,6 +25,8 @@ internal data class DisplayCredential(val device: DisplayDevice, val token: Stri
 private val pairingRandom = SecureRandom()
 private const val alphabet = "23456789BCDFGHJKMNPQRSTVWXYZ"
 private const val pairingSeconds = 600
+/** How long a TV may repeat its exchange after its answer was lost, and get the same device back (#196). */
+private const val replaySeconds = 120L
 internal const val DISPLAY_SESSION_SECONDS = 30 * 24 * 3600
 
 internal fun newDisplay(db: Connection, name: String, now: Long): DisplayCode {
@@ -88,7 +90,12 @@ internal fun redeemDisplay(db: Connection, id: String, proof: String, now: Long)
     }
     val token = secretToken()
     val device = DisplayDevice(id, name, now + DISPLAY_SESSION_SECONDS)
-    db.prepareStatement("INSERT INTO display_device VALUES(?,?,?,?,?)").use {
+    // A TV that lost the answer asks again with the same proof: it gets a new token for the same device, never a
+    // second one (#196). The approved pairing stays only briefly for that, and can't be approved again.
+    db.prepareStatement("""
+        INSERT INTO display_device VALUES(?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET verifier=excluded.verifier, expires_at=excluded.expires_at
+    """).use {
         it.setString(1, device.id)
         it.setString(2, principal)
         it.setString(3, device.name)
@@ -96,11 +103,21 @@ internal fun redeemDisplay(db: Connection, id: String, proof: String, now: Long)
         it.setLong(5, device.expiresAt)
         it.executeUpdate()
     }
-    db.prepareStatement("DELETE FROM display_pairing WHERE id=?").use {
-        it.setString(1, id)
+    db.prepareStatement("UPDATE display_pairing SET expires_at=min(expires_at,?) WHERE id=?").use {
+        it.setLong(1, now + replaySeconds)
+        it.setString(2, id)
         it.executeUpdate()
     }
     return DisplayCredential(device, token)
+}
+
+/** The TV drops its code: a new code, another server or Back (#196). A phone holding the old code is told it's gone. */
+internal fun cancelDisplay(db: Connection, id: String, proof: String) {
+    db.prepareStatement("DELETE FROM display_pairing WHERE id=? AND proof_digest=? AND principal_id IS NULL").use {
+        it.setString(1, id)
+        it.setBytes(2, verifier(proof))
+        it.executeUpdate()
+    }
 }
 
 internal fun displays(db: Connection, user: String, now: Long): List<DisplayDevice> =
@@ -117,6 +134,11 @@ internal fun revokeDisplay(db: Connection, user: String, id: String) {
         it.setString(1, user)
         it.setString(2, id)
         if (it.executeUpdate() != 1) throw ReaderFailure("display_not_found")
+    }
+    // A removed TV can't come back through its pairing's short replay window.
+    db.prepareStatement("DELETE FROM display_pairing WHERE id=?").use {
+        it.setString(1, id)
+        it.executeUpdate()
     }
 }
 
@@ -135,6 +157,10 @@ internal fun displaySelf(db: Connection, token: String, now: Long): DisplayDevic
     }
 
 internal fun signOutDisplay(db: Connection, token: String) {
+    db.prepareStatement("DELETE FROM display_pairing WHERE id IN (SELECT id FROM display_device WHERE verifier=?)").use {
+        it.setBytes(1, verifier(token))
+        it.executeUpdate()
+    }
     db.prepareStatement("DELETE FROM display_device WHERE verifier=?").use {
         it.setBytes(1, verifier(token))
         it.executeUpdate()

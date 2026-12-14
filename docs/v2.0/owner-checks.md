@@ -27,6 +27,7 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): With VoiceOver, check that tapping the current tab announces "Library, top", and that swiping back works from a tab's root.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): On a disposable library, not the reading install, turn on Admin → AI and X-Ray → "Allow readers to connect their own Claude plan". Then sign in to Claude from Settings with your own plan.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Run Explain with Claude on an approved highlight, cancel one mid-run, check a private book isn't offered, then sign out of Claude.
+- #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On a disposable household, not the reading install, open an invitation link as a second reader, sign in with that reader's own Kavita account and open a book. Note each step.
 
 ## iPad
 
@@ -56,6 +57,8 @@ Tick the box on the issue when a check passes, and remove its line here. A failu
 - #100 (Let readers borrow books from another household reader's library): On a borrowed book's page and in the Borrowed row, check "Borrowed from <name> until <date>".
 - #103 (Keep each tab's place and make tapping the active tab return to its root or top): Check that selecting Home again keeps focus on the tab, and that Down reaches the featured book.
 - #155 (Connect each reader's own Claude plan from Settings and the QR handoff): Check that Scan to sign in for Claude completes from the iPhone and the TV shows the account.
+- #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): Point the TV at a disposable server before its setup. Check Finish setting up on the web, finish setup in a browser, then Check again.
+- #196 (Finish household setup: the second reader, hidden or expired access, and the TV handoff): On the pairing code, press New code and check the old code no longer works on the phone. Pair with the new code, and check Devices lists one TV.
 
 ## Web browsers (Safari and Chromium, production /reader/)
 

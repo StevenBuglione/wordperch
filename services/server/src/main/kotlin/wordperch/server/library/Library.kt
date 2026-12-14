@@ -601,7 +601,7 @@ internal class Library(
                 }
                 if (invitation != null) {
                     if (!consumeReaderInvitation(db, invitation, connection, account.name, clock.instant().epochSecond)) {
-                        throw ReaderFailure("invitation_invalid_or_expired")
+                        throw ReaderFailure(refusedInvitation(db, invitation, connection, clock.instant().epochSecond))
                     }
                 } else if (previous == null && !allowNew && !owner) {
                     throw ReaderFailure("reader_admission_closed")
@@ -2179,6 +2179,7 @@ internal class Library(
                     deviceName = device?.name,
                     readerName = grant.name,
                     canRead = upstream.third,
+                    noLibrary = upstream.first.isEmpty(),
                     featured = featured,
                     books = books.filter { it.id !in hidden },
                     notes = loadDisplayNotes(db, grant.id),

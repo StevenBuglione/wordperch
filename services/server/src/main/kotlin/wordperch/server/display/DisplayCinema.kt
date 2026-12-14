@@ -99,6 +99,8 @@ internal data class DisplayCinemaHome(
     val shelves: List<DisplayCinemaShelf> = emptyList(),
     /** The server can't reach the library: only books the reader may still read offline are listed (#93). */
     val libraryOffline: Boolean = false,
+    /** The reader's Kavita account can see no library on this server, as against a library with no books yet (#196). */
+    val noLibrary: Boolean = false,
 )
 
 /**
