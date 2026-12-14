@@ -129,6 +129,8 @@ class FakeServer(
     private val aiFixture: String? = null,
     /** A "plugins-…" scene (#95): a stand-in registry the owner browses, and the reader's own Plugins page. All synthetic. */
     private val pluginsFixture: Boolean = false,
+    /** An "offline-…" scene (#93): "offline-library-down" has a server that can't reach its library; "admin-offline-copies" the owner's cap. */
+    private val offlineFixture: String? = null,
 ) {
     /** Handle (the provider's name here), state and last use of each secret the fixture reader keeps. */
     private val vault = mutableListOf(
@@ -271,6 +273,7 @@ class FakeServer(
                 })
             })
             fixture.passage?.let { p -> put("passage", buildJsonObject { put("text", p.text); p.chapter?.let { put("chapter", it) } }) }
+            if (offlineFixture == "offline-library-down") put("libraryOffline", true)
             put("catchUp", buildJsonArray {
                 if (sampleCards) add(buildJsonObject {
                     put("kind", "cards"); put("title", "1 card due"); put("body", "Review flashcards")
@@ -465,6 +468,9 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
             containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")
+            offlineFixture == "admin-offline-copies" && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
+            offlineFixture == "admin-offline-copies" && path.endsWith("/admin/settings") ->
+                ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":1840000000}""")
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
             path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")

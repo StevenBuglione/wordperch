@@ -238,6 +238,14 @@ private val shots = listOf(
     Shot("account-leave-delete", clicks = listOf("Delete my profile", "Review deletion")) { it.tour = "settings:Account" },
     Shot("account-leave-server", clicks = listOf("Change", "Continue")) { it.tour = "settings:Library and server" },
     Shot("reading-apps", clicks = listOf("Reading apps")) { it.tour = "settings:Library and server" },
+    // Books kept for reading without the server (#93): Details' Keep on this device off and on, the offline mark on
+    // covers, Settings' downloads, Home while the library is down, and the owner's cap in server admin.
+    Shot("offline-details", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
+    Shot("offline-kept", clicks = listOf("Details")) { it.open(Route.Book("75", "Dune")) },
+    Shot("offline-covers") { it.tab("library") },
+    Shot("offline-library-down"),
+    Shot("offline-settings") { it.tour = "settings:Library and server" },
+    Shot("admin-offline-copies") { it.reset(wordperch.ui.screens.Route.Admin("settings")) },
     Shot("reading-apps-made", clicks = listOf("Reading apps", "Make password")) { it.tour = "settings:Library and server" },
     Shot("ai-agents", clicks = listOf("AI agents")) { it.tour = "settings:Library and server" },
     Shot("ai-agents-made", clicks = listOf("AI agents", "Make token")) { it.tour = "settings:Library and server" },
@@ -432,6 +440,8 @@ private fun skipped(device: Device, frame: String, key: String) = when (key) {
     "ai-agents", "ai-agents-made" -> device == Device.TV
     // Registry plugins (#95): the owner's admin and the reader's Plugins page are not on a TV.
     "plugins-registry", "plugins-reader" -> device == Device.TV
+    // A TV keeps no books of its own, so it has no toggle, mark or downloads (#93).
+    "offline-details", "offline-kept", "offline-covers", "offline-library-down", "offline-settings" -> device == Device.TV
     else -> false
 }
 
@@ -524,6 +534,17 @@ internal class FakePlatform(override val device: Device, private val server: Fak
         it.put("server", "https://books.example.com")
         it.put("welcomed", "1")
         if (preview in largeTextPreviews || preview == "talk-still") it.put("a11y.motion", "on")
+        // Books kept on this device (#93): three the reader kept, and the one being read, kept automatically.
+        if (preview.startsWith("offline-") && preview != "offline-details") {
+            fun kept(id: String, title: String, author: String, bytes: Long, automatic: Boolean = false, unsent: Boolean = false) =
+                wordperch.client.SavedEntry(id, title, author, "ed-$id", bytes, 1765700000, placeUnsent = unsent, automatic = automatic)
+            it.put("saved.placesListed", "1")
+            it.put("saved.books", kotlinx.serialization.json.Json.encodeToString(listOf(
+                kept("75", "Dune", "Frank Herbert", 2_400_000),
+                kept("3174", "Piranesi", "Susanna Clarke", 860_000, unsent = true),
+                kept("3062", "Station Eleven", "Emily St. John Mandel", 1_300_000),
+                kept("2084", "Red Rising", "Pierce Brown", 210_000, automatic = true))))
+        }
         if (server.noteConflict) {
             val edit = wordperch.client.WaitingNote("change", "75", "parallel",
                 body = "He knows someone is there just by the sound. A small detail that changes the tension in the room.",
@@ -549,7 +570,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "usage-admin" || preview == "plugins-registry"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -632,7 +653,8 @@ fun main(args: Array<String>) {
         containersFixture = shot.key.takeIf { it.startsWith("admin-containers-") }?.removePrefix("admin-containers-"),
         usageFixture = shot.key.takeIf { it.startsWith("usage-") }?.removePrefix("usage-"),
         aiFixture = shot.key.takeIf { it.startsWith("ai-") },
-        pluginsFixture = shot.key.startsWith("plugins-"))
+        pluginsFixture = shot.key.startsWith("plugins-"),
+        offlineFixture = shot.key.takeIf { it.startsWith("offline-") || it == "admin-offline-copies" })
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
     if (System.getenv("WP_LIVE") != null) {
         // Explicit portrait captures exercise the narrow split view without expanding every parity run.

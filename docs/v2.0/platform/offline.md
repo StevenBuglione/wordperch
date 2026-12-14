@@ -1,0 +1,75 @@
+# Reading while the library or the server is away
+
+Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93). There are two caches.
+
+- The **server** keeps prepared books, so readers go on reading while Kavita (or a library plugin) is down.
+- **Phones, tablets and the browser** keep books, so a reader goes on reading while the server is out of reach.
+
+## Decision
+
+### On the server
+
+- **What it keeps.** It keeps the prepared original of every book a reader opens. When a reader opens a book in a series, the server also prepares the next book in that series in the background, provided the reader may read it. Originals live in `staging/originals/<sha256>.epub` and are shared by every reader who opens the same file. Their text is already in the database (`reading_resource`, `reading_block`), so the original file is what's needed to serve the book again.
+- **The cap.** The owner picks a cap in server admin → Settings → **While Kavita is down**: 1, 2, 5, 10, 20, 50 or 100 GB, with a default of 5 GB. The setting is `offlineCacheGb` in `/api/v2/admin/settings`, and `offlineCacheUsed` reports the current total.
+  - After each book is prepared, a background pass removes the least recently read originals until the total is within the cap.
+  - It never removes the book just prepared, or a book that any active reader has in Continue reading. A book stays in Continue reading while its status is "reading", in WordPerch or in Kavita.
+  - A removed book is fetched from Kavita again the next time someone opens it while Kavita is up.
+  - A new cap takes effect after the next book is prepared.
+- **Who may read offline.** Every time the library confirms that a reader may read a book, WordPerch records that it did (`offline_access`, written at most every ten minutes). While the library is down, the reader may open only books confirmed for them in the last **30 days**.
+  - A refusal seen while the library is up ends that reader's offline access to the book straight away. Those refusals are "book not found" (no longer in their libraries or within their age limit) and "download denied".
+  - A reader who is signed out, deactivated or removed gets nothing, because the session check runs first, as always.
+  - Forgetting a book in Settings removes its access record along with the reader's other data for that book.
+- **What "down" means.** Only "upstream unavailable" and DNS errors count as down. Any other answer from the library, a refusal included, is treated as an answer.
+- **Home while the library is down.** It lists only the books the reader may still open, with their places, and sets `libraryOffline: true`. Phones, tablets and the web show a quiet notice above the content: "Library offline. Opened books still read." The Library tab, search, shelves and covers need the library and stay unavailable until it returns. Covers show their typeset placeholders.
+- **Backups.** Backups copy only the originals still kept. An evicted original is left out of the archive, and the restored server fetches it again when someone next opens the book.
+
+### On devices
+
+- **Keep on this device.** This switch is in a book's **Details**, on phones, tablets and the web. It keeps the whole book: its text, chapter markup and place. The book's More menu offers the same action.
+  - The owner's download permission governs it as before.
+  - Turning it off, removing the book in Settings or the More menu, and Remove downloads all leave a book whose place read on the device hasn't reached the server yet. That book goes once the place is sent.
+- **Kept automatically.** While reading from the server, the reader keeps the current chapter and the next one as a single automatic entry. Opening another book replaces it.
+  - The automatic copy is enough to carry on if the connection drops mid-chapter. It is not counted as a kept book: it gets no offline mark and doesn't appear in Saved.
+  - It is skipped when the owner has turned off downloads for the reader.
+- **Storage.**
+  - The web keeps books in IndexedDB (database `wordperch.books`, store `files`). Books kept in local storage by an older version move across the first time they're opened.
+  - A browser without IndexedDB, such as some private windows, falls back to local storage.
+  - Android and iOS keep books in app files, as before.
+- **Places read offline.** A place read without the server is saved with the book and flagged in the device's list of kept books. When the server comes back, the place is sent through the existing progress write. That write is idempotent, with `Idempotency-Key` and `If-Match` revision checks, so a newer place saved on another device is kept rather than overwritten. Remove downloads keeps any book whose place hasn't been sent yet.
+- **TV.** A TV keeps nothing on its own storage. It reads from the server with `TvReader` and holds only the open book in memory, so it has no switch, mark or downloads line. Home on a TV still comes from the server, and the server answers it from its own cache while the library is down.
+- **Status.**
+  - Covers of books the reader kept carry a small download mark in the corner. Covers too small to hold one (thumbnails under 72 dp) go without.
+  - Settings → Library and server → **On this phone / tablet / browser** shows a storage line ("4.7 MB used. 3 books available offline.") with **Remove downloads**, and lists each kept book, the automatic copy and any places waiting to be sent.
+
+## Alternatives considered
+
+- **Caching Kavita's responses rather than WordPerch's prepared books.** Rejected. Kavita's answers carry its own sessions and paging. Reading needs only the prepared text and the original, which WordPerch already owns.
+- **Evicting by age or by size alone.** Rejected. Readers return to the books they read most recently, and evicting a book someone is in the middle of is exactly the failure this feature exists to prevent.
+- **Keeping the whole current book automatically on every device.** Rejected. Large books would fill phone and browser storage without the reader choosing it. The current chapter and the next cover a dropped connection, and Keep on this device is there for anything longer.
+- **Keeping books on the TV.** Rejected. A shared TV has no reader of its own to own a download, and it reads from the server on the same network.
+
+## Limits
+
+- Offline access lasts 30 days from the last time the library confirmed it. After that, a reader must reach the library again.
+- The automatic copy holds two chapters. Reading past them without the server needs Keep on this device.
+- Offline reading covers books from every library the server serves. Preparing the next book in a series covers only the main Kavita library, whose catalog lists the series order.
+- The server never evicts books in Continue reading, so a household with more of them than the cap can go over the cap. In that case it keeps them all.
+
+## Verification
+
+- `OfflineCopiesTest` (server) runs against a Kavita stand-in that can go down:
+  - a book the reader opened still reads while Kavita returns 503 (its text, chapter markup, a picture and the place), and other books and other readers are refused;
+  - a refusal seen online ends offline access, as do the 30-day grace period and deactivation;
+  - opening a book prepares the next in its series, which then reads offline;
+  - with a 1 GB cap, the least recently read go first and Continue reading is never evicted, and a backup made afterwards skips the evicted original, still verifies and restores without it;
+  - the cap accepts only the offered sizes.
+
+  Removing each safeguard in turn (the fallback, revoking on refusal, protecting Continue reading, leaving evicted originals out of backups) makes these tests fail.
+- `OfflineBooksTest` (shared UI) covers devices:
+  - automatic keeping holds only the current and next chapter, fetches only what's new and is replaced by the next book;
+  - a book kept whole is left as it is;
+  - storage that answers later, as IndexedDB does, still opens a kept book and sends a place read offline on reconnect;
+  - removing one book, or all of them with Remove downloads, keeps only books with a place still to send.
+
+  `SavedPlacesTest` covers upgrading devices that kept places before this change.
+- Render scenes `offline-details`, `offline-kept`, `offline-covers`, `offline-library-down`, `offline-settings` and `admin-offline-copies` (phone and tablet; the TV has none of these).

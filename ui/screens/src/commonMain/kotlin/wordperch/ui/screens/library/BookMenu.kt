@@ -208,12 +208,12 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                         if (!display) {
                             val saving = model.saved.saving[bookId]
                             when {
-                                saving != null -> MenuRow(WpIcons.download, "Saving to this device, ${(saving * 100).toInt()}%") {}
+                                saving != null -> MenuRow(WpIcons.download, "Keeping on this device, ${(saving * 100).toInt()}%") {}
                                 model.saved.has(bookId) -> MenuRow(WpIcons.download, "Remove from this device") {
-                                    model.saved.remove(bookId); note = "Removed from this device. It's still on your server."
+                                    note = if (model.saved.remove(bookId)) "Removed from this device. It's still on your server." else unsentPlace
                                 }
                                 // Saving a copy is a download; it's gone when the owner turned downloads off.
-                                model.permissions.download -> MenuRow(WpIcons.download, "Save to this device") {
+                                model.permissions.download -> MenuRow(WpIcons.download, "Keep on this device") {
                                     note = "Saving. You can close this menu."
                                     model.saveBook(bookId, title) { why -> note = why ?: "Saved. You can read it here without your server." }
                                 }

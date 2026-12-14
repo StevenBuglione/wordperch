@@ -73,6 +73,9 @@ class WebPlatform : Platform {
 
     override val canPickFiles: Boolean get() = true
 
+    /** Saved books go in IndexedDB, which holds far more than local storage; those kept there before move over (#93). */
+    override val files: FileStore by lazy { IndexedFiles(StoreFiles(store)) }
+
     override suspend fun pickFile(accept: String): ByteArray? = kotlinx.coroutines.suspendCancellableCoroutine { k ->
         chooseFile(accept) { data -> if (k.isActive) k.resumeWith(Result.success(data?.let { kotlin.io.encoding.Base64.decode(it) })) }
     }

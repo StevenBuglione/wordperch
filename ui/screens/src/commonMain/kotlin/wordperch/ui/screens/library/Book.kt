@@ -74,6 +74,7 @@ import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpGlassSource
 import wordperch.ui.kit.wpTap
 import wordperch.ui.screens.AppModel
+import wordperch.ui.screens.sizeLabel
 import wordperch.ui.screens.Backdrop
 import wordperch.ui.screens.CoverArt
 import wordperch.ui.screens.Failed
@@ -437,7 +438,7 @@ private fun PhoneBook(model: AppModel, detail: DisplayBookDetail, reload: () -> 
                 when (tab) {
                     0 -> window(detail).ifEmpty { NoChapters(); emptyList() }.forEach { s -> ChapterRow(model, detail, s) }
                     1 -> BookNotes(model, detail)
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) { AboutText(detail); OriginalDownload(model, detail) }
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(28.dp)) { KeepOnDevice(model, book.id, book.title); AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(20.dp).widthIn(max = 720.dp))
@@ -504,6 +505,39 @@ private fun OriginalDownload(model: AppModel, detail: DisplayBookDetail) {
                 }
             }
         }, kind = ButtonKind.SECONDARY, icon = WpIcons.download, enabled = !busy, compact = true)
+    }
+}
+
+internal const val unsentPlace = "Your place here hasn't reached your server yet. It stays until it's sent."
+
+/**
+ * Details → Keep on this device (#93): the whole book on this phone, tablet or browser, to read without the server.
+ * Turning it off keeps a place read here that hasn't reached the server yet, until it's sent.
+ */
+@Composable
+private fun KeepOnDevice(model: AppModel, id: String, title: String) {
+    if (wp.isTv) return
+    val saved = model.saved
+    val saving = saved.saving[id]
+    val kept = saved.has(id)
+    if (!kept && !model.permissions.download) return
+    var note by remember(id) { mutableStateOf<String?>(null) }
+    val entry = saved.entries.firstOrNull { it.bookId == id && !it.automatic }
+    val description = when {
+        saving != null -> "Saving, ${(saving * 100).toInt()}%."
+        kept -> "Available offline. Uses ${sizeLabel(entry?.bytes ?: 0)} here."
+        else -> "Read it here without your server."
+    }
+    Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        wordperch.ui.kit.WpSettingsRow("Keep on this device", wordperch.ui.kit.SettingTrailing.Switch(kept || saving != null),
+            description = description, onClick = {
+                when {
+                    saving != null -> Unit
+                    kept -> note = if (saved.remove(id)) "Removed from this device. It's still on your server." else unsentPlace
+                    else -> { note = null; model.saveBook(id, title) { why -> note = why } }
+                }
+            })
+        note?.let { WpText(it, 13f, wp.colors.text3, lineHeight = 18f / 13f) }
     }
 }
 
@@ -579,7 +613,7 @@ private fun TabletBook(model: AppModel, detail: DisplayBookDetail, reload: () ->
                 when (tab) {
                     0 -> ChapterCards(model, detail)
                     1 -> Box(Modifier.padding(horizontal = 40.dp)) { BookNotes(model, detail) }
-                    else -> Column(Modifier.padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) { AboutText(detail); OriginalDownload(model, detail) }
+                    else -> Column(Modifier.padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) { KeepOnDevice(model, detail.book.id, detail.book.title); AboutText(detail); OriginalDownload(model, detail) }
                 }
             }
             PluginSlot(model, "book_detail", book.id, Modifier.padding(40.dp).widthIn(max = 720.dp))

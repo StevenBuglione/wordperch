@@ -264,7 +264,7 @@ fun LibraryScreen(model: AppModel) {
         }
     }
     val pageState = state
-    val local = model.saved.entries
+    val local = model.saved.kept
     val showSort = view != "lists" && (view != "saved" || local.size > 1)
     Box(Modifier.fillMaxSize()) {
         ShelfGrid(g, top = if (LocalShortPhone.current) 4.dp else if (wp.isPhone) 14.dp else null, state = gridState, header = {
@@ -330,7 +330,7 @@ fun LibraryScreen(model: AppModel) {
                     else -> local.sortedByDescending { it.savedAt }
                 }
                 if (saved.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    WpStateBlock(WpIcons.download, "No saved books", "Save a book from its More menu to read it offline.")
+                    WpStateBlock(WpIcons.download, "No saved books", "Turn on Keep on this device in a book's Details to read it offline.")
                 }
                 items(saved, key = { "saved-${it.bookId}" }, span = { GridItemSpan(maxLineSpan) }) { e ->
                     wordperch.ui.kit.WpListRow(e.title, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString("  ·  "),

@@ -96,7 +96,13 @@ import kotlinx.serialization.Serializable
 @Serializable data class FeedbackList(val items: List<FeedbackItem>)
 @Serializable data class FeedbackChange(val state: String)
 
-@Serializable data class ServerSettings(val signInCovers: Boolean? = null, val name: String? = null)
+@Serializable data class ServerSettings(
+    val signInCovers: Boolean? = null, val name: String? = null,
+    /** The most the server keeps of prepared books for reading while the library is down, in GB (#93). */
+    val offlineCacheGb: Int? = null,
+    /** Bytes of prepared books the server keeps now; read only. */
+    val offlineCacheUsed: Long? = null,
+)
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */
 @Serializable data class PluginSettingSpec(val key: String, val label: String, val type: String = "TEXT", val required: Boolean = false, val help: String = "")

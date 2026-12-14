@@ -1,5 +1,8 @@
 package wordperch.ui.screens.library
 
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import wordperch.ui.screens.reader.minutesLeftAt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -207,9 +210,27 @@ fun ReaderHomeScreen(model: AppModel) {
                 model.nowReading?.let { model.lastBook = it.id to it.title }
             }
             Backdrop(model, featured?.id)
-            if (featured == null) EmptyHome(model, name)
-            else if (wp.isPhone) PhoneHome(model, st.value, featured, name) else TabletHome(model, st.value, featured)
+            Box(Modifier.fillMaxSize()) {
+                if (featured == null) EmptyHome(model, name)
+                else if (wp.isPhone) PhoneHome(model, st.value, featured, name) else TabletHome(model, st.value, featured)
+                // Just above a phone's tab bar, which Home's space already ends at.
+                if (st.value.libraryOffline) LibraryOffline(Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = if (wp.isPhone) 12.dp else 28.dp, start = 20.dp, end = 20.dp))
+            }
         }
+    }
+}
+
+/** Your server is up but can't reach your library (#93): Home lists what still reads, and says so quietly. */
+@Composable
+private fun LibraryOffline(modifier: Modifier = Modifier) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    Row(modifier.shadow(12.dp, shape, ambientColor = wp.colors.shadow, spotColor = wp.colors.shadow).clip(shape)
+        .background(wp.colors.popover.compositeOver(wp.colors.raised)).border(1.dp, wp.colors.popoverEdge, shape)
+        .semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        wordperch.ui.kit.WpIconView(WpIcons.cloudOff, 16f, wp.colors.text2)
+        WpText("Library offline. Opened books still read.", 14f, wp.colors.text1, maxLines = 2)
     }
 }
 

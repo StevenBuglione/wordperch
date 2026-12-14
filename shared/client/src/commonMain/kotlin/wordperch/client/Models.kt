@@ -271,6 +271,8 @@ fun noteTags(body: String): List<String> {
     val passage: Passage? = null,
     /** Curated rows from the reader's own library and history (#99); older servers send none. */
     val shelves: List<HomeShelf> = emptyList(),
+    /** Your server can't reach your library: only books you may still read offline are listed (#93). */
+    val libraryOffline: Boolean = false,
 )
 /** A curated Home row: [id] is "series", "authors", "short", "shelf" or "season"; [title] is the row's heading. */
 @Serializable data class HomeShelf(val id: String, val title: String, val books: List<DisplayBook> = emptyList())
@@ -461,7 +463,13 @@ sealed class ViewNode {
     val placeUnsent: Boolean = false,
 )
 /** One line of what this device keeps: enough to list it without reading the whole book. */
-@Serializable data class SavedEntry(val bookId: String, val title: String, val author: String? = null, val editionId: String, val bytes: Long, val savedAt: Long)
+@Serializable data class SavedEntry(
+    val bookId: String, val title: String, val author: String? = null, val editionId: String, val bytes: Long, val savedAt: Long,
+    /** The book's place was read here without the server and hasn't been sent yet; kept here so it's known without opening the book. */
+    val placeUnsent: Boolean = false,
+    /** Kept automatically as the book being read: its current and next chapter only, replaced by the next book opened (#93). */
+    val automatic: Boolean = false,
+)
 
 /** Something the plain text doesn't show: a heading, emphasis, a note with its words, or a picture (start == end). */
 @Serializable data class ReadingMark(

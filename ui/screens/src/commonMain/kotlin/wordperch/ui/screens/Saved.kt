@@ -19,12 +19,17 @@ import wordperch.client.SavedBook
 import wordperch.client.SavedEntry
 import wordperch.client.WordPerchClient
 
-/** Where a device keeps whole files. Phones and tablets use their app folder; the browser keeps them in its own storage. */
+/** Where a device keeps whole files. Phones and tablets use their app folder; the browser keeps them in IndexedDB. */
 interface FileStore {
+    /** The file, when it can be read at once; storage that answers later (IndexedDB) needs [load]. */
     fun read(name: String): String?
-    /** False when the device has no room for it. */
+    /** False when the device has no room for it. Storage that answers later finishes the write afterwards. */
     fun write(name: String, text: String): Boolean
     fun delete(name: String)
+    /** The file, waiting for storage that answers later. */
+    suspend fun load(name: String): String? = read(name)
+    /** Writes the file and waits until it's stored; false when the device has no room for it. */
+    suspend fun store(name: String, text: String): Boolean = write(name, text)
 }
 
 /** Files kept as values in the device's key-value store: the fallback for a browser. */
@@ -49,13 +54,30 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
     private fun load(): List<SavedEntry> = store.get("saved.books")
         ?.let { runCatching { json.decodeFromString(ListSerializer(SavedEntry.serializer()), it) }.getOrNull() }.orEmpty()
 
+    init {
+        // Before #93 a place waiting to be sent was known only inside each book; the list now carries it.
+        if (store.get("saved.placesListed") == null) {
+            if (entries.isNotEmpty()) keep(entries.map { e -> e.copy(placeUnsent = book(e.bookId)?.let { it.placeUnsent && it.place != null } ?: e.placeUnsent) })
+            store.put("saved.placesListed", "1")
+        }
+    }
+
     private fun keep(list: List<SavedEntry>) {
         entries = list
         store.put("saved.books", json.encodeToString(ListSerializer(SavedEntry.serializer()), list))
     }
 
-    fun has(bookId: String) = entries.any { it.bookId == bookId }
+    /** Books the reader chose to keep on this device; the book kept automatically isn't one. */
+    val kept: List<SavedEntry> get() = entries.filterNot { it.automatic }
+    /** Whether the reader chose to keep the whole book here. */
+    fun has(bookId: String) = entries.any { it.bookId == bookId && !it.automatic }
+    /** Whether any of the book is here: kept by the reader, or kept automatically while it's read. */
+    fun holds(bookId: String) = entries.any { it.bookId == bookId }
     val bytes: Long get() = entries.sumOf { it.bytes }
+
+    /** A saved book, waiting for storage that answers later; kept in memory once loaded. */
+    suspend fun open(bookId: String): SavedBook? = open[bookId] ?: (files.read("book-$bookId") ?: files.load("book-$bookId"))
+        ?.let { runCatching { json.decodeFromString(SavedBook.serializer(), it) }.getOrNull() }?.also { open[bookId] = it }
 
     fun book(bookId: String): SavedBook? = open[bookId] ?: files.read("book-$bookId")
         ?.let { runCatching { json.decodeFromString(SavedBook.serializer(), it) }.getOrNull() }?.also { open[bookId] = it }
@@ -69,7 +91,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         entries.firstOrNull { it.editionId == edition }?.let { book(it.bookId) }?.markup?.get(href)
 
     /** Saved books whose place was read here without the server and still has to be sent. */
-    fun unsentPlaces(): List<SavedBook> = placesChanged.let { _ -> entries }.mapNotNull { book(it.bookId)?.takeIf { b -> b.placeUnsent && b.place != null } }
+    fun unsentPlaces(): List<SavedEntry> = entries.filter { it.placeUnsent }
 
     /**
      * Sends the places read here without the server. A place goes when nobody has moved the book on since, or when
@@ -78,7 +100,8 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
      */
     suspend fun sendPlaces(client: WordPerchClient, readerId: String, device: String): Int {
         var sent = 0
-        for (book in unsentPlaces()) {
+        for (entry in unsentPlaces()) {
+            val book = open(entry.bookId) ?: continue
             val mine = book.place ?: continue
             val theirs = runCatching { client.progress(book.editionId) }.getOrElse { if (it is CancellationException) throw it; return sent }
             val expected = placeToSend(mine, theirs, book.manifest)
@@ -99,10 +122,55 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         val next = book.copy(place = place, placeUnsent = unsent)
         open[bookId] = next
         files.write("book-$bookId", json.encodeToString(SavedBook.serializer(), next))
-        if (unsent != book.placeUnsent) placesChanged++
+        if (entries.any { it.bookId == bookId && it.placeUnsent != unsent }) keep(entries.map { if (it.bookId == bookId) it.copy(placeUnsent = unsent) else it })
     }
-    /** Counts changes to which places are waiting, so a screen showing them redraws. */
-    private var placesChanged by mutableStateOf(0)
+
+    /** The chapters last kept automatically, so moving within a chapter asks for nothing. */
+    private var keptChapters: Pair<String, Set<String>>? = null
+
+    /**
+     * Keeps the book being read on this device automatically: the chapter at [href] and the next, so reading goes on
+     * if the connection drops. It replaces the book kept this way before, and leaves a book the reader kept whole as
+     * it is. Nothing is said when it can't: the book still reads from the server.
+     */
+    suspend fun keepCurrent(client: WordPerchClient, bookId: String, title: String, author: String?, edition: String,
+        manifest: wordperch.client.ReadingManifest, place: Checkpoint?, detail: wordperch.client.DisplayBookDetail?, href: String, now: Long) {
+        // One at a time; a place saved meanwhile asks again.
+        if (!keeping.tryLock()) return
+        try { keepChapters(client, bookId, title, author, edition, manifest, place, detail, href, now) } finally { keeping.unlock() }
+    }
+    private val keeping = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun keepChapters(client: WordPerchClient, bookId: String, title: String, author: String?, edition: String,
+        manifest: wordperch.client.ReadingManifest, place: Checkpoint?, detail: wordperch.client.DisplayBookDetail?, href: String, now: Long) {
+        if (has(bookId) || saving.containsKey(bookId)) return
+        val hrefs = manifest.blocks.map { it.href }.distinct()
+        val at = hrefs.indexOf(href).takeIf { it >= 0 } ?: return
+        val wanted = hrefs.subList(at, minOf(at + 2, hrefs.size)).toSet()
+        if (keptChapters == (bookId to wanted)) return
+        val before = entries.firstOrNull { it.automatic }
+        val previous = before?.takeIf { it.bookId == bookId && it.editionId == edition }?.let { open(bookId) }
+        val texts = previous?.texts.orEmpty().filterKeys { id -> manifest.blocks.any { it.id == id && it.href in wanted } }.toMutableMap()
+        val markup = previous?.markup.orEmpty().filterKeys { it in wanted }.toMutableMap()
+        try {
+            for (block in manifest.blocks) if (block.href in wanted && block.id !in texts) texts[block.id] = client.block(edition, block.id).text
+            for (chapter in wanted) if (chapter !in markup) {
+                runCatching { client.markup(edition, chapter).marks }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { markup[chapter] = it }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            return
+        }
+        if (has(bookId)) return
+        val book = SavedBook(bookId, title, author ?: detail?.book?.author, edition, manifest, texts, now, place, detail, markup)
+        val text = json.encodeToString(SavedBook.serializer(), book)
+        if (!files.store("book-$bookId", text)) return
+        if (before != null && before.bookId != bookId) { files.delete("book-${before.bookId}"); open.remove(before.bookId) }
+        open[bookId] = book
+        keptChapters = bookId to wanted
+        keep(entries.filterNot { it.automatic || it.bookId == bookId } + SavedEntry(bookId, title, book.author, edition, text.length.toLong(), now, automatic = true))
+    }
 
     /** Fetches the reading copy and every block, then keeps them. Returns a reason when it couldn't. */
     suspend fun save(client: WordPerchClient, bookId: String, title: String, author: String?, now: Long): String? {
@@ -132,7 +200,7 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
             }.filterValues { it.isNotEmpty() }
             val book = SavedBook(bookId, title, author ?: detail?.book?.author, copy.editionId, manifest, texts, now, place, detail, markup)
             val text = json.encodeToString(SavedBook.serializer(), book)
-            if (!files.write("book-$bookId", text)) return "This device has no room for it. Remove a saved book and try again."
+            if (!files.store("book-$bookId", text)) return "This device has no room for it. Remove a saved book and try again."
             open[bookId] = book
             keep(entries.filterNot { it.bookId == bookId } + SavedEntry(bookId, title, book.author, copy.editionId, text.length.toLong(), now))
             null
@@ -147,10 +215,29 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         }
     }
 
-    fun remove(bookId: String) {
+    /**
+     * Removes a kept book, unless a place read here hasn't reached the server yet: that book stays until the place is
+     * sent, and this returns false.
+     */
+    fun remove(bookId: String): Boolean {
+        if (entries.any { it.bookId == bookId && it.placeUnsent }) return false
         files.delete("book-$bookId")
         open.remove(bookId)
+        if (keptChapters?.first == bookId) keptChapters = null
         keep(entries.filterNot { it.bookId == bookId })
+        return true
+    }
+
+    /**
+     * Removes every book kept on this device, but not one whose place read here hasn't reached the server yet: that
+     * one stays until the place is sent. Returns how many stayed.
+     */
+    fun removeAll(): Int {
+        val waiting = entries.filter { it.placeUnsent }
+        for (e in entries) if (!e.placeUnsent) { files.delete("book-${e.bookId}"); open.remove(e.bookId) }
+        keptChapters = null
+        keep(waiting)
+        return waiting.size
     }
 }
 

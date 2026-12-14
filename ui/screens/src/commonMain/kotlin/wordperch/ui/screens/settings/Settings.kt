@@ -1481,9 +1481,22 @@ private fun SavedHere(model: AppModel, ui: SettingsUi) {
         Group("On this TV") { Option("Saved books", Trailing.Value("None"), "A TV reads from your server and keeps no books of its own.") }
         return
     }
-    Group("On this ${deviceWord()}", if (saved.entries.isEmpty()) "Save a book from its More menu to read it without your server." else
-        "${plural(saved.entries.size, "book")}, ${sizeLabel(saved.bytes)}. Readable here without your server.") {
-        if (saved.entries.isEmpty()) Option("Saved books", Trailing.Value("None"))
+    val kept = saved.kept
+    val current = saved.entries.firstOrNull { it.automatic }
+    val here = deviceWord()
+    Group("On this ${deviceWord()}", if (saved.entries.isEmpty()) "Turn on Keep on this device in a book's Details to read it without your server." else
+        "The book you're reading keeps its current and next chapter here automatically.") {
+        // The storage line: everything kept here, the reader's books and the one being read (#93).
+        if (saved.entries.isEmpty()) Option("Downloads", Trailing.Value("None"))
+        else Option("Downloads", Trailing.Action("Remove downloads", ButtonKind.DIMMED) {
+            ui.confirm = Confirm("Remove downloads from this $here?",
+                "Books stay on your server and in your library, with your places and notes. A place read here that hasn't reached your server yet stays until it's sent.",
+                "Remove") {
+                val stayed = saved.removeAll()
+                ui.note = if (stayed == 0) "Removed. Books still open from your server." else
+                    "Removed, apart from ${plural(stayed, "book")} with a place waiting to go to your server."
+            }
+        }, "${sizeLabel(saved.bytes)} used. " + if (kept.isEmpty()) "No books kept." else "${plural(kept.size, "book")} available offline.")
         // What was made here without the server and hasn't reached it yet.
         val queue = model.waitingNotes
         val legacy = model.unassignedNotes
@@ -1504,11 +1517,12 @@ private fun SavedHere(model: AppModel, ui: SettingsUi) {
         val places = saved.unsentPlaces().size
         if (notes + places > 0) Option("Waiting to go to your server", Trailing.Action("Send now", ButtonKind.SECONDARY) { model.sendWaitingNotes() },
             listOfNotNull(notes.takeIf { it > 0 }?.let { plural(it, "note") }, places.takeIf { it > 0 }?.let { plural(it, "reading place") }).joinToString(", "))
-        for (e in saved.entries.sortedByDescending { it.savedAt }) Option(e.title, Trailing.Action("Remove", ButtonKind.DIMMED) {
+        for (e in kept.sortedByDescending { it.savedAt }) Option(e.title, Trailing.Action("Remove", ButtonKind.DIMMED) {
             ui.confirm = Confirm("Remove ${e.title} from this device?", "It stays on your server and in your library. Your place and notes are kept.", "Remove") {
-                saved.remove(e.bookId)
+                if (!saved.remove(e.bookId)) ui.note = wordperch.ui.screens.library.unsentPlace
             }
         }, listOfNotNull(e.author, sizeLabel(e.bytes)).joinToString(", "))
+        current?.let { e -> Option(e.title, Trailing.Value(sizeLabel(e.bytes)), "Reading now. This chapter and the next are kept automatically.") }
     }
 }
 
@@ -1696,7 +1710,7 @@ private val featureNotes = listOf(
     "Did you mean" to "Search offers the nearest spelling when nothing matches.",
     "Reading lists" to "Your Kavita reading lists, on every device. Add a book from its More menu.",
     "Up next and Finished" to "Queue what you'll read next and put it in order, and mark a book finished with a rating only you see.",
-    "Save to this device" to "Keep a book on your phone, tablet or browser and read it without your server.",
+    "Keep on this device" to "In a book's Details, keep it on your phone, tablet or browser and read it without your server.",
     "Alerts on each device" to "Choose which devices alert you to new books, X-Ray guides and replies, with quiet hours.",
     "Before you begin" to "How long a book takes at your pace, before you start it.",
     "Listen" to "Hear any book in this device's voice, word by word, from your place.",

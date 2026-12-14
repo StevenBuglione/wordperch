@@ -1762,6 +1762,52 @@ private fun FeedbackReplyBox(item: FeedbackItem, enabled: Boolean, send: (String
 
 /* Settings. */
 
+/**
+ * How much the server keeps of prepared books, so readers go on reading while Kavita is down (#93). Least recently
+ * read go first beyond it, never a book a reader is in the middle of.
+ */
+@Composable
+private fun OfflineCopies(client: wordperch.client.WordPerchClient, settings: Live<ServerSettings>) {
+    val c = wp.colors
+    val actions = rememberActions()
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(settings.value) { settings.value?.let { chosen = it.offlineCacheGb ?: 5 } }
+    Column {
+        SectionLabel("While Kavita is down")
+        val gb = chosen
+        if (gb == null) Pending(settings.problem, settings.reload)
+        else Column(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            WpText("Offline copies", 15f, c.text1, weight = FontWeight.Medium)
+            val used = settings.value?.offlineCacheUsed ?: 0L
+            WpText("Your server keeps the books readers open, and the next in each series they're reading, so reading goes on " +
+                "while Kavita is down. ${gbLabel(used)} of $gb GB used. Past that, the least recently read go first, never a " +
+                "book someone is in the middle of.", 13f, c.text3, lineHeight = 18f / 13f)
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (size in listOf(1, 2, 5, 10, 20, 50, 100)) wordperch.ui.kit.WpChip("$size GB", size == gb, {
+                    if (size == gb || actions.busy != null) return@WpChip
+                    chosen = size
+                    actions.run("offline") {
+                        try {
+                            chosen = client.changeServerSettings(ServerSettings(offlineCacheGb = size)).offlineCacheGb ?: size
+                            settings.reload()
+                        } catch (e: Throwable) {
+                            chosen = gb
+                            throw e
+                        }
+                    }
+                })
+            }
+            Note(actions.message)
+        }
+    }
+}
+
+/** "1.4 GB", "320 MB". */
+private fun gbLabel(bytes: Long): String = when {
+    bytes >= 1_000_000_000 -> "${(bytes / 100_000_000) / 10.0} GB".replace(".0 GB", " GB")
+    else -> "${bytes / 1_000_000} MB"
+}
+
 @Composable
 private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
     val c = wp.colors
@@ -1820,6 +1866,7 @@ private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {
                     Note(actions.message)
                 }
             }
+            OfflineCopies(client, settings)
         }
     }
     val right: @Composable (Modifier) -> Unit = { modifier ->

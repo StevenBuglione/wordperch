@@ -1,5 +1,16 @@
 package wordperch.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import wordperch.ui.kit.wp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,10 +140,22 @@ fun rememberCover(model: AppModel, bookId: String?): ImageBitmap? {
     return image
 }
 
-/** A cover image that fills its box once it arrives; the kit's typeset cover shows until then. */
+/**
+ * A cover image that fills its box once it arrives; the kit's typeset cover shows until then. A book kept on this
+ * device carries a quiet mark in its corner, on covers large enough to hold one (#93).
+ */
 @Composable
 fun BoxScope.CoverArt(model: AppModel, bookId: String) {
     rememberCover(model, bookId)?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+    if (model.saved.has(bookId)) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
+        if (maxWidth < 72.dp) return@BoxWithConstraints
+        val badge = if (maxWidth >= 160.dp) 26.dp else 20.dp
+        Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(badge).clip(CircleShape)
+            .background(wp.colors.canvas.copy(alpha = 0.78f)).semantics { contentDescription = "Available offline" },
+            contentAlignment = Alignment.Center) {
+            wordperch.ui.kit.WpIconView(wordperch.ui.kit.WpIcons.download, if (badge > 20.dp) 14f else 11f, wp.colors.text1)
+        }
+    }
 }
 
 /** A shelf and its destination can coexist during navigation. Each owns its own artwork. */

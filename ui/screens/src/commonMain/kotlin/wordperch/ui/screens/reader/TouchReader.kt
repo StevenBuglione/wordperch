@@ -323,7 +323,7 @@ internal fun TouchReader(model: AppModel, route: Route.Reader) {
             throw e
         } catch (e: Throwable) {
             // Without the server, a book saved on this device opens from its own copy, at the place last read here.
-            val saved = model.saved.book(route.id) ?: throw e
+            val saved = model.saved.open(route.id) ?: throw e
             TouchBook(saved.editionId, saved.manifest, saved.place, saved.detail, offline = true)
         }
     }
@@ -779,6 +779,7 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
     }
     DisposableEffect(tracker) { onDispose { tracker?.let { t -> model.later { t.close() } } } }
 
+    val keeping = rememberCoroutineScope()
     /**
      * Saves the place at block [index]. When another device saved first, the reader is asked only if that
      * device is further on; if it is behind, this place wins and is saved over it.
@@ -787,9 +788,15 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         val block = blocks.getOrNull(index) ?: return
         val at = offset.coerceIn(block.start, maxOf(block.start, block.end - 1))
         // A saved copy keeps the place too, marked unsent until the server takes it, so a place read without the
-        // server is sent once it's back (AppModel.sendWaitingNotes).
-        val keep = model.saved.has(bookId)
+        // server is sent once it's back (AppModel.sendWaitingNotes). So does the copy kept automatically.
+        val keep = model.saved.holds(bookId)
         val here = Checkpoint(block.href, at, revision)
+        // Reading from the server, this chapter and the next are kept here automatically, in case the connection drops (#93).
+        // Not when the owner turned downloads off for this reader; a TV reads with TvReader and keeps nothing.
+        if (!book.offline && model.permissions.download) keeping.launch {
+            model.saved.keepCurrent(client, bookId, title, book.detail?.book?.author, book.edition, book.manifest, here, book.detail,
+                block.href, kotlin.time.Clock.System.now().epochSeconds)
+        }
         if (reader == null) { if (keep) model.saved.place(bookId, here, unsent = true); return }
         tracker?.beforeSave()
         val result = runCatching { client.saveProgress(book.edition, reader, block.href, at, revision, model.platform.deviceName) }.getOrNull()
