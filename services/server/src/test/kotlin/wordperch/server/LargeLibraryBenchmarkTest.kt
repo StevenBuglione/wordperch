@@ -131,14 +131,31 @@ class LargeLibraryBenchmarkTest {
         error("The catalog never finished syncing")
     }
 
+    /**
+     * One path's samples, each with the CPU probe taken right before it ([Host.probe]) and the JVM's garbage
+     * collection time while it ran, so a slow tail can be told apart from a busy host.
+     */
     private class Timing(val path: String, val budget: Long) {
         val samples = ArrayList<Long>()
+        val probes = ArrayList<Long>()
+        val gc = ArrayList<Long>()
         fun p(q: Double, of: List<Long> = samples.sorted()) = of[((of.size - 1) * q).toInt()]
         /** The p95 once the slowest 2% are set aside: what is asserted. */
         fun trimmed(): Long = samples.sorted().let { it.dropLast(maxOf(1, it.size / 50)) }.let { p(0.95, it) }
-        fun row() = "%-13s n=%-3d p50=%4d ms  p95=%4d ms (raw %4d)  max=%4d ms  budget=%d ms"
-            .format(path, samples.size, p(0.5), trimmed(), p(0.95), samples.max(), budget)
         fun over() = trimmed() > budget
+        /** How much slower the CPU probe ran before this path's samples than the fastest probe ([fastest]): p95 of the ratio. */
+        fun noise(fastest: Long) = probes.map { it.toDouble() / fastest }.sorted().let { it[((it.size - 1) * 0.95).toInt()] }
+        /** The samples over budget that a slow probe or a collection pause ran into, out of all samples over budget. */
+        fun disturbed(fastest: Long): Pair<Int, Int> {
+            val slow = samples.indices.filter { samples[it] > budget }
+            return slow.count { probes[it] > fastest * 3 / 2 || gc[it] >= budget / 4 } to slow.size
+        }
+        fun row(fastest: Long) = disturbed(fastest).let { (hit, slow) ->
+            "%-13s n=%-3d p50=%4d ms  p95=%4d ms (raw %4d)  max=%4d ms  budget=%d ms  noise %.2f  gc %d ms  over budget %d (%d disturbed)"
+                .format(path, samples.size, p(0.5), trimmed(), p(0.95), samples.max(), budget, noise(fastest), gc.sum(), slow, hit)
+        }
+        /** Over budget while the host was clearly busy: its probes ran slow, or most slow samples met a slow probe or a pause. */
+        fun busy(fastest: Long) = noise(fastest) > 1.5 || disturbed(fastest).let { (hit, slow) -> slow > 0 && hit * 2 >= slow }
     }
 
     /**
@@ -151,16 +168,21 @@ class LargeLibraryBenchmarkTest {
         override fun toString() = "host load %.1f on %d cores, noise %.2f".format(load, cores, noise)
 
         companion object {
+            /** A fixed piece of CPU work (about a millisecond), in nanoseconds. */
+            fun probe(): Long {
+                val start = System.nanoTime()
+                var x = 0L
+                for (i in 0 until 1_000_000) x = x * 31 + i
+                if (x == 42L) println()
+                return System.nanoTime() - start
+            }
+
+            /** The JVM's garbage collection time so far, in milliseconds. */
+            fun collected(): Long = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().sumOf { maxOf(0L, it.collectionTime) }
+
             fun now(): Host {
-                fun work(): Long {
-                    val start = System.nanoTime()
-                    var x = 0L
-                    for (i in 0 until 2_000_000) x = x * 31 + i
-                    if (x == 42L) println()
-                    return System.nanoTime() - start
-                }
-                repeat(5) { work() }
-                val runs = List(30) { work() }.sorted()
+                repeat(5) { probe() }
+                val runs = List(30) { probe() }.sorted()
                 val os = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
                 return Host(os.systemLoadAverage, os.availableProcessors, runs[runs.size * 9 / 10].toDouble() / runs.first())
             }
@@ -209,10 +231,18 @@ class LargeLibraryBenchmarkTest {
                     val resume = Timing("Resume", 100)
                     val cursors = arrayOfNulls<String>(shelves.size)
                     val steps = IntArray(shelves.size)
+                    // The noise floor is measured right before every sample, not once before the whole measurement: a
+                    // gate run shares the builder with other test JVMs that come and go within a measurement.
                     suspend fun Timing.time(block: suspend () -> Unit) {
+                        val probe = Host.probe()
+                        val gcBefore = Host.collected()
                         val start = System.nanoTime()
                         block()
-                        if (timed) samples += (System.nanoTime() - start) / 1_000_000
+                        if (timed) {
+                            samples += (System.nanoTime() - start) / 1_000_000
+                            probes += probe
+                            gc += Host.collected() - gcBefore
+                        }
                     }
                     repeat(rounds) { i ->
                         home.time { ok(get(alice, "home")) }
@@ -235,18 +265,23 @@ class LargeLibraryBenchmarkTest {
                 // Warm the JVM, the caches and every path before timing.
                 measure(queries.size, timed = false)
                 val attempts = ArrayList<Pair<Host, List<Timing>>>()
+                fun fastest(timings: List<Timing>) = timings.flatMap { it.probes }.min()
                 do {
                     val host = Host.now()
-                    attempts += host to measure(100, timed = true)
-                    // A failure on a clearly overloaded host is measured once more before it counts.
-                } while (attempts.size == 1 && attempts.last().second.any { it.over() } && host.overloaded)
+                    val timings = measure(100, timed = true)
+                    attempts += host to timings
+                    // A failure is measured once more when the host was clearly busy while the failing path ran: its
+                    // own probes ran slow, its slow samples met a busy moment or a pause, or the load was high.
+                    val failing = timings.filter { it.over() }
+                } while (attempts.size == 1 && failing.isNotEmpty() && (host.overloaded || failing.all { it.busy(fastest(timings)) }))
 
                 val report = buildString {
                     appendLine("Large library (#77): ${kavita.bookCount} books in ${kavita.series.size} series by ${kavita.writers.size} writers")
                     appendLine("First sync ${syncMs} ms; refresh of ${changed.size} changed series ${refreshMs} ms")
                     for ((n, attempt) in attempts.withIndex()) {
-                        appendLine("Measurement ${n + 1} of ${attempts.size}, ${attempt.first}:")
-                        for (t in attempt.second) appendLine("  " + t.row())
+                        appendLine("Measurement ${n + 1} of ${attempts.size}, ${attempt.first} before it, fastest probe %.2f ms:"
+                            .format(fastest(attempt.second) / 1e6))
+                        for (t in attempt.second) appendLine("  " + t.row(fastest(attempt.second)))
                     }
                 }
                 println(report)

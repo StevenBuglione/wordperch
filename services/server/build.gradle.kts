@@ -70,6 +70,11 @@ val pluginFixtures = listOf("greeter-v1", "greeter-v2", "hook-recorder", "view-l
 }
 
 tasks.test {
+    // A failing test prints its whole assertion message, so the main gate's log says why (the benchmark's report is in it).
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    // The tests' stand-in Kavita servers are the JDK's HttpServer, which writes a response's headers and body apart with
+    // Nagle's algorithm on: each request could then wait ~40 ms for the client's delayed ACK, a delay no real library has.
+    systemProperty("sun.net.httpserver.nodelay", "true")
     for ((name, configuration) in pluginFixtures) {
         inputs.files(configuration)
         jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
