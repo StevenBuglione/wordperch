@@ -20,7 +20,7 @@ internal object ReaderHistory {
     val shaB = "b".repeat(64)
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
-    val history: Map<Int, List<String>> = mapOf(
+    private val reading: Map<Int, List<String>> = mapOf(
         2 to listOf(
             "INSERT INTO library_connection(singleton, id, base_url) VALUES(1, 'kavita', 'https://library.test')",
             "INSERT INTO library_reader VALUES('alice', 'kavita', 7, 'Alice', X'A1A1', 1), ('bob', 'kavita', 8, 'Bob', X'B0B0', 1)",
@@ -77,6 +77,85 @@ internal object ReaderHistory {
         ),
     )
 
+    /** The rest of what a household keeps (#182): the owner's settings and plugins, imports, metadata work and account data. */
+    private val household: Map<Int, List<String>> = mapOf(
+        1 to listOf(
+            "INSERT INTO installation VALUES(1, 'installation-1', 'Owner')",
+            "INSERT INTO installation_audit VALUES(1, 'claim-issued', 1690000000)",
+        ),
+        6 to listOf("INSERT INTO reader_invitation VALUES(zeroblob(32), 'kavita', 'carol', 4102444800)"),
+        16 to listOf("INSERT INTO edition_metadata VALUES('harbor-e', '{\"title\":\"Harbor Other\"}')"),
+        19 to listOf("INSERT INTO legacy_bookmark_receipt VALUES('legacy-1', X'01')"),
+        24 to listOf("INSERT INTO legacy_note_receipt VALUES('legacy-2', X'02', 'study-1', '[{\"revision\":1}]')"),
+        26 to listOf(
+            "INSERT INTO enrichment_curator_grant VALUES('alice', 1690000100)",
+            """INSERT INTO enrichment_field_revision(id, edition_id, audience, owner_principal_id, field_key, revision, origin, value_text, review_state, created_at)
+                VALUES('field-1', 'harbor-e', 'private', 'alice', 'summary', 1, 'human', 'A harbor wakes.', 'published', 1690000200)""",
+            """INSERT INTO metadata_schedule(id, principal_id, etag, rule, local_time, zone_id, recipe, language, visibility, provider_profile, created_at, updated_at)
+                VALUES('schedule-1', 'alice', 'etag-1', 'weekly', '06:00', 'UTC', 'chapter_summary', 'en', 'private', 'local', 1690000300, 1690000300)""",
+            "INSERT INTO metadata_schedule_item VALUES('schedule-1', 'harbor', 'harbor-e', '$shaA')",
+            """INSERT INTO metadata_batch(id, principal_id, operation_id, request_hash, recipe, language, visibility, provider_profile, schedule_id, created_at)
+                VALUES('batch-1', 'alice', 'batch-op-1', 'hash-1', 'chapter_summary', 'en', 'private', 'local', 'schedule-1', 1690000400)""",
+            """INSERT INTO metadata_job(id, batch_id, principal_id, series_id, edition_id, recipe, language, visibility, provider_profile, state, created_at, updated_at)
+                VALUES('job-1', 'batch-1', 'alice', 'harbor', 'harbor-e', 'chapter_summary', 'en', 'private', 'local', 'succeeded', 1690000400, 1690000500)""",
+            "INSERT INTO metadata_schedule_occurrence VALUES('schedule-1', 1690000400, 'batch-1', 0, 1690000400)",
+            "INSERT INTO metadata_unbound_import VALUES('unbound-1', 'alice', '$shaB', 'epub-text-v1', '{\"fields\":{}}', 1690000700)",
+        ),
+        27 to listOf(
+            "INSERT INTO legacy_markdown_note VALUES('markdown-1', '$shaA', 'alice', 'legacy-note-1', 'Notes/harbor.md', '$shaB', '# Harbor', 'imported', 1690000800)",
+            "INSERT INTO legacy_board VALUES('board-1', '$shaA', 'alice', 'legacy-board-1', '{}', NULL, NULL, 1690000801)",
+            "INSERT INTO legacy_recording VALUES('recording-1', '$shaA', 'alice', 'legacy-recording-1', '{}', 'imported', NULL, 0, 1690000802)",
+        ),
+        28 to listOf(
+            "INSERT INTO vault_sync_file VALUES('alice', 'study-1', 'Study/harbor.md', 1, '$shaA', 1690000900)",
+            """INSERT INTO vault_sync_conflict(id, principal_id, note_id, conflict_path, reason, base_revision, server_revision, local_content, local_sha256, created_at)
+                VALUES('conflict-1', 'alice', 'study-1', 'Study/harbor (conflict).md', 'edited on both', 1, 2, 'Local text.', '$shaB', 1690000901)""",
+        ),
+        29 to listOf("""INSERT INTO legacy_client_outbox(id, principal_id, origin_label, edition_sha256, payload_sha256, payload_json, created_at)
+            VALUES('outbox-1', 'bob', 'Old phone', '$shaB', '$shaA', '{}', 1690001000)"""),
+        30 to listOf(
+            "INSERT INTO plugin_installation VALUES('plugin.example', 1, '[]', '{\"shelf\":\"top\"}', 1690001100)",
+            "INSERT INTO plugin_storage VALUES('plugin.example', 'last-run', '2026-01-01', 1690001100)",
+        ),
+        31 to listOf("INSERT INTO server_setting VALUES('library_policy', 'closed')"),
+        36 to listOf(
+            "INSERT INTO reader_preference VALUES('alice', 'theme', 'dark', 1690001200)",
+            "INSERT INTO ask_history VALUES('ask-1', 'alice', 'harbor', 'Why dawn?', 3, 1690001201)",
+            "INSERT INTO reader_feedback(id, principal_id, reader_name, kind, body, created_at) VALUES('feedback-1', 'bob', 'Bob', 'idea', 'More maps.', 1690001202)",
+        ),
+        41 to listOf("""INSERT INTO push_device(principal_id, device_id, session_verifier, device_name, transport, endpoint, pushed_through, created_at, updated_at)
+            VALUES('alice', 'device-1', X'02', 'Alice phone', 'webpush', 'https://push.test/1', 0, 1690001250, 1690001250)"""),
+        43 to listOf(
+            "UPDATE reader_feedback SET reply='Noted.', reply_up_to=1, updated_at=1690001300 WHERE id='feedback-1'",
+            "INSERT INTO reader_inbox_item VALUES('inbox-1', 'bob', 'reply', 'Reply', 'Noted.', 'feedback-1', NULL, NULL, 1690001300)",
+        ),
+        47 to listOf(
+            "INSERT INTO note_suggestion VALUES('suggestion-1', 'alice', 'merge', 'note-1', 'highlight-1', NULL, 'open', 1700000810, NULL)",
+            "INSERT INTO reader_note_absorbed VALUES('absorbed-1', 'alice', 'note-1')",
+        ),
+        49 to listOf(
+            "INSERT INTO ai_preference VALUES('alice', 1, '{\"enabled\":false}')",
+            "INSERT INTO ai_book_policy VALUES('alice', 'night', 1, 1)",
+        ),
+        52 to listOf(
+            "INSERT INTO reader_permission VALUES('bob', NULL, 1, 0, 1, 0, 1700001100)",
+            "INSERT INTO reader_oidc_identity VALUES('https://id.test', 'subject-alice', 'alice', 'reader', 1700001101, NULL)",
+        ),
+        55 to listOf(
+            "INSERT INTO work_alias VALUES('harbor-old', 'harbor')",
+            "INSERT INTO work_link_decision VALUES('harbor', 'night', 'different', 'alice', 1700001200)",
+        ),
+        57 to listOf("INSERT INTO reader_chapter_completion VALUES('alice', 'harbor-e', 'c1.xhtml', 1700001300, 'focus')"),
+        58 to listOf(
+            "INSERT INTO reading_app_password VALUES('app-1', 'bob', 'E-reader', 'bob-ereader', X'0B0B', 1700001400, NULL, NULL)",
+            "INSERT INTO reading_app_download(principal_id, password_id, book_id, title, downloaded_at) VALUES('bob', 'app-1', 'night', 'Night Crossing', 1700001401)",
+        ),
+    )
+
+    /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
+    val history: Map<Int, List<String>> = (household.keys + reading.keys).sorted()
+        .associateWith { household[it].orEmpty() + reading[it].orEmpty() }
+
     /** Each fact reads the same thing on every schema that has it. */
     val facts = listOf(
         Fact("readers", 2, "SELECT id, connection_id, upstream_id, name, hex(key_ciphertext), active FROM library_reader ORDER BY id"),
@@ -107,7 +186,79 @@ internal object ReaderHistory {
         Fact("vault entries", 54, """SELECT handle, principal_id, kind, provider, method, label, hex(ciphertext), state, expires_at, created_at, updated_at, last_used_at
             FROM reader_credential ORDER BY handle"""),
         Fact("vault audit", 54, "SELECT principal_id, handle, kind, provider, action, actor, occurred_at FROM credential_audit ORDER BY id"),
+        Fact("installation", 1, "SELECT id, owner FROM installation"),
+        Fact("installation audit", 1, "SELECT * FROM installation_audit ORDER BY id"),
+        Fact("library connection", 2, "SELECT id, base_url FROM library_connection ORDER BY id"),
+        Fact("active library", 8, "SELECT * FROM library_active_source"),
+        Fact("invitations", 6, "SELECT hex(token_verifier), connection_id, upstream_name, expires_at FROM reader_invitation ORDER BY 3"),
+        Fact("book metadata", 16, "SELECT * FROM edition_metadata ORDER BY 1"),
+        Fact("imported bookmark receipts", 19, "SELECT operation, hex(review) FROM legacy_bookmark_receipt ORDER BY 1"),
+        Fact("imported note history", 24, "SELECT operation, hex(review), note_id, history_json FROM legacy_note_receipt ORDER BY 1"),
+        Fact("metadata curators", 26, "SELECT * FROM enrichment_curator_grant ORDER BY 1"),
+        Fact("metadata edits", 26, """SELECT id, edition_id, audience, owner_principal_id, field_key, revision, origin, value_text, review_state, created_at
+            FROM enrichment_field_revision ORDER BY id"""),
+        // A restore pauses schedules and renews their etag on purpose; what the reader set up stays.
+        Fact("metadata schedules", 26, """SELECT id, principal_id, rule, local_time, zone_id, recipe, language, visibility, provider_profile, created_at, updated_at
+            FROM metadata_schedule ORDER BY id"""),
+        Fact("metadata schedule books", 26, "SELECT * FROM metadata_schedule_item ORDER BY 1, 2"),
+        Fact("metadata runs", 26, "SELECT b.id, b.principal_id, b.schedule_id, j.id, j.series_id, j.state FROM metadata_batch b JOIN metadata_job j ON j.batch_id = b.id ORDER BY j.id"),
+        Fact("metadata occurrences", 26, "SELECT * FROM metadata_schedule_occurrence ORDER BY 1, 2"),
+        Fact("metadata imports", 26, "SELECT * FROM metadata_unbound_import ORDER BY id"),
+        Fact("imported Markdown notes", 27, "SELECT * FROM legacy_markdown_note ORDER BY id"),
+        Fact("imported boards", 27, "SELECT * FROM legacy_board ORDER BY id"),
+        Fact("imported recordings", 27, "SELECT * FROM legacy_recording ORDER BY id"),
+        Fact("vault sync", 28, "SELECT * FROM vault_sync_file ORDER BY 1, 2"),
+        Fact("vault conflicts", 28, "SELECT * FROM vault_sync_conflict ORDER BY id"),
+        Fact("imported outbox", 29, "SELECT * FROM legacy_client_outbox ORDER BY id"),
+        Fact("plugins", 30, "SELECT * FROM plugin_installation ORDER BY id"),
+        Fact("plugin storage", 30, "SELECT * FROM plugin_storage ORDER BY 1, 2"),
+        Fact("server settings", 31, "SELECT * FROM server_setting ORDER BY name"),
+        Fact("preferences", 36, "SELECT * FROM reader_preference ORDER BY 1, 2"),
+        Fact("questions asked", 36, "SELECT * FROM ask_history ORDER BY id"),
+        Fact("feedback", 36, "SELECT id, principal_id, reader_name, kind, book_id, body, state, created_at FROM reader_feedback ORDER BY id"),
+        Fact("feedback replies", 43, "SELECT id, reply, reply_up_to, updated_at FROM reader_feedback ORDER BY id"),
+        Fact("inbox", 43, "SELECT * FROM reader_inbox_item ORDER BY id"),
+        Fact("push devices", 41, "SELECT principal_id, device_id, device_name, transport, endpoint, pushed_through, created_at FROM push_device ORDER BY 1, 2"),
+        Fact("note suggestions", 47, "SELECT * FROM note_suggestion ORDER BY id"),
+        Fact("absorbed notes", 47, "SELECT * FROM reader_note_absorbed ORDER BY id"),
+        Fact("Intelligence preferences", 49, "SELECT * FROM ai_preference ORDER BY 1"),
+        Fact("Intelligence book policy", 49, "SELECT * FROM ai_book_policy ORDER BY 1, 2"),
+        Fact("reader permissions", 52, "SELECT principal_id, libraries, download, upload, metadata, intelligence, updated_at FROM reader_permission ORDER BY 1"),
+        Fact("sign-in identities", 52, "SELECT * FROM reader_oidc_identity ORDER BY 1, 2"),
+        Fact("work aliases", 55, "SELECT * FROM work_alias ORDER BY 1"),
+        Fact("work link decisions", 55, "SELECT * FROM work_link_decision ORDER BY 1, 2"),
+        Fact("chapter completions", 57, "SELECT * FROM reader_chapter_completion ORDER BY 1, 2, 3"),
+        Fact("reading app passwords", 58, "SELECT id, principal_id, label, login, hex(verifier), created_at, last_used_at, revoked_at FROM reading_app_password ORDER BY id"),
+        Fact("reading app downloads", 58, "SELECT * FROM reading_app_download ORDER BY id"),
     )
+
+    /** Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps. */
+    val notReaderData: Map<String, String> = buildMap {
+        val reasons = mapOf(
+            "a session or a sign-in in progress; a restore ends them and people sign in again" to listOf(
+                "admin_session", "bootstrap_challenge", "reader_session", "oidc_pending", "oidc_sign_in", "oidc_sign_in_display", "oidc_logout_token"),
+            "the schema history the walk itself reads" to listOf("flyway_schema_history"),
+            "text taken from the original EPUB, made again from the book" to listOf("reading_resource", "reading_block"),
+            "the notes search index, built from the notes" to listOf("note_search_fts", "note_search_fts_config", "note_search_fts_content",
+                "note_search_fts_data", "note_search_fts_docsize", "note_search_fts_idx"),
+            "a receipt that answers a retried request, not the data it wrote" to listOf("reading_checkpoint_receipt", "note_operation",
+                "metadata_import_receipt", "display_command_receipt", "shared_reading_receipt"),
+            "an offer that expires within minutes" to listOf("checkpoint_recovery", "library_replacement_review"),
+            "a live reading or voice session; a restore ends it" to listOf("reading_evidence_writer", "shared_reading", "voice_bookmark_turn", "local_provider_grant"),
+            "a paired TV and what it shows now; a restore unpairs TVs" to listOf("display_device", "display_pairing", "display_reader_session",
+                "display_now", "display_remote_command", "display_presentation", "audio_ticket"),
+            "work in flight and its record; a restore stops unfinished work, and what a reader keeps becomes a note" to listOf(
+                "study_prompt_job", "dictation_intake", "ai_operation", "assistant_turn"),
+            "a grade a device queued; a restore drops it so it cannot replay" to listOf("ai_card_action"),
+            "a copy of the library's catalog, fetched again from the library" to listOf("catalog_series", "catalog_book", "catalog_writer", "catalog_sync"),
+        )
+        for ((reason, tables) in reasons) for (table in tables) put(table, reason)
+    }
+
+    /** Tables the facts read. */
+    val checked: Set<String> get() = facts.flatMap { fact ->
+        Regex("""\b(?:FROM|JOIN)\s+(\w+)""", RegexOption.IGNORE_CASE).findAll(fact.sql(Int.MAX_VALUE)).map { it.groupValues[1] }.toList()
+    }.toSet()
 
     fun DataSource.rows(sql: String): List<List<String?>> = connection.use { db ->
         db.createStatement().use { st ->

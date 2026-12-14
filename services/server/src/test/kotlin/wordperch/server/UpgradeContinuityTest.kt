@@ -55,6 +55,19 @@ class UpgradeContinuityTest {
         return Walk(state, versions, expected)
     }
 
+    /** #182: a new table either joins the walk or says why it holds nothing a reader or the owner keeps. */
+    @Test fun everyTableIsCheckedOrSaysWhyNot() {
+        val state = directory.newFolder("tables").toPath()
+        ReaderHistory.build(state)
+        val tables = source(state).rows("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+            .map { it.single()!! }.toSet()
+        assertEquals(emptySet(), tables - ReaderHistory.checked - ReaderHistory.notReaderData.keys,
+            "Seed each new table in ReaderHistory.history and add a fact, or give the reason in ReaderHistory.notReaderData")
+        assertEquals(emptySet(), ReaderHistory.notReaderData.keys - tables, "notReaderData names tables that no longer exist")
+        assertEquals(emptySet(), ReaderHistory.notReaderData.keys intersect ReaderHistory.checked)
+        assertEquals(emptySet(), ReaderHistory.checked - tables)
+    }
+
     @Test fun everyMigrationKeepsWhatReadersMade() {
         val walk = walk()
         val newest = walk.versions.last()
