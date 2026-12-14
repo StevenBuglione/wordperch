@@ -130,6 +130,46 @@ Nothing lists running AI tasks in one place, and nothing shows elapsed time. Sta
 - A server task list (`/me/ai/tasks`) needs every row above to report into it. That includes Home edition and Talk, which today keep no or partial records.
 - It also needs a real server-side cancel for Ask, Word and Describe, whose Stop today only drops the client request.
 - Steps are not streamed anywhere except the study path's progress frames and Talk's partial transcripts. Ask, Word and Describe need step events to show "Reading chapter 3", "Checking your notes", "Writing".
-- Home Library runs one request at a time. The Activity view should show a waiting task as **Waiting for Home Library**, not as a silent spinner.
-- Talk is fixed to the operator's ChatGPT voice. Word and Describe have no per-request choice, and Ask's picker applies to the next question. The header picker should replace all of these with one choice per thread.
+- Each account runs one request at a time (`ReaderProviders.running`), and Home Library's own runtime admits one request at a time. The Activity view should show a queued task as **Waiting for the free model, 1 ahead**, not as a silent spinner.
+- Talk is fixed to the operator's ChatGPT voice. Word and Describe have no per-request choice, and Ask's picker applies to the next question. A model chip in the composer should replace all of these with one choice per thread, remembered as the default for new threads in that mode.
 - OpenRouter runs only through OpenCode. That stays additive: Claude and ChatGPT keep their own sign-ins and their own rows.
+
+## References
+
+The redesign takes interaction patterns from these products and projects, not their assets, logos, colors or copy. WordPerch keeps its own look. Checked on 2026-12-14.
+
+### Products
+
+| Source | What we adopt | Why |
+| --- | --- | --- |
+| [ChatGPT app](https://help.openai.com/en/articles/20001354-choosing-a-model-in-chatgpt) | The model and thinking-level choice sits in the composer, not the header. A choice stays selected for the thread's follow-ups. Tools and long jobs start from the composer's **+** menu. Sidebar search covers every chat. Long-press a chat to archive or delete it; delete is final. Long jobs show a plan you can edit, progress you can interrupt, and a notification when done ([deep research](https://help.openai.com/en-us/articles/10500283-deep-research-in-chatgpt), [search](https://help.openai.com/en/articles/10056348-how-search-works-in-chatgpt), [archive](https://help.openai.com/en/articles/8809935-deleting-and-archiving-chats-in-chatGPT)). | Readers already know these places. A picker in the composer is visible at the moment of asking, so the reader sees who answers before sending. |
+| [Claude app](https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings) | The model name is a control in the message box, with effort in the same list. While it works, a row shows **Thinking** with an elapsed timer. When done, it collapses above the answer and expands to a summary ([extended thinking](https://support.claude.com/en/articles/10574485-using-extended-thinking)). Research starts from **+** and shows an active indicator at the bottom of the chat ([research](https://support.claude.com/en/articles/11088861-using-the-research-feature)). | The elapsed timer and collapsed summary answer the owner's "what is running" question without a separate screen. |
+| Claude Code transcript | Each step is one line: a verb, its target and a status mark. Runs of the same step group into one line ("Read 3 files"). A live line shows elapsed time and how to interrupt, and expanding a line shows its detail. | This is the step grammar the owner asked for. It stays readable at a glance and expands only on request. The UI never names Claude Code. |
+
+Not verified from official sources, and taken from community posts only: ChatGPT's send/stop toggle, regenerate, copy and edit on mobile, its "Thought for Ns" label, and Claude mobile's tool and search steps. Both apps behave this way on the web, and the design follows that.
+
+### Open-source projects
+
+| Project | License | What we adopt |
+| --- | --- | --- |
+| [Open WebUI](https://github.com/open-webui/open-webui) | Open WebUI License (BSD-3 plus a branding clause). Patterns only, no code. | Status history collapsed to its latest line, expanding to a dot-and-line timeline (`ResponseMessage/StatusHistory.svelte`). Grouped steps with tense ("Searching 3 times" becomes "Searched 3 times"). Headers that change from "Working for N seconds" to "Worked for N seconds". Search with typed filters (`tag:`, `pinned:`, `archived:`). |
+| [LibreChat](https://github.com/LibreChat-AI/LibreChat) | MIT | Curated presets at the top of the model menu, grouped by account, with search (`Chat/Menus/Endpoints/ModelSelector.tsx`). Tool progress and approve-and-resume (`Messages/Content/ApprovalContext.tsx`). We do not follow its header placement. |
+| [LobeHub](https://github.com/lobehub/lobehub) | LobeHub Community License (Apache-2.0 plus a commercial term for derivatives). Patterns only, no code. | Model chip in the composer action bar with effort in the same popover (`ChatInput/ActionBar/Model`). Three views per tool: a one-line inspector with status and time, a result card, and an approval block. A pending bar above the composer while a run waits for the reader. |
+| [assistant-ui](https://github.com/assistant-ui/assistant-ui) | MIT | Action bar (copy, edit, retry) shown on the last answer. A branch picker after edit or retry. Reasoning and tool parts grouped into one disclosure. Tool status `running`, `requires-action`, `complete` and `incomplete` (cancelled, error, length). An approval card with request, running, done and denied states. |
+| [Vercel chatbot](https://github.com/vercel/chatbot) and [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage) | Apache-2.0 | Model selector in the composer toolbar, with send turning into Stop. A message is an ordered list of parts (text, reasoning, tool and step boundaries). Tool states: `input-streaming`, `input-available`, `approval-requested`, `approval-responded`, `output-available`, `output-denied`, `output-error`, each with a fixed label and icon. History grouped by Today, Yesterday and older. |
+
+The server task store and its step events (slice a) follow the AI SDK part and state model: every step and action card moves through those states, and Activity rows are built from them. All of these projects are React or Svelte, so we port patterns to Compose. If any code is copied, it must come from an MIT or Apache-2.0 project, with credit in the commit and in this section (Apache-2.0 also needs its NOTICE).
+
+### WordPerch and platform guidance
+
+- **OpenUI in WordPerch** (`ReadingUi.kt`, `study/AnswerLayout.kt`): extended with the word, X-Ray entity, timeline and action cards. Recap, Quiz and Explain move into it from the typed `StudyPage`.
+- **Apple HIG:**
+  - [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets): the model sheet and Activity use medium and large heights with a grabber, one sheet at a time.
+  - [Keyboards](https://developer.apple.com/design/human-interface-guidelines/virtual-keyboards): the composer and model sheet stay above the keyboard.
+  - [Progress](https://developer.apple.com/design/human-interface-guidelines/progress-indicators): steps say what is happening, show elapsed time and offer Stop.
+  - [tvOS focus](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection) and the lack of pull-down menus on tvOS: TV uses focusable buttons and a list, never a menu.
+- **Material 3:**
+  - [Input chips](https://developer.android.com/develop/ui/compose/components/chip): the removable book context chip.
+  - Suggestion chips: follow-ups.
+  - [Modal bottom sheets](https://developer.android.com/develop/ui/compose/components/bottom-sheets): the model sheet and Activity.
+  - [TV focus](https://developer.android.com/design/ui/tv/guides/styles/focus-system): one focused element, scale and fill, a D-pad path to every control.
