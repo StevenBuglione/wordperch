@@ -28,7 +28,6 @@ import kotlinx.coroutines.delay
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpIcons
-import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.pullToDismiss
 import wordperch.ui.kit.wp
@@ -149,46 +148,61 @@ internal fun PinnedWord(word: String, base: Float, serif: Boolean, phrase: Boole
     }
 }
 
+/**
+ * Up next, at a chapter's end in Focus and Listen (#181): a countdown that, run out, does what Continue does: the
+ * chapter is recorded as complete and the next one opens. Pause, Back and Look back stop it, and the chapter isn't
+ * completed.
+ */
+internal class UpNext(seconds: Int, private val complete: () -> Unit, private val next: () -> Unit, private val stay: () -> Unit) {
+    var left by mutableIntStateOf(seconds); private set
+    /** Whether the reader went on or stayed; the countdown does nothing more after either. */
+    var settled = false; private set
+    fun proceed() { if (!settled) { settled = true; complete(); next() } }
+    fun pause() { if (!settled) { settled = true; stay() } }
+    suspend fun run() {
+        while (left > 0 && !settled) { delay(1000); if (!settled) left-- }
+        proceed()
+    }
+}
+
 /** The timer is owned by the visible card. Leaving, pausing or opening the debrief cancels it. */
 @Composable
 internal fun NextChapter(
     model: AppModel, bookId: String?, title: String, chapter: Int?,
     onNext: () -> Unit, onStay: () -> Unit,
-    /** Listen goes on by itself after a countdown, since it's for eyes-free reading; Focus waits for the reader. */
-    auto: Boolean = true,
+    /** Continue, or the countdown running out: the chapter is complete. */
+    onComplete: () -> Unit = {},
 ) {
     val tv = wp.isTv
     val c = wp.colors
     val first = remember { FocusRequester() }
     val next by rememberUpdatedState(onNext)
     val stay by rememberUpdatedState(onStay)
-    var seconds by remember { mutableIntStateOf(10) }
-    var completed by remember { mutableStateOf(false) }
-    fun proceed() { if (!completed) { completed = true; next() } }
+    val complete by rememberUpdatedState(onComplete)
+    val upNext = remember { UpNext(10, { complete() }, { next() }, { stay() }) }
+    val seconds = upNext.left
+    fun proceed() = upNext.proceed()
     DisposableEffect(model) {
-        val back: () -> Boolean = { completed = true; stay(); true }
+        val back: () -> Boolean = { upNext.pause(); true }
         model.closeOverlay = back
         onDispose { if (model.closeOverlay === back) model.closeOverlay = null }
     }
     LaunchedEffect(Unit) {
         if (tv) first.requestFocus()
-        if (!auto) return@LaunchedEffect
-        while (seconds > 0 && !completed) { delay(1000); seconds-- }
-        proceed()
+        upNext.run()
     }
     Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.94f)).pointerInput(Unit) { detectTapGestures {} }
         .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = if (tv) 1040.dp else 444.dp).fillMaxWidth().pullToDismiss { completed = true; stay() }.wpGlass(RoundedCornerShape(30.dp))
+        Column(Modifier.widthIn(max = if (tv) 1040.dp else 444.dp).fillMaxWidth().pullToDismiss { upNext.pause() }.wpGlass(RoundedCornerShape(30.dp))
             .padding(if (tv) 44.dp else 22.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 36.dp else 18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 32.dp else 16.dp)) {
                 Box(Modifier.size(if (tv) 96.dp else 56.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize().padding(3.dp)) {
                         val stroke = Stroke(if (tv) 5.dp.toPx() else 3.dp.toPx(), cap = StrokeCap.Round)
                         drawCircle(c.fill2, style = stroke)
-                        drawArc(c.position, -90f, if (auto) seconds * 36f else 360f, false, style = stroke)
+                        drawArc(c.position, -90f, seconds * 36f, false, style = stroke)
                     }
-                    if (auto) WpText(seconds.toString(), if (tv) 36f else 21f, c.text1, weight = FontWeight.Medium)
-                    else WpIconView(WpIcons.check, if (tv) 40f else 24f, c.text1)
+                    WpText(seconds.toString(), if (tv) 36f else 21f, c.text1, weight = FontWeight.Medium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     WpText(chapter?.let { "Chapter $it complete" } ?: title, if (tv) 25f else 14f, c.text2, maxLines = 1)
@@ -196,12 +210,11 @@ internal fun NextChapter(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WpButton(if (auto) "Continue" else "Next chapter", ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
-                WpButton(if (auto) "Pause" else "Stay here", { completed = true; stay() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
+                WpButton("Continue", ::proceed, Modifier.weight(1f).focusRequester(first), compact = !tv, icon = WpIcons.play)
+                WpButton("Pause", { upNext.pause() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, compact = !tv)
             }
             if (chapter != null && bookId != null) WpButton("Look back at Chapter $chapter", {
-                completed = true
-                stay()
+                upNext.pause()
                 model.open(Route.Debrief(bookId, title, chapter))
             }, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED, compact = !tv, icon = WpIcons.history)
         }

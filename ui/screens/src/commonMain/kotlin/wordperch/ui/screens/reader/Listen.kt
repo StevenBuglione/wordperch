@@ -118,7 +118,7 @@ internal fun ListenPlayer(
     onAt: (Int, Int, Int) -> Unit, hasNext: Boolean, onNext: suspend () -> Boolean, onFocus: (() -> Unit)?, onClose: () -> Unit,
     /** On a TV, what the reader's phone asks: "pause" and "play". */
     remote: kotlinx.coroutines.flow.Flow<String>? = null, onPlaying: (Boolean) -> Unit = {},
-    /** The voice reached the chapter's end: it counts as completed if it was read through (#181). */
+    /** The chapter is complete: Continue, or Up next's countdown run out, or the book's end (#181). */
     onChapterEnd: () -> Unit = {},
     /** The book's share and time left, for the right of the progress line. */
     bookLabel: String = "",
@@ -177,9 +177,8 @@ internal fun ListenPlayer(
             if (para == null) {
                 word = null
                 playing = false
-                chapterEnded()
                 when {
-                    !hasNext -> { ended = true; sleep = 0 }
+                    !hasNext -> { ended = true; sleep = 0; chapterEnded() }
                     endAtChapter -> sleep = 0
                     ch.chapter == null -> playing = advance()
                     else -> countdown = true
@@ -308,7 +307,7 @@ internal fun ListenPlayer(
         if (countdown) {
             NextChapter(model, bookId, title, chapter?.chapter?.removePrefix("Chapter ")?.toIntOrNull(),
                 onNext = { scope.launch { playing = advance(); countdown = false } },
-                onStay = { countdown = false; skip(false) })
+                onStay = { countdown = false; skip(false) }, onComplete = { chapterEnded() })
             return@Box
         }
         when {

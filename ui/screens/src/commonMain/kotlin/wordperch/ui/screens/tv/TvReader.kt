@@ -966,7 +966,7 @@ private fun TvFocus(
     } }
     FocusClock(line, playing, look, sentences, model.platform.speaker, seek, { word }, { word = it }) {
         if (at < paras.lastIndex) { at++; word = 0 }
-        else { playing = false; countdown = hasNext; word = n; onChapterEnd() }
+        else { playing = false; countdown = hasNext; word = n; if (!hasNext) onChapterEnd() }
     }
     // The pace shows for a moment when up or down changes it, then the screen is the word again.
     var paceShown by remember { mutableStateOf(false) }
@@ -1034,7 +1034,7 @@ private fun TvFocus(
         }
     }
     if (countdown) NextChapter(model, bookId, title, chapter.removePrefix("Chapter ").toIntOrNull(),
-        onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false }, auto = false)
+        onNext = { scope.launch { playing = onNext(); countdown = false } }, onStay = { countdown = false }, onComplete = onChapterEnd)
     else androidx.compose.animation.AnimatedVisibility(!playing, enter = androidx.compose.animation.EnterTransition.None,
         exit = if (wp.reduceMotion) androidx.compose.animation.ExitTransition.None else
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(wordperch.ui.tokens.Motion.EXIT))) {

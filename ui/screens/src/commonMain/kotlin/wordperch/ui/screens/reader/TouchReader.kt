@@ -1556,7 +1556,7 @@ private fun FocusReader(
     report: (Int, Int, Int) -> Unit, onPlaying: (Boolean) -> Unit, onMode: (ReadMode) -> Unit,
     /** The book's share and time left at a block and a character in it, for the right of the progress line. */
     bookAt: (Int, Int) -> String = { _, _ -> "" },
-    /** Playback reached the end of the chapter of [String] (its href): it counts as completed if it was read through. */
+    /** The chapter of [String] (its href) is complete: Up next went on, or the book ended. Recorded if it was read through. */
     onChapterEnd: (String) -> Unit = {},
 ) {
     val c = wp.colors
@@ -1620,8 +1620,8 @@ private fun FocusReader(
         val next = blocks.getOrNull(at + 1)
         when {
             next == null -> { playing = false; word = 0.coerceAtLeast(list.lastIndex); onChapterEnd(block.href) }
-            // The chapter's end: it's complete, and the next one waits for the reader.
-            next.href != block.href && chapter != null -> { playing = false; countdown = true; onChapterEnd(block.href) }
+            // The chapter's end: Up next counts down; Continue, or the countdown running out, completes it.
+            next.href != block.href && chapter != null -> { playing = false; countdown = true }
             else -> jump(at + 1)
         }
     }
@@ -1731,7 +1731,7 @@ private fun FocusReader(
                 countdown = false
                 val target = (at + 1..blocks.lastIndex).firstOrNull { blocks[it].href != block.href }
                 if (target != null) { jump(target); playing = true }
-            }, onStay = { countdown = false; word = n }, auto = false)
+            }, onStay = { countdown = false; word = n }, onComplete = { onChapterEnd(block.href) })
         // How far through: one gold hairline at the bottom edge, the only thing besides the word while it plays.
         if (playing) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(c.fill2)) {
             Box(Modifier.fillMaxWidth(shown).height(2.dp).background(c.position))
