@@ -42,7 +42,23 @@ The mounted trust bundle applies to WordPerch's Kavita client and replaces that 
 
 ## Sign-in with your identity provider
 
-Readers can also sign in with a household identity provider that speaks OpenID Connect, such as Authentik, Keycloak or Authelia. Kavita sign-in stays available. Register WordPerch as a client at the provider with the redirect URI `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/callback`, then set:
+Readers can also sign in with a household identity provider that speaks OpenID Connect, such as Authentik, Keycloak or Authelia. The provider must support PKCE (S256).
+
+### Set it up in Admin
+
+Open **Admin → Sign-in** in the web reader. Enter the provider's issuer URL, the client ID, the client secret for a confidential client, and the name the sign-in button shows. Optionally, add administrator groups, whose members also get an owner session, and reader groups. When reader groups are set, only their members may sign in. The page shows the redirect URI and back-channel logout URI to register at the provider. WordPerch reads the provider's discovery document before saving, and refuses an issuer that doesn't answer or that names another issuer. The client secret is sealed with the installation key and never shown again. Leave the secret field empty to keep it. WordPerch asks the provider for `openid profile email`.
+
+**Linking readers.** In **Admin → Readers and devices → Permissions**, enter the email each reader uses at the provider. When that reader signs in at the provider with that address, and the provider marks it verified (`email_verified`), the provider account is linked to them. WordPerch ignores an unverified email, and never moves an account that is already linked. A reader can also sign in with Kavita once and link the account in **Settings → Account**. The owner can unlink an account from the same panel.
+
+**Permissions by group.** Under **Permissions by group**, set what members of each provider group may do: libraries, downloads, uploads, metadata and Intelligence. At each sign-in, WordPerch sets the reader's permissions from the groups the provider names. A reader in several groups gets everything any of them allows. A reader in no mapped group gets the defaults. Once you change a reader's permissions by hand, your choice wins over their groups from then on. **Use groups** in that reader's panel hands them back. Request limits are always yours to set.
+
+**Kavita passwords.** With a provider set up, you can turn **Sign in with Kavita** off. Readers then see only the provider's button. A reader with an invitation code still joins once with their Kavita account. You can't remove the provider while Kavita sign-in is off. If the provider stops working, set `WORDPERCH_PASSWORD_SIGN_IN=on` and recreate WordPerch. That turns Kavita sign-in back on until you remove the variable.
+
+**TVs.** A TV pairs as before. Scanning its QR code with a phone opens the web reader. If the reader isn't signed in, they sign in, with the provider or with Kavita. The web reader then opens **Settings → Devices** with that TV ready to approve.
+
+### Set it up in the environment
+
+The environment can set the provider instead. Admin then shows it without letting you change it there. Register WordPerch as a client at the provider with the redirect URI `<WORDPERCH_PUBLIC_ORIGIN><WORDPERCH_BASE_PATH>/api/v2/auth/oidc/callback`, then set:
 
 | Variable | Meaning |
 | --- | --- |
@@ -50,14 +66,14 @@ Readers can also sign in with a household identity provider that speaks OpenID C
 | `WORDPERCH_OIDC_CLIENT_ID` | The client ID from the provider. |
 | `WORDPERCH_OIDC_CLIENT_SECRET_FILE` | Optional. A file holding the client secret, for a confidential client. Leave it out for a public client: PKCE protects the code either way. |
 | `WORDPERCH_OIDC_NAME` | What the sign-in button calls the provider, such as `Authentik`. |
-| `WORDPERCH_OIDC_SCOPES` | Optional extra scopes, comma-separated, such as `profile,groups`. `openid` is always asked for. |
+| `WORDPERCH_OIDC_SCOPES` | Optional extra scopes, comma-separated, such as `profile,email,groups`. `openid` is always asked for. Add `email` for readers to be linked by the email the owner enters. |
 | `WORDPERCH_OIDC_ROLE_CLAIM` | The claim holding group or role names. Defaults to `groups`. A dotted path such as `realm_access.roles` reaches a nested claim. |
 | `WORDPERCH_OIDC_READER_ROLES` | Optional, comma-separated. Only accounts with one of these values may sign in as a reader. Empty allows any linked account. |
 | `WORDPERCH_OIDC_ADMIN_ROLES` | Optional, comma-separated. Accounts with one of these values also get an owner session. Empty gives the provider no admin rights. |
 | `WORDPERCH_OIDC_CHECK_MINUTES` | Optional. How often WordPerch asks the provider whether each sign-in still has access. Defaults to 15. |
 | `WORDPERCH_OIDC_SESSION_HOURS` | Optional. How long a provider sign-in lasts after the provider last confirmed it. Defaults to 12. At least twice the check interval. |
 
-A reader first signs in with Kavita, then links their provider account in **Settings → Account**. From then on either sign-in works. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
+A provider account is linked by the reader's verified email, as above, or by the reader in **Settings → Account** after a Kavita sign-in. From then on either sign-in works. A provider account links to one reader only, and an unlinked account signs no reader in. The owner's claim code is still needed to establish the first owner. Recreate WordPerch after changing these values.
 
 ### When the provider removes access
 

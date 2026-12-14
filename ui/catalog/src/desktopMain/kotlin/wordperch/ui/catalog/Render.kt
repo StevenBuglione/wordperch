@@ -344,6 +344,10 @@ private val shots = listOf(
     Shot("oidc-account-link") { it.tour = "settings:Account" },
     Shot("oidc-admin-permissions", clicks = listOf("Permissions")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
     Shot("oidc-admin-invite", clicks = listOf("Invite a reader")) { it.reset(wordperch.ui.screens.Route.Admin("readers")) },
+    // #138: the owner's provider, password switch and group permissions; sign-in with the provider only; a scanned TV code.
+    Shot("oidc-admin-sign-in") { it.reset(wordperch.ui.screens.Route.Admin("sign-in")) },
+    Shot("oidc-sign-in-provider-only", signedIn = false),
+    Shot("oidc-pair-scanned") { it.pairFromLink("Q5P7SQT3", kotlin.time.Clock.System.now().epochSeconds) },
     // The owner's AI page with the container engine and agent programs (#178): rootless, rootful, and none.
     // AI accounts (#101): the list on every device; Connect's sheet in each state on phone, tablet and web; the TV's QR code.
     Shot("ai-accounts") { it.tour = "settings:Intelligence" },
@@ -744,7 +748,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
     override val canExport get() = preview == "book-details"
     override fun openUrl(url: String) = Unit
     override val canBrowserSignIn get() = preview.startsWith("oidc-")
-    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "admin-opencode" || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"
+    override val canAdminister get() = preview in setOf("oidc-admin-permissions", "oidc-admin-invite", "oidc-admin-sign-in", "admin-offline-copies") || preview.startsWith("admin-containers-") || preview == "admin-opencode" || preview.startsWith("admin-libraries") || preview == "usage-admin" || preview == "plugins-registry" || preview == "admin-home" || preview == "admin-lending" || preview == "jobs-admin" || preview.startsWith("keys-admin") || preview.startsWith("setup-") || preview == "admin-setup"
     override fun client(server: String, cookies: StoredCookies) = WordPerchClient(server, cookies, this.server.client())
 }
 
@@ -830,6 +834,7 @@ fun main(args: Array<String>) {
         proposalFixture = shot.key.takeIf { it.startsWith("note-proposal") },
         inboxFixture = when (shot.key) { "inbox-loading" -> "hold"; "inbox-failed" -> "down"; "inbox-empty" -> "empty"; else -> null },
         oidcFixture = shot.key.startsWith("oidc-"),
+        oidcScene = shot.key.takeIf { it.startsWith("oidc-") },
         curatedHome = shot.key.startsWith("home-curated"),
         homeAdmin = shot.key == "admin-home",
         setupFixture = when (shot.key) {
@@ -2192,6 +2197,20 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
                     settle()
                     check(!shown("Download books")) { "$name: Discard should close the permissions" }
                 }
+            }
+        }
+        // #138: what each new sign-in scene must show.
+        if (shot.key in setOf("oidc-admin-sign-in", "oidc-sign-in-provider-only", "oidc-pair-scanned")) {
+            fun present(label: String) = onAllNodes(androidx.compose.ui.test.hasText(label, substring = true) or androidx.compose.ui.test.hasContentDescription(label))
+                .fetchSemanticsNodes().isNotEmpty()
+            repeat(10) { if (!present(when (shot.key) { "oidc-admin-sign-in" -> "Permissions by group"; "oidc-pair-scanned" -> "Living room TV"; else -> "Continue with" })) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
+            when (shot.key) {
+                "oidc-admin-sign-in" -> check(present("Identity provider") && present("Redirect URI") && present("Permissions by group") && present("friends")) {
+                    "$name: the owner's sign-in page should show the provider, its redirect URI and the group permissions" }
+                "oidc-sign-in-provider-only" -> check(present("Continue with Household ID") && !present("Your Kavita password")) {
+                    "$name: with password sign-in off, only the provider's button shows" }
+                "oidc-pair-scanned" -> check(present("Pair “Living room TV”?")) { "$name: a scanned TV code should be looked up for approval" }
             }
         }
         // #99: Home's curated rows, shown under their own titles, as shelves or focusable rails, and turned off in Settings.

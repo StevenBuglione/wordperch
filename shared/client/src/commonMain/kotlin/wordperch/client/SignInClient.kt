@@ -39,7 +39,54 @@ import kotlinx.serialization.Serializable
     val oidcLinked: Boolean = false,
     /** The reader's totals, for the owner: counts and reported costs only. */
     val usage: wordperch.study.UsageSummary? = null,
+    /** The email the owner expects this reader to sign in with at the provider (#138). */
+    val signInEmail: String? = null,
+    /** "owner" when the owner set these by hand, "groups" when the provider's groups did, or null for the default. */
+    val setBy: String? = null,
+    /** The provider groups named at the reader's last sign-in. */
+    val groups: List<String> = emptyList(),
 )
+
+/** What members of a provider group may do (#138). A reader in several groups gets everything any of them allows. */
+@Serializable data class GroupPermission(
+    val group: String,
+    val libraries: List<ProviderId>? = null,
+    val download: Boolean = true,
+    val upload: Boolean = true,
+    val metadata: Boolean = true,
+    val intelligence: Boolean = true,
+)
+
+/** The owner's identity provider, password sign-in and group permissions. Never the client secret. */
+@Serializable data class IdentitySetup(
+    /** "environment" when the server's environment sets the provider, "admin" when the owner did, or null. */
+    val source: String? = null,
+    val issuer: String? = null,
+    val clientId: String? = null,
+    val name: String? = null,
+    val hasSecret: Boolean = false,
+    val roleClaim: String = "groups",
+    val adminGroups: List<String> = emptyList(),
+    val readerGroups: List<String> = emptyList(),
+    val redirectUri: String = "",
+    val logoutUri: String = "",
+    val passwordSignIn: Boolean = true,
+    val passwordSignInForced: Boolean = false,
+    val groups: List<GroupPermission> = emptyList(),
+)
+
+/** A null [clientSecret] keeps the kept one; an empty one removes it. */
+@Serializable data class IdentitySetupChange(
+    val issuer: String,
+    val clientId: String,
+    val clientSecret: String? = null,
+    val name: String,
+    val roleClaim: String = "groups",
+    val adminGroups: List<String> = emptyList(),
+    val readerGroups: List<String> = emptyList(),
+)
+@Serializable private data class PasswordSignInChange(val on: Boolean)
+@Serializable private data class ReaderSignInEmail(val email: String?)
 
 /** The sign-in methods this server offers, before anyone signs in. */
 suspend fun WordPerchClient.signInMethods(): SignInMethods = http.get("api/v2/auth/methods").expect()
@@ -62,11 +109,37 @@ suspend fun WordPerchClient.readerPermissions(reader: String): ReaderPermissions
 suspend fun WordPerchClient.changeReaderPermissions(reader: String, permissions: ReaderPermissions): ReaderPermissionsPage =
     change(HttpMethod.Put, "api/v2/admin/readers/$reader/permissions") { json(permissions) }.expect()
 
+suspend fun WordPerchClient.identitySetup(): IdentitySetup = http.get("api/v2/admin/sign-in").expect()
+
+/** Saves the owner's provider after the server checks its discovery document. */
+suspend fun WordPerchClient.saveIdentitySetup(change: IdentitySetupChange): IdentitySetup =
+    change(HttpMethod.Put, "api/v2/admin/sign-in") { json(change) }.expect()
+
+suspend fun WordPerchClient.removeIdentitySetup(): IdentitySetup = change(HttpMethod.Delete, "api/v2/admin/sign-in").expect()
+
+suspend fun WordPerchClient.passwordSignIn(on: Boolean): IdentitySetup =
+    change(HttpMethod.Put, "api/v2/admin/sign-in/password") { json(PasswordSignInChange(on)) }.expect()
+
+suspend fun WordPerchClient.groupPermissions(groups: List<GroupPermission>): IdentitySetup =
+    change(HttpMethod.Put, "api/v2/admin/sign-in/groups") { json(groups) }.expect()
+
+/** Sets or clears the email the owner expects [reader] to sign in with at the provider. */
+suspend fun WordPerchClient.readerSignInEmail(reader: String, email: String?): ReaderPermissionsPage =
+    change(HttpMethod.Put, "api/v2/admin/readers/$reader/sign-in") { json(ReaderSignInEmail(email)) }.expect()
+
+/** Unlinks [reader]'s provider account. */
+suspend fun WordPerchClient.unlinkReaderOidc(reader: String): ReaderPermissionsPage =
+    change(HttpMethod.Delete, "api/v2/admin/readers/$reader/sign-in/oidc").expect()
+
+/** Hands [reader] back to their provider groups, keeping their request limits. */
+suspend fun WordPerchClient.useGroupPermissions(reader: String): ReaderPermissionsPage =
+    change(HttpMethod.Delete, "api/v2/admin/readers/$reader/permissions").expect()
+
 /** What a `?signin=` result code the server sent the browser back with means, for the reader. Null for success. */
 fun signInResultMessage(code: String, provider: String): String? = when (code) {
     "signed_in", "owner_signed_in" -> null
     "oidc_linked" -> "Your $provider account is linked. You can use it to sign in from now on."
-    "oidc_not_linked" -> "That $provider account isn't linked to a reader here yet. Sign in with Kavita once, then link it in Settings."
+    "oidc_not_linked" -> "That $provider account isn't linked to a reader here yet. Ask the owner to add your email, or sign in with Kavita once and link it in Settings."
     "oidc_identity_in_use" -> "That $provider account is already linked to another reader."
     "oidc_role_denied" -> "Your $provider account isn't allowed to use this server. Ask the owner."
     "oidc_cancelled" -> "Sign-in with $provider was cancelled."

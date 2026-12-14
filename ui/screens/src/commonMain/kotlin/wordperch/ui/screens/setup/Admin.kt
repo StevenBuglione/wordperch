@@ -88,6 +88,18 @@ import wordperch.client.agentRuntime
 import wordperch.client.AdminPlugin
 import wordperch.client.AdminReader
 import wordperch.client.ReaderPermissions
+import wordperch.client.GroupPermission
+import wordperch.client.ReaderPermissionsPage
+import wordperch.client.IdentitySetup
+import wordperch.client.IdentitySetupChange
+import wordperch.client.groupPermissions
+import wordperch.client.identitySetup
+import wordperch.client.passwordSignIn
+import wordperch.client.readerSignInEmail
+import wordperch.client.removeIdentitySetup
+import wordperch.client.saveIdentitySetup
+import wordperch.client.unlinkReaderOidc
+import wordperch.client.useGroupPermissions
 import wordperch.study.UsageSummary
 import wordperch.ui.screens.settings.label
 import wordperch.ui.screens.settings.used
@@ -201,6 +213,7 @@ private val places = listOf(
     AdminPlace("", "Overview", WpIcons.layoutGrid),
     AdminPlace("libraries", "Libraries", WpIcons.libraryBig),
     AdminPlace("readers", "Readers and devices", WpIcons.users),
+    AdminPlace("sign-in", "Sign-in", WpIcons.shieldCheck),
     AdminPlace("home", "Home", WpIcons.house),
     AdminPlace("ai", "AI and X-Ray", WpIcons.sparkles),
     AdminPlace("plugins", "Plugins", WpIcons.puzzle),
@@ -319,6 +332,7 @@ private fun PageBody(model: AppModel, page: String, overview: Live<AdminOverview
             when (page) {
                 "libraries" -> LibrariesPage(model, overview)
                 "readers" -> ReadersPage(model, ui)
+                "sign-in" -> SignInPage(model)
                 "ai" -> AiPage(model)
                 "home" -> HomePage(model)
                 "plugins" -> PluginsPage(model, overview)
@@ -1208,6 +1222,7 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                 }
                 WpText("These add to what ${reader.name}'s Kavita account allows. Reading data stays their own either way.",
                     13f, c.text3, Modifier.padding(top = 14.dp), lineHeight = 18f / 13f)
+                ReaderSignInSection(model, reader, loaded, page.reload) { fresh -> draft = fresh.permissions }
             }
             DraftPrompt(draftGuard, "Discard your changes?", "Keep editing", close)
             ProblemLine(problem ?: if (limitsValid(current)) null else "The daily limit can’t be more than the monthly limit.")
@@ -1230,6 +1245,269 @@ private fun PermissionsPanel(model: AppModel, reader: AdminReader, close: () -> 
                 }, enabled = !busy && current != loaded.permissions && limitsValid(current))
             }
         }
+    }
+}
+
+/**
+ * How a reader signs in with the owner's provider (#138): the email the owner expects, whether an account is linked,
+ * and whether the provider's groups or the owner set their permissions.
+ */
+@Composable
+private fun ReaderSignInSection(model: AppModel, reader: AdminReader, page: ReaderPermissionsPage, reload: () -> Unit,
+                                changed: (ReaderPermissionsPage) -> Unit) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val actions = rememberActions()
+    val email = remember(page.signInEmail) { TextFieldState(page.signInEmail.orEmpty()) }
+    SectionLabel("Sign-in", Modifier.padding(top = 22.dp))
+    when (page.setBy) {
+        "groups" -> WpText("Set by ${reader.name}'s provider groups" + (if (page.groups.isEmpty()) "." else ": ${page.groups.joinToString(", ")}.") +
+            " Saving a change here sets them by hand instead.", 13f, c.text3, Modifier.padding(horizontal = 4.dp), lineHeight = 18f / 13f)
+        "owner" -> if (page.oidcLinked) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            WpText("You set these by hand. The provider's groups don't change them.", 13f, c.text3, Modifier.weight(1f), lineHeight = 18f / 13f)
+            WpButton("Use groups", { actions.run("groups") { changed(client.useGroupPermissions(reader.id)); reload() } },
+                kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WpText("Sign-in email", 16f, c.text1, weight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val save = {
+                actions.run("email", "Saved.") {
+                    changed(client.readerSignInEmail(reader.id, email.text.toString().trim().ifEmpty { null }))
+                    reload()
+                }
+            }
+            WpField(email, "name@example.com", Modifier.weight(1f), icon = null, keyboard = androidx.compose.ui.text.input.KeyboardType.Email, onDone = { save() })
+            WpButton("Save", { save() }, kind = ButtonKind.SECONDARY, compact = true,
+                enabled = actions.busy == null && email.text.toString().trim() != page.signInEmail.orEmpty())
+        }
+        WpText("When ${reader.name} signs in at your provider with this email, and the provider has verified it, their account is linked to them.",
+            13f, c.text3, lineHeight = 18f / 13f)
+    }
+    if (page.oidcLinked) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        WpText("Provider account linked", 15f, c.text2, Modifier.weight(1f))
+        WpButton("Unlink", { actions.run("unlink", "Unlinked.") { changed(client.unlinkReaderOidc(reader.id)); reload() } },
+            kind = ButtonKind.SECONDARY, compact = true, enabled = actions.busy == null)
+    }
+    actions.message?.let { WpText(it, 13f, c.text2, Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }) }
+}
+
+/* Sign-in (#138). */
+
+/** What a sign-in setup refusal means, for the owner. */
+private fun signInSetupProblem(e: Throwable): String = when ((e as? ApiException)?.code) {
+    "oidc_unavailable" -> "The provider didn't answer at that address. Check the issuer URL."
+    "oidc_issuer_mismatch" -> "The provider names a different issuer. Copy the issuer URL exactly as your provider shows it."
+    "oidc_pkce_unsupported" -> "The provider doesn't support PKCE, which WordPerch requires."
+    "oidc_misconfigured" -> "Check the issuer URL (https), the client ID and the provider's name (40 characters at most)."
+    "oidc_secret_unavailable" -> "The kept client secret can't be opened. Enter it again."
+    "oidc_managed_by_environment" -> "The server's environment sets the provider. Change it there."
+    "oidc_required" -> "Set up a provider first, so readers have another way in."
+    "password_sign_in_required" -> "Turn password sign-in back on first, so readers have a way in."
+    "email_in_use" -> "Another reader already has that email."
+    "invalid_email" -> "That doesn't look like an email address."
+    "invalid_permissions" -> "Name each group once, in 128 characters at most."
+    else -> adminProblem(e)
+}
+
+@Composable
+private fun SignInPage(model: AppModel) {
+    val c = wp.colors
+    val client = model.client ?: return
+    val live = rememberLive(client) { client.identitySetup() }
+    var setup by remember { mutableStateOf<IdentitySetup?>(null) }
+    LaunchedEffect(live.value) { live.value?.let { setup = it } }
+    PageHeader("Sign-in", "How readers sign in: your identity provider, Kavita passwords and what each provider group may do.")
+    val value = setup
+    if (value == null) {
+        Pending(live.problem, live.reload)
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        ProviderSection(client, value) { setup = it }
+        PasswordSection(client, value) { setup = it }
+        if (value.source != null) GroupSection(client, value) { setup = it }
+    }
+}
+
+@Composable
+private fun ProviderSection(client: wordperch.client.WordPerchClient, setup: IdentitySetup, saved: (IdentitySetup) -> Unit) {
+    val c = wp.colors
+    val actions = rememberActions()
+    var problem by remember { mutableStateOf<String?>(null) }
+    Column {
+        SectionLabel("Identity provider")
+        if (setup.source == "environment") {
+            SettingLine("Name", setup.name.orEmpty())
+            SettingLine("Issuer", setup.issuer.orEmpty())
+            SettingLine("Client ID", setup.clientId.orEmpty())
+            Note("The server's environment sets this provider (WORDPERCH_OIDC_*). Change it there and restart the server.")
+            return@Column
+        }
+        val name = remember(setup) { TextFieldState(setup.name.orEmpty()) }
+        val issuer = remember(setup) { TextFieldState(setup.issuer.orEmpty()) }
+        val clientId = remember(setup) { TextFieldState(setup.clientId.orEmpty()) }
+        val secret = remember(setup) { TextFieldState() }
+        val admins = remember(setup) { TextFieldState(setup.adminGroups.joinToString(", ")) }
+        val readers = remember(setup) { TextFieldState(setup.readerGroups.joinToString(", ")) }
+        fun list(state: TextFieldState) = state.text.toString().split(',').map(String::trim).filter(String::isNotEmpty)
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 8.dp).widthIn(max = 720.dp)) {
+            AdminField("Name on the sign-in button", name, "Household ID")
+            AdminField("Issuer URL", issuer, "https://id.example.com/application/o/wordperch/")
+            AdminField("Client ID", clientId, "wordperch")
+            AdminField("Client secret", secret, if (setup.hasSecret) "Kept. Enter a new one to replace it." else "Leave empty for a public client", secret = true)
+            AdminField("Administrator groups", admins, "Members may administer this server. Separate with commas.")
+            AdminField("Reader groups", readers, "Only members may sign in. Empty: any linked account.")
+        }
+        WpText("Register these at your provider:", 14f, c.text2, Modifier.padding(top = 18.dp))
+        AddressLine("Redirect URI", setup.redirectUri)
+        AddressLine("Back-channel logout", setup.logoutUri)
+        ProblemLine(problem)
+        actions.message?.let { Note(it) }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+            if (setup.source == "admin") WpButton("Remove", {
+                problem = null
+                actions.run("remove", "Removed. Readers sign in with Kavita.") {
+                    try { saved(client.removeIdentitySetup()) } catch (e: ApiException) { problem = signInSetupProblem(e) }
+                }
+            }, kind = ButtonKind.SECONDARY, enabled = actions.busy == null)
+            WpButton(if (actions.busy == "save") "Checking…" else "Save", {
+                problem = null
+                actions.run("save", "Saved. Readers can sign in with ${name.text.toString().trim()}.") {
+                    try {
+                        saved(client.saveIdentitySetup(IdentitySetupChange(issuer.text.toString().trim(), clientId.text.toString().trim(),
+                            secret.text.toString().takeIf(String::isNotEmpty), name.text.toString().trim(), setup.roleClaim, list(admins), list(readers))))
+                    } catch (e: ApiException) {
+                        problem = signInSetupProblem(e)
+                    }
+                }
+            }, enabled = actions.busy == null && issuer.text.isNotBlank() && clientId.text.isNotBlank() && name.text.isNotBlank())
+        }
+    }
+}
+
+@Composable
+private fun PasswordSection(client: wordperch.client.WordPerchClient, setup: IdentitySetup, saved: (IdentitySetup) -> Unit) {
+    val c = wp.colors
+    val actions = rememberActions()
+    var problem by remember { mutableStateOf<String?>(null) }
+    Column {
+        SectionLabel("Kavita passwords")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                WpText("Sign in with Kavita", 16f, c.text1, weight = FontWeight.Medium)
+                WpText(when {
+                    setup.passwordSignInForced -> "The server's environment keeps this on (WORDPERCH_PASSWORD_SIGN_IN=on)."
+                    setup.source == null -> "Readers sign in with their Kavita password or key. Set up a provider to turn this off."
+                    setup.passwordSignIn -> "Readers may use their Kavita password or key as well as ${setup.name ?: "your provider"}."
+                    else -> "Readers sign in with ${setup.name ?: "your provider"} only. An invited reader still joins with Kavita once."
+                }, 13f, c.text3, lineHeight = 18f / 13f)
+            }
+            Toggle(setup.passwordSignIn, "Sign in with Kavita", enabled = actions.busy == null && setup.source != null && !setup.passwordSignInForced) { on ->
+                problem = null
+                actions.run("password") {
+                    try { saved(client.passwordSignIn(on)) } catch (e: ApiException) { problem = signInSetupProblem(e) }
+                }
+            }
+        }
+        if (!setup.passwordSignIn) Note("If the provider stops working, set WORDPERCH_PASSWORD_SIGN_IN=on on the server to sign in with Kavita again.")
+        ProblemLine(problem)
+    }
+}
+
+@Composable
+private fun GroupSection(client: wordperch.client.WordPerchClient, setup: IdentitySetup, saved: (IdentitySetup) -> Unit) {
+    val c = wp.colors
+    val actions = rememberActions()
+    var problem by remember { mutableStateOf<String?>(null) }
+    var draft by remember(setup.groups) { mutableStateOf(setup.groups) }
+    val adding = rememberTextFieldState()
+    Column {
+        SectionLabel("Permissions by group")
+        WpText("Each sign-in sets a reader's permissions from their groups. A reader in several gets everything any of them allows. " +
+            "Readers you set by hand in Readers and devices keep your choice.", 13f, c.text3, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), lineHeight = 18f / 13f)
+        if (draft.isNotEmpty() && wp.isPhone) draft.forEachIndexed { index, group ->
+            fun set(change: GroupPermission) { draft = draft.toMutableList().also { it[index] = change } }
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).background(c.fill2).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        WpText(group.group, 16f, c.text1, weight = FontWeight.SemiBold, maxLines = 1)
+                        WpText(group.libraries?.let { "${it.size} libraries" } ?: "All libraries", 13f, c.text3, maxLines = 1)
+                    }
+                    WpButton("Remove", { draft = draft - group }, kind = ButtonKind.DIMMED, compact = true)
+                }
+                PermissionRow("Download books", null, group.download) { set(group.copy(download = it)) }
+                PermissionRow("Upload files", null, group.upload) { set(group.copy(upload = it)) }
+                PermissionRow("Edit metadata", null, group.metadata) { set(group.copy(metadata = it)) }
+                PermissionRow("Intelligence", null, group.intelligence) { set(group.copy(intelligence = it)) }
+            }
+        } else if (draft.isNotEmpty()) {
+            TableHead("Group" to 2f, "Download" to 1f, "Upload" to 1f, "Metadata" to 1f, "Intelligence" to 1f, "" to .6f)
+            draft.forEachIndexed { index, group ->
+                fun set(change: GroupPermission) { draft = draft.toMutableList().also { it[index] = change } }
+                TableRow {
+                    Column(Modifier.weight(2f)) {
+                        WpText(group.group, 15f, c.text1, weight = FontWeight.Medium, maxLines = 1)
+                        WpText(group.libraries?.let { "${it.size} libraries" } ?: "All libraries", 13f, c.text3, maxLines = 1)
+                    }
+                    Box(Modifier.weight(1f)) { Toggle(group.download, "${group.group}: Download") { set(group.copy(download = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.upload, "${group.group}: Upload") { set(group.copy(upload = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.metadata, "${group.group}: Metadata") { set(group.copy(metadata = it)) } }
+                    Box(Modifier.weight(1f)) { Toggle(group.intelligence, "${group.group}: Intelligence") { set(group.copy(intelligence = it)) } }
+                    Box(Modifier.weight(.6f), contentAlignment = Alignment.CenterEnd) {
+                        val i = rememberInteraction()
+                        Box(Modifier.size(32.dp).clip(CircleShape).semantics { contentDescription = "Remove ${group.group}" }
+                            .wpTap(i, { draft = draft - group }).background(c.control), contentAlignment = Alignment.Center) { WpIconView(WpIcons.x, 14f, c.text2) }
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val add = {
+                val name = adding.text.toString().trim()
+                if (name.isNotEmpty() && draft.none { it.group == name }) {
+                    draft = draft + GroupPermission(name)
+                    adding.clearText()
+                }
+            }
+            WpField(adding, "Group name, as the provider sends it", Modifier.weight(1f), icon = null, onDone = { add() })
+            WpButton("Add group", { add() }, kind = ButtonKind.SECONDARY, compact = true, enabled = adding.text.isNotBlank())
+        }
+        ProblemLine(problem)
+        actions.message?.let { Note(it) }
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.End) {
+            WpButton("Save groups", {
+                problem = null
+                actions.run("groups", "Saved. Each reader's next sign-in uses them.") {
+                    try { saved(client.groupPermissions(draft)) } catch (e: ApiException) { problem = signInSetupProblem(e) }
+                }
+            }, enabled = actions.busy == null && draft != setup.groups)
+        }
+    }
+}
+
+/** An address the owner copies into the provider: beside its label on a wide screen, under it on a phone, whole. */
+@Composable
+private fun AddressLine(label: String, value: String) {
+    val c = wp.colors
+    if (!wp.isPhone) return SettingLine(label, value)
+    val rule = c.hairline
+    Column(Modifier.fillMaxWidth().drawBehind { drawLine(rule, Offset(0f, size.height - 0.5f), Offset(size.width, size.height - 0.5f), 1f) }
+        .padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        WpText(label, 15f, c.text1, weight = FontWeight.Medium)
+        WpText(value, 14f, c.text3, lineHeight = 20f / 14f)
+    }
+}
+
+@Composable
+private fun AdminField(label: String, state: TextFieldState, placeholder: String, secret: Boolean = false) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        WpText(label, 14f, wp.colors.text2, weight = FontWeight.Medium)
+        WpField(state, placeholder, Modifier.fillMaxWidth(), icon = null, secret = secret)
     }
 }
 

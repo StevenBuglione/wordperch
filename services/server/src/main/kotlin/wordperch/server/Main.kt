@@ -287,7 +287,8 @@ private fun run(args: Array<String>) {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
             wordperch(store, config, setup, localProvider, registry, plugins, push,
                 demo = previewRoutes(env), oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns,
-                automationOptions = automationOptions,
+                automationOptions = automationOptions, oidcAllowHttp = env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
+                passwordSignInForced = env["WORDPERCH_PASSWORD_SIGN_IN"] == "on",
                 backups = env["WORDPERCH_BACKUP_DIR"]?.let { Path(it).toAbsolutePath().normalize() } ?: state.resolve("backups"))
         }.start(wait = true)
     } finally {
@@ -340,6 +341,10 @@ internal fun Application.wordperch(
     automationClock: java.time.Clock = java.time.Clock.systemUTC(),
     /** Where backups started from Admin → Jobs go; by default a folder beside the database. */
     backups: java.nio.file.Path = store.statePath.resolve("backups"),
+    /** Plain HTTP to a provider on a private network (WORDPERCH_ALLOW_PRIVATE_HTTP). */
+    oidcAllowHttp: Boolean = false,
+    /** WORDPERCH_PASSWORD_SIGN_IN=on keeps password sign-in on, whatever the owner chose. */
+    passwordSignInForced: Boolean = false,
 ) {
     // The job queue (#150): a restart resumes what the last process left running.
     val jobs = wordperch.server.jobs.Jobs(store)
@@ -347,6 +352,9 @@ internal fun Application.wordperch(
     setup?.jobs = jobs
     jobs.start()
     monitor.subscribe(io.ktor.server.application.ApplicationStopping) { jobs.close() }
+    // The environment's provider wins; otherwise the owner's from Admin, rebuilt whenever they change it.
+    val identity = wordperch.server.auth.IdentityProvider(store, oidc, providerSessions, { setup?.active },
+        (config.origins.firstOrNull { it.startsWith("https://") } ?: config.origins.first()) + config.base, oidcAllowHttp, passwordSignInForced)
     val automations = if (setup == null) null else wordperch.server.automation.AutomationService(
         store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock)
     // Readers' automations deliver their events every few seconds; a failure waits for its retry time (#108).
@@ -442,11 +450,11 @@ internal fun Application.wordperch(
         }
     }
     // Identity-provider sign-ins end when the provider ends them; see ProviderSessions for the time bounds.
-    if (providerSessions != null) launch(Dispatchers.IO) {
+    launch(Dispatchers.IO) {
         while (isActive) {
             delay(60_000)
             try {
-                providerSessions.round()
+                identity.sessions?.round()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
@@ -456,7 +464,7 @@ internal fun Application.wordperch(
     }
     // Claude for readers waits for the owner's own switch (#155); the other providers are on as the operator listed them.
     aiSignIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) }
-    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, oidc, providerSessions, agentRuntime, agentImages, aiSignIns,
+    val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, demo, identity, agentRuntime, agentImages, aiSignIns,
         automations, jobs, agentEgress, agentRuns)
     install(ContentNegotiation) { json() }
     install(RateLimit) {
@@ -585,9 +593,8 @@ internal class ServerContext(
     val push: PushOptions = PushOptions(null, false, "mailto:wordperch@localhost"),
     val pushSender: PushSender = PushSender(push.subject, push.relay, push.allowPrivate, push.relaySecret),
     val demo: RuntimeBroker? = null,
-    /** The owner's identity provider, when one is configured. */
-    val oidc: wordperch.server.auth.OpenIdConnect? = null,
-    val providerSessions: wordperch.server.auth.ProviderSessions? = null,
+    /** The owner's identity provider, from the environment or set up in Admin (#138). */
+    val identity: wordperch.server.auth.IdentityProvider = wordperch.server.auth.IdentityProvider(store),
     /** The container engine and agent programs, for the owner's status (#178). */
     val agentRuntime: wordperch.server.admin.AgentRuntimeProbe = wordperch.server.admin.AgentRuntimeProbe.system(),
     /** The agent images' update schedule and its results (#154). */
@@ -606,4 +613,7 @@ internal class ServerContext(
     /** The AI providers readers sign in to with their own accounts (#101): none until the owner or operator turns one on. */
     val aiSignIns: wordperch.server.providers.AiSignIns
         get() = fixedSignIns.takeIf { it.listsAny } ?: setup?.accounts?.signIns ?: fixedSignIns
+    /** The identity provider readers sign in with now, or null when none is set. */
+    val oidc: wordperch.server.auth.OpenIdConnect? get() = identity.oidc
+    val providerSessions: wordperch.server.auth.ProviderSessions? get() = identity.sessions
 }

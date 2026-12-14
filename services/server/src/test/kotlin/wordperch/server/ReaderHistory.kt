@@ -207,6 +207,14 @@ internal object ReaderHistory {
             "UPDATE library_member SET reader_accounts=1 WHERE connection_id='shelf'",
             "INSERT INTO library_member_account VALUES('alice', 'shelf', '42', 'alice-at-the-shelf', 1700002000)",
         ),
+        // #138: the owner's provider set up in Admin, a reader's sign-in email and permissions from provider groups.
+        80 to listOf(
+            "INSERT INTO server_secret VALUES('oidc.client_secret', X'0A0B0C', 1700002000)",
+            "INSERT INTO reader_sign_in_email VALUES('alice', 'alice@example.test', 1700002000)",
+            "INSERT INTO oidc_group_permission VALUES('family', NULL, 1, 0, 1, 1, 1700002000), ('friends', '[\"1\"]', 0, 0, 0, 1, 1700002000)",
+            "UPDATE reader_permission SET set_by='groups' WHERE principal_id='bob'",
+            "UPDATE reader_oidc_identity SET groups='[\"family\"]' WHERE subject='subject-alice'",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -282,7 +290,7 @@ internal object ReaderHistory {
         Fact("Intelligence preferences", 49, "SELECT * FROM ai_preference ORDER BY 1"),
         Fact("Intelligence book policy", 49, "SELECT * FROM ai_book_policy ORDER BY 1, 2"),
         Fact("reader permissions", 52, "SELECT principal_id, libraries, download, upload, metadata, intelligence, updated_at FROM reader_permission ORDER BY 1"),
-        Fact("sign-in identities", 52, "SELECT * FROM reader_oidc_identity ORDER BY 1, 2"),
+        Fact("sign-in identities", 52, "SELECT issuer, subject, principal_id, role, linked_at, signed_in_at FROM reader_oidc_identity ORDER BY 1, 2"),
         Fact("work aliases", 55, "SELECT * FROM work_alias ORDER BY 1"),
         Fact("work link decisions", 55, "SELECT * FROM work_link_decision ORDER BY 1, 2"),
         Fact("chapter completions", 57, "SELECT * FROM reader_chapter_completion ORDER BY 1, 2, 3"),
@@ -309,6 +317,11 @@ internal object ReaderHistory {
         Fact("scripts' API keys", 78, "SELECT id, principal_id, kind, label, hint, hex(verifier), scopes, libraries, created_at, expires_at, last_used_at, revoked_at FROM api_key WHERE kind='script' ORDER BY id"),
         Fact("API key uses", 78, "SELECT * FROM api_key_use ORDER BY id"),
         Fact("readers' own accounts on other libraries", 79, "SELECT m.connection_id, m.reader_accounts, a.reader_id, a.upstream_id, a.account_name, a.linked_at FROM library_member m LEFT JOIN library_member_account a ON a.connection_id=m.connection_id ORDER BY 1, 3"),
+        Fact("the owner's provider secret, sealed", 80, "SELECT name, hex(ciphertext), updated_at FROM server_secret ORDER BY 1"),
+        Fact("sign-in emails", 80, "SELECT * FROM reader_sign_in_email ORDER BY 1"),
+        Fact("group permissions", 80, "SELECT * FROM oidc_group_permission ORDER BY 1"),
+        Fact("who set each reader's permissions", 80, "SELECT principal_id, set_by FROM reader_permission ORDER BY 1"),
+        Fact("each provider account's groups", 80, "SELECT issuer, subject, groups FROM reader_oidc_identity ORDER BY 1, 2"),
         Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
         Fact("shelves", 74, "SELECT * FROM reader_shelf ORDER BY id"),
         Fact("shelf books", 74, "SELECT * FROM reader_shelf_book ORDER BY shelf_id, position"),

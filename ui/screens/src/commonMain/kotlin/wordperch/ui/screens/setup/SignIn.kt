@@ -182,6 +182,7 @@ private fun signInProblem(e: Throwable): String = when (e) {
         "invalid_invitation_format" -> "That invitation code looks incomplete. Copy it again."
         "invitation_invalid_or_expired" -> "That invitation code has expired or was already used. Ask the owner for a new one."
         "invitation_limit" -> "This server has as many readers as it allows. Ask the owner."
+        "password_sign_in_off" -> "This server signs readers in with its identity provider. Use the button below."
         else -> failure(e).message
     }
     else -> failure(e).message
@@ -206,6 +207,8 @@ fun SignInScreen(model: AppModel) {
         value = if (model.platform.canBrowserSignIn) runCatching { model.client?.signInMethods() }.getOrNull() else null
     }
     val provider = methods?.oidc?.name
+    // The owner may turn Kavita sign-in off once a provider is set up; an invited reader still joins with Kavita once.
+    val passwords = methods?.kavita != false || provider == null || withInvite
     // Back from the provider: say what happened, once.
     var problem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(model.signInResult, provider) {
@@ -287,7 +290,7 @@ fun SignInScreen(model: AppModel) {
                         Modifier.semantics { heading() }, weight = FontWeight.SemiBold, letterSpacing = -0.5f)
                     ServerCard(host, compact = compactServer) { model.forgetServer() }
                     if (split) invitationAction()
-                    if (!phone && !short) WpText(
+                    if (!phone && !short && passwords) WpText(
                         if (withKey) "Use the API key from your Kavita account settings." else "Sign in with your Kavita account.",
                         16f, c.text3, lineHeight = 23f / 16f)
                 }
@@ -296,6 +299,16 @@ fun SignInScreen(model: AppModel) {
                     val fieldHeight = if (phone) 50.dp else 48.dp
                     val fieldRadius = if (phone) 14.dp else 12.dp
                     val fieldText = if (phone) 17f else 16f
+                    if (!passwords) {
+                        WpText("Sign in with your $provider account.", 16f, c.text3, lineHeight = 23f / 16f)
+                        problem?.let {
+                            WpText(it, 14f, c.error, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, lineHeight = 20f / 14f)
+                        }
+                        WpButton("Continue with $provider", { model.client?.let { model.platform.navigate(it.oidcStartUrl()) } },
+                            Modifier.fillMaxWidth(), icon = WpIcons.shieldCheck, lifted = true)
+                        if (!split) invitationAction()
+                        return@Column
+                    }
                     if (withKey) {
                         Labelled("API key", labels) {
                             WpField(key, "Paste your Kavita API key", Modifier.fillMaxWidth(), icon = null, secret = true, onDone = { go() },

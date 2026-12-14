@@ -112,12 +112,6 @@ internal fun Route.sessionRoutes(ctx: ServerContext) {
                 call.error(HttpStatusCode.UnprocessableEntity, "invalid_credentials_format")
                 return@post
             }
-            // A username and password are traded for the account's key right away and then forgotten.
-            val key = if (withPassword) library.kavitaKey(username, password) else request?.key?.trim().orEmpty()
-            if (!key.matches(kavitaKeyFormat)) {
-                call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
-                return@post
-            }
             val invitation = request?.invitation?.trim()?.takeIf(String::isNotEmpty)
             if (invitation != null && !claimFormat.matches(invitation)) {
                 call.error(HttpStatusCode.UnprocessableEntity, "invalid_invitation_format")
@@ -125,6 +119,19 @@ internal fun Route.sessionRoutes(ctx: ServerContext) {
             }
             // The owner's browser admits its own Kavita account without an invitation (#76).
             val owner = withContext(Dispatchers.IO) { store.ownerForSession(call.request.cookies[cookieName]) } != null
+            // With password sign-in off, readers sign in with the owner's provider; a new reader's invitation still
+            // joins them once, so the owner can name their email before they first sign in (#138). The owner's own
+            // browser can always reach its account.
+            if (invitation == null && !owner && !withContext(Dispatchers.IO) { ctx.identity.passwordSignIn() }) {
+                call.error(HttpStatusCode.Forbidden, "password_sign_in_off")
+                return@post
+            }
+            // A username and password are traded for the account's key right away and then forgotten.
+            val key = if (withPassword) library.kavitaKey(username, password) else request?.key?.trim().orEmpty()
+            if (!key.matches(kavitaKeyFormat)) {
+                call.error(HttpStatusCode.UnprocessableEntity, "invalid_key_format")
+                return@post
+            }
             val token = library.signIn(key, invitation, owner)
             call.response.cookies.append(Cookie(readerCookie, token, httpOnly = true, secure = origin.startsWith("https:"),
                 maxAge = Store.READER_COOKIE_SECONDS, path = config.base.ifEmpty { "/" }, extensions = mapOf("SameSite" to "Strict")))

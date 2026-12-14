@@ -127,6 +127,10 @@ internal data class OidcIdentity(
     /** The provider's session ID, for a back-channel logout that names the session rather than the account. */
     val sid: String? = null,
     val refreshToken: String? = null,
+    /** The account's email, only when the provider says it verified it, in lower case; matches a reader the owner named (#138). */
+    val email: String? = null,
+    /** The values of the role claim, such as the account's groups; the owner maps them to permissions (#138). */
+    val groups: Set<String> = emptySet(),
 ) {
     override fun toString() = "OidcIdentity(issuer=$issuer, subject=$subject, role=$role)"
 }
@@ -221,7 +225,8 @@ internal class OpenIdConnect(
             ?: throw OidcFailure("oidc_token_invalid")
         val name = listOf("preferred_username", "name", "email").firstNotNullOfOrNull { (claims[it] as? JsonPrimitive)?.contentOrNull }
             ?.trim()?.take(128)?.takeIf { it.isNotEmpty() && it.none(Char::isISOControl) }
-        return OidcIdentity(endpoints.issuer, subject, name, role(claims), sid(claims), refreshToken(body))
+        return OidcIdentity(endpoints.issuer, subject, name, role(claims), sid(claims), refreshToken(body), verifiedEmail(claims),
+            claimValues(claims, settings.roleClaim).filter { it.length <= 128 && it.none(Char::isISOControl) }.take(64).toSet())
     }
 
     /**
@@ -294,6 +299,13 @@ internal class OpenIdConnect(
 
     private fun sid(claims: JsonObject) =
         (claims["sid"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() && it.length <= 255 }
+
+    /** The email the provider verified (`email_verified` true, as a boolean or the string "true"), or null. */
+    private fun verifiedEmail(claims: JsonObject): String? {
+        val verified = (claims["email_verified"] as? JsonPrimitive)?.let { it.content == "true" } ?: false
+        return (claims["email"] as? JsonPrimitive)?.takeIf { verified && it.isString }?.content?.trim()?.lowercase()
+            ?.takeIf { normalEmail(it) != null }
+    }
 
     /** "administrator", "reader", or null when the claims grant neither. */
     internal fun role(claims: JsonObject): String? {
@@ -426,6 +438,12 @@ internal class OpenIdConnect(
 }
 
 internal fun randomToken(): String = wordperch.server.install.secretToken()
+
+/** An email in the shape `local@domain`, trimmed and in lower case, or null. Not a full RFC 5322 check: it only has to match. */
+internal fun normalEmail(raw: String): String? = raw.trim().lowercase().takeIf {
+    it.length in 3..254 && it.none { c -> c.isWhitespace() || c.isISOControl() } && it.count { c -> c == '@' } == 1 &&
+        it.substringBefore('@').isNotEmpty() && '.' in it.substringAfter('@') && !it.endsWith('.')
+}
 
 private fun base64Url(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 private fun enc(value: String) = URLEncoder.encode(value, StandardCharsets.UTF_8)

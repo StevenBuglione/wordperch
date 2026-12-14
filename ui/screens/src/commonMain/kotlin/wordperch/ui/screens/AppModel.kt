@@ -839,6 +839,8 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             if (value != null && (session != null || (!starting && ownerTour(value)))) applyTour()
         }
 
+    private val pairCode = Regex("[A-Za-z0-9-]{4,16}")
+
     /** A tour to the admin or setup, which needs no reader session. */
     private fun ownerTour(spec: String) = spec == "setup" || spec == "admin" || spec.startsWith("admin:")
 
@@ -1011,6 +1013,30 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)
+
+    /**
+     * A TV's pairing code from its scanned QR code (`?pair=`), found in Settings → Devices once the reader is signed in
+     * (#138). Kept for ten minutes so it survives the identity provider's sign-in, which reloads the page.
+     */
+    var pendingPair by mutableStateOf<String?>(null)
+
+    /** Takes [code] from a scanned QR code, or the one kept before a provider sign-in when there's none. */
+    fun pairFromLink(code: String?, now: Long) {
+        val store = platform.store
+        val valid = code?.trim()?.takeIf { pairCode.matches(it) }
+        val kept = store.get("pair.pending")?.split(' ')?.takeIf { it.size == 2 && now - (it[1].toLongOrNull() ?: 0L) in 0L..600L }?.get(0)
+        val chosen = valid ?: kept
+        if (chosen == null) { store.remove("pair.pending"); return }
+        if (valid != null) store.put("pair.pending", "$valid $now")
+        pendingPair = chosen
+        tour = "settings:Devices"
+    }
+
+    /** The scanned code was looked up; it isn't offered again. */
+    fun pairTaken() {
+        pendingPair = null
+        platform.store.remove("pair.pending")
+    }
 
     /** What Ctrl+F (Cmd+F) does on the screen showing: in a book, search in it. Null where it does nothing. */
     var onFind: (() -> Unit)? = null

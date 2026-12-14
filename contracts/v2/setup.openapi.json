@@ -2297,7 +2297,39 @@
           "404": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
-      }
+      },
+      "delete": {"operationId": "useGroupPermissions", "summary": "Hands the reader back to their provider groups, keeping the owner's request limits",
+        "responses": {"200": {"description": "The reader's permissions, now from their groups", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/admin/readers/{id}/sign-in": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "put": {"operationId": "setReaderSignInEmail", "summary": "Sets or clears the email the owner expects this reader to sign in with at the provider",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderSignInEmail"}}}},
+        "responses": {"200": {"description": "The reader's permissions page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/admin/readers/{id}/sign-in/oidc": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}],
+      "delete": {"operationId": "unlinkReaderProviderAccount", "summary": "Unlinks the reader's identity-provider account",
+        "responses": {"200": {"description": "The reader's permissions page", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/admin/sign-in": {
+      "get": {"operationId": "adminSignIn", "summary": "The owner's identity provider, password sign-in and group permissions",
+        "responses": {"200": {"description": "Sign-in as the owner set it up; never the client secret", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}}},
+      "put": {"operationId": "setAdminSignIn", "summary": "Sets up the identity provider after checking its discovery document",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetupChange"}}}},
+        "responses": {"200": {"description": "Sign-in as now set up", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}}, "403": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}}},
+      "delete": {"operationId": "removeAdminSignIn", "summary": "Removes the identity provider; refused while password sign-in is off",
+        "responses": {"200": {"description": "Sign-in as now set up", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}}, "403": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/admin/sign-in/password": {
+      "put": {"operationId": "setPasswordSignIn", "summary": "Turns Kavita password and key sign-in on or off; off needs a provider",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PasswordSignInChange"}}}},
+        "responses": {"200": {"description": "Sign-in as now set up", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}}, "403": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}}}
+    },
+    "/api/v2/admin/sign-in/groups": {
+      "put": {"operationId": "setGroupPermissions", "summary": "Replaces the permissions for each provider group",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "array", "maxItems": 50, "items": {"$ref": "#/components/schemas/GroupPermission"}}}}},
+        "responses": {"200": {"description": "Sign-in as now set up", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/IdentitySetup"}}}}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "409": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}}}
     },
     "/api/v2/admin/home": {"get": {"operationId": "adminHome", "summary": "The owner's Home controls with today's and tomorrow's editions", "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}, "put": {"operationId": "updateAdminHome", "summary": "Turns the household model, a theme or freezing on or off, or pins a theme", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeChange"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
     "/api/v2/admin/home/dates": {"post": {"operationId": "addAdminHomeDate", "summary": "Adds a date of the owner's, such as a book club meeting", "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHomeDateInput"}}}}, "responses": {"200": {"description": "The owner's Home controls and editions", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminHome"}}}}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}}},
@@ -8096,6 +8128,39 @@
           "monthlyRequests": {"type": ["integer", "null"], "minimum": 1, "maximum": 100000, "description": "Requests sent to a model in any 30 days; null for no limit. Never below dailyRequests."}
         }
       },
+      "ReaderSignInEmail": {"type": "object", "additionalProperties": false, "properties": {"email": {"type": ["string", "null"]}}},
+      "GroupPermission": {
+        "type": "object", "additionalProperties": false, "required": ["group"],
+        "description": "What members of a provider group may do. A reader in several groups gets everything any of them allows.",
+        "properties": {
+          "group": {"type": "string", "maxLength": 128},
+          "libraries": {"type": ["array", "null"], "items": {"$ref": "#/components/schemas/ProviderId"}},
+          "download": {"type": "boolean"}, "upload": {"type": "boolean"}, "metadata": {"type": "boolean"}, "intelligence": {"type": "boolean"}
+        }
+      },
+      "IdentitySetup": {
+        "type": "object", "additionalProperties": false, "required": ["redirectUri", "logoutUri"],
+        "description": "The owner's identity provider, password sign-in and group permissions. Never holds the client secret.",
+        "properties": {
+          "source": {"type": ["string", "null"], "enum": ["environment", "admin", null]},
+          "issuer": {"type": ["string", "null"]}, "clientId": {"type": ["string", "null"]}, "name": {"type": ["string", "null"]},
+          "hasSecret": {"type": "boolean"}, "roleClaim": {"type": "string"},
+          "adminGroups": {"type": "array", "items": {"type": "string"}}, "readerGroups": {"type": "array", "items": {"type": "string"}},
+          "redirectUri": {"type": "string"}, "logoutUri": {"type": "string"},
+          "passwordSignIn": {"type": "boolean"}, "passwordSignInForced": {"type": "boolean"},
+          "groups": {"type": "array", "items": {"$ref": "#/components/schemas/GroupPermission"}}
+        }
+      },
+      "IdentitySetupChange": {
+        "type": "object", "additionalProperties": false, "required": ["issuer", "clientId", "name"],
+        "properties": {
+          "issuer": {"type": "string"}, "clientId": {"type": "string"},
+          "clientSecret": {"type": ["string", "null"], "description": "Null keeps the kept secret; empty removes it"},
+          "name": {"type": "string"}, "roleClaim": {"type": "string"},
+          "adminGroups": {"type": "array", "items": {"type": "string"}}, "readerGroups": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "PasswordSignInChange": {"type": "object", "additionalProperties": false, "required": ["on"], "properties": {"on": {"type": "boolean"}}},
       "ReaderPermissionsPage": {
         "type": "object",
         "additionalProperties": false,
@@ -8110,6 +8175,9 @@
           },
           "librariesAvailable": {"type": "boolean"},
           "oidcLinked": {"type": "boolean"},
+          "signInEmail": {"type": ["string", "null"], "description": "The email the owner expects this reader to sign in with at the provider"},
+          "setBy": {"type": ["string", "null"], "enum": ["owner", "groups", null], "description": "Who set these permissions; null for the default"},
+          "groups": {"type": "array", "items": {"type": "string"}, "description": "The provider groups named at the reader's last sign-in"},
           "usage": {"$ref": "#/components/schemas/UsageSummary"}
         }
       },

@@ -261,6 +261,7 @@ fun startWordPerchWeb(mount: (@Composable () -> Unit) -> Unit) {
         ?.let { (provider, reference) -> model.pendingAiHandoff = provider to reference; model.tour = "settings:Intelligence" }
     if (freeTermsFromUrl()) { model.pendingFreeTerms = true; model.tour = "settings:Intelligence" }
     signInResultFromUrl()?.takeIf { it.matches(Regex("[a-z_]{1,40}")) }?.let { model.signInResult = it }
+    model.pairFromLink(pairFromUrl(), kotlin.time.Clock.System.now().epochSeconds)
     val router = WebRouter(model, web.server)
     router.start()
     installKeyScrolling({ model.route is Route.Reader }) { button ->
@@ -389,6 +390,13 @@ private fun freeTermsFromUrl(): Boolean = js("""(() => {
     if (new URLSearchParams(location.search).get('terms') !== 'openrouter') return false;
     history.replaceState(history.state, '', location.pathname + '#/settings/intelligence');
     return true;
+})()""")
+
+/** A TV's pairing code from its QR code, `?pair=`; taken out of the address once read. */
+private fun pairFromUrl(): String? = js("""(() => {
+    const code = new URLSearchParams(location.search).get('pair');
+    if (code) history.replaceState(history.state, '', location.pathname + '#/settings/devices');
+    return code;
 })()""")
 
 /** The result of an identity-provider sign-in, from `?signin=`; taken out of the address once read. */

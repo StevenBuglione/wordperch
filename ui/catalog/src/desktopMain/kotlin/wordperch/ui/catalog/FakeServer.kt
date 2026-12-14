@@ -124,6 +124,8 @@ class FakeServer(
     private val setupFixture: String? = null,
     /** An "oidc-…" scene: the server offers sign-in with a household identity provider, and the owner's reader permissions. */
     private val oidcFixture: Boolean = false,
+    /** Which "oidc-…" scene (#138): the owner's sign-in page, provider-only sign-in or a scanned TV code. */
+    private val oidcScene: String? = null,
     /** A "limits-…" scene: the owner has turned off Intelligence, downloads and uploads for this reader and their TV. */
     private val limitsFixture: Boolean = false,
     /** An "admin-containers-…" scene: the owner's AI page with a rootless engine ("ready"), a rootful one, Docker Desktop ("vm"), or none. */
@@ -1130,7 +1132,13 @@ class FakeServer(
                 ok("""{"signInCovers":true,"name":"Home Library","offlineCacheGb":5,"offlineCacheUsed":1840000000,"lending":$lendingOn}""")
             }
             path.endsWith("/setup/status") -> ok("""{"state":"owner_exists"}""")
-            path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":true,"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
+            path.endsWith("/auth/methods") -> ok(if (oidcFixture) """{"kavita":${oidcScene != "oidc-sign-in-provider-only"},"oidc":{"name":"Household ID"}}""" else """{"kavita":true}""")
+            oidcFixture && path.endsWith("/admin/sign-in") -> ok("""{"source":"admin","issuer":"https://id.example.test/application/o/wordperch/","clientId":"wordperch",
+                "name":"Household ID","hasSecret":true,"roleClaim":"groups","adminGroups":["wordperch-admins"],"readerGroups":["family","friends"],
+                "redirectUri":"https://books.example.test/api/v2/auth/oidc/callback","logoutUri":"https://books.example.test/api/v2/auth/oidc/logout",
+                "passwordSignIn":true,"passwordSignInForced":false,"groups":[{"group":"family","libraries":null,"download":true,"upload":true,"metadata":true,"intelligence":true},
+                {"group":"friends","libraries":[1],"download":false,"upload":false,"metadata":false,"intelligence":true}]}""")
+            oidcFixture && path.endsWith("/pairings/review") -> ok("""{"id":"p1","name":"Living room TV","expiresAt":2000000000}""")
             oidcFixture && path.endsWith("/me/sign-in") -> ok("""{"kavita":true,"oidc":{"name":"Household ID"},"linked":null}""")
             librariesFixture != null && path.contains("/admin/libraries") -> ok(libraries(librariesFixture))
             (oidcFixture || containersFixture != null || usageFixture == "admin" || pluginsFixture || homeAdmin || librariesFixture != null || jobsFixture || keysAdmin) && path.endsWith("/admin/overview") -> ok("""{"version":"dev","uptimeSeconds":86400,"kavitaOrigin":"http://kavita:5000","books":${fixture.books.size},"readers":2,"devices":1}""")
@@ -1139,7 +1147,8 @@ class FakeServer(
                 {"id":"3b8e2a10-5c4d-4e6f-8a9b-0c1d2e3f4a5b","name":"Sam","active":true,"signedIn":false,"devices":[],"oidcLinked":false}]}""")
             oidcFixture && path.endsWith("/permissions") -> ok("""{"reader":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}",
                 "permissions":{"libraries":[1],"download":true,"upload":false,"metadata":true,"intelligence":false},
-                "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true}""")
+                "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true,
+                "signInEmail":"reader@example.test","setBy":"groups","groups":["friends"]}""")
             usageFixture == "admin" && path.endsWith("/permissions") -> ok("""{"reader":"7d0c1f7e-1f7a-4c39-9d76-5d1c2b9a4e11","name":"${fixture.reader}",
                 "permissions":{"dailyRequests":20,"monthlyRequests":600},
                 "libraries":[{"id":2,"name":"Family shelf"},{"id":1,"name":"Fiction"}],"librariesAvailable":true,"oidcLinked":true,

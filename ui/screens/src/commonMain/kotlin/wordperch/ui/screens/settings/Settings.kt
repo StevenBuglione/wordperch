@@ -3547,23 +3547,32 @@ private fun ApprovePairing(model: AppModel, paired: suspend () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val client = model.client ?: return
+    fun find() {
+        if (code.text.length < 4) return
+        scope.launch {
+            message = try {
+                candidate = client.reviewPairing(code.text.toString())
+                null
+            } catch (e: ApiException) {
+                "No TV is waiting with that code. Check it and try again."
+            } catch (e: Throwable) {
+                failure(e).message
+            }
+        }
+    }
+    // The code from a TV's scanned QR code, after signing in if need be (#138): look the TV up at once, so the
+    // reader only has to check its name and approve.
+    val scanned = model.pendingPair
+    LaunchedEffect(scanned) {
+        scanned ?: return@LaunchedEffect
+        model.pairTaken()
+        code.edit { replace(0, length, scanned) }
+        find()
+    }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         WpText("Open WordPerch on your TV and enter the code it shows, or scan it with your camera.", 13f, wp.colors.text3, lineHeight = 18f / 13f)
         val pending = candidate
         if (pending == null) {
-            fun find() {
-                if (code.text.length < 4) return
-                scope.launch {
-                    message = try {
-                        candidate = client.reviewPairing(code.text.toString())
-                        null
-                    } catch (e: ApiException) {
-                        "No TV is waiting with that code. Check it and try again."
-                    } catch (e: Throwable) {
-                        failure(e).message
-                    }
-                }
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 WpField(code, "Code from the TV", Modifier.weight(1f), icon = WpIcons.tv, onDone = { find() })
                 WpButton("Find TV", { find() }, kind = ButtonKind.SECONDARY, enabled = code.text.length >= 4)

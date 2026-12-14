@@ -78,16 +78,23 @@ internal object ReaderPermissionStore {
             }
         }
 
-    fun write(db: Connection, principal: String, permissions: ReaderPermissions, now: Long) {
+    /** "owner" when the owner set this reader's permissions by hand, "groups" when the provider's groups did, or null. */
+    fun setBy(db: Connection, principal: String): String? =
+        db.prepareStatement("SELECT set_by FROM reader_permission WHERE principal_id=?").use {
+            it.setString(1, principal)
+            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+        }
+
+    fun write(db: Connection, principal: String, permissions: ReaderPermissions, now: Long, setBy: String = "owner") {
         val libraries = permissions.libraries?.distinct()?.sorted()
         require(libraries == null || (libraries.size <= 1000 && libraries.all { it.isNotEmpty() && it.length <= wordperch.server.library.LibraryIds.MAX && it.none(Char::isISOControl) })) { "invalid_permissions" }
         require(permissions.limitsValid()) { "invalid_permissions" }
         db.prepareStatement("""
-            INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at,daily_requests,monthly_requests)
-            VALUES(?,?,?,?,?,?,?,?,?)
+            INSERT INTO reader_permission(principal_id,libraries,download,upload,metadata,intelligence,updated_at,daily_requests,monthly_requests,set_by)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(principal_id) DO UPDATE SET libraries=excluded.libraries,download=excluded.download,upload=excluded.upload,
                 metadata=excluded.metadata,intelligence=excluded.intelligence,updated_at=excluded.updated_at,
-                daily_requests=excluded.daily_requests,monthly_requests=excluded.monthly_requests
+                daily_requests=excluded.daily_requests,monthly_requests=excluded.monthly_requests,set_by=excluded.set_by
         """).use {
             it.setString(1, principal)
             it.setString(2, libraries?.let { list -> Json.encodeToString(ListSerializer(ProviderIdSerializer), list) })
@@ -98,6 +105,7 @@ internal object ReaderPermissionStore {
             it.setLong(7, now)
             it.setObject(8, permissions.dailyRequests)
             it.setObject(9, permissions.monthlyRequests)
+            it.setString(10, setBy)
             it.executeUpdate()
         }
     }
