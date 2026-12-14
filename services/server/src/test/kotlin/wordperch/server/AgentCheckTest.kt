@@ -16,7 +16,7 @@ import wordperch.server.providers.AgentCheck
 class AgentCheckTest {
     private val noEngine = Files.createTempDirectory("no-engine").toString()
     private val router = mapOf("WORDPERCH_OPENROUTER_MODEL" to "synthetic/free", "WORDPERCH_OPENROUTER_ENDPOINT" to "synthetic",
-        "WORDPERCH_OPENROUTER_CEILING_USD" to "0")
+        "WORDPERCH_OPENROUTER_CEILING_USD" to "0.01")
 
     private fun JsonObject.provider(id: String) = getValue("providers").jsonObject.getValue(id).jsonObject
     private fun JsonObject.ready() = getValue("ready").jsonPrimitive.boolean
@@ -45,6 +45,24 @@ class AgentCheckTest {
             assertFalse(result.provider(id).ready())
             assertEquals(AgentCheck.NO_ENGINE, result.provider(id).reason())
         }
+    }
+
+    @Test
+    fun aRouteTheServerWouldRefuseIsReportedHereInstead() {
+        // The server takes a ceiling more than 0 and at most 1 US dollar; a ceiling of 0 once stopped a household build.
+        for ((name, bad) in listOf("WORDPERCH_OPENROUTER_CEILING_USD" to "0", "WORDPERCH_OPENROUTER_CEILING_USD" to "1.5",
+            "WORDPERCH_OPENROUTER_CEILING_USD" to "a cent", "WORDPERCH_OPENROUTER_MODEL" to "openrouter/auto",
+            "WORDPERCH_OPENROUTER_ENDPOINT" to "*")) {
+            val result = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine,
+                "WORDPERCH_OPENCODE_ARCHIVE" to "/nonexistent/opencode-linux-x64.tar.gz", name to bad))
+            assertFalse(result.provider("openrouter").ready(), bad)
+            val reason = result.provider("openrouter").reason().orEmpty()
+            assertTrue(reason.startsWith(name), "$bad: $reason")
+        }
+        val zero = AgentCheck.run(router + mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter", "XDG_RUNTIME_DIR" to noEngine,
+            "WORDPERCH_OPENROUTER_CEILING_USD" to "0"))
+        assertEquals("WORDPERCH_OPENROUTER_CEILING_USD is 0: it must be more than 0 and at most 1 US dollar, such as 0.01. " +
+            "It is the most one request may cost.", zero.provider("openrouter").reason())
     }
 
     @Test

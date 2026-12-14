@@ -121,20 +121,33 @@ internal class AccountRoutes(
                             claude: ClaudeHosting? = null, codex: ((CredentialVault) -> CodexProvider)? = null,
                             operator: () -> String? = { null },
                             openCode: ((OpenRouterProvider) -> IntelligenceProvider)? = null,
-                            speaker: () -> String? = { null }): AccountRoutes {
-            val listed = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-            require(listed.distinct() == listed) { "WORDPERCH_AI_PROVIDERS lists a provider twice." }
+                            speaker: () -> String? = { null },
+                            off: ((provider: String, reason: String) -> Unit)? = null): AccountRoutes {
+            val named = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            // With [off], a provider whose settings are wrong stays off with its reason, and the others still run: an
+            // optional provider never stops the server. Without it, the first mistake is thrown.
+            fun <T : Any> guarded(id: String, build: () -> T?): T? = if (off == null) build() else try { build() }
+                catch (failure: IllegalArgumentException) { off(id, failure.message ?: "its settings are invalid"); null }
+            if (named.distinct() != named) guarded<Unit>("WORDPERCH_AI_PROVIDERS") {
+                throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS lists a provider twice.")
+            }
+            val listed = named.distinct()
             // One Codex provider serves both the plan and its voice, so they share each reader's single step.
-            val codexProvider = if ("codex" in listed) requireNotNull(codex) { "WORDPERCH_AI_PROVIDERS: Codex needs the agent runtime." }(vault) else null
-            return AccountRoutes(listed.map { id ->
-                waiting[id]?.let { throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS can't include $id yet. $it") }
-                when (id) {
-                    "openrouter" -> openRouter(env, vault, requireNotNull(openCode) {
-                        "WORDPERCH_AI_PROVIDERS: OpenRouter runs only through OpenCode, which needs the agent runtime."
-                    }, openRouterBase)
-                    "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
-                    "codex" -> codex(codexProvider!!, operator)
-                    else -> throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS: unknown provider $id.")
+            val codexProvider = if ("codex" !in listed || "codex" in waiting) null else guarded("codex") {
+                requireNotNull(codex) { "WORDPERCH_AI_PROVIDERS: Codex needs the agent runtime." }(vault)
+            }
+            return AccountRoutes(listed.mapNotNull { id ->
+                guarded(id) {
+                    waiting[id]?.let { throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS can't include $id yet. $it") }
+                    when (id) {
+                        "openrouter" -> openRouter(env, vault, requireNotNull(openCode) {
+                            "WORDPERCH_AI_PROVIDERS: OpenRouter runs only through OpenCode, which needs the agent runtime."
+                        }, openRouterBase)
+                        "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
+                        // Already reported when its provider couldn't be made.
+                        "codex" -> codexProvider?.let { codex(it, operator) }
+                        else -> throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS: unknown provider $id.")
+                    }
                 }
             }, voice = codexProvider?.let { CodexVoice(it, speaker, operator) })
         }
@@ -144,11 +157,28 @@ internal class AccountRoutes(
          * only the checks, the key and the reconciliation, and refusing any endpoint with a price.
          */
         fun openRouter(env: Map<String, String>, vault: CredentialVault, openCode: (OpenRouterProvider) -> IntelligenceProvider,
-                       base: URI? = null): AccountRoute {
+                       base: URI? = null): AccountRoute = openRouter(openRouterRoute(env), vault, openCode, base)
+
+        /**
+         * The operator's one OpenRouter route from the environment, or why it can't run, in words an operator can act
+         * on. `wordperch agents check` asks the same, so the household update reports a mistake before a build starts.
+         */
+        fun openRouterRoute(env: Map<String, String>): RouterRoute {
             fun need(name: String) = requireNotNull(env[name]?.trim()?.takeIf(String::isNotEmpty)) { "Set $name for OpenRouter." }
-            val route = RouterRoute(need("WORDPERCH_OPENROUTER_MODEL"), need("WORDPERCH_OPENROUTER_ENDPOINT"),
-                BigDecimal(need("WORDPERCH_OPENROUTER_CEILING_USD")))
-            return openRouter(route, vault, openCode, base)
+            val model = need("WORDPERCH_OPENROUTER_MODEL")
+            val endpoint = need("WORDPERCH_OPENROUTER_ENDPOINT")
+            val raw = need("WORDPERCH_OPENROUTER_CEILING_USD")
+            val ceiling = raw.toBigDecimalOrNull()?.takeIf { it.signum() > 0 && it <= BigDecimal.ONE }
+                ?: throw IllegalArgumentException("WORDPERCH_OPENROUTER_CEILING_USD is $raw: it must be more than 0 and at " +
+                    "most 1 US dollar, such as 0.01. It is the most one request may cost.")
+            require(endpoint != RouterRoute.ANY) { "WORDPERCH_OPENROUTER_ENDPOINT must name one endpoint tag, such as meta." }
+            return try { RouterRoute(model, endpoint, ceiling) } catch (failure: IllegalArgumentException) {
+                throw IllegalArgumentException(when (failure.message) {
+                    "model" -> "WORDPERCH_OPENROUTER_MODEL is $model: it must name one OpenRouter model, such as meta/muse-ember-1.1:free."
+                    "endpoint" -> "WORDPERCH_OPENROUTER_ENDPOINT is $endpoint: it must name one endpoint tag, such as meta."
+                    else -> "OpenRouter's route can't run: ${failure.message}."
+                })
+            }
         }
 
         /** [route] for readers, through OpenCode only (#157): [OpenRouterProvider] checks, holds the key and reconciles. */

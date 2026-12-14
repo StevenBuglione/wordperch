@@ -227,4 +227,20 @@ class OpenCodeProviderTest {
         assertNotNull(wrapped)
         assertEquals(listOf("openrouter"), routes.routes.map { it.id })
     }
+
+    @Test fun aMistakeInOneProvidersSettingsLeavesOnlyThatProviderOff() {
+        // As the server starts: a ceiling of 0 once stopped a household build, and every reader lost every feature.
+        val env = mapOf("WORDPERCH_AI_PROVIDERS" to "openrouter,claude,codex,openai,openrouter", "WORDPERCH_OPENROUTER_MODEL" to StandInRouter.MODEL,
+            "WORDPERCH_OPENROUTER_ENDPOINT" to StandInRouter.TAG, "WORDPERCH_OPENROUTER_CEILING_USD" to "0")
+        val off = linkedMapOf<String, String>()
+        val claude = wordperch.server.providers.AgentClaude.unavailable(wordperch.server.providers.AgentClaude.NO_ENGINE,
+            wordperch.server.providers.AgentRuns())
+        val routes = AccountRoutes.fromEnvironment(env, bench.vault, claude = claude, openCode = { provider }, off = { id, why -> off[id] = why })
+        assertEquals(listOf("claude"), routes.routes.map { it.id }, "the providers whose settings are right still run")
+        assertEquals(listOf("WORDPERCH_AI_PROVIDERS", "codex", "openrouter", "openai"), off.keys.toList())
+        assertTrue(off.getValue("openrouter").startsWith("WORDPERCH_OPENROUTER_CEILING_USD is 0: it must be more than 0"), off["openrouter"])
+        // Without [off], the first mistake is thrown, as tests and `agents check` expect.
+        assertFailsWith<IllegalArgumentException> { AccountRoutes.fromEnvironment(env - "WORDPERCH_AI_PROVIDERS" +
+            ("WORDPERCH_AI_PROVIDERS" to "openrouter"), bench.vault, openCode = { provider }) }
+    }
 }

@@ -39,6 +39,8 @@ internal object AgentCheck {
             id == "openrouter" -> listOf("WORDPERCH_OPENROUTER_MODEL", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_CEILING_USD")
                 .filter { env[it].isNullOrBlank() }
                 .let { missing -> if (missing.isEmpty()) null else false to "OpenRouter needs ${missing.joinToString()}" }
+                // The server's own check of the route, so a ceiling of 0 or a malformed model is reported here.
+                ?: runCatching { AccountRoutes.openRouterRoute(env) }.exceptionOrNull()?.let { false to (it.message ?: "invalid") }
                 ?: if (env["WORDPERCH_OPENCODE_ARCHIVE"].isNullOrBlank()) false to AgentImages.OPENCODE_WAITING else true to null
             // Codex's image comes only from the archive the owner placed (#170): without it, only Codex waits.
             id == "codex" && env["WORDPERCH_CODEX_ARCHIVE"].isNullOrBlank() -> false to AgentImages.CODEX_WAITING

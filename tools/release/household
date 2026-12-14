@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import fcntl
 import gzip
 from hashlib import file_digest, sha256
@@ -65,6 +66,18 @@ OPENCODE_ARCHIVE = "opencode-linux-x64.tar.gz"
 GLIBC_FILES = ("ld-linux-x86-64.so.2", "libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
 OPENROUTER_SETTINGS = {"model": "WORDPERCH_OPENROUTER_MODEL", "endpoint": "WORDPERCH_OPENROUTER_ENDPOINT",
                        "ceilingUsd": "WORDPERCH_OPENROUTER_CEILING_USD"}
+
+
+def ceiling_problem(value):
+    """Why an OpenRouter price ceiling can't run, or None. The server takes US dollars for one request, more than 0 and
+    at most 1 (RouterRoute); with free models only, 0.01 is enough."""
+    try:
+        ceiling = Decimal(str(value).strip())
+    except InvalidOperation:
+        ceiling = None
+    if ceiling is None or not ceiling.is_finite() or not Decimal(0) < ceiling <= Decimal(1):
+        return f"openrouter.ceilingUsd is {value}: it must be more than 0 and at most 1 US dollar, such as 0.01"
+    return None
 
 
 def require(ok, message):
@@ -177,6 +190,8 @@ def ai_plan(config, published=None, codex_release=None, opencode_release=None):
         missing = [key for key in OPENROUTER_SETTINGS if not str(settings.get(key, "")).strip()]
         if missing:
             plan["problems"]["openrouter"] = "OpenRouter needs " + ", ".join("openrouter." + key for key in missing) + " in ai.json"
+        elif ceiling_problem(settings["ceilingUsd"]):
+            plan["problems"]["openrouter"] = ceiling_problem(settings["ceilingUsd"])
         # Readers' keys run only through OpenCode (#157): its archive and the C library its image holds.
         archive = Path(str((config.get("opencode") or {}).get("archive", "")))
         if not archive.is_absolute() or not archive.is_file():
@@ -353,6 +368,9 @@ def write_ai_config(providers, claude_program=None, claude_glibc=None, openroute
                             (("program", claude_program), ("glibc", claude_glibc)) if v}
     if openrouter and any(openrouter.values()):
         config["openrouter"] = {k: v for k, v in openrouter.items() if v}
+        if config["openrouter"].get("ceilingUsd") is not None:
+            problem = ceiling_problem(config["openrouter"]["ceilingUsd"])
+            require(problem is None, problem)
     with tempfile.NamedTemporaryFile("w", dir=HOME, delete=False) as temp:
         json.dump(config, temp, indent=2, sort_keys=True)
     os.chmod(temp.name, 0o600)
@@ -1352,8 +1370,10 @@ def main():
     ai.add_argument("--codex-archive", help="OpenAI's Codex release archive, the one this source pins by SHA-256")
     ai.add_argument("--opencode-archive", help="OpenCode's release archive, which OpenRouter runs through; the one this "
                                                "source pins by SHA-256")
-    for key in ("model", "endpoint", "ceiling-usd"):
+    for key in ("model", "endpoint"):
         ai.add_argument("--openrouter-" + key)
+    ai.add_argument("--openrouter-ceiling-usd", help="The most one request may cost, in US dollars: more than 0 and at "
+                                                     "most 1, such as 0.01")
     recovery = cmd.add_parser("restore")
     recovery.add_argument("snapshot")
     recovery.add_argument("--damaged", action="store_true",

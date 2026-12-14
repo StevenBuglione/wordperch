@@ -855,7 +855,7 @@ esac
         ai = self.root / "ai.json"
         ai.write_text(json.dumps({"providers": list(providers), "claude": {"program": str(program), "glibc": str(glibc)},
                                   "codex": {"archive": str(archive)}, "opencode": {"archive": str(opencode)},
-                                  "openrouter": {"model": "synthetic/free", "endpoint": "synthetic", "ceilingUsd": "0"}}))
+                                  "openrouter": {"model": "synthetic/free", "endpoint": "synthetic", "ceilingUsd": "0.01"}}))
         ai.chmod(0o600)
         return program
 
@@ -942,6 +942,23 @@ esac
         opencode.unlink()
         plan = self.h["ai_plan"](self.h["ai_config"]())
         self.assertIn("OpenRouter runs only through OpenCode", plan["problems"]["openrouter"])
+
+    def test_an_openrouter_price_ceiling_outside_the_servers_range_is_refused_before_any_build(self):
+        # The server takes more than 0 and at most 1 US dollar (RouterRoute); a ceiling of 0 once stopped a build.
+        for bad in ("0", "-0.01", "1.01", "NaN", "a cent"):
+            with self.assertRaisesRegex(RuntimeError, "more than 0 and at most 1 US dollar"):
+                self.h["write_ai_config"]("openrouter", openrouter={"model": "synthetic/free", "endpoint": "synthetic",
+                                                                     "ceilingUsd": bad})
+            self.assertFalse((self.root / "ai.json").exists(), bad)
+        # An ai.json already holding one is reported by the dry run, and OpenRouter isn't listed.
+        self.ai_choice(("openrouter",))
+        saved = json.loads((self.root / "ai.json").read_text())
+        saved["openrouter"]["ceilingUsd"] = "0"
+        (self.root / "ai.json").write_text(json.dumps(saved))
+        plan = self.h["ai_plan"](self.h["ai_config"]())
+        self.assertIn("openrouter.ceilingUsd is 0: it must be more than 0 and at most 1 US dollar", plan["problems"]["openrouter"])
+        for good in ("0.01", "1", "0.5"):
+            self.assertIsNone(self.h["ceiling_problem"](good), good)
 
     def test_the_ai_command_takes_only_the_opencode_archive_this_source_pins(self):
         archive = self.root / "vendor/opencode.tar.gz"

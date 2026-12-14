@@ -280,7 +280,9 @@ private fun run(args: Array<String>) {
         agentHost.openCode(router, forReader) }
     val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, claude = claude,
         codex = { v -> agentHost.codex(v) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) },
-        openCode = { router -> openCode(router) { router } }, speaker = { wordperch.server.admin.ServerSettings.codexVoice(store) }))
+        openCode = { router -> openCode(router) { router } }, speaker = { wordperch.server.admin.ServerSettings.codexVoice(store) },
+        // A mistake in one provider's settings leaves only that provider off; readers keep everything else.
+        off = { provider, reason -> System.err.println("AI stays off for $provider: $reason") }))
     setup.envAccounts = listed
     if (listed.signIns.offers("openrouter")) setup.accounts = listed
     else {
