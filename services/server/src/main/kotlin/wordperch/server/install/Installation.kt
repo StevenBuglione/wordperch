@@ -21,6 +21,25 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 private val random = SecureRandom()
+
+/** Where the schema history this build carries lives. Tests point an "older build" at fewer migrations. */
+internal val bundledMigrations = arrayOf("classpath:db/migration")
+
+/**
+ * Refuse a database that a newer WordPerch already migrated, before anything writes to it.
+ * Flyway's default treats newer migrations as ignorable, so an older build would otherwise start and write
+ * through a schema it does not know.
+ */
+internal fun requireKnownSchema(flyway: Flyway) {
+    val info = flyway.info()
+    val known = info.all().filter { it.state.isResolved }.mapNotNull { it.version }.maxOrNull()
+    val newer = info.applied().filter { !it.state.isResolved }.mapNotNull { it.version }.filter { known == null || it > known }.maxOrNull()
+        ?: return
+    throw IllegalArgumentException(
+        "This database is at schema ${newer.version}, made by a newer WordPerch. This build reads schema ${known?.version ?: "none"} at most. " +
+            "Nothing was changed. Start the newer build, or restore a backup from before that upgrade together with the build that made it."
+    )
+}
 private val migrationLock = Any()
 private val tokenPattern = Regex("[A-Za-z0-9_-]{43}")
 
@@ -29,7 +48,12 @@ internal fun secretToken(): String = Base64.getUrlEncoder().withoutPadding()
 
 internal fun verifier(token: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray())
 
-internal class Store(state: Path, assets: Path, private val clock: Clock = Clock.systemUTC()) {
+internal class Store(
+    state: Path,
+    assets: Path,
+    private val clock: Clock = Clock.systemUTC(),
+    migrations: Array<String> = bundledMigrations,
+) {
     /** Where the database lives, so admin can show how full its disk is. */
     internal val statePath: Path = state
     internal val dataSource: SQLiteDataSource
@@ -52,7 +76,9 @@ internal class Store(state: Path, assets: Path, private val clock: Clock = Clock
         synchronized(migrationLock) {
             FileChannel.open(state.resolve(".schema.lock"), CREATE, WRITE).use { channel ->
                 channel.lock().use {
-                    Flyway.configure().dataSource(dataSource).cleanDisabled(true).load().migrate()
+                    val flyway = Flyway.configure().dataSource(dataSource).locations(*migrations).cleanDisabled(true).load()
+                    requireKnownSchema(flyway)
+                    flyway.migrate()
                     dataSource.connection.use { db ->
                         db.prepareStatement("INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,?)").use {
                             it.setString(1, UUID.randomUUID().toString())

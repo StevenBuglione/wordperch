@@ -6,7 +6,9 @@ import wordperch.server.install.*
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.flywaydb.core.Flyway
 import org.sqlite.SQLiteConnection
+import org.sqlite.SQLiteDataSource
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
@@ -72,7 +74,7 @@ internal fun verifyDatabaseBackup(source: Path): DatabaseBackupManifest {
     return info
 }
 
-internal fun restoreDatabaseBackup(source: Path, destination: Path): DatabaseBackupManifest {
+internal fun restoreDatabaseBackup(source: Path, destination: Path, migrations: Array<String> = bundledMigrations): DatabaseBackupManifest {
     val info = verifyDatabaseBackup(source)
     return publishDirectory(destination) { staging ->
         val file = staging.resolve(databaseName)
@@ -80,6 +82,9 @@ internal fun restoreDatabaseBackup(source: Path, destination: Path): DatabaseBac
         Files.setPosixFilePermissions(file, ownerOnly)
         require(fileDigest(file) == info.sha256) { "The database snapshot changed during restore." }
         if (info.format == 2) require(copyOriginals(file, source, staging) == info.originals) { "An EPUB changed during restore." }
+        // A snapshot from a newer build needs that build: this one would start on it and write through a schema it does not know.
+        requireKnownSchema(Flyway.configure().dataSource(SQLiteDataSource().apply { url = "jdbc:sqlite:${file.toAbsolutePath()}" })
+            .locations(*migrations).load())
         DriverManager.getConnection("jdbc:sqlite:${file.toAbsolutePath()}").use { db ->
             db.autoCommit = false
             db.createStatement().use { sql ->
