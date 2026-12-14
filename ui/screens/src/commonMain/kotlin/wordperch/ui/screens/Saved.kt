@@ -137,7 +137,9 @@ class SavedBooks(private val store: KeyValueStore, private val files: FileStore)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            "It couldn't be saved. Check the connection to your server and try again."
+            // A PDF that can't be read can't be saved either; say why instead of blaming the connection.
+            failure(e).takeIf { it.book != null }?.let { "${it.book!!.title}. ${it.message}" }
+                ?: "It couldn't be saved. Check the connection to your server and try again."
         } finally {
             saving.remove(bookId)
         }

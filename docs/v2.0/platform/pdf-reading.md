@@ -24,6 +24,19 @@
 
 All four are 422 errors. Files are limited to 32 MiB, as EPUBs are.
 
+## In the readers
+
+Every reader opens a text PDF like any other book. The browser, phone, tablet and iPhone open it through `prepare` and the TV through `display/books/{id}/open`, and both run the same server preparation. A refusal is about the file, so no reader offers "Try again". Each shows its own title and explanation instead (`ui/screens/.../Support.kt`, `bookProblem`):
+
+| Code | Title |
+| --- | --- |
+| `pdf_without_text` | This PDF has no text to read. A scan icon is shown, and the message explains that the pages are pictures. |
+| `unsupported_pdf_encryption` | This PDF is locked |
+| `invalid_pdf` | This PDF can't be opened |
+| `pdf_text_limit` | This PDF is too long to read here |
+
+Saving such a book for offline reading gives the same reason, not a connection error. The render scene `reader-pdf-scan` shows the scanned state on phone, tablet and TV. `PdfProblemTest` checks the mapping.
+
 ## Fixtures
 
 `tests/fixtures/pdfs.py` writes `tests/fixtures/pdf/text.pdf` and `scanned.pdf` from `tests/fixtures/pdf.json`, without a PDF library, so their bytes never change. `python3 -I tests/fixtures/pdfs.py --check` fails if the committed files differ.
@@ -34,6 +47,5 @@ All four are 422 errors. Files are limited to 32 MiB, as EPUBs are.
 
 ## Not yet
 
-- **Client states:** a clear "This PDF has no text to read" in every reader instead of a general preparation failure. That is the next slice.
 - **Original layout in the reader:** page images, zoom, fit-to-width, and paging a scanned PDF. Today the original is only offered for download.
 - **Positions, bookmarks and highlights on PDF pages:** they work on the extracted text, not on page coordinates.

@@ -29,6 +29,7 @@ fun Failed(model: AppModel, failed: Load.Failed, retry: () -> Unit, modifier: Mo
                 if (model.isTv) null else StateAction("Change server", { model.forgetServer() }),
             )
         }
+        failed.book != null -> Problem(if (failed.book.scan) WpIcons.scanText else WpIcons.circleAlert, failed.book.title, failed.message, modifier)
         else -> Problem(WpIcons.circleAlert, "Can't load this", failed.message, modifier, StateAction("Try again", retry, WpIcons.refreshCw))
     }
 }

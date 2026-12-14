@@ -191,6 +191,8 @@ private val shots = listOf(
     Shot("word-translate", clicks = listOf("Translate", "Spanish")) { it.tour = "reader:75:word" },
     Shot("reader") { it.tour = "reader:75:page" },
     Shot("reader-controls", tap = 0.5f to 0.45f) { it.tour = "reader:75:page" },
+    // A scanned PDF has no text layer: the reader says so instead of offering to try again (#124).
+    Shot("reader-pdf-scan") { it.open(Route.Reader("75", "Harbor Survey")) },
     Shot("connector", clicks = listOf("Try the connector", "Link a computer")) { it.tour = "settings:Intelligence" },
     Shot("plan-ready", clicks = listOf("Personal connections")) { it.tour = "settings:Intelligence" },
     Shot("plan-choices", clicks = listOf("Personal connections", "Model")) { it.tour = "settings:Intelligence" },
@@ -541,6 +543,7 @@ fun main(args: Array<String>) {
         shortQuiz = shot.key in setOf("quiz-short", "quiz-results-return", "quiz-recap-return", "quiz-card-saved"),
         companionFixture = shot.key.takeIf { it.startsWith("companion-") },
         activityFixture = shot.key == "activity",
+        scannedPdf = shot.key == "reader-pdf-scan",
         guideFixture = shot.key.takeIf { it in setOf("model-advice", "model-quality", "model-pin", "model-missing", "model-next-ask") },
         savedStudy = shot.key in setOf("saved-study", "saved-passage", "note-edit") || shot.key.startsWith("study-home") || shot.key.startsWith("cited-"),
         resumeStudy = shot.key.startsWith("study-home"),
