@@ -57,7 +57,7 @@ Each row is a capability contract, or *slot*. #106 owns the complete list and th
 | **Metadata** | `MetadataSource` (exists) | Open Library | JAR now, Wasm later | Nothing; it is already a plugin. |
 | **AI provider over HTTP** (#96) | `ReadingAdapter` from the [contracts](../intelligence/contracts.md#adapter-interface): describe capabilities, list models, run one bounded `ExecutionPlan`, stream, cancel, return a draft and usage | Ollama, then OpenRouter, ChatGPT and API keys | Built-in | `LocalReadingProvider.kt` (with its digest pin), `ReadingAssistant` in `plugins/api` (kept as a v1 shim), the ChatGPT and OpenRouter clients in `shared/accounts`. `ProviderRegistry` stays as core's registry and policy. |
 | **AI provider through an agent program** (#96, #154) | The same `ReadingAdapter`, implemented by core's harness runtime from a **recipe** | Claude Code (#155), Antigravity (#156), OpenCode (#157), Codex | Container | `ContainerClaude` becomes the first recipe; `ClaudeSandbox` and the lab's egress proxy become core's harness runtime. |
-| **Voice** (#104) | `VoiceProvider`: speech out (narration), speech in (dictation) and live turns, each with declared destination and data handling | Device speech, then server narration, then Codex live voice | Built-in, container for agent-based voice | `SpeechTranscriber`, the Codex voice preview. `VoiceBookmarks` and its receipts stay in core. |
+| **Voice** (#104) | `VoiceProvider`: speech out (narration), speech in (dictation) and live turns, each with declared destination and data handling | A server narration engine, then Codex live voice | Built-in, container for agent-based voice | `SpeechTranscriber`, the Codex voice preview. Device voices behind `Speaker` in `ui/screens` stay the client default. The player, Listen position, audio cache, `VoiceBookmarks` and receipts stay in core. |
 | **Later slots** (#106) | Dictionary and translation, export and sync targets (#108), sign-in providers, backup targets, Home rows (#99), hooks | — | Built-in or Wasm | — |
 
 The device-side personal runtime (`apps/connector`, `apps/personal`, `RuntimeBroker`'s personal path) is not a plugin. #96 replaces it with server-side providers and retires it once those reach the same tasks.
@@ -96,6 +96,7 @@ A recipe contains no code that runs in the server. It is a manifest and a Contai
   | `storage` | Kept. Per plugin for owner-installed plugins; per reader and plugin for reader-installed ones (#94, #95). |
   | `library:read` | Becomes `catalog:read`: titles, authors, identifiers and covers. No reading state. |
   | `text:read` | No longer a standing grant. It becomes the declaration "receives passages", shown at approval and consent. Text arrives only inside a task the reader started, already fenced. |
+  | — | `text:narrate` (#104): whole chapters for narration, beyond the fence, because the reader is about to hear them. It needs its own approval, consent and per-book opt-out. |
   | — | New data scopes from #106, such as `notes:read`, `highlights:propose` and `history:read`, each limited by the fence. |
 
 - **UI.** Plugins contribute `ViewNode` trees to host slots (`HOME`, `BOOK_DETAIL`, `SETTINGS`, extended by #107). Store rules for each slot come from #105.
@@ -128,7 +129,7 @@ Each step leaves the server working and is reviewable on its own. Steps 2 to 5 c
 2. **Ollama behind `ReadingAdapter`** (#96, the first deliverable below). Move `LocalReadingProvider` to a built-in `plugins/ollama` module. `ProviderRegistry` registers built-in adapters and plugin adapters through the same path.
 3. **Kavita behind `LibraryProvider`** (#89). Move the Kavita client and its place and trust helpers to a built-in `plugins/kavita` module. `Library` and `Catalog` call the contract. Reader identity moves into core with Kavita as a linked account (#91), so the provider no longer authenticates readers.
 4. **Harness runtime** (#154). Turn `ClaudeSandbox`, `ContainerClaude` and the lab egress proxy into one core runtime that builds and runs recipes. Claude, Antigravity and OpenCode become first-party recipes (#155, #156, #157). The personal runtime and `RuntimeBroker`'s personal path retire when the server-side routes cover their tasks (#96).
-5. **Voice** (#104). Put device speech and server dictation behind `VoiceProvider`.
+5. **Voice** (#104). Put server narration and dictation behind `VoiceProvider`, with device voices as the fallback.
 6. **Wasm host and registry** (#94, #95). Port Open Library first, then the extension points from #106. JAR upload becomes a developer option once the Wasm host covers the metadata, view and endpoint slots.
 7. **Portable server** (#97, #98). The contracts, not the Kotlin interfaces, are what a systems-language server implements.
 
@@ -154,6 +155,6 @@ The smallest change that proves the boundary moves real code without changing be
 
 These are policy choices, not engineering ones. Each has a recommendation, which this record follows until the owner decides otherwise.
 
-1. **Are third-party plugins allowed in 1.0?** *Recommendation: no.* 1.0 ships core, built-in providers and first-party plugins signed with the release. Owner-uploaded JARs stay possible behind an off-by-default developer setting that says the plugin runs with the server's full rights. Third-party plugins arrive with the Wasm host and the signed registry (#94, #95).
+1. **Are third-party plugins allowed in 1.0?** *Recommendation: no.* 1.0 ships core, built-in providers and first-party plugins signed with the release. Owner-uploaded JARs stay possible behind an off-by-default developer setting that says the plugin runs with the server's full rights. Third-party plugins arrive with the Wasm host and the signed registry (#94, #95). This keeps the principle from #104 that the household owner decides what runs on their server, while making clear what a JAR can reach.
 2. **Should #87's "plugins run only on the server as sandboxed WebAssembly components" be amended?** *Recommendation: yes,* to "Third-party plugin code runs as WebAssembly. WordPerch's own providers are compiled in behind the same contracts. Agent programs run in managed containers from recipes." As a consequence, #96 and #104 would no longer be blocked by #94, and #104 no longer by #95. Their first deliverables need no Wasm host.
 3. **Who may supply a harness recipe in 1.0?** *Recommendation: WordPerch only.* A recipe decides which binary runs and which hosts it may reach, so a changed recipe is a changed sandbox. Owner-edited recipes can follow with their own review, labelled like the unmanaged install in #154.
