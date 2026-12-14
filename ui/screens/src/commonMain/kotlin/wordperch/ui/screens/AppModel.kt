@@ -907,9 +907,17 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         aiActivityOpen = false
     }
 
-    /** Settings at Intelligence, for usage and limits, a book kept private from AI, or an approval a request needs. */
-    internal fun openAiSettings() {
+    /**
+     * Settings at Intelligence, for usage and limits, a book kept private from AI, or an approval a request needs. A
+     * request refused for an OpenRouter step ([problem]) opens that step: the free-models notice, or the key's spending
+     * limits (#157).
+     */
+    internal fun openAiSettings(problem: String? = null) {
         if (isTv) return
+        when (problem) {
+            "openrouter_free_consent_required" -> pendingFreeTerms = true
+            "openrouter_spend_limits_required" -> pendingKeyLimits = true
+        }
         requestedSettingsSection = "Intelligence"
         open(Route.Home("settings"))
     }
@@ -1119,6 +1127,9 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
 
     /** A TV's free-models QR code (`?terms=openrouter`), opened in Settings → Intelligence → OpenCode (#207). */
     var pendingFreeTerms by mutableStateOf(false)
+
+    /** A request refused for the OpenRouter key's spending limits, opened in Settings at that key's approval (#157). */
+    var pendingKeyLimits by mutableStateOf(false)
 
     /** The result code the server sent the browser back with after an identity-provider sign-in (`?signin=`). */
     var signInResult by mutableStateOf<String?>(null)

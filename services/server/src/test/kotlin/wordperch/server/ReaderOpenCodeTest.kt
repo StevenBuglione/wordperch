@@ -318,7 +318,7 @@ class ReaderOpenCodeTest {
         router.free = false
         router.listing = StandInRouter.listing(StandInRouter.endpoint("z-cheap"), paid)
         router.meaning = "Jory promised to keep the lantern lit."
-        assertEquals("remote_provider_consent_required", refused())
+        assertEquals(ReaderOpenCode.SPEND_LIMITS_REQUIRED, refused())
         assertEquals(1, router.sent.size)
         allowKey()
         explain()

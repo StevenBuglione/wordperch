@@ -122,8 +122,8 @@ internal fun accountMessage(code: String?): String? = when (code) {
     "openrouter_account" -> "OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai. Nothing was sent."
     "openrouter_quota" -> "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
     "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
-    "openrouter_free_consent_required" -> "Accept how OpenRouter’s free models use your text in Settings, under Intelligence, " +
-        "OpenCode, or turn off Free models only. Nothing was sent."
+    "openrouter_free_consent_required" -> "Accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter, or turn off Free models only. Nothing was sent."
+    "openrouter_spend_limits_required" -> "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
     "openrouter_unavailable" -> "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent."
     "openrouter_failed", "openrouter_outcome_unknown" -> "OpenRouter couldn’t finish this answer. Check Usage in Settings before trying again."
     else -> null

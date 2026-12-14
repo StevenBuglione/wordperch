@@ -287,8 +287,8 @@ internal suspend fun ApplicationCall.studyResponse(stream: StudyStream) {
 internal fun accountProblem(reason: String): String? = when (reason) {
     "ai_task_stopped" -> "Stopped. Nothing more will be sent."
     "openrouter_free_busy" -> "Free models are busy right now. Try again shortly. Nothing was sent."
-    "openrouter_free_consent_required" -> "Accept how OpenRouter's free models use your text in Settings, under Intelligence, " +
-        "OpenCode, or turn off Free models only. Nothing was sent."
+    "openrouter_free_consent_required" -> "Accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter, or turn off Free models only. Nothing was sent."
+    "openrouter_spend_limits_required" -> "Set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter. With Free models only off, it can use paid models. Nothing was sent."
     "intelligence_account_required" -> "The AI account you chose for this isn’t offered by your server any more. " +
         "Choose another in Settings, under Intelligence. Nothing was sent."
     "remote_provider_consent_required" -> "Allow your AI key in Settings, under Intelligence, before WordPerch sends it any text. " +

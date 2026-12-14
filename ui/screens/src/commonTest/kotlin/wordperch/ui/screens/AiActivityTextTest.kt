@@ -70,6 +70,12 @@ class AiActivityTextTest {
         assertEquals("Words · Opus 5.5 · 0:01" to Tone.PLAIN, task("w", AiTaskStatus.RUNNING).copy(mode = "words").detail(1_000))
         assertEquals("Not sent: book is private from AI" to Tone.WAITING,
             task("b", AiTaskStatus.REFUSED, problem = "book_private_from_ai").detail(0))
+        // OpenRouter's two steps each say which one, never "needs your approval" (#157).
+        assertEquals("Not sent: accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter" to Tone.WAITING,
+            task("t", AiTaskStatus.REFUSED, provider = free, problem = "openrouter_free_consent_required").detail(0))
+        assertEquals("Not sent: set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter" to Tone.WAITING,
+            task("l", AiTaskStatus.REFUSED, problem = "openrouter_spend_limits_required").detail(0))
+        assertEquals(AiRowAction.REVIEW, task("l", AiTaskStatus.REFUSED, problem = "openrouter_spend_limits_required").action(canOpen = true))
         assertEquals("The model was busy. Nothing was sent" to Tone.PROBLEM,
             task("c", AiTaskStatus.FAILED, problem = "openrouter_free_busy").detail(0))
         assertEquals("Stopped by you · 6 s" to Tone.PLAIN, task("d", AiTaskStatus.STOPPED, finishedAt = 6_000).detail(0))

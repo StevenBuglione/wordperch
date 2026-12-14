@@ -164,6 +164,11 @@ internal object Intelligence {
             // Free models only (#157, #207): the free models' terms are the one thing this reader accepts first.
             free != null -> if (free.openRouterFreeAcceptedAt == null)
                 throw ReaderFailure(wordperch.server.admin.ReaderOpenCode.FREE_TERMS_REQUIRED) else null
+            // Readers' OpenCode route names its own missing step, so the reader is sent to exactly that setting.
+            freeTerms -> try { SpendConsents.reserve(db, reader, provider, now - DAY, compares) } catch (e: ReaderFailure) {
+                if (e.reason != "remote_provider_consent_required") throw e
+                throw ReaderFailure(wordperch.server.admin.ReaderOpenCode.SPEND_LIMITS_REQUIRED)
+            }
             else -> SpendConsents.reserve(db, reader, provider, now - DAY, compares)
         }
         db.prepareStatement("""

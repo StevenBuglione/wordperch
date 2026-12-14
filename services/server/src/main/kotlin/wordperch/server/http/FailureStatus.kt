@@ -113,7 +113,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "intelligence_account_required", "openrouter_signed_out", "openrouter_cancelled", "openrouter_outcome_unknown" -> HttpStatusCode.Conflict
     "openrouter_credit" -> HttpStatusCode.PaymentRequired
     // Through OpenCode (#157, #207): the reader must first accept free models' terms, and free models may be busy.
-    "openrouter_free_consent_required" -> HttpStatusCode.Conflict
+    "openrouter_free_consent_required", "openrouter_spend_limits_required" -> HttpStatusCode.Conflict
     "openrouter_free_busy" -> HttpStatusCode.TooManyRequests
     "openrouter_sign_in_failed", "openrouter_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "openrouter_unavailable", "openrouter_failed" -> HttpStatusCode.ServiceUnavailable

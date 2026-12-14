@@ -75,6 +75,8 @@ internal data class ReaderOpenCode(
     companion object {
         /** The reader hasn't accepted free models' terms, or withdrew it. */
         const val FREE_TERMS_REQUIRED = "openrouter_free_consent_required"
+        /** Free models only is off, so the key may spend: it waits for the reader's spending limits (#17, #157). */
+        const val SPEND_LIMITS_REQUIRED = "openrouter_spend_limits_required"
         private val FREE = Regex("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free")
         /** A model's exact OpenRouter name with the `:free` variant, such as `meta/muse-ember-1.1:free`. */
         fun isFreeModel(id: String) = FREE.matches(id)

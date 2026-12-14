@@ -1105,6 +1105,17 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
             connection.state != "connected" && connection.state != "not_for_you" -> ui.ai = AiSheetRequest(connection, reader = reader?.name)
         }
     }
+    // A request refused for the key's spending limits: OpenCode → OpenRouter, with its approval open (#157).
+    LaunchedEffect(model.pendingKeyLimits, overview) {
+        if (!model.pendingKeyLimits || overview == null) return@LaunchedEffect
+        model.pendingKeyLimits = false
+        if (tv) return@LaunchedEffect
+        val router = overview.connections.connections.firstOrNull { it.provider == "openrouter" && it.harness == OPENCODE }
+        if (router == null) { ui.note = "Your server’s owner turned OpenCode off."; return@LaunchedEffect }
+        ui.page = Page(router.label, parent = openCodePage(model, ui)) { KeyAccount(model, ui, router.provider) }
+        ui.freeTermsAsked = true
+        ui.consentFor = router.provider
+    }
     val routes = deviceRoutes(device, overview)
     val now = remember(overview) { kotlin.time.Clock.System.now().epochSeconds }
     val none = overview != null && overview.connections.connections.isEmpty() && overview.leftover().isEmpty() &&

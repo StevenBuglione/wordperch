@@ -185,6 +185,9 @@ internal fun failure(code: String?): String = when {
 internal fun refusal(code: String?): String = when {
     code == null -> "the request wasn’t allowed"
     code.startsWith("book_private") -> "book is private from AI"
+    // Each OpenRouter step by name, so Review opens exactly that setting (#157).
+    code == "openrouter_free_consent_required" -> "accept the free-models notice in Settings → Intelligence → OpenCode → OpenRouter"
+    code == "openrouter_spend_limits_required" -> "set a spending limit for your OpenRouter key in Settings → Intelligence → OpenCode → OpenRouter"
     code.endsWith("_quota") || code.endsWith("_limit") || code.endsWith("_credit") -> "a usage limit was reached"
     code.contains("consent") || code.contains("confirmation") -> "needs your approval first"
     code == "chapter_not_read" || code == "reading_place_required" -> "read a little of this book first"

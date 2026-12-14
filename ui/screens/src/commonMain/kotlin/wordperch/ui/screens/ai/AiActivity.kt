@@ -145,7 +145,7 @@ internal fun AiActivitySheet(model: AppModel) {
         when (action) {
             AiRowAction.STOP, AiRowAction.CANCEL -> cancel(task)
             AiRowAction.OPEN -> { model.closeAiActivity(); model.openAiThread?.invoke(task) }
-            AiRowAction.REVIEW -> { model.closeAiActivity(); model.openAiSettings() }
+            AiRowAction.REVIEW -> { model.closeAiActivity(); model.openAiSettings(task.problem) }
         }
     }
     WpModal(model::closeAiActivity, dim = if (phone || tv) null else 0.18f) {

@@ -116,7 +116,7 @@ fun failure(e: Throwable): Load.Failed = when (e) {
             Load.Failed("This model needs your approval before it can read your passages. You can approve it in Settings, Intelligence.")
         "intelligence_conflict" -> Load.Failed("Your reading or model settings changed. Try again to use the latest ones.")
         "intelligence_account_required", "openrouter_signed_out", "openrouter_credit", "openrouter_account", "openrouter_quota",
-        "openrouter_free_busy", "openrouter_free_consent_required", "openrouter_unavailable", "openrouter_failed", "openrouter_outcome_unknown" ->
+        "openrouter_free_busy", "openrouter_free_consent_required", "openrouter_spend_limits_required", "openrouter_unavailable", "openrouter_failed", "openrouter_outcome_unknown" ->
             Load.Failed(wordperch.ui.screens.settings.accountMessage(e.code)!!)
         "reading_place_required", "study_prompt_needs_reading" -> Load.Failed("Read a little of this book in WordPerch first. Answers only use the pages you've read.")
         "invalid_question" -> Load.Failed("WordPerch couldn't use that question. Try asking it another way.")
