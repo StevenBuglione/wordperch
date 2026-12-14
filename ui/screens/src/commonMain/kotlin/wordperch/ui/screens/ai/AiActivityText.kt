@@ -22,6 +22,22 @@ interface AiActivityFeed {
     suspend fun cancel(id: String)
 }
 
+/** The server's task stream for the signed-in reader (#212). */
+class StreamedAiActivity(private val activity: wordperch.client.AiActivity) : AiActivityFeed {
+    override val tasks: StateFlow<List<AiTask>> = activity.tasks
+
+    /** A task that ended or went away meanwhile needs no Stop: the stream already says how it ended. */
+    override suspend fun cancel(id: String) {
+        try {
+            activity.cancel(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            runCatching { activity.refresh() }
+        }
+    }
+}
+
 /** A fixed list, for the Playground and tests. Stop marks the task stopped here; nothing reaches a server. */
 class FixedAiActivity(tasks: List<AiTask>, private val now: () -> Long = ::epochMillis) : AiActivityFeed {
     private val state = MutableStateFlow(tasks)

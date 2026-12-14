@@ -365,6 +365,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
             currentSession = value
             if (value is Session.Reader) store.put("notes.lastReader", noteOwner()) else store.remove("notes.lastReader")
             if (value != null) syncReviews()
+            followAiTasks(value)
         }
     var mode: Mode by mutableStateOf(store.get("mode")?.let { runCatching { Mode.valueOf(it) }.getOrNull() } ?: Mode.DARK)
         private set
@@ -831,6 +832,21 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     internal var aiSeenAt by mutableStateOf(0L)
     /** Opens a task's conversation from Activity. Null until conversations exist (#211 slice d), so Open isn't offered. */
     var openAiThread: ((wordperch.study.AiTask) -> Unit)? by mutableStateOf(null)
+
+    private var aiTasks: wordperch.client.AiActivity? = null
+
+    /** Follows the server's task stream for this session (#212): a reader's, or on a TV its reader's; nothing signed out. */
+    private fun followAiTasks(session: Session?) {
+        aiTasks?.stop()
+        aiTasks = null
+        aiActivity = null
+        val c = client ?: return
+        if (session == null) return
+        val tasks = wordperch.client.AiActivity(c, scope, display = session is Session.Display)
+        aiTasks = tasks
+        aiActivity = wordperch.ui.screens.ai.StreamedAiActivity(tasks)
+        tasks.start()
+    }
 
     internal fun openAiActivity() {
         aiSeenAt = wordperch.ui.screens.ai.epochMillis()
