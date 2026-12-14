@@ -5587,6 +5587,33 @@
         }
       }
     },
+    "/api/v2/me/reading-apps": {
+      "get": {
+        "operationId": "readingAppsList",
+        "description": "The reader's passwords for other reading apps over OPDS (#129), with each one's latest downloads. Reader sessions only.",
+        "responses": {
+          "200": {"description": "Passwords, active first", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingAppList"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "post": {
+        "operationId": "readingAppCreate",
+        "description": "Makes a password for one reading app. The secret is returned this once and stored only as a digest. It opens only /opds/.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingAppInput"}}}},
+        "responses": {
+          "201": {"description": "The new password and its secret", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingAppCreated"}}}},
+          "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "422": {"$ref": "#/components/responses/Error"}, "429": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/reading-apps/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "maxLength": 64}}],
+      "delete": {
+        "operationId": "readingAppRevoke",
+        "description": "Revokes the password: the next request with it is refused. It stays listed with its downloads.",
+        "responses": {"204": {"description": "Revoked"}, "401": {"$ref": "#/components/responses/Error"}, "403": {"$ref": "#/components/responses/Error"}, "404": {"$ref": "#/components/responses/Error"}, "503": {"$ref": "#/components/responses/Error"}}
+      }
+    },
     "/api/v2/me/push/{device}": {
       "parameters": [{"name": "device", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$"}}],
       "put": {
@@ -10575,6 +10602,29 @@
         "type": "object",
         "required": ["sent"],
         "properties": {"sent": {"type": "boolean"}}
+      },
+      "ReadingAppInput": {"type": "object", "required": ["label"], "properties": {"label": {"type": "string", "minLength": 1, "maxLength": 60}}},
+      "ReadingAppDownload": {
+        "type": "object", "required": ["bookId", "title", "downloadedAt"],
+        "properties": {"bookId": {"type": "string"}, "title": {"type": "string"}, "downloadedAt": {"type": "integer", "format": "int64"}}
+      },
+      "ReadingAppPassword": {
+        "type": "object", "required": ["id", "label", "login", "createdAt"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "login": {"type": "string", "pattern": "^wp-[a-z2-9]{10}$", "description": "The Basic username to give the reading app"},
+          "createdAt": {"type": "integer", "format": "int64"},
+          "lastUsedAt": {"type": ["integer", "null"], "format": "int64"},
+          "revokedAt": {"type": ["integer", "null"], "format": "int64"},
+          "downloads": {"type": "integer", "default": 0, "description": "Every book downloaded with this password"},
+          "recent": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingAppDownload"}, "default": []}
+        }
+      },
+      "ReadingAppList": {"type": "object", "required": ["passwords"], "properties": {"passwords": {"type": "array", "items": {"$ref": "#/components/schemas/ReadingAppPassword"}}}},
+      "ReadingAppCreated": {
+        "type": "object", "required": ["password", "secret"],
+        "properties": {"password": {"$ref": "#/components/schemas/ReadingAppPassword"}, "secret": {"type": "string", "description": "Shown once; never stored or returned again"}}
       },
       "PushDeviceInput": {
         "type": "object",

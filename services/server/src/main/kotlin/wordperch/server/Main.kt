@@ -7,6 +7,7 @@ import wordperch.server.intelligence.*
 import wordperch.server.push.PushOptions
 import wordperch.server.push.PushSender
 import wordperch.server.library.accountRoutes
+import wordperch.server.opds.opdsRoutes
 import wordperch.server.assistant.*
 import wordperch.server.content.*
 import wordperch.server.display.*
@@ -382,6 +383,10 @@ internal fun Application.wordperch(
         register(oidcSignInLimit) {
             rateLimiter(limit = 60, refillPeriod = 60.seconds)
         }
+        register(wordperch.server.opds.readingAppLimit) {
+            // Reading apps fetch a feed and then a cover per book; failed sign-ins spend from the same bucket.
+            rateLimiter(limit = 600, refillPeriod = 60.seconds)
+        }
     }
     install(StatusPages) {
         status(HttpStatusCode.TooManyRequests) { call, status ->
@@ -431,6 +436,8 @@ internal fun Application.wordperch(
             agentRuntimeRoutes(ctx)
             aiSignInRoutes(ctx)
             accountRoutes(ctx)
+            readingAppRoutes(ctx)
+            opdsRoutes(ctx)
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
             }

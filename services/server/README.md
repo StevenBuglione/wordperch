@@ -11,6 +11,7 @@
 | Ask, Intelligence and provider calls | [assistant](src/main/kotlin/wordperch/server/assistant), [intelligence](src/main/kotlin/wordperch/server/intelligence), [providers](src/main/kotlin/wordperch/server/providers) |
 | Integration points | [plugins](src/main/kotlin/wordperch/server/plugins), [push](src/main/kotlin/wordperch/server/push) |
 | Library providers | [contract](../../docs/v2.0/platform/library-provider.md), [Kavita provider](../../plugins/kavita), [native protocol](../../docs/v2.0/platform/library-protocol.md) and its [client](../../plugins/library-protocol) |
+| Other reading apps over OPDS, with per-reader app passwords | [opds](src/main/kotlin/wordperch/server/opds), [passwords](src/main/kotlin/wordperch/server/library/ReadingApps.kt), [decision record](../../docs/v2.0/platform/opds.md) |
 | Readers' secrets: library accounts and AI keys | [vault](src/main/kotlin/wordperch/server/vault), [decision record](../../docs/v2.0/platform/credential-vault.md) |
 | Database backup and restore | [ops](src/main/kotlin/wordperch/server/ops) |
 

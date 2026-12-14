@@ -649,7 +649,7 @@ internal class Library(
     }
 
     private fun cursorContext(grant: Grant, query: String) =
-        "catalog/$connection/${grant.id}/${grant.sessionVerifier?.toHexString() ?: "display"}/$query".encodeToByteArray()
+        "catalog/$connection/${grant.id}/${if (grant.app) "app" else grant.sessionVerifier?.toHexString() ?: "display"}/$query".encodeToByteArray()
 
     private fun encodeCursor(grant: Grant, query: String, page: Int): String {
         val deadline = clock.instant().epochSecond + 15 * 60
@@ -858,8 +858,10 @@ internal class Library(
         return withContext(Dispatchers.IO) { Epub.image(path, entry) } ?: throw ReaderFailure("image_not_found")
     }
 
-    suspend fun original(token: String?, edition: String): OriginalEpub {
-        val digest = withEdition(token, edition) { db, _ ->
+    suspend fun original(token: String?, edition: String): OriginalEpub = originalFor(grant(token), edition)
+
+    private suspend fun originalFor(grant: Grant, edition: String): OriginalEpub {
+        val digest = withEdition(grant, edition) { db, _ ->
             db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
                 it.setString(1, edition)
                 it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
@@ -3692,8 +3694,43 @@ internal class Library(
     private data class Grant(
         val id: String, val upstreamId: String, val name: String, val encryptedKey: ByteArray, val sessionVerifier: ByteArray?, val created: String?,
         val displayVerifier: ByteArray? = null,
+        /** A reading app proved by one of the reader's app passwords (#129), not a session or a paired display. */
+        val app: Boolean = false,
     ) {
         val session: ByteArray get() = checkNotNull(sessionVerifier)
+    }
+
+    // ---- Reading apps over OPDS (#129): the reader's own views and checks, for an app one of their passwords proved ----
+
+    /** The reader an app password belongs to, when it is valid, unrevoked and its reader active in this library. */
+    suspend fun appAccess(login: String, secret: String): AppAccess? = withContext(Dispatchers.IO) {
+        store.transaction { db -> ReadingApps.authenticate(db, login, secret, connection, clock.instant().epochSecond) }
+    }
+
+    /** Records a reading app's download against the password that asked for it. */
+    suspend fun appDownloaded(access: AppAccess, book: String, title: String) = withContext(Dispatchers.IO) {
+        store.transaction { db -> ReadingApps.logDownload(db, access, book, title, clock.instant().epochSecond) }
+    }
+
+    /** The reader [principal], for a request whose app password was just checked. Sessions and displays play no part. */
+    private suspend fun appGrant(principal: String): Grant = grantForSchedule(principal).copy(app = true)
+
+    suspend fun appShelf(principal: String, ask: ShelfAsk, cursor: String?): Shelf {
+        val grant = appGrant(principal)
+        return catalogShelf(grant, ask, cursor, "") ?: liveShelf(grant, ask, cursor, "")
+    }
+    suspend fun appSeries(principal: String): SeriesGroups = seriesFor(appGrant(principal))
+    suspend fun appSeriesDetail(principal: String, id: String): SeriesDetail = seriesDetailFor(appGrant(principal), id)
+    suspend fun appAuthors(principal: String): Authors = authorsFor(appGrant(principal))
+    suspend fun appAuthorDetail(principal: String, id: String): AuthorDetail = authorDetailFor(appGrant(principal), id)
+    suspend fun appSearch(principal: String, query: String): SearchResults = searchFor(appGrant(principal), query)
+    suspend fun appCover(principal: String, id: String): Cover = withBook(appGrant(principal), id) { key, row, _, _ -> coverOf(key, row) }
+
+    /** The book's original EPUB and title, with the same download checks as preparing it to read. */
+    suspend fun appOriginal(principal: String, id: String): Pair<OriginalEpub, String> {
+        val grant = appGrant(principal)
+        val copy = prepareForGrant(grant, id)
+        return originalFor(grant, copy.editionId) to copy.title
     }
 
     override fun close() {
