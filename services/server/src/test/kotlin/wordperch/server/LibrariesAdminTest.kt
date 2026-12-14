@@ -21,6 +21,8 @@ import wordperch.plugin.testing.library.ContractLibrary
 import wordperch.plugin.testing.library.ContractIds
 import wordperch.plugin.testing.library.InMemoryLibraryProvider
 import wordperch.server.http.cookieName
+import wordperch.server.http.readerCookie
+import wordperch.server.library.LibraryAccounts
 import wordperch.server.install.Claim
 import wordperch.server.library.AdminLibraries
 import wordperch.server.library.LibraryKind
@@ -45,9 +47,10 @@ internal class LibrariesAdminTest {
 
     /** An in-memory kind with an access key; "memory://nowhere" never answers. */
     private val memory = object : SharedLibraries {
-        override val kinds = listOf(LibraryKind("memory", "Memory shelf", "Shelf address", "memory://shelf", credential = "Access key"))
+        override val kinds = listOf(LibraryKind("memory", "Memory shelf", "Shelf address", "memory://shelf", credential = "Access key"),
+            LibraryKind("accounts", "Memory library", "Library address", "memory://library", credential = "Access key", accounts = true))
         override fun open(provider: String, location: String): LibraryProvider? =
-            if (provider != "memory" || location == "memory://nowhere") null else InMemoryLibraryProvider(ids = ContractIds.TEXT)
+            if (provider !in setOf("memory", "accounts") || location == "memory://nowhere") null else InMemoryLibraryProvider(ids = ContractIds.TEXT)
     }
 
     @Test fun theOwnerAddsOrdersDisablesAndRemovesLibraries() = testApplication {
@@ -77,7 +80,7 @@ internal class LibrariesAdminTest {
             val first = list().libraries()
             assertEquals(listOf(f.source.id), first.libraries.map { it.id })
             assertTrue(first.libraries.single().first)
-            assertEquals(listOf("memory"), first.kinds.map { it.id })
+            assertEquals(listOf("memory", "accounts"), first.kinds.map { it.id })
             // Only the owner sees or changes the list, and only from the server's own pages.
             assertEquals(HttpStatusCode.Forbidden, client.get("/api/v2/admin/libraries").status)
             assertEquals(HttpStatusCode.Forbidden, client.post("/api/v2/admin/libraries") {
@@ -138,6 +141,77 @@ internal class LibrariesAdminTest {
             }
             assertEquals(listOf("library-added", "library-added", "library-order-changed", "library-disabled", "library-enabled",
                 "library-removed", "library-added"), audit)
+        }
+    }
+
+    @Test fun readersLinkTheirOwnAccountsWhereTheOwnerLetsThem() = testApplication {
+        val root = directory.newFolder().toPath()
+        IntelligenceFixture(root).use { f ->
+            val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null, shared = memory)
+                .also { it.load() }
+            application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup) }
+            val owner = "$cookieName=" + (f.store.claim(f.store.issue(recovery = false), "Owner") as Claim.Success).session
+            val reader = "$readerCookie=${f.reader}"
+            suspend fun HttpResponse.code(): String = bodyAsText().substringAfter("\"code\":\"").substringBefore('"')
+            suspend fun admin(method: String, path: String, body: String? = null) = when (method) {
+                "POST" -> client.post(path) { header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); contentType(ContentType.Application.Json); setBody(body!!) }
+                "PUT" -> client.put(path) { header(HttpHeaders.Cookie, owner); header(HttpHeaders.Origin, origin); contentType(ContentType.Application.Json); setBody(body!!) }
+                else -> client.get(path) { header(HttpHeaders.Cookie, owner) }
+            }
+            suspend fun HttpResponse.libraries(status: HttpStatusCode = HttpStatusCode.OK): AdminLibraries =
+                bodyAsText().let { assertEquals(status, this.status, it); json.decodeFromString(it) }
+            suspend fun mine(): LibraryAccounts = client.get("/api/v2/me/libraries") { header(HttpHeaders.Cookie, reader) }
+                .let { assertEquals(HttpStatusCode.OK, it.status); json.decodeFromString(it.bodyAsText()) }
+            suspend fun link(secret: String, withOrigin: Boolean = true) = client.put("/api/v2/me/libraries/town") {
+                header(HttpHeaders.Cookie, reader); if (withOrigin) header(HttpHeaders.Origin, origin)
+                contentType(ContentType.Application.Json); setBody("""{"secret":"$secret"}""")
+            }
+            val ownerKey = ContractLibrary.owner.secret
+
+            // A kind without accounts can't have readers link theirs.
+            admin("POST", "/api/v2/admin/libraries", """{"provider":"memory","name":"Shelf","location":"memory://a","credential":"$ownerKey","readerAccounts":true}""")
+                .let { assertEquals("invalid_library", it.code()) }
+            admin("POST", "/api/v2/admin/libraries", """{"provider":"memory","name":"Shelf","location":"memory://a","credential":"$ownerKey"}""").libraries(HttpStatusCode.Created)
+            admin("PUT", "/api/v2/admin/libraries/member-shelf", """{"readerAccounts":true}""").let { assertEquals("invalid_library", it.code()) }
+            admin("PUT", "/api/v2/admin/libraries/member-shelf", "{}").let { assertEquals("invalid_library", it.code()) }
+
+            // One with accounts can, and none of its readers has linked yet.
+            val town = admin("POST", "/api/v2/admin/libraries", """{"provider":"accounts","name":"Town","location":"memory://town","credential":"$ownerKey","readerAccounts":true}""")
+                .libraries(HttpStatusCode.Created).libraries.single { it.id == "member-town" }
+            assertEquals(listOf(true, true, 0), listOf(town.accounts, town.readerAccounts, town.linkedReaders))
+            assertEquals(listOf("town" to "not_linked"), mine().libraries.map { it.id to it.state })
+
+            // The reader links their account; a key the library refuses, or one without the server's origin, isn't kept.
+            assertEquals(HttpStatusCode.Forbidden, link(ContractLibrary.reader.secret, withOrigin = false).status)
+            link(ContractLibrary.UNKNOWN_SECRET).let { assertEquals(HttpStatusCode.UnprocessableEntity, it.status); assertEquals("invalid_credential", it.code()) }
+            client.put("/api/v2/me/libraries/nowhere") {
+                header(HttpHeaders.Cookie, reader); header(HttpHeaders.Origin, origin); contentType(ContentType.Application.Json)
+                setBody("""{"secret":"${ContractLibrary.reader.secret}"}""")
+            }.let { assertEquals(HttpStatusCode.NotFound, it.status) }
+            val linked = json.decodeFromString<LibraryAccounts>(link(ContractLibrary.reader.secret).bodyAsText()).libraries.single()
+            assertEquals(listOf("linked", "ada"), listOf(linked.state, linked.account))
+            assertTrue("reader-key" !in mine().toString())
+            assertEquals(1, admin("GET", "/api/v2/admin/libraries").libraries().libraries.single { it.id == "member-town" }.linkedReaders)
+
+            // Its key sits in the reader's vault under the library's own slot, which the general list doesn't offer to paste into.
+            val vault = client.get("/api/v2/me/credentials") { header(HttpHeaders.Cookie, reader) }.bodyAsText()
+            assertTrue("\"provider\":\"member-town\"" in vault, vault)
+            assertTrue(vault.substringBefore("\"credentials\"").contains("member-town").not(), vault)
+
+            // Unlinking leaves it not linked; once the owner turns readers' accounts off, the library leaves the list.
+            client.delete("/api/v2/me/libraries/town") { header(HttpHeaders.Cookie, reader); header(HttpHeaders.Origin, origin) }
+                .let { assertEquals(HttpStatusCode.OK, it.status) }
+            assertEquals("not_linked", mine().libraries.single().state)
+            assertTrue("member-town" !in client.get("/api/v2/me/credentials") { header(HttpHeaders.Cookie, reader) }.bodyAsText())
+            assertFalse(admin("PUT", "/api/v2/admin/libraries/member-town", """{"readerAccounts":false}""").libraries().libraries
+                .single { it.id == "member-town" }.readerAccounts)
+            assertTrue(mine().libraries.isEmpty())
+            val audit = f.store.dataSource.connection.use { db ->
+                db.createStatement().use { q -> q.executeQuery("SELECT action FROM installation_audit WHERE action LIKE 'library-%' ORDER BY id").use { r ->
+                    buildList { while (r.next()) add(r.getString(1)) }
+                } }
+            }
+            assertEquals(listOf("library-added", "library-added", "library-reader-accounts-off"), audit)
         }
     }
 }

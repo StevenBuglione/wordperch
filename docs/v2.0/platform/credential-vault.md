@@ -96,6 +96,14 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
 - that signing in with the same key makes no second copy, and a restart has nothing left to move;
 - that a refused key turns into `needs_relink`, and signing in with a new key for the same account links it again.
 
+## Other libraries' accounts
+
+Since #186, a reader can link their own account on another library whose readers use their own accounts. `VaultSlot` is a class rather than an enum, so these slots can exist per library. The four fixed slots keep their kind, provider and method, so stored secrets open as before.
+
+- **The slot.** Each such library has the slot `library/member-<key>`, from `VaultSlot.library(connection)`, with the method `api_key`.
+- **Linking.** It isn't one a reader pastes into the general list: **Settings → Library and server → Your libraries** links it, after the library accepts the key. `library_member_account` records which account it is.
+- **In Settings.** Connected accounts lists only Kavita's slot. A key removed there counts as unlinked.
+
 ## Connected accounts in Settings (third slice)
 
 **Settings → Connected accounts → On your server** lists one row per secret the reader keeps. Each row gives the provider's name, its state (Linked, Needs relinking or Expired) and when it was last used. The value and the handle never appear.

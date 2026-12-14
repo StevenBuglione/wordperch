@@ -513,6 +513,7 @@ internal fun Application.wordperch(
             readingRoutes(ctx)
             pluginRoutes(ctx)
             vaultRoutes(ctx)
+            libraryAccountRoutes(ctx)
             adminRoutes(ctx)
             agentRuntimeRoutes(ctx)
             aiSignInRoutes(ctx)

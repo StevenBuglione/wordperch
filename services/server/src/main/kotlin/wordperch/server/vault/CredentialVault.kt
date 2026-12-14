@@ -17,25 +17,45 @@ import javax.crypto.spec.SecretKeySpec
  * A place a reader can keep one secret: a library account or an AI provider's key or sign-in. The server decides which
  * slots exist; a reader keeps at most one secret in each. See `docs/v2.0/platform/credential-vault.md`.
  */
-internal enum class VaultSlot(
+internal class VaultSlot private constructor(
     val kind: String, val provider: String, val method: String, val title: String,
     /** Whether a reader may paste this secret through Settings. Otherwise only the provider's own sign-in writes it. */
     val readerLinked: Boolean = true,
 ) {
-    /** The reader's Kavita account: its Auth Key, which the library provider uses for every call on their behalf. */
-    KAVITA("library", "kavita", "api_key", "Kavita account"),
-    /** A reader's own OpenRouter API key, for tool-free Intelligence tasks run on the server (#172). */
-    OPENROUTER("intelligence", "openrouter", "api_key", "OpenRouter API key"),
-    /** A reader's own OpenAI API key, for tool-free Intelligence tasks run on the server (#170). */
-    OPENAI("intelligence", "openai", "api_key", "OpenAI API key"),
-    /**
-     * The tokens Codex's own device sign-in left for one reader (#170). Only that sign-in and Codex's own refresh write
-     * it; a pasted or imported CLI sign-in is never accepted.
-     */
-    CODEX("intelligence", "codex", "oauth", "Codex sign-in", readerLinked = false);
+    override fun equals(other: Any?) = other is VaultSlot && other.kind == kind && other.provider == provider
+    override fun hashCode() = kind.hashCode() * 31 + provider.hashCode()
+    override fun toString() = "VaultSlot($kind/$provider)"
 
     companion object {
+        /** The reader's Kavita account: its Auth Key, which the library provider uses for every call on their behalf. */
+        val KAVITA = VaultSlot("library", "kavita", "api_key", "Kavita account")
+        /** A reader's own OpenRouter API key, for tool-free Intelligence tasks run on the server (#172). */
+        val OPENROUTER = VaultSlot("intelligence", "openrouter", "api_key", "OpenRouter API key")
+        /** A reader's own OpenAI API key, for tool-free Intelligence tasks run on the server (#170). */
+        val OPENAI = VaultSlot("intelligence", "openai", "api_key", "OpenAI API key")
+        /**
+         * The tokens Codex's own device sign-in left for one reader (#170). Only that sign-in and Codex's own refresh write
+         * it; a pasted or imported CLI sign-in is never accepted.
+         */
+        val CODEX = VaultSlot("intelligence", "codex", "oauth", "Codex sign-in", readerLinked = false)
+
+        /** The fixed slots, in the order Settings lists them. */
+        val entries = listOf(KAVITA, OPENROUTER, OPENAI, CODEX)
+
+        /** What starts the provider of another library's slot: its connection, `member-<key>`. */
+        private const val MEMBER = "member-"
+
+        /**
+         * A reader's own account on another library that has accounts (#186), by that library's connection. Settings →
+         * Your libraries links it after asking the library, so it isn't one a reader pastes in the general list.
+         */
+        fun library(connection: String): VaultSlot {
+            require(connection.startsWith(MEMBER) && connection.length in MEMBER.length + 1..MEMBER.length + 16)
+            return VaultSlot("library", connection, "api_key", "Library account", readerLinked = false)
+        }
+
         fun of(kind: String, provider: String): VaultSlot? = entries.firstOrNull { it.kind == kind && it.provider == provider }
+            ?: if (kind == "library" && provider.startsWith(MEMBER)) runCatching { library(provider) }.getOrNull() else null
     }
 }
 

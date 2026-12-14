@@ -29,15 +29,24 @@ import kotlinx.serialization.Serializable
 @Serializable data class AdminLibrary(
     val id: String, val name: String, val kind: String, val location: String, val first: Boolean = false,
     val state: String = "connected", val books: Int? = null,
+    /** Its kind has accounts of its own, so readers could link theirs; [readerAccounts] when they do, [linkedReaders] have. */
+    val accounts: Boolean = false, val readerAccounts: Boolean = false, val linkedReaders: Int = 0,
 )
 
-/** A kind of library the owner can add: what its [location] field is called, an [example], and its [credential]'s label, if any. */
-@Serializable data class LibraryKind(val id: String, val name: String, val location: String, val example: String = "", val credential: String? = null)
+/**
+ * A kind of library the owner can add: what its [location] field is called, an [example], and its [credential]'s label,
+ * if any. [accounts]: it has accounts of its own, so each reader can link theirs.
+ */
+@Serializable data class LibraryKind(
+    val id: String, val name: String, val location: String, val example: String = "", val credential: String? = null, val accounts: Boolean = false,
+)
 
 @Serializable data class AdminLibraries(val libraries: List<AdminLibrary> = emptyList(), val kinds: List<LibraryKind> = emptyList())
-@Serializable data class NewLibrary(val provider: String, val name: String, val location: String, val credential: String? = null)
+@Serializable data class NewLibrary(
+    val provider: String, val name: String, val location: String, val credential: String? = null, val readerAccounts: Boolean = false,
+)
 @Serializable data class LibraryOrder(val ids: List<String>)
-@Serializable data class LibraryChange(val enabled: Boolean)
+@Serializable data class LibraryChange(val enabled: Boolean? = null, val readerAccounts: Boolean? = null)
 
 @Serializable data class AdminOverview(
     val version: String,

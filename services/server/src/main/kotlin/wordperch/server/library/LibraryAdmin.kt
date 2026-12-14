@@ -10,31 +10,47 @@ import java.sql.Connection
  * books still lead to them.
  */
 
-/** A library as the owner sees it. [state] is "connected", "disabled" or "unavailable". [books] is null before a first sync. */
+/**
+ * A library as the owner sees it. [state] is "connected", "disabled" or "unavailable". [books] is null before a first
+ * sync. [accounts]: its kind has accounts of its own; [readerAccounts]: readers link theirs, and [linkedReaders] have.
+ */
 @Serializable internal data class AdminLibrary(
     val id: String, val name: String, val kind: String, val location: String, val first: Boolean, val state: String, val books: Int?,
+    val accounts: Boolean = false, val readerAccounts: Boolean = false, val linkedReaders: Int = 0,
 )
 
 /** Every library in the owner's order, and the kinds that can be added. */
 @Serializable internal data class AdminLibraries(val libraries: List<AdminLibrary>, val kinds: List<LibraryKind>)
 
 /** A library to add: one of [AdminLibraries.kinds] by [provider], what to call it, where it is and, if its kind asks, a credential. */
-@Serializable internal data class NewLibrary(val provider: String, val name: String, val location: String, val credential: String? = null)
+@Serializable internal data class NewLibrary(
+    val provider: String, val name: String, val location: String, val credential: String? = null,
+    /** Readers link their own accounts there; only for a kind with [LibraryKind.accounts]. */
+    val readerAccounts: Boolean = false,
+)
 
 /** Every other library, each once, in the new order. */
 @Serializable internal data class LibraryOrder(val ids: List<String>)
 
-@Serializable internal data class LibraryChange(val enabled: Boolean)
+/** Turns a library on or off, or whether its readers link their own accounts; at least one of them. */
+@Serializable internal data class LibraryChange(val enabled: Boolean? = null, val readerAccounts: Boolean? = null)
 
 /** A library beside the first, enabled or not. */
-internal class MemberEntry(val connection: String, val key: String, val name: String, val provider: String, val location: String, val enabled: Boolean)
+internal class MemberEntry(
+    val connection: String, val key: String, val name: String, val provider: String, val location: String, val enabled: Boolean,
+    val readerAccounts: Boolean = false, val linkedReaders: Int = 0,
+)
 
 internal fun memberEntries(db: Connection): List<MemberEntry> = db.prepareStatement("""
-    SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.enabled
+    SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.enabled, m.reader_accounts,
+        (SELECT count(*) FROM library_member_account a WHERE a.connection_id=m.connection_id)
     FROM library_member m JOIN library_connection c ON c.id=m.connection_id ORDER BY m.position
 """).use {
     it.executeQuery().use { rows ->
-        buildList { while (rows.next()) add(MemberEntry(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getInt(6) == 1)) }
+        buildList {
+            while (rows.next()) add(MemberEntry(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5),
+                rows.getInt(6) == 1, rows.getInt(7) == 1, rows.getInt(8)))
+        }
     }
 }
 
@@ -76,6 +92,7 @@ internal fun memberPlace(db: Connection, name: String, location: String): Pair<S
 
 internal fun insertMember(
     db: Connection, key: String, reused: Boolean, name: String, provider: String, location: String, sealedLink: ByteArray, now: Long,
+    readerAccounts: Boolean = false,
 ) {
     val connection = "member-$key"
     if (!reused) db.prepareStatement("INSERT INTO library_connection(id, generation, base_url) VALUES(?, NULL, ?)").use {
@@ -84,8 +101,8 @@ internal fun insertMember(
         it.executeUpdate()
     }
     db.prepareStatement("""
-        INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at)
-        VALUES(?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM library_member), 1, ?, ?)
+        INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at, reader_accounts)
+        VALUES(?, ?, ?, ?, (SELECT coalesce(max(position), 0) + 1 FROM library_member), 1, ?, ?, ?)
     """).use {
         it.setString(1, connection)
         it.setString(2, key)
@@ -93,6 +110,7 @@ internal fun insertMember(
         it.setString(4, provider)
         it.setBytes(5, sealedLink)
         it.setLong(6, now)
+        it.setInt(7, if (readerAccounts) 1 else 0)
         it.executeUpdate()
     }
     audit(db, "library-added", now)
@@ -125,6 +143,20 @@ internal fun enableMember(db: Connection, id: String, enabled: Boolean, now: Lon
     }
     if (changed == 0) throw ReaderFailure("library_not_found")
     audit(db, if (enabled) "library-enabled" else "library-disabled", now)
+}
+
+/**
+ * Whether readers link their own accounts on the library. Turning it off keeps the links readers made, so turning it
+ * on again needs none of them to link again; meanwhile the owner's link and permissions serve the library to everyone.
+ */
+internal fun memberReaderAccounts(db: Connection, id: String, on: Boolean, now: Long) {
+    val changed = db.prepareStatement("UPDATE library_member SET reader_accounts=? WHERE connection_id=?").use {
+        it.setInt(1, if (on) 1 else 0)
+        it.setString(2, id)
+        it.executeUpdate()
+    }
+    if (changed == 0) throw ReaderFailure("library_not_found")
+    audit(db, if (on) "library-reader-accounts-on" else "library-reader-accounts-off", now)
 }
 
 /** Takes the library off the list. Its connection, catalog and everything readers made with its books stay. */

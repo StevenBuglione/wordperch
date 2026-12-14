@@ -994,6 +994,18 @@ class WordPerchClient(
         }.ok()
     suspend fun removeCredential(handle: String) { http.delete("api/v2/me/credentials/$handle") { mutation() }.ok<Unit>() }
 
+    private fun libraryKey(id: String) = id.also { require(it.matches(Regex("[a-z0-9]{1,16}"))) }
+    /** The other libraries where readers link their own accounts, and whether this reader has (#186). */
+    suspend fun libraryAccounts(): List<LibraryAccount> = http.get("api/v2/me/libraries").ok<LibraryAccounts>().libraries
+    /** Links the reader's account on library [id] once that library accepts [secret]; its books then show for them alone. */
+    suspend fun linkLibraryAccount(id: String, secret: String): List<LibraryAccount> =
+        http.put("api/v2/me/libraries/${libraryKey(id)}") {
+            mutation(); contentType(ContentType.Application.Json); setBody(CredentialInput(secret))
+        }.ok<LibraryAccounts>().libraries
+    /** Unlinks it. Its books leave the reader's shelves; their places and notes in them stay. */
+    suspend fun unlinkLibraryAccount(id: String): List<LibraryAccount> =
+        http.delete("api/v2/me/libraries/${libraryKey(id)}") { mutation() }.ok<LibraryAccounts>().libraries
+
     private fun aiProvider(id: String) = id.also { require(it.matches(Regex("[a-z0-9-]{1,40}"))) }
     /** What allowing [provider] on the reader's own key means, and the consent they gave, if any (#17). */
     suspend fun consentTerms(provider: String): ConsentTerms = http.get("api/v2/me/ai/${aiProvider(provider)}/consent").ok()

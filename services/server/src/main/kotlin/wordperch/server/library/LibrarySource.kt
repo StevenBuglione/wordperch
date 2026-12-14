@@ -46,6 +46,7 @@ internal fun installSource(db: Connection, generation: Int, origin: String, inst
 /** A library beside the first, as the owner added it: its key, name, provider, where it is and its sealed owner link. */
 internal class MemberRow(
     val connection: String, val key: String, val name: String, val provider: String, val origin: String, val sealedLink: ByteArray,
+    val readerAccounts: Boolean = false,
 ) {
     val context: ByteArray get() = memberLinkContext(connection)
 }
@@ -55,11 +56,14 @@ internal fun memberLinkContext(connection: String): ByteArray = "wordperch.libra
 
 /** The enabled libraries beside the first, in the owner's order. */
 internal fun memberRows(db: Connection): List<MemberRow> = db.prepareStatement("""
-    SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.owner_link
+    SELECT m.connection_id, m.key, m.name, m.provider, c.base_url, m.owner_link, m.reader_accounts
     FROM library_member m JOIN library_connection c ON c.id=m.connection_id WHERE m.enabled=1 ORDER BY m.position
 """).use {
     it.executeQuery().use { rows ->
-        buildList { while (rows.next()) add(MemberRow(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5), rows.getBytes(6))) }
+        buildList {
+            while (rows.next()) add(MemberRow(rows.getString(1), rows.getString(2), rows.getString(3), rows.getString(4), rows.getString(5),
+                rows.getBytes(6), rows.getInt(7) == 1))
+        }
     }
 }
 

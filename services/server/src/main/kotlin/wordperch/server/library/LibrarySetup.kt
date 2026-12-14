@@ -165,9 +165,13 @@ internal class LibrarySetup(
                     add(AdminLibrary(home.id, "Kavita", "Kavita", home.origin, first = true,
                         state = if (active != null) "connected" else "unavailable", books = libraryBooks(db, home.id)))
                 }
-                for (m in memberEntries(db)) add(AdminLibrary(m.connection, m.name, shared.kinds.firstOrNull { it.id == m.provider }?.name ?: m.provider,
-                    m.location, first = false, state = when { !m.enabled -> "disabled"; m.connection in served -> "connected"; else -> "unavailable" },
-                    books = libraryBooks(db, m.connection)))
+                for (m in memberEntries(db)) {
+                    val kind = shared.kinds.firstOrNull { it.id == m.provider }
+                    add(AdminLibrary(m.connection, m.name, kind?.name ?: m.provider, m.location, first = false,
+                        state = when { !m.enabled -> "disabled"; m.connection in served -> "connected"; else -> "unavailable" },
+                        books = libraryBooks(db, m.connection), accounts = kind?.accounts == true, readerAccounts = m.readerAccounts,
+                        linkedReaders = m.linkedReaders))
+                }
             }
         }
         AdminLibraries(list, shared.kinds)
@@ -181,6 +185,7 @@ internal class LibrarySetup(
         val kind = shared.kinds.firstOrNull { it.id == input.provider } ?: throw ReaderFailure("invalid_library")
         val credential = input.credential?.takeIf { it.isNotEmpty() }
         if ((kind.credential != null) != (credential != null)) throw ReaderFailure("invalid_library")
+        if (input.readerAccounts && !kind.accounts) throw ReaderFailure("invalid_library")
         if (active == null) throw ReaderFailure("source_not_configured")
         val link = credential.orEmpty()
         val provider = try { shared.open(kind.id, location) } catch (_: Exception) { null } ?: throw ReaderFailure("library_unreachable")
@@ -195,7 +200,7 @@ internal class LibrarySetup(
                 if (memberEntries(db).any { it.provider == kind.id && it.location == location }) throw ReaderFailure("library_already_added")
                 val (key, reused) = memberPlace(db, name, location)
                 val sealed = cipher.encrypt(link.encodeToByteArray(), memberLinkContext("member-$key"))
-                insertMember(db, key, reused, name, kind.id, location, sealed, clock.instant().epochSecond)
+                insertMember(db, key, reused, name, kind.id, location, sealed, clock.instant().epochSecond, input.readerAccounts)
             }
         }
         reload(cipher)
@@ -207,7 +212,13 @@ internal class LibrarySetup(
 
     suspend fun enableLibrary(id: String, change: LibraryChange): AdminLibraries = changeMembers { db, now ->
         if (activeSource(db)?.id == id) throw ReaderFailure("first_library_fixed")
-        enableMember(db, id, change.enabled, now)
+        if (change.enabled == null && change.readerAccounts == null) throw ReaderFailure("invalid_library")
+        change.readerAccounts?.let { on ->
+            val entry = memberEntries(db).firstOrNull { it.connection == id } ?: throw ReaderFailure("library_not_found")
+            if (on && shared.kinds.none { it.id == entry.provider && it.accounts }) throw ReaderFailure("invalid_library")
+            if (on != entry.readerAccounts) memberReaderAccounts(db, id, on, now)
+        }
+        change.enabled?.let { enableMember(db, id, it, now) }
     }
 
     /** Takes a library off the list. What readers made with its books stays, and adding the same place again brings it back. */
@@ -246,7 +257,8 @@ internal class LibrarySetup(
                 provider?.close()
                 log.warn("Library {} isn't served: {}", row.key, if (provider == null) "its provider isn't available" else "its link doesn't open")
                 null
-            } else MemberLibrary(row.connection, row.key, row.name, provider, ReaderLink(link))
+            } else MemberLibrary(row.connection, row.key, row.name, provider, ReaderLink(link), row.readerAccounts,
+                shared.kinds.firstOrNull { it.id == row.provider }?.credential ?: "Access key")
         }
 
     /** The library's installation ID and version, read with an administrator's credential. */

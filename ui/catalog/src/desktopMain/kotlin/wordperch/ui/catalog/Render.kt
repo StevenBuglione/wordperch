@@ -372,6 +372,11 @@ private val shots = listOf(
     Shot("admin-libraries-add", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-libraries-remove", clicks = listOf("Remove")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
     Shot("admin-libraries-none", clicks = listOf("Add library")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
+    // #186: a library whose readers link their own accounts, as the owner adds one and as a reader links theirs.
+    Shot("admin-libraries-accounts", clicks = listOf("Add library", "Library server")) { it.reset(wordperch.ui.screens.Route.Admin("libraries")) },
+    Shot("your-libraries", scrollTo = "Your libraries") { it.tour = "settings:Library and server" },
+    Shot("your-libraries-link", scrollTo = "Your libraries", clicks = listOf("Link")) { it.tour = "settings:Library and server" },
+    Shot("your-libraries-linked", clicks = listOf("Town library")) { it.tour = "settings:Library and server" },
     Shot("admin-containers-ready") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-claude", scrollTo = "Prepare books") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
     Shot("admin-containers-rootful") { it.reset(wordperch.ui.screens.Route.Admin("ai")) },
@@ -810,6 +815,7 @@ fun main(args: Array<String>) {
         askFixture = when (shot.key) { "ask-waiting", "ask-stopped" -> "hold"; "ask-busy" -> "busy"; "xray-preparing" -> "xray-hold"; else -> null },
         loanFixture = shot.key.takeIf { it.startsWith("book-borrowed") || it == "book-lend" || it == "admin-lending" || it == "home-borrowed" },
         librariesFixture = shot.key.takeIf { it.startsWith("admin-libraries") }?.let { if (it == "admin-libraries-none") "none" else "list" },
+        yourLibrariesFixture = shot.key.startsWith("your-libraries"),
         jobsFixture = shot.key.startsWith("jobs-"),
         keysAdmin = shot.key.startsWith("keys-admin"))
     // The live review: only the shots asked for, in every frame including phone landscape and the web.
@@ -824,7 +830,7 @@ fun main(args: Array<String>) {
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
                 if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
                 if (device == Device.TV && shot.key.startsWith("setup-") || device == Device.WEB && shot.key == "finish-on-web") continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -839,7 +845,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("your-libraries") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key.startsWith("accounts-") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep", "note-conflict-under", "settings-pick") || shot.key.startsWith("usage-") && shot.key != "usage-warning")) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)

@@ -4,9 +4,11 @@ import wordperch.plugin.api.library.LibraryProvider
 import wordperch.plugin.api.library.ReaderLink
 
 /**
- * A library beside the one readers sign in to (#186). It has no accounts of its own here: every reader reaches it
- * through the owner's [link], and the owner's per-reader permissions decide which of its sections each one sees.
- * Its IDs reach clients qualified by its [key], as [LibraryIds] writes them.
+ * A library beside the one readers sign in to (#186). Without [readerAccounts], every reader reaches it through the
+ * owner's [link], and the owner's per-reader permissions decide which of its sections each one sees. With them, a reader
+ * sees it only once they link their own account there, which then decides what they see and read, narrowed by the
+ * owner's permissions as well; [credential] is what that library calls the key. Its IDs reach clients qualified by its
+ * [key], as [LibraryIds] writes them.
  */
 internal class MemberLibrary(
     val connection: String,
@@ -14,6 +16,8 @@ internal class MemberLibrary(
     val name: String,
     val provider: LibraryProvider,
     val link: ReaderLink,
+    val readerAccounts: Boolean = false,
+    val credential: String = "Access key",
 )
 
 /**

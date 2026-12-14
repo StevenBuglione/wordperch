@@ -12,6 +12,7 @@ import wordperch.server.auth.ReaderPermissionStore
 import wordperch.server.auth.ReaderPermissions
 import wordperch.server.install.Store
 import wordperch.server.library.Library
+import wordperch.server.library.LibraryAccount
 import wordperch.server.library.MemberLibrary
 import wordperch.server.library.ReaderFailure
 import wordperch.server.library.Shelf
@@ -39,20 +40,22 @@ class SeveralLibrariesFlowTest {
 
     private class World(val library: Library, val store: Store)
 
-    private fun scenario(shared: ContractIds = ContractIds.NUMBERS, test: suspend (World) -> Unit) = runBlocking {
+    /** With [accounts], readers link their own accounts on the second library rather than reading it through the owner's. */
+    private fun scenario(shared: ContractIds = ContractIds.NUMBERS, accounts: Boolean = false, test: suspend (World) -> Unit) = runBlocking {
         val root = directory.root.toPath()
         val store = Store(root.resolve("db"), root.resolve("assets"))
         val origin = "http://127.0.0.1:9"
         val source = store.transaction { installSource(it, 1, origin, ContractLibrary.INSTALL_ID) }
-        val second = store.transaction { addConnection(it, "folder:/srv/shared") }
+        val second = store.transaction { addConnection(it, "folder:/srv/shared", if (accounts) "member-shelf" else UUID.randomUUID().toString()) }
         val key = root.resolve("fixture.tink")
         initializeKey(key)
-        val member = MemberLibrary(second, "shelf", "Shared shelf", InMemoryLibraryProvider(ids = shared), ReaderLink(ContractLibrary.owner.secret))
+        val member = MemberLibrary(second, "shelf", "Shared shelf", InMemoryLibraryProvider(ids = shared), ReaderLink(ContractLibrary.owner.secret),
+            readerAccounts = accounts)
         Library(store, source, URI(origin), readKey(key), true, Files.createDirectories(root.resolve("staging")),
             provider = InMemoryLibraryProvider(), members = listOf(member)).use { test(World(it, store)) }
     }
 
-    private fun addConnection(db: Connection, origin: String): String = UUID.randomUUID().toString().also { id ->
+    private fun addConnection(db: Connection, origin: String, id: String): String = id.also {
         db.prepareStatement("INSERT INTO library_connection(id, generation, base_url) VALUES(?, NULL, ?)").use {
             it.setString(1, id); it.setString(2, origin); it.executeUpdate()
         }
@@ -131,5 +134,60 @@ class SeveralLibrariesFlowTest {
         assertEquals(2, shared.size)
         assertEquals(shared.map { it.id }.toSet(), library.seriesDetail(token, "@shelf/item-α10").books.map { it.id }.toSet())
         assertEquals(64, library.prepare(token, shared.first().id).sourceSha256.length)
+    }
+
+    /** How many rows each table holds, but for [except]. */
+    private fun rows(store: Store, except: Set<String>): Map<String, Int> = store.dataSource.connection.use { db ->
+        val tables = db.createStatement().use { q ->
+            q.executeQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { r -> buildList { while (r.next()) add(r.getString(1)) } }
+        }
+        (tables - except).associateWith { t -> db.createStatement().use { q -> q.executeQuery("SELECT count(*) FROM \"$t\"").use { r -> r.next(); r.getInt(1) } } }
+    }
+
+    @Test fun aLibraryWithAccountsShowsEachReaderWhatTheirOwnAccountThereSees() = scenario(accounts = true) { world ->
+        val library = world.library
+        val ada = library.signIn(ContractLibrary.reader.secret, null)
+        // Before Ada links her account there, the second library shows her nothing.
+        val own = library.syncedShelf(ada, 3).books.map { it.id }.toSet()
+        assertEquals(listOf(LibraryAccount("shelf", "Shared shelf", "Access key", "not_linked")), library.libraryAccounts(ada))
+        assertEquals("invalid_credential", assertFailsWith<ReaderFailure> { library.linkLibraryAccount(ada, "shelf", ContractLibrary.UNKNOWN_SECRET) }.reason)
+        assertEquals("library_not_found", assertFailsWith<ReaderFailure> { library.linkLibraryAccount(ada, "nowhere", ContractLibrary.reader.secret) }.reason)
+
+        // Her account there sees Fiction only, so that is what she gets, under the library's own IDs.
+        val linked = library.linkLibraryAccount(ada, "shelf", ContractLibrary.reader.secret).single()
+        assertEquals(listOf("linked", "ada"), listOf(linked.state, linked.account))
+        val fiction = ContractLibrary.series.filter { it.section == 1 }.sumOf { it.books.size }
+        // A book alone in its series has no series ID on the shelf, so the second library's are the ones that aren't hers.
+        val theirs = library.syncedShelf(ada, 3 + fiction).books.filter { it.id !in own }
+        assertEquals(fiction, theirs.size)
+        assertTrue(theirs.all { it.seriesId == null || it.seriesId!!.startsWith("@shelf/") })
+        val lantern = theirs.first { it.title == "The Lantern" }
+        assertEquals(ContractLibrary.book(101)!!.second.sha256, library.prepare(ada, lantern.id).sourceSha256)
+
+        // Kit hasn't linked an account there: none of its books show, and Ada's can't be opened by ID.
+        val kit = library.signIn(ContractLibrary.restricted.secret, null)
+        assertTrue(library.syncedShelf(kit, 3).books.none { book -> theirs.any { it.id == book.id } })
+        assertEquals("book_not_found", assertFailsWith<ReaderFailure> { library.prepare(kit, lantern.id) }.reason)
+
+        // Unlinking takes the books off her shelves and the key out of her vault, and changes nothing else she has.
+        val link = setOf("library_member_account", "reader_credential", "credential_audit")
+        val before = rows(world.store, link)
+        assertEquals("not_linked", library.unlinkLibraryAccount(ada, "shelf").single().state)
+        assertEquals(before, rows(world.store, link))
+        assertEquals(own, library.syncedShelf(ada, 3).books.map { it.id }.toSet())
+        assertEquals("book_not_found", assertFailsWith<ReaderFailure> { library.prepare(ada, lantern.id) }.reason)
+        assertEquals("library_not_found", assertFailsWith<ReaderFailure> { library.unlinkLibraryAccount(ada, "shelf") }.reason)
+
+        // Linking again brings the same books back under the same IDs.
+        library.linkLibraryAccount(ada, "shelf", ContractLibrary.reader.secret)
+        assertEquals(own + theirs.map { it.id }, library.syncedShelf(ada, 3 + fiction).books.map { it.id }.toSet())
+
+        // An account there with an age limit narrows what she browses everywhere, since the catalog keeps one rating
+        // per book: Riverside Tales, rated 12, leaves both libraries' lists.
+        val limit = assertNotNull(ContractLibrary.restricted.ageLimit)
+        library.linkLibraryAccount(ada, "shelf", ContractLibrary.restricted.secret)
+        val allowed = ContractLibrary.series.filter { it.ageRating <= limit }
+        val expected = allowed.filter { it.section == 1 }.sumOf { it.books.size } + allowed.sumOf { it.books.size }
+        assertTrue(library.syncedShelf(ada, expected).books.none { it.title == "Riverside Tales" })
     }
 }

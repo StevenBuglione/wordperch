@@ -258,7 +258,13 @@ internal class Library(
             value?.register(pdfPages)
         }
     /** The sections of each other library, briefly remembered so a request doesn't ask every library for them. */
+    /** Each other library's sections as the API writes them, by connection, or by connection and reader where readers link their own accounts. */
     private val memberSections = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Map<String, String>>>()
+    /** The age limit of each reader's own account on another library, by connection and reader, as last read with its sections. */
+    private val memberAges = java.util.concurrent.ConcurrentHashMap<String, MemberAge>()
+    private class MemberAge(val limit: AgeLimit?)
+    /** Readers who just linked or replaced their account on a library, by connection and reader: their next sync of it can't wait. */
+    private val relinked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Covers readers have opened, for the sign-in wall. */
     val showcase = Showcase(staging.resolve("showcase").resolve(connection))
     private val sharedBoot = UUID.randomUUID().toString()
@@ -725,7 +731,7 @@ internal class Library(
         if (upstreamId(provider.account(link).id) != grant.upstreamId) throw ReaderFailure("upstream_identity_changed")
         val own = provider.libraries(link).map { ReaderLibrary(ids.qualify(connection, upstreamId(it.id)), it.name) }.sortedBy { it.name.lowercase() }
         // Then each other library's sections, in the owner's order, named with their library.
-        val shared = sharedSections()
+        val shared = sharedSections(principal, memberLinks(principal))
         return own + members.flatMap { member ->
             shared.filterKeys { ids.parse(it)?.first == member.connection }.map { (id, name) -> ReaderLibrary(id, "${member.name}: $name") }
                 .sortedBy { it.name.lowercase() }
@@ -4796,7 +4802,8 @@ internal class Library(
             val detail = async { runCatching { from.seriesDetail(link, upstreamId) } }
             val files = if (order) async { runCatching { from.readingOrder(link, upstreamId) } } else null
             withUpstream(grant) { key, libraries, account ->
-                val source = member?.let { BookSource(it.provider, it.link, own = false, order = files) } ?: BookSource(provider, ReaderLink(key), own = true, order = files)
+                val source = member?.let { BookSource(it.provider, memberLink(grant.id, it) ?: throw ReaderFailure("book_not_found"), own = false, order = files) }
+                    ?: BookSource(provider, ReaderLink(key), own = true, order = files)
                 val row = try {
                     detail.await().getOrThrow().upstream()
                 } catch (error: LibraryFailure) {
@@ -4852,16 +4859,29 @@ internal class Library(
             // The owner can narrow what the Kavita account allows: fewer libraries, or no downloads.
             val permissions = withContext(Dispatchers.IO) { store.dataSource.connection.use { ReaderPermissionStore.read(it, grant.id) } }
             val own = listed.getOrThrow().associate { ids.qualify(connection, upstreamId(it.id)) to it.name }
-            // The other libraries have no accounts here: the owner's permissions alone decide which sections a reader sees.
-            val libraries = permissions.narrow(own + sharedSections()).let { all ->
+            // Another library shows what the reader's own account there sees, where readers link one, or else every
+            // section the owner's link sees. The owner's permissions narrow both.
+            val links = memberLinks(grant.id)
+            val libraries = permissions.narrow(own + sharedSections(grant.id, links)).let { all ->
                 // A reader's API key may be limited to some of their libraries (#149).
                 grant.keyLibraries?.let { chosen -> all.filterKeys { it in chosen } } ?: all
             }
-            val allowed = if (permissions.download) account else account.copy(canDownload = false)
+            // The catalog holds one age rating per book, not one per library, so the strictest of the reader's limits,
+            // here and on every library where they linked their own account, applies to all they browse.
+            val age = members.filter { it.readerAccounts && links[it.connection] != null }
+                .fold(account.ageLimit) { limit, member -> stricter(limit, memberAges["${member.connection}/${grant.id}"]?.limit) }
+            val allowed = (if (permissions.download) account else account.copy(canDownload = false)).copy(ageLimit = age)
             // Every signed-in request keeps the reader's catalogs fresh; the syncs themselves run in the background.
             val scopes = ids.byConnection(libraries.keys)
             scopes[connection]?.let { catalog.refresh(grant.id, key, it, (account.ageLimit?.rating ?: 0) > 0) }
-            for (member in members) scopes[member.connection]?.let { memberCatalogs.getValue(member.connection).refresh(grant.id, member.link.secret, it, false) }
+            for (member in members) {
+                val scope = scopes[member.connection] ?: continue
+                val memberLink = links[member.connection] ?: continue
+                // A reader's own account may see less than another's, so their sync mustn't drop what it doesn't see.
+                // A new account may see sections the last sync didn't, so it reads the library again at once.
+                val fresh = if (relinked.remove("${member.connection}/${grant.id}")) 0L else 15 * 60L
+                memberCatalogs.getValue(member.connection).refresh(grant.id, memberLink.secret, scope, member.readerAccounts, fresh)
+            }
             return action(key, libraries, allowed)
         } catch (reason: LibraryFailure) {
             if (reason.reason == "upstream_key_rejected") withContext(Dispatchers.IO) {
@@ -5274,25 +5294,165 @@ internal class Library(
     }
 
     /**
-     * The sections of the other libraries as the API writes them, with their names. A library that can't be reached
-     * shows none of its sections until it answers again; the others still do.
+     * The link [principal] reaches [member] with: the owner's, or where readers link their own accounts, theirs, once
+     * they have linked it and while the library hasn't refused it.
      */
-    private suspend fun sharedSections(): Map<String, String> = buildMap {
+    private suspend fun memberLink(principal: String, member: MemberLibrary): ReaderLink? {
+        if (!member.readerAccounts) return member.link
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                val linked = db.prepareStatement("SELECT 1 FROM library_member_account WHERE reader_id=? AND connection_id=?").use {
+                    it.setString(1, principal)
+                    it.setString(2, member.connection)
+                    it.executeQuery().use { rows -> rows.next() }
+                }
+                if (!linked) null else vault.peek(db, principal, VaultSlot.library(member.connection))?.let { ReaderLink(it.reveal()) }
+            }
+        }
+    }
+
+    /** [memberLink] for every other library, by connection; null where the reader has none. */
+    private suspend fun memberLinks(principal: String): Map<String, ReaderLink?> = members.associate { it.connection to memberLink(principal, it) }
+
+    /**
+     * The sections of the other libraries as the API writes them, with their names: what [links] see there. A library
+     * that can't be reached shows none of its sections until it answers again; the others still do. One that refuses a
+     * reader's own key marks it to link again, and shows them nothing until they do.
+     */
+    private suspend fun sharedSections(principal: String, links: Map<String, ReaderLink?>): Map<String, String> = buildMap {
         val now = clock.millis()
         for (member in members) {
-            val cached = memberSections[member.connection]?.takeIf { now - it.first < 60_000 }?.second
+            val link = links[member.connection] ?: continue
+            val cacheKey = if (member.readerAccounts) "${member.connection}/$principal" else member.connection
+            val cached = memberSections[cacheKey]?.takeIf { now - it.first < 60_000 }?.second
             val sections = cached ?: try {
-                member.provider.libraries(member.link).associate { ids.qualify(member.connection, upstreamId(it.id)) to it.name }
-                    .also { memberSections[member.connection] = now to it }
+                if (member.readerAccounts) memberAges[cacheKey] = MemberAge(member.provider.account(link).ageLimit)
+                member.provider.libraries(link).associate { ids.qualify(member.connection, upstreamId(it.id)) to it.name }
+                    .also { memberSections[cacheKey] = now to it }
             } catch (e: CancellationException) {
                 throw e
+            } catch (refused: LibraryFailure) {
+                if (member.readerAccounts && refused.reason == LibraryFailure.KEY_REJECTED) {
+                    memberSections.remove(cacheKey)
+                    memberAges.remove(cacheKey)
+                    withContext(Dispatchers.IO) { runCatching { vault.needsRelink(principal, VaultSlot.library(member.connection)) } }
+                    emptyMap()
+                } else memberSections[cacheKey]?.second.orEmpty()
             } catch (_: Exception) {
-                memberSections[member.connection]?.second.orEmpty()
+                memberSections[cacheKey]?.second.orEmpty()
             }
             putAll(sections)
         }
     }
+
+    /** The other libraries whose readers link their own accounts, and where this reader stands with each (#186). */
+    suspend fun libraryAccounts(token: String?): List<LibraryAccount> {
+        val grant = grant(token)
+        return withContext(Dispatchers.IO) {
+            store.dataSource.connection.use { db ->
+                members.filter { it.readerAccounts }.map { member ->
+                    val row = db.prepareStatement("SELECT account_name, linked_at FROM library_member_account WHERE reader_id=? AND connection_id=?").use {
+                        it.setString(1, grant.id)
+                        it.setString(2, member.connection)
+                        it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) to rows.getLong(2) else null }
+                    }
+                    val state = row?.let { vault.state(grant.id, VaultSlot.library(member.connection)) }
+                    LibraryAccount(member.key, member.name, member.credential,
+                        state = when (state) { null -> "not_linked"; "linked" -> "linked"; else -> "needs_relink" },
+                        account = row?.first.takeIf { state != null }, linkedAt = row?.second.takeIf { state != null })
+                }
+            }
+        }
+    }
+
+    /**
+     * Links the reader's own account on the library with [key], or replaces it, once the library accepts [secret]. Its
+     * books then show for this reader alone, as that account sees them.
+     */
+    suspend fun linkLibraryAccount(token: String?, key: String, secret: String): List<LibraryAccount> {
+        val grant = grant(token)
+        val member = members.firstOrNull { it.key == key && it.readerAccounts } ?: throw ReaderFailure("library_not_found")
+        val link = ReaderLink(secret.trim())
+        val account = try {
+            member.provider.account(link).also { member.provider.libraries(link) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (refused: LibraryFailure) {
+            throw ReaderFailure(if (refused.reason == LibraryFailure.KEY_REJECTED) "invalid_credential" else "library_unreachable")
+        } catch (_: Exception) {
+            throw ReaderFailure("library_unreachable")
+        }
+        withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
+                val name = account.name.trim().take(200).ifEmpty { member.name }
+                vault.link(db, grant.id, VaultSlot.library(member.connection), link.secret, label = name)
+                db.prepareStatement("""
+                    INSERT INTO library_member_account(reader_id, connection_id, upstream_id, account_name, linked_at) VALUES(?, ?, ?, ?, ?)
+                    ON CONFLICT(reader_id, connection_id) DO UPDATE SET upstream_id=excluded.upstream_id, account_name=excluded.account_name,
+                        linked_at=excluded.linked_at
+                """).use {
+                    it.setString(1, grant.id)
+                    it.setString(2, member.connection)
+                    it.setString(3, account.id.take(128))
+                    it.setString(4, name)
+                    it.setLong(5, clock.instant().epochSecond)
+                    it.executeUpdate()
+                }
+            }
+        }
+        memberSections.remove("${member.connection}/${grant.id}")
+        memberAges.remove("${member.connection}/${grant.id}")
+        relinked.add("${member.connection}/${grant.id}")
+        return libraryAccounts(token)
+    }
+
+    /**
+     * Unlinks the reader's account on the library with [key]: its key leaves their vault and its books leave their
+     * shelves. Their places and notes in those books stay, and come back if they link again.
+     */
+    suspend fun unlinkLibraryAccount(token: String?, key: String): List<LibraryAccount> {
+        val grant = grant(token)
+        if (!Regex("[a-z0-9]{1,16}").matches(key)) throw ReaderFailure("library_not_found")
+        val connection = "member-$key"
+        val removed = withContext(Dispatchers.IO) {
+            store.transaction { db ->
+                val row = db.prepareStatement("DELETE FROM library_member_account WHERE reader_id=? AND connection_id=?").use {
+                    it.setString(1, grant.id)
+                    it.setString(2, connection)
+                    it.executeUpdate()
+                }
+                val handle = vault.handleOf(db, grant.id, VaultSlot.library(connection))
+                handle?.let { vault.remove(db, grant.id, it) }
+                row > 0 || handle != null
+            }
+        }
+        if (!removed) throw ReaderFailure("library_not_found")
+        memberSections.remove("$connection/${grant.id}")
+        memberAges.remove("$connection/${grant.id}")
+        return libraryAccounts(token)
+    }
 }
+
+/** The stricter of two age limits; a rating of 0 or less, or none, is no limit. */
+internal fun stricter(a: AgeLimit?, b: AgeLimit?): AgeLimit? {
+    val first = a?.takeIf { it.rating > 0 }
+    val second = b?.takeIf { it.rating > 0 }
+    return when {
+        first == null -> second ?: a
+        second == null -> first
+        else -> AgeLimit(minOf(first.rating, second.rating), first.includeUnrated && second.includeUnrated)
+    }
+}
+
+/**
+ * Where a reader stands with a library whose readers link their own accounts: its [id] (the library's key), [name],
+ * what it calls the key ([credential]), and [state]: "linked", "needs_relink" (the library refused the key) or
+ * "not_linked". [account] is the account's name there.
+ */
+@Serializable internal data class LibraryAccount(
+    val id: String, val name: String, val credential: String, val state: String, val account: String? = null, val linkedAt: Long? = null,
+)
 
 @Serializable internal data class ReaderProfile(
     val id: String, val name: String, val role: String,

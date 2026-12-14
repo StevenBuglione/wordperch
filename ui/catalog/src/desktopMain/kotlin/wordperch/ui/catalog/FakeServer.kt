@@ -157,6 +157,8 @@ class FakeServer(
      * add, as a server without #133's folders does. Every name, place and count is made up.
      */
     private val librariesFixture: String? = null,
+    /** A "your-libraries…" scene (#186): the reader's own accounts on libraries the owner lets them link. All made up. */
+    private val yourLibrariesFixture: Boolean = false,
     /** A "jobs" scene (#150): the owner's Admin → Jobs, and a reader's read-only list in Settings. Synthetic jobs. */
     private val jobsFixture: Boolean = false,
     /**
@@ -439,12 +441,14 @@ class FakeServer(
     /** The "ai-…" scenes' answers; null outside them, where the reader has no AI accounts to sign in to. */
     /** The owner's libraries for an "admin-libraries…" scene. */
     private fun libraries(scene: String): String {
-        val kinds = if (scene == "none") "[]" else """[{"id":"folder","name":"Folder","location":"Folder on this server","example":"/srv/books"}]"""
+        val kinds = if (scene == "none") "[]" else """[{"id":"folder","name":"Folder","location":"Folder on this server","example":"/srv/books"},
+            {"id":"server","name":"Library server","location":"Address","example":"https://library.example.org/wordperch-library","credential":"Access key","accounts":true}]"""
         return """{"libraries":[
             {"id":"home","name":"Kavita","kind":"Kavita","location":"http://kavita:5000","first":true,"state":"connected","books":${fixture.books.size}},
             {"id":"member-family","name":"Family shelf","kind":"Folder","location":"/srv/books/family","first":false,"state":"connected","books":214},
             {"id":"member-archive","name":"Old paperbacks","kind":"Folder","location":"/srv/books/archive","first":false,"state":"disabled","books":1380},
-            {"id":"member-school","name":"School reading","kind":"Folder","location":"/mnt/school","first":false,"state":"unavailable","books":null}],
+            {"id":"member-school","name":"School reading","kind":"Folder","location":"/mnt/school","first":false,"state":"unavailable","books":null},
+            {"id":"member-town","name":"Town library","kind":"Library server","location":"https://library.example.org/wordperch-library","first":false,"state":"connected","books":5120,"accounts":true,"readerAccounts":true,"linkedReaders":2}],
             "kinds":$kinds}"""
     }
 
@@ -949,6 +953,10 @@ class FakeServer(
                 ok(json.encodeToString(wordperch.reader.FinishDates(next)))
             }
             path.endsWith("/me/credentials") -> ok(vaultJson())
+            yourLibrariesFixture && path.endsWith("/me/libraries") -> ok("""{"libraries":[
+                {"id":"town","name":"Town library","credential":"Access key","state":"linked","account":"ada","linkedAt":${System.currentTimeMillis() / 1000 - 3 * 86_400}},
+                {"id":"club","name":"Book club shelf","credential":"Access key","state":"needs_relink","account":"ada"},
+                {"id":"school","name":"School library","credential":"Library card key","state":"not_linked"}]}""")
             path.contains("/me/ai/") && path.endsWith("/consent") -> {
                 val provider = path.substringAfter("/me/ai/").substringBefore('/')
                 when (request.method) {

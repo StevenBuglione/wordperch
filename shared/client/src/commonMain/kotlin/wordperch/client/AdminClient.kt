@@ -74,7 +74,11 @@ suspend fun WordPerchClient.orderLibraries(ids: List<String>): AdminLibraries =
     change(HttpMethod.Put, "api/v2/admin/libraries/order") { json(LibraryOrder(ids)) }.expect()
 
 suspend fun WordPerchClient.enableLibrary(id: String, enabled: Boolean): AdminLibraries =
-    change(HttpMethod.Put, "api/v2/admin/libraries/${id.encodeURLParameter()}") { json(LibraryChange(enabled)) }.expect()
+    change(HttpMethod.Put, "api/v2/admin/libraries/${id.encodeURLParameter()}") { json(LibraryChange(enabled = enabled)) }.expect()
+
+/** Whether readers link their own accounts on a library whose kind has them. Their links stay when this is turned off. */
+suspend fun WordPerchClient.setReaderAccounts(id: String, on: Boolean): AdminLibraries =
+    change(HttpMethod.Put, "api/v2/admin/libraries/${id.encodeURLParameter()}") { json(LibraryChange(readerAccounts = on)) }.expect()
 
 /** Takes a library off the list. What readers made with its books stays, and adding the same place again brings it back. */
 suspend fun WordPerchClient.removeLibrary(id: String): AdminLibraries =

@@ -183,6 +183,7 @@ import wordperch.client.addLibrary
 import wordperch.client.enableLibrary
 import wordperch.client.orderLibraries
 import wordperch.client.removeLibrary
+import wordperch.client.setReaderAccounts
 import wordperch.ui.kit.WpIconButton
 
 /*
@@ -763,6 +764,7 @@ private fun LibraryList(model: AppModel) {
                     down = if (i < others.lastIndex) { { save(others.toMutableList().apply { add(i + 1, removeAt(i)) }) } } else null,
                     toggle = { change { client.enableLibrary(library.id, library.state == "disabled") } },
                     remove = { removing = library.id },
+                    accounts = if (library.accounts && !tv) { { change { client.setReaderAccounts(library.id, !library.readerAccounts) } } } else null,
                     drag = if (tv) null else Modifier.pointerInput(library.id) {
                         detectDragGestures(
                             onDragStart = { held = library.id; moved = 0f },
@@ -800,6 +802,8 @@ private fun LibraryList(model: AppModel) {
 /** What a library beside the first can do. Null [up] or [down]: it can't move that way. Null [drag]: no handle. */
 private class LibraryMoves(
     val up: (() -> Unit)?, val down: (() -> Unit)?, val toggle: () -> Unit, val remove: () -> Unit, val drag: Modifier?,
+    /** Turns readers' own accounts on or off, for a library whose kind has them. */
+    val accounts: (() -> Unit)? = null,
 )
 
 @Composable
@@ -813,7 +817,8 @@ private fun LibraryRow(
     val status = when (library.state) {
         "disabled" -> "Disabled. Readers don't see it."
         "unavailable" -> "Unavailable. WordPerch can't open it right now."
-        else -> listOfNotNull("Connected", library.books?.let { plural(it, "book", "books") }).joinToString(" · ")
+        else -> listOfNotNull("Connected", library.books?.let { plural(it, "book", "books") },
+            if (library.readerAccounts) "${plural(library.linkedReaders, "reader", "readers")} linked" else null).joinToString(" · ")
     }
     val rule = c.hairline
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (lifted) c.fill2 else Color.Transparent)
@@ -845,6 +850,9 @@ private fun LibraryRow(
             if (moves != null && !phone) LibraryActions(library, moves)
         }
         if (moves != null && phone) Row(Modifier.fillMaxWidth().padding(start = 38.dp)) { LibraryActions(library, moves) }
+        moves?.accounts?.let { flip ->
+            ReaderAccountsSwitch(library.name, library.readerAccounts, flip, Modifier.padding(start = if (phone) 38.dp else 92.dp))
+        }
         if (removing) Panel(Modifier.padding(start = if (phone) 0.dp else 38.dp)) {
             WpText("Remove ${library.name}?", 16f, c.text1, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
             WpText("Readers lose its books from their library. Their notes, highlights and places in those books stay, " +
@@ -869,6 +877,22 @@ private fun LibraryActions(library: AdminLibrary, moves: LibraryMoves) {
     }
 }
 
+/** Whether readers link their own accounts on a library that has them, or read it through the owner's. */
+@Composable
+private fun ReaderAccountsSwitch(name: String, on: Boolean, flip: () -> Unit, modifier: Modifier = Modifier) {
+    val c = wp.colors
+    val i = rememberInteraction()
+    Row(modifier.fillMaxWidth().wpTap(i, flip, role = Role.Switch).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            WpText("Readers use their own accounts", 15f, c.text1, weight = FontWeight.Medium)
+            WpText(if (on) "Each reader links their account on $name in Settings and sees only what it allows."
+                else "Every reader you allow sees $name through your account.", 14f, c.text3, lineHeight = 19f / 14f)
+        }
+        WpSwitch(on)
+    }
+}
+
 /** Move up or down, or an empty space where the library can't move further, so the buttons beside it stay put. */
 @Composable
 private fun MoveButton(icon: WpIcon, label: String, onClick: (() -> Unit)?) {
@@ -880,6 +904,8 @@ private fun MoveButton(icon: WpIcon, label: String, onClick: (() -> Unit)?) {
 private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> Unit, added: (AdminLibraries) -> Unit) {
     val c = wp.colors
     var kind by remember { mutableStateOf(kinds.firstOrNull()) }
+    // A library with accounts of its own lets each reader link theirs, unless the owner chooses to share their own.
+    var ownAccounts by remember(kind) { mutableStateOf(kind?.accounts == true) }
     val name = rememberTextFieldState()
     val location = rememberTextFieldState()
     val credential = rememberTextFieldState()
@@ -901,6 +927,7 @@ private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> 
         LabelledField("Name", name, "Family shelf", help = "What readers see beside its sections.")
         LabelledField(chosen.location, location, chosen.example)
         chosen.credential?.let { LabelledField(it, credential, it, secret = true) }
+        if (chosen.accounts) ReaderAccountsSwitch(name.text.toString().trim().ifEmpty { "this library" }, ownAccounts, { ownAccounts = !ownAccounts })
         ProblemLine(problem)
         val ready = name.text.isNotBlank() && location.text.isNotBlank() && (chosen.credential == null || credential.text.isNotBlank())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
@@ -912,7 +939,7 @@ private fun AddLibrary(model: AppModel, kinds: List<LibraryKind>, cancel: () -> 
                     problem = null
                     try {
                         added(client.addLibrary(NewLibrary(chosen.id, name.text.toString().trim(), location.text.toString().trim(),
-                            credential.text.toString().takeIf { chosen.credential != null })))
+                            credential.text.toString().takeIf { chosen.credential != null }, readerAccounts = chosen.accounts && ownAccounts)))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {

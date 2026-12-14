@@ -73,19 +73,19 @@ class LibraryMembersMigrationTest {
         store.transaction { db ->
             db.createStatement().use {
                 it.execute("INSERT INTO library_connection(id, generation, base_url) VALUES('shelf', NULL, 'folder:/srv/books'), ('shelf-2', NULL, 'folder:/srv/more')")
-                it.execute("INSERT INTO library_member VALUES('shelf','shelf','Shared shelf','folders',1,1,X'01',5)")
+                it.execute("INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at) VALUES('shelf','shelf','Shared shelf','folders',1,1,X'01',5)")
             }
         }
         // A library's key is short lower-case letters and digits, and two libraries never share a key or a place.
         for (bad in listOf("'Shelf'", "'two words'", "''", "'shelf'")) {
             assertFailsWith<SQLException>(bad) {
                 store.transaction { db ->
-                    db.createStatement().use { it.execute("INSERT INTO library_member VALUES('shelf-2',$bad,'More','folders',2,1,X'01',5)") }
+                    db.createStatement().use { it.execute("INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at) VALUES('shelf-2',$bad,'More','folders',2,1,X'01',5)") }
                 }
             }
         }
         assertFailsWith<SQLException> {
-            store.transaction { db -> db.createStatement().use { it.execute("INSERT INTO library_member VALUES('shelf-2','more','More','folders',1,1,X'01',5)") } }
+            store.transaction { db -> db.createStatement().use { it.execute("INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at) VALUES('shelf-2','more','More','folders',1,1,X'01',5)") } }
         }
         // Replacing the library readers sign in to still takes the next generation, past any library without one.
         val next = store.transaction { installSource(it, 3, "https://new.library.test", "install-1") }

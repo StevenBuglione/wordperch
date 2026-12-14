@@ -202,6 +202,11 @@ internal object ReaderHistory {
             "INSERT INTO api_key(id, principal_id, kind, label, hint, verifier, scopes, created_at) VALUES('key-2', NULL, 'script', 'Monitoring', 'Pq7r', X'0E0E', 'admin', 1700002001)",
             "INSERT INTO api_key_use(key_id, principal_id, method, path, status, at) VALUES('key-1', 'alice', 'POST', '/api/v2/books/harbor/notes', 201, 1700002002), ('key-2', NULL, 'GET', '/api/v2/admin/overview', 200, 1700002003)",
         ),
+        // #186: readers use their own accounts on the other library, and Alice linked hers.
+        79 to listOf(
+            "UPDATE library_member SET reader_accounts=1 WHERE connection_id='shelf'",
+            "INSERT INTO library_member_account VALUES('alice', 'shelf', '42', 'alice-at-the-shelf', 1700002000)",
+        ),
     )
 
     /** What a reader had written by the time each schema was current. Later updates are writes made after an upgrade. */
@@ -303,6 +308,7 @@ internal object ReaderHistory {
         Fact("loans", 70, "SELECT * FROM book_loan ORDER BY id"),
         Fact("scripts' API keys", 78, "SELECT id, principal_id, kind, label, hint, hex(verifier), scopes, libraries, created_at, expires_at, last_used_at, revoked_at FROM api_key WHERE kind='script' ORDER BY id"),
         Fact("API key uses", 78, "SELECT * FROM api_key_use ORDER BY id"),
+        Fact("readers' own accounts on other libraries", 79, "SELECT m.connection_id, m.reader_accounts, a.reader_id, a.upstream_id, a.account_name, a.linked_at FROM library_member m LEFT JOIN library_member_account a ON a.connection_id=m.connection_id ORDER BY 1, 3"),
         Fact("reader fonts", 71, "SELECT id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, hex(data), created_at FROM reader_font ORDER BY id"),
         Fact("shelves", 74, "SELECT * FROM reader_shelf ORDER BY id"),
         Fact("shelf books", 74, "SELECT * FROM reader_shelf_book ORDER BY shelf_id, position"),

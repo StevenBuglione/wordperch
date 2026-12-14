@@ -11,7 +11,9 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class WordPerchClientTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
@@ -132,6 +134,35 @@ class WordPerchClientTest {
         assertEquals(listOf("GET /api/v2/admin/libraries null", "POST /api/v2/admin/libraries https://x.test:8443",
             "PUT /api/v2/admin/libraries/order https://x.test:8443", "PUT /api/v2/admin/libraries/member-a https://x.test:8443",
             "DELETE /api/v2/admin/libraries/member-a https://x.test:8443"), seen)
+    }
+
+    @Test fun aReadersLibraryAccountsAndTheOwnersSwitchGoWhereTheyShould() = runTest {
+        val seen = mutableListOf<String>()
+        val engine = MockEngine { request ->
+            val body = (request.body as? io.ktor.http.content.TextContent)?.text
+            seen += listOfNotNull("${request.method.value} ${request.url.encodedPath} ${request.headers["Origin"]}", body).joinToString(" ")
+            when {
+                request.url.encodedPath.startsWith("/api/v2/admin") -> respond("""{"libraries":[],"kinds":[]}""", HttpStatusCode.OK, jsonHeaders)
+                request.method.value == "PUT" && body?.contains("wrong") == true ->
+                    respond("""{"code":"invalid_credential"}""", HttpStatusCode.UnprocessableEntity, jsonHeaders)
+                else -> respond("""{"libraries":[{"id":"town","name":"Town library","credential":"Access key","state":"linked","account":"ada"}]}""",
+                    HttpStatusCode.OK, jsonHeaders)
+            }
+        }
+        val client = WordPerchClient("https://x.test:8443", engine = HttpClient(engine))
+        assertEquals("ada", client.libraryAccounts().single().account)
+        assertEquals("invalid_credential", assertFailsWith<ApiException> { client.linkLibraryAccount("town", "wrong-key-123") }.code)
+        assertEquals("linked", client.linkLibraryAccount("town", "right-key-123").single().state)
+        client.unlinkLibraryAccount("town")
+        client.setReaderAccounts("member-town", true)
+        // A library's key is a short lowercase name, and nothing else is sent to the server as one.
+        assertFailsWith<IllegalArgumentException> { client.unlinkLibraryAccount("../admin") }
+        assertEquals("GET /api/v2/me/libraries null", seen[0])
+        assertEquals("PUT /api/v2/me/libraries/town https://x.test:8443 {\"secret\":\"right-key-123\"}", seen[2].replace(",\"label\":null", ""))
+        assertEquals("DELETE /api/v2/me/libraries/town https://x.test:8443", seen[3])
+        assertTrue(seen[4].startsWith("PUT /api/v2/admin/libraries/member-town https://x.test:8443 ") && "\"readerAccounts\":true" in seen[4], seen[4])
+        assertFalse("\"enabled\":true" in seen[4] || "\"enabled\":false" in seen[4], seen[4])
+        assertEquals(5, seen.size)
     }
 
     @Test fun failuresCarryTheServerCode() = runTest {

@@ -36,9 +36,11 @@ internal object LibraryWiring {
 /**
  * A kind of library the owner can add beside the first: its provider's [id], the [name] the owner sees, what its
  * [location] is ("Folder on this server") with an [example], and the label of a [credential] it needs, if any.
+ * [accounts]: it has accounts of its own, so the owner can let each reader link theirs.
  */
 @Serializable internal data class LibraryKind(
     val id: String, val name: String, val location: String, val example: String, val credential: String? = null,
+    val accounts: Boolean = false,
 )
 
 /** The libraries this server can open beside the first, and how it opens one. */

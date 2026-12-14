@@ -73,6 +73,7 @@ import wordperch.client.AiConnection
 import wordperch.client.AiConnections
 import wordperch.client.ApiException
 import wordperch.client.CredentialSlot
+import wordperch.client.LibraryAccount
 import wordperch.study.providers.PersonalAccounts
 import wordperch.study.providers.Provider
 import wordperch.client.CredentialStatus
@@ -203,6 +204,9 @@ private class SettingsUi {
     var secretFor by mutableStateOf<CredentialSlot?>(null)
     /** Changes when a secret is linked, replaced or removed, so the list loads again. */
     var vault by mutableStateOf(0)
+    /** The library whose account the reader is linking or replacing (#186), and a count that reloads Your libraries. */
+    var libraryLink by mutableStateOf<LibraryAccount?>(null)
+    var libraries by mutableStateOf(0)
     /** The Connect sheet for an AI account (#101), and a count that reloads the accounts after a change. */
     var ai by mutableStateOf<AiSheetRequest?>(null)
     var aiReload by mutableStateOf(0)
@@ -599,6 +603,8 @@ fun SettingsScreen(model: AppModel) {
                     "For your server's owner: readers, libraries, plugins and AI.")
             }
             SavedHere(model, ui)
+            // Libraries beside the server's own where each reader links their own account (#186). Not on a TV.
+            if (reader != null && !wp.isTv) YourLibraries(model, ui)
             // A series shows the volumes the reader's library lacks (#136), unless they'd rather not see them. On every device.
             Group("Series") {
                 Option("Hide missing volumes", Trailing.Toggle(server["library.missingVolumes", "show"] == "hide") { on ->
@@ -880,8 +886,9 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
     val tv = model.isTv
     val display = model.session is Session.Display
     val loaded = rememberLoad(client, display, ui.vault) { client.credentials(display) }
-    // AI accounts are one list under Intelligence (#27); this page keeps the library's.
-    fun shown(kind: String) = kind == "library"
+    // AI accounts are one list under Intelligence (#27), and other libraries' under Library and server (#186); this page
+    // keeps Kavita's.
+    fun shown(kind: String, provider: String) = kind == "library" && !provider.startsWith("member-")
     val footer = when {
         tv -> "Manage on your phone or the web."
         model.canAsk -> "Your server keeps these encrypted and never shows them again, to you or its owner. AI accounts are under Intelligence."
@@ -893,7 +900,7 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
             is Load.Failed -> Option(state.message, if (tv) Trailing.None else Trailing.Action("Try again") { loaded.retry() })
             is Load.Ready -> {
                 val list = state.value
-                list.credentials.filter { shown(it.kind) }.forEach { secret ->
+                list.credentials.filter { shown(it.kind, it.provider) }.forEach { secret ->
                     val detail = secret.summary()
                     if (tv) Option(secret.title, Trailing.None, detail)
                     else Option(secret.title, Trailing.Next {
@@ -903,10 +910,57 @@ private fun ServerAccounts(model: AppModel, ui: SettingsUi) {
                         }
                     }, detail)
                 }
-                if (!tv) list.slots.filter { slot -> shown(slot.kind) && list.credentials.none { it.kind == slot.kind && it.provider == slot.provider } }
+                if (!tv) list.slots.filter { slot -> shown(slot.kind, slot.provider) && list.credentials.none { it.kind == slot.kind && it.provider == slot.provider } }
                     .forEach { slot -> Option(slot.title, Trailing.Action("Link") { ui.secretFor = slot }, "Not linked") }
             }
         }
+    }
+}
+
+/**
+ * Your libraries (#186): the other libraries where the owner lets each reader link their own account. What that account
+ * sees there is what shows, and only for this reader. Hidden on a server with none, or one from before them.
+ */
+@Composable
+private fun YourLibraries(model: AppModel, ui: SettingsUi) {
+    val client = model.client ?: return
+    val loaded = rememberLoad(client, ui.libraries) {
+        try { client.libraryAccounts() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { emptyList() }
+    }
+    val list = (loaded.state as? Load.Ready)?.value.orEmpty()
+    if (list.isEmpty()) return
+    Group("Your libraries", "Books from these libraries show only for you, as your account there allows.") {
+        list.forEach { library ->
+            when (library.state) {
+                "linked" -> Option(library.name, Trailing.Next { ui.page = Page(library.name) { LibraryAccountPage(model, ui, library) } },
+                    library.account?.let { "Linked as $it" } ?: "Linked")
+                "needs_relink" -> Option(library.name, Trailing.Action("Link again") { ui.libraryLink = library },
+                    "${library.name} stopped accepting your key. Its books are hidden until you link it again.")
+                else -> Option(library.name, Trailing.Action("Link") { ui.libraryLink = library }, "Link your account there to see its books.")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryAccountPage(model: AppModel, ui: SettingsUi, library: LibraryAccount) {
+    val client = model.client ?: return
+    Group(null, "Your server keeps your key encrypted and uses it only to show you ${library.name}'s books.") {
+        Option("Status", Trailing.Value("Linked"))
+        library.account?.let { Option("Account", Trailing.Value(it)) }
+        usedAgo(library.linkedAt)?.let { Option("Linked", Trailing.Value(it.replaceFirstChar(Char::uppercase))) }
+    }
+    Group(null) {
+        Option("Replace key", Trailing.Next { ui.libraryLink = library })
+        Option("Unlink", Trailing.Next {
+            ui.confirm = Confirm("Unlink ${library.name}?",
+                "Its books leave your library. Your places and notes in them stay, and come back if you link it again.", "Unlink") {
+                client.unlinkLibraryAccount(library.id)
+                ui.page = null
+                ui.libraries++
+                ui.note = "Unlinked ${library.name}."
+            }
+        }, danger = true)
     }
 }
 
@@ -2180,9 +2234,9 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
     }
     val review = ui.review
     if (ui.pick == null && ui.confirm == null && ui.feedback == null && ui.secretFor == null && ui.consentFor == null && !ui.planInfo &&
-        review == null && ui.ai == null) return
+        review == null && ui.ai == null && ui.libraryLink == null) return
     val close = { ui.pick = null; ui.confirm = null; ui.feedback = null; ui.secretFor = null; ui.consentFor = null; ui.planInfo = false
-        ui.review = null; ui.ai = null }
+        ui.review = null; ui.ai = null; ui.libraryLink = null }
     val checking = review != null && !review.opened && review.items == null
     if (review != null && review.selected == null) {
         LaunchedEffect(review) {
@@ -2303,6 +2357,44 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                                     error = when ((e as? ApiException)?.code) {
                                         "invalid_credential" -> "That wasn't accepted. Check it and try again."
                                         "upstream_identity_changed" -> "That key belongs to another Kavita account. Use the one for the account you signed in with."
+                                        else -> failure(e).message
+                                    }
+                                }
+                            busy = false
+                        }
+                    }, Modifier.weight(1f), enabled = !busy && text.text.isNotBlank())
+                }
+            }
+        }
+        ui.libraryLink?.let { library ->
+            val text = rememberTextFieldState()
+            var busy by remember(library) { mutableStateOf(false) }
+            var error by remember(library) { mutableStateOf<String?>(null) }
+            fun done() { text.edit { replace(0, length, "") }; ui.libraryLink = null }
+            WpSheet("Link ${library.name}", sheet, onDismiss = { if (!busy) done() }, editing = shortTyping()) {
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WpText("Your account on ${library.name} decides which of its books you see. Only you see them.",
+                        if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
+                    WpField(text, library.credential, Modifier.fillMaxWidth(), icon = null, secret = true, autoFocus = true)
+                    WpText("Your server keeps it encrypted. WordPerch won't show it again.", if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth())
+                    error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WpButton("Cancel", { done() }, Modifier.weight(1f), kind = ButtonKind.SECONDARY, enabled = !busy)
+                    WpButton(if (busy) "Checking…" else "Link", {
+                        busy = true
+                        scope.launch {
+                            runCatching { client?.linkLibraryAccount(library.id, text.text.toString().trim()) }
+                                .onSuccess {
+                                    done(); ui.page = null; ui.libraries++
+                                    ui.note = "Linked. Books from ${library.name} will appear in your library shortly."
+                                }
+                                .onFailure { e ->
+                                    error = when ((e as? ApiException)?.code) {
+                                        "invalid_credential" -> "${library.name} didn't accept that. Check it and try again."
+                                        "library_unreachable" -> "${library.name} didn't answer. Try again later."
+                                        "library_not_found" -> "Your server's owner no longer lets readers link ${library.name}."
                                         else -> failure(e).message
                                     }
                                 }

@@ -6437,6 +6437,46 @@
         }
       }
     },
+    "/api/v2/me/libraries": {
+      "get": {
+        "operationId": "libraryAccounts",
+        "description": "The other libraries where the owner lets each reader link their own account (#186), and whether this reader has. Readers only.",
+        "responses": {
+          "200": {"description": "The reader's library accounts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryAccounts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/api/v2/me/libraries/{id}": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[a-z0-9]{1,16}$"}}],
+      "put": {
+        "operationId": "linkLibraryAccount",
+        "description": "Links the reader's account on this library, or replaces it, once the library accepts the key. Its books then show for this reader alone, as that account allows. The key goes into the reader's vault slot library/member-<id> and is never returned.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CredentialInput"}}}},
+        "responses": {
+          "200": {"description": "Linked", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryAccounts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      },
+      "delete": {
+        "operationId": "unlinkLibraryAccount",
+        "description": "Unlinks it: the key leaves the reader's vault and the library's books leave their shelves. Their places and notes in those books stay.",
+        "responses": {
+          "200": {"description": "Unlinked", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryAccounts"}}}},
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/api/v2/me/push/config": {
       "get": {
         "operationId": "pushConfig",
@@ -9680,6 +9720,22 @@
             ],
             "minimum": 0,
             "description": "Null before a reader's first sync of it."
+          },
+          "accounts": {
+            "type": "boolean",
+            "default": false,
+            "description": "Its kind has accounts of its own, so readers could link theirs."
+          },
+          "readerAccounts": {
+            "type": "boolean",
+            "default": false,
+            "description": "Readers link their own accounts there, and see it as those accounts allow."
+          },
+          "linkedReaders": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "How many readers have linked their account there."
           }
         }
       },
@@ -9712,6 +9768,11 @@
               "null"
             ],
             "description": "The label of the credential it needs, or null for none."
+          },
+          "accounts": {
+            "type": "boolean",
+            "default": false,
+            "description": "It has accounts of its own, so each reader can link theirs."
           }
         }
       },
@@ -9766,6 +9827,11 @@
               "null"
             ],
             "maxLength": 4096
+          },
+          "readerAccounts": {
+            "type": "boolean",
+            "default": false,
+            "description": "Readers link their own accounts there. Only for a kind with accounts."
           }
         }
       },
@@ -9789,14 +9855,41 @@
       "LibraryChange": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "enabled"
-        ],
+        "minProperties": 1,
+        "description": "At least one of the two. Turning readerAccounts off keeps the links readers made.",
         "properties": {
           "enabled": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "readerAccounts": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
+      },
+      "LibraryAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "credential", "state"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]{1,16}$", "description": "The library's key."},
+          "name": {"type": "string", "maxLength": 80},
+          "credential": {"type": "string", "description": "What the library calls the key, as a field label."},
+          "state": {"type": "string", "enum": ["linked", "needs_relink", "not_linked"]},
+          "account": {"type": ["string", "null"], "maxLength": 200, "description": "The account's name there."},
+          "linkedAt": {"type": ["integer", "null"], "description": "When it was linked, in seconds since 1970."}
+        }
+      },
+      "LibraryAccounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["libraries"],
+        "properties": {"libraries": {"type": "array", "items": {"$ref": "#/components/schemas/LibraryAccount"}}}
       },
       "ServerSettings": {
         "type": "object",

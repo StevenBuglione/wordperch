@@ -643,6 +643,17 @@ sealed class ViewNode {
 @Serializable data class CredentialSlot(val kind: String, val provider: String, val method: String, val title: String)
 @Serializable data class CredentialList(val slots: List<CredentialSlot> = emptyList(), val credentials: List<CredentialStatus> = emptyList())
 /** A secret on its way to the server. */
+/**
+ * Where the reader stands with another library whose readers link their own accounts (#186): its [id], [name], what it
+ * calls the key ([credential]), and [state]: "linked", "needs_relink" (the library refused the key) or "not_linked".
+ * [account] is their account's name there.
+ */
+@Serializable data class LibraryAccount(
+    val id: String, val name: String, val credential: String = "Access key", val state: String = "not_linked",
+    val account: String? = null, val linkedAt: Long? = null,
+)
+@Serializable data class LibraryAccounts(val libraries: List<LibraryAccount> = emptyList())
+
 @Serializable class CredentialInput(val secret: String, val label: String? = null) {
     override fun toString() = "CredentialInput(redacted)"
 }
