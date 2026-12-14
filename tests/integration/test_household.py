@@ -119,6 +119,26 @@ esac
         with self.assertRaisesRegex(RuntimeError, "reader_note"):
             self.h["inspect"](self.root / "data", snap / "data")
 
+    def retype_reader_ids(self, change=""):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table library_reader(id text primary key, upstream_id integer not null);"
+                             "insert into library_reader values('r1', 385), ('r2', 7);")
+        snap = self.h["backup"]("manual")
+        with closing(sqlite3.connect(self.db)) as db:
+            db.executescript("create table next_reader(id text primary key, upstream_id text not null);"
+                             "insert into next_reader select id, cast(upstream_id as text) from library_reader;"
+                             "drop table library_reader; alter table next_reader rename to library_reader;" + change)
+        return snap
+
+    def test_guard_allows_an_integer_id_stored_as_the_same_text(self):
+        snap = self.retype_reader_ids()
+        self.assertEqual("42", self.h["inspect"](self.root / "data", snap / "data"))
+
+    def test_guard_still_detects_a_retyped_id_whose_value_changed(self):
+        snap = self.retype_reader_ids("update library_reader set upstream_id='386' where id='r1';")
+        with self.assertRaisesRegex(RuntimeError, "library_reader"):
+            self.h["inspect"](self.root / "data", snap / "data")
+
     def test_rehearsal_rejects_replaced_key_or_added_policy_before_stopping_service(self):
         with closing(sqlite3.connect(self.db)) as db:
             db.executescript("create table ai_book_policy(book, private); insert into ai_book_policy values('one', 1);")

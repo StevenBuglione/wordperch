@@ -96,10 +96,19 @@ def inspect(data, before=None, *, rehearsal=False):
             current = {r[0] for r in db.execute("SELECT name FROM main.sqlite_schema WHERE type='table'")}
             for table in sorted(tables & PROTECTED):
                 require(table in current, f"Upgrade removed {table}. Review the migration.")
-                old = [row[1] for row in db.execute(f"PRAGMA previous.table_info({table})")]
-                columns = {row[1] for row in db.execute(f"PRAGMA main.table_info({table})")}
-                require(columns.issuperset(old), f"Upgrade removed fields in {table}. Review the migration.")
-                fields = ",".join('"' + column.replace('"', '""') + '"' for column in old)
+                before_types = {row[1]: row[2].upper() for row in db.execute(f"PRAGMA previous.table_info({table})")}
+                old = list(before_types)
+                after_types = {row[1]: row[2].upper() for row in db.execute(f"PRAGMA main.table_info({table})")}
+                require(set(after_types).issuperset(old), f"Upgrade removed fields in {table}. Review the migration.")
+
+                def field(column):
+                    name = '"' + column.replace('"', '""') + '"'
+                    # A migration may store an integer ID as text (V55's provider IDs). Compare such a
+                    # column by its text, so 385 and '385' match while any other change still fails.
+                    retyped = before_types[column] in ("INTEGER", "INT") and after_types[column] == "TEXT"
+                    return f"CAST({name} AS TEXT)" if retyped else name
+
+                fields = ",".join(field(column) for column in old)
                 missing = db.execute(f"SELECT {fields} FROM previous.{table} EXCEPT "
                                      f"SELECT {fields} FROM main.{table} LIMIT 1").fetchone()
                 require(missing is None, f"Upgrade changed existing rows in {table}. Review the migration.")
