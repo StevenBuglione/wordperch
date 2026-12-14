@@ -40,7 +40,11 @@ import wordperch.intelligence.sandbox.TarEntry
  * for a refused token come from OpenAI's documentation and must be confirmed by a live sandboxed run before the
  * route qualifies.
  */
-enum class CodexProblem { SANDBOX, SIGNED_OUT, ACCOUNT, SIGN_IN, TOOL, EVIDENCE, FAILED, CANCELLED, TIMEOUT }
+enum class CodexProblem {
+    SANDBOX, SIGNED_OUT, ACCOUNT, SIGN_IN, TOOL, EVIDENCE, FAILED, CANCELLED, TIMEOUT,
+    /** The ChatGPT account or workspace hasn't turned on device code sign-in, so Codex can't offer one. */
+    SIGN_IN_SETTING,
+}
 
 /** [detail] is safe for an operator: it never holds a token, code, passage or model output. */
 class CodexFailure(val problem: CodexProblem, val detail: String) : Exception("$problem: $detail")
@@ -100,6 +104,26 @@ object CodexImage {
     const val BINARY = "/opt/codex/codex"
     const val SCHEMA = "/opt/codex/explain.schema.json"
     const val LABEL = "dev.wordperch.codex.sha256"
+
+    /** The most the program may unpack to. The 0.177.4 build is far smaller. */
+    private const val MAX_BINARY = 512 shl 20
+
+    /**
+     * The program inside OpenAI's release archive: a gzip'd tar whose one regular file is the static Codex build.
+     * [archive] has already matched the recipe's SHA-256. Anything else in it, a link or a second file, refuses.
+     */
+    fun unpack(archive: ByteArray): ByteArray {
+        val tar = try {
+            java.util.zip.GZIPInputStream(archive.inputStream()).use { it.readNBytes(MAX_BINARY + (1 shl 20)) }
+        } catch (_: java.io.IOException) { throw SandboxRefused("The Codex archive is not a gzip'd tar") }
+        val files = Tar.read(tar, MAX_BINARY)
+        val program = files.singleOrNull()?.takeIf { it.path.substringAfterLast('/').startsWith("codex") }
+            ?: throw SandboxRefused("The Codex archive does not hold exactly one Codex program")
+        return program.bytes
+    }
+
+    /** For [wordperch.intelligence.sandbox.RecipeImages], from the release archive as the recipe names it. */
+    fun archiveLayout(trustStore: Path): (ByteArray) -> ImageLayout = { archive -> layout(trustStore)(unpack(archive)) }
 
     /** For [wordperch.intelligence.sandbox.RecipeImages], once a source unpacks the program from its archive. */
     fun layout(trustStore: Path): (ByteArray) -> ImageLayout = { binary ->
@@ -205,6 +229,20 @@ object CodexSignIn {
         val code = CODE.findAll(text.replace(url, " ")).map { it.value }.firstOrNull() ?: return null
         return DevicePrompt(url, code)
     }
+
+    private val SETTING_OFF = Regex("(?i)device[ -]?(code|auth)[^\n]{0,80}(not (enabled|allowed|available)|disabled|turned off)|" +
+        "(enable|turn on|allow) device[ -]?code")
+
+    /**
+     * Whether Codex ended a device sign-in because the account or workspace hasn't turned device code sign-in on.
+     * OpenAI documents the setting but not Codex's wording, so this reads it loosely; a live run must confirm it (#170).
+     */
+    fun settingOff(output: String): Boolean = SETTING_OFF.containsMatchIn(output.replace(ANSI, ""))
+
+    /** The ChatGPT account [auth] belongs to (`tokens.account_id`), or null when it names none. Never logged. */
+    fun account(auth: ByteArray): String? = runCatching {
+        ((Json.parseToJsonElement(auth.decodeToString()).jsonObject["tokens"] as JsonObject)["account_id"] as JsonPrimitive).contentOrNull
+    }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /**
      * Checks that [auth] is a ChatGPT sign-in Codex wrote: a JSON object with access and refresh tokens and no API

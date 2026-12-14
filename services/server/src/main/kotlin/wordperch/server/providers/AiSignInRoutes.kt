@@ -39,11 +39,14 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
      * One provider: its name, the domain the reader signs in at, and core's side of its reader accounts. [method] is
      * how the reader signs in: `device_code`, `paste_code` or `api_key`. [slot] is where the vault keeps this reader's
      * token or key, when it keeps one, for "last used" and "needs sign-in again". An `api_key` provider's key is
-     * pasted through the vault's own route, so its slot must be one a reader may link.
+     * pasted through the vault's own route, so its slot must be one a reader may link. [notFor] says why a reader
+     * can't connect it yet, or null when they can: ChatGPT through Codex serves only the server's operator (#170).
+     * Such a reader still sees it listed, with that reason; every step of the route itself refuses them too.
      */
     class Entry(
         val id: String, val label: String, val domain: String, val connections: ReaderProviders,
         val method: String = "device_code", val slot: VaultSlot? = null,
+        val notFor: (reader: String) -> String? = { null },
     ) {
         init {
             require(method in setOf("device_code", "paste_code", "api_key")) { "method" }
@@ -62,7 +65,7 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
 
 /**
  * One provider's connection for this reader: `signed_out`, `connected`, `needs_sign_in` (the provider refused the
- * token or it expired), `other_account` or `unavailable`. [method] says which sheet Connect opens. [credential] names
+ * token or it expired), `other_account`, `unavailable`, or `not_for_you` with the [reason] this reader can't connect it. [method] says which sheet Connect opens. [credential] names
  * the vault slot (`kind/provider`) an `api_key` provider's key is pasted into. [lastUsedAt] is when a task last used it.
  * [tasks], [cost] and [dataHandling] are what the provider declared, for the reader's consent: which reading tasks it
  * may run, who pays and what it receives and keeps (#27).
@@ -71,6 +74,7 @@ internal class AiSignIns(entries: List<Entry> = emptyList()) {
     val provider: String, val label: String, val domain: String, val state: String,
     val method: String = "device_code", val lastUsedAt: Long? = null, val credential: String? = null,
     val tasks: List<String> = emptyList(), val cost: String? = null, val dataHandling: String? = null,
+    val reason: String? = null,
 )
 
 /**
@@ -153,14 +157,15 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
             runCatching { CredentialVault(ctx.store, { library.vaultKey }).statuses(reader) }.getOrDefault(emptyList()) else emptyList()
         val connections = ctx.aiSignIns.entries.map { entry ->
             val kept = entry.slot?.let { slot -> held.firstOrNull { it.kind == slot.kind && it.provider == slot.provider } }
-            val state = when (kept?.state) {
+            val notFor = entry.notFor(reader)
+            val state = if (notFor != null) "not_for_you" else when (kept?.state) {
                 "needs_relink", "expired" -> "needs_sign_in"
                 else -> runCatching { withContext(Dispatchers.IO) { entry.connections.status(reader) }.wire() }.getOrDefault("unavailable")
             }
             val declared = entry.connections.declaration
             AiConnection(entry.id, entry.label, entry.domain, state, entry.method, kept?.lastUsedAt,
                 entry.slot?.takeIf { entry.method == "api_key" }?.let { "${it.kind}/${it.provider}" },
-                declared.tasks.map { it.task }, declared.disclosure.cost, declared.disclosure.dataHandling)
+                declared.tasks.map { it.task }, declared.disclosure.cost, declared.disclosure.dataHandling, notFor)
         }
         call.privateResponse()
         call.respond(AiConnections(connections, signInHere = token != null))

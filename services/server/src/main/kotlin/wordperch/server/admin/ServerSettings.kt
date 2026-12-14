@@ -23,12 +23,21 @@ internal data class ServerSettingsBody(
     val claudeReaders: Boolean = false,
     /** Whether this server can run Claude for readers at all: its agent runtime and Claude's image (#175). Read only. */
     val claudeOffered: Boolean = false,
+    /**
+     * The operator's own ChatGPT plan through Codex (#170), off until the owner turns it on. Only the reader who turned
+     * it on, from their own reader session, may use it: the documented case of their own headless machine.
+     */
+    val codexOperator: Boolean = false,
+    /** The name of that reader, while it is on; read only. */
+    val codexOperatorName: String? = null,
+    /** Whether this server lists ChatGPT through Codex at all (`WORDPERCH_AI_PROVIDERS`); read only. */
+    val codexOffered: Boolean = false,
 )
 
 /** A change to the owner's choices: each one left out stays as it is. */
 @Serializable
 internal data class ServerSettingsChange(val signInCovers: Boolean? = null, val name: String? = null, val offlineCacheGb: Int? = null, val lending: Boolean? = null,
-    val claudeReaders: Boolean? = null)
+    val claudeReaders: Boolean? = null, val codexOperator: Boolean? = null)
 
 internal const val DEFAULT_SERVER_NAME = "Home Library"
 internal const val DEFAULT_OFFLINE_CACHE_GB = 5
@@ -42,6 +51,7 @@ internal object ServerSettings {
     private const val OFFLINE_CACHE = "offline_cache_gb"
     private const val LENDING = "lending"
     private const val CLAUDE_READERS = "ai.claude_readers"
+    private const val CODEX_OPERATOR = "ai.codex_operator"
 
     fun read(store: Store): ServerSettingsBody = ServerSettingsBody(
         signInCovers = value(store, SIGN_IN_COVERS)?.toBooleanStrictOrNull() ?: true,
@@ -50,12 +60,25 @@ internal object ServerSettings {
         offlineCacheUsed = store.dataSource.connection.use { wordperch.server.library.OfflineCopies.used(it) },
         lending = lending(store),
         claudeReaders = claudeReaders(store),
+        codexOperator = codexOperator(store) != null,
+        codexOperatorName = codexOperator(store)?.let { readerName(store, it) },
     )
 
-    /** Applies [change], or returns false when a value in it isn't allowed. */
-    fun write(store: Store, change: ServerSettingsChange): Boolean {
+    /**
+     * Applies [change], or returns false when a value in it isn't allowed. [reader] is the reader session the owner
+     * made the change from, if any: turning ChatGPT through Codex on records that reader as the operator, and needs one.
+     */
+    fun write(store: Store, change: ServerSettingsChange, reader: String? = null): Boolean {
         val name = change.name?.let(::cleanName)
         if (change.name != null && name == null) return false
+        if (change.codexOperator == true && reader == null) return false
+        when (change.codexOperator) {
+            true -> put(store, CODEX_OPERATOR, reader!!)
+            false -> store.transaction { db ->
+                db.prepareStatement("DELETE FROM server_setting WHERE name=?").use { it.setString(1, CODEX_OPERATOR); it.executeUpdate() }
+            }
+            null -> {}
+        }
         if (change.offlineCacheGb != null && change.offlineCacheGb !in OFFLINE_CACHE_CHOICES) return false
         change.offlineCacheGb?.let { put(store, OFFLINE_CACHE, it.toString()) }
         change.signInCovers?.let { put(store, SIGN_IN_COVERS, it.toString()) }
@@ -80,7 +103,21 @@ internal object ServerSettings {
      * Whether readers may use the AI provider [id] now. Only Claude has an owner's switch of its own; the others are
      * offered as the operator listed them.
      */
-    fun aiAllowed(store: Store, id: String): Boolean = id != "claude" || claudeReaders(store)
+    fun aiAllowed(store: Store, id: String): Boolean = when (id) {
+        "claude" -> claudeReaders(store)
+        "codex" -> codexOperator(store) != null
+        else -> true
+    }
+
+    /** The reader who operates this server, for ChatGPT through Codex (#170), or null while the owner has it off. */
+    fun codexOperator(store: Store): String? = value(store, CODEX_OPERATOR)
+
+    private fun readerName(store: Store, reader: String): String? = store.dataSource.connection.use { db ->
+        db.prepareStatement("SELECT name FROM library_reader WHERE id=?").use { q ->
+            q.setString(1, reader)
+            q.executeQuery().use { if (it.next()) it.getString(1) else null }
+        }
+    }
 
     /** A name of 1 to 60 characters with no control characters, its spaces tidied; null when there's nothing left. */
     fun cleanName(raw: String): String? = raw.replace(Regex("\\s+"), " ").trim()

@@ -1,6 +1,7 @@
 package wordperch.intelligence.claude
 
 import java.io.InputStream
+import wordperch.intelligence.sandbox.CredentialsOutcome
 import java.io.RandomAccessFile
 import java.net.URI
 import java.nio.file.Files

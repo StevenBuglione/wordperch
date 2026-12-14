@@ -7,6 +7,9 @@ import wordperch.intelligence.claude.ClaudeBinaryRefused
 import wordperch.intelligence.claude.ClaudeImage
 import wordperch.intelligence.claude.ClaudeContainers
 import wordperch.intelligence.claude.ClaudeInstall
+import wordperch.intelligence.codex.CodexContainers
+import wordperch.intelligence.codex.CodexImage
+import wordperch.intelligence.codex.CodexRelease
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineStatus
@@ -91,8 +94,29 @@ internal interface AgentImages {
          * The recipes WordPerch supplies (#88). Claude's vendor download is not enabled yet, so its image is built
          * only from an installation the owner chose ([claudePlan]); without one, its updates wait.
          */
-        fun builtInPlans(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: () -> String): List<HarnessPlan> =
-            listOfNotNull(claudePlan(runtime, env, prepare, proxy))
+        fun builtInPlans(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: (program: String) -> String): List<HarnessPlan> =
+            listOfNotNull(claudePlan(runtime, env, prepare, { proxy(ClaudeContainers.PROVIDER) }),
+                codexPlan(runtime, env, prepare, { proxy(CodexContainers.PROVIDER) }))
+
+        /** Why Codex's image waits until the owner places its archive on the server. */
+        const val CODEX_WAITING = "Place OpenAI's Codex ${CodexRelease.VERSION} archive on your server and set " +
+            "WORDPERCH_CODEX_ARCHIVE to it"
+
+        /**
+         * Codex's image (#170) from OpenAI's release archive the owner placed at `WORDPERCH_CODEX_ARCHIVE`: the server
+         * downloads nothing. The archive must match the recipe's pinned SHA-256 before anything is unpacked; its one
+         * program goes into the image unmodified, with the trust store at `WORDPERCH_CODEX_TRUST_STORE` (by default the
+         * system's). The new image must report the recipe's version before it replaces the working one.
+         */
+        fun codexPlan(runtime: AgentRuntime, env: Map<String, String>, prepare: () -> String, proxy: () -> String): HarnessPlan {
+            val recipe = requireNotNull(CodexProvider.DECLARATION.recipe).imageRecipe()
+            val archive = env["WORDPERCH_CODEX_ARCHIVE"]?.trim()?.takeIf(String::isNotEmpty)
+                ?: return HarnessPlan(recipe, ProgramSource { throw SandboxRefused(CODEX_WAITING) }, refusedLayout(CODEX_WAITING),
+                    SmokeTest { listOf(CODEX_WAITING) })
+            val trust = env["WORDPERCH_CODEX_TRUST_STORE"]?.trim()?.takeIf(String::isNotEmpty) ?: "/etc/ssl/certs/ca-certificates.crt"
+            return HarnessPlan(recipe, LocalProgram(Path.of(archive)), CodexImage.archiveLayout(Path.of(trust)),
+                codexQualification(runtime, prepare, proxy))
+        }
 
         /**
          * Claude's image from the installation the owner chose with `WORDPERCH_CLAUDE_PROGRAM` (#175): nothing is
@@ -182,6 +206,29 @@ internal object VendorDownload {
  * qualification, which needs a signed-in reader: a synthetic Explain, the canary files and a refused tool. A check
  * returns what failed, or nothing.
  */
+/**
+ * Codex's check before a new image goes live (#170): in an empty scratch volume, behind its proxy, the image must
+ * report the recipe's version. It needs no account, so it never touches a reader's sign-in.
+ */
+internal fun codexQualification(runtime: AgentRuntime, prepareImage: () -> String, proxy: () -> String): SmokeTest = SmokeTest { image ->
+    val reader = "qualification-" + UUID.randomUUID()
+    val containers = try { CodexContainers(runtime, image, prepareImage(), proxy) } catch (failure: Exception) {
+        return@SmokeTest listOf("Codex did not start: ${failure.message ?: failure.javaClass.simpleName}")
+    }
+    try {
+        val volume = containers.freshVolume(reader)
+        val process = runtime.start(containers.sandboxRun(volume, listOf("--version")))
+        process.outputStream.close()
+        val version = process.inputStream.readNBytes(4096).decodeToString()
+        if (!process.waitFor(60, TimeUnit.SECONDS)) process.destroyForcibly()
+        if (CodexRelease.VERSION !in version) listOf("Codex reported another version") else emptyList()
+    } catch (failure: Exception) {
+        listOf("Codex did not start: ${failure.message ?: failure.javaClass.simpleName}")
+    } finally {
+        runCatching { containers.removeVolume(reader) }
+    }
+}
+
 internal fun claudeQualification(
     runtime: AgentRuntime,
     install: ClaudeInstall,

@@ -65,19 +65,25 @@ enum class SignInStep {
  * A provider connection the server holds for exactly one reader (#69, #101). It runs only that reader's requests,
  * from any of their devices. No other reader, administrator, household default or fallback can use it.
  */
-data class ReaderConnection(val provider: Provider, val owner: String) {
+/**
+ * A reader's own account on this server. [operator] says the reader operates the server, the only reader the ChatGPT
+ * plan path serves (#170); the server sets it from the owner's switch, never from a request.
+ */
+data class ReaderConnection(val provider: Provider, val owner: String, val operator: Boolean = false) {
     init { require(owner.matches(Regex("[A-Za-z0-9_-]{1,128}"))) }
 
     fun serves(requester: String) = requester == owner
 
     /**
      * The only path this connection may take, and only for its owner: a reader's Claude plan on [InferencePath.CLAUDE],
-     * a reader's own OpenRouter key on [InferencePath.ROUTER_KEY]. Any other provider has no server-held path.
+     * a reader's own OpenRouter key on [InferencePath.ROUTER_KEY], and the operator's own ChatGPT plan through Codex on
+     * [InferencePath.CODEX_PLAN] (#170). Any other provider, or ChatGPT for any other reader, has no server-held path.
      */
     fun permits(requester: String, request: Capability, model: Modalities?, available: Set<Capability>): Boolean {
         val (path, grant) = when (provider) {
             Provider.CLAUDE -> InferencePath.CLAUDE to Permission.CLAUDE_SIGN_IN
             Provider.OPENROUTER -> InferencePath.ROUTER_KEY to Permission.READER_KEY
+            Provider.CHATGPT -> if (operator) InferencePath.CODEX_PLAN to Permission.CHATGPT_OPERATOR else return false
             else -> return false
         }
         return serves(requester) && path.permits(request, grant, Distribution.HOUSEHOLD, model, available)

@@ -207,6 +207,12 @@ class AgentRollbackRefused(val detail: String) : Exception(detail)
     val claudeReaders: Boolean? = null,
     /** Whether this server can run Claude for readers at all; read only. */
     val claudeOffered: Boolean? = null,
+    /** The operator's own ChatGPT plan through Codex (#170); turning it on makes the signed-in reader the operator. */
+    val codexOperator: Boolean? = null,
+    /** The reader who operates the server while [codexOperator] is on; read only. */
+    val codexOperatorName: String? = null,
+    /** Whether this server lists ChatGPT through Codex at all; read only. */
+    val codexOffered: Boolean? = null,
 )
 
 /** One setting a plugin asks the owner for; [type] is TEXT, SECRET or BOOLEAN. */

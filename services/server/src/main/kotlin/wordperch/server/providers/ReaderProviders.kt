@@ -47,6 +47,11 @@ internal class ReaderProviders(
     private val provider: IntelligenceProvider,
     /** The shared provider identity whose inference path this route takes. */
     private val identity: Provider,
+    /**
+     * Whether [reader] operates this server, from the owner's switch (#170). Only ChatGPT's route asks: it serves the
+     * operator alone, so nobody else can sign in to it or run a task on it.
+     */
+    private val operator: (String) -> Boolean = { false },
     private val now: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     /** What the provider declared: its tasks and the plain sentences consent screens show. */
@@ -86,7 +91,12 @@ internal class ReaderProviders(
         override fun toString() = "QrReference(redacted)"
     }
 
-    private fun connection(reader: String) = ReaderConnection(identity, reader)
+    private fun connection(reader: String) = ReaderConnection(identity, reader, identity == Provider.CHATGPT && operator(reader))
+
+    /** A route that serves only the operator refuses everyone else before anything starts (#170). */
+    private fun signInAllowed(reader: String) {
+        if (identity == Provider.CHATGPT && !operator(reader)) throw ReaderFailure("${id}_operator_only")
+    }
 
     private fun reason(problem: ProviderProblem) =
         if (problem == ProviderProblem.UNSUPPORTED) "intelligence_conflict" else "${id}_${problem.wire}"
@@ -116,6 +126,7 @@ internal class ReaderProviders(
     fun handoff(reader: String, surface: SignInSurface): QrReference {
         check(SignInStep.SHOW_HANDOFF.allowedOn(surface))
         connection(reader)
+        signInAllowed(reader)
         prune()
         if (handoffs.values.count { it.owner == reader } >= 3) throw ReaderFailure("${id}_sign_in_busy")
         val reference = secretToken()
@@ -140,6 +151,7 @@ internal class ReaderProviders(
     suspend fun begin(reader: String, surface: SignInSurface): Pending {
         if (!SignInStep.OPEN_PROVIDER.allowedOn(surface)) throw ReaderFailure("${id}_sign_in_on_tv")
         connection(reader)
+        signInAllowed(reader)
         prune()
         flows.values.filter { it.owner == reader }.forEach { flows.remove(it.id)?.signIn?.cancel() }
         val signIn = guarded { accounts.beginSignIn(reader) }

@@ -46,7 +46,8 @@ class AgentCheckTest {
         val result = AgentCheck.run(mapOf("WORDPERCH_AI_PROVIDERS" to "codex,openrouter,gemini", "WORDPERCH_OPENROUTER_MODEL" to "x",
             "XDG_RUNTIME_DIR" to noEngine))
         assertFalse(result.ready())
-        assertTrue(result.provider("codex").reason().orEmpty().contains("#170"))
+        // Codex waits for the archive the owner places on the server (#170), and only Codex does.
+        assertEquals(wordperch.server.providers.AgentImages.CODEX_WAITING, result.provider("codex").reason())
         assertEquals("OpenRouter needs WORDPERCH_OPENROUTER_ENDPOINT, WORDPERCH_OPENROUTER_CEILING_USD", result.provider("openrouter").reason())
         assertEquals("This build of WordPerch doesn't offer gemini", result.provider("gemini").reason())
     }

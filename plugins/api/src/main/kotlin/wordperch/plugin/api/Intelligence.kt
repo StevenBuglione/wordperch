@@ -539,6 +539,11 @@ enum class ProviderProblem(val wire: String) {
     FAILED("failed"),
     SIGN_IN_FAILED("sign_in_failed"),
     SIGN_IN_CODE_FORMAT("sign_in_code_format"),
+    /**
+     * The account must turn a setting on at the provider before this sign-in can start, such as device code sign-in
+     * in ChatGPT's security settings. The provider's own words say where; nothing was stored.
+     */
+    SIGN_IN_SETTING("sign_in_setting"),
     /** A task, modality or model the declaration does not list. */
     UNSUPPORTED("unsupported"),
     /** The reader's credit or key limit can't cover the task's price ceiling. Nothing was sent. */

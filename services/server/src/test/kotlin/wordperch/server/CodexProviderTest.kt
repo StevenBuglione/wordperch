@@ -59,7 +59,8 @@ import wordperch.study.providers.Provider
  */
 @OptIn(ExperimentalPathApi::class)
 internal class CodexStandIn : AutoCloseable {
-    enum class Login { APPROVE, DENY, API_KEY }
+    enum class Login { APPROVE, DENY, API_KEY, SETTING_OFF, WAIT }
+    enum class Refresh { SAME, OTHER_ACCOUNT, API_KEY }
     enum class Exec { ANSWER, TOOL, UNGROUNDED, STALL }
 
     private val root = Files.createTempDirectory("codex-stand-in-")
@@ -74,8 +75,12 @@ internal class CodexStandIn : AutoCloseable {
 
     @Volatile var login = Login.APPROVE
     @Volatile var exec = Exec.ANSWER
+    /** What a grounded answer says the passage means. */
+    @Volatile var meaning = "Mara gave the old iron key to Jory near the river."
     /** Makes the next run refresh the sign-in before it answers, as Codex does when its tokens age. */
     @Volatile var refreshNext = false
+    /** What the next refresh writes: the same account's new tokens, another account's, or an API key. */
+    @Volatile var refreshAs = Refresh.SAME
     /** Refresh tokens OpenAI no longer accepts. */
     val revoked: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Each run: the volume, the refresh token it found and the file standing for its standard input. */
@@ -107,14 +112,14 @@ internal class CodexStandIn : AutoCloseable {
     }
 
     /** Codex's sign-in file, pretty-printed as Codex writes it. */
-    fun auth(refresh: String, apiKey: Boolean = false) = """
+    fun auth(refresh: String, apiKey: Boolean = false, account: String = "synthetic-account") = """
         {
           "OPENAI_API_KEY": ${if (apiKey) "\"sk-synthetic\"" else "null"},
           "tokens": {
             "id_token": "synthetic-id",
             "access_token": "synthetic-access-$refresh",
             "refresh_token": "$refresh",
-            "account_id": "synthetic-account"
+            "account_id": "$account"
           },
           "last_refresh": "2026-12-14T00:00:00Z"
         }
@@ -140,8 +145,16 @@ internal class CodexStandIn : AutoCloseable {
         val authFile = home.resolve("auth.json")
         if (command[1] == "login") {
             val outcome = login.also { login = Login.APPROVE }
+            // Codex's wording for this isn't documented; the stand-in uses one plausible line (#170 verifies it live).
+            if (outcome == Login.SETTING_OFF) return ProcessBuilder("sh", "-c", "cat >/dev/null; " +
+                "printf 'Error: device code authorization is not enabled for this account. Enable it in ChatGPT security settings.\\n' >&2; exit 1").start()
             Files.writeString(home.resolve("next-auth"), auth("rt-${issued.incrementAndGet()}", apiKey = outcome == Login.API_KEY))
-            val finish = if (outcome == Login.DENY) "exit 1" else "mv \"$home/next-auth\" \"$authFile\""
+            val finish = when (outcome) {
+                Login.DENY -> "exit 1"
+                // The reader hasn't typed the code yet.
+                Login.WAIT -> "sleep 30"
+                else -> "mv \"$home/next-auth\" \"$authFile\""
+            }
             return ProcessBuilder("sh", "-c", "cat >/dev/null; printf '\\033[1mWelcome to Codex\\033[0m\\nFollow these steps to sign in:\\n" +
                 "1. Open this link in your browser and sign in\\n   \\033[94mhttps://auth.openai.com/codex/device\\033[0m\\n" +
                 "2. Enter this one-time code \\033[94mABCD-12345\\033[0m\\n'; sleep 0.4; $finish").start()
@@ -151,7 +164,9 @@ internal class CodexStandIn : AutoCloseable {
         val refresh = refreshOf(found)
         if (refreshNext && refresh != null) {
             refreshNext = false
-            Files.writeString(authFile, auth("$refresh-refreshed"))
+            val how = refreshAs.also { refreshAs = Refresh.SAME }
+            Files.writeString(authFile, auth("$refresh-refreshed", apiKey = how == Refresh.API_KEY,
+                account = if (how == Refresh.OTHER_ACCOUNT) "another-account" else "synthetic-account"))
         }
         val prompt = Files.createTempFile(root, "prompt", "")
         val out = Files.createTempFile(root, "out", "")
@@ -172,7 +187,7 @@ internal class CodexStandIn : AutoCloseable {
                 events(start, """{"type":"turn.started"}""",
                     """{"type":"item.completed","item":{"id":"item_0","type":"reasoning","text":"Reading the excerpt."}}""",
                     """{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":${kotlinx.serialization.json.JsonPrimitive(
-                        """{"meaning":"Mara gave the old iron key to Jory near the river.","evidence":"$evidence"}""")}}}""",
+                        """{"meaning":"$meaning","evidence":"$evidence"}""")}}}""",
                     """{"type":"turn.completed","usage":{"input_tokens":2476,"cached_input_tokens":2048,"output_tokens":42,"reasoning_output_tokens":0}}""")
             }
         })
@@ -190,7 +205,7 @@ internal class CodexStandIn : AutoCloseable {
 class CodexProviderContractTest : ProviderContract() {
     override fun subject(): Subject = object : Subject {
         val codex = CodexStandIn()
-        override val provider = CodexProvider(codex.containers, scratchVault().first)
+        override val provider = CodexProvider({ codex.containers }, scratchVault().first)
         override val passage = Qualification.fixtureText
         override val goodCode: String? = null
         override val refusedCode: String? = null
@@ -210,7 +225,9 @@ class CodexProviderContractTest : ProviderContract() {
 class CodexProviderTest {
     private val codex = CodexStandIn()
     private val vault: CredentialVault = scratchVault().first
-    private val provider = CodexProvider(codex.containers, vault)
+    /** What the provider reported about each sign-in a run handed back, as the owner's run log would see it. */
+    private val handedBack = CopyOnWriteArrayList<Pair<wordperch.intelligence.sandbox.CredentialsOutcome, String?>>()
+    private val provider = CodexProvider({ codex.containers }, vault, credentials = { outcome, reason -> handedBack += outcome to reason })
 
     @AfterTest fun close() = codex.close()
 
@@ -308,6 +325,87 @@ class CodexProviderTest {
         assertEquals("linked", vault.state("reader-a", VaultSlot.CODEX))
     }
 
+    @Test fun theSignInFinishesOnItsOwnOnceTheReaderTypesTheCode() {
+        // The phone only polls: nothing is confirmed or pasted, and the sign-in is kept when Codex exits.
+        val flow = runBlocking { provider.beginSignIn("reader-a") }
+        assertNull(flow.finished)
+        runBlocking { withTimeout(10_000) { while (flow.finished == null) delay(50) } }
+        assertEquals(true, flow.finished)
+        assertEquals("rt-1", refreshIn("reader-a"))
+        assertTrue(codex.engine.volumes.isEmpty())
+        // A refusal reads as false, and nothing is kept.
+        codex.login = CodexStandIn.Login.DENY
+        val denied = runBlocking { provider.beginSignIn("reader-b") }
+        runBlocking { withTimeout(10_000) { while (denied.finished == null) delay(50) } }
+        assertEquals(false, denied.finished)
+        assertNull(vault.state("reader-b", VaultSlot.CODEX))
+        // A cancelled one ends the container, frees the reader and keeps nothing.
+        codex.login = CodexStandIn.Login.WAIT
+        val waiting = runBlocking { provider.beginSignIn("reader-c") }
+        waiting.cancel()
+        assertEquals(false, waiting.finished)
+        assertNull(vault.state("reader-c", VaultSlot.CODEX))
+        signIn("reader-c")
+    }
+
+    @Test fun anAccountWithoutDeviceCodeSignInIsToldWhereToTurnItOn() {
+        codex.login = CodexStandIn.Login.SETTING_OFF
+        val failure = assertFailsWith<ProviderFailure> { runBlocking { provider.beginSignIn("reader-a") } }
+        assertEquals(ProviderProblem.SIGN_IN_SETTING, failure.problem)
+        assertEquals(CodexProvider.SETTING_OFF, failure.detail)
+        assertTrue("security settings" in failure.detail!! && "workspace" in failure.detail!!)
+        assertNull(vault.state("reader-a", VaultSlot.CODEX))
+        assertTrue(codex.engine.volumes.isEmpty())
+        // Through core the reader gets its own code, not a plain failure.
+        val core = ReaderProviders(provider, Provider.CHATGPT, operator = { true })
+        codex.login = CodexStandIn.Login.SETTING_OFF
+        val reader = assertFailsWith<ReaderFailure> { runBlocking { core.begin("reader-a", wordperch.study.providers.SignInSurface.PHONE) } }
+        assertEquals("codex_sign_in_setting", reader.reason)
+        assertEquals(io.ktor.http.HttpStatusCode.Conflict, wordperch.server.http.readerFailureStatus(reader.reason))
+    }
+
+    @Test fun aRefreshForAnotherAccountOrNotASignInIsDroppedAndNeverLogged() {
+        signIn("reader-a")
+        for ((how, reason) in listOf(CodexStandIn.Refresh.OTHER_ACCOUNT to "Another ChatGPT account", CodexStandIn.Refresh.API_KEY to "Not a ChatGPT sign-in")) {
+            handedBack.clear()
+            codex.refreshNext = true
+            codex.refreshAs = how
+            explain("reader-a")
+            assertEquals("rt-1", refreshIn("reader-a"), "$how: the vault keeps the sign-in the run started from")
+            assertEquals(listOf(wordperch.intelligence.sandbox.CredentialsOutcome.REJECTED to reason), handedBack.toList(), "$how")
+            assertFalse(handedBack.any { "rt-" in "${it.second}" || "account" in "${it.second}".removePrefix("Another ChatGPT account") })
+        }
+        // An unchanged sign-in reports nothing; a refresh for the same account is kept and reported.
+        handedBack.clear()
+        explain("reader-a")
+        assertEquals(emptyList(), handedBack.toList())
+        codex.refreshNext = true
+        explain("reader-a")
+        assertEquals("rt-1-refreshed", refreshIn("reader-a"))
+        assertEquals(listOf(wordperch.intelligence.sandbox.CredentialsOutcome.REFRESHED to null), handedBack.toList())
+    }
+
+    @Test fun aSignInChangedDuringARunWinsOverTheRunsRefresh() {
+        signIn("reader-a")
+        val newer = codex.auth("rt-newer").let { Json.parseToJsonElement(it).toString() }
+        for (change in listOf("replaced", "removed")) {
+            handedBack.clear()
+            codex.refreshNext = true
+            codex.exec = CodexStandIn.Exec.STALL
+            runBlocking {
+                val task = async(Dispatchers.Default) { provider.run(request("reader-a")) }
+                delay(500)
+                // The reader's own vault route doesn't wait for Codex's step: a newer sign-in, or none, lands mid-run.
+                if (change == "replaced") vault.link("reader-a", VaultSlot.CODEX, newer) else vault.removeSlot("reader-a", VaultSlot.CODEX)
+                withTimeout(10_000) { task.cancel(); task.join() }
+            }
+            if (change == "replaced") assertEquals("rt-newer", refreshIn("reader-a")) else assertNull(vault.state("reader-a", VaultSlot.CODEX))
+            assertEquals(listOf(wordperch.intelligence.sandbox.CredentialsOutcome.DISCARDED to null), handedBack.toList(), change)
+            assertTrue(codex.engine.volumes.isEmpty())
+            if (change == "replaced") { runBlocking { provider.disconnect("reader-a") }; signIn("reader-a") }
+        }
+    }
+
     @Test fun aRefreshIsKeptEvenWhenTheRunIsCancelled() {
         signIn("reader-a")
         codex.refreshNext = true
@@ -324,6 +422,7 @@ class CodexProviderTest {
 
     @Test fun oneReadersStepsNeverOverlap() {
         signIn("reader-a")
+        codex.login = CodexStandIn.Login.WAIT
         val pending = runBlocking { provider.beginSignIn("reader-a") }
         assertEquals(ProviderProblem.UNAVAILABLE, refused().problem)
         // Another reader is not held up.
@@ -342,12 +441,18 @@ class CodexProviderTest {
         assertEquals(ProviderProblem.SIGNED_OUT, refused("reader-a").problem)
     }
 
-    @Test fun readersCannotUseTheRouteUntilItsPathQualifies() {
+    @Test fun onlyTheServersOperatorCanUseTheRoute() {
         signIn("reader-a")
+        // Without the owner's switch naming them, a signed-in reader runs nothing.
         val core = ReaderProviders(provider, Provider.CHATGPT)
         val failure = assertFailsWith<ReaderFailure> { runBlocking { core.run("reader-a", request("reader-a")) } }
         assertEquals("intelligence_conflict", failure.reason)
         assertTrue(codex.runs.isEmpty())
+        // The operator gets their Explain on the household path (#170).
+        val operator = ReaderProviders(provider, Provider.CHATGPT, operator = { it == "reader-a" })
+        val result = runBlocking { operator.run("reader-a", request("reader-a")) }
+        assertTrue((result.draft as Draft.Explanation).evidence in Qualification.fixtureText)
+        assertEquals(1, codex.runs.size)
     }
 
     @Test fun theRecipeIsPinnedAndReachesOnlyOpenAi() {

@@ -434,6 +434,8 @@ class FakeServer(
 
     // What each fixture provider declares for consent screens (#27). Synthetic wording, in the shape real providers use.
     private val CLAUDE_SAYS = "\"cost\":\"Uses your Claude plan's allowance.\",\"dataHandling\":\"Sends the passage you choose and your question to Anthropic.\""
+    private val CODEX_SAYS = "\"cost\":\"Uses your own ChatGPT plan's Codex allowance.\",\"dataHandling\":\"The passage goes to OpenAI through Codex under your ChatGPT account's data settings.\""
+    private val CODEX_NOT_FOR_YOU = "Not available for your account yet. Only the person who runs this server can use their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server."
     private val CHATGPT_SAYS = "\"cost\":\"Uses your ChatGPT plan's allowance.\",\"dataHandling\":\"Sends what you say to OpenAI while you talk.\""
     private val ROUTER_SAYS = "\"cost\":\"Paid from your own OpenRouter credits.\",\"dataHandling\":\"Sends the passage you choose and your question to OpenRouter and the model's provider.\""
     private val OPENAI_SAYS = "\"cost\":\"Billed to your own OpenAI API account.\",\"dataHandling\":\"Sends the passage you choose to the OpenAI API.\""
@@ -456,6 +458,27 @@ class FakeServer(
         val scene = aiFixture ?: return null
         val now = System.currentTimeMillis() / 1000
         val ok = HttpStatusCode.OK
+        // "ai-codex…" scenes (#170): the operator's ChatGPT plan through Codex, and another reader who can't use it.
+        if (scene.startsWith("ai-codex")) return when {
+            path.endsWith("/me/ai") -> {
+                val codex = when (scene) {
+                    "ai-codex-other" -> "\"state\":\"not_for_you\",\"reason\":\"$CODEX_NOT_FOR_YOU\""
+                    "ai-codex-done" -> "\"state\":\"connected\",\"lastUsedAt\":${now - 3_600}"
+                    else -> "\"state\":\"signed_out\""
+                }
+                ok to """{"signInHere":${!tv},"connections":[
+                    {"provider":"codex","label":"ChatGPT","domain":"auth.openai.com",$codex,"method":"device_code","tasks":["explain"],$CODEX_SAYS},
+                    {"provider":"openrouter","label":"OpenRouter","domain":"openrouter.ai","state":"needs_sign_in","method":"api_key","credential":"intelligence/openrouter","lastUsedAt":${now - 9 * 86_400},"tasks":["explain","recap","quiz"],$ROUTER_SAYS}]}"""
+            }
+            path.endsWith("/sign-in") && method == "POST" && scene == "ai-codex-setting" ->
+                HttpStatusCode.Conflict to """{"code":"codex_sign_in_setting"}"""
+            path.endsWith("/sign-in") && method == "POST" ->
+                ok to """{"flow":"flow-0123456789abcdef","authorizeUrl":"https://auth.openai.com/codex/device","domain":"auth.openai.com","expiresAt":${now + 900},"userCode":"ABCD-12345"}"""
+            path.contains("/sign-in/") && method == "GET" -> ok to """{"provider":"codex","state":"waiting"}"""
+            path.contains("/sign-in/") && method == "DELETE" -> HttpStatusCode.NoContent to ""
+            path.endsWith("/handoff") -> ok to """{"reference":"qr-${"7".repeat(40)}","expiresAt":${now + 300}}"""
+            else -> null
+        }
         return when {
             path.endsWith("/me/ai") -> {
                 val claude = if (claudeConnected) "\"state\":\"connected\",\"lastUsedAt\":null" else "\"state\":\"signed_out\""
@@ -1008,7 +1031,7 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/agent-runtime/claude/rollback") ->
                 ok("""{"status":"rolled_back","image":"sha256:9b7e2d4c1a0f8e6d5c4b3a29180716f5e4d3c2b1a09f8e7d6c5b4a3928170615"}""")
             containersFixture != null && path.endsWith("/admin/agent-runtime") -> ok(when (containersFixture) {
-                "ready", "claude" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
+                "ready", "claude", "codex" -> """{"engine":{"kind":"podman","version":"5.4.0","rootless":true},"warning":null,"unavailable":null,
                     "harnesses":[{"id":"claude","label":"Claude","version":"2.3.0","installed":"2.3.0","state":"ready",
                     "lastCheck":{"at":1765700000,"outcome":"unchanged"},
                     "image":{"digest":"sha256:4f1c9a07d2e83b56c0a1f9e2d7b4c3a8e6f5d4c3b2a1908f7e6d5c4b3a291807","version":"2.3.0","revision":"8c2e41f0","programSha256":"${"a".repeat(64)}","verified":true},
@@ -1042,6 +1065,9 @@ class FakeServer(
             containersFixture != null && path.endsWith("/admin/intelligence") -> ok("[]")
             // The owner's Claude switch (#155): this server can run Claude, and readers may not connect it yet.
             containersFixture == "claude" && path.endsWith("/admin/settings") -> ok("""{"claudeReaders":false,"claudeOffered":true}""")
+            // The owner's Codex switch (#170), on for the reader who runs the server.
+            containersFixture == "codex" && path.endsWith("/admin/settings") ->
+                ok("""{"claudeReaders":false,"claudeOffered":true,"codexOperator":true,"codexOperatorName":"Sam","codexOffered":true}""")
             containersFixture != null && path.endsWith("/admin/local-provider/grants") -> ok("[]")
             containersFixture != null && path.endsWith("/admin/metadata/jobs") -> ok("""{"jobs":[],"running":0,"queued":0,"failed":0}""")
             containersFixture != null && path.endsWith("/reader/local-provider") -> ok("""{"enabled":false,"ready":false}""")

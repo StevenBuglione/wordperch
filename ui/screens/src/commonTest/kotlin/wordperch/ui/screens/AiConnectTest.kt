@@ -2,6 +2,7 @@ package wordperch.ui.screens
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import wordperch.client.AiConnection
@@ -47,5 +48,16 @@ class AiConnectTest {
         assertEquals("phone", aiSurface(phone = true, tablet = false))
         assertEquals("tablet", aiSurface(phone = false, tablet = true))
         assertEquals("web", aiSurface(phone = false, tablet = false))
+    }
+
+    /** #170: ChatGPT through Codex is the operator's alone, and an account without device code sign-in is told where. */
+    @Test fun anotherReadersChatGptRowSaysWhyAndTheSettingSaysWhereToTurnItOn() {
+        val reason = "Not available for your account yet. Only the person who runs this server can use their ChatGPT plan here."
+        val other = AiConnection("codex", "ChatGPT", "auth.openai.com", "not_for_you", "device_code", reason = reason)
+        assertEquals(reason, aiRowNote(other, now, tv = false))
+        assertEquals("Not available for your account yet.", aiRowNote(other.copy(reason = null), now, tv = true))
+        val setting = assertNotNull(aiProblem("codex_sign_in_setting"))
+        assertTrue("Security" in setting && "device code" in setting && "workspace" in setting, setting)
+        assertTrue("person who runs this server" in assertNotNull(aiProblem("codex_operator_only")))
     }
 }

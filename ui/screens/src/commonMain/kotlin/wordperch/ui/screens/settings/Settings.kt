@@ -1083,6 +1083,8 @@ private fun AiAccountsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOv
                     }
                     val trailing = when {
                         tv && connection.state == "connected" -> Trailing.None
+                        // Listed so the reader knows it exists, with nothing to tap until it can serve them (#170).
+                        connection.state == "not_for_you" -> Trailing.None
                         tv -> Trailing.Action("Show QR") { ui.ai = AiSheetRequest(connection, qrOnly = true) }
                         connection.state == "connected" -> Trailing.Action("Disconnect", ButtonKind.DIMMED) { confirmDisconnect(client, ui, connection) }
                         connection.state == "unavailable" -> Trailing.Action("Retry", run = load.retry)
@@ -1196,7 +1198,9 @@ private fun DeviceAccount(model: AppModel, ui: SettingsUi, provider: Provider, a
 @Composable
 private fun PermissionsSection(model: AppModel, ui: SettingsUi, load: Loaded<AiOverview>, byFeature: Pair<String, () -> Unit>?) {
     val tv = model.isTv
-    val offered = (load.state as? Load.Ready)?.value?.connections?.connections.orEmpty().filter { it.tasks.isNotEmpty() }
+    val offered = (load.state as? Load.Ready)?.value?.connections?.connections.orEmpty()
+        // An account that isn't for this reader (#170) may run nothing for them, so it has no permissions to show.
+        .filter { it.tasks.isNotEmpty() && it.state != "not_for_you" }
     if (offered.isEmpty() && byFeature == null) return
     Group("Permissions", "Private books never go to an AI account. Disconnecting an account stops it on every device.") {
         byFeature?.let { (value, open) -> Option("By feature", Trailing.Next(value, open), "Which model each feature uses.") }

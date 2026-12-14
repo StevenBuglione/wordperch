@@ -26,6 +26,7 @@ class PersonalRouteTest {
         Triple(InferencePath.CLAUDE, Permission.CLAUDE_SIGN_IN, Distribution.HOUSEHOLD),
         Triple(InferencePath.ROUTER, Permission.REVIEWED_KEY, Distribution.FIXTURE),
         Triple(InferencePath.ROUTER_KEY, Permission.READER_KEY, Distribution.HOUSEHOLD),
+        Triple(InferencePath.CODEX_PLAN, Permission.CHATGPT_OPERATOR, Distribution.HOUSEHOLD),
         Triple(InferencePath.VOICE_SAMPLE, Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW),
         Triple(InferencePath.CODEX, Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW),
     )
@@ -41,12 +42,13 @@ class PersonalRouteTest {
     }
 
     /** The household serves server-granted text and, since #69, a reader's own Claude Explain, and since #172 a reader's
-     * own OpenRouter key for tool-free text. Never a ChatGPT plan. */
+     * own OpenRouter key for tool-free text, and since #170 the operator's own ChatGPT plan through Codex. Never Sign in
+     * with ChatGPT or Codex voice. */
     @Test fun theHouseholdServesOnlyServerGrantedTextAndEachReadersOwnClaudeOrKey() {
         val household = InferencePath.entries.filter { path ->
             Permission.entries.any { grant -> tasks.any { path.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) } }
         }
-        assertEquals(listOf(InferencePath.SERVER, InferencePath.CLAUDE, InferencePath.ROUTER_KEY), household)
+        assertEquals(listOf(InferencePath.SERVER, InferencePath.CLAUDE, InferencePath.ROUTER_KEY, InferencePath.CODEX_PLAN), household)
         assertEquals("local", InferencePath.SERVER.payer)
         for (task in tasks.filter { InferencePath.SERVER.permits(it, Permission.SERVER_GRANT, Distribution.HOUSEHOLD, everything, tasks) }) {
             assertEquals(TEXT, task.input)
@@ -94,6 +96,22 @@ class PersonalRouteTest {
         }
         assertNotEquals(InferencePath.PLAN.payer, InferencePath.CLAUDE.payer)
         assertNotEquals(InferencePath.PLAN.destination, InferencePath.CLAUDE.destination)
+    }
+
+    /** #170: the operator's ChatGPT plan reaches the household only through Codex, for one text Explain, and its grant
+     * opens no other path, nor does any other grant open it. */
+    @Test fun theOperatorsChatGptPlanRunsOnlyExplainThroughCodexOnTheHousehold() {
+        assertEquals(setOf(Capability.explain), tasks.filter {
+            InferencePath.CODEX_PLAN.permits(it, Permission.CHATGPT_OPERATOR, Distribution.HOUSEHOLD, everything, tasks) }.toSet())
+        for (grant in Permission.entries - Permission.CHATGPT_OPERATOR)
+            assertTrue(tasks.none { InferencePath.CODEX_PLAN.permits(it, grant, Distribution.HOUSEHOLD, everything, tasks) }, "$grant")
+        for (deployment in Distribution.entries - Distribution.HOUSEHOLD)
+            assertTrue(tasks.none { InferencePath.CODEX_PLAN.permits(it, Permission.CHATGPT_OPERATOR, deployment, everything, tasks) }, "$deployment")
+        for (path in InferencePath.entries - InferencePath.CODEX_PLAN) for (deployment in Distribution.entries)
+            assertTrue(tasks.none { path.permits(it, Permission.CHATGPT_OPERATOR, deployment, everything, tasks) }, "$path $deployment")
+        // The same payer as the desktop plan and voice, through a grant of its own.
+        assertEquals(InferencePath.PLAN.payer, InferencePath.CODEX_PLAN.payer)
+        assertEquals(3, InferencePath.entries.map { it.permission }.filter { it in setOf(Permission.CHATGPT_PLAN, Permission.CODEX_SESSION, Permission.CHATGPT_OPERATOR) }.distinct().size)
     }
 
     /** #172: personal credits reach the household only through the reader's own key, for tool-free text tasks. */

@@ -1,5 +1,11 @@
 package wordperch.server.providers
 
+import wordperch.plugin.api.Draft
+import wordperch.plugin.api.ProviderFailure
+import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.StudyItem
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
 import wordperch.server.vault.CredentialVault
 import wordperch.server.vault.VaultSlot
 import wordperch.study.ModelOption
@@ -12,10 +18,36 @@ import java.net.URI
  * and what a request costs the reader before the provider reports it. The same [ReaderProviders] serves the sign-in
  * routes and the study routes, so "one task per reader" holds across both.
  */
-internal class AccountRoute(val entry: AiSignIns.Entry, val model: String, val charge: String) {
+internal class AccountRoute(
+    val entry: AiSignIns.Entry, val model: String, val charge: String,
+    /**
+     * The provider makes one grounded explanation rather than study sets, as an agent program does (#170, #175). The
+     * reader's Explain still reaches it: [run] asks for that one explanation of the passages and hands it back as
+     * a one-item set, which core grounds again like any other.
+     */
+    val explainsOnly: Boolean = false,
+) {
     val id get() = entry.id
     val choiceId get() = PREFIX + entry.id
     val connections get() = entry.connections
+
+    /** Runs [request] for [reader] on this route, with [receipt] settled as the provider reports. */
+    suspend fun run(reader: String, request: TaskRequest, receipt: TaskReceipt = TaskReceipt.NONE): TaskResult {
+        val study = request.study
+        if (!explainsOnly || request.task != "explain" || study == null) return connections.run(reader, request, receipt)
+        // Only the plain lens is one explanation; the others ask for a set this provider doesn't make.
+        if (study.mode != "explain" || (study.lens ?: "meaning") != "meaning" || request.passages.isEmpty())
+            throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        val single = TaskRequest(reader, "explain", listOf(request.passages.joinToString("\n\n")), request.language,
+            request.model, request.locator, onReference = request.onReference, maxCost = request.maxCost)
+        val result = connections.run(reader, single, receipt)
+        val answer = result.draft as? Draft.Explanation ?: throw ProviderFailure(ProviderProblem.FAILED, "ungrounded")
+        val passage = request.passages.indexOfFirst { answer.evidence in it }
+        // Evidence that runs across two passages is still the reader's text, but no one passage holds it: no quote.
+        val item = if (passage >= 0) StudyItem(passage, "Meaning", answer.meaning, quote = answer.evidence)
+            else StudyItem(0, "Meaning", answer.meaning)
+        return TaskResult(Draft.StudySet(listOf(item)), result.usage)
+    }
 
     /** A `:free` model costs the reader nothing: a comparison on it is named, never confirmed (#67). */
     val free get() = model.endsWith(":free")
@@ -47,12 +79,14 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
 
     fun choice(id: String): AccountRoute? = routes.firstOrNull { it.choiceId == id }
 
+    /** The routes [reader] may pick: ChatGPT through Codex only for the operator (#170). */
+    fun routesFor(reader: String): List<AccountRoute> = routes.filter { it.entry.notFor(reader) == null }
+
     companion object {
         val NONE = AccountRoutes()
 
         /** Providers an operator may list but that can't serve a reader yet, and why. */
         internal val waiting = mapOf(
-            "codex" to "Codex runs only once its ChatGPT route qualifies (#170).",
             "openai" to "OpenAI API keys run only once their route qualifies (#170).",
         )
 
@@ -65,9 +99,13 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
          *
          * Claude runs each reader's own plan in [claude], the agent runtime (#175). When that can't run Claude, the
          * route stays listed and every request is refused with the reason; nothing runs Claude any other way.
+         *
+         * `codex` is the operator's own ChatGPT plan through Codex (#170), from [codex] on the same agent runtime. It
+         * serves only the reader [operator] names, from the owner's switch; while that is off, nobody sees it.
          */
         fun fromEnvironment(env: Map<String, String>, vault: CredentialVault, openRouterBase: URI? = null,
-                            claude: ClaudeHosting? = null): AccountRoutes {
+                            claude: ClaudeHosting? = null, codex: ((CredentialVault) -> CodexProvider)? = null,
+                            operator: () -> String? = { null }): AccountRoutes {
             val listed = env["WORDPERCH_AI_PROVIDERS"].orEmpty().split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
             require(listed.distinct() == listed) { "WORDPERCH_AI_PROVIDERS lists a provider twice." }
             return AccountRoutes(listed.map { id ->
@@ -75,6 +113,7 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
                 when (id) {
                     "openrouter" -> openRouter(env, vault, openRouterBase)
                     "claude" -> claude(requireNotNull(claude) { "WORDPERCH_AI_PROVIDERS: Claude needs the agent runtime." })
+                    "codex" -> codex(requireNotNull(codex) { "WORDPERCH_AI_PROVIDERS: Codex needs the agent runtime." }(vault), operator)
                     else -> throw IllegalArgumentException("WORDPERCH_AI_PROVIDERS: unknown provider $id.")
                 }
             })
@@ -95,8 +134,29 @@ internal class AccountRoutes(private val listed: List<AccountRoute> = emptyList(
         fun claude(hosting: ClaudeHosting) = AccountRoute(
             AiSignIns.Entry("claude", ClaudeProvider.DECLARATION.label, "claude.ai",
                 ReaderProviders(ClaudeProvider(hosting), Provider.CLAUDE), method = "paste_code"),
-            wordperch.intelligence.claude.ClaudeModel.HAIKU.alias, charge = "allowance",
+            wordperch.intelligence.claude.ClaudeModel.HAIKU.alias, charge = "allowance", explainsOnly = true,
         )
+
+        /** Why a reader who doesn't operate the server can't connect ChatGPT through Codex yet (#170). */
+        const val CODEX_NOT_FOR_YOU = "Not available for your account yet. Only the person who runs this server can " +
+            "use their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server."
+
+        /**
+         * The operator's own ChatGPT plan through Codex (#170): one text Explain, run in the agent sandbox. [operator]
+         * names the reader who operates the server, read from the owner's switch on every request, so turning it off
+         * stops the route at once. Everyone else sees it listed as not for them, and every step refuses them.
+         */
+        fun codex(provider: CodexProvider, operator: () -> String?): AccountRoute {
+            val isOperator = { reader: String -> operator() == reader }
+            return AccountRoute(
+                AiSignIns.Entry("codex", "ChatGPT", "auth.openai.com",
+                    ReaderProviders(provider, Provider.CHATGPT, operator = isOperator),
+                    method = "device_code", slot = VaultSlot.CODEX,
+                    notFor = { reader -> if (isOperator(reader)) null else CODEX_NOT_FOR_YOU }),
+                // Codex picks its own model unless one qualifies; its cost is the plan's allowance.
+                provider.routeModel, charge = "allowance", explainsOnly = true,
+            )
+        }
 
         /** OpenRouter bills the reader's own credits: until it reports a cost, a request's charge is unknown. */
         fun openRouter(provider: OpenRouterProvider, model: String) = AccountRoute(

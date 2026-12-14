@@ -23,8 +23,8 @@ import wordperch.intelligence.sandbox.UpdateRecord
  */
 internal object AgentCheck {
     /** Providers this build can list, and those that run in the agent runtime. */
-    val SUPPORTED = listOf("openrouter", "claude")
-    private val AGENTS = setOf("claude")
+    val SUPPORTED = listOf("openrouter", "claude", "codex")
+    private val AGENTS = setOf("claude", "codex")
     const val NO_ENGINE = "AI agents need a rootless Docker or Podman on this host, and none is ready"
 
     fun run(env: Map<String, String>, log: (String) -> Unit = {}): JsonObject {
@@ -36,6 +36,8 @@ internal object AgentCheck {
             id == "openrouter" -> listOf("WORDPERCH_OPENROUTER_MODEL", "WORDPERCH_OPENROUTER_ENDPOINT", "WORDPERCH_OPENROUTER_CEILING_USD")
                 .filter { env[it].isNullOrBlank() }
                 .let { missing -> if (missing.isEmpty()) true to null else false to "OpenRouter needs ${missing.joinToString()}" }
+            // Codex's image comes only from the archive the owner placed (#170): without it, only Codex waits.
+            id == "codex" && env["WORDPERCH_CODEX_ARCHIVE"].isNullOrBlank() -> false to AgentImages.CODEX_WAITING
             else -> true to null
         }
         var environment: String? = null
@@ -76,7 +78,7 @@ internal object AgentCheck {
             record("proxy", "started")
             val ledger = Files.createTempDirectory("wordperch-agent-check")
             val images = AgentImages.system(env + ("WORDPERCH_AGENT_UPDATES" to AgentImages.MANUAL), ledger) { runtime ->
-                AgentImages.builtInPlans(runtime, env, AgentEgress.lazyImage { PrepareImage.bundled(runtime) }, { egress.url(AgentClaude.PROGRAM) })
+                AgentImages.builtInPlans(runtime, env, AgentEgress.lazyImage { PrepareImage.bundled(runtime) }, { program -> egress.url(program) })
             }
             try {
                 val managed = images as? AgentImages.Managed ?: return NO_ENGINE

@@ -15,7 +15,7 @@ import wordperch.intelligence.claude.ClaudeProblem
 import wordperch.intelligence.claude.ClaudeProcess
 import wordperch.intelligence.claude.ClaudeRun
 import wordperch.intelligence.claude.ClaudeRuntime
-import wordperch.intelligence.claude.CredentialsOutcome
+import wordperch.intelligence.sandbox.CredentialsOutcome
 import wordperch.intelligence.sandbox.AgentRuntime
 import wordperch.intelligence.sandbox.EngineDiscovery
 import wordperch.intelligence.sandbox.EngineFailure
@@ -190,12 +190,8 @@ internal class AgentClaude(
          * The server's own: the rootless engine at its standard place, readers' volumes named with the key kept in
          * [state], and the volume helper that ships with the server.
          */
-        fun system(env: Map<String, String>, state: Path, images: AgentImages, egress: AgentEgress, runs: AgentRuns): ClaudeHosting {
-            val status = runCatching { EngineDiscovery.detect(EngineDiscovery.standard(env = { env[it]?.takeIf(String::isNotBlank) }), allowRootful = false) }
-                .getOrNull() as? EngineStatus.Ready ?: return unavailable(NO_ENGINE, runs)
-            val runtime = AgentRuntime(status, volumeKey(state))
-            return AgentClaude(runtime, images, egress, AgentEgress.lazyImage { PrepareImage.bundled(runtime) }, runs)
-        }
+        fun system(env: Map<String, String>, state: Path, images: AgentImages, egress: AgentEgress, runs: AgentRuns): ClaudeHosting =
+            AgentHost.system(env, state, images, egress, runs).claude()
 
         /** The key that names readers' volumes, kept so a restart finds the same volumes. Owner-only. */
         fun volumeKey(state: Path): ByteArray {

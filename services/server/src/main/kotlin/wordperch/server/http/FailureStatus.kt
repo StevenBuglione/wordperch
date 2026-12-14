@@ -111,6 +111,15 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "openrouter_credit" -> HttpStatusCode.PaymentRequired
     "openrouter_sign_in_failed", "openrouter_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "openrouter_unavailable", "openrouter_failed" -> HttpStatusCode.ServiceUnavailable
+    // The operator's ChatGPT plan through Codex (#170). Codex's own signed-out state is not a WordPerch session failure.
+    "codex_busy", "codex_sign_in_busy", "codex_quota" -> HttpStatusCode.TooManyRequests
+    "codex_sign_in_on_tv", "codex_handoff_other_reader", "codex_account", "codex_operator_only" -> HttpStatusCode.Forbidden
+    "codex_handoff_invalid", "codex_sign_in_invalid" -> HttpStatusCode.NotFound
+    "codex_signed_out", "codex_cancelled", "codex_outcome_unknown" -> HttpStatusCode.Conflict
+    "codex_sign_in_failed", "codex_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
+    "codex_unavailable", "codex_failed" -> HttpStatusCode.ServiceUnavailable
+    // Any provider: the account must turn a setting on at the provider before signing in.
+    "claude_sign_in_setting", "openrouter_sign_in_setting", "codex_sign_in_setting" -> HttpStatusCode.Conflict
     // Only a missing or expired WordPerch session signs the reader out.
     in signInReasons -> HttpStatusCode.Unauthorized
     else -> null

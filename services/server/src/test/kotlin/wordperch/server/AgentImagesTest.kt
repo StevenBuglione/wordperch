@@ -167,6 +167,10 @@ class AgentImagesTest {
         val record = images.last().getValue("claude")
         assertEquals(UpdateRecord.Outcome.FAILED, record.outcome)
         assertEquals(listOf("The program could not be fetched: ${VendorDownload.WAITING}"), record.reasons)
+        // Codex waits too until the owner places its archive on the server (#170): the server downloads nothing.
+        assertTrue(images.request("codex"))
+        images.settle()
+        assertEquals(listOf("The program could not be fetched: ${AgentImages.CODEX_WAITING}"), images.last().getValue("codex").reasons)
         assertTrue(engine.builds.isEmpty(), "nothing is downloaded or built")
         images.close()
     }

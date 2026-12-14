@@ -187,7 +187,7 @@ internal class ClaudeReaders(
     now: () -> Long = { System.currentTimeMillis() / 1000 },
     transcript: ((String) -> Unit)? = null,
 ) {
-    val connections = ReaderProviders(ClaudeProvider(hosting, transcript), Provider.CLAUDE, now)
+    val connections = ReaderProviders(ClaudeProvider(hosting, transcript), Provider.CLAUDE, now = now)
 
     private fun claude(status: AccountStatus) = when (status) {
         AccountStatus.SIGNED_OUT -> ClaudeAccount.SIGNED_OUT

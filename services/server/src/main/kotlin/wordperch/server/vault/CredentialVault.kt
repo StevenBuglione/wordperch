@@ -257,6 +257,17 @@ internal class CredentialVault(
         return block(opened)
     }
 
+    /**
+     * Compare-and-swap (#170, #175): replaces [principal]'s secret in [slot] with [secret] only while it is still
+     * exactly [expected] and usable, in one transaction. Returns whether it did. A sign-in, a removal or a refusal
+     * recorded since [expected] was read wins, so a run that started from an older secret can never overwrite it.
+     */
+    fun replaceIf(principal: String, slot: VaultSlot, expected: String, secret: String, actor: String = "server"): Boolean =
+        store.transaction { db ->
+            if (peek(db, principal, slot)?.reveal() != expected) false
+            else { link(db, principal, slot, secret, actor = actor); true }
+        }
+
     /** [peek] on a connection of its own. */
     fun peek(principal: String, slot: VaultSlot): VaultSecret? = store.dataSource.connection.use { peek(it, principal, slot) }
 

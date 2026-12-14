@@ -3094,7 +3094,7 @@ internal class Library(
                     Unit
                 }
             }
-            { request -> account.connections.run(grant.id, request, receipt) }
+            { request -> account.run(grant.id, request, receipt) }
         }
         try {
             val result = generate(run)
@@ -3547,7 +3547,7 @@ internal class Library(
             store.dataSource.connection.use { db ->
                 !Intelligence.privacy(db, grant.id, id).private && (provider.any {
                     it.choiceId != choice.id && canUseProvider(db, grant.id, it.profile)
-                } || accounts.routes.any { it.choiceId != choice.id && input.mode in it.connections.tasks })
+                } || accounts.routesFor(grant.id).any { it.choiceId != choice.id && input.mode in it.connections.tasks })
             }
         }
         fun validate(db: Connection, ticket: StudyOperations.Ticket?) {
@@ -3811,7 +3811,7 @@ internal class Library(
         // Discovery never sends text or starts a generation. Recheck the session after a slow probe.
         val available = coroutineScope { allowed.map { async { it to it.status().ready } }.awaitAll().toMap() }
         // A reader's own accounts (#191): whether each is connected. Asking never sends book text.
-        val routes = accounts.routes
+        val routes = accounts.routesFor(who.id)
         val connected = coroutineScope {
             routes.map { route ->
                 async {

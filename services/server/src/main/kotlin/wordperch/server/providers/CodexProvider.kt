@@ -1,10 +1,14 @@
 package wordperch.server.providers
 
 import java.util.concurrent.ConcurrentHashMap
+import wordperch.intelligence.sandbox.CredentialsOutcome
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -58,20 +62,34 @@ import wordperch.server.vault.VaultSlot
  * new volume: the sign-in goes in, Codex runs once, the file Codex may have refreshed is written back to the vault, and
  * the volume is removed. One step per reader at a time, as OpenAI's CI guide asks, so a refresh is never lost.
  */
+
 internal class CodexProvider(
-    private val containers: CodexContainers,
+    /** Codex's containers on the image verified just before each step (#177), or a refusal saying why it can't run. */
+    private val host: () -> CodexContainers,
     private val vault: CredentialVault,
     /** The qualified model, or null for Codex's own default. A request naming any other model is refused. */
     private val model: String? = null,
     private val promptSeconds: Long = 30,
     private val signInSeconds: Long = 900,
     private val runSeconds: Long = 120,
+    /**
+     * What became of each sign-in a run handed back (#175's rules): only the outcome and a reason safe to show, for
+     * the owner's run log. Never the file, a token or an account.
+     */
+    private val credentials: (CredentialsOutcome, String?) -> Unit = { _, _ -> },
 ) : IntelligenceProvider, ReaderAccounts {
+    /** One step's containers: the image verified now, kept for the whole step. A refusal says why Codex can't run. */
+    private fun pinned(): CodexContainers = try { host() } catch (problem: CodexFailure) { throw failure(problem) }
     override val declaration = DECLARATION
+
+    /** The model a route names in its requests: the qualified one, or [DEFAULT_MODEL] for Codex's own choice. */
+    val routeModel: String get() = model ?: DEFAULT_MODEL
     override val accounts: ReaderAccounts get() = this
     override fun toString() = "CodexProvider"
 
     private val steps = ConcurrentHashMap<String, Mutex>()
+    /** Where sign-ins finish on their own once Codex exits. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Holds [reader]'s single step, or fails at once when one is already running. */
     private fun claim(reader: String): Mutex {
@@ -85,6 +103,7 @@ internal class CodexProvider(
         CodexProblem.SIGNED_OUT -> ProviderProblem.SIGNED_OUT
         CodexProblem.ACCOUNT -> ProviderProblem.ACCOUNT
         CodexProblem.SIGN_IN -> ProviderProblem.SIGN_IN_FAILED
+        CodexProblem.SIGN_IN_SETTING -> ProviderProblem.SIGN_IN_SETTING
         CodexProblem.CANCELLED -> ProviderProblem.CANCELLED
         CodexProblem.TOOL, CodexProblem.EVIDENCE, CodexProblem.FAILED -> ProviderProblem.FAILED
     }, problem.detail, problem)
@@ -99,6 +118,7 @@ internal class CodexProvider(
     }
 
     override suspend fun beginSignIn(reader: String): SignIn {
+        val containers = withContext(Dispatchers.IO) { pinned() }
         val step = claim(reader)
         val ended = AtomicBoolean()
         var process: Process? = null
@@ -120,8 +140,10 @@ internal class CodexProvider(
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(promptSeconds)
                 var found = CodexSignIn.prompt(output.toString())
                 while (found == null) {
-                    if (!started.isAlive || System.nanoTime() > deadline)
+                    if (!started.isAlive || System.nanoTime() > deadline) {
+                        if (CodexSignIn.settingOff(output.toString())) throw CodexFailure(CodexProblem.SIGN_IN_SETTING, SETTING_OFF)
                         throw CodexFailure(CodexProblem.SIGN_IN, "Codex showed no device sign-in (exit ${if (started.isAlive) "none" else started.exitValue()})")
+                    }
                     delay(50)
                     found = CodexSignIn.prompt(output.toString())
                 }
@@ -129,10 +151,45 @@ internal class CodexProvider(
             }
         } catch (problem: CodexFailure) {
             end()
-            throw ProviderFailure(if (problem.problem == CodexProblem.SANDBOX) ProviderProblem.UNAVAILABLE else ProviderProblem.SIGN_IN_FAILED, problem.detail, problem)
+            throw ProviderFailure(when (problem.problem) {
+                CodexProblem.SANDBOX -> ProviderProblem.UNAVAILABLE
+                CodexProblem.SIGN_IN_SETTING -> ProviderProblem.SIGN_IN_SETTING
+                else -> ProviderProblem.SIGN_IN_FAILED
+            }, problem.detail, problem)
         } catch (stopped: Throwable) {
             end()
             throw stopped
+        }
+
+        // The sign-in finishes by itself when Codex exits, so the reader's phone sees it through [SignIn.finished]
+        // without confirming anything; [SignIn.submit] only waits for the same result.
+        val completion: Deferred<AccountStatus> = scope.async {
+            try {
+                val running = process ?: throw CodexFailure(CodexProblem.SIGN_IN, "the sign-in ended")
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(signInSeconds)
+                while (running.isAlive) {
+                    if (System.nanoTime() > deadline) throw CodexFailure(CodexProblem.SIGN_IN, "the device code expired")
+                    delay(100)
+                }
+                if (running.exitValue() != 0) {
+                    if (CodexSignIn.settingOff(output.toString())) throw CodexFailure(CodexProblem.SIGN_IN_SETTING, SETTING_OFF)
+                    throw CodexFailure(CodexProblem.SIGN_IN, "Codex reported the sign-in failed (exit ${running.exitValue()})")
+                }
+                val auth = containers.readAuth(reader) ?: throw CodexFailure(CodexProblem.SIGN_IN, "Codex left no sign-in")
+                CodexSignIn.refusal(auth)?.let { throw CodexFailure(CodexProblem.SIGN_IN, it) }
+                try { vault.link(reader, VaultSlot.CODEX, compact(auth)!!) } catch (refused: ReaderFailure) {
+                    throw CodexFailure(CodexProblem.SIGN_IN, refused.reason)
+                }
+                AccountStatus.CONNECTED
+            } catch (problem: CodexFailure) {
+                throw ProviderFailure(when (problem.problem) {
+                    CodexProblem.SANDBOX -> ProviderProblem.UNAVAILABLE
+                    CodexProblem.SIGN_IN_SETTING -> ProviderProblem.SIGN_IN_SETTING
+                    else -> ProviderProblem.SIGN_IN_FAILED
+                }, problem.detail, problem)
+            } finally {
+                withContext(NonCancellable) { end() }
+            }
         }
 
         return object : SignIn {
@@ -141,6 +198,14 @@ internal class CodexProvider(
             override val userCode = prompt.code
             override fun toString() = "SignIn(redacted)"
 
+            override val finished: Boolean?
+                @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) get() = when {
+                    // Cancelled reads as ended at once, while the container is still being stopped.
+                    completion.isCancelled -> false
+                    !completion.isCompleted -> null
+                    else -> completion.getCompletionExceptionOrNull() == null
+                }
+
             /** The reader typed the code at OpenAI; nothing pasted is ever passed on. */
             override fun prepare(pasted: String): String {
                 if (pasted.isNotBlank()) throw ProviderFailure(ProviderProblem.SIGN_IN_CODE_FORMAT,
@@ -148,30 +213,12 @@ internal class CodexProvider(
                 return ""
             }
 
-            override suspend fun submit(code: String): AccountStatus = withContext(Dispatchers.IO) {
-                try {
-                    val running = process ?: throw CodexFailure(CodexProblem.SIGN_IN, "the sign-in ended")
-                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(signInSeconds)
-                    while (running.isAlive) {
-                        if (System.nanoTime() > deadline) throw CodexFailure(CodexProblem.SIGN_IN, "the device code expired")
-                        delay(100)
-                    }
-                    if (running.exitValue() != 0) throw CodexFailure(CodexProblem.SIGN_IN, "Codex reported the sign-in failed (exit ${running.exitValue()})")
-                    val auth = containers.readAuth(reader) ?: throw CodexFailure(CodexProblem.SIGN_IN, "Codex left no sign-in")
-                    CodexSignIn.refusal(auth)?.let { throw CodexFailure(CodexProblem.SIGN_IN, it) }
-                    try { vault.link(reader, VaultSlot.CODEX, compact(auth)!!) } catch (refused: ReaderFailure) {
-                        throw CodexFailure(CodexProblem.SIGN_IN, refused.reason)
-                    }
-                    AccountStatus.CONNECTED
-                } catch (problem: CodexFailure) {
-                    throw ProviderFailure(if (problem.problem == CodexProblem.SANDBOX) ProviderProblem.UNAVAILABLE else ProviderProblem.SIGN_IN_FAILED,
-                        problem.detail, problem)
-                } finally {
-                    withContext(NonCancellable) { end() }
-                }
-            }
+            override suspend fun submit(code: String): AccountStatus = completion.await()
 
-            override fun cancel() = end()
+            override fun cancel() {
+                completion.cancel()
+                end()
+            }
         }
     }
 
@@ -181,7 +228,7 @@ internal class CodexProvider(
         withTimeout(30_000) { step.lock() }
         try {
             vault.removeSlot(reader, VaultSlot.CODEX)
-            runCatching { containers.removeVolume(reader) }
+            runCatching { host().removeVolume(reader) }
         } finally {
             step.unlock()
         }
@@ -189,7 +236,7 @@ internal class CodexProvider(
     }
 
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.study != null || request.passages.size != 1 || (request.model != null && request.model != model))
+        if (request.task != "explain" || request.study != null || request.passages.size != 1 || (request.model != null && request.model != routeModel))
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val reader = request.reader
         val passage = request.passages.single()
@@ -198,6 +245,7 @@ internal class CodexProvider(
                 throw ProviderFailure(ProviderProblem.SIGNED_OUT, missing.reason)
             }
         }
+        val containers = withContext(Dispatchers.IO) { pinned() }
         val step = claim(reader)
         var process: Process? = null
         try {
@@ -235,18 +283,45 @@ internal class CodexProvider(
             withContext(NonCancellable + Dispatchers.IO) {
                 process?.let { if (!it.waitFor(10, TimeUnit.SECONDS)) it.destroy() }
                 // Codex may have refreshed its tokens, even in a run that failed or was cancelled. Keep the newest.
-                runCatching {
-                    val now = containers.readAuth(reader)?.let(::compact)
-                    if (now != null && now != stored && vault.state(reader, VaultSlot.CODEX) == "linked") vault.link(reader, VaultSlot.CODEX, now, actor = "server")
-                }
+                writeBack(containers, reader, stored)
                 runCatching { containers.removeVolume(reader) }
                 step.unlock()
             }
         }
     }
 
+    /**
+     * Hands back the sign-in a run may have refreshed, by #175's rules. The run's volume is a scratch copy that only
+     * this server reads back; the vault copy is the one that counts. The new file must be a ChatGPT sign-in for the
+     * same account, and it replaces the vault copy only if that is still exactly the one the run started from, in one
+     * transaction: a sign-in, a disconnect or the reader's own removal since then wins. Nothing about the file is logged.
+     */
+    private fun writeBack(containers: CodexContainers, reader: String, stored: String) {
+        val read = try { containers.readAuth(reader) } catch (_: Exception) {
+            return credentials(CredentialsOutcome.FAILED, "The run's sign-in could not be read back")
+        } ?: return
+        val shape = CodexSignIn.refusal(read)
+        val now = if (shape == null) compact(read) else null
+        if (now == stored) return
+        if (now == null) return credentials(CredentialsOutcome.REJECTED, "Not a ChatGPT sign-in")
+        if (CodexSignIn.account(now.encodeToByteArray()) != CodexSignIn.account(stored.encodeToByteArray()))
+            return credentials(CredentialsOutcome.REJECTED, "Another ChatGPT account")
+        val outcome = try {
+            if (vault.replaceIf(reader, VaultSlot.CODEX, stored, now)) CredentialsOutcome.REFRESHED else CredentialsOutcome.DISCARDED
+        } catch (_: Exception) { CredentialsOutcome.FAILED }
+        credentials(outcome, if (outcome == CredentialsOutcome.FAILED) "The refreshed sign-in could not be saved" else null)
+    }
+
     companion object {
         private const val MAX_OUTPUT = 1 shl 20
+
+        /** What a route calls Codex's own default model: no `-m` is passed, and the receipt keeps what Codex reports. */
+        const val DEFAULT_MODEL = "Codex"
+
+        /** Where an account or workspace turns device code sign-in on, as OpenAI's Codex sign-in page names it. */
+        const val SETTING_OFF = "Device code sign-in is off for this ChatGPT account. Turn on device code login in " +
+            "ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's " +
+            "permissions, then try again."
 
         val DECLARATION = ProviderDeclaration(
             id = "codex",

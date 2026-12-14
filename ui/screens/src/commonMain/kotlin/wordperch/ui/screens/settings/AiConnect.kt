@@ -83,6 +83,7 @@ internal fun aiAccountCategory(connection: AiConnection): String = when (connect
     "other_account" -> "Another kind of ${connection.label} account"
     "needs_sign_in" -> "Needs sign-in again"
     "unavailable" -> "Can’t check right now"
+    "not_for_you" -> "Not available for your account yet"
     else -> "Not signed in"
 }
 
@@ -106,6 +107,7 @@ internal fun aiRowNote(connection: AiConnection, now: Long, tv: Boolean): String
         else "Needs sign-in again. ${connection.domain} stopped accepting your sign-in."
     "other_account" -> "Signed in with a different account at ${connection.domain}."
     "unavailable" -> "Can’t check right now. Try again in a moment."
+    "not_for_you" -> connection.reason ?: "Not available for your account yet."
     else -> if (tv) "Connect from your phone or the web." else when (connection.method) {
         "api_key" -> "Not connected. Uses your own API key."
         else -> "Not connected. You sign in at ${connection.domain}."
@@ -370,6 +372,13 @@ internal fun aiProblem(code: String): String? = when {
     code.endsWith("_handoff_other_reader") -> "That QR code is for someone else. Sign in to WordPerch as them on this phone, or show a new code from your own screen."
     code.endsWith("_sign_in_failed") -> "That code didn’t work. Nothing was saved. Start again to get a new one."
     code == "ai_provider_not_found" -> "Your server’s owner turned this provider off."
+    // #170: ChatGPT through Codex needs device code sign-in, which each ChatGPT account or workspace turns on itself.
+    code == "codex_sign_in_setting" -> "Device code sign-in is off for your ChatGPT account. In ChatGPT, open Settings, " +
+        "then Security, and turn on device code login. For a work or school account, ask your workspace admin to allow " +
+        "it in the workspace’s permissions. Then get a new code."
+    code.endsWith("_sign_in_setting") -> "Your account needs sign-in from other devices turned on in its security " +
+        "settings first. Turn it on there, then get a new code."
+    code.endsWith("_operator_only") -> "Only the person who runs this server can connect this account for now."
     code.startsWith("credential_") -> "Couldn’t save the key. Check it and try again."
     else -> null
 }

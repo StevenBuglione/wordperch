@@ -240,6 +240,7 @@ private fun adminProblem(e: Throwable): String = when {
     e is PluginRefused -> e.detail
     e is AgentRollbackRefused -> e.detail.trimEnd('.') + "."
     e is ApiException && (e.status == 401 || e.status == 403) -> "Your owner session ended. Sign in as the owner again."
+    e is ApiException && e.code == "codex_operator_reader_required" -> CODEX_NEEDS_READER
     else -> failure(e).message
 }
 
@@ -1383,6 +1384,8 @@ private fun AiPage(model: AppModel) {
     AgentContainers(runtime, client)
     Spacer(Modifier.height(36.dp))
     ClaudeReaders(client)
+    Spacer(Modifier.height(36.dp))
+    CodexOperator(client)
     Spacer(Modifier.height(36.dp))
     JobsTable(jobs, actions, client)
     Spacer(Modifier.height(36.dp))
@@ -2605,6 +2608,59 @@ private fun Lending(client: WordPerchClient, settings: Live<ServerSettings>) {
         Note(actions.message)
     }
 }
+
+/**
+ * AI and X-Ray → The operator's ChatGPT plan through Codex (#170): off until the owner turns it on. Turning it on
+ * from this browser makes the reader signed in here the operator, the only one who can use it; the terms points
+ * stay in view beside it. Turning it off stops the route at once.
+ */
+@Composable
+private fun CodexOperator(client: WordPerchClient) {
+    val c = wp.colors
+    val settings = rememberLive(client) { client.serverSettings() }
+    val actions = rememberActions()
+    var on by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(settings.value) { settings.value?.let { on = it.codexOperator ?: false } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel("The operator’s ChatGPT plan")
+        val now = on
+        if (now == null) { Pending(settings.problem, settings.reload); return@Column }
+        val offered = settings.value?.codexOffered == true
+        Row(Modifier.fillMaxWidth().semantics { stateDescription = if (now) "On" else "Off" },
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WpText(CODEX_SWITCH, 15f, c.text1, weight = FontWeight.Medium)
+                WpText(when {
+                    !offered -> "Needs Codex on your server’s agent containers first."
+                    now -> "On for ${settings.value?.codexOperatorName ?: "you"}, who runs this server. Other readers see it isn’t available for their account."
+                    else -> "Off. Turning it on makes you, the reader signed in here, the only person who can use it."
+                }, 13f, c.text3, lineHeight = 18f / 13f)
+            }
+            Toggle(now, CODEX_SWITCH, actions.busy == null && (offered || now)) { next ->
+                actions.run("codex") {
+                    on = client.changeServerSettings(ServerSettings(codexOperator = next)).codexOperator ?: next
+                    settings.reload()
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (point in CODEX_TERMS) WpText("· $point", 13f, c.text2, lineHeight = 18f / 13f)
+        }
+        Note(actions.message)
+    }
+}
+
+internal const val CODEX_SWITCH = "Allow the operator’s ChatGPT plan through Codex"
+
+/** What the owner agrees to by turning the Codex route on, from the record of OpenAI's terms (providers.md, #170). */
+internal val CODEX_TERMS = listOf(
+    "Your own ChatGPT plan, through OpenAI’s own Codex program on the server you run: OpenAI documents this for your own headless machine.",
+    "Only you can sign in to it here. Other people’s accounts wait for OpenAI’s answer on shared servers.",
+    "Only Explain runs on it, in the sandbox, with the passage you chose. It counts against your plan’s limits.",
+    "Your sign-in stays in this server’s encrypted vault. Anyone who controls the server or its backups could use it.",
+)
+
+internal const val CODEX_NEEDS_READER = "Sign in to the reader as yourself in this browser first, then turn this on."
 
 @Composable
 private fun SettingsPage(model: AppModel, overview: Live<AdminOverview>) {

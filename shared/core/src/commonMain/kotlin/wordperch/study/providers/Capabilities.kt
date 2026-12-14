@@ -21,6 +21,8 @@ enum class Distribution { HOUSEHOLD, PERSONAL_PREVIEW, VOICE_PREVIEW, FIXTURE }
  * Like CLAUDE_SIGN_IN, it is never a household-wide grant. */
 enum class Permission {
     SERVER_GRANT, PAIRED_PRACTICE, CHATGPT_PLAN, REVIEWED_KEY, CODEX_SESSION, OFFLINE_SAMPLE, CLAUDE_SIGN_IN, READER_KEY,
+    /** #170: the reader who operates the server, with their own ChatGPT sign-in, after the owner's switch. */
+    CHATGPT_OPERATOR,
 }
 
 /** Keep the complete combination together. Image-to-text plus text-to-image never
@@ -75,6 +77,11 @@ enum class InferencePath(
     ROUTER_KEY("openrouter", "personal-credits", Permission.READER_KEY, Distribution.HOUSEHOLD, textOnly,
         setOf(IntelligenceTask.EXPLAIN, IntelligenceTask.ASK, IntelligenceTask.QUIZ, IntelligenceTask.RECAP,
             IntelligenceTask.XRAY, IntelligenceTask.WORD).map { Capability(it) }.toSet()),
+    /** #170: the operator's own ChatGPT plan through OpenAI's unmodified Codex CLI in the agent sandbox, one text
+     * Explain at a time. Only the reader who operates the server, and only after the owner's switch: that is the
+     * documented case of a user's own headless machine. Any other reader waits for OpenAI's answer. [ReaderConnection]
+     * grants it only to the operator. Never Sign in with ChatGPT, App Server or voice. */
+    CODEX_PLAN("openai", "chatgpt-plan", Permission.CHATGPT_OPERATOR, Distribution.HOUSEHOLD, textOnly, setOf(Capability.explain)),
     VOICE_SAMPLE("offline", "none", Permission.OFFLINE_SAMPLE, Distribution.VOICE_PREVIEW,
         Modalities(setOf(Modality.VOICE), setOf(Modality.VOICE), true), setOf(Capability.bookmark)),
     CODEX("codex", "chatgpt-plan", Permission.CODEX_SESSION, Distribution.VOICE_PREVIEW,
@@ -113,7 +120,8 @@ fun ModelOption.supportsDefault() = readingTasks.all { supportsServer(it) }
  * A getter, not a stored list: [InferencePath]'s entries read this file's [textOnly], so when the enum loads first this
  * file initializes in the middle of it, and a stored list would hold null entries.
  */
-private val accountPaths get() = listOf(InferencePath.ROUTER_KEY to Permission.READER_KEY)
+private val accountPaths get() = listOf(InferencePath.ROUTER_KEY to Permission.READER_KEY,
+    InferencePath.CODEX_PLAN to Permission.CHATGPT_OPERATOR)
 
 /**
  * A reader's own provider account, offered as `account:<provider>` (#191). It may serve a feature it declares, only

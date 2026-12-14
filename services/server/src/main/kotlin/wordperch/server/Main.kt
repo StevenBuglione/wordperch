@@ -261,15 +261,18 @@ private fun run(args: Array<String>) {
     val agentImages = wordperch.server.providers.AgentImages.system(env, state) { runtime ->
         wordperch.server.providers.AgentImages.builtInPlans(runtime, env,
             wordperch.server.providers.AgentEgress.lazyImage { wordperch.intelligence.sandbox.PrepareImage.bundled(runtime) },
-            { agentEgress.url(wordperch.server.providers.AgentClaude.PROGRAM) })
+            { program -> agentEgress.url(program) })
     }
     // Readers' Claude runs only in the agent runtime, from its verified image and behind its proxy (#175).
     val agentRuns = wordperch.server.providers.AgentRuns()
-    val claude = wordperch.server.providers.AgentClaude.system(env, state, agentImages, agentEgress, agentRuns)
+    // Every agent program shares one host: the engine, the readers' volume key, the helper image and the run log.
+    val agentHost = wordperch.server.providers.AgentHost.system(env, state, agentImages, agentEgress, agentRuns)
+    val claude = agentHost.claude()
     // A reader's own AI accounts (#191): off unless the operator lists them, and only providers that qualified. Each
     // runs only the tasks the reader chose it for, with its sign-in in Settings (#101) and its keys in the vault.
     val accounts = wordperch.server.providers.AccountRoutes.fromEnvironment(env,
-        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }), claude = claude)
+        wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey }), claude = claude,
+        codex = { vault -> agentHost.codex(vault) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) })
     setup.accounts = accounts
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {

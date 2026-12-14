@@ -24,8 +24,9 @@ object PluginApi {
      *     [ViewSlot.READER], for plugin UI that round-trips its actions to the server (#107).
      * 11: [ProviderDeclaration.hosts], and the experimental speech, transcription and image description providers
      *     ([ExperimentalModalities]), each with its own contract suite (#71).
+     * 12: [ProviderProblem.SIGN_IN_SETTING], for an account that must turn a setting on at the provider first (#170).
      */
-    const val MINOR: Int = 11
+    const val MINOR: Int = 12
 }
 
 /**

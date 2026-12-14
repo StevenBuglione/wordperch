@@ -191,17 +191,22 @@ internal fun Route.adminRoutes(ctx: ServerContext) {
         call.respond(setup.removeLibrary(call.parameters["id"].orEmpty()))
     }
 
+    fun settings() = ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude"), codexOffered = ctx.aiSignIns.offers("codex"))
     get("/api/v2/admin/settings") {
         call.owner(ctx) ?: return@get
         call.privateResponse()
-        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude")) })
+        call.respond(withContext(Dispatchers.IO) { settings() })
     }
     put("/api/v2/admin/settings") {
         call.sourceOwner(store, ctx.config) ?: return@put
         val body = call.sourceRequest<ServerSettingsChange>("invalid_settings") ?: return@put
-        if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
+        // Turning on ChatGPT through Codex records the reader the owner is signed in as here: the operator (#170).
+        val reader = if (body.codexOperator == true) runCatching {
+            ctx.setup?.active?.readerId(call.request.cookies[readerCookie])
+        }.getOrNull() ?: return@put call.error(HttpStatusCode.Conflict, "codex_operator_reader_required") else null
+        if (!withContext(Dispatchers.IO) { ServerSettings.write(store, body, reader) }) return@put call.error(HttpStatusCode.BadRequest, "invalid_settings")
         call.privateResponse()
-        call.respond(withContext(Dispatchers.IO) { ServerSettings.read(store).copy(claudeOffered = ctx.aiSignIns.offers("claude")) })
+        call.respond(withContext(Dispatchers.IO) { settings() })
     }
 }
 

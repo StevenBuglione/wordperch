@@ -141,14 +141,32 @@ class ProviderCapabilitiesTest {
             assertFalse(alice.permits(requester, Capability.explain, all, tasks), requester)
         assertFalse(bob.permits("reader-a", Capability.explain, all, tasks))
         assertNotEquals(alice, bob)
-        // Only Claude and OpenRouter have a server-held path. A ChatGPT or Antigravity connection carries nothing.
+        // Only Claude and OpenRouter have a server-held path for every reader. A ChatGPT connection carries nothing
+        // unless its reader operates the server (#170); an Antigravity one carries nothing at all.
         for (provider in Provider.entries - Provider.CLAUDE - Provider.OPENROUTER)
             assertFalse(ReaderConnection(provider, "reader-a").permits("reader-a", Capability.explain, all, tasks))
+        for (provider in Provider.entries - Provider.CLAUDE - Provider.OPENROUTER - Provider.CHATGPT)
+            assertFalse(ReaderConnection(provider, "reader-a", operator = true).permits("reader-a", Capability.explain, all, tasks))
         assertFalse(alice.permits("reader-a", Capability.explain.copy(input = IMAGE), all, tasks + Capability.explain.copy(input = IMAGE)))
         assertFalse(alice.permits("reader-a", Capability.explain, null, tasks))
         assertFails { ReaderConnection(Provider.CLAUDE, "") }
         assertFails { ReaderConnection(Provider.CLAUDE, "../reader-b") }
         assertEquals("ReaderConnection(CLAUDE)", alice.toString())
+    }
+
+    /** #170: the operator's own ChatGPT plan runs one text Explain for the operator only. */
+    @Test fun theOperatorsChatGptConnectionServesOnlyTheOperator() {
+        val tasks = setOf(Capability.explain)
+        val operator = ReaderConnection(Provider.CHATGPT, "reader-a", operator = true)
+        assertTrue(operator.permits("reader-a", Capability.explain, all, tasks))
+        assertFalse(ReaderConnection(Provider.CHATGPT, "reader-b").permits("reader-b", Capability.explain, all, tasks))
+        for (requester in listOf("reader-b", "admin", "household", "READER-A"))
+            assertFalse(operator.permits(requester, Capability.explain, all, tasks), requester)
+        for (task in IntelligenceTask.entries.map { Capability(it) } - Capability.explain)
+            assertFalse(operator.permits("reader-a", task, all, tasks + task), "$task")
+        assertFalse(operator.permits("reader-a", Capability.explain.copy(input = IMAGE), all, tasks + Capability.explain.copy(input = IMAGE)))
+        assertFalse(operator.permits("reader-a", Capability.bookmark, all, tasks + Capability.bookmark))
+        assertEquals("ReaderConnection(CHATGPT)", operator.toString())
     }
 
     /** #172: a reader's own OpenRouter key runs tool-free text for that reader only, never images, voice or actions. */

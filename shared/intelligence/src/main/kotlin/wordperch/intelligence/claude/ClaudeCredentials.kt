@@ -22,21 +22,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
- * What became of a refreshed sign-in after a read-only run (#175). Only the outcome and when it happened are ever
- * recorded: never the file, a token or an account.
- */
-enum class CredentialsOutcome {
-    /** Written back to the reader's volume. */
-    REFRESHED,
-    /** Another run refreshed it first; this run's copy was dropped. */
-    DISCARDED,
-    /** Not the expected shape, or another account's: dropped, and the volume is unchanged. */
-    REJECTED,
-    /** The write did not finish; the volume keeps the sign-in it had. */
-    FAILED,
-}
-
-/**
  * A changed sign-in file that the launcher (`tools/dev/opencode/claudelaunch`) reported from a read-only run: the
  * SHA-256 of the file the run started from, the new file, and the account recorded in the reader's volume and in the
  * run's copy. Never logged, printed or stored anywhere but the reader's own volume.
