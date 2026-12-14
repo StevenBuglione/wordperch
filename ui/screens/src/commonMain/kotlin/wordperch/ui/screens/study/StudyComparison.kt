@@ -35,11 +35,7 @@ internal fun StudyComparison(
     var secondIndex by remember(operation) { mutableIntStateOf(restored?.secondIndex ?: 0) }
     val dismiss = remember { FocusRequester() }
     val currentClose by rememberUpdatedState(close)
-    DisposableEffect(model) {
-        val back = { currentClose() }
-        model.closeModelChoices = back
-        onDispose { if (model.closeModelChoices === back) model.closeModelChoices = null }
-    }
+    wordperch.ui.kit.BackLayer { currentClose() }
     LaunchedEffect(client, operation) {
         try {
             result = if (restored != null) client.restoreComparison(book.id, restored.plan, page, model.isTv)

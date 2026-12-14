@@ -79,7 +79,9 @@ internal fun DepartureSheet(model: AppModel, review: DepartureReview, sheet: Mod
     val items = review.items
     val departure = review.departure
     val c = wp.colors
-    WpSheet(selected?.title ?: departure.title, sheet, onDismiss = close) {
+    // An account opened from the list is a page of this sheet: Back returns to the list.
+    BackLayer(active = selected != null) { review.back() }
+    WpSheet(selected?.title ?: departure.title, sheet) {
         key(selected) {
             Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {

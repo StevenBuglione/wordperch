@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -98,6 +99,7 @@ import wordperch.client.ReadingManifest
 import wordperch.client.SaveResult
 import wordperch.client.SectionInfo
 import wordperch.client.WordPerchClient
+import wordperch.ui.kit.BackLayer
 import wordperch.ui.kit.ButtonKind
 import wordperch.ui.kit.WpBanner
 import wordperch.ui.kit.WpButton
@@ -107,6 +109,7 @@ import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
 import wordperch.ui.kit.WpPage
 import wordperch.ui.kit.WpSegmented
+import wordperch.ui.kit.WpModal
 import wordperch.ui.kit.WpSheet
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.pullToDismiss
@@ -1079,12 +1082,14 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
         footnote?.let { note -> NotePopover(note, ::closeNote) }
     }
 
-    // The page keeps its reading margins. The phone sheet owns the whole bottom edge,
-    // including in landscape, and its scrim prevents taps from reaching the book.
-    if (phoneSheet) Box(Modifier.fillMaxSize().background(c.scrim.copy(alpha = 0.32f))
-        .pointerInput(sheet) { detectTapGestures { model.back() } })
-    Box(Modifier.fillMaxSize().windowInsetsPadding(if (phoneSheet) safe.only(WindowInsetsSides.Top) else safe)
-        .then(if (clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
+    // The page keeps its reading margins. Every sheet over it opens in the kit's modal: on each touch screen
+    // its scrim keeps taps off the book and closes one layer, a phone sheet owns the whole bottom edge
+    // (including in landscape), and elsewhere the sheet stays inside the safe area. Focus and Listen
+    // cover the page and keep their own controls in the safe area, so their sheets can reach the edges too.
+    val sheets: @Composable BoxScope.() -> Unit = {
+        // The open sheet is one Back layer, so it closes before anything opened under it (a minimised Ask).
+        // A clash or footnote drawn over it goes first.
+        BackLayer(active = sheet != null && !playback && !drawer && clash == null && footnote == null) { word = null; picked = null; sheet = null }
         when (sheet) {
             "share" -> sharing?.let { q ->
                 Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.Center)) {
@@ -1176,9 +1181,11 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             "listen" -> ReaderListen(model, client, book.edition, bookId, title, blocks, remember { cursor.value }, texts,
                 chapterOf = { map.section(it)?.chapter }, onPosition = ::report, onPlaying = ::playbackChanged,
                 onFocus = { selectMode(ReadMode.FOCUS) }, onClose = { selectMode(ReadMode.PAGE) })
-            "focus" -> FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
-                look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
-                ::report, ::playbackChanged, ::selectMode)
+            "focus" -> Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
+                FocusReader(model, client, book.edition, bookId, blocks, remember { cursor.value }, texts,
+                    look, model.platform.screenReaderOn, title.ifBlank { "Focus" }, { map.section(it)?.chapter },
+                    ::report, ::playbackChanged, ::selectMode)
+            }
             "find" -> Box(Modifier.align(if (phone) Alignment.BottomCenter else Alignment.TopEnd).padding(top = if (phone) 0.dp else 56.dp, end = if (phone) 0.dp else 24.dp)) {
                 ReaderSearchSheet(client, book.edition, blocks, texts, { href -> map.section(href)?.chapter?.let { "Chapter $it" } }, initial = findWords, place = current) { at ->
                     sheet = null; controls = false
@@ -1190,6 +1197,9 @@ private fun TouchPages(model: AppModel, client: WordPerchClient, bookId: String,
             }
         }
     }
+    val hidden = if (clash != null) Modifier.clearAndSetSemantics { } else Modifier
+    if (sheet != null && !playback && !drawer) WpModal(null, hidden, dim = 0.32f, content = sheets)
+    else Box(Modifier.fillMaxSize().then(if (playback) Modifier else Modifier.windowInsetsPadding(safe)).then(hidden), content = sheets)
     Box(Modifier.fillMaxSize().windowInsetsPadding(safe)
         .then(if (drawer || phoneSheet || clash != null) Modifier.clearAndSetSemantics { } else Modifier)) {
         placing?.let { id ->
@@ -1437,13 +1447,8 @@ private fun NoteSheet(
     val draft = editor.draft
     var confirmClose by remember { mutableStateOf(false) }
     val dismiss = { if (editor.dirty) confirmClose = true else onClose() }
-    DisposableEffect(model, editor) {
-        val guard: () -> Boolean = {
-            if (editor.dirty) { confirmClose = !confirmClose; true } else false
-        }
-        model.closeOverlay = guard
-        onDispose { if (model.closeOverlay === guard) model.closeOverlay = null }
-    }
+    // Inside the sheet's own layer: with changes, Back asks first and a second Back keeps editing.
+    BackLayer(active = editor.dirty) { confirmClose = !confirmClose }
     val typing = shortTyping()
     WpSheet(if (existing == null) "Highlight" else if (existing.body.isBlank()) "Your highlight" else "Your note",
         Modifier.imePadding().then(if (wp.isPhone) Modifier.fillMaxWidth() else Modifier.width(520.dp)), onDismiss = dismiss, editing = typing) {

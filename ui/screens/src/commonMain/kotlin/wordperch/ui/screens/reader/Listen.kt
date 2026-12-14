@@ -24,6 +24,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -68,9 +73,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpIconView
 import wordperch.ui.kit.WpIcons
+import wordperch.ui.kit.WpModal
+import wordperch.ui.kit.WpSheet
 import wordperch.ui.kit.WpText
 import wordperch.ui.kit.pullToDismiss
 import wordperch.ui.kit.rememberInteraction
@@ -287,7 +295,10 @@ internal fun ListenPlayer(
         model.closeOverlay = back
         onDispose { if (model.closeOverlay === back) model.closeOverlay = null }
     }
+    // Listen covers the whole screen. Its controls stay inside the safe area; its sheets reach the edges.
+    val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
     Box(Modifier.fillMaxSize().readerKeyboard().background(c.canvas)) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
         if (countdown) {
             NextChapter(model, bookId, title, chapter?.chapter?.removePrefix("Chapter ")?.toIntOrNull(),
                 onNext = { scope.launch { playing = advance(); countdown = false } },
@@ -297,6 +308,7 @@ internal fun ListenPlayer(
         when {
             wp.isTv -> if (!voices && !sleeping) TvListen(model, state, controls) else Unit
             else -> TouchListen(model, state, controls)
+        }
         }
         if (sleeping) {
             val chapterLeft = ((total - done) / wpm).toInt().coerceAtLeast(1)
@@ -523,16 +535,10 @@ private fun SleepSheet(chosen: Int, endsAt: Long, chapterLeft: Int, onPick: (Int
         chosen > 0 && endsAt > 0 -> "Stops in ${((endsAt - now + 59) / 60).coerceAtLeast(1)} min"
         else -> null
     }
-    Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.88f)).wpTap(rememberInteraction(), onClose.takeUnless { tv }),
-        contentAlignment = if (wp.isPhone) Alignment.BottomCenter else Alignment.Center) {
-        Column(Modifier.widthIn(max = if (tv) 760.dp else 520.dp).fillMaxWidth().pullToDismiss(onClose).clip(RoundedCornerShape(28.dp)).background(c.raised)
-            .border(1.dp, c.hairline, RoundedCornerShape(28.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WpText("Sleep timer", if (tv) 40f else 22f, c.text1, weight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                status?.let { WpText(it, if (tv) 20f else 13f, c.text3, maxLines = 1) }
-            }
+    // The Listen screen's Back step closes it (closeOverlay), so the modal adds no layer of its own.
+    WpModal(null) {
+        WpSheet("Sleep timer", sheetFrame()) {
+            status?.let { WpText(it, if (tv) 20f else 13f, c.text3, Modifier.fillMaxWidth(), maxLines = 1) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill1)) {
                 listOf(0 to "Off", -1 to "End of chapter", 15 to "15 minutes", 30 to "30 minutes", 60 to "1 hour").forEachIndexed { index, (m, label) ->
                     val on = m == chosen
@@ -559,22 +565,15 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
     val all = remember { speaker.voices }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (tv) runCatching { first.requestFocus() } }
-    Box(Modifier.fillMaxSize().background(c.canvas.copy(alpha = 0.88f)).wpTap(rememberInteraction(), onClose.takeUnless { tv }), contentAlignment = if (wp.isPhone) Alignment.BottomCenter else Alignment.Center) {
-        Column(Modifier.widthIn(max = if (tv) 760.dp else 520.dp).fillMaxWidth().pullToDismiss(onClose).clip(RoundedCornerShape(28.dp)).background(c.raised).border(1.dp, c.hairline, RoundedCornerShape(28.dp))
-            .pointerInput(Unit) { detectTapGestures { } }.padding(24.dp).heightIn(max = if (tv) 900.dp else 640.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                WpText("Voice", if (tv) 40f else 28f, c.text1, weight = FontWeight.SemiBold, book = true)
-                Spacer(Modifier.weight(1f))
-                WpButton("Done", onClose, Modifier.focusRequester(first), kind = ButtonKind.PRIMARY, compact = true)
-            }
+    WpModal(null) {
+        WpSheet("Voice", sheetFrame().heightIn(max = if (tv) 900.dp else 640.dp)) {
             WpText("Voices on this device", if (tv) 20f else 13f, c.text3)
             LazyColumn(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(18.dp)).background(c.fill1)) {
                 val rows = listOf<SpeechVoice?>(null) + all
-                itemsIndexed(rows) { _, v ->
+                itemsIndexed(rows) { index, v ->
                     val on = v?.id == chosen
                     val i = rememberInteraction()
-                    Row(Modifier.fillMaxWidth().wpTap(i, {
+                    Row(Modifier.fillMaxWidth().then(if (index == 0) Modifier.focusRequester(first) else Modifier).wpTap(i, {
                         onVoice(v?.id)
                         speaker.speak("This is how I'll read $title.", rate, v?.id, deviceOnly = false, onWord = { _, _ -> }, onDone = {})
                     }).background(if (i.focused) c.selected else if (on) c.fill2 else c.fill1).padding(horizontal = 18.dp, vertical = 14.dp)
@@ -599,6 +598,15 @@ private fun VoiceSheet(speaker: Speaker, chosen: String?, rate: Float, title: St
                 }
             }
             WpText("Voices come from this device. Voices on your server and audiobook narrators are not available yet.", if (tv) 18f else 12f, c.text4)
+            WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
         }
     }
+}
+
+/** The width a Listen sheet takes: the phone's full width, the TV's side panel, a centred panel elsewhere. */
+@Composable
+private fun sheetFrame(): Modifier = when {
+    wp.isPhone -> Modifier.fillMaxWidth()
+    wp.isTv -> Modifier.width(720.dp).fillMaxHeight()
+    else -> Modifier.width(460.dp)
 }

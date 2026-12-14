@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -38,7 +39,11 @@ import wordperch.client.BookMarks
 import wordperch.client.FeedbackInput
 import wordperch.client.ReadingListSummary
 import wordperch.client.RemoteNow
+import wordperch.ui.kit.BackLayer
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.DraftPrompt
+import wordperch.ui.kit.WpModal
+import wordperch.ui.kit.rememberDraftGuard
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
 import wordperch.ui.kit.WpIcon
@@ -107,10 +112,15 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                 .onFailure { note = failure(it).message }
         }
     }
-    Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), onClose.takeUnless { tv }))
-    val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
-    Box(Modifier.align(place).then(frame).imePadding()) {
+    val report = rememberTextFieldState()
+    LaunchedEffect(reporting) { if (!reporting) report.clearText() }
+    WpModal(onClose) {
+    // Inside the menu's own layer: each page of the menu is one Back step, and a written report asks before it is thrown away.
+    BackLayer(active = page != null) { page = null }
+    BackLayer(active = reporting) { reporting = false }
+    val draft = rememberDraftGuard(reporting && report.text.isNotBlank())
+    Box(frame) {
         WpSheet(when { reporting -> "Report a problem"; page == "lists" -> "Add to list"; page == "over" -> "Start over?"; else -> title }, Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier), editing = shortTyping()) {
             val scroll = rememberScrollState()
             LaunchedEffect(page, reporting) { scroll.scrollTo(0) }
@@ -118,7 +128,8 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                 verticalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
                 val m = marks
                 if (reporting) {
-                    val text = rememberTextFieldState()
+                    val text = report
+                    DraftPrompt(draft, "Discard your report?", "Keep writing") { reporting = false }
                     if (!shortTyping()) WpText("Only your server's admin sees this. Tell them what's wrong with this book: its cover, its details, missing pages, or text that doesn't read right.",
                         if (tv) 22f else 14f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.4f)
                     WpField(text, "What's wrong?", Modifier.fillMaxWidth(), icon = null, lines = 4)
@@ -234,7 +245,7 @@ internal fun BoxScope.BookMenu(model: AppModel, bookId: String, title: String, o
                 WpButton("Done", onClose, Modifier.fillMaxWidth(), kind = ButtonKind.DIMMED)
             }
         }
-    }
+    } }
 }
 
 @Composable

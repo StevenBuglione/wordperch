@@ -12,6 +12,15 @@ The [desktop Playground](../../ui/catalog) runs the real screens against [synthe
 
 Choose the device and screen in the sidebar. Save shared UI changes to reload. For a private catalog use the [Kavita Playground instructions](premium-reader.md#run-the-playground). Keep real covers, notes, reader sessions and recordings out of Git. Switch back to the fixture before making shareable captures.
 
+## Sheets
+
+Every sheet opens in the kit's [`WpModal`](../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Modal.kt), usually with a [`WpSheet`](../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Navigation.kt) inside. Don't draw a sheet's own scrim, insets or Back handling.
+
+- **Dismissal.** Back, Escape, a scrim tap and a downward swipe each take one step. A page inside a sheet goes first: an X-Ray person, a Book menu page or an account under review. Then the sheet closes. Register those inner pages with `BackLayer`, or pass `back` to `WpSheet`.
+- **Drafts and approvals.** Guard unsaved writing with `rememberDraftGuard` and `DraftPrompt`. Pass `hold` while an approval or request runs, so nothing closes the sheet.
+- **Safe area.** On a phone the surface reaches the bottom and both landscape edges, while its controls stay clear of the home indicator and cutouts. Elsewhere the whole sheet sits inside the safe area. The keyboard pushes the sheet up.
+- **Focus.** On TV, focus moves into the sheet as it opens. Remote or Tab focus never leaves it.
+
 ## Review the flow
 
 1. Start in the library. Select a cover and go back. Confirm that the image stays anchored, the shelf returns to its scroll position and keyboard or remote focus returns to the selected book.
@@ -31,7 +40,7 @@ Choose the device and screen in the sidebar. Save shared UI changes to reload. F
 For a smaller run across phone portrait, phone landscape, tablet, TV and web, use the scene keys in [Render.kt](../../ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt). The following command uses the sample library. Its images and text records go to `ui/catalog/build/catalog/`.
 
 ```sh
-WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,settings,quiz,sign-in ./gradlew :ui:catalog:render
+WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,listen-sleep,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,book-report,account-leave-detail,settings,quiz,sign-in ./gradlew :ui:catalog:render
 ```
 
 Inspect the affected screens and transitions. Record device, build, input, transport and any untested states in the handoff. Follow the [platform instructions](../contributing/README.md#choose-a-client) for device verification. [Earlier design work](https://github.com/StevenBuglione/wordperch/tree/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/tv-redesign) is available in Git history.

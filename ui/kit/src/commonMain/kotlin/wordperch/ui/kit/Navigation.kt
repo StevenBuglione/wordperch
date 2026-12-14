@@ -142,6 +142,8 @@ fun WpSheet(title: String, modifier: Modifier = Modifier, onDismiss: (() -> Unit
     val contentInsets = if (wp.isPhone) Modifier.windowInsetsPadding(
         (LocalSafeInsets.current ?: WindowInsets.safeDrawing).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     ) else Modifier
+    // A page inside the sheet is one Back step of its own: Back, Escape and a swipe return to the sheet's first page.
+    BackLayer(active = back != null) { back?.onClick?.invoke() }
     Column(
         modifier = modifier.pullToDismiss(onDismiss).clip(shape).background(c.raised).then(contentInsets)
             .padding(horizontal = m.sheetPadding.dp, vertical = if (editing) 6.dp else m.sheetPadding.dp),

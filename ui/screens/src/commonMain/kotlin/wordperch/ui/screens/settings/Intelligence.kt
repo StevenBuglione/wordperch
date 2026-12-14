@@ -82,11 +82,8 @@ internal fun ModelPicker(
         expanded = false
         button.requestFocus()
     }
-    if (expanded) DisposableEffect(model) {
-        val close = { dismiss() }
-        model.closeModelChoices = close
-        onDispose { if (model.closeModelChoices === close) model.closeModelChoices = null }
-    }
+    // Open choices are one Back step above whatever holds the picker.
+    wordperch.ui.kit.BackLayer(active = expanded) { dismiss() }
     val label = when {
         answered != null -> answered.label
         resolved == "source" -> "Sources only"

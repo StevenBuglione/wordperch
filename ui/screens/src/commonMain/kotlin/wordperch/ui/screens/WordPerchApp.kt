@@ -101,7 +101,7 @@ import wordperch.ui.tokens.Motion
 @Composable
 fun WordPerchApp(model: AppModel) {
     DisposableEffect(model) { onDispose(model.watchMotion()) }
-    CompositionLocalProvider(wordperch.ui.kit.LocalSheetDismiss provides { model.back() }) {
+    CompositionLocalProvider(wordperch.ui.kit.LocalSheetDismiss provides { model.back() }, wordperch.ui.kit.LocalBackLayers provides model.layers) {
         TvCanvas(model.platform.device == Device.TV) { App(model) }
     }
 }

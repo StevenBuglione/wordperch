@@ -905,8 +905,10 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
         if (pending != null && session != null) applyTour()
     }
 
+    /** Open sheets and the pages and prompts inside them, closed one per Back before anything else. */
+    val layers = wordperch.ui.kit.BackLayers()
+
     /** A screen's own first Back step, such as closing an open panel; returns true when it took the press. */
-    internal var closeModelChoices: (() -> Unit)? = null
     var backStep: (() -> Boolean)? = null
 
     /** An invitation code the owner's link carried (`?invite=`), filled into sign-in. */
@@ -933,7 +935,7 @@ class AppModel(val platform: Platform, private val scope: CoroutineScope) {
     var tvInbox by mutableStateOf(false)
 
     fun back(): Boolean {
-        closeModelChoices?.let { it(); return true }
+        if (layers.back()) return true
         // Back (or Menu on a remote) closes an open book menu or the TV's Inbox first.
         if (bookMenu != null) { bookMenu = null; return true }
         if (askPane != null) { askPane = null; return true }

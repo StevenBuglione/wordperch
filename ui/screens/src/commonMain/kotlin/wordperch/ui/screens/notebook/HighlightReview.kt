@@ -86,11 +86,7 @@ internal fun HighlightReview(
     val manage = { settings(plan.takeIf { answer != null }) }
     val focus = remember { FocusRequester() }
     val dismiss by rememberUpdatedState { close(operation != null) }
-    DisposableEffect(model) {
-        val back = { dismiss() }
-        model.closeModelChoices = back
-        onDispose { if (model.closeModelChoices === back) model.closeModelChoices = null }
-    }
+    wordperch.ui.kit.BackLayer { dismiss() }
     LaunchedEffect(id, restoreAttempt) {
         if (id == null) return@LaunchedEffect
         try {

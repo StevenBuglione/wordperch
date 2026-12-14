@@ -37,6 +37,16 @@ import wordperch.ui.kit.pullToDismiss
 import wordperch.ui.kit.rememberInteraction
 import wordperch.ui.kit.wp
 import wordperch.ui.kit.wpTap
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import wordperch.ui.kit.LocalBackLayers
+import wordperch.ui.kit.LocalSafeInsets
+import wordperch.ui.kit.LocalSheetDismiss
+import wordperch.ui.kit.WpModal
 import wordperch.ui.screens.AppModel
 import wordperch.ui.tokens.Device
 
@@ -84,11 +94,16 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
         }
         val ask: @Composable () -> Unit = { conversation(host) }
         val edge = Modifier.pullToDismiss { model.askPane = null }.semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
+        val safe = LocalSafeInsets.current ?: WindowInsets.safeDrawing
         when (mode) {
             "docked" -> {
                 val side = if (leading) Alignment.CenterStart else Alignment.CenterEnd
                 Box(Modifier.align(side).width(inset).fillMaxHeight().background(c.hairline)) {
-                    Box(edge.align(side).width(panelWidth).fillMaxHeight().background(c.canvas)) { ask() }
+                    // The pane's background runs edge to edge; the conversation and its field stay clear of
+                    // the status bar, the screen edge and the keyboard.
+                    Box(edge.align(side).width(panelWidth).fillMaxHeight().background(c.canvas)
+                        .windowInsetsPadding(safe.only(WindowInsetsSides.Vertical + if (leading) WindowInsetsSides.Start else WindowInsetsSides.End))
+                        .imePadding()) { ask() }
                 }
             }
             "floating" -> Box(Modifier.fillMaxSize()) {
@@ -97,14 +112,20 @@ internal fun ReaderWithAsk(model: AppModel, readerNow: @Composable () -> Unit) {
                     .shadow(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(c.canvas)
                     .border(1.dp, c.hairline, RoundedCornerShape(20.dp))) { ask() }
             }
-            "sheet" -> Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().background(c.scrim).wpTap(rememberInteraction(), host.close))
-                Box(edge.align(Alignment.BottomCenter).fillMaxWidth().height(tall * 0.72f)
+            // The phone's sheet follows the kit's modal: the same scrim, swipe and Back, its background down to the
+            // bottom edge and the follow-up field above the home indicator and the keyboard.
+            "sheet" -> WpModal(host.close) {
+                Box(Modifier.pullToDismiss(LocalSheetDismiss.current).semantics { paneTitle = "Ask about ${pane.title.ifBlank { "this book" }}" }
+                    .fillMaxWidth().height(tall * 0.72f)
                     .shadow(24.dp, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.canvas)) { ask() }
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(c.canvas)
+                    .windowInsetsPadding(safe.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) { ask() }
             }
             else -> Box(Modifier.fillMaxSize()) {
-                Box(Modifier.size(0.dp).clipToBounds().clearAndSetSemantics { }) { ask() }
+                // Out of sight, the conversation holds no Back step: Back reaches what is on screen.
+                Box(Modifier.size(0.dp).clipToBounds().clearAndSetSemantics { }) {
+                    CompositionLocalProvider(LocalBackLayers provides null) { ask() }
+                }
                 Row(
                     edge.align(Alignment.TopCenter).padding(top = 80.dp, start = 16.dp, end = 16.dp).widthIn(max = 520.dp).fillMaxWidth()
                         .shadow(12.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(c.glassNav)

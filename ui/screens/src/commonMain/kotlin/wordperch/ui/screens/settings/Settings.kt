@@ -83,7 +83,10 @@ import wordperch.client.ShelfBook
 import wordperch.client.WordPerchClient
 import wordperch.study.*
 import wordperch.study.providers.AccountSample
+import wordperch.ui.kit.DraftPrompt
+import wordperch.ui.kit.rememberDraftGuard
 import wordperch.ui.kit.ButtonKind
+import wordperch.ui.kit.WpModal
 import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.kit.WpButton
 import wordperch.ui.kit.WpField
@@ -638,18 +641,10 @@ fun SettingsScreen(model: AppModel) {
     val explanation: (() -> Unit)? = if (fromExplanation) ({ model.back() }) else null
     val name = reader?.profile?.name ?: model.readerName.orEmpty()
     val choose: (Int?) -> Unit = { chosen = it; ui.page = null }
-    // Back (or Escape) closes what's open first: a sheet, then a phone's section page.
+    // Back (or Escape) closes what's open first: a sheet (its own Back layer, see Overlays), then a phone's section page.
     DisposableEffect(ui, phone, fromExplanation) {
         model.backStep = {
             when {
-                ui.planInfo -> { ui.planInfo = false; true }
-                ui.pick != null -> { ui.pick = null; true }
-                ui.review != null -> {
-                    ui.review?.takeIf { it.selected != null }?.back() ?: run { ui.review = null }
-                    true
-                }
-                ui.confirm != null -> { ui.confirm = null; true }
-                ui.feedback != null -> { ui.feedback = null; true }
                 ui.page != null -> { ui.page = null; true }
                 phone && chosen != null && !fromExplanation -> { choose(null); true }
                 else -> false
@@ -1656,15 +1651,15 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
         }
     }
     val waiting = checking && !afterAMoment()
-    Box(Modifier.fillMaxSize().background(if (waiting) Color.Transparent else c.scrim)
-        .then(if (tv) Modifier else Modifier.pointerInput(ui) { detectTapGestures { close() } }))
-    if (waiting) return
-    val place = when { wp.isPhone -> Alignment.BottomCenter; tv -> Alignment.CenterEnd; else -> Alignment.Center }
+    // While a confirmed action is under way, nothing closes its sheet.
+    var busy by remember { mutableStateOf(false) }
     val frame = when { wp.isPhone -> Modifier.fillMaxWidth(); tv -> Modifier.width(720.dp).fillMaxHeight(); else -> Modifier.width(460.dp) }
-    val sheet = Modifier.fillMaxWidth().imePadding().then(if (tv) Modifier.fillMaxHeight() else Modifier)
-    Box(Modifier.align(place).then(frame)) {
+    val sheet = Modifier.fillMaxWidth().then(if (tv) Modifier.fillMaxHeight() else Modifier)
+    WpModal(close, hold = busy, dim = if (waiting) 0f else null) {
+        if (waiting) return@WpModal
+        Box(frame) {
         if (review != null) DepartureSheet(model, review, sheet, close)
-        if (ui.planInfo) WpSheet("ChatGPT connected", sheet, onDismiss = close) {
+        if (ui.planInfo) WpSheet("ChatGPT connected", sheet) {
             WpText(if (ui.planSample) "The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings."
                 else "Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.",
                 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
@@ -1693,9 +1688,9 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             }
         }
         ui.confirm?.let { q ->
-            var busy by remember(q) { mutableStateOf(false) }
+            DisposableEffect(q) { onDispose { busy = false } }
             var error by remember(q) { mutableStateOf<String?>(null) }
-            WpSheet(q.title, sheet, onDismiss = close.takeUnless { busy || tv }) {
+            WpSheet(q.title, sheet) {
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     WpText(q.body, if (tv) 24f else 15f, c.text2, Modifier.fillMaxWidth(), lineHeight = 1.45f)
                     error?.let { WpText(it, if (tv) 22f else 14f, c.error, Modifier.fillMaxWidth()) }
@@ -1716,7 +1711,10 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
             val text = rememberTextFieldState()
             var share by remember { mutableStateOf(true) }
             var error by remember { mutableStateOf<String?>(null) }
-            WpSheet("Tell your server's admin", sheet, editing = shortTyping()) {
+            // A written message is never lost to a stray tap or swipe.
+            val draft = rememberDraftGuard(text.text.isNotBlank())
+            WpSheet("Tell your server's admin", sheet, editing = shortTyping() && !draft.asking) {
+                DraftPrompt(draft, "Discard your message?", "Keep writing") { ui.feedback = null }
                 Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (!shortTyping()) WpSegmented(listOf("An idea", "A problem"), if (kind == "problem") 1 else 0, { ui.feedback = if (it == 1) "problem" else "idea" }, Modifier.fillMaxWidth())
@@ -1744,6 +1742,7 @@ private fun BoxScope.Overlays(ui: SettingsUi, model: AppModel, client: WordPerch
                     }, Modifier.weight(1f), enabled = text.text.isNotBlank())
                 }
             }
+        }
         }
     }
 }

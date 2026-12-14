@@ -255,6 +255,7 @@ private val shots = listOf(
     Shot("focus", clicks = listOf("Play")) { it.tour = "reader:75:focus" },
     Shot("focus-paused") { it.tour = "reader:75:focus" },
     Shot("listen") { it.tour = "reader:75:listen" },
+    Shot("listen-sleep") { it.tour = "reader:75:sleep" },
     Shot("focus-large") { it.tour = "reader:75:focus" },
     Shot("listen-large") { it.tour = "reader:75:listen" },
     Shot("page-display") { it.tour = "reader:75:type" },
@@ -520,7 +521,7 @@ fun main(args: Array<String>) {
             for (shot in shots) {
                 if (only != null && shot.key !in only && "$frame-${shot.key}" !in only) continue
                 if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
+                if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep"))) continue
                 if (skipped(device, frame, shot.key)) continue
                 if (!mine()) continue
                 val server = serverFor(shot)
@@ -535,7 +536,7 @@ fun main(args: Array<String>) {
             val name = "${device.name.lowercase()}-${shot.key}"
             if (only != null && shot.key !in only && name !in only) continue
             if (device != Device.TV && (shot.key.startsWith("cited-") || shot.key.startsWith("inbox-"))) continue
-            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity"))) continue
+            if (device == Device.TV && (shot.key.startsWith("oidc-") || shot.key.startsWith("admin-") || shot.key.startsWith("word-") || shot.key.startsWith("highlight-") || shot.key.startsWith("plan-") || shot.key.startsWith("account-") || shot.key.startsWith("model-") || shot.key.startsWith("note-proposal") || shot.key in setOf("note-conflict", "note-later", "note-edit", "ask-return", "connector", "activity", "listen-sleep"))) continue
             if (skipped(device, device.name.lowercase(), shot.key)) continue
             if (!mine()) continue
             val server = serverFor(shot)
@@ -1361,6 +1362,97 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             waitForIdle()
             check(!shown("Close $panel") && shown("Contents") && shown("More")) {
                 "Dismissal should close only $panel and return to Page"
+            }
+        }
+        // One dismissal and safe-area standard for every sheet (#74). Back (Escape calls the same model.back()),
+        // a tap on the scrim and a downward swipe each take one step: a page inside a sheet, or an unsaved
+        // draft's question, before the sheet itself. A phone sheet's surface reaches every edge.
+        if (!model.isTv && (shot.key in setOf("xray-entry", "book-report", "account-leave-detail", "passage-note", "listen-sleep"))) {
+            fun shown(label: String) = onAllNodes(androidx.compose.ui.test.hasContentDescription(label) or androidx.compose.ui.test.hasText(label))
+                .fetchSemanticsNodes().any { it.boundsInRoot.width > 0 }
+            fun settle() { repeat(3) { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); mainClock.advanceTimeBy(300); waitForIdle() } }
+            fun back() { runOnUiThread { model.back() }; settle() }
+            val roomy = size.height > 600
+            // The titles each page of the sheet can show; the topmost one on screen marks the sheet's top.
+            val headings = when (shot.key) {
+                "xray-entry" -> listOf("Mara", "X-Ray"); "book-report" -> listOf("Report a problem")
+                "account-leave-detail" -> listOf("ChatGPT · Account 2", "Before you sign out")
+                "passage-note" -> listOf("Highlight"); else -> listOf("Sleep timer")
+            }
+            // Tap the scrim: beside a centred or side sheet, above a phone's. Without room above (a landscape
+            // phone, a tall sheet), take the same step with Back.
+            fun dismissOnce() {
+                val point = if (device != "phone") androidx.compose.ui.geometry.Offset(size.width * 0.06f, size.height * 0.5f) else {
+                    val inset = safeArea(size).getTop(Density(1f)).toFloat()
+                    val top = headings.flatMap { onAllNodes(androidx.compose.ui.test.hasText(it)).fetchSemanticsNodes() }
+                        .filter { it.boundsInRoot.width > 0 }.minOfOrNull { it.boundsInRoot.top } ?: inset
+                    androidx.compose.ui.geometry.Offset(size.width * 0.5f, (inset + top - 48f) / 2).takeIf { top - 48f > inset + 12f }
+                }
+                if (point == null) back() else { onRoot().performTouchInput { click(point) }; settle() }
+            }
+            when (shot.key) {
+                "xray-entry" -> {
+                    check(shown("Back to X-Ray")) { "$name should open on Mara's page" }
+                    dismissOnce()
+                    check(!shown("Back to X-Ray") && shown("This chapter")) { "$name: one step from a person's page should return to the X-Ray list" }
+                    back()
+                    check(!shown("This chapter") && model.route is Route.Reader) { "$name: a second Back should close X-Ray and stay on the page" }
+                }
+                "book-report" -> {
+                    onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst()
+                        .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("The cover is wrong")) }
+                    settle()
+                    dismissOnce()
+                    check(shown("Discard your report?") && shown("Send")) { "$name: a written report should ask before it is lost" }
+                    back()
+                    check(!shown("Discard your report?") && shown("Send")) { "$name: Back on the question should keep writing" }
+                    back()
+                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    settle()
+                    check(!shown("Send") && !shown("What's wrong?") && model.bookMenu != null) { "$name: Discard should return to the book menu" }
+                    dismissOnce()
+                    check(model.bookMenu == null && model.route is Route.Book) { "$name: one more step should close the menu and stay on the book" }
+                }
+                "account-leave-detail" -> {
+                    check(shown("Back to accounts")) { "$name should open on an account" }
+                    if (device == "phone" && roomy) {
+                        // Swipe the sheet down by its title, the topmost text on it.
+                        val title = onAllNodes(androidx.compose.ui.test.hasText("ChatGPT · Account 2")).fetchSemanticsNodes()
+                            .minBy { it.boundsInRoot.top }.boundsInRoot.center
+                        onRoot().performTouchInput { swipe(title, title + androidx.compose.ui.geometry.Offset(0f, 220f), 320) }
+                        settle()
+                    } else dismissOnce()
+                    check(!shown("Back to accounts") && shown("Before you sign out")) { "$name: one step from an account should return to the list of accounts" }
+                    dismissOnce()
+                    check(!shown("Before you sign out")) { "$name: one more step should close the review" }
+                }
+                "passage-note" -> {
+                    dismissOnce()
+                    check(shown("Discard your changes?") && shown("Save note")) { "$name: a written note should ask before it is lost" }
+                    onAllNodes(androidx.compose.ui.test.hasText("Discard")).onFirst().performClick()
+                    settle()
+                    check(!shown("Save note") && model.route is Route.Reader) { "$name: Discard should close the note and stay on the page" }
+                }
+                "listen-sleep" -> {
+                    check(shown("End of chapter")) { "$name should show the sleep timer" }
+                    if (device == "phone") {
+                        val safe = safeArea(size)
+                        val bottom = safe.getBottom(Density(1f))
+                        val side = safe.getLeft(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr)
+                        val floor = image.height - bottom
+                        val surface = image.getRGB(image.width / 2, floor - 3)
+                        for (y in floor until image.height) for (x in side until image.width - side) {
+                            check(image.getRGB(x, y) == surface) { "$name leaves the bottom edge uncovered at $x, $y" }
+                        }
+                        for (x in 0 until side) check(image.getRGB(x, floor - 3) == surface && image.getRGB(image.width - x - 1, floor - 3) == surface) {
+                            "$name leaves a landscape edge uncovered at $x"
+                        }
+                        val done = onAllNodes(androidx.compose.ui.test.hasText("Done")).onFirst().fetchSemanticsNode().boundsInRoot
+                        check(done.bottom <= size.height - bottom && done.left >= side && done.right <= size.width - side) { "$name: Done crosses the safe area at $done" }
+                    }
+                    dismissOnce()
+                    check(!shown("End of chapter") && shown("Play")) { "$name: one step should close the timer and stay in Listen" }
+                }
             }
         }
         // A paused player keeps every essential action on screen, apart from the others, and only its own.
