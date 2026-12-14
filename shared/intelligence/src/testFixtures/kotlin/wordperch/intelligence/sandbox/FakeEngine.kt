@@ -68,6 +68,10 @@ class FakeEngine(
     var onAttach: ((id: String, spec: JsonObject) -> EngineStream)? = null
     var onWait: ((id: String) -> Int)? = null
     var onKill: ((id: String) -> Unit)? = null
+    /** Files in each volume, by volume name and path inside it, as the archive API reads them. */
+    val volumeFiles: MutableMap<String, MutableMap<String, ByteArray>> = java.util.concurrent.ConcurrentHashMap()
+    /** Replaces [volumeFiles], for example to read a host folder that stands for a volume. */
+    var onGetFile: ((volume: String, path: String) -> ByteArray?)? = null
     private var next = 0
 
     val paths get() = synchronized(calls) { calls.map { "${it.method} ${it.path.removePrefix("/v1.41").substringBefore('?')}" } }
@@ -146,7 +150,10 @@ class FakeEngine(
                 volumes += json!!.jsonObject["Name"]!!.jsonPrimitive.content
                 reply(201, buildJsonObject { })
             }
-            method == "DELETE" && bare.startsWith("/volumes/") -> reply(if (volumes.remove(bare.removePrefix("/volumes/"))) 204 else 404)
+            method == "DELETE" && bare.startsWith("/volumes/") -> {
+                volumeFiles.remove(bare.removePrefix("/volumes/"))
+                reply(if (volumes.remove(bare.removePrefix("/volumes/"))) 204 else 404)
+            }
             method == "GET" && bare.startsWith("/networks/") -> networks[bare.removePrefix("/networks/")]
                 ?.let { reply(200, buildJsonObject { put("Internal", it) }) } ?: reply(404)
             method == "POST" && bare == "/networks/create" -> {
@@ -172,6 +179,13 @@ class FakeEngine(
                 val id = bare.split('/')[2]
                 containers[id]?.let { reply(200, tamper(inspect(id, it))) } ?: reply(404)
             }
+            method == "GET" && bare.endsWith("/archive") -> {
+                val volume = mountOf(bare.split('/')[2]) ?: return reply(404)
+                val target = java.net.URLDecoder.decode(route.substringAfter("path=").substringBefore('&'), Charsets.UTF_8)
+                val path = target.removePrefix(Sandbox.PROFILE + "/")
+                val bytes = (onGetFile?.invoke(volume, path) ?: volumeFiles[volume]?.get(path)) ?: return reply(404)
+                EngineReply(200, Tar.write(listOf(TarEntry(path.substringAfterLast('/'), bytes, 0x180, 1000, 1000))))
+            }
             method == "POST" && bare.endsWith("/start") -> { started += bare.split('/')[2]; reply(204) }
             method == "POST" && bare.endsWith("/wait") -> {
                 val id = bare.split('/')[2]
@@ -192,6 +206,10 @@ class FakeEngine(
             else -> reply(500)
         }
     }
+
+    /** The volume a container mounts, if any. */
+    private fun mountOf(id: String): String? = containers[id]?.get("HostConfig")?.jsonObject?.get("Mounts")?.jsonArray
+        ?.singleOrNull()?.jsonObject?.get("Source")?.jsonPrimitive?.content
 
     override fun upgrade(path: String): EngineStream {
         calls += Call("POST", path, null)

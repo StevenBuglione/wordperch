@@ -247,6 +247,27 @@ class LiveEngineTest {
     }
 
     @Test
+    fun aFileWrittenInTheSandboxIsReadBackThroughTheArchiveApi() {
+        for ((kind, runtime) in runtimes()) {
+            val image = runtime.image("alpine:3.22")
+            val reader = "synthetic-reader-files"
+            val volume = runtime.importVolume(PROVIDER, reader, image,
+                Tar.write(listOf(TarEntry("auth.json", "synthetic-token".encodeToByteArray(), 0x180))))
+            try {
+                assertEquals("synthetic-token", runtime.readFile(PROVIDER, reader, image, "auth.json")?.decodeToString(), "$kind")
+                run(runtime, "echo refreshed > /profile/auth.json", volume = volume)
+                assertEquals("refreshed\n", runtime.readFile(PROVIDER, reader, image, "auth.json")?.decodeToString(), "$kind")
+                assertEquals(null, runtime.readFile(PROVIDER, reader, image, "missing.json"), "$kind")
+                // Reading changes nothing the agent's user relies on.
+                val lines = run(runtime, "stat -c '%n:%a:%u' /profile /profile/auth.json", volume = volume).lines().filter { it.isNotBlank() }
+                assertEquals(listOf("/profile:700:1000", "/profile/auth.json:600:1000"), lines, "$kind")
+            } finally {
+                runtime.removeVolume(PROVIDER, reader)
+            }
+        }
+    }
+
+    @Test
     fun anImageBuiltFromScratchCarriesItsLabels() {
         for ((kind, runtime) in runtimes()) {
             val id = runtime.buildImage("localhost/wordperch-livetest:1", listOf(TarEntry("etc", null, 0x1ed), TarEntry("etc/marker", "x".encodeToByteArray(), 0x1a4)),

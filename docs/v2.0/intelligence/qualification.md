@@ -629,6 +629,17 @@ The record reports the dated canonical slug rather than the requested alias. It 
 - Strict retention and zero data retention are not part of this route, because free endpoints may log prompts and train on them.
 - No paid route, insufficient-credit response or remote key revocation was exercised.
 
+### ChatGPT and Codex on the household server
+
+December 14, 2026 · [Issue 170](https://github.com/StevenBuglione/wordperch/issues/170) · [decision record](providers.md#chatgpt-and-codex-on-the-household-server). No route here has run against OpenAI. Every check below used stand-ins.
+
+| Route | Terms | Qualification | Evidence so far |
+| --- | --- | --- | --- |
+| Sign in with ChatGPT, tokens on the server | Not permitted: storage must be local and under the user's control | Deferred. Desktop only ([saved passage Explain](#saved-passage-explain)) | — |
+| Codex CLI with the reader's ChatGPT sign-in, in the sandbox | The operator's own account matches the documented headless case. Other readers are unresolved under the Terms of Use | **Not qualified, off.** Needs a live sandboxed run on the operator's account and OpenAI's answer for other readers | [`CodexProviderContractTest`](../../../services/server/src/test/kotlin/wordperch/server/CodexProviderTest.kt) with a stand-in Codex program and engine. It covers: tokens moving between vault and volume, a refresh written back, a refused token marked `needs_relink`, refused tool items, cancellation and reader separation. `ReaderConnection` refuses the route |
+| Live voice through App Server, on the server | Not permitted: App Server sign-in excludes hosted services | Deferred. Local preview only ([voice reliability suite](#voice-reliability-suite)) | — |
+| OpenAI API with the reader's own key | Permitted | **Not qualified, off.** Needs a live synthetic Explain with an approved spend ceiling | [`OpenAiKeyProviderTest`](../../../services/server/src/test/kotlin/wordperch/server/OpenAiKeyProviderTest.kt) against a stand-in API. It covers: a key checked before it is stored, a refused key marked `needs_relink`, quota and rate limits, an ungrounded answer, no retry, cancellation closing the exchange, and the key absent from every error |
+
 ### Claude per-reader Explain
 
 December 14, 2026 · [Issue 69](https://github.com/StevenBuglione/wordperch/issues/69) · Linux x86-64 workstation, JDK 17, [`ClaudeReaders`](../../../services/server/src/main/kotlin/wordperch/server/providers/ClaudeReaders.kt) from the server test classpath, Anthropic's Claude 2.1.337 in the [rootless Podman sandbox](providers.md#claude-subscription) (Podman 6.1.4), model family Haiku, effort low.

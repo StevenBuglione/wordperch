@@ -20,6 +20,7 @@ import wordperch.plugin.api.Execution
 import wordperch.plugin.api.IntelligenceProvider
 import wordperch.plugin.api.ProviderFailure
 import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.SignInMethod
 import wordperch.plugin.api.TaskCapability
 import wordperch.plugin.api.TaskRequest
 
@@ -43,6 +44,8 @@ abstract class ProviderContract {
         val refusedCode: String?
         /** Makes the next task wait for cancellation instead of answering. */
         fun stallNextRun()
+        /** For a device-code sign-in: makes the provider refuse the next sign-in, as when the reader denies it. */
+        fun refuseNextSignIn() {}
         override fun close() {}
     }
 
@@ -56,6 +59,7 @@ abstract class ProviderContract {
     private val Subject.declaration get() = provider.declaration
     private fun Subject.request(reader: String, task: String = "explain") = TaskRequest(reader, task, listOf(passage))
     private fun Subject.perReader() = declaration.account.perReader
+    private fun Subject.deviceCode() = declaration.recipe?.signIn == SignInMethod.DEVICE_CODE
 
     private fun failure(action: suspend () -> Unit): ProviderFailure =
         assertFailsWith<ProviderFailure> { runBlocking { action() } }
@@ -66,7 +70,14 @@ abstract class ProviderContract {
         runBlocking {
             val signIn = accounts.beginSignIn(reader)
             assertTrue(signIn.authorizeUrl.startsWith("https://"), "sign-in opens the provider's own https page")
-            assertEquals(AccountStatus.CONNECTED, signIn.submit(signIn.prepare(goodCode!!)))
+            if (deviceCode()) {
+                // The reader types the shown code at the provider and pastes nothing back.
+                assertTrue(!signIn.userCode.isNullOrBlank(), "a device sign-in shows a code")
+                assertEquals(AccountStatus.CONNECTED, signIn.submit(signIn.prepare("")))
+            } else {
+                assertEquals(null, signIn.userCode)
+                assertEquals(AccountStatus.CONNECTED, signIn.submit(signIn.prepare(goodCode!!)))
+            }
         }
     }
 
@@ -74,7 +85,7 @@ abstract class ProviderContract {
         assertEquals(emptyList(), declaration.problems())
         assertEquals(declaration.account.perReader, provider.accounts != null, "reader accounts exactly when each reader has one")
         assertEquals(declaration.execution == Execution.HARNESS, declaration.recipe != null, "a recipe exactly for a harness")
-        if (perReader()) {
+        if (perReader() && !deviceCode()) {
             assertNotNull(goodCode, "a per-reader provider needs a stand-in sign-in")
             assertNotNull(refusedCode)
         }
@@ -116,6 +127,19 @@ abstract class ProviderContract {
     @Test fun aSecondLineOrRefusedCodeNeverConnectsAndIsNeverRepeated() = open().run {
         if (!perReader()) return@run
         val accounts = provider.accounts!!
+        if (deviceCode()) {
+            // Nothing pasted is ever passed on, and a sign-in the provider refuses never connects.
+            val signIn = runBlocking { accounts.beginSignIn("reader-a") }
+            val pasted = failure { signIn.prepare("pasted-text\nsecond-line") }
+            assertEquals(ProviderProblem.SIGN_IN_CODE_FORMAT, pasted.problem)
+            assertFalse("pasted-text" in (pasted.detail ?: ""))
+            signIn.cancel()
+            refuseNextSignIn()
+            val refused = runBlocking { accounts.beginSignIn("reader-a") }
+            assertEquals(ProviderProblem.SIGN_IN_FAILED, failure { refused.submit(refused.prepare("")) }.problem)
+            assertEquals(AccountStatus.SIGNED_OUT, runBlocking { accounts.status("reader-a") })
+            return@run
+        }
         val signIn = runBlocking { accounts.beginSignIn("reader-a") }
         val twoLines = failure { signIn.prepare(goodCode + "\nsecond-line") }
         assertEquals(ProviderProblem.SIGN_IN_CODE_FORMAT, twoLines.problem)

@@ -497,6 +497,33 @@ class EgressAndImagesTest {
     }
 
     @Test
+    fun aFileIsReadBackFromAVolumeWithoutRunningAnything() {
+        val engine = FakeEngine()
+        val runtime = runtime(engine)
+        assertNull(runtime.readFile("test", "reader-1", IMAGE, "auth.json"), "a reader without a volume has no files")
+        val volume = runtime.volume("test", "reader-1", IMAGE)
+        engine.volumeFiles[volume] = mutableMapOf("auth.json" to "{\"synthetic\":1}".encodeToByteArray())
+        val started = engine.started.size
+        assertEquals("{\"synthetic\":1}", runtime.readFile("test", "reader-1", IMAGE, "auth.json")!!.decodeToString())
+        assertNull(runtime.readFile("test", "reader-1", IMAGE, "missing.json"))
+        // Read through gated agent containers that are never started, have no network and are removed.
+        assertEquals(started, engine.started.size)
+        for (spec in engine.created.takeLast(2)) {
+            assertEquals("1000:1000", spec["User"]!!.jsonPrimitive.content)
+            assertEquals("none", spec["HostConfig"]!!.jsonObject["NetworkMode"]!!.jsonPrimitive.content)
+        }
+        assertTrue(engine.containers.isEmpty())
+        for (bad in listOf("../auth.json", "/profile/auth.json", "a//b", "")) {
+            assertFailsWith<IllegalArgumentException> { runtime.readFile("test", "reader-1", IMAGE, bad) }
+        }
+        // A link or an oversized file coming back is refused, never followed or cut short.
+        val link = Tar.write(listOf(TarEntry("auth.json", ByteArray(0), 0x1a4))).also { it[156] = '2'.code.toByte() }
+        assertFailsWith<SandboxRefused> { Tar.read(link, 1024) }
+        assertFailsWith<SandboxRefused> { Tar.read(Tar.write(listOf(TarEntry("big", ByteArray(2048), 0x1a4))), 1024) }
+        assertEquals(listOf("a/b"), Tar.read(Tar.write(listOf(TarEntry("a", null, 0x1ed), TarEntry("a/b", "hi".encodeToByteArray(), 0x1a4))), 16).map { it.path })
+    }
+
+    @Test
     fun tarEntriesAreFilesAndFoldersOnlyInsideTheArchive() {
         val bytes = Tar.write(listOf(TarEntry("a", null, 0x1ed), TarEntry("a/b", "hi".encodeToByteArray(), 0x1a4, 1000, 1000)))
         assertEquals(0, bytes.size % 512)

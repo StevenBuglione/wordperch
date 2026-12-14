@@ -118,6 +118,31 @@ class AgentRuntime(private val status: EngineStatus, volumeKey: ByteArray) {
     }
 
     /**
+     * Reads the regular file at [path] (relative to the volume) from [reader]'s volume for [provider], or null when
+     * there is none. Nothing runs: the engine's archive API reads it through a created, never-started agent container
+     * that mounts only that volume, and the container is removed. A file over [limit] bytes, a link or a folder is
+     * refused. Writing uses [importVolume] instead: rootless Podman's archive upload gives the volume's root folder to
+     * root, which locks the agent's user out.
+     */
+    fun readFile(provider: String, reader: String, image: String, path: String, limit: Int = 65536): ByteArray? {
+        require(path.isNotEmpty() && !path.startsWith("/") && path.split('/').none { it == ".." || it.isEmpty() }) { "bad path" }
+        if (!hasVolume(provider, reader)) return null
+        val id = create(SandboxRun(SandboxRole.AGENT, image, emptyList(), volume = volumeName(provider, reader), provider = provider,
+            memoryMiB = 64, processes = 16))
+        try {
+            val target = java.net.URLEncoder.encode("${Sandbox.PROFILE}/$path", Charsets.UTF_8)
+            val reply = api.call("GET", "/containers/$id/archive?path=$target", ok = setOf(200, 404))
+            if (reply.status == 404) return null
+            val name = path.substringAfterLast('/')
+            val files = Tar.read(reply.body, limit)
+            return (files.singleOrNull() ?: throw SandboxRefused("sandbox: expected one file")).takeIf { it.path.trimStart('.', '/') == name }?.bytes
+                ?: throw SandboxRefused("sandbox: the engine returned another file")
+        } finally {
+            discard(id)
+        }
+    }
+
+    /**
      * Builds a local image from [files] alone (`FROM scratch`), so nothing is downloaded. Files keep their modes and
      * belong to root; the image runs as [user]. Returns the image id.
      */

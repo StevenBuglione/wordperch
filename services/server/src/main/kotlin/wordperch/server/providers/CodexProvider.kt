@@ -1,0 +1,279 @@
+package wordperch.server.providers
+
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import wordperch.intelligence.codex.CodexContainers
+import wordperch.intelligence.codex.CodexFailure
+import wordperch.intelligence.codex.CodexProblem
+import wordperch.intelligence.codex.CodexProcess
+import wordperch.intelligence.codex.CodexRelease
+import wordperch.intelligence.codex.CodexSignIn
+import wordperch.intelligence.codex.CodexStream
+import wordperch.intelligence.codex.DevicePrompt
+import wordperch.plugin.api.AccountModel
+import wordperch.plugin.api.AccountStatus
+import wordperch.plugin.api.Destination
+import wordperch.plugin.api.Disclosure
+import wordperch.plugin.api.Disconnection
+import wordperch.plugin.api.Draft
+import wordperch.plugin.api.Execution
+import wordperch.plugin.api.HarnessRecipe
+import wordperch.plugin.api.IntelligenceProvider
+import wordperch.plugin.api.LaunchMode
+import wordperch.plugin.api.ProviderDeclaration
+import wordperch.plugin.api.ProviderFailure
+import wordperch.plugin.api.ProviderProblem
+import wordperch.plugin.api.ReaderAccounts
+import wordperch.plugin.api.SignIn
+import wordperch.plugin.api.SignInMethod
+import wordperch.plugin.api.TaskCapability
+import wordperch.plugin.api.TaskRequest
+import wordperch.plugin.api.TaskResult
+import wordperch.plugin.api.Usage
+import wordperch.server.library.ReaderFailure
+import wordperch.server.vault.CredentialVault
+import wordperch.server.vault.VaultSlot
+
+/**
+ * Each reader's own ChatGPT plan through OpenAI's unmodified Codex CLI, run only in the agent runtime's sandbox (#170,
+ * #154). Off until its inference path qualifies: `ReaderConnection` refuses it, and the terms reading in
+ * `docs/v2.0/intelligence/providers.md#chatgpt-and-codex-on-the-household-server` says what qualification needs.
+ *
+ * Sign-in is Codex's own `codex login --device-auth`: the reader opens OpenAI's page on their own device and types the
+ * code shown, and pastes nothing back. The tokens Codex leaves live only in that reader's vault slot. Every step uses a
+ * new volume: the sign-in goes in, Codex runs once, the file Codex may have refreshed is written back to the vault, and
+ * the volume is removed. One step per reader at a time, as OpenAI's CI guide asks, so a refresh is never lost.
+ */
+internal class CodexProvider(
+    private val containers: CodexContainers,
+    private val vault: CredentialVault,
+    /** The qualified model, or null for Codex's own default. A request naming any other model is refused. */
+    private val model: String? = null,
+    private val promptSeconds: Long = 30,
+    private val signInSeconds: Long = 900,
+    private val runSeconds: Long = 120,
+) : IntelligenceProvider, ReaderAccounts {
+    override val declaration = DECLARATION
+    override val accounts: ReaderAccounts get() = this
+    override fun toString() = "CodexProvider"
+
+    private val steps = ConcurrentHashMap<String, Mutex>()
+
+    /** Holds [reader]'s single step, or fails at once when one is already running. */
+    private fun claim(reader: String): Mutex {
+        val step = steps.computeIfAbsent(reader) { Mutex() }
+        if (!step.tryLock()) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "another Codex step is running for this reader")
+        return step
+    }
+
+    private fun failure(problem: CodexFailure) = ProviderFailure(when (problem.problem) {
+        CodexProblem.SANDBOX, CodexProblem.TIMEOUT -> ProviderProblem.UNAVAILABLE
+        CodexProblem.SIGNED_OUT -> ProviderProblem.SIGNED_OUT
+        CodexProblem.ACCOUNT -> ProviderProblem.ACCOUNT
+        CodexProblem.SIGN_IN -> ProviderProblem.SIGN_IN_FAILED
+        CodexProblem.CANCELLED -> ProviderProblem.CANCELLED
+        CodexProblem.TOOL, CodexProblem.EVIDENCE, CodexProblem.FAILED -> ProviderProblem.FAILED
+    }, problem.detail, problem)
+
+    /** Codex's file in a fixed one-line form, so the vault can keep it and a refresh can be told apart. */
+    private fun compact(auth: ByteArray): String? =
+        if (CodexSignIn.refusal(auth) != null) null
+        else Json.encodeToString(JsonElement.serializer(), Json.parseToJsonElement(auth.decodeToString()))
+
+    override suspend fun status(reader: String): AccountStatus = withContext(Dispatchers.IO) {
+        if (vault.state(reader, VaultSlot.CODEX) == "linked") AccountStatus.CONNECTED else AccountStatus.SIGNED_OUT
+    }
+
+    override suspend fun beginSignIn(reader: String): SignIn {
+        val step = claim(reader)
+        val ended = AtomicBoolean()
+        var process: Process? = null
+        fun end() {
+            if (!ended.compareAndSet(false, true)) return
+            process?.destroy()
+            runCatching { containers.removeVolume(reader) }
+            step.unlock()
+        }
+        val output = StringBuffer()
+        val prompt: DevicePrompt = try {
+            withContext(Dispatchers.IO) {
+                val volume = containers.freshVolume(reader)
+                val started = containers.start(volume, CodexProcess.loginArguments).also { process = it }
+                started.outputStream.close()
+                for (stream in listOf(started.inputStream, started.errorStream)) thread(isDaemon = true, name = "codex-sign-in") {
+                    runCatching { stream.bufferedReader().forEachLine { if (output.length < 65536) output.append(it).append('\n') } }
+                }
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(promptSeconds)
+                var found = CodexSignIn.prompt(output.toString())
+                while (found == null) {
+                    if (!started.isAlive || System.nanoTime() > deadline)
+                        throw CodexFailure(CodexProblem.SIGN_IN, "Codex showed no device sign-in (exit ${if (started.isAlive) "none" else started.exitValue()})")
+                    delay(50)
+                    found = CodexSignIn.prompt(output.toString())
+                }
+                found
+            }
+        } catch (problem: CodexFailure) {
+            end()
+            throw ProviderFailure(if (problem.problem == CodexProblem.SANDBOX) ProviderProblem.UNAVAILABLE else ProviderProblem.SIGN_IN_FAILED, problem.detail, problem)
+        } catch (stopped: Throwable) {
+            end()
+            throw stopped
+        }
+
+        return object : SignIn {
+            override val authorizeUrl = prompt.url
+            override val domain = prompt.host
+            override val userCode = prompt.code
+            override fun toString() = "SignIn(redacted)"
+
+            /** The reader typed the code at OpenAI; nothing pasted is ever passed on. */
+            override fun prepare(pasted: String): String {
+                if (pasted.isNotBlank()) throw ProviderFailure(ProviderProblem.SIGN_IN_CODE_FORMAT,
+                    "nothing is pasted for this sign-in: type the code on OpenAI's page")
+                return ""
+            }
+
+            override suspend fun submit(code: String): AccountStatus = withContext(Dispatchers.IO) {
+                try {
+                    val running = process ?: throw CodexFailure(CodexProblem.SIGN_IN, "the sign-in ended")
+                    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(signInSeconds)
+                    while (running.isAlive) {
+                        if (System.nanoTime() > deadline) throw CodexFailure(CodexProblem.SIGN_IN, "the device code expired")
+                        delay(100)
+                    }
+                    if (running.exitValue() != 0) throw CodexFailure(CodexProblem.SIGN_IN, "Codex reported the sign-in failed (exit ${running.exitValue()})")
+                    val auth = containers.readAuth(reader) ?: throw CodexFailure(CodexProblem.SIGN_IN, "Codex left no sign-in")
+                    CodexSignIn.refusal(auth)?.let { throw CodexFailure(CodexProblem.SIGN_IN, it) }
+                    try { vault.link(reader, VaultSlot.CODEX, compact(auth)!!) } catch (refused: ReaderFailure) {
+                        throw CodexFailure(CodexProblem.SIGN_IN, refused.reason)
+                    }
+                    AccountStatus.CONNECTED
+                } catch (problem: CodexFailure) {
+                    throw ProviderFailure(if (problem.problem == CodexProblem.SANDBOX) ProviderProblem.UNAVAILABLE else ProviderProblem.SIGN_IN_FAILED,
+                        problem.detail, problem)
+                } finally {
+                    withContext(NonCancellable) { end() }
+                }
+            }
+
+            override fun cancel() = end()
+        }
+    }
+
+    /** Removes the vault copy and any volume. Ending the session at OpenAI is the reader's step in ChatGPT's settings. */
+    override suspend fun disconnect(reader: String): Disconnection = withContext(Dispatchers.IO) {
+        val step = steps.computeIfAbsent(reader) { Mutex() }
+        withTimeout(30_000) { step.lock() }
+        try {
+            vault.removeSlot(reader, VaultSlot.CODEX)
+            runCatching { containers.removeVolume(reader) }
+        } finally {
+            step.unlock()
+        }
+        Disconnection.REMOVED
+    }
+
+    override suspend fun run(request: TaskRequest): TaskResult {
+        if (request.task != "explain" || request.passages.size != 1 || (request.model != null && request.model != model))
+            throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        val reader = request.reader
+        val passage = request.passages.single()
+        val stored = withContext(Dispatchers.IO) {
+            try { vault.use(reader, VaultSlot.CODEX) { it.reveal() } } catch (missing: ReaderFailure) {
+                throw ProviderFailure(ProviderProblem.SIGNED_OUT, missing.reason)
+            }
+        }
+        val step = claim(reader)
+        var process: Process? = null
+        try {
+            val output = try {
+                withTimeout(TimeUnit.SECONDS.toMillis(runSeconds)) {
+                    coroutineScope {
+                        val started = withContext(Dispatchers.IO) {
+                            val volume = containers.volumeWith(reader, stored.encodeToByteArray())
+                            containers.start(volume, CodexProcess.explainArguments(model))
+                        }.also { process = it }
+                        val collected = async(Dispatchers.IO) {
+                            started.outputStream.use { it.write(CodexProcess.prompt(passage).encodeToByteArray()) }
+                            thread(isDaemon = true, name = "codex-stderr") { runCatching { started.errorStream.readAllBytes() } }
+                            started.inputStream.readNBytes(MAX_OUTPUT).decodeToString()
+                        }
+                        try { collected.await() } catch (stopped: CancellationException) {
+                            // Stopping the container ends the read, so nothing is left running upstream.
+                            started.destroy()
+                            throw stopped
+                        }
+                    }
+                }
+            } catch (late: TimeoutCancellationException) {
+                throw CodexFailure(CodexProblem.TIMEOUT, "Codex did not answer within $runSeconds seconds")
+            }
+            val answer = try { CodexStream.answer(output, passage) } catch (problem: CodexFailure) {
+                if (problem.problem == CodexProblem.SIGNED_OUT) withContext(Dispatchers.IO) { runCatching { vault.needsRelink(reader, VaultSlot.CODEX) } }
+                throw problem
+            }
+            return TaskResult(Draft.Explanation(answer.answer.meaning, answer.answer.evidence),
+                Usage(model = model, inputUnits = answer.inputTokens, outputUnits = answer.outputTokens, reference = answer.thread))
+        } catch (problem: CodexFailure) {
+            throw failure(problem)
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                process?.let { if (!it.waitFor(10, TimeUnit.SECONDS)) it.destroy() }
+                // Codex may have refreshed its tokens, even in a run that failed or was cancelled. Keep the newest.
+                runCatching {
+                    val now = containers.readAuth(reader)?.let(::compact)
+                    if (now != null && now != stored && vault.state(reader, VaultSlot.CODEX) == "linked") vault.link(reader, VaultSlot.CODEX, now, actor = "server")
+                }
+                runCatching { containers.removeVolume(reader) }
+                step.unlock()
+            }
+        }
+    }
+
+    companion object {
+        private const val MAX_OUTPUT = 1 shl 20
+
+        val DECLARATION = ProviderDeclaration(
+            id = "codex",
+            label = "ChatGPT plan with Codex",
+            execution = Execution.HARNESS,
+            destination = Destination.REMOTE,
+            recipient = "openai",
+            payer = "chatgpt-plan",
+            account = AccountModel.READER_SIGN_IN,
+            tasks = listOf(TaskCapability("explain")),
+            disclosure = Disclosure(
+                cost = "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.",
+                dataHandling = "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.",
+                licensing = "OpenAI's Terms of Use apply to your ChatGPT account. Codex runs unmodified.",
+                signIn = "Open OpenAI's page on your phone or computer and type the code shown. Your sign-in is kept only in your vault on this server.",
+            ),
+            // RecipeImages builds the image once a program source unpacks the verified archive (CodexImage.layout).
+            recipe = HarnessRecipe(
+                program = "codex",
+                version = CodexRelease.VERSION,
+                source = CodexRelease.SOURCE,
+                sha256 = CodexRelease.SHA256,
+                launch = LaunchMode.STREAM_JSON,
+                egress = CodexContainers.EGRESS.hosts,
+                signIn = SignInMethod.DEVICE_CODE,
+                memoryMiB = 1024,
+            ),
+        )
+    }
+}

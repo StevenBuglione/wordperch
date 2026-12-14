@@ -72,6 +72,74 @@ The [private voice preview](provider-lab.md#live-kotlin-voice-preview) uses a pi
 
 Open questions include attribution on a usage statement, provider retention, broader account and deployment eligibility, remote revocation scope, repeated turns, interruption, quota failures and physical audio routing. A successful trial cannot establish those properties. Keep personal credentials away from the shared server and use a separate qualification for every new action. A managed logout acknowledgment and an empty local account do not establish a provider-wide revocation.
 
+### ChatGPT and Codex on the household server
+
+**Decision · December 14, 2026 · [#170](https://github.com/StevenBuglione/wordperch/issues/170), part of [#96](https://github.com/StevenBuglione/wordperch/issues/96).** The parent session set the architecture under the owner's delegation. Codex is an agent program, so it runs as a harness recipe in the [agent runtime](../platform/agent-runtime.md) ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). It uses the reader's own ChatGPT sign-in through Codex's device sign-in, and the server keeps the tokens in that reader's [vault](../platform/credential-vault.md) ([#91](https://github.com/StevenBuglione/wordperch/issues/91)). The plain OpenAI API with the reader's own key is an in-process provider for tool-free tasks only, like [#172](https://github.com/StevenBuglione/wordperch/issues/172). This record reads OpenAI's terms for each route. It does not repeat the [desktop decision](personal-routes.md), which still governs Sign in with ChatGPT.
+
+**Pages read on December 14, 2026.** All quotes are verbatim.
+
+| Page | What bears on a household server |
+| --- | --- |
+| [Terms of Use](https://openai.com/policies/terms-of-use/) (effective January 1, 2026) | A user may not “share your account credentials” or “make your account available to anyone else”. A user also may not “automatically or programmatically extract data or Output”. |
+| [Sign in with ChatGPT terms](https://openai.com/policies/sign-in-with-chatgpt-terms/) (effective November 4, 2026) | Persistent token storage “must be local and under the user's control, not in a remote or managed environment.” Plan requests “must originate from the user's local runtime or a remote runtime only that user controls.” Using one user's plan for another user's requests is prohibited, and so is pooling, reselling or sharing plan usage. |
+| [Sign in with ChatGPT for open source](https://developers.openai.com/siwc/token-sharing-open-source) (no date) | The flow is for “open-source and locally hosted apps”. A paid or remotely hosted app must use the interest form. The [self-hosted VM page](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms) covers a user moving their own session to their own VM. |
+| [Codex authentication](https://learn.chatgpt.com/docs/auth) (no date) | Device code is preferred when “running the CLI in a remote or headless environment”. It must be enabled in the account's or workspace's ChatGPT security settings. As a fallback, “you can copy your cached credentials to the headless machine.” “Treat `~/.codex/auth.json` like a password: it contains access tokens.” “Use API key authentication for programmatic Codex CLI workflows, such as CI/CD jobs.” “API keys are still the recommended default for automation.” |
+| [Codex account auth in CI/CD](https://learn.chatgpt.com/docs/auth/ci-cd-auth) (no date) | “The right way to authenticate automation is with an API key.” The account workflow is for “enterprise and other trusted private automation”, where “the runner is trusted private infrastructure”. Codex writes refreshed tokens back to `auth.json`. The guide says to “Keep the refreshed `auth.json` for the next run” and not to share one file across concurrent jobs or machines. |
+| [App Server](https://learn.chatgpt.com/docs/app-server#auth-endpoints) (no date) | “App-server authentication has never been permitted for commercial or hosted services.” Local or open-source applications may keep using it. |
+| [Usage policies](https://openai.com/policies/usage-policies/) (effective November 20, 2026) | A model-access intermediary needs prior approval. That “does not apply solely because an application integrates OpenAI models.” |
+| [Service terms](https://openai.com/policies/service-terms/) (updated November 13, 2026), section 8 | “ChatGPT Voice Output is for non-commercial use only.” |
+| [Using Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) (no date) | Codex is included in ChatGPT plans. Signing in to Codex brings in the ChatGPT Terms of Use. Nothing says where the CLI may run. |
+
+**Decision for each route.** Each row is tracked in [qualification](qualification.md#chatgpt-and-codex-on-the-household-server).
+
+| Route | Reading | Status |
+| --- | --- | --- |
+| Text through Sign in with ChatGPT, with tokens held on the household server | The terms require local storage under the user's control, “not in a remote or managed environment”. A server the reader does not operate is not that. | **Deferred.** It stays on the reader's own desktop ([#47](https://github.com/StevenBuglione/wordperch/issues/47)). A hosted or remotely run WordPerch would need OpenAI's interest form first. |
+| Text through the Codex CLI, with the reader's own ChatGPT sign-in, in the sandbox | For the person who operates the server, this matches the documented case of their own headless machine, although OpenAI still recommends API keys for automation. For any other reader, their token sits on a server someone else controls. The Terms of Use forbid sharing account credentials, and OpenAI has not addressed this case. | **Built and off.** The provider passes the contract with a stand-in program. Its inference path is not qualified, so `ReaderConnection` refuses it. Before any reader can use it: a live sandboxed run on the operator's own account, and OpenAI's answer for readers who don't operate the server. Until then, [personal routes point 2](personal-routes.md#decision) still applies. |
+| Live voice through Codex App Server, on the household server | App Server authentication “has never been permitted for commercial or hosted services”. Voice output is non-commercial only. | **Deferred.** Voice stays the [local preview](#live-voice-through-codex-app-server). |
+| OpenAI API with the reader's own API key, in process | Ordinary API use. The reader's own key and billing serve only that reader's requests, and WordPerch is not a model-access intermediary. | **Built and off.** It passes the contract against a stand-in API. It is not qualified until a live synthetic run with an approved spend ceiling. |
+
+**OpenAI API key provider.** [`OpenAiKeyProvider`](../../../services/server/src/main/kotlin/wordperch/server/providers/OpenAiKeyProvider.kt) runs in the server process and needs no container engine. It only serves tool-free tasks, and today that means Explain.
+
+- **Linking a key.** The reader opens OpenAI's own key page (`platform.openai.com/api-keys`) and pastes a key. The key must be one line starting with `sk-`, with no spaces. It is checked with `GET /v1/models`, which generates nothing and costs nothing. Only then is it sealed into the reader's `intelligence/openai` vault slot. A refused key is never stored or repeated.
+- **Requests.** Each request is one `POST /v1/responses` with `store: false`, no tools, the qualified model, a strict JSON schema for `meaning` and `evidence`, and an output cap. The answer must pass the same [grounding check](../../../shared/intelligence/src/main/kotlin/wordperch/intelligence/PassagePlan.kt) as every Explain route.
+- **Failures.** A refused key marks the slot `needs_relink` and returns `signed_out`. Exhausted credit returns `account`. A rate limit or server error returns `unavailable`. Nothing retries, reroutes or falls back to another account.
+- **Receipts.** The receipt records the response ID, input and output tokens and the actual model. The cost stays unknown, because the response does not report one.
+- **Cancelling** closes the HTTP exchange.
+- **Disconnecting** removes the key from the vault. Revoking it is a separate step on OpenAI's key page.
+
+**Codex provider.** [`CodexProvider`](../../../services/server/src/main/kotlin/wordperch/server/providers/CodexProvider.kt) runs OpenAI's unmodified Codex CLI only in the sandbox.
+
+- **Recipe.** Codex 0.177.4, from `codex-x86_64-unknown-linux-musl.tar.gz` on its [GitHub release](https://github.com/openai/codex/releases/tag/rust-v0.177.4). The recipe carries the archive's SHA-256 as GitHub reports it (`ce7f935d…d22c`); a sigstore bundle sits beside it. The program is statically linked, so its image needs only the program, a trust store and a user entry. Building the image needs a program source that checks the archive and unpacks the program. That source is not built yet ([#177](https://github.com/StevenBuglione/wordperch/issues/177)). Nothing was downloaded for this record.
+- **Egress** is limited to `openai.com`, `chatgpt.com` and their subdomains, on port 443.
+- **Sign-in.** `codex login --device-auth` runs in a new sandbox container for that reader. The reader's own device (never the TV) opens OpenAI's page and types the one-time code WordPerch shows. The reader never pastes anything back. The [plugin contract](../../../plugins/api/src/main/kotlin/wordperch/plugin/api/Intelligence.kt) gains `SignIn.userCode` for this, and #101 and #155 carry it to the screens. When Codex reports success, the server reads Codex's `auth.json` out of the run's volume and seals it into the reader's `intelligence/codex` vault slot. Then it removes the volume.
+- **Runs.** Each run gets a new volume. The reader's `auth.json` is unpacked into it inside the sandbox by the agent's own user, with mode `0600`. Rootless Podman's archive upload hands the volume's root folder to root, so the archive API is used only to read files back. It then runs `codex exec` with:
+  - `--json` and `--ephemeral`;
+  - the read-only sandbox, with user config and rules ignored;
+  - web search and the shell tool off;
+  - a fixed output schema built into the image;
+  - the passage on standard input.
+
+  The answer is refused if any item other than reasoning or an agent message appears, such as a command, a file change, a tool call or a web search. Afterwards, the server reads `auth.json` back. If Codex refreshed it, the server replaces the vault copy, so the next run never starts from a stale token. Then it removes the volume.
+- **One reader at a time.** Each reader's runs and sign-ins are serialized, as the CI guide asks.
+- **Failures.** A refused sign-in marks the slot `needs_relink`.
+- **Receipts** record Codex's reported tokens and thread ID.
+- **Disconnecting** removes the vault copy. Ending the session at OpenAI is the reader's step in their ChatGPT security settings. WordPerch cannot confirm a remote revocation.
+
+**Not yet verified, so the route stays off.** Nothing here has run against OpenAI. Tests use stand-ins only, and the kept Codex lab sign-in was not used. A live run in the sandbox must still confirm:
+
+- the device sign-in's output, its address and code format;
+- that a real `auth.json` fits the vault's 8 KiB limit;
+- `auth.json` refresh inside the sandbox;
+- how Codex reports a refused or expired token;
+- the effect of the configuration keys that turn off web search and the shell;
+- egress limited to OpenAI's hosts;
+- cancellation.
+
+The developer lab for it is a separate `src/lab` run.
+
+**Recheck** on any change to the pages above, the Codex version or its sign-in, and before any distribution beyond the owner's household. Every [common rule](#common-rules) still applies.
+
 ## OpenRouter
 
 **Second personal target.** Review [the service terms](https://openrouter.ai/terms), including its adult-user requirement, and every enabled upstream destination and model. Offer this route only where the deployment and reader qualify. The payer is the reader's OpenRouter account.

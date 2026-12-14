@@ -203,6 +203,13 @@ interface SignIn {
     val domain: String
 
     /**
+     * For a device-code sign-in ([SignInMethod.DEVICE_CODE]): the one-time code the reader types on the provider's
+     * page. The reader pastes nothing back: [prepare] accepts only an empty confirmation, and [submit] waits until
+     * the provider reports the sign-in finished. Null for a sign-in that ends with a pasted code.
+     */
+    val userCode: String? get() = null
+
+    /**
      * Returns [pasted] cleaned and ready to [submit], or throws [ProviderFailure] with
      * [ProviderProblem.SIGN_IN_CODE_FORMAT]. A refused shape leaves the sign-in open for another paste.
      */

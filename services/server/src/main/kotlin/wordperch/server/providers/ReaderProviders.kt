@@ -62,7 +62,11 @@ internal class ReaderProviders(
     private class Handoff(val owner: String, val digest: ByteArray, val expires: Long)
 
     /** What a reader's device may show. The address is the provider's own page, never a WordPerch URL with a secret. */
-    data class Pending(val id: String, val authorizeUrl: String, val domain: String, val expiresAt: Long) {
+    data class Pending(
+        val id: String, val authorizeUrl: String, val domain: String, val expiresAt: Long,
+        /** For a device-code sign-in, the code the reader types on the provider's page. */
+        val userCode: String? = null,
+    ) {
         override fun toString() = "Pending(redacted)"
     }
 
@@ -130,7 +134,7 @@ internal class ReaderProviders(
         val flowId = secretToken()
         val expires = now() + SIGN_IN_SECONDS
         flows[flowId] = Flow(reader, flowId, signIn, expires)
-        return Pending(flowId, signIn.authorizeUrl, signIn.domain, expires)
+        return Pending(flowId, signIn.authorizeUrl, signIn.domain, expires, signIn.userCode)
     }
 
     /** Passes the reader's one-time code once to their own sign-in. Returns only the account category. */
