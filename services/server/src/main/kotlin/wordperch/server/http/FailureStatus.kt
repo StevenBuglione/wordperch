@@ -45,7 +45,7 @@ internal fun readerFailureStatus(reason: String): HttpStatusCode? = when (reason
     "claude_sign_in_on_tv", "claude_handoff_other_reader", "claude_account" -> HttpStatusCode.Forbidden
     "claude_handoff_invalid", "claude_sign_in_invalid" -> HttpStatusCode.NotFound
     "claude_signed_out", "claude_cancelled" -> HttpStatusCode.Conflict
-    "claude_sign_in_failed" -> HttpStatusCode.UnprocessableEntity
+    "claude_sign_in_failed", "claude_sign_in_code_format" -> HttpStatusCode.UnprocessableEntity
     "claude_unavailable", "claude_failed" -> HttpStatusCode.ServiceUnavailable
     // Only a missing or expired WordPerch session signs the reader out.
     in signInReasons -> HttpStatusCode.Unauthorized
