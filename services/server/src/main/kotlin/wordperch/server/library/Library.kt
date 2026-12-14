@@ -3265,7 +3265,8 @@ internal class Library(
             } ?: throw ReaderFailure("invalid_archive")
         } else upload.decodeToString()
         val archive = ReaderArchiveStore.parse(text)
-        val withPlaces = (archive.notes.map { it.anchor.bookId } + archive.bookmarks.map { it.anchor.bookId } + archive.places.map { it.anchor.bookId }).toSet()
+        val withPlaces = (archive.notes.map { it.anchor.bookId } + archive.bookmarks.map { it.anchor.bookId } + archive.places.map { it.anchor.bookId } +
+            archive.chapters.map { it.bookId }).toSet()
         val books = (withPlaces + archive.marks.map { it.bookId } + archive.ratings.map { it.bookId }).filter { it.length in 1..64 }.distinct().take(500)
         val visible = books.filter { id -> runCatching { withBook(grant, id) { _, row, _, _ -> row.name } }.isSuccess }.toSet()
         // Notes and places need the book's text here: the reader's current copy, or a fresh one.

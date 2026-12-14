@@ -1538,6 +1538,7 @@ internal fun importSummary(r: wordperch.client.ImportReport): String {
     val put = listOfNotNull(
         r.notes.takeIf { it > 0 }?.let { n(it, "note", "notes") }, r.bookmarks.takeIf { it > 0 }?.let { n(it, "bookmark", "bookmarks") },
         r.places.takeIf { it > 0 }?.let { n(it, "place", "places") }, (r.marks + r.ratings).takeIf { it > 0 }?.let { n(it, "mark", "marks") },
+        r.chapters.takeIf { it > 0 }?.let { n(it, "completed chapter", "completed chapters") },
     )
     val lines = mutableListOf(if (put.isEmpty()) "Nothing new to put back." else "Put back " + put.joinToString(", ") + ".")
     if (r.alreadyHere > 0) lines += "${r.alreadyHere} already here, left as they were."

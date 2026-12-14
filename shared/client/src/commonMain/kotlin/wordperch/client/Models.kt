@@ -223,7 +223,7 @@ import kotlinx.serialization.json.JsonElement
 /** What an import put back, what was already there, and what it couldn't place. */
 @Serializable data class ImportReport(
     val notes: Int = 0, val bookmarks: Int = 0, val places: Int = 0, val marks: Int = 0, val ratings: Int = 0,
-    val alreadyHere: Int = 0, val missingBooks: List<String> = emptyList(), val unplaced: List<String> = emptyList(),
+    val chapters: Int = 0, val alreadyHere: Int = 0, val missingBooks: List<String> = emptyList(), val unplaced: List<String> = emptyList(),
 )
 
 /** A note change kept on a device until the server has it: a new note, new words for one, or its removal. */

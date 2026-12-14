@@ -10,7 +10,7 @@ import java.time.ZoneOffset
 
 /**
  * Everything a reader keeps that WordPerch can put back: notes and highlights, bookmarks, places,
- * finished and up-next marks and ratings, each with the exact edition and place it belongs to.
+ * finished and up-next marks, ratings and completed chapters, each with the exact edition and place it belongs to.
  * The export's `wordperch.json`; importing it restores what isn't already on the server.
  */
 @Serializable
@@ -23,6 +23,8 @@ internal data class ReaderArchive(
     val places: List<ArchivePlace> = emptyList(),
     val marks: List<ArchiveMark> = emptyList(),
     val ratings: List<ArchiveRating> = emptyList(),
+    /** Chapters the reader completed (#181). Archives made before them have none, and older servers ignore them. */
+    val chapters: List<ArchiveChapter> = emptyList(),
 ) {
     companion object { const val FORMAT = "wordperch-reader-archive" }
 }
@@ -49,6 +51,10 @@ internal data class ArchiveMark(val bookId: String, val title: String, val mark:
 @Serializable
 internal data class ArchiveRating(val bookId: String, val title: String, val rating: String, val at: Long)
 
+/** A completed chapter: the book, the exact file it was completed in (by its hash), its section, when and how. */
+@Serializable
+internal data class ArchiveChapter(val bookId: String, val title: String, val editionSha256: String, val href: String, val completedAt: Long, val mode: String)
+
 /** What an import put back, and what it couldn't. */
 @Serializable
 internal data class ImportReport(
@@ -57,6 +63,8 @@ internal data class ImportReport(
     val places: Int = 0,
     val marks: Int = 0,
     val ratings: Int = 0,
+    /** Completed chapters put back. */
+    val chapters: Int = 0,
     /** Already on the server, so left as they are. */
     val alreadyHere: Int = 0,
     /** Books in the archive this reader can't open here. */
@@ -131,7 +139,19 @@ internal object ReaderArchiveStore {
             it.setString(1, principal)
             it.executeQuery().use { r -> buildList { while (r.next()) add(ArchiveRating(r.getString(1), titleOf(db, titles, r.getString(1)), r.getString(2), r.getLong(3))) } }
         }
-        return ReaderArchive(exportedAt = now, notes = notes, bookmarks = bookmarks, places = places, marks = marks, ratings = ratings)
+        val chapters = db.prepareStatement("""
+            SELECT e.series_id, c.edition_id, c.href, c.completed_at, c.mode FROM reader_chapter_completion c
+            JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=? ORDER BY e.series_id, c.completed_at, c.href
+        """).use {
+            it.setString(1, principal)
+            it.executeQuery().use { r -> buildList {
+                while (r.next()) {
+                    val book = r.getString(1)
+                    add(ArchiveChapter(book, titleOf(db, titles, book), sha(db, hashes, r.getString(2)), r.getString(3), r.getLong(4), r.getString(5)))
+                }
+            } }
+        }
+        return ReaderArchive(exportedAt = now, notes = notes, bookmarks = bookmarks, places = places, marks = marks, ratings = ratings, chapters = chapters)
     }
 
     /**
@@ -186,7 +206,8 @@ internal object ReaderArchiveStore {
     fun parse(text: String): ReaderArchive {
         val archive = runCatching { json.decodeFromString(ReaderArchive.serializer(), text) }.getOrNull() ?: throw ReaderFailure("invalid_archive")
         if (archive.format != ReaderArchive.FORMAT || archive.version != 1) throw ReaderFailure("invalid_archive")
-        val count = archive.notes.size + archive.bookmarks.size + archive.places.size + archive.marks.size + archive.ratings.size
+        val count = archive.notes.size + archive.bookmarks.size + archive.places.size + archive.marks.size + archive.ratings.size +
+            archive.chapters.size
         if (count > MAX_ITEMS) throw ReaderFailure("invalid_archive")
         return archive
     }
@@ -228,10 +249,11 @@ internal object ReaderArchiveStore {
     /**
      * Puts back what [archive] holds for [principal]: [visible] are the books they can open here, and
      * [editions] maps those with a reading copy to its edition and that file's hash. Nothing already here is changed: a note with the same ID, a bookmark
-     * at the same place, a place in a book already started, a mark or rating already set.
+     * at the same place, a place in a book already started, a mark or rating already set, a chapter already completed.
+     * A completed chapter goes back to the same section of the reader's copy here; a copy without that section skips it.
      */
     fun restore(db: Connection, principal: String, archive: ReaderArchive, visible: Set<String>, editions: Map<String, Pair<String, String>>, now: Long): ImportReport {
-        var notes = 0; var bookmarks = 0; var places = 0; var marks = 0; var ratings = 0; var here = 0
+        var notes = 0; var bookmarks = 0; var places = 0; var marks = 0; var ratings = 0; var chapters = 0; var here = 0
         val missing = LinkedHashSet<String>()
         val unplaced = ArrayList<String>()
         fun edition(anchor: ArchiveAnchor) = editions[anchor.bookId].also { if (it == null) missing += anchor.title }
@@ -291,6 +313,19 @@ internal object ReaderArchiveStore {
             }
             if (added > 0) ratings++ else here++
         }
-        return ImportReport(notes, bookmarks, places, marks, ratings, here, missing.toList(), unplaced.take(50))
+        for (c in archive.chapters) {
+            if (c.mode !in setOf("page", "focus", "listen", "tv", "coverage")) continue
+            val edition = editions[c.bookId]?.first
+            if (edition == null) { missing += c.title; continue }
+            if (textOf(db, edition, c.href) == null) continue
+            val added = db.prepareStatement("""
+                INSERT OR IGNORE INTO reader_chapter_completion(principal_id, edition_id, href, completed_at, mode) VALUES(?,?,?,?,?)
+            """).use {
+                it.setString(1, principal); it.setString(2, edition); it.setString(3, c.href)
+                it.setLong(4, c.completedAt.coerceAtMost(now)); it.setString(5, c.mode); it.executeUpdate()
+            }
+            if (added > 0) chapters++ else here++
+        }
+        return ImportReport(notes, bookmarks, places, marks, ratings, chapters, here, missing.toList(), unplaced.take(50))
     }
 }

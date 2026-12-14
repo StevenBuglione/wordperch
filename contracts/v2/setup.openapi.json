@@ -11255,6 +11255,7 @@
           "places": {"type": "integer"},
           "marks": {"type": "integer"},
           "ratings": {"type": "integer"},
+          "chapters": {"type": "integer"},
           "alreadyHere": {"type": "integer"},
           "missingBooks": {
             "type": "array",

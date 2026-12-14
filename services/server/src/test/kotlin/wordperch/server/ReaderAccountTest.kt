@@ -87,7 +87,7 @@ class ReaderAccountTest {
             ZipInputStream(ByteArrayInputStream(ReaderAccountStore.export(db, "alice", "Alice", 200).bytes)).use { zip ->
                 while (true) { val e = zip.nextEntry ?: break; files[e.name] = zip.readBytes().decodeToString() }
             }
-            assertEquals(setOf("README.txt", "notes.md", "reading.csv", "ask.json", "wordperch.json", "goodreads.csv"), files.keys)
+            assertEquals(setOf("README.txt", "notes.md", "reading.csv", "chapters.csv", "ask.json", "wordperch.json", "goodreads.csv"), files.keys)
             assertTrue("Fear is the mind-killer." in files.getValue("notes.md"))
             assertTrue("The litany." in files.getValue("notes.md"))
             assertTrue("Who is Jessica?" in files.getValue("ask.json"))
@@ -112,7 +112,7 @@ class ReaderAccountTest {
             // Everything, without Ask history, for one book.
             val one = ReaderAccountStore.export(db, "alice", "Alice", 200, ExportOptions(ask = false, book = "dune"))
             val files = unzip(one.bytes)
-            assertEquals(setOf("README.txt", "notes.md", "reading.csv", "wordperch.json"), files.keys)
+            assertEquals(setOf("README.txt", "notes.md", "reading.csv", "chapters.csv", "wordperch.json"), files.keys)
             assertTrue("Fear is the mind-killer." in files.getValue("notes.md") && "Emma" !in files.getValue("notes.md"))
             assertTrue("Emma" !in files.getValue("wordperch.json"))
             // Markdown: a file per note with its id and revision in frontmatter, in the chosen folder.

@@ -268,7 +268,7 @@ internal object ReaderAccountStore {
         val archive = if (o.book == null) fullArchive else fullArchive.copy(
             notes = fullArchive.notes.filter { it.anchor.bookId == o.book }, bookmarks = fullArchive.bookmarks.filter { it.anchor.bookId == o.book },
             places = fullArchive.places.filter { it.anchor.bookId == o.book }, marks = fullArchive.marks.filter { it.bookId == o.book },
-            ratings = fullArchive.ratings.filter { it.bookId == o.book })
+            ratings = fullArchive.ratings.filter { it.bookId == o.book }, chapters = fullArchive.chapters.filter { it.bookId == o.book })
         val archiveJson = ReaderArchiveStore.json.encodeToString(ReaderArchive.serializer(), archive)
         val stem = o.book?.let { "wordperch-" + fileName(titleOf(it)).lowercase().replace(' ', '-') } ?: "wordperch-data"
         if (o.format == "json") return ExportFile(archiveJson.toByteArray(), "$stem.json", zip = false)
@@ -323,6 +323,12 @@ internal object ReaderAccountStore {
                 }
             }
         }
+        // Completed chapters (#181), each with when and how: in Page, Focus, Listen, on the TV, or read through before the record.
+        val chapters = StringBuilder("book,chapter_file,completed,how\n")
+        for (c in archive.chapters) chapters.append(cell(titleOf(c.bookId))).append(',').append(cell(c.href)).append(',')
+            .append(Instant.ofEpochSecond(c.completedAt)).append(',').append(when (c.mode) {
+                "page" -> "Complete chapter"; "focus" -> "Focus"; "listen" -> "Listen"; "tv" -> "TV"; else -> "Read through"
+            }).append('\n')
         val asks = buildJsonArray {
             db.prepareStatement("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at").use {
                 it.setString(1, principal)
@@ -366,6 +372,7 @@ internal object ReaderAccountStore {
             if (o.notes) add(Triple("notes.md", "Your highlights and notes, by book, with the passages they belong to.", notes.toString()))
             if (o.reading) {
                 add(Triple("reading.csv", "Where you are in each book, in WordPerch and in Kavita's own reader.", csv.toString()))
+                add(Triple("chapters.csv", "The chapters you completed, when, and how.", chapters.toString()))
                 if (o.book == null) add(Triple("goodreads.csv", "Your finished, current and up-next books, for Goodreads' import.", ReaderArchiveStore.goodreads(db, principal)))
             }
             if (intelligence != null && intelligence.isNotEmpty())
