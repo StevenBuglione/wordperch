@@ -2,7 +2,7 @@
 
 [Implementation plan](../README.md) · [Intelligence providers](../intelligence/providers.md) · [Intelligence contracts](../intelligence/contracts.md) · [Server map](../../../services/server/README.md)
 
-**Decision record · December 13, 2026 · [#88](https://github.com/StevenBuglione/wordperch/issues/88), under the pluggable platform objective [#87](https://github.com/StevenBuglione/wordperch/issues/87).** This is the founding record for the platform work. [#89](https://github.com/StevenBuglione/wordperch/issues/89) (library), [#96](https://github.com/StevenBuglione/wordperch/issues/96) (AI providers), [#94](https://github.com/StevenBuglione/wordperch/issues/94) (Wasm runtime), [#106](https://github.com/StevenBuglione/wordperch/issues/106) (extension points) and [#154](https://github.com/StevenBuglione/wordperch/issues/154) (agent containers) build on it. The [open questions](#open-questions-for-the-owner) are the owner's to answer. Until they are answered, follow each recommendation given there.
+**Decision record · December 13, 2026 · [#88](https://github.com/StevenBuglione/wordperch/issues/88), under the pluggable platform objective [#87](https://github.com/StevenBuglione/wordperch/issues/87).** This is the founding record for the platform work. [#89](https://github.com/StevenBuglione/wordperch/issues/89) (library), [#96](https://github.com/StevenBuglione/wordperch/issues/96) (AI providers), [#94](https://github.com/StevenBuglione/wordperch/issues/94) (Wasm runtime), [#106](https://github.com/StevenBuglione/wordperch/issues/106) (extension points) and [#154](https://github.com/StevenBuglione/wordperch/issues/154) (agent containers) build on it. The [policy decisions](#policy-decisions) settle third-party plugins, the WebAssembly scope and who supplies recipes.
 
 ## Decision
 
@@ -68,8 +68,8 @@ The device-side personal runtime (`apps/connector`, `apps/personal`, `RuntimeBro
 | --- | --- | --- | --- | --- |
 | **Built-in** | In the server, compiled in | None; it is server code | WordPerch | Kavita, Ollama, HTTP AI providers, device voice |
 | **JAR** | In the server JVM, own class loader | Class visibility only. **Not a security boundary.** | WordPerch, or the owner for code they wrote or audited | Open Library and the test fixtures until the Wasm host replaces them |
-| **Recipe** | A managed container per reader and provider (#154) | Non-root, read-only root, no capabilities, tmpfs work folder, the reader's volume only, egress through core's proxy to the recipe's hosts, tool allowlist | WordPerch (see [question 3](#open-questions-for-the-owner)) | Agent programs only |
-| **Wasm component** (#94) | A Wasm runtime driven by the server | Memory isolation; only the host functions its permissions grant; CPU, memory and time limits | Anyone, through the signed registry (#95) | Third-party plugins and the later slots |
+| **Recipe** | A managed container per reader and provider (#154) | Non-root, read-only root, no capabilities, tmpfs work folder, the reader's volume only, egress through core's proxy to the recipe's hosts, tool allowlist | WordPerch only in 1.0 ([decision 3](#policy-decisions)) | Agent programs only |
+| **Wasm component** (#94) | A Wasm runtime driven by the server | Memory isolation; only the host functions its permissions grant; CPU, memory and time limits | Third parties, through the signed registry (#95), after 1.0 ([decision 1](#policy-decisions)) | Third-party plugins and the later slots |
 | **Native protocol** (#89) | A library server elsewhere that speaks the WordPerch Library Protocol | Network boundary; it sees only what the protocol sends | The library's own developers | Libraries that adopt the protocol |
 
 A recipe contains no code that runs in the server. It is a manifest and a Containerfile: the vendor's official download URL, version, checksum or signature source, launch mode (ACP, stream-JSON or app server), egress hosts and the tool allowlist. Core builds the image, verifies it, runs canaries and owns every flag the program starts with. A Wasm component and a JAR implement the same contract, so a plugin can move from one tier to the other without the reader seeing a difference.
@@ -116,7 +116,7 @@ A plugin package is a manifest plus one payload: none (built-in), a JAR, a recip
 | --- | --- | --- |
 | **Core** | Built-in | Ships with the release. Each provider is still off until the owner enables it and readers consent, as today. |
 | **First party** | JAR, recipe or Wasm, signed by the WordPerch release | Bundled. The owner approves its permissions once per version that changes them. |
-| **Owner-installed** | JAR today; Wasm once #94 lands | The owner uploads it and approves the exact permissions, as `PluginHost.approve` requires now. A JAR is labelled as running with the server's full rights. |
+| **Owner-installed** | JAR today; Wasm once #94 lands | Only with the off-by-default developer setting, labelled "runs with the server's full rights". The owner uploads it and approves the exact permissions, as `PluginHost.approve` requires now. |
 | **Registry** (#95) | Wasm only | Signed by its publisher, approved by the owner, installed by any reader for themselves. |
 
 Every level stays subject to the same policy: the shipped capability list, owner policy, provider permission and reader consent. Plugin metadata can narrow that set but never widen it.
@@ -130,7 +130,7 @@ Each step leaves the server working and is reviewable on its own. Steps 2 to 5 c
 3. **Kavita behind `LibraryProvider`** (#89). Move the Kavita client and its place and trust helpers to a built-in `plugins/kavita` module. `Library` and `Catalog` call the contract. Reader identity moves into core with Kavita as a linked account (#91), so the provider no longer authenticates readers.
 4. **Harness runtime** (#154). Turn `ClaudeSandbox`, `ContainerClaude` and the lab egress proxy into one core runtime that builds and runs recipes. Claude, Antigravity and OpenCode become first-party recipes (#155, #156, #157). The personal runtime and `RuntimeBroker`'s personal path retire when the server-side routes cover their tasks (#96).
 5. **Voice** (#104). Put server narration and dictation behind `VoiceProvider`, with device voices as the fallback.
-6. **Wasm host and registry** (#94, #95). Port Open Library first, then the extension points from #106. JAR upload becomes a developer option once the Wasm host covers the metadata, view and endpoint slots.
+6. **Wasm host and registry** (#94, #95). Port Open Library first, then the extension points from #106. JAR upload stays behind the developer setting.
 7. **Portable server** (#97, #98). The contracts, not the Kotlin interfaces, are what a systems-language server implements.
 
 ## First deliverable: Ollama as a built-in AI provider
@@ -151,10 +151,10 @@ The smallest change that proves the boundary moves real code without changing be
 - The Ollama pin, second-reader denial, consent and cancellation tests from the [Ollama pass condition](../intelligence/providers.md#ollama) still pass.
 - Responses from `/api/v2/providers` and an Explain on the sample stack are unchanged, using synthetic text.
 
-## Open questions for the owner
+## Policy decisions
 
-These are policy choices, not engineering ones. Each has a recommendation, which this record follows until the owner decides otherwise.
+Decided December 13, 2026, by the parent session under authority delegated by the owner. Each answer follows the recommendation this record first proposed.
 
-1. **Are third-party plugins allowed in 1.0?** *Recommendation: no.* 1.0 ships core, built-in providers and first-party plugins signed with the release. Owner-uploaded JARs stay possible behind an off-by-default developer setting that says the plugin runs with the server's full rights. Third-party plugins arrive with the Wasm host and the signed registry (#94, #95). This keeps the principle from #104 that the household owner decides what runs on their server, while making clear what a JAR can reach.
-2. **Should #87's "plugins run only on the server as sandboxed WebAssembly components" be amended?** *Recommendation: yes,* to "Third-party plugin code runs as WebAssembly. WordPerch's own providers are compiled in behind the same contracts. Agent programs run in managed containers from recipes." As a consequence, #96 and #104 would no longer be blocked by #94, and #104 no longer by #95. Their first deliverables need no Wasm host.
-3. **Who may supply a harness recipe in 1.0?** *Recommendation: WordPerch only.* A recipe decides which binary runs and which hosts it may reach, so a changed recipe is a changed sandbox. Owner-edited recipes can follow with their own review, labelled like the unmanaged install in #154.
+1. **No third-party plugins in 1.0.** 1.0 ships core, built-in providers and first-party plugins signed with each release. Owner-uploaded JARs need an off-by-default developer setting labelled "runs with the server's full rights". Third-party plugins come with the Wasm host and the signed registry (#94, #95). This keeps the principle from #104 that the household owner decides what runs on their server, and makes clear what a JAR can reach.
+2. **#87 is amended.** Its "plugins run only on the server as sandboxed WebAssembly components" now reads: "Third-party plugin code runs as WebAssembly. WordPerch's own providers are compiled in behind the same contracts. Agent programs run in managed containers from recipes (#154)." #94 no longer blocks #96 or #104, and #95 no longer blocks #104. Their first deliverables need no Wasm host. Third-party voice plugins still wait for #94 and #95.
+3. **Only WordPerch supplies harness recipes in 1.0.** A recipe decides which binary runs and which hosts it may reach, so a changed recipe is a changed sandbox. Owner-edited recipes come later, with their own review and the "Unmanaged" label from #154.
