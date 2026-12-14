@@ -27,7 +27,7 @@ Apple's App Review Guideline 2.5.2 and Google Play's policy on executable code b
 code that changes their features. A tree of fixed parts, drawn by code that ships in the app, changes nothing the app
 can do: every part is one the store already reviewed. An action is a request to the reader's own server, the same as
 any other WordPerch request. That keeps plugins usable on the iPhone, iPad and Android TV builds without a separate
-review for each plugin. The wider store checklist for plugins is [#105](https://github.com/StevenBuglione/wordperch/issues/105).
+review for each plugin. The wider rules and checklist are in [App store compliance](store-compliance.md) (#105).
 
 ### Alternatives considered
 

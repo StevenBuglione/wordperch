@@ -104,8 +104,8 @@ passages the reader has reached; hooks get only what the reader just did.
 ### Store compliance
 
 Every slot keeps plugin code on the server. Devices receive JSON data and the catalog's parts, never code, so a plugin
-can't change what a reviewed app does. The full checklist is #105; [Plugin UI as data](plugin-ui.md) has the reasons
-for the UI slots.
+can't change what a reviewed app does. The rules and the checklist are in [App store compliance](store-compliance.md) (#105);
+[Plugin UI as data](plugin-ui.md) has the reasons for the UI slots.
 
 ## Planned slots
 
@@ -124,4 +124,4 @@ for the UI slots.
 1. Add it to `ExtensionPoint` with the permissions it needs, and bump `PluginApi.MINOR` with a line in its history.
 2. Give it limits in the host or server, and a fixture plugin that tries to break them.
 3. Add a row to the tables above that names the tests.
-4. If it reaches a device, it uses the view catalog.
+4. If it reaches a device, it uses the view catalog, and it passes the [store checklist](store-compliance.md#checklist-for-a-new-extension-point).

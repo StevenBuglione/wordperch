@@ -50,3 +50,13 @@ kotlin {
         }
     }
 }
+
+// DeviceBundleTest (#105) reads the store builds' build files and sources, so a change to any of them reruns it.
+tasks.named<Test>("desktopTest") {
+    val root = rootProject.layout.projectDirectory
+    inputs.files(root.file("gradle/libs.versions.toml"), fileTree(root) { include("apps/android/**/*.kts", "ui/**/build.gradle.kts", "shared/**/build.gradle.kts") ; exclude("**/build/**") })
+        .withPropertyName("storeBuildFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(root.dir("apps/android/src")) { exclude("**/build/**") }, fileTree(root.dir("apps/ios")) { exclude("**/build/**", "**/*.xcodeproj/**") },
+        fileTree(root.dir("ui")) { include("*/src/**") }, fileTree(root.dir("shared/core/src")), fileTree(root.dir("shared/client/src")))
+        .withPropertyName("storeBuildSources").withPathSensitivity(PathSensitivity.RELATIVE)
+}
