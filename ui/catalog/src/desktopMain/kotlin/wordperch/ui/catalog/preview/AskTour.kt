@@ -5,9 +5,9 @@ import wordperch.ui.catalog.preview.AskTurn.*
 /** The fixed display is the reader's destination. The fourth chapter follows one shared thread. */
 internal fun askTour(display: Viewport): List<TourStep> = buildList {
     var chapter = ""
-    fun begin(title: String, caption: String) {
+    fun begin(title: String, caption: String, books: AskBooks = AskBooks.current) {
         chapter = title
-        add(TourStep(title, display, caption, { sampleAt(Place.CHATS) }))
+        add(TourStep(title, display, caption, { sampleAt(Place.CHATS).apply { chooseBooks(books) } }))
     }
     fun step(label: String, frame: Viewport = display, private: Boolean = false, ms: Int = 3200,
              run: Conversation.() -> Unit) {
@@ -35,7 +35,11 @@ internal fun askTour(display: Viewport): List<TourStep> = buildList {
     step("Back to the story") { back() }
     step("Return to the book") { resumeFromAsk() }
 
-    begin("Study session", "Bring two books together")
+    begin("Study session", "Start an empty chat", AskBooks())
+    step("Choose books") { pickBooks() }
+    step("Ask across your library") { chooseBooks(AskBooks.all) }
+    step("Find a shared theme") { advanceAsk(DISCOVER) }
+    step("Inspect a second source") { askThread.event = 1 }
     step("Compare the two passages") { advanceAsk(COMPARE); askThread.event=0 }
     step("Read the second source") { askThread.event=1 }
     step("Try a question") { advanceAsk(QUIZ) }
@@ -59,13 +63,14 @@ internal fun askTour(display: Viewport): List<TourStep> = buildList {
     step("Continue on iPad", Viewport.TABLET) { link=PhoneLink.OFF; advanceAsk(BOND) }
     step("Follow the same timeline") { advanceAsk(TIME) }
 
-    begin("Everyday questions", "Start without a book")
-    step("Choose the reading context", private=true) { panel=Panel.SCOPE }
-    step("Ask a general question", private=true) { panel=null; scope="No book"; draft=FREE.prompt }
+    begin("Everyday questions", "Start without a book", AskBooks())
+    step("Choose the reading context", private=true) { pickBooks() }
+    step("Ask a general question", private=true) { chooseBooks(AskBooks()); draft=FREE.prompt }
     step("Get a simple answer") { send() }
     step("Pick a model",private=true) { panel=Panel.MODEL }
     step("Attach a passage",private=true) { model=1; panel=Panel.ADD }
-    step("Draft a follow-up",private=true) { panel=null; context=PASSAGE; draft=WAIT.prompt }
+    step("Choose a passage",private=true) { pickBooks(BookPicker.PASSAGES) }
+    step("Draft a follow-up",private=true) { attachClip("$BOOK · Ch. 7"); draft=WAIT.prompt }
     step("Check progress or stop") { ask.retrySample=true; send() }
     step("Keep the question after a failure") { advanceAsk(OFFLINE) }
     step("Retry in place") { retryAsk() }

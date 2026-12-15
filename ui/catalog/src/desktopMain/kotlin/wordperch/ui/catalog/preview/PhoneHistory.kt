@@ -30,66 +30,6 @@ internal fun ThreadTitle(text: String, size: Int, weight: FontWeight = FontWeigh
 }
 
 @Composable
-internal fun PhoneChatList(c: Conversation, modifier: Modifier) {
-    val j = c.journey
-    val results = j.matchingChats(j.chatQuery.text)
-    val filter = j.pick("chatFilter")
-    val heading = listOf("Recent chats", "In this book", "Study", "Archived")[filter]
-    val inner = if (view.short) 2.dp else 8.dp
-    val label = if (view.short) 16f else 17f
-    Column(modifier.fadeEnd(chatPaper).verticalScroll(rememberScrollState()).padding(horizontal = inner)
-        .padding(top = if (view.short) 2.dp else 10.dp, bottom = 12.dp)) {
-        WpText("Ask", 33f, ink, weight = FontWeight.Medium, book = true)
-        Spacer(Modifier.height(if (view.short) 13.dp else 31.dp))
-        Row(Modifier.fillMaxWidth().action("Reading context", shape) { c.panel = Panel.SCOPE }.padding(vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (c.scope != "No book") Jacket(j.book, if (view.short) 32 else 50)
-            else WpIconView(WpIcons.library, 28f, gold)
-            Column(Modifier.weight(1f)) {
-                ThreadTitle(if (c.scope == "No book") "Your library" else titles[j.book], 21, FontWeight.SemiBold)
-                ThreadTitle(c.scope, 15, modifier = Modifier.padding(top = 5.dp), color = gold)
-            }
-            WpIconView(WpIcons.chevronDown, 19f, ink)
-        }
-        Spacer(Modifier.height(if (view.short) 10.dp else 23.dp))
-        if (filter == 0) AskStarters(c)
-        WpText(heading, label, chatMuted, Modifier.padding(bottom = 12.dp))
-        if (c.lab.parked) Link(WpIcons.messageCircle, "Continue book chat", false) {
-            j.away = true
-            c.surface = Surface.CHAT
-            c.resumeDiscussion()
-        }
-        if (results.isEmpty()) {
-            WpText("No conversations here yet.", 17f, ink, Modifier.padding(vertical = 10.dp))
-            Link(WpIcons.list, "Sort and filter") { c.panel = Panel.FILTERS }
-        }
-        results.forEach { i ->
-            val title = j.history[i]
-            val detail = when {
-                j.enabled("Pin $i") -> "Pinned"
-                i == j.recentThread -> "Just now"
-                i < 2 -> "Today"
-                else -> "Yesterday"
-            }
-            val unread = j.enabled("unread$i")
-            Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).action(title, shape) { c.openSession(i) }.padding(vertical = 10.dp)) {
-                    ThreadTitle(title, 18, if (unread) FontWeight.SemiBold else FontWeight.Normal)
-                    ThreadTitle("$BOOK  ·  $detail", 15, modifier = Modifier.padding(top = 4.dp), color = chatMuted)
-                }
-                Box(Modifier.size(44.dp).action("Options for $title") {
-                    j.thread = i
-                    c.visit(MANAGE_CHAT)
-                }, Alignment.CenterEnd) {
-                    if (unread) Spacer(Modifier.size(10.dp).background(Color(0xff4794ef), pill))
-                    else WpIconView(WpIcons.ellipsis, 19f, chatMuted)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun PhoneHistory(c: Conversation, modifier: Modifier) {
     val j = c.journey
     val query = rememberTextFieldState()
@@ -120,23 +60,36 @@ internal fun PhoneHistory(c: Conversation, modifier: Modifier) {
                             j.choose("accountFilter", 0)
                             if (j.enabled("With study cards")) j.toggle("With study cards")
                         }
-                        c.phoneTab(CHATS)
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(17.dp)) {
                         WpIconView(folder, 24f, chatMuted)
-                        ThreadTitle(name, 20)
+                        ThreadTitle(name, 18, modifier = Modifier.weight(1f))
+                        if (j.pick("chatFilter") == id) WpIconView(WpIcons.check, 18f, gold)
                     }
                 }
             }
             WpText(if (query.text.isEmpty()) "Recents" else "Search results", 18f, chatMuted,
                 Modifier.padding(top = 26.dp, bottom = 11.dp), FontWeight.Medium)
+            if (c.lab.parked) Link(WpIcons.messageCircle, "Continue book chat", false) {
+                c.panel = null
+                j.away = true
+                c.surface = Surface.CHAT
+                c.resumeDiscussion()
+            }
             val matches = j.matchingChats(query.text)
             if (matches.isEmpty()) WpText("No matching chats", 17f, chatMuted, Modifier.padding(vertical = 10.dp))
             matches.forEach { i ->
-                Row(Modifier.fillMaxWidth().height(48.dp).action(j.history[i], shape) { c.openSession(i) },
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ThreadTitle(j.history[i], 20, modifier = Modifier.weight(1f))
+                    Column(Modifier.weight(1f).action(j.history[i], shape) { c.openSession(i) }.padding(vertical = 6.dp)) {
+                        ThreadTitle(j.history[i], 18)
+                        ThreadTitle(c.ask.threads[i]?.books?.label ?: BOOK, 14, color = chatMuted)
+                    }
                     if (j.enabled("unread$i")) Spacer(Modifier.size(10.dp).background(Color(0xff4794ef), pill))
                     else if (j.enabled("Pin $i")) WpIconView(WpIcons.star, 17f, chatMuted)
+                    Button(WpIcons.ellipsis, "Options for " + j.history[i], flat = true, glyph = 18) {
+                        j.thread = i
+                        c.visit(MANAGE_CHAT)
+                    }
                 }
             }
         }
@@ -155,7 +108,7 @@ internal fun PhoneHistory(c: Conversation, modifier: Modifier) {
                         field()
                     }
                 })
-            Button(writeChat, "New chat", solid = true, size = 47) { c.discuss() }
+            Button(writeChat, "New chat", solid = true, size = 47) { c.newAsk() }
         }
     }
 }

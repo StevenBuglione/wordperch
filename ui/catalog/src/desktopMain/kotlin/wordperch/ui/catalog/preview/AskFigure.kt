@@ -25,6 +25,7 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
     val body = if (tv) 30f else if (view.split) 18f else 16f
     val gap = if (tv) 31.dp else if (tight) 10.dp else 18.dp
     val block = when (type) {
+        DISCOVER -> "Sources"
         BOND -> "Connections"
         TIME -> "A timeline of trust"
         WHAT_IF -> "Two paths"
@@ -40,6 +41,26 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
             Spacer(Modifier.height(gap))
         }
         when(type) {
+            DISCOVER -> {
+                val ids = thread.latest.books.matches
+                for ((i, id) in ids.withIndex()) {
+                    val active = thread.event == i
+                    val read = c.journey.started(id) || c.journey.finished(id)
+                    Row(Modifier.fillMaxWidth().action("Source " + titles[id], shape) { thread.event = i }
+                        .padding(vertical = if (tv) 15.dp else 8.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        Jacket(id, if (tv) 64 else 40)
+                        Column(Modifier.weight(1f)) {
+                            WpText(titles[id], body, if (active) gold else ink)
+                            WpText(c.journey.limit(id), if (tv) 24f else 14f, wp.colors.text2)
+                        }
+                        WpIconView(if (active) WpIcons.chevronDown else WpIcons.chevronRight, if (tv) 28f else 16f, dim)
+                    }
+                    if (active) WpText(if (read) "“" + sampleBooks[id].excerpt + "”" else sampleBooks[id].summary,
+                        if (tv) 32f else 19f, ink, Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        book = true, lineHeight = 1.35f)
+                }
+            }
             BOND -> {
                 val place = thread.event
                 val progress by animateFloatAsState(place / 2f,tween(if (wp.reduceMotion) 0 else 350))

@@ -16,13 +16,14 @@ class PhoneChatTest {
         onNodeWithText("Sections").assertIsDisplayed()
         onRoot().performTouchInput { swipeLeft(startX = 280f, endX = 20f) }
         onNodeWithText("Sections").assertDoesNotExist()
-        tap("Search conversations")
+        tap("Chat history")
+        onNodeWithContentDescription("Search chats").performClick()
         onNodeWithContentDescription("Search chats").assertIsFocused().performTextInput("harbour map")
         onNodeWithText("Mara and the key").assertDoesNotExist()
         tap("The harbour map")
         runOnIdle { assertEquals(Topic.MAP, c.topic); assertFalse(c.journey.visible) }
         tap("Back")
-        onNodeWithText("Recent chats").assertIsDisplayed()
+        onNodeWithText("Ask anything").assertIsDisplayed()
         tap("Chat history")
         tap("New chat")
         onNodeWithContentDescription("Choose model").assertIsDisplayed()
@@ -41,8 +42,9 @@ class PhoneChatTest {
         tap("Ask")
         onNodeWithText("An unfinished reply").assertIsDisplayed()
         tap("Back")
-        onNodeWithText("New chat").assertIsDisplayed()
+        onNodeWithText("Ask anything").assertIsDisplayed()
         type("A new question")
+        tap("Chat history")
         tap("Why did he stay?")
         onNodeWithText("An unfinished reply").assertIsDisplayed()
         tap("Ask")
@@ -57,6 +59,7 @@ class PhoneChatTest {
         tap("Choose model")
         tap("Opus 5.5")
         runOnIdle { assertEquals(1, c.model); assertTrue(c.inbox) }
+        tap("Chat history")
         tap("Options for Mara and the key")
         tap("Archive")
         onNodeWithText("Mara and the key").assertDoesNotExist()
@@ -81,18 +84,21 @@ class PhoneChatTest {
             onNodeWithContentDescription(label).assertIsDisplayed()
         }
         onNodeWithContentDescription("Back").performClick()
-        onNodeWithText("Recent chats").assertIsDisplayed()
+        onNodeWithText("Ask anything").assertIsDisplayed()
     }
 
     @Test fun aVisualQuestionUsesTheSamePhoneChromeAndResumesFromTheList() = runDesktopComposeUiTest(402, 874) {
         val c = sampleAt(CHATS)
         setContent { Review(c, Viewport.PHONE, paper = false, still = true) }
         fun tap(name: String) = onNodeWithContentDescription(name).performClick()
+        tap("Choose books")
+        tap(BOOK)
         onNode(hasSetTextAction()).performTextInput("Why the key?")
         tap("Send")
         runOnIdle { assertEquals(KINSHIP, c.lab.page) }
         onNodeWithContentDescription("Ask").assertIsSelected()
         tap("Back")
+        tap("Chat history")
         tap("Continue book chat")
         runOnIdle { assertEquals(KINSHIP, c.lab.page); assertTrue(c.lab.visible) }
     }

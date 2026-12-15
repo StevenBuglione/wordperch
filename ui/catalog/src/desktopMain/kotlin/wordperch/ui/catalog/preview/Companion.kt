@@ -20,7 +20,7 @@ import wordperch.ui.tokens.Device
 /** Another viewport on the SAME synthetic state. There is no pairing protocol or microphone. */
 @Composable
 internal fun Companion(c: Conversation, still: Boolean) {
-    if (c.journey.inAsk && (c.panel != null || c.scope == "No book") && c.surface != Surface.VOICE) {
+    if (c.journey.inAsk && (c.panel != null || c.askBooks.free) && c.surface != Surface.VOICE) {
         Review(c, Viewport.PHONE, paper = false, still = still)
         return
     }

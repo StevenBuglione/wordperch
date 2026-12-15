@@ -14,18 +14,30 @@ internal enum class AskTurn(val prompt: String, val title: String, val answer: S
     BOND("What about her mother?", "Two kinds of trust", "Elin taught Mara how to read the water. Jory showed her she could count on him. At the gate, she needs both."),
     TIME("When did that change?", "How trust grew", "Follow the promise from Elin’s first lesson to the moment Mara hands over the key."),
     WHAT_IF("What if Jory had left?", "An unguarded gate", "Mara might have kept the key and missed the crossing. This is one possible reading, outside the story."),
+    DISCOVER("How does the sea shape the stories in my library?", "Across your library", "In one book the tide sets a deadline. In another, a lighthouse calls someone home. Read the science behind both in A World of Tides."),
     COMPARE("Compare how the two books use tides.", "Two ways to read the tide", "Mara uses the tide as a clock. Cal West explains the forces behind that clock. One book gives us a deadline, the other a cause."),
     QUIZ("Test me on the difference.", "Quick check", "Which book explains why the water level changes?"),
     GUIDE("Make me a study guide.", "Reading the tide", "Use these two passages to connect the science to the story."),
     WAIT("How can I remember this idea?", "Finding a connection", "Checking the attached passage…"),
     OFFLINE("How can I remember this idea?", "Connection interrupted", "Your question and attachment are still here. Retry when you’re ready."),
     RESULT("How can I remember this idea?", "A memory cue", "Pair a detail with a question. For each tide line, ask “How much time is left?” Then close the book and try to recall the answer."),
+    CLIPS("How should I study this?", "Your selection", "Try explaining the selection in one sentence. Then look back and find the detail that best supports your explanation."),
     FREE("Help me remember more of what I read.", "Remembering what you read", "After a chapter, close the book and explain one idea in your own words. Tomorrow, try recalling it before you look back.")
 }
 
+/** Changing the next question's sources or model must never relabel an earlier answer. */
+internal data class AskExchange(
+    val turn: AskTurn, val question: String, val books: AskBooks, val clips: String, val model: Int
+) {
+    val answer get() = if (turn == AskTurn.DISCOVER) books.answer else turn.answer
+    val heading get() = if (turn == AskTurn.DISCOVER) books.heading else turn.title
+}
+
 internal class AskThread {
-    val path = mutableStateListOf<AskTurn>()
-    val questions = mutableStateListOf<String>()
+    val messages = mutableStateListOf<AskExchange>()
+    val path get() = messages.map { it.turn }
+    val latest get() = messages.last()
+    var books by mutableStateOf(AskBooks.current)
     var expanded by mutableStateOf(false)
     var figureHidden by mutableStateOf(false)
     var figureFull by mutableStateOf(false)
@@ -34,15 +46,13 @@ internal class AskThread {
     var activity by mutableStateOf(false)
     var saved by mutableStateOf(false)
     var title by mutableStateOf("")
-    val prompt get() = questions.lastOrNull().orEmpty()
-    val turn get() = path.lastOrNull()
-    fun show(next: AskTurn, text: String) {
-        if (turn == AskTurn.WAIT || turn == AskTurn.OFFLINE) {
-            path.removeLast()
-            questions.removeLast()
-        }
-        path.add(next)
-        questions.add(text)
+    val prompt get() = messages.lastOrNull()?.question.orEmpty()
+    val turn get() = messages.lastOrNull()?.turn
+    fun show(next: AskTurn, text: String, attached: String, model: Int) {
+        if (turn == AskTurn.WAIT || turn == AskTurn.OFFLINE) messages.removeLast()
+        if (next == AskTurn.DISCOVER || next == AskTurn.COMPARE) event = 0
+        else if (next == AskTurn.BOND) event = 1
+        messages.add(AskExchange(next, text, books, attached, model))
         expanded = false
         figureHidden = false
         figureFull = false
@@ -53,7 +63,13 @@ internal class AskThread {
         figureFull -> { figureFull = false; true }
         activity -> { activity = false; true }
         expanded -> { expanded = false; true }
-        path.size > 1 -> { path.removeLast(); questions.removeLast(); figureHidden = false; true }
+        messages.size > 1 -> {
+            messages.removeLast()
+            books = latest.books
+            event = 0
+            figureHidden = false
+            true
+        }
         else -> false
     }
 }
@@ -67,6 +83,8 @@ internal class AskSession {
     var privateView by mutableStateOf(false)
     var showVoiceEnd by mutableStateOf(false)
     var voiceOrigin by mutableStateOf(Surface.ASK)
+    var initialBooks by mutableStateOf<AskBooks?>(null)
+    var picker by mutableStateOf(BookPicker.BOOKS)
     var onTv by mutableStateOf(false)
     var focus by mutableStateOf("")
     var pairedSource by mutableStateOf(false)
@@ -90,7 +108,7 @@ internal val Conversation.askThread get() = ask.thread
 internal val Conversation.askLanding get() = inbox || surface == Surface.ASK
 internal val Conversation.askTurn get() = if (askLanding) null else askThread.turn
 
-internal fun Conversation.newAsk() {
+internal fun Conversation.newAsk(clear: Boolean = true) {
     if (journey.away) { rememberThread(); journey.away = false }
     panel = null
     if (!journey.inAsk) journey.tab(CHATS)
@@ -101,16 +119,23 @@ internal fun Conversation.newAsk() {
     turns.clear()
     temporary = false
     typing = false
+    if (clear) {
+        ask.initialBooks = AskBooks()
+        draft = ""
+        context = ""
+    }
     ask.historyPinned = false
 }
 
 internal fun Conversation.advanceAsk(next: AskTurn, text: String = next.prompt) {
+    val books = if (next == AskTurn.COMPARE) AskBooks.tides else askBooks
     val first = askLanding
     if (first) {
         beginMessage()
+        ask.initialBooks = null
         if (!temporary) {
             activeThread = journey.history.size
-            journey.history.add(if (text != next.prompt) text.take(80) else if (next.recap) "The story so far" else next.title)
+            journey.history.add(if (text != next.prompt) text.take(80) else if (next.recap) "The story so far" else if (next == AskTurn.DISCOVER) books.heading else next.title)
             journey.recentThread = activeThread
         }
         question = text
@@ -120,7 +145,9 @@ internal fun Conversation.advanceAsk(next: AskTurn, text: String = next.prompt) 
         turns.add(text)
     }
     if (activeThread >= 0 && !temporary) ask.threads[activeThread] = askThread
-    askThread.show(next, text)
+    askThread.books = books
+    askThread.show(next, text, context, model)
+    if (next != AskTurn.WAIT && next != AskTurn.OFFLINE) context = ""
     if (next != AskTurn.WAIT) ask.retrySample = false
     if (next != AskTurn.OFFLINE) ask.stopped = false
     surface = Surface.CHAT
@@ -135,16 +162,18 @@ internal fun Conversation.askFromInput(text: String): Boolean {
     val query = text.lowercase()
     val next = when {
         ask.retrySample -> AskTurn.WAIT
-        scope == "No book" && context.isEmpty() -> AskTurn.FREE
-        "compare" in query || "both books" in query -> AskTurn.COMPARE
-        "quiz" in query || "test me" in query -> AskTurn.QUIZ
-        "study guide" in query -> AskTurn.GUIDE
+        context.isNotBlank() -> AskTurn.CLIPS
+        askBooks.free -> AskTurn.FREE
+        askBooks == AskBooks.tides && "quiz" in query -> AskTurn.QUIZ
+        askBooks == AskBooks.tides && "study guide" in query -> AskTurn.GUIDE
+        askBooks == AskBooks.tides -> AskTurn.COMPARE
+        askBooks != AskBooks.current -> AskTurn.DISCOVER
         "catch me up" in query || "recap" in query -> AskTurn.RETURN
         "timeline" in query || "when did" in query -> AskTurn.TIME
         "what if" in query -> AskTurn.WHAT_IF
         "mother" in query || "relation" in query || "connect" in query -> AskTurn.BOND
         "trust" in query || "stay" in query -> AskTurn.WHY
-        scope == "No book" || "remember" in query -> AskTurn.FREE
+        "remember" in query -> AskTurn.RESULT
         askTurn != null -> if (askTurn == AskTurn.WHY) AskTurn.BOND else AskTurn.WHY
         else -> return false
     }
@@ -184,14 +213,14 @@ internal fun Conversation.askBack(): Boolean {
         surface == Surface.VOICE -> ask.showVoiceEnd = true
         !askLanding && askThread.rewind() -> ask.focus = ""
         ask.historyPinned -> ask.historyPinned = false
-        journey.away -> newAsk()
+        journey.away -> newAsk(clear = false)
         else -> journey.tab(HOME)
     }
     return true
 }
 
 internal fun Conversation.askVoice() {
-    ask.voiceOrigin = if (askLanding) Surface.ASK else Surface.CHAT
+    ask.voiceOrigin = if (inbox) Surface.ASK else Surface.CHAT
     ask.showVoiceEnd = false
     ask.pairedSource = false
     panel = null
@@ -206,5 +235,5 @@ internal fun Conversation.finishAskVoice(keep: Boolean) {
     ask.pairedSource = false
     surface = ask.voiceOrigin
     if (surface == Surface.ASK) journey.away = false
-    if (keep) advanceAsk(AskTurn.WHY)
+    if (keep) advanceAsk(sampleTurn, samplePrompt)
 }

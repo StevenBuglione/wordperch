@@ -17,14 +17,19 @@ internal fun AskTheatre(c: Conversation) {
     val invite = c.link == PhoneLink.INVITED
     val landing = c.askLanding
     val turn = c.askTurn
+    val books = c.askBooks
+    if (c.panel == Panel.SCOPE && desk.picker == BookPicker.BOOKS) return AskBookPicker(c)
     val tvPrivate = desk.privateView || desk.reviewSave || c.panel != null && c.panel != Panel.SOURCE ||
         !landing && (turn == null || c.temporary)
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=42.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (landing && !invite && !c.typing && !tvPrivate) AppHeader(c, Place.CHATS)
         else Row(Modifier.fillMaxWidth().height(106.dp),verticalAlignment=Alignment.CenterVertically) {
-            if (c.scope == "No book") WpText("Ask", if (wp.isTv) 38f else 22f, ink, book = true)
-            else BookIdentity(c)
+            if (!tvPrivate) {
+                TvButton(WpIcons.bookOpen, books.label) { c.pickBooks() }
+                Spacer(Modifier.width(18.dp))
+                TvButton(WpIcons.penLine, "New chat") { c.newAsk() }
+            }
             Spacer(Modifier.weight(1f))
             if (linked) WpText("Phone connected",25f,gold,Modifier.padding(end=32.dp))
             TvButton(WpIcons.chevronLeft,"Back") { c.back() }
@@ -46,11 +51,17 @@ internal fun AskTheatre(c: Conversation) {
             c.panel == Panel.SOURCE -> TvSource(c)
             landing -> {
                 Column(center, horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                    Jacket(c.journey.book, 212)
-                    WpText(titles[c.journey.book],84f,ink,Modifier.padding(top=25.dp),book=true,letterSpacing=(-1.4f))
-                    WpText(c.scope,29f,wp.colors.text2,Modifier.padding(top=6.dp,bottom=35.dp))
+                    AskJackets(books, 200)
+                    WpText(if (books.free) "What’s on your mind?" else books.label, 76f, ink,
+                        Modifier.padding(top=25.dp), book=true, letterSpacing=(-1.4f))
+                    Row(Modifier.action("Reading context") { c.pickBooks() }.padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        WpText(if (books.free) "Choose books" else books.detail(c.journey),29f,wp.colors.text2)
+                        WpIconView(WpIcons.chevronDown, 26f, gold)
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TvButton(WpIcons.audioLines, "Ask about this book", desk.focus == "") { c.askVoice() }
+                        TvButton(WpIcons.audioLines, if (books.ids.size == 1) "Ask about this book" else "Start voice", desk.focus == "") { c.askVoice() }
                         TvButton(keyboard, "Type", desk.focus == "type") { desk.focus = "type"; c.typing=true }
                         TvButton(WpIcons.smartphone, if(linked) "Phone connected" else "Use phone",desk.focus=="phone") {
                             desk.focus="phone"
@@ -67,9 +78,12 @@ internal fun AskTheatre(c: Conversation) {
                             WpText(label, 29f, wp.colors.text2)
                         }
                     }
-                    suggestion("Catch me up", WpIcons.history, RETURN)
-                    suggestion("Why did Mara trust Jory?", WpIcons.users, WHY)
-                    suggestion("Compare books", WpIcons.bookOpen, COMPARE)
+                    if (books == AskBooks.current) {
+                        suggestion("Catch me up", WpIcons.history, RETURN)
+                        suggestion("Why did Mara trust Jory?", WpIcons.users, WHY)
+                    } else TvButton(WpIcons.lightbulb, c.samplePrompt) { c.advanceAsk(c.sampleTurn, c.samplePrompt) }
+                    if (!books.library) TvButton(WpIcons.library, "My library") { c.chooseBooks(AskBooks.all) }
+                    if (books != AskBooks.current && !books.free) TvButton(WpIcons.penLine, "New chat") { c.newAsk() }
                 }
             }
             else -> {
@@ -90,13 +104,12 @@ internal fun AskTalk(c: Conversation) {
     val desk = c.ask
     val end = desk.showVoiceEnd
     val speaking = c.speaking && !c.muted
-    val question = if (speaking) WHY.prompt else if(c.muted) "Muted"
+    val question = if (speaking) c.samplePrompt else if(c.muted) "Muted"
         else if(c.link == PhoneLink.CONNECTED) "Listening on your phone" else "Listening"
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=gutter,vertical=if(short) 0.dp else 18.dp),
         horizontalAlignment=Alignment.CenterHorizontally) {
         if (!short) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            if (c.scope == "No book") WpText("Ask", if (wp.isTv) 38f else 22f, ink, book = true)
-            else BookIdentity(c)
+            ThreadTitle(c.askBooks.label, if (wp.isTv) 36 else 19, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.weight(1f))
             if (c.link==PhoneLink.CONNECTED) WpIconView(WpIcons.smartphone,if(tv) 36f else 22f,gold)
         }
@@ -110,7 +123,11 @@ internal fun AskTalk(c: Conversation) {
                     Modifier.padding(vertical=20.dp),align=TextAlign.Center)
             } else {
                 WpText(question, if(tv) 35f else 19f,wp.colors.text2,align=TextAlign.Center)
-                if (speaking) WpText("He stayed at the gate long after his watch ended. She knew he’d keep his word.",
+                if (speaking) WpText(when (c.sampleTurn) {
+                    WHY -> "He stayed at the gate long after his watch ended. She knew he’d keep his word."
+                    DISCOVER -> c.askBooks.answer
+                    else -> c.sampleTurn.answer
+                },
                     h,ink,Modifier.padding(top=if(short) 8.dp else 22.dp),book=true,align=TextAlign.Center,lineHeight=1.2f)
                 Ribbon(c,Modifier.fillMaxWidth().height(when {tv -> 264.dp;short -> 76.dp;wide -> 173.dp;else -> 130.dp}))
                 WpText(if(c.muted) "Microphone off" else if(speaking) "Speaking" else "Voice preview",
@@ -160,9 +177,9 @@ internal fun AskRemote(c: Conversation) {
             Column(Modifier.padding(16.dp)) { SourceText(c) }
             Link(WpIcons.chevronLeft,"Return to remote") { desk.pairedSource=false }
         } else {
-            Jacket(c.journey.book,114)
-            WpText(titles[c.journey.book],34f,ink,Modifier.padding(top=20.dp),book=true)
-            WpText(c.scope,16f,dim)
+            AskJackets(c.askBooks, 114)
+            WpText(c.askBooks.label,34f,ink,Modifier.padding(top=20.dp),book=true)
+            WpText(c.askBooks.detail(c.journey),16f,dim)
             Spacer(Modifier.height(32.dp))
             if (!linked) {
                 WpText("Only questions you send and their answers appear on TV. Your notes stay private.",18f,
@@ -176,9 +193,9 @@ internal fun AskRemote(c: Conversation) {
                 Link(WpIcons.x, "Discard") { c.finishAskVoice(false) }
             } else if (voice) {
                 Ribbon(c,Modifier.fillMaxWidth().height(100.dp))
-                WpText(if(c.speaking) WHY.prompt else "Listening",18f,ink)
+                WpText(if(c.speaking) c.samplePrompt else "Listening",18f,ink)
                 if (c.speaking) {
-                    Link(WpIcons.bookOpen,"Check passage privately") { desk.pairedSource=true }
+                    if (c.askBooks == AskBooks.current) Link(WpIcons.bookOpen,"Check passage privately") { desk.pairedSource=true }
                     Link(WpIcons.bookmark,"Save to Chats") { c.finishAskVoice(true) }
                 } else Link(WpIcons.check,"Finish question") { c.speaking=true }
                 Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -189,8 +206,8 @@ internal fun AskRemote(c: Conversation) {
                 }
             } else {
                 if(c.askTurn!=null) {
-                    WpText(c.askTurn!!.answer,18f,ink, lineHeight=1.4f)
-                    Link(WpIcons.bookOpen,"Check passage privately") { desk.pairedSource=true }
+                    WpText(c.askThread.latest.answer,18f,ink, lineHeight=1.4f)
+                    if (c.askBooks == AskBooks.current) Link(WpIcons.bookOpen,"Check passage privately") { desk.pairedSource=true }
                 }
                 ChoicePill("Talk",solid=true,icon=WpIcons.audioLines) { c.askVoice() }
                 Spacer(Modifier.height(24.dp))

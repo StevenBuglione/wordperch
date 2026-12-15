@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -26,7 +27,8 @@ internal fun AskWorkspace(c: Conversation) {
     val landing = c.askLanding
     val voice = c.surface == Surface.VOICE
     val backdrop by animateFloatAsState(when {
-        voice || c.scope == "No book" -> 0f
+        voice -> 0f
+        c.askBooks.free -> .32f
         landing -> 1f
         c.askTurn?.recap == true -> .54f
         tv -> .29f
@@ -52,7 +54,7 @@ internal fun AskWorkspace(c: Conversation) {
     }
     Box(Modifier.fillMaxSize().background(canvas)) {
         Box(Modifier.matchParentSize().wpGlassSource(light).graphicsLayer { alpha = backdrop }) {
-            CoverLight(c.journey.book, false)
+            CoverLight(c.askBooks.ids.firstOrNull() ?: c.journey.lastRead ?: 0, false)
         }
         CompositionLocalProvider(LocalGlass provides light, LocalTarget provides tv) {
             when {
@@ -66,7 +68,9 @@ internal fun AskWorkspace(c: Conversation) {
                     }
                     AskFigure(c, Modifier.widthIn(max = 880.dp).fillMaxSize().padding(32.dp))
                 }
-                else -> Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter)) {
+                else -> Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter)
+                    .then(if (overlay != null && !source && !(drawer && beside) || desk.reviewSave)
+                        Modifier.clearAndSetSemantics {} else Modifier)) {
                     Box(Modifier.fillMaxWidth()) {
                         AppHeader(c, CHATS)
                         if (view.w >= 760) {
@@ -92,7 +96,7 @@ internal fun AskWorkspace(c: Conversation) {
                             }
                             val measure = Modifier.widthIn(max = 716.dp).fillMaxWidth()
                             if (landing) {
-                                AskEntrance(c, measure.weight(1f))
+                                AskWelcome(c, measure.weight(1f))
                             } else {
                                 Row(measure.heightIn(min = if (view.h <= 650) 48.dp else 66.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
@@ -139,76 +143,99 @@ internal fun AskWorkspace(c: Conversation) {
 
 @Composable
 internal fun AskContext(c: Conversation, compact: Boolean = false) {
-    val j = c.journey
-    val free = c.scope == "No book"
-    Row(Modifier.action("Reading context") { c.panel = Panel.SCOPE }
-        .heightIn(min = 46.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (compact && !free) Jacket(j.book, 28)
-        else WpIconView(if (free) WpIcons.library else WpIcons.bookOpen, 17f, gold)
-        if (compact && !free) Column(Modifier.weight(1f, fill = false)) {
-            ThreadTitle(titles[j.book], 18, FontWeight.SemiBold)
-            ThreadTitle(c.scope, 14, color = wp.colors.text2)
-        } else WpText(if (free) "Add a book" else c.scope, 16f, wp.colors.text2)
-        WpIconView(WpIcons.chevronDown, 16f, wp.colors.text2)
+    val books = c.askBooks
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f, fill = false).action("Reading context") { c.pickBooks() }
+            .heightIn(min = 46.dp).padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (compact && books.ids.size == 1) Jacket(books.ids.first(), 28)
+            else WpIconView(if (books.library) WpIcons.library else WpIcons.bookOpen, 17f, gold)
+            Column(Modifier.weight(1f, fill = false)) {
+                ThreadTitle(when {
+                    books.free -> "Choose books"
+                    compact -> books.label
+                    else -> books.detail(c.journey)
+                }, if (compact) 17 else 15, color = if (compact) ink else wp.colors.text2)
+                if (compact && !books.free && view.device != Device.PHONE)
+                    ThreadTitle(books.detail(c.journey), 14, color = wp.colors.text2)
+            }
+            WpIconView(WpIcons.chevronDown, 15f, wp.colors.text2)
+        }
+        if (!books.free) Button(WpIcons.x, "Remove books", flat = true, glyph = 15) { c.chooseBooks(AskBooks()) }
     }
 }
 
 @Composable
-private fun AskEntrance(c: Conversation, modifier: Modifier) {
+internal fun AskJackets(books: AskBooks, size: Int) {
+    val ids = books.matches.take(3)
+    if (ids.isEmpty()) return
+    Box(Modifier.width((size * (1 + (ids.size - 1) * .63f)).dp), Alignment.Center) {
+        for (i in ids.indices.reversed()) {
+            val offset = (i - ids.lastIndex / 2f)
+            Jacket(ids[i], size, Modifier.offset(x = (offset * size * .63f).dp).graphicsLayer {
+                rotationZ = offset * 8f
+                scaleX = if (i == 0) 1f else .94f
+                scaleY = scaleX
+            })
+        }
+    }
+}
+
+@Composable
+internal fun AskWelcome(c: Conversation, modifier: Modifier) {
+    val phone = view.device == Device.PHONE
     val short = view.h < 700
-    val free = c.scope == "No book"
-    val book = c.journey.book
-    val size = when { short -> 85; view.portraitTablet -> 176; view.h >= 900 -> 150; else -> 117 }
+    val books = c.askBooks
+    val size = when { short -> 78; phone -> 105; view.portraitTablet -> 168; view.h >= 900 -> 141; else -> 110 }
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        if (!free) {
-            Jacket(book, size, Modifier.action("Book details", shape) { c.visit(DETAIL) })
-            Spacer(Modifier.height(if (short) 12.dp else 24.dp))
+        if (!books.free && !view.short) {
+            AskJackets(books, size)
+            Spacer(Modifier.height(if (short) 14.dp else 25.dp))
         }
         WpText(when {
-            c.temporary -> "Temporary chat"
-            free -> "What’s on your mind?"
-            else -> titles[book]
-        }, if (short) 38f else if (view.wide) 57f else 47f, ink, book = true, align = TextAlign.Center)
-        AskContext(c)
-        Spacer(Modifier.height(if (short) 8.dp else 24.dp))
-        Composer(c)
-        Spacer(Modifier.height(if (short) 2.dp else 12.dp))
-        AskStarters(c)
-        if (view.h >= 795 && !free) {
-            val i = c.journey.matchingChats("").firstOrNull()
-            if (i != null) Row(Modifier.padding(top = if (view.portraitTablet) 54.dp else 22.dp)
-                .heightIn(min = 46.dp).action("Continue conversation") { c.openSession(i) }.padding(horizontal=16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                WpIconView(WpIcons.history, 16f, dim)
-                WpText("Continue", 15f, dim)
-                ThreadTitle(c.journey.history[i], 15, modifier = Modifier.weight(1f, fill = false))
-                WpIconView(WpIcons.chevronRight, 14f, dim)
-            }
+            c.temporary && books.free -> "Temporary chat"
+            books.free -> "What’s on your mind?"
+            else -> books.label
+        }, when { phone -> if (view.w < 380) 30f else 33f; short -> 38f; view.wide -> 55f; else -> 46f },
+            ink, book = true, align = TextAlign.Center)
+        if (!books.free) AskContext(c)
+        if (!phone) {
+            Spacer(Modifier.height(if (short) 12.dp else 27.dp))
+            Composer(c)
         }
+        Spacer(Modifier.height(if (view.short) 4.dp else 16.dp))
+        AskStarters(c)
     }
 }
 
 @Composable
-internal fun AskStarters(c: Conversation) {
+private fun AskStarters(c: Conversation) {
     val phone = view.device == Device.PHONE
-    val gap = if (phone) 9.dp else 20.dp
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = if (phone) 16.dp else 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(gap)) {
-        @Composable fun option(name: String, icon: WpIcon, turn: AskTurn) {
-            Row(Modifier.heightIn(min = 46.dp).action(name) { c.advanceAsk(turn) }
-                .padding(horizontal = if (phone) 4.dp else 8.dp),
+    val books = c.askBooks
+    Row(horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 16.dp)) {
+        @Composable fun option(name: String, icon: WpIcon, click: () -> Unit) {
+            Row(Modifier.heightIn(min = 46.dp).action(name, click = click)
+                .padding(horizontal = if (phone) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 WpIconView(icon, if (phone) 16f else 18f, gold)
-                WpText(name, if (phone) 14f else 16f, wp.colors.text2)
+                WpText(name, if (phone) 15f else 16f, wp.colors.text2)
             }
         }
-        if (c.scope == "No book") option("How do I remember more?", WpIcons.lightbulb, AskTurn.FREE)
-        else {
-            option("Catch me up", WpIcons.history, AskTurn.RETURN)
-            option(if (phone) "People" else "Who’s who", WpIcons.users, AskTurn.BOND)
-            option(if (phone) "Study" else "Compare books", WpIcons.bookOpen, AskTurn.COMPARE)
+        when (books) {
+            AskBooks() -> {
+                option("Choose books", WpIcons.bookOpen) { c.pickBooks() }
+                option("My library", WpIcons.library) { c.chooseBooks(AskBooks.all) }
+            }
+            AskBooks.current -> {
+                option("Catch me up", WpIcons.history) { c.advanceAsk(AskTurn.RETURN) }
+                option("Who’s who", WpIcons.users) { c.advanceAsk(AskTurn.BOND) }
+            }
+            else -> option(when {
+                books.library -> "Find a theme across books"
+                books.ids.size == 1 -> "What’s this book about?"
+                else -> "Compare books"
+            }, WpIcons.bookOpen) { c.advanceAsk(c.sampleTurn, c.samplePrompt) }
         }
     }
 }
@@ -230,7 +257,7 @@ internal fun AskHistory(c: Conversation, modifier: Modifier) {
         Field(query, "Search chats")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             Link(adjust, "Filters", false) { c.panel = Panel.FILTERS }
-            Button(WpIcons.penLine, "New chat", flat = true) { c.newAsk() }
+            if (!view.wide) Button(WpIcons.penLine, "New chat", flat = true) { c.newAsk() }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val items = j.matchingChats(query.text)
@@ -247,7 +274,7 @@ internal fun AskHistory(c: Conversation, modifier: Modifier) {
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).action(j.history[i], shape) { c.openSession(i) }.padding(8.dp)) {
                         ThreadTitle(j.history[i], 16)
-                        ThreadTitle(BOOK, 13, color = dim)
+                        ThreadTitle(c.ask.threads[i]?.books?.label ?: BOOK, 13, color = dim)
                     }
                     Button(WpIcons.ellipsis, "Options for " + j.history[i], flat = true, glyph = 17) {
                         j.thread = i

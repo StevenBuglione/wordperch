@@ -166,7 +166,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| [Ask](README.md#review-ask) | #211, #216, #240, #244, #247 | Run the five scripted stories. Try the conversation drawer on a phone, a citation beside a thread on a wide screen, and a TV question with the remote. Voice and handoff use sample state. |
+| [Ask](README.md#review-ask) | #211, #215, #216, #240, #242, #244, #247 | Run the five scripted stories. Start without a book, choose a title, compare several or explore My library. Attach a note or passage with **+**. Try the conversation drawer on a phone, a citation beside a thread on a wide screen, and a TV question with the remote. Voice and handoff use sample state. |
 | Chat options | #243, #244 | Pin, duplicate, archive or confirm removal. Rename, export and unread state remain partial. |
 | Context & commands | #60, #215, #227, #242 | Pick several sources. Remove one in chat without losing the draft. Try Book explorer from the shortcuts. Uploads and slash commands remain open. |
 | Message versions | #240, #243 | Switch versions, rerun, fork or edit. Copy and feedback controls remain incomplete. |

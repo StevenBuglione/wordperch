@@ -131,7 +131,9 @@ internal class Conversation(scene: Scene) {
     }
 
     fun startTemporary() {
+        val books = askBooks
         discuss()
+        askThread.books = books
         temporary = true
     }
 
@@ -222,12 +224,14 @@ internal class Conversation(scene: Scene) {
     fun beginMessage() {
         if (!inbox) return
         val text = draft
+        val books = askBooks
         val attached = context
         draft = ""
         context = ""
         discuss()
         draft = text
         context = attached
+        askThread.books = books
     }
 
     fun talk(preview: String? = null) {

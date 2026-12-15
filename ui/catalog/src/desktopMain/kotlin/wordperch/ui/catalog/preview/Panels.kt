@@ -24,7 +24,7 @@ import wordperch.ui.kit.*
 internal fun Overlay(c: Conversation, panel: Panel) {
     val history = panel == Panel.HISTORY
     val modal = view.split || view.short
-    val picker = view.split && view.h - view.top - view.bottom >= 640 && c.surface != Surface.VOICE &&
+    val picker = !c.journey.inAsk && view.split && view.h - view.top - view.bottom >= 640 && c.surface != Surface.VOICE &&
         panel in listOf(Panel.MODEL, Panel.ALL, Panel.EFFORT)
     val add = panel == Panel.ADD && !view.short && !wp.isTv
     val position = when {
@@ -66,6 +66,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
             .clip(shape).background(sheet).pointerInput(Unit) { detectTapGestures {} }
             .padding(top = if (history) view.top.dp else 0.dp, bottom = if ((!modal || history) && !add) view.bottom.dp else 0.dp)) {
             when {
+                panel == Panel.SCOPE && c.journey.inAsk && !c.lab.visible -> AskBookPicker(c)
                 history -> if (c.journey.inAsk) AskHistory(c, Modifier.width(340.dp)) else History(c)
                 add -> Box(Modifier.verticalScroll(rememberScrollState())) { AddContext(c) }
                 else -> PanelContent(c, panel)
@@ -258,6 +259,7 @@ private fun Search(input: TextFieldState, hint: String) {
 
 @Composable
 private fun AddContext(c: Conversation) {
+    if (c.journey.inAsk && !c.lab.visible) return AskAdd(c)
     Group {
         Option("Passage", "Chapter 7 · The crossing", WpIcons.textQuote) { c.context = PASSAGE; c.panel = null }
         Option("Note", "Chapter 3 · A promise", WpIcons.notebookPen) { c.context = NOTE; c.panel = null }

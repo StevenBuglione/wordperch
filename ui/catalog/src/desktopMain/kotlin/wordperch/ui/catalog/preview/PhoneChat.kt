@@ -103,7 +103,8 @@ internal fun PhoneChat(c: Conversation, visual: Boolean) {
         }
         Box(Modifier.fillMaxSize().offset(x = width * amount).clip(corners).background(chatPaper)
             .then(if (amount > 0f) Modifier.border(1.dp, ink.copy(.11f), corners)
-                  .clearAndSetSemantics {} else Modifier)) {
+                  .clearAndSetSemantics {} else if (c.panel != null || c.ask.reviewSave)
+                      Modifier.clearAndSetSemantics {} else Modifier)) {
             PhoneChatPage(c, visual)
             if (amount > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(.59f * amount))
                 .clickable(interactionSource = null, indication = null) { c.panel = null })
@@ -127,12 +128,27 @@ internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
     val short = view.short
     val showComposer = !visual || c.lab.tray == null || c.lab.tray == Tray.VOICE
     val j = c.journey
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (inbox || start) .63f else .26f }) {
-        CoverLight(j.book, false)
+    val ask = j.inAsk && !visual
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (ask && c.askBooks.free) .24f else if (inbox || start) .63f else .26f }) {
+        CoverLight(if (ask) c.askBooks.ids.firstOrNull() ?: j.lastRead ?: 0 else j.book, false)
     }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().height(if (short) 52.dp else 62.dp),
+        if (ask) {
+            Row(Modifier.fillMaxWidth().height(if (short) 50.dp else 60.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (inbox) PhoneCircle(menu, "Chat history") { c.focusSearch = false; c.panel = Panel.HISTORY }
+                else PhoneCircle(WpIcons.chevronLeft, "Back") { c.backFromChat() }
+                if (short && !inbox && !start && !c.askBooks.free) {
+                    Box(Modifier.weight(1f)) { AskContext(c, compact = true) }
+                } else Spacer(Modifier.weight(1f))
+                ModelPill(c)
+                Spacer(Modifier.weight(1f))
+                if (!inbox) Button(WpIcons.penLine, "New chat", flat = true) { c.newAsk() }
+                Button(WpIcons.ellipsis, "Chat options", flat = true) { c.panel = Panel.CHAT_MENU }
+            }
+            if (!short && !inbox && !start && !c.askBooks.free) AskContext(c, compact = true)
+        } else Row(Modifier.fillMaxWidth().height(if (short) 52.dp else 62.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (inbox || start) {
                 PhoneCircle(menu, "Chat history") { c.focusSearch = false; c.panel = Panel.HISTORY }
@@ -170,7 +186,7 @@ internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
         }
         when {
             c.askTurn != null && !visual && j.inAsk -> AskBody(c, body)
-            inbox -> PhoneChatList(c, body)
+            inbox || start && ask -> AskWelcome(c, body)
             start -> Welcome(c, body)
             else -> Transcript(c, body, visual)
         }
@@ -198,12 +214,15 @@ private fun PhoneCircle(icon: WpIcon, label: String, onClick: () -> Unit) {
 internal fun PhoneChatOptions(c: Conversation) {
     Group {
 
-        if (!c.inbox && c.surface == Surface.ASK) Option("Reading context", c.scope, WpIcons.bookOpen) { c.panel = Panel.SCOPE }
+        if (!c.inbox && !c.journey.inAsk && c.surface == Surface.ASK) Option("Reading context", c.scope, WpIcons.bookOpen) { c.panel = Panel.SCOPE }
         if (c.inbox) {
             Option("Sort and filter", icon = WpIcons.list) { c.panel = Panel.FILTERS }
             Option("Temporary chat", "Stay out of recent chats", WpIcons.lock) {
                 c.startTemporary()
             }
+        } else if (c.journey.inAsk && c.askBooks != AskBooks.current) {
+            Option("Change books", c.askBooks.label, WpIcons.bookOpen) { c.pickBooks() }
+            Option("Temporary chat", "Stay out of recent chats", WpIcons.lock) { c.startTemporary() }
         } else {
             Option("Show the connections", icon = WpIcons.users) {
                 c.panel = null
@@ -217,7 +236,7 @@ internal fun PhoneChatOptions(c: Conversation) {
             Option("Brainstorm together", icon = WpIcons.lightbulb) { c.panel = null; c.brainstorm(IDEAS) }
             Option("Discoveries", icon = WpIcons.bookmark) { c.panel = null; c.brainstorm(DISCOVERIES) }
         } else Option("Chat history", icon = WpIcons.history) { c.focusSearch = false; c.panel = Panel.HISTORY }
-        Option("New chat", icon = WpIcons.penLine) { c.discuss() }
+        if (c.inbox) Option("New chat", icon = WpIcons.penLine) { c.newAsk() }
     }
 }
 

@@ -31,15 +31,22 @@ On desktop, press **Play tour** or restart with **Play Ask · 5 stories**. In th
 | --- | --- | --- |
 | 1–5 | Returning reader | Catch up through three moments and resume at the crossing with playback paused. |
 | 6–16 | Curious reader | Ask why Mara trusts Jory, check the passage, select Elin, open a timeline and explore a hypothetical ending. |
-| 17–27 | Study session | Compare two books, try both quiz answers, review the editable guide, save it in Notebook and reopen the thread. |
-| 28–38 | Living room | Pair the simulated phone, start voice, read the source privately, decide whether to save and continue on iPad. |
-| 39–50 | Everyday questions | Start without a book, choose a model, attach a passage, recover from an interruption and reopen the answer from history. |
+| 17–31 | Study session | Start empty, ask across My library, check a second source, compare two books, try both quiz answers, review the editable guide, save it in Notebook and reopen the thread. |
+| 32–42 | Living room | Pair the simulated phone, start voice, read the source privately, decide whether to save and continue on iPad. |
+| 43–55 | Everyday questions | Start without a book, choose a model, attach a passage, recover from an interruption and reopen the answer from history. |
+
+The Ask tab opens a blank composer on phone, tablet and web. Opening a story from its book keeps that book in view. TV starts with the last book. Press Up from voice, then select the chapter label to open the cover grid. Choose **No book** for a general question or **My library** to include the collection. **New chat** clears the selection and attachments. The tour deliberately opens with a returning reader. Jump to step 17 to see the blank state.
+
+- Tap **My library** and **Find a theme across books** to see a scripted connection between three titles. Inspect a cover to read its source, then choose **Compare the tides** to narrow the conversation to two books.
+- Tap **Choose books** or the current selection to replace it. Search by title or author on touch or web. **Select multiple** lets you change the list before applying it. The adjacent × removes the selection. The next prompt can use different books without moving the reader or relabeling previous answers.
+- **+** opens book selection, library scope, passages and notes or highlights. Attachments appear above the text and can be removed before sending. Choosing a model applies to the next question. Selecting a new scope leaves explicit attachments visible.
+- This previews the interaction with example metadata, excerpts and per-book reading limits. The library example uses three authored matches. It does not run retrieval or enforce spoiler boundaries on real books.
 
 On the web tap the caption to jump, then **… → Review Ask on** to compare the same step across 12 layouts. On desktop use **Change device**. Changing the base display during the tour replays the current chapter up to the selected step. The living room story intentionally visits TV, the companion and iPad before returning to the selected display. TV review uses the phone for personal information. In the browser use **Show phone** or **Show TV** for the other side of a handoff. For free exploration end the tour first.
 
 The review runs on local example state. Voice, pairing, account access, model replies, synchronization and failures are simulated. Only the sample questions have authored answers. No real inference, microphone capture or cross-device data transfer occurs. Reloading clears manual changes.
 
-Render the 600 review frames from the repository root. Set `WP_ASK_STEPS=0,9,17` for selected zero-based steps or `WP_REVIEW_FRAMES=web,tv` for a subset of displays.
+Render the 660 review frames from the repository root. Set `WP_ASK_STEPS=0,9,17` for selected zero-based steps or `WP_REVIEW_FRAMES=web,tv` for a subset of displays.
 
 ```sh
 WP_CHAT_PREVIEW=journeys WP_FLOWS=ASK_TOUR tools/dev/gradlew :ui:catalog:renderParallel -Pshards=6
@@ -110,10 +117,10 @@ Open the printed link in Safari with Tailscale connected to the same account. Ta
 
 The four phone tabs stay in the same order on Home, Library, Ask and Notebook. Only the selected icon has a background. In landscape the composer shares the bottom row with the tabs.
 
-1. In **Ask**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
-2. Open **Mara and the key**. Tap the model pill in the composer. Try the waveform to start a voice session, then return to your draft. The ellipsis opens conversation options. Try the citation, Copy, read aloud, save and quiz actions. Voice and dictation are simulated.
-3. Type a reply and switch to Library, then Ask. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
-4. Send “Why the key?” to open the relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
+1. In **Ask**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss.
+2. Open **Mara and the key**. Tap the model pill in the header. Try the waveform to start a voice session, then return to your draft. The ellipsis opens conversation options. Try the citation, Copy, read aloud, save and quiz actions. Voice and dictation are simulated.
+3. Type a reply and switch to Library, then Ask. Go back to the blank composer and start another message. The new chat draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
+4. Select **The River Gate** and send “Why the key?” to open the relationship example. Back and **Continue book chat** in the history drawer demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
 5. Switch to the smaller Android phone and phone landscape. Check the composer, clipped long titles, hit areas and the last row of the scrolled list in both appearances.
 
 ## Check tablet layout and privacy

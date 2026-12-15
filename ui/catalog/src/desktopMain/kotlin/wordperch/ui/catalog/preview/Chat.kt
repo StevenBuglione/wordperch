@@ -95,7 +95,9 @@ internal fun ModelPill(c: Conversation) {
 @Composable
 internal fun Composer(c: Conversation) {
     val phone = view.device == Device.PHONE
+    val slim = c.journey.inAsk && !c.lab.visible
     val hint = when {
+        slim && c.askLanding -> "Ask anything"
         c.scope == "No book" && c.askLanding -> "Ask anything"
         phone && (c.inbox || c.surface == Surface.ASK && !c.lab.visible) -> "New chat"
         phone -> "Reply"
@@ -105,13 +107,13 @@ internal fun Composer(c: Conversation) {
     val shape = RoundedCornerShape(28.dp)
     Column(Modifier.widthIn(max = if (view.split) 716.dp else 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
         .glass(shape)
-        .padding(if (phone) 6.dp else 5.dp)) {
+        .padding(if (slim) 4.dp else if (phone) 6.dp else 5.dp)) {
         val sources = c.context.split("  ·  ")
-        if (c.context.isNotEmpty() && (sources.size > 1 || c.context in c.journey.attached)) {
+        if (c.context.isNotEmpty() && (slim || sources.size > 1 || c.context in c.journey.attached)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 sources.forEach { source ->
                     Row(Modifier.background(tile,pill).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                        WpText(source,14f,ink)
+                        ThreadTitle(source, 14, modifier = Modifier.widthIn(max = 210.dp))
                         Button(WpIcons.x,"Remove "+source,flat=true,glyph=16) {
                             c.journey.attached.remove(source)
                             c.context = sources.filterNot { it == source }.joinToString("  ·  ")
@@ -125,10 +127,10 @@ internal fun Composer(c: Conversation) {
                     modifier=Modifier.weight(1f).padding(start=8.dp),color=dim)
             Button(WpIcons.x, "Remove context", flat = true, glyph = 17) { c.context = "" }
         }
-        val stacked = !view.short && (phone || view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded))
+        val stacked = !slim && !view.short && (phone || view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
-            BasicTextField(c.input, Modifier.weight(1f).heightIn(min = if (phone) 44.dp else 0.dp)
+            BasicTextField(c.input, Modifier.weight(1f).heightIn(min = if (phone || slim) 44.dp else 0.dp)
                 .padding(horizontal = if (stacked) 15.dp else 6.dp, vertical = if (phone) 0.dp else if (stacked) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
                     if (it.key == Key.Enter && it.isShiftPressed == c.journey.enabled("newline") && it.type == KeyEventType.KeyDown) {
@@ -142,7 +144,13 @@ internal fun Composer(c: Conversation) {
                         if (c.draft.isEmpty()) WpText(hint, if (phone) 17f else 16f, dim)
                         field() }
                 })
-            if (!stacked) {
+            if (slim) {
+                if (!phone) ModelPill(c)
+                if (c.draft.isBlank()) {
+                    Button(WpIcons.mic, "Sample dictation", flat = true, glyph = 20) { c.draft = c.samplePrompt }
+                    Button(WpIcons.audioLines, "Start voice", solid = true, size = 44) { c.askVoice() }
+                } else Button(WpIcons.arrowUp, "Send", solid = true, size = 44) { c.send() }
+            } else if (!stacked) {
                 ModelPill(c)
                 SendControls(c)
             }

@@ -148,8 +148,9 @@ private fun ColumnScope.TvGuide(c: Conversation) {
 internal fun ColumnScope.TvKeyboard(c: Conversation) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val example = if (c.journey.inAsk) c.samplePrompt else Topic.KEY.prompt
     fun submit() {
-        val question = c.tvInput.text.toString().trim().ifEmpty { Topic.KEY.prompt }
+        val question = c.tvInput.text.toString().trim().ifEmpty { example }
         c.typing = false
         if (c.journey.inAsk) {
             if (!c.askFromInput(question)) c.advanceAsk(AskTurn.WHY, question)
@@ -165,14 +166,14 @@ internal fun ColumnScope.TvKeyboard(c: Conversation) {
         c.tvInput.edit { replace(0, length, "") }
     }
     Column(Modifier.weight(1f).width(1250.dp), verticalArrangement = Arrangement.Center) {
-        WpText("Ask about the book", 74f, ink, book = true)
+        WpText(if (c.journey.inAsk && c.askBooks.free) "Ask anything" else if (c.journey.inAsk) c.askBooks.label else "Ask about the book", 74f, ink, book = true)
         Spacer(Modifier.height(38.dp))
         BasicTextField(c.tvInput, Modifier.fillMaxWidth().focusRequester(focus)
             .onPreviewKeyEvent {
                 if (it.key == Key.Enter && it.type == KeyEventType.KeyDown) { submit(); true } else false
             }.background(sheet, pill).padding(horizontal = 42.dp, vertical = 32.dp),
             textStyle = TextStyle(ink, 38.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
-            decorator = { field -> Box { if (c.tvInput.text.isEmpty()) WpText(Topic.KEY.prompt, 38f, dim); field() } })
+            decorator = { field -> Box { if (c.tvInput.text.isEmpty()) WpText(example, 38f, dim); field() } })
         Spacer(Modifier.height(36.dp))
         TvButton(WpIcons.arrowUp, "Send", action = ::submit)
     }

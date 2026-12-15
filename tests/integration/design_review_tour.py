@@ -118,7 +118,7 @@ def check(page, origin):
     page.locator("#play").click()
     expect(run).to_have_text("Pause")
     expect(position.locator("optgroup")).to_have_count(5)
-    expect(position.locator("option")).to_have_count(50)
+    expect(position.locator("option")).to_have_count(55)
     position.select_option("9")
     expect(page.locator("#caption")).to_have_text("Explore the relationship")
     page.locator("#settings").click()
@@ -131,11 +131,11 @@ def check(page, origin):
     page.locator("#splash").wait_for(state="hidden", timeout=30000)
     expect(position).to_have_value("9")
     expect(run).to_have_text("Play")
-    for stop, caption in [("3", "See where you left off"), ("21", "Try again"),
-                          ("33", "Check the passage privately"), ("47", "Retry in place")]:
+    for stop, caption in [("3", "See where you left off"), ("19", "Find a shared theme"), ("25", "Try again"),
+                          ("37", "Check the passage privately"), ("48", "Choose a passage"), ("52", "Retry in place")]:
         position.select_option(stop)
         expect(page.locator("#caption")).to_have_text(caption)
-        if stop == "33":
+        if stop == "37":
             expect(page.locator("#paired")).to_have_text("Show TV")
             page.locator("#paired").click()
             expect(page.locator("#paired")).to_have_text("Show phone")
