@@ -25,9 +25,9 @@ private fun fixtureImage(file: String) = checkNotNull(Conversation::class.java.g
 
 private val homeMargin @Composable get() = gutter + view.side.dp
 internal val harbour by lazy { fixtureImage("harbour.jpg") }
-private val albums by lazy { fixtureImage("audio-review.jpg") }
-private val names = listOf("Salt & Stars","Flight Path","A Quiet North","Deep Cuts","After Hours","Orbit")
-private val bylines = listOf("Read by Etta Bell","Read by Lena Moss","Read by James Holt","Culture   ·   32 min","Stories   ·   46 min","Science   ·   24 min")
+internal val albums by lazy { fixtureImage("audio-review.jpg") }
+internal val names = listOf("Salt & Stars","Flight Path","A Quiet North","Deep Cuts","After Hours","Orbit")
+internal val bylines = listOf("Read by Etta Bell","Read by Lena Moss","Read by James Holt","Culture   ·   32 min","Stories   ·   46 min","Science   ·   24 min")
 private val sets = listOf("Into the night","By the water","Far from home")
 private val series = listOf(listOf(5,6,0),listOf(0,3,1),listOf(1,4,2))
 
@@ -243,6 +243,8 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
                 Column(Modifier.widthIn(max=pageWidth).padding(horizontal=homeMargin,vertical=gap),
                     verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     Section("Pick up where you left off")
+                    Item("Brainstorm together","Explore "+BOOK,WpIcons.sparkles) { c.brainstorm(IDEAS) }
+                    if (c.lab.saved.isNotEmpty()) Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
                     if (j.savedRecap) Item("Saved recap","Through Chapter 7",WpIcons.history) { c.previewRecap(saved=true) }
                     Item(c.study.quizLabel,BOOK,WpIcons.lightbulb) { c.open(Topic.QUIZ) }
                     c.to(DUE,"From your notebook",WpIcons.notebookPen)
@@ -269,24 +271,7 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
 internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
     val j = c.journey
     if (place == DETAIL) {
-        val id = j.book
-        Shell(c,"Book details",j.title,authors[id],lead={
-            Jacket(id,when { wp.isTv -> 250; view.short -> 94; view.wide -> 202; else -> 143 })
-        }) {
-            Action(WpIcons.bookOpen,if (id==0) "Resume" else "Preview",true) { c.visit(PAGE) }
-            if (id==0) {
-                Prose("At the last crossing before high tide, a mapmaker’s daughter must choose who can be trusted with a key.")
-                Item("Explore the story","Characters, places and objects",WpIcons.users) { c.study.show(StudyPage.ENCYCLOPEDIA) }
-                Item("Catch me up",icon=WpIcons.history) { c.open(Topic.RECAP) }
-                c.to(PLAYER,icon=WpIcons.headphones,label="Listen")
-                c.to(END,"Recap, characters and practice",WpIcons.sparkles,label="Study this book")
-            }
-            c.to(AUTHOR,"Author",WpIcons.userRound,label=authors[id])
-            if (id < 2) c.to(SERIES,"Two books",WpIcons.library,label="The Harbour novels")
-            c.to(COPIES,"Compare formats and reading position",WpIcons.bookOpen)
-            c.to(LOAN,"Household",WpIcons.share)
-            c.to(SEND, icon=WpIcons.smartphone)
-        }
+        TitleStage(c,audio=false)
         return
     }
     Column(Modifier.fillMaxSize().then(view.safe)) {
@@ -331,38 +316,11 @@ internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
 @Composable
 private fun BookRowInset(c: Conversation) = Box(Modifier.padding(horizontal=gutter)) { BookRow(c,titles.indices.toList()) }
 
-private val tracks = listOf(
+internal val tracks = listOf(
     listOf("The lighthouse","Open water","Night crossing"),listOf("Departure","Into the wind","Touchdown"),
     listOf("Fresh snow","Tree line","The last thaw"),listOf("Hidden tracks","B sides","Second listen"),
     listOf("Midnight train","The night shift","Last orders"),listOf("First light","Signals","A pale blue dot")
 )
-
-@Composable
-internal fun AudioDetail(c: Conversation) {
-    val j = c.journey
-    val id = j.volume
-    val podcast = id >= 3
-    val label = if (podcast) "Episode" else "Chapter"
-    Shell(c,if (podcast) "Podcast" else "Audiobook",names[id],bylines[id],lead={
-        Album(id, when { wp.isTv -> 416; view.short -> 124; view.split -> 268; else -> 198 })
-    }) {
-        Section(label+" "+(j.episode+1))
-        WpText(tracks[id][j.episode],titleSize*.76f,ink,book=true)
-        Spacer(Modifier.height(gap*.35f))
-        Row(horizontalArrangement=Arrangement.spacedBy(gap*.55f)) {
-            Action(if (j.listening) WpIcons.pause else WpIcons.play,if (j.listening) "Pause" else "Play",true) { j.listening=!j.listening }
-            val saved = j.enabled("saved$id")
-            Action(if (saved) WpIcons.circleCheck else WpIcons.star,
-                if (podcast) (if (saved) "Following" else "Follow") else (if (saved) "Saved" else "Save")) { j.toggle("saved$id") }
-        }
-        Section(if (podcast) "Latest episodes" else "Chapters")
-        tracks[id].forEachIndexed { i,track ->
-            Item(track, label+" "+(i+1),WpIcons.headphones,checked=i==j.episode) { j.episode=i; j.listening=false }
-        }
-        val rates = listOf("1×","1.25×","1.5×","2×")
-        Item("Playback speed",rates[j.pick("audioRate")]) { j.cycle("audioRate",rates.size) }
-    }
-}
 
 @Composable
 internal fun CollectionView(c: Conversation, place: Place) {

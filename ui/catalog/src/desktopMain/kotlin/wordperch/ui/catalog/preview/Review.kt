@@ -51,8 +51,9 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
             Box(Modifier.fillMaxSize().onGloballyPositioned { c.origin = it.positionInRoot() }.background(canvas)
                 .onPreviewKeyEvent {
                     if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    if (c.lab.visible) c.lab.touring=false
                     if (it.key == Key.Escape) {
-                        if (frame == Viewport.TV && c.journey.privateTask != null) c.endPersonalView()
+                        if (!c.lab.visible && frame == Viewport.TV && c.journey.privateTask != null) c.endPersonalView()
                         else c.back()
                         return@onPreviewKeyEvent true
                     }
@@ -67,6 +68,10 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     }
                     direction != null && (focus.moveFocus(direction) || c.journey.profileOpen)
                 }) {
+                if (c.lab.visible) {
+                    LiveExploration(c, illustrated)
+                    return@Box
+                }
                 val held = c.journey.privateTask
                 if (frame == Viewport.TV && held != null) {
                     Handoff(c, held)

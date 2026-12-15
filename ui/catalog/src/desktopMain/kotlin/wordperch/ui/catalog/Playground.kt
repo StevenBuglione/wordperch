@@ -42,6 +42,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -201,7 +202,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "Playground · Home & character review",
+        Window(onCloseRequest = ::exitApplication, title = "Playground · Live exploration",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -334,15 +335,22 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 /** Switch device without losing the selected model, live draft or spot in the conversation. */
 @Composable
 private fun IntelligencePlayground() {
-    androidx.compose.runtime.LaunchedEffect(Unit) { println("Home and character review ready (synthetic data only)") }
+    var previewReady by remember { mutableStateOf(false) }
     var frame by remember { mutableStateOf(Viewport.TV) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
-    var group by remember { mutableStateOf(ReviewShelf.BROWSE.label) }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.HOME)) }
+    var group by remember { mutableStateOf(ReviewShelf.LIVE.label) }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.IDEAS)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
-    val phone = frame == Viewport.TV && conversation.link != PhoneLink.OFF
+    val lab = conversation.lab
+    androidx.compose.runtime.LaunchedEffect(lab,lab.touring,lab.tourIndex,lab.tray) {
+        if (lab.touring && lab.tray == null) {
+            kotlinx.coroutines.delay(5400)
+            if (lab.input.text.isBlank()) lab.playTurn(lab.tourIndex+1) else lab.touring=false
+        }
+    }
+    val phone = frame == Viewport.TV && (if (conversation.lab.visible) conversation.lab.paired else conversation.link != PhoneLink.OFF)
     Row(Modifier.fillMaxSize().background(Color(0xFF232328))) {
         Column(Modifier.width(220.dp).fillMaxHeight().background(Color(0xFF141417))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
@@ -369,16 +377,30 @@ private fun IntelligencePlayground() {
                     }
                 }
             }
+            Label("Guided conversation")
+            val midway = lab.visible && lab.tourIndex in 0 until wordperch.ui.catalog.preview.demoTurns.lastIndex
+            Pick(if (lab.touring) "Pause walkthrough" else if (midway) "Continue walkthrough" else "Play walkthrough",lab.touring) {
+                if (lab.touring) lab.touring=false
+                else if (midway) lab.playTurn(lab.tourIndex+1)
+                else {
+                    conversation = sampleAt(ReviewPlace.IDEAS)
+                    conversation.lab.playTurn(0)
+                }
+            }
+            if (midway) {
+                Label(lab.tourLabel)
+                Pick("Next step",false) { lab.playTurn(lab.tourIndex+1); lab.touring=false }
+            }
             Label("Restart an example")
             val groups = ReviewShelf.entries.map { it.label }.toMutableList()
-            groups.add(3, "Story & characters")
+            groups.add(4, "Story & characters")
             groups.add("Chat & voice")
             groups.forEach { name ->
                 val expanded = group == name
                 Pick((if (expanded) "⌄  " else "›  ") + name, expanded) { group = if (expanded) "" else name }
                 if (expanded) Column(Modifier.padding(start = 12.dp)) {
                     ReviewPlace.entries.filter { it.shelf.label == name }.forEach { p ->
-                        Pick(p.label, (if (conversation.journey.profileOpen) p == ReviewPlace.PROFILE else conversation.journey.current == p) && !conversation.study.active) {
+                        Pick(p.label, if (conversation.lab.visible) conversation.lab.page == p else (if (conversation.journey.profileOpen) p == ReviewPlace.PROFILE else conversation.journey.current == p) && !conversation.study.active) {
                             conversation = sampleAt(p)
                         }
                     }
@@ -398,7 +420,14 @@ private fun IntelligencePlayground() {
             Pick("Reduce motion", still) { still = !still }
         }
         key(conversation) {
-            ReviewFrame(frame, Modifier.weight(1f), phone) { Review(conversation, frame, paper, still, illustrated) }
+            ReviewFrame(frame, Modifier.weight(1f), phone) {
+                Box(Modifier.fillMaxSize().onGloballyPositioned {
+                    if (!previewReady && it.size.width > 0 && it.size.height > 0) {
+                        previewReady = true
+                        println("Live exploration ready (synthetic data only) " + it.size)
+                    }
+                }) { Review(conversation, frame, paper, still, illustrated) }
+            }
             if (phone) {
                 ReviewFrame(Viewport.PHONE, Modifier.fillMaxWidth(.245f), true) { Companion(conversation, still) }
             }
@@ -407,8 +436,11 @@ private fun IntelligencePlayground() {
 }
 
 @Composable
-private fun ReviewFrame(frame: Viewport, modifier: Modifier, paired: Boolean, content: @Composable () -> Unit) {
+internal fun ReviewFrame(frame: Viewport, modifier: Modifier, paired: Boolean, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier.fillMaxHeight().padding(if (paired) 10.dp else 16.dp), contentAlignment = Alignment.Center) {
+        // Desktop may temporarily give the preview no room at startup or during a resize.
+        // Do not construct a zero-density text layout before the window has settled.
+        if (constraints.maxWidth == 0 || constraints.maxHeight == 0) return@BoxWithConstraints
         val scale = minOf(maxWidth.value / frame.w, maxHeight.value / frame.h, 1.35f)
         val bezel = RoundedCornerShape((if (frame.device == Device.PHONE) 36 else 12).dp * scale)
         Box(Modifier.size((frame.w * scale).dp, (frame.h * scale).dp).shadow(32.dp, bezel)

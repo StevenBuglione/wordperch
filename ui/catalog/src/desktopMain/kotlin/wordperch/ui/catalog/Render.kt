@@ -829,7 +829,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
  * and optionally a folder of cover images named by book id.
  */
 fun main(args: Array<String>) {
-    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired", "study-motion", "explorer-motion", "journeys")) {
+    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired", "study-motion", "explorer-motion", "brainstorm-motion", "journeys")) {
         val directory = if (System.getenv("WP_CHAT_PREVIEW") == "journeys") "journeys" else "intelligence"
         return wordperch.ui.catalog.preview.renderReview(File(args[0], directory))
     }

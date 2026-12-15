@@ -6,12 +6,18 @@ import androidx.compose.ui.graphics.Color
 
 /** Design inventory. Each named stop also has a deterministic entry for the screenshot runner. */
 internal enum class Shelf(val label: String) {
-    BROWSE("Home & library"), READ("Read & listen"), LEARN("Look up & revisit"),
+    LIVE("Live exploration"), BROWSE("Home & library"), READ("Read & listen"), LEARN("Look up & revisit"),
     WRITE("Notebook"), PRACTISE("More challenges"), AGENT("Agent tools"), MANAGE("Setup & accounts"),
 }
 
 internal enum class Place(val shelf: Shelf, val label: String) {
-    HOME(Shelf.BROWSE, "Home"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
+    IDEAS(Shelf.LIVE, "Live brainstorm"), KINSHIP(Shelf.LIVE, "Focus on a bond"), THREADLINE(Shelf.LIVE, "Evolving timeline"),
+    FORK(Shelf.LIVE, "What if?"), CONTRAST(Shelf.LIVE, "Connect two books"), RESEARCH(Shelf.LIVE, "Research consent"),
+    FINDINGS(Shelf.LIVE, "Outside perspective"), SIMULATE(Shelf.LIVE, "Interactive model"), CRITIQUE(Shelf.LIVE, "Challenge assumptions"),
+    MANUSCRIPT(Shelf.LIVE, "Working draft"), SLIDES(Shelf.LIVE, "Presentation"), LESSON(Shelf.LIVE, "Teach it back"),
+    DISCOVERIES(Shelf.LIVE, "Saved discoveries"), NUDGE(Shelf.LIVE, "Suggestion controls"), LIVEVOICE(Shelf.LIVE, "Voice interruption"),
+    HANDSET(Shelf.LIVE, "TV and phone"), PROOF(Shelf.LIVE, "Source in context"), UNAVAILABLE(Shelf.LIVE, "Text fallback"),
+    ANCHOR_IDEA(Shelf.LIVE, "From the current book"), HOME(Shelf.BROWSE, "Home"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
     PODCAST(Shelf.BROWSE, "Podcast detail"), COLLECTION(Shelf.BROWSE, "Inside a collection"),
     PERSONALIZE(Shelf.BROWSE, "Edit Home"), LIBRARY(Shelf.BROWSE, "Library"), DETAIL(Shelf.BROWSE, "Book detail"),
     FIND(Shelf.BROWSE, "Search & sort"), SCAN(Shelf.BROWSE, "Scan a passage"), AUTHOR(Shelf.BROWSE, "Author"),
@@ -197,7 +203,12 @@ internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     if (place == Place.REVOKE) { journey.pendingProvider = 0; journey.linked.clear() }
     if (place == Place.SYNC) journey.toggle("Keep offline")
     if (place == Place.APPROVAL) link = PhoneLink.CONNECTED
-    visit(place)
+    if (place.shelf == Shelf.LIVE) {
+        visit(Place.PAGE)
+        brainstorm(place)
+        if (place == Place.HANDSET) lab.paired = true
+        if (place == Place.DISCOVERIES) lab.seed()
+    } else visit(place)
 }
 
 

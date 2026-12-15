@@ -17,11 +17,29 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The opening screen is **Home** on TV. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The opening screen is **Live brainstorm** on TV. Open **Home & library → Home** to start from a shelf. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 128 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+See the [complete review map](REVIEW_MAP.md) for 147 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+## Live exploration
+
+[Issue #247](https://github.com/StevenBuglione/wordperch/issues/247) tracks the production objective. The catalog uses scripted Kotlin state to demonstrate the proposed OpenUI behavior. It does not invoke the production parser, generate code, retrieve real material or connect a provider.
+
+Choose **Play walkthrough** to follow 13 steps. Use **Pause walkthrough** or interact with the workspace. **Next step** advances once. Changing only the display keeps the same discussion. The walkthrough includes a permission example and a fictional result. No outside request occurs. Restarting an example creates a clean workspace.
+
+- **Follow the story.** From Live brainstorm, select Her mother → Timeline. Open a chapter, use Return, then try What if? and Compare books. A teal source label identifies the context. Gold links open the sample passages.
+- **Try a different question.** The plus menu has sample prompts. A typed phrase such as “Show me a subscription model” or “What if churn drops to 5%?” selects a scripted turn. A question outside the demo offers suggestions and preserves the draft. The waveform offers a cancellable silent voice sample. No audio is recorded.
+- **Make something.** Start from Interactive model. Adjust price or monthly loss, challenge it, then make a draft. Try applying an edit and undoing it, creating slides or testing recall. The numbers describe a fictional cohort of 100 members. After six months the remaining group is rounded to a whole person before revenue is calculated.
+- **Keep a version.** Use the bookmark, review its name and confirm Save. Reopen through the ellipsis → Discoveries. The saved example contains an independent snapshot of the conversation, assumptions and draft. With a TV and its simulated phone, editing, history, saved ideas and consent appear on the personal display. Both views share one local session.
+- **Check interruption.** On a page, in Focus or in the player, the sparkle control pauses the reading example. Close the exploration to return. Use Play to resume. Under Suggestion controls choose When I pause to see an optional book connection. Off and Only when I ask remain quiet.
+
+### What to assess
+
+Does the visual answer make the idea easier to follow from across a room? Can the reader tell a book claim from an interpretation or alternate scenario? Try a physical-size phone frame, an unavailable visual, the cover-only treatment and reduced motion. Check that accepting one step does not imply permission for another service. Real voice, authorization, persistence, sync, spoiler enforcement and physical-device behavior are outside this review.
 
 ## Home and character review
+
+Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Scroll for the description, chapters or episodes and related actions. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
 
 - **Home** keeps navigation above the shelves on TV, tablet and web. Phones have a bottom dock in portrait and compact tabs in landscape. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
 - **Library → Book explorer** works independently of chat. Try Mara → Relationships → Mother → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
@@ -76,12 +94,13 @@ WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=paired tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=study-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 WP_CHAT_PREVIEW=explorer-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
+WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 ```
 
-The journeys pass writes 1,465 captures under `ui/catalog/build/catalog/journeys`. The 90 examples cover eight frames in both appearance modes and 25 companion captures. For a smaller pass add `WP_FLOWS=HOME,WRITE` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes 1,774 captures under `ui/catalog/build/catalog/journeys`. The 109 examples cover eight frames in both appearance modes and 30 companion captures. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
 The original conversation and study pass writes 587 stills in `ui/catalog/build/catalog/intelligence`. These include
 eight device frames, nine controller views and 36 artwork fallbacks. The motion, paired,
-study-motion and explorer-motion passes write silent PNG sequences at 30 fps (240, 360, 600 and 492 frames respectively).
+study-motion, explorer-motion and brainstorm-motion passes write silent PNG sequences at 30 fps (240, 360, 600, 492 and 975 frames respectively).
 All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private
 account boundaries and real pairing require separate checks.

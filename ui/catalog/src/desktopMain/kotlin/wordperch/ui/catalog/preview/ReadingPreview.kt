@@ -17,11 +17,21 @@ import kotlinx.coroutines.delay
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
-private val excerpts = listOf(PASSAGE, "At first light, the lighthouse was a thin white mark against a sea of blue.",
+internal val excerpts = listOf(PASSAGE, "At first light, the lighthouse was a thin white mark against a sea of blue.",
     "The last pomegranate hung above the wall, just out of reach.", "As the Moon pulls on the ocean, the level of the water changes.",
     "Inside the glasshouse, a single orchid opened.", "From the tram, the towers dissolved into violet rain.",
     "The brass dial turned to midnight, but the minute hand stayed still.")
-private val chapters = listOf("First light", "The harbour map", "Low water", "The promise", "Night watch", "At the gate", "The crossing")
+internal val chapters = listOf("First light", "The harbour map", "Low water", "The promise", "Night watch", "At the gate", "The crossing")
+private val chapterLines = listOf(
+    "The harbour woke before the first bell.",
+    moments[0].passage,
+    "At low water the channel narrowed to a ribbon of light.",
+    "She folded the map along its oldest crease.",
+    "The ferry bell sounded twice in the fog.",
+    moments[1].passage,
+    PASSAGE
+)
+internal val Journey.sampleText get() = if (book==0) chapterLines[chapter-1] else excerpts[book]
 private val rates = listOf("1×", "1.25×", "1.5×", "2×")
 private val styles = listOf("Original", "Amber", "Sea glass", "Lilac", "Rose")
 
@@ -31,7 +41,7 @@ private fun PlayerBar(c: Conversation, p: Place) {
     val playing = j.playing
     val size = if (wp.isTv) 80 else if (view.short) 48 else 56
     val accent = if (j.pick("line") == 0) gold else hues[j.pick("line") - 1]
-    val words = excerpts[j.book].split(" ")
+    val words = j.sampleText.split(" ")
     val progress = .36f + .46f * j.beat / words.size
     val chapter = p == PAGE
     val scale = if (wp.isTv) 1.5f else 1f
@@ -65,6 +75,8 @@ private fun PlayerBar(c: Conversation, p: Place) {
                     solid = true, size = size, glyph = size / 2, initial = true) {
                     if (j.beat == words.lastIndex) j.beat = 0
                     j.playing = !playing
+                    c.lab.pausedSuggestion = playing && j.book==0 && j.chapter==7 &&
+                        c.lab.suggestionMode==2 && !c.lab.dismissed
                 }
                 control(WpIcons.rotateCw, "Next phrase") { j.beat = (j.beat + 4).coerceAtMost(words.lastIndex) }
                 control(WpIcons.ellipsis, "Playback settings") { c.visit(if (p == FOCUS) DISPLAY else SOUND) }
@@ -76,7 +88,7 @@ private fun PlayerBar(c: Conversation, p: Place) {
 @Composable
 internal fun ReadingPage(c: Conversation, p: Place) {
     val j = c.journey
-    val text = excerpts[j.book]
+    val text = j.sampleText
     val words = text.split(' ')
     val index = j.beat.coerceIn(words.indices)
     val active = words[index]
@@ -90,9 +102,10 @@ internal fun ReadingPage(c: Conversation, p: Place) {
             j.beat++
         }
     }
+    if (isPlayer) CoverLight(j.book,false)
     when (p) {
         WRIST, DRIVE -> RemotePlayer(c, p == WRIST, words.lastIndex)
-        QUEUE -> Shell(c, "Contents", j.title, "Chapter " + j.chapter + " of 12", WpIcons.list) {
+        QUEUE -> Shell(c, "Contents", j.title, "Chapter " + j.chapter + " of " + chapters.size, WpIcons.list) {
             chapters.forEachIndexed { i, chapter ->
                 Item((i + 1).toString() + "   " + chapter, checked = j.chapter == i + 1, first = i == 0) {
                     j.chapter = i + 1
@@ -130,6 +143,7 @@ internal fun ReadingPage(c: Conversation, p: Place) {
         else -> Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Top(c, if (p == PAGE) j.title else p.label) {
+                Button(WpIcons.sparkles,"Brainstorm",size = if (tv) 62 else 44) { c.brainstorm() }
                 Button(if (j.enabled("Bookmark")) WpIcons.check else WpIcons.bookmark, "Bookmark", flat = true,
                     size = if (tv) 62 else 44) { j.toggle("Bookmark") }
             }
@@ -138,36 +152,36 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     WpText(active, if (tv) 114f else if (small) 42f else 75f, ink,
                         spans = listOf(active.length/2..active.length/2 to SpanStyle(color = accent)), book = true)
                 } else if (isPlayer) {
-                    val wide = view.wide || view.short
-                    val description = @Composable {
-                        Column(horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
-                            WpText(j.title, titleSize, ink, book = true)
-                            WpText("Chapter " + j.chapter + " · " + chapters[j.chapter-1], meta + 2, wp.colors.text2, Modifier.padding(vertical = 10.dp))
-                            if (isPlayer) {
-                                if (tv) TvButton(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
-                                else Link(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
-                            }
-                        }
-                    }
-                    if (wide) Row(horizontalArrangement = Arrangement.spacedBy(gap * 2.5f), verticalAlignment = Alignment.CenterVertically) {
-                        Jacket(j.book, when { tv -> 320; view.short -> 110; else -> 245 })
-                        Box(Modifier.widthIn(max = if (tv) 820.dp else 480.dp)) { description() }
-                    } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                        Jacket(j.book, if (view.split) 290 else 180)
-                        description()
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=6.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally) {
+                        Jacket(j.book,when { tv -> 292;view.short -> 63;view.wide -> 201;view.split -> 253;else -> 170 })
+                        WpText(j.title, titleSize, ink, Modifier.padding(top=gap*.64f),book = true,
+                            align=androidx.compose.ui.text.style.TextAlign.Center)
+                        WpText("Chapter " + j.chapter + " · " + chapters[j.chapter-1], meta + 2, wp.colors.text2, Modifier.padding(vertical = 8.dp))
+                        if (tv) TvButton(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
+                        else Link(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
                     }
                 } else Column(Modifier.widthIn(max = if (tv) 1180.dp else 650.dp).verticalScroll(rememberScrollState()).padding(vertical = gap)) {
                     WpText("Chapter " + j.chapter, meta, gold)
                     WpText(if (j.book == 0) chapters[j.chapter-1] else "Preview", titleSize, ink, Modifier.padding(vertical = gap), book = true)
                     val size = copy * 1.13f + j.pick("font") * 3 + if (j.enabled("Larger type")) 4f else 0f
                     val height = if (j.enabled("More line spacing")) 1.84f else 1.52f
-                    if (j.book == 0) WpText("Jory held the key up to the light.", size, ink, book = true, lineHeight = height)
+                    if (j.book == 0 && j.chapter == 7) WpText("Jory held the key up to the light.", size, ink, book = true, lineHeight = height)
                     val start = words.take(index).sumOf { it.length + 1 }
                     WpText(text, size, ink, Modifier.action("Select passage", shape) { j.playing = false; c.visit(MARK) }.padding(vertical = gap),
                         book = true, lineHeight = height, spans = if (p == ALONG) listOf(
                             (start until start + active.length) to SpanStyle(background = gold.copy(.32f), fontWeight = FontWeight.Bold)) else emptyList())
-                    if (j.book == 0) WpText("The ferry bell sounded twice. She folded the paper along its old crease and pressed it into his hand.",
+                    if (j.book == 0 && j.chapter == 7) WpText("The ferry bell sounded twice. She folded the paper along its old crease and pressed it into his hand.",
                         size, ink, book = true, lineHeight = height)
+                }
+            }
+            if (!j.playing && p!=PAGE && c.lab.pausedSuggestion) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Link(WpIcons.sparkles,"Compare tide charts") { c.brainstorm(CONTRAST) }
+                    Button(WpIcons.x,"Dismiss connection",flat=true) {
+                        c.lab.dismissed=true
+                        c.lab.pausedSuggestion=false
+                    }
                 }
             }
             PlayerBar(c, p)

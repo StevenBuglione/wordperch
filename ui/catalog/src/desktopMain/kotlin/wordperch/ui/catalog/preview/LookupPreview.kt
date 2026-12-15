@@ -17,7 +17,7 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
     val tv = wp.isTv
     when (p) {
         MARK -> Shell(c, "Chapter 7", "A passage", lead = { WpIconView(WpIcons.textQuote, titleSize, gold) }) {
-            Quote("Selected · " + BOOK, PASSAGE)
+            Quote("Selected · " + j.title, j.sampleText)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 hues.forEachIndexed { i, hue ->
                     Box(Modifier.size(if (wp.isTv) 70.dp else 46.dp).action(stylesForMark[i]) {
@@ -33,6 +33,7 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
                 c.fromReader = true
                 c.surface = if (tv) Surface.CHAT else Surface.EXPLAIN
             }
+            Item("Brainstorm",icon=WpIcons.sparkles) { c.brainstorm() }
             Item("Add note", "Keep the quote with your thought", WpIcons.notebookPen) {
                 j.selectedPassage = true
                 c.visit(EDITOR)

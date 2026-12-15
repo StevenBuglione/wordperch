@@ -38,7 +38,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
         add -> with(LocalDensity.current) {
             val anchor = c.composer - c.origin
             Modifier.padding(start = anchor.x.toDp().coerceIn(12.dp, (view.w - 312).dp),
-                bottom = (view.h.dp - anchor.y.toDp() + 10.dp).coerceIn(12.dp, (view.h - 280).dp)).width(300.dp)
+                bottom = (view.h.dp - anchor.y.toDp() + 10.dp).coerceIn(12.dp, (view.h - view.top - 400).dp)).width(300.dp)
         }
         picker -> with(LocalDensity.current) {
             val anchor = c.composer - c.origin
@@ -67,7 +67,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
             .padding(top = if (history) view.top.dp else 0.dp, bottom = if ((!modal || history) && !add) view.bottom.dp else 0.dp)) {
             when {
                 history -> History(c)
-                add -> AddContext(c)
+                add -> Box(Modifier.verticalScroll(rememberScrollState())) { AddContext(c) }
                 else -> PanelContent(c, panel)
             }
         }
@@ -258,6 +258,7 @@ private fun AddContext(c: Conversation) {
         Option("Passage", "Chapter 7 · The crossing", WpIcons.textQuote) { c.context = PASSAGE; c.panel = null }
         Option("Note", "Chapter 3 · A promise", WpIcons.notebookPen) { c.context = NOTE; c.panel = null }
         Option("Book", BOOK, WpIcons.bookOpen) { c.context = BOOK; c.panel = null }
+        Option("Brainstorm", "Explore a book idea", WpIcons.sparkles) { c.panel = null; c.brainstorm(Place.IDEAS) }
         Option("More context", icon = WpIcons.plus) { c.visit(Place.COMPOSE) }
     }
 }

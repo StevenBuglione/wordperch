@@ -31,6 +31,10 @@ internal fun renderReview(folder: File) {
                 val c = sampleAt(p)
                 val tag = frame.name.lowercase() + "-" + p.name.lowercase()
                 val scale = if (frame.device == Device.PHONE) 2 else 1
+                if (frame == Viewport.TV && c.lab.visible && (c.lab.privatePage || c.lab.paired)) {
+                    c.lab.paired = true
+                    capture(folder,"personal-"+p.name.lowercase(),804,1748,2f) { Companion(c,true) }
+                }
                 if (frame == Viewport.TV && p.privateOnTv()) {
                     c.link = PhoneLink.CONNECTED
                     c.journey.privateTask = p
@@ -43,6 +47,10 @@ internal fun renderReview(folder: File) {
                     Review(c, frame, paper, still = true)
                 }
             }
+            return
+        }
+        "brainstorm-motion" -> {
+            if (shard==0) brainstormMotion(folder)
             return
         }
         "explorer-motion" -> {
@@ -209,4 +217,15 @@ private fun explorerMotion(folder: File) {
             449 -> s.back()
         }
     }) { Review(c, Viewport.TV, false, false) }
+}
+
+
+private fun brainstormMotion(folder: File) {
+    val c=sampleAt(Place.IDEAS)
+    val interval=75
+    capture(folder,"brainstorm",1280,800,1280f/1440f,frames=demoTurns.size*interval,advance={ i ->
+        if (i%interval==0 && i>0) c.lab.playTurn(i/interval)
+    }) {
+        Review(c,Viewport.WEB,false,false)
+    }
 }

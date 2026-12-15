@@ -57,6 +57,8 @@ private fun Conversations(c: Conversation) {
                 }
             }
             Section("In this book")
+            Item("Brainstorm together",BOOK,WpIcons.sparkles) { c.brainstorm(IDEAS) }
+            Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
             c.to(COMPOSE, "Choose what to include", WpIcons.plus)
             c.to(MODELS, models[c.model].first, WpIcons.sparkles)
         }

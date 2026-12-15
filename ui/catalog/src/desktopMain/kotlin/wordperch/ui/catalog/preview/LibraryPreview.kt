@@ -16,7 +16,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
 @OptIn(ExperimentalResourceApi::class)
-private val jackets by lazy {
+internal val jackets by lazy {
     checkNotNull(Conversation::class.java.getResourceAsStream("/library-review.jpg")).use { it.readBytes() }.decodeToImageBitmap()
 }
 

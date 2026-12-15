@@ -87,7 +87,13 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
                             }
                             when(page) {
                                 ENCYCLOPEDIA -> Index(s,art)
-                                BIO -> Biography(s,id)
+                                BIO -> {
+                                    Biography(s,id)
+                                    Link(WpIcons.sparkles,"Brainstorm together") {
+                                        c.brainstorm(Place.IDEAS)
+                                        if (id!=0) c.lab.go(Place.KINSHIP,family=id==2)
+                                    }
+                                }
                                 BOND -> { Relations(s,id,art); Evidence(s,id) }
                                 ENTRY -> {
                                     val entry=lore[id]

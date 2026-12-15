@@ -151,6 +151,7 @@ internal fun Writing(c: Conversation, p: Place) {
                 Section("Keep learning")
                 c.to(DUE, if (j.enabled("Finished")) "Caught up" else "One card ready", WpIcons.history)
                 c.to(WORDS, "Your saved words", WpIcons.wholeWord)
+                Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
                 c.to(HIGHLIGHTS, "Search across books", WpIcons.highlighter)
                 Item(c.study.quizLabel, icon = WpIcons.lightbulb) { c.open(Topic.QUIZ) }
             }

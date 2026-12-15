@@ -2,7 +2,7 @@
 
 Use the [launch instructions](README.md), then choose a group and a named example. The group opens only in the review sidebar. Readers would reach each feature from the book, a passage, a chat, Notebook or their profile. Changing the device keeps local state. Restarting an example clears it.
 
-This design inventory covers 90 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
+This design inventory covers 109 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
 
 ## Paths worth reviewing together
 
@@ -17,6 +17,33 @@ This design inventory covers 90 navigation and task examples plus 38 study and c
 8. **Change the shelves.** Profile → Settings → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
 9. **Verify navigation by role.** Profile → Settings → Admin. Back out and choose Profile → Switch profile → Robin → Settings. Admin is hidden. Switching the example role does not isolate simulated data.
 10. **Organize a thought.** Structured document → check an item → move it above the heading → open Mara’s biography → close the explorer. The checklist and arrangement survive the detour.
+
+11. **Explore an idea live.** Play walkthrough, pause after the timeline and switch devices. Open a passage, return and try the hypothetical branch.
+12. **Work with assumptions.** Interactive model → change monthly loss → Challenge it → Make a draft → Suggest an edit → Apply → Save with sources. Find the copy under Explore options → Discoveries.
+
+## Live exploration
+
+| Playground example | Related issues | What to try and limits |
+|---|---|---|
+| Live brainstorm | #247, #211, #215, #217 | Choose Her mother or select a portrait. Continue through Timeline and What if? The question bar recognizes scripted topics only. |
+| Focus on a bond | #247, #65 | The map refocuses on one relationship. Try His choice to compare the second bond. |
+| Evolving timeline | #247, #61, #66 | Choose a chapter, inspect the exact local passage and return to the same point in the discussion. |
+| What if? | #247, #217 | Compare an event with a hypothetical alternative. The fictional branch never changes the book. |
+| Connect two books | #247, #215 | Compare the map with another book. Each source reopens in context. |
+| Research consent | #247, #66, #215 | Inspect a proposed outside search, decline or preview one fictional result. No network or credentials. |
+| Outside perspective | #247, #64 | See the difference between the source text and an interpretation of a fictional almanac. |
+| Interactive model | #247, #217 | Use the stepper controls for a subscription example. The mock starts with 100 people and rounds the remaining cohort at month six. |
+| Challenge assumptions | #247, #217 | Compare the current loss rate against a lower one. Try the alternate rate or turn the result into a draft. |
+| Working draft | #247, #63 | Edit the plan. Review a suggestion, apply or dismiss it and try Undo. TV uses the simulated private phone. |
+| Presentation | #247, #217 | Present three slides from the current discussion. Step through them and reopen the draft. |
+| Teach it back | #247, #112 | Answer the question and try again with feedback. The question changes between story and business examples. |
+| Saved discoveries | #247, #203 | Open one of two saved examples. The bookmark adds an independent in-memory copy with its sources and edits. Restarting an example clears it. |
+| Suggestion controls | #247, #211 | Choose when suggestions may appear, inspect an example or dismiss it. Suggestions never start playback or background research. |
+| Voice interruption | #247, #55, #66 | Play sample, stop it, then play again. The transcript advances the same visual discussion. No recording or speech service. |
+| TV and phone | #247, #66 | Use a paired phone to select an idea while watching the shared display. Private steps are shown on the phone. Both frames use the same in-memory state. |
+| Source in context | #247, #66 | Read the sample passage and return. No position or completion is sent to a library. |
+| Text fallback | #247, #64 | Read the text fallback when a visual cannot be shown. A sample answer replaces live inference. |
+| From the current book | #247, #65 | Enter from a selected book, paused Focus or audiobook. Close to return to the same place with playback paused. |
 
 ## Home & library
 
@@ -196,6 +223,6 @@ This design inventory covers 90 navigation and task examples plus 38 study and c
 - #31, #32, #82–85, #115, #119, #123 and #221 require real hardware, browser, accessibility or tooling checks. The watch and car layouts show control proportions only. Neither implies a supported client.
 - #37, #40, #41, #59, #69, #80, #81, #86, #97, #98, #154, #171, #208, #222, #237 and #245 concern contracts, cleanup, eligibility, server architecture, releases, test data or infrastructure. Release PR #1 and distribution work #45 have no reader screen in this review.
 - #151 is a decision on book acquisition. No acquisition flow is implied. The demo and import previews use local fixtures.
-- Review remains open on the full note block editor, scaled relationship trees, long context lists, slash commands, version trees, provider branding and sign-in, rich sorting and tag pages, mapped access-expiry states, real translations, drag gestures and keyboard behavior. Account changes, offline storage, third-party integrations, AI generation and device continuity require later implementation and validation.
+- Review remains open on larger relationship graphs, long context lists, collaboration and version history, scaled libraries, provider branding, account recovery, translation and physical input behavior. Account changes, offline storage, third-party integrations, AI generation and device continuity require later implementation and validation.
 
 The UI should still work with no AI, no character art, no phone and no network where the required book data is available. Test with a second household reader before enabling any shared display features.

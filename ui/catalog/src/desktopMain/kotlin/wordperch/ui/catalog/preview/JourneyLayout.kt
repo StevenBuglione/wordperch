@@ -45,7 +45,7 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                         place == ADMIN && !c.journey.isAdmin -> AccountTools(c, SETTINGS)
                         tv && place.privateOnTv() -> Handoff(c, place)
                         place == HOME || place == MIX -> Discover(c, illustrated, place == MIX)
-                        place == AUDIO || place == PODCAST -> AudioDetail(c)
+                        place == AUDIO || place == PODCAST -> TitleStage(c,audio=true)
                         place == COLLECTION || place == PERSONALIZE -> CollectionView(c, place)
                         place == LIBRARY || place == DETAIL -> LibraryPage(c, place, illustrated)
                         place.shelf == Shelf.READ -> ReadingPage(c, place)
@@ -78,6 +78,7 @@ internal fun Handoff(c: Conversation, place: Place) {
                     TvButton(WpIcons.smartphone,"Ask with phone",true) { c.discuss(); c.link=PhoneLink.INVITED }
                     TvButton(keyboard,"Ask with remote") { c.discuss(); c.typing=true }
                     TvButton(WpIcons.users,"Book explorer") { c.study.browse() }
+                    TvButton(WpIcons.sparkles,"Brainstorm") { c.brainstorm() }
                 }
             }
             Column(Modifier.padding(start=32.dp,bottom=24.dp)) {
@@ -126,9 +127,11 @@ internal fun Top(c: Conversation, label: String, root: Boolean = false, extra: @
 internal fun Shell(c: Conversation, label: String, title: String, subtitle: String? = null,
                    icon: WpIcon? = null, lead: (@Composable ColumnScope.() -> Unit)? = null,
                    body: @Composable ColumnScope.() -> Unit) {
-    val split = view.wide || view.short
+    val coverPage = c.journey.current in listOf(AUTHOR,SERIES,COPIES,LOAN,CORRECT,SEND)
+    val split = !coverPage && (view.wide || view.short)
     val heading = @Composable {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * .65f)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * .65f),
+            horizontalAlignment = if (coverPage) Alignment.CenterHorizontally else Alignment.Start) {
             if (lead != null) lead()
             else if (icon != null && split && !view.short) WpIconView(icon, titleSize * .88f, gold)
             WpText(title, titleSize, ink, book = true, lineHeight = 1.11f)
@@ -142,7 +145,7 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
         else Top(c, label) {
             Button(WpIcons.house, "Home", size = if (wp.isTv) 62 else 44, glyph = if (wp.isTv) 28 else 20) { c.visit(HOME) }
         }
-        Box(Modifier.widthIn(max = pageWidth).fillMaxWidth().weight(1f), Alignment.Center) {
+        Box(Modifier.widthIn(max = if (coverPage) 740.dp else pageWidth).fillMaxWidth().weight(1f), Alignment.Center) {
             if (split) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 2.35f),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(.83f).verticalScroll(rememberScrollState()).padding(vertical = gap)) { heading() }

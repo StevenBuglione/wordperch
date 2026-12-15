@@ -56,6 +56,7 @@ internal val models = listOf(
 
 internal class Conversation(scene: Scene) {
     val journey = Journey()
+    val lab = Brainstorm()
     val study = StudySession(scene)
     // Coordinates in the Playground window, where each device frame can have a different scale.
     var origin by mutableStateOf(Offset.Zero)
@@ -171,6 +172,7 @@ internal class Conversation(scene: Scene) {
 
     fun back() {
         when {
+            lab.visible -> lab.back()
             journey.profileOpen -> if (journey.switching) journey.switching = false else journey.closeMenu()
             study.active -> study.back()
             journey.visible -> {
