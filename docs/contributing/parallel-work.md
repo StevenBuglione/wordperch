@@ -38,7 +38,7 @@ One gate checks `main`, so task lanes don't each run the full suite.
   A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build `:services:server:installDist` and `:apps:web-kmp:verifyWebDistribution` from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
   - suite: `check` for every module (as the household build runs it), `verifyWebDistribution` and the Android debug build;
-  - results: one line per commit in `~/.cache/wordperch/main-gate.log`.
+  - results: one line per commit in `~/.cache/wordperch/main-gate.log`. A household update of a commit the gate passed skips that suite and only builds and smoke-tests the packages.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
 
 ### How many at once

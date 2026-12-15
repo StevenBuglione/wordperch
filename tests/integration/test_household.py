@@ -806,6 +806,27 @@ esac
             with self.assertRaisesRegex(RuntimeError, "checkout changed"):
                 self.h["update"]()
 
+    def test_a_commit_the_main_gate_passed_builds_without_rerunning_its_check(self):
+        log = self.root / "main-gate.log"
+        gate = patch.dict(os.environ, WORDPERCH_MAIN_GATE_LOG=str(log))
+        gate.start()
+        self.addCleanup(gate.stop)
+        passed, failed, retried = "a" * 40, "b" * 40, "c" * 40
+        self.assertFalse(self.h["gate_passed"](passed))
+        log.write_text(f"PASS {passed} t 11m feat: one |\nFAIL {failed} t 9m fix: two | :x:test\n"
+                       f"PASS {retried} t 3m fix: three |\nFAIL {retried} t 3m fix: three | :y:test\n")
+        self.assertTrue(self.h["gate_passed"](passed))
+        self.assertFalse(self.h["gate_passed"](failed))
+        self.assertFalse(self.h["gate_passed"](retried), "the latest verdict counts")
+        self.assertFalse(self.h["gate_passed"](passed[:12]), "only the exact commit counts")
+        fast, full = self.h["build_tasks"](7, True), self.h["build_tasks"](7, False)
+        self.assertNotIn("check", fast)
+        self.assertNotIn(":apps:android:lintHousehold", fast)
+        for task in (":services:server:distZip", ":apps:web-kmp:verifyWebDistribution", ":apps:android:assembleHousehold"):
+            self.assertIn(task, fast)
+        self.assertIn("check", full)
+        self.assertIn(":apps:android:lintHousehold", full)
+
     def test_dry_run_selects_new_staged_and_active_builds_without_distribution(self):
         def unexpected(*args, **kwargs):
             self.fail("Dry run tried to build, contact a device or change the server")

@@ -24,7 +24,7 @@ If you disconnect, run the exact `./tools/release/household follow <batch-id>` c
 
 Starting a service confirms only that systemd accepted it. If verification fails, check the private log and use the recovery table below. The service exits after one batch and never schedules future deployments. To rehearse reconnection without updating, run `update --background --dry-run` and the printed `follow` command. Look for **Dry run complete.** Add `--server-only` to the update command to omit the phone.
 
-A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup.
+A temporary checkout builds the exact Git revision in a separate Gradle process. The Android SDK path stays valid after cleanup. If `tools/dev/main-gate` last passed that exact commit (`~/.cache/wordperch/main-gate.log`), the build skips `check` and Android lint, which the gate already ran, and builds only what the household installs. Any other commit gets the full check first. The packaged server and browser checks run either way.
 
 On a Mac with limited memory, finish simulator runs before starting the signed iPhone archive. Running both together can slow Kotlin compilation substantially. Check the current batch with `status` or reconnect with `follow` if the terminal closes.
 

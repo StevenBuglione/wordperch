@@ -876,6 +876,29 @@ def release_source(commit):
         yield src
 
 
+def gate_passed(commit):
+    """Whether the main gate's last verdict on exactly this commit is a pass. tools/dev/main-gate keeps one
+    "PASS|FAIL <commit> ..." line per checked main commit."""
+    log = Path(os.environ.get("WORDPERCH_MAIN_GATE_LOG", Path.home() / ".cache/wordperch/main-gate.log"))
+    try:
+        lines = log.read_text().splitlines()
+    except OSError:
+        return False
+    verdicts = [line.split()[0] for line in lines if line.split()[1:2] == [commit]]
+    return bool(verdicts) and verdicts[-1] == "PASS"
+
+
+def build_tasks(number, tested):
+    """The release's Gradle run. The gate already ran `check` and Android lint on a commit it passed, so
+    a tested commit only builds what the household installs."""
+    tasks = [":services:server:installDist", ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution",
+             ":apps:android:assembleHousehold"]
+    if not tested:
+        tasks = ["check", *tasks, ":apps:android:lintHousehold"]
+    return ["tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
+            "-Pwordperch.egress=required", *tasks]
+
+
 def build(number):
     repo = Path(__file__).resolve().parents[2]
     os.chdir(repo)
@@ -885,11 +908,12 @@ def build(number):
             "Choose a new build number")
     commit = output("git", "rev-parse", "HEAD")
     require(commit == output("git", "rev-parse", "origin/main"), "Check out the tested main commit first")
+    tested = gate_passed(commit)
+    print("The main gate passed this commit: building without rerunning its tests." if tested
+          else "The main gate hasn't passed this commit: running the full check.", flush=True)
     with release_source(commit) as src:
         # Keep a temporary release checkout out of long-lived development daemons.
-        run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "-Pwordperch.egress=required", "check",
-            ":services:server:installDist", ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution",
-            ":apps:android:assembleHousehold", ":apps:android:lintHousehold", cwd=src)
+        run(*build_tasks(number, tested), cwd=src)
         run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
         run("tools/verify", "household", cwd=src)
         verify_browser_startup(src)
