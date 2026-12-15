@@ -12,6 +12,7 @@ kotlin {
     jvmToolchain(17)
     jvm("desktop")
     sourceSets {
+        named("desktopTest").dependencies { implementation(kotlin("test")) }
         named("desktopMain").dependencies {
             implementation(project(":ui:screens"))
             implementation(compose.desktop.currentOs)
@@ -25,6 +26,8 @@ kotlin {
         }
     }
 }
+
+tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
 
 tasks.register<JavaExec>("render") {
     // The glass library is built for Java 21.

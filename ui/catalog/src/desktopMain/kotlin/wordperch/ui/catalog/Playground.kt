@@ -67,6 +67,10 @@ import wordperch.client.WordPerchClient
 import wordperch.ui.screens.AppModel
 import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.Platform
+import wordperch.ui.catalog.preview.Conversation
+import wordperch.ui.catalog.preview.Review
+import wordperch.ui.catalog.preview.Scene
+import wordperch.ui.catalog.preview.Viewport
 import wordperch.ui.screens.WordPerchApp
 import wordperch.ui.tokens.Device
 
@@ -191,6 +195,13 @@ private val places = listOf(
  *   ./gradlew :ui:catalog:hotRunDesktop --auto
  */
 fun main() = application {
+    if (System.getenv("WP_CHAT_PREVIEW") == "1") {
+        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Intelligence review",
+            state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
+            IntelligencePlayground()
+        }
+        return@application
+    }
     val fixture = remember {
         // Run from the repository or from this module's folder (as Gradle's run tasks do).
         val file = System.getProperty("wp.fixture")?.let(::File)
@@ -314,3 +325,41 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
     BasicText(text, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Color(0xFFE9E9ED) else Color.Transparent)
         .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
         style = TextStyle(if (on) Color(0xFF131418) else Color(0xFFC8C8CE), 14.sp, if (on) FontWeight.SemiBold else FontWeight.Normal))
+
+/** Switch device without losing the selected model, live draft or spot in the conversation. */
+@Composable
+private fun IntelligencePlayground() {
+    androidx.compose.runtime.LaunchedEffect(Unit) { println("Intelligence review ready (synthetic data only)") }
+    var frame by remember { mutableStateOf(Viewport.PHONE) }
+    var scene by remember { mutableStateOf(Scene.VOICE) }
+    var conversation by remember { mutableStateOf(Conversation(scene)) }
+    var paper by remember { mutableStateOf(false) }
+    var still by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxSize().background(Color(0xFF232328))) {
+        Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF141417))
+            .verticalScroll(rememberScrollState()).padding(12.dp)) {
+            BasicText("Intelligence", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
+            Label("Preview · Simulated only")
+            Label("Device")
+            Viewport.entries.forEach { v -> Pick(v.label, frame == v) { frame = v } }
+            Label("Jump to a scene")
+            Scene.entries.forEach { s ->
+                Pick(s.title, scene == s) { scene = s; conversation = Conversation(s) }
+            }
+            Label("Appearance")
+            Pick("Paper", paper) { paper = !paper }
+            Pick("Reduce motion", still) { still = !still }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            val scale = minOf(maxWidth.value / frame.w, maxHeight.value / frame.h, 1.35f)
+            val bezel = RoundedCornerShape((if (frame.device == Device.PHONE) 36 else 12).dp * scale)
+            Box(Modifier.size((frame.w * scale).dp, (frame.h * scale).dp).shadow(32.dp, bezel)
+                .border(1.dp, Color.White.copy(alpha = .16f), bezel).clip(bezel)) {
+                val outer = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(outer.density * scale, outer.fontScale)) {
+                    key(conversation) { Review(conversation, frame, paper, still) }
+                }
+            }
+        }
+    }
+}

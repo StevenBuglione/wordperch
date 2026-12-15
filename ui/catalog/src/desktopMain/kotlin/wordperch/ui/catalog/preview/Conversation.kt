@@ -1,0 +1,124 @@
+package wordperch.ui.catalog.preview
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+
+/** Synthetic, in-memory scenes for choosing the interaction design. No AppModel, storage or transport. */
+internal enum class Scene(val title: String) {
+    ASK("Ask about a book"), EXPLAIN("Explain a passage"), CHAT("Conversation"), SOURCE("View source"),
+    VOICE("Voice"), LISTEN("Listening"), MODELS("Model picker"), CATALOG("All models"), HISTORY("Recent chats"), ADD("Add context"), DRAFT("Draft with a note"),
+    RECAP("Catch me up"), QUIZ("Quiz"), NOTE("Saved note"),
+}
+
+internal enum class Surface { ASK, CHAT, READING, EXPLAIN, VOICE }
+internal enum class Panel(val title: String) {
+    HISTORY("Chats"), SOURCE("Source"), MODEL("Model"), ALL("All models"), EFFORT("Effort"),
+    SCOPE("Reading context"), ADD("Add to chat"), VOICE("Voice settings"), NOTE("Notebook"),
+    LIBRARY("Library"), HOME("Home"),
+}
+
+internal enum class Topic(val title: String, val prompt: String, val answer: String) {
+    KEY("Mara and the key", "Why did Mara trust Jory?",
+        "Jory had already kept a promise when no one was watching.\n\nIn Chapter 6 he stays at the gate after his shift ends. Giving him the key is Mara’s way of saying she noticed."),
+    MAP("The harbour map", "Explain this passage",
+        "She’s working out how long Jory has before the gate closes.\n\nEach tide line marks one hour. Her mother taught her to read the map like a clock."),
+    RECAP("Before chapter seven", "Catch me up",
+        "Mara reached the harbour just after the bell. Jory was still guarding the gate, so she gave him the key.\n\nNow the tide is rising. The marks on her map tell her how much time they have left."),
+    QUIZ("A quick review", "Quiz me on the harbour", "What tells Mara how much time is left before the gate closes?"),
+}
+
+internal const val BOOK = "The River Gate"
+internal const val PASSAGE = "Mara traced the tide lines on the map, counting the hours as her mother had taught her."
+internal const val NOTE = "Trust is what you do when nobody asks."
+internal val models = listOf(
+    "Sonnet 5.5" to "Claude · Everyday reading",
+    "Opus 5.5" to "Claude · In-depth analysis",
+    "GPT-4.1" to "ChatGPT · Quick questions",
+    "Haiku 5.5" to "Claude · Short summaries",
+    "GPT-5" to "ChatGPT · Complex questions",
+)
+
+internal class Conversation(scene: Scene) {
+    // Coordinates in the Playground window, where each device frame can have a different scale.
+    var origin by mutableStateOf(Offset.Zero)
+    var composer by mutableStateOf(Offset.Zero)
+    var surface by mutableStateOf(when (scene) {
+        Scene.ASK, Scene.HISTORY, Scene.ADD, Scene.DRAFT -> Surface.ASK
+        Scene.EXPLAIN -> Surface.EXPLAIN
+        Scene.VOICE, Scene.LISTEN -> Surface.VOICE
+        else -> Surface.CHAT
+    })
+    var panel by mutableStateOf(when (scene) {
+        Scene.SOURCE -> Panel.SOURCE
+        Scene.MODELS -> Panel.MODEL
+        Scene.CATALOG -> Panel.ALL
+        Scene.HISTORY -> Panel.HISTORY
+        Scene.ADD -> Panel.ADD
+        Scene.NOTE -> Panel.NOTE
+        else -> null
+    })
+    var topic by mutableStateOf(when (scene) {
+        Scene.EXPLAIN -> Topic.MAP
+        Scene.RECAP -> Topic.RECAP
+        Scene.QUIZ -> Topic.QUIZ
+        else -> Topic.KEY
+    })
+    var model by mutableIntStateOf(0)
+    var effort by mutableStateOf("Medium")
+    var scope by mutableStateOf("Through Chapter 7")
+    var muted by mutableStateOf(false)
+    var speaking by mutableStateOf(scene != Scene.LISTEN)
+    var showText by mutableStateOf(true)
+    val input = TextFieldState(if (scene == Scene.DRAFT) "How does this change the way Mara sees Jory?" else "")
+    var draft: String
+        get() = input.text.toString()
+        set(value) = input.setTextAndPlaceCursorAtEnd(value)
+    var question by mutableStateOf<String?>(null)
+    var sourceReturn by mutableStateOf(Surface.CHAT)
+    var context by mutableStateOf(if (scene == Scene.DRAFT) NOTE else "")
+    var choice by mutableIntStateOf(-1)
+    val saved = mutableStateListOf<Topic>().apply { if (scene == Scene.NOTE) add(Topic.KEY) }
+    val turns = mutableStateListOf<String>()
+    var fromReader by mutableStateOf(scene == Scene.EXPLAIN)
+    var readingSource by mutableStateOf(false)
+
+    fun open(next: Topic? = null) {
+        panel = null
+        surface = if (next == null) Surface.ASK else Surface.CHAT
+        topic = next ?: Topic.KEY
+        choice = -1
+        turns.clear()
+        question = null
+        readingSource = false
+        context = ""
+        draft = ""
+        fromReader = false
+    }
+
+    fun send() {
+        val text = draft.trim()
+        if (text.isEmpty()) return
+        val message = if (context.isEmpty()) text else "$context\n$text"
+        if (surface == Surface.ASK) question = message else turns.add(message)
+        draft = ""
+        context = ""
+        surface = Surface.CHAT
+        panel = null
+    }
+
+    fun back() {
+        when {
+            panel == Panel.ALL || panel == Panel.EFFORT -> panel = Panel.MODEL
+            panel != null -> panel = null
+            surface == Surface.VOICE -> surface = Surface.CHAT
+            surface == Surface.READING && readingSource -> {
+                readingSource = false
+                surface = sourceReturn
+            }
+            surface == Surface.EXPLAIN || (surface == Surface.CHAT && fromReader) -> surface = Surface.READING
+            else -> open()
+        }
+    }
+}
