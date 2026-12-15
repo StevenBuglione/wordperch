@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Assemble only synthetic assets. The Kotlin checkout stays at the reviewed revision.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ref=0fc2f152278143116a1e92fa8a91528ee333a847
+app="$root/apps/flutter"
+out="$app/build/review"
+export FLUTTER_SUPPRESS_ANALYTICS=true
+if ! command -v flutter >/dev/null; then
+  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+fi
+
+baseline() {
+  if [[ -z "${WP_KOTLIN_REFERENCE:-}" ]]; then
+    WP_KOTLIN_REFERENCE="$(git -C "$root" worktree list --porcelain | awk -v ref="$ref" '/^worktree /{path=substr($0,10)} $1=="HEAD"&&$2==ref{print path; exit}')"
+  fi
+  local k="${WP_KOTLIN_REFERENCE:?Set WP_KOTLIN_REFERENCE to a checkout of the frozen Kotlin commit}"
+  [[ "$(git -C "$k" rev-parse HEAD)" == "$ref" && -z "$(git -C "$k" status --porcelain)" ]] || {
+    echo "Expected a clean reference at $ref" >&2
+    exit 1
+  }
+  cd "$k"
+  export WP_CHAT_PREVIEW=journeys WP_ASK_STEPS=0,6 WP_NOTE_STEPS=0,1
+  unset WP_REVIEW_FRAMES
+  for group in HOME,DETAIL,FOCUS ASK_TOUR NOTEBOOK_TOUR; do
+    WP_FLOWS="$group" tools/dev/gradlew :ui:catalog:renderParallel --console=plain
+  done
+  cd "$app"
+  dart run tool/manifest.dart >build/manifest.json
+  python3 - "$k/ui/catalog/build/catalog/journeys" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+model = json.loads(Path("build/manifest.json").read_text())
+folder = Path("build/reference")
+folder.mkdir(exist_ok=True)
+for display in model["displays"]:
+    for scene, (_, image, _) in model["scenes"].items():
+        file = display + "-" + image + ".png"
+        shutil.copyfile(Path(sys.argv[1]) / file, folder / file)
+PY
+  echo "$ref" >build/reference-revision
+}
+
+prepare() {
+  cd "$app"
+  mkdir -p assets build
+  for src in ui/catalog/src/desktopMain/resources/{river-gate,library-review,more-jackets}.jpg \
+    ui/kit/src/commonMain/composeResources/font/{inter,newsreader}.ttf ui/kit/licenses/{Newsreader,Inter}-OFL.txt; do
+    git -C "$root" show "$ref:$src" > "assets/${src##*/}"
+  done
+  flutter pub get --enforce-lockfile
+}
+assemble() {
+  cd "$app"
+  [[ -f build/reference-revision && "$(cat build/reference-revision)" == "$ref" ]] || {
+    echo 'Run tools/dev/flutter-review build first.' >&2
+    exit 1
+  }
+  dart run tool/manifest.dart >build/manifest.json
+  mkdir -p "$out"
+  cp review/* build/manifest.json "$out/"
+  python3 - <<'PY'
+import json, pathlib, shutil
+p = pathlib.Path("build/review")
+model = json.loads((p / "manifest.json").read_text())
+for child in ("flutter", "reference"):
+    if (p / child).exists():
+        shutil.rmtree(p / child)
+shutil.copytree("build/web", p / "flutter", ignore=shutil.ignore_patterns("*.symbols", "*.map"))
+(p / "reference").mkdir()
+for d in model["displays"]:
+    for _, image, _ in model["scenes"].values():
+        f = f"{d}-{image}.png"
+        shutil.copyfile(pathlib.Path("build/reference") / f, p / "reference" / f)
+PY
+  echo "$out"
+}
+case "${1:-help}" in
+  prepare) prepare ;;
+  check) prepare; dart format --output=none --set-exit-if-changed lib tool test; flutter analyze --no-pub; flutter test --no-pub ;;
+  build|rebuild)
+    prepare
+    if [[ $1 == build ]]; then baseline; fi
+    flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run
+    assemble ;;
+  assemble) assemble ;;
+  start|stop|status) exec python3 "$root/tools/dev/flutter-review-host" "$1" ;;
+  *) echo "Usage: $0 {prepare|check|build|rebuild|assemble|start|stop|status}" >&2; exit 2 ;;
+esac

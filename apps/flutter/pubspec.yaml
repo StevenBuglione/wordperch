@@ -1,0 +1,22 @@
+name: wordperch_playground
+description: Synthetic client comparison for the WordPerch design review.
+publish_to: none
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/inter.ttf
+    - family: Newsreader
+      fonts:
+        - asset: assets/newsreader.ttf

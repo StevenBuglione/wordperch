@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Build and host the isolated Flutter comparison for the current Tailscale user."""
+import argparse
+import gzip
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DIST = ROOT / "apps/flutter/build/review"
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "wordperch-flutter-review"
+UNIT = "wordperch-flutter-review-web"
+PORT = 19037
+TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript", ".wasm": "application/wasm",
+         ".ttf": "font/ttf", ".jpg": "image/jpeg", ".json": "application/json",
+         ".otf": "font/otf", ".png": "image/png", ".css": "text/css",
+         ".frag": "application/octet-stream", ".bin": "application/octet-stream"}
+
+
+def tailscale(command, *args):
+    return json.loads(subprocess.check_output(["tailscale", command, "--json", *args], timeout=5))
+
+
+def account():
+    status = tailscale("status")
+    me = status["Self"]
+    address = next((ip for ip in me.get("TailscaleIPs", []) if ":" not in ip), None)
+    if not address or not me.get("UserID") or me.get("Tags") or status["BackendState"] != "Running":
+        raise SystemExit("The preview requires a connected, user-owned Tailscale host.")
+    return address, me["UserID"]
+
+
+def serve():
+    address, owner = account()
+
+    # Bind only to the Tailscale IPv4 address. Check the actual peer, never a forwarded header.
+    class Server(ThreadingHTTPServer):
+        def verify_request(self, request, client_address):
+            try:
+                peer = tailscale("whois", client_address[0])
+                return peer["UserProfile"]["ID"] == owner and not peer["Node"].get("Tags")
+            except (KeyError, ValueError, TypeError, subprocess.SubprocessError, OSError):
+                return False
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_HEAD(self):
+            self.do_GET()
+
+        def do_GET(self):
+            if self.headers.get("Host") != f"{address}:{PORT}":
+                return self.send_error(403)
+            url = self.path.partition("?")[0]
+            root = (STATE / "current").resolve()
+            file = (root / ("index.html" if url == "/" else url.lstrip("/"))).resolve()
+            if not file.is_relative_to(root) or file.suffix not in TYPES or not file.is_file():
+                return self.send_error(404)
+            packed = file.with_suffix(file.suffix + ".gz")
+            compress = "gzip" in self.headers.get("Accept-Encoding", "") and packed.is_file()
+            asset = packed if compress else file
+            self.send_response(200)
+            self.send_header("Content-Type", TYPES[file.suffix])
+            self.send_header("Content-Length", str(asset.stat().st_size))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; "
+                             "style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; "
+                             "worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+            if compress:
+                self.send_header("Content-Encoding", "gzip")
+            self.end_headers()
+            if self.command == "GET":
+                with asset.open("rb") as data:
+                    shutil.copyfileobj(data, self.wfile)
+
+    Server((address, PORT), Handler).serve_forever()
+
+
+def start(address):
+    if not (DIST / "flutter/main.dart.js").is_file() or len(list((DIST / "reference").glob("*.png"))) != 96:
+        raise SystemExit("Run tools/dev/flutter-review build before starting the host.")
+    active = subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT]).returncode == 0
+    if not active:
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind((address, PORT))
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    version = Path(tempfile.mkdtemp(prefix="build-", dir=STATE))
+    shutil.copytree(DIST, version, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.map"))
+    for source in version.rglob("*"):
+        if source.suffix in {".js", ".wasm", ".ttf", ".otf"} and source.is_file():
+            source.with_suffix(source.suffix + ".gz").write_bytes(gzip.compress(source.read_bytes(), compresslevel=5))
+    # Prepare the launch script and assets outside the build directory so clean/rebuild is safe.
+    shutil.copyfile(__file__, STATE / "host.py")
+    staged = STATE / ("next-" + version.name)
+    staged.symlink_to(version, target_is_directory=True)
+    staged.replace(STATE / "current")
+    if active:
+        subprocess.run(["systemctl", "--user", "stop", UNIT], check=True)
+    subprocess.run(["systemd-run", "--user", "--collect", "--quiet", "--unit=" + UNIT,
+                    "--setenv=PATH=" + os.environ["PATH"], "--property=Restart=on-failure",
+                    sys.executable, STATE / "host.py", "_serve"], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("start", "status", "stop", "_serve"))
+    action = parser.parse_args().action
+    if action == "_serve":
+        return serve()
+    if action == "stop":
+        subprocess.run(["systemctl", "--user", "stop", UNIT], check=True)
+        return
+    address, _ = account()
+    if action == "start":
+        start(address)
+    origin = f"http://{address}:{PORT}/"
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(30 if action == "start" else 1):
+        try:
+            with direct.open(origin, timeout=5) as response:
+                if response.geturl() != origin or b"review.js" not in response.read():
+                    raise SystemExit("Unexpected review response.")
+            subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT], check=True)
+            print(origin)
+            return
+        except (urllib.error.URLError, OSError):
+            time.sleep(.2)
+    raise SystemExit("The private Tailscale preview did not respond.")
+
+
+if __name__ == "__main__":
+    main()

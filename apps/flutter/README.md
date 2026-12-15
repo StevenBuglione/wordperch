@@ -1,0 +1,45 @@
+# Flutter Playground
+
+[Migration plan](../../docs/contributing/flutter-migration.md) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
+
+This is a synthetic, in-memory design comparison. The left pane uses catalog renders from Kotlin commit `0fc2f152`. The right pane runs actual Dart widgets using the same fonts and cover fixtures. The shell scales the selected viewport so both panes fit. Switch to **Flutter** to interact at a larger size, or **Kotlin** to inspect the reference alone. Narrow screens default to Flutter.
+
+Press **Play** to advance through eight scenes. Select a scene to jump directly to it. Interacting inside Flutter pauses the tour. Each scene starts from a sample state. Selecting another book or editing a note affects Flutter only. The frozen reference always shows its original sample. Reloading, restarting or changing displays discards the in-memory session. Use fictional text.
+
+## Run locally
+
+Use Flutter stable with Dart 3.10+ and the locked dependencies. This build was checked with Flutter 3.47.4 and Dart 3.13.3. The Kotlin renders use the [catalog build environment](../../docs/tv-redesign/ux-lockdown-handoff.md). The comparison requires a clean checkout of the exact revision below. The script finds an existing Git worktree automatically. If the reference is missing, fetch it and prepare a detached checkout with the catalog prerequisites. On NixOS this includes the reference checkout's Android SDK link.
+
+```bash
+git fetch origin codex/intelligence-preview
+git worktree add --detach ../wordperch-reference 0fc2f152278143116a1e92fa8a91528ee333a847
+export WP_KOTLIN_REFERENCE="$PWD/../wordperch-reference"
+```
+
+From the repository root, run the following commands.
+
+```bash
+tools/dev/flutter-review check
+tools/dev/flutter-review build
+python3 -m http.server 19199 --bind 127.0.0.1 --directory apps/flutter/build/review
+```
+
+Open [the comparison](http://127.0.0.1:19199/) or [a TV example](http://127.0.0.1:19199/#display=tv&scene=ask&view=compare). Use `rebuild` after Dart edits to reuse the reference renders, or `assemble` for changes to the review shell alone. `prepare` fetches the locked packages and stages the pinned assets and font licenses for Flutter tooling.
+
+For private review, `tools/dev/flutter-review start` stages the assembled bundle and prints the Tailscale address. Use `status` or `stop` with the same command. The user service checks the peer's Tailscale identity and serves static files only. It requires a user-owned host and systemd. It does not access the reading server or any personal library. Never commit captures, private addresses, build output or keys.
+
+## Verification
+
+Install Python Playwright and its Chromium and WebKit browsers for the optional browser checks. Use a local review server. Save evidence outside the repository.
+
+```bash
+python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --output /tmp/review-chromium
+python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --engine webkit --output /tmp/review-webkit
+```
+
+- `lib/presets.dart` supplies all twelve frame sizes and eight scene mappings to the app, tests and comparison host via `tool/manifest.dart`. The TV new-note step deliberately switches to the private phone frame. The other TV steps use 1920 × 1080.
+- `lib/kit.dart` renders the cover, lighting, typography and controls. `shelf.dart`, `reader.dart`, `ask.dart` and `notebook.dart` contain the review interactions. The review host sends only named scene and motion commands. Sample writing stays in the Flutter session.
+- `check` runs formatting, analysis and 127 widget tests. These include the 96 frame/scene layouts, speed and play controls, multiline insertion, directional navigation, a source-to-note flow, simulated voice and private editing. Browser checks validate frame dimensions, reference decoding, app startup, request boundaries, a manual book transition and tour controls. Inspect the captures visually. A successful smoke test alone cannot establish parity.
+- The reference word during playback can differ because the Kotlin renderer captured an advancing clock. The Flutter sample starts at a fixed word and continues running. The app launches paused outside an explicit playing example.
+- The design sample has a limited set of titles and notes. The full library counts and remaining times are illustrative. Ask, voice, account and handoff controls use local examples. There is no microphone, inference, persistence or live sync. The editor proves multiline input and insertion. The full document model is still pending. The complete tours, author and character exploration, cross-device continuity, accessibility qualification and native packages remain in the [next phases](../../docs/contributing/flutter-migration.md).
+- WebKit in the desktop test environment returned black cover textures on the accelerated path. This review uses a CanvasKit CPU fallback for WebKit and local assets for both engines. Check scrolling, input latency, image rendering and heating on physical devices before adopting any production rendering configuration.

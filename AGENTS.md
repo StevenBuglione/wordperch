@@ -35,7 +35,9 @@ For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-han
 
 ## WordPerch UI and web ownership
 
-The only supported web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
+The [Flutter migration](docs/contributing/flutter-migration.md) begins with the isolated [comparison Playground](apps/flutter/README.md) in `apps/flutter` (#249 and #250). Keep the Kotlin visual baseline pinned at `0fc2f152`. Use `tools/dev/flutter-review check` and `tools/dev/flutter-review build` for the comparison. Use synthetic fixtures only. Wait for owner review before expanding the conversion. Keep the Kotlin server, existing reader and release pipeline intact through qualification.
+
+The only supported production web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
 
 - Implement shared screens in `ui/screens`, reusable controls in `ui/kit`, design tokens in `ui/tokens` and client behavior in `shared/client`. The browser, Android phone/tablet/TV and iPhone/iPad share the Compose UI. Keep browser integration in the Wasm source sets and web host.
 - Use `ui/catalog` for the desktop Playground and screenshot review. Verify browser-specific behavior in the production Wasm build as well.
