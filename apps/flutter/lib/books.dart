@@ -1,3 +1,12 @@
+import 'catalog/samples.dart';
+import 'features/library/catalog_index.dart';
+import 'features/library/reading_list.dart';
+import 'features/library/recall.dart';
+import 'features/library/search_model.dart';
+export 'catalog/samples.dart' show chapters;
+import 'domain/book.dart';
+import 'catalog/sample_books.dart';
+export 'domain/book.dart';
 import 'package:flutter/material.dart';
 
 const passage =
@@ -10,117 +19,18 @@ const question = 'Why did Mara trust Jory?';
 const reply =
     'Jory stayed at the gate an hour past his watch. He could have left. Giving him the key was Mara’s way of showing that she noticed.';
 const insight = 'Trust is what you do when nobody asks.';
-const chapters = ['The promise', 'Night watch', 'At the gate', 'The crossing'];
-const excerpts = [
+final excerpts = [
+  'The harbour woke before the first bell.',
+  moments.first.passage,
+  'At low water the channel narrowed to a ribbon of light.',
+
   'She folded the map along its oldest crease.',
   'The ferry bell sounded twice in the fog.',
   quote,
   crossing,
 ];
 
-class Book {
-  const Book(
-    this.title,
-    this.author,
-    this.genre,
-    this.year,
-    this.summary,
-    this.line,
-  );
-  final String title, author, genre, summary, line;
-  final int year;
-}
-
-const books = [
-  Book(
-    'The River Gate',
-    'Mae Linden',
-    'Mystery',
-    2024,
-    'At the last crossing before high tide, a mapmaker’s daughter must decide who can be trusted with a key.',
-    crossing,
-  ),
-  Book(
-    'The Last Light',
-    'Mae Linden',
-    'Mystery',
-    2022,
-    'When the lighthouse falls silent, a keeper returns to the island where her father disappeared.',
-    'At first light, the lighthouse was a thin white mark against a sea of blue.',
-  ),
-  Book(
-    'Orchard',
-    'Ada Wren',
-    'Fiction',
-    2021,
-    'A family returns to its abandoned orchard for one final harvest.',
-    'The last pomegranate hung above the wall, just out of reach.',
-  ),
-  Book(
-    'A World of Tides',
-    'Cal West',
-    'Natural history',
-    2023,
-    'From the pull of the Moon to the shape of a bay, discover how water sets the rhythm of life on shore.',
-    'As the Moon pulls on the ocean, the level of the water changes.',
-  ),
-  Book(
-    'The Orchid House',
-    'Inez Hart',
-    'Historical fiction',
-    2020,
-    'A botanist inherits a glasshouse and a collection of letters hidden in its walls.',
-    'Inside the glasshouse, a single orchid opened.',
-  ),
-  Book(
-    'After Rain',
-    'Jo Park',
-    'Romance',
-    2025,
-    'Two strangers on the last tram follow a trail of photographs through a rain-soaked city.',
-    'From the tram, the towers dissolved into violet rain.',
-  ),
-  Book(
-    'The Watchmaker',
-    'R. L. Meyers',
-    'Fantasy',
-    2019,
-    'A clock that stopped at midnight draws its maker into the secrets of an old neighbourhood.',
-    'The brass dial turned to midnight, but the minute hand stayed still.',
-  ),
-  Book(
-    'Night Orchard',
-    'Ella Finch',
-    'Fiction',
-    2024,
-    'Two sisters return to the orange groves to settle an inheritance before the fruit falls.',
-    'Under a black sky, every orange seemed to hold a drop of sunlight.',
-  ),
-  Book(
-    'Altitude',
-    'Owen Beck',
-    'Memoir',
-    2021,
-    'An expedition guide retraces the route of a forgotten expedition through the mountains.',
-    'Beyond the ridge, the wind had erased every trace of the morning party.',
-  ),
-  Book(
-    'Velvet Hours',
-    'Simone March',
-    'Romance',
-    2023,
-    'The last dance at a hotel by the river brings two old friends together.',
-    'The last song began just as the clock struck twelve.',
-  ),
-  Book(
-    'Signal Fire',
-    'Mae Linden',
-    'Mystery',
-    2025,
-    'A signal from the far shore sends a young engineer in search of a missing train.',
-    'The tracks disappeared into a bright ribbon of light.',
-  ),
-];
+final books = sampleBooks;
 
 class Note {
   Note(String name, String content, [this.book = 0])
@@ -136,8 +46,47 @@ class Note {
 }
 
 class Session {
-  int book = 0, chapter = 3, word = 0, wpm = 350;
-  bool marked = false;
+  int book = 0, wpm = 350;
+  final reading = ReadingList.sample(books);
+  late final catalog = CatalogIndex(books, recordings, [
+    ...recentBooks,
+    for (int i = 13; i < books.length; i++) i,
+  ]);
+  late final recall = Recall(catalog, reading);
+  final _search = <bool, SearchModel>{};
+  SearchModel search(bool tv) => _search.putIfAbsent(
+    tv,
+    () => SearchModel(
+      recall,
+      shared: tv,
+      notes: tv
+          ? null
+          : () => [
+              for (final n in notes)
+                (title: n.title.text, text: n.body.text, book: n.book),
+            ],
+    ),
+  );
+  int get chapter => reading.at(book).chapter;
+  int get word => reading.at(book).word;
+  set word(int value) => reading.record(book, (chapter: chapter, word: value));
+  bool get marked =>
+      reading.bookmarks.contains((id: book, position: reading.at(book)));
+  set marked(bool value) {
+    final key = (id: book, position: reading.at(book));
+    if (value) {
+      reading.bookmarks.add(key);
+    } else {
+      reading.bookmarks.remove(key);
+    }
+  }
+
+  int? _pendingChapter;
+  void begin() {
+    reading.begin(book, chapter: _pendingChapter);
+    _pendingChapter = null;
+  }
+
   String prompt = question, answer = reply, model = 'Sonnet 5.5';
   int? contextBook = 0;
   final notes = [
@@ -156,7 +105,7 @@ class Session {
     Note(
       'A signal across the bay',
       'The lamp and the lighthouse both mean home.',
-      10,
+      15,
     ),
   ];
   Session() {
@@ -178,13 +127,9 @@ class Session {
 
   Book get current => books[book];
   String get text => book == 0 ? excerpts[chapter] : current.line;
-  void choose(int id, [int index = 3]) {
-    if (book != id || chapter != index) {
-      word = 0;
-      marked = false;
-    }
+  void choose(int id, [int? index]) {
     book = id;
-    chapter = index;
+    _pendingChapter = index;
     contextBook = id;
   }
 
@@ -194,6 +139,10 @@ class Session {
   }
 
   void dispose() {
+    for (final m in _search.values) {
+      m.dispose();
+    }
+    reading.dispose();
     for (final note in notes) {
       note.dispose();
     }

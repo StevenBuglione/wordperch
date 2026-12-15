@@ -570,7 +570,7 @@ class _NotebookState extends State<Notebook> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    if (d.couch)
+    if (d.couch) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -608,6 +608,7 @@ class _NotebookState extends State<Notebook> {
           ],
         ),
       );
+    }
     final side = d.short
         ? 64.0
         : d == Display.compact

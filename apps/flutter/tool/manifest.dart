@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../lib/presets.dart';
+import 'package:wordperch_playground/presets.dart';
 
 void main() {
   print(

@@ -43,11 +43,7 @@ PY
 
 prepare() {
   cd "$app"
-  mkdir -p assets build
-  for src in ui/catalog/src/desktopMain/resources/{river-gate,library-review,more-jackets}.jpg \
-    ui/kit/src/commonMain/composeResources/font/{inter,newsreader}.ttf ui/kit/licenses/{Newsreader,Inter}-OFL.txt; do
-    git -C "$root" show "$ref:$src" > "assets/${src##*/}"
-  done
+  mkdir -p build
   flutter pub get --enforce-lockfile
 }
 assemble() {

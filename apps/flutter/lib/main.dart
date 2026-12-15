@@ -43,7 +43,8 @@ class _PlaygroundState extends State<Playground> {
       setState(() => still = reduce);
       final target = Scene.values.byName(name);
       nav.currentState!.popUntil((r) => r.isCurrent && r is! PopupRoute);
-      data.choose(0);
+      data.choose(0, 6);
+      if (target == Scene.reader || target == Scene.playing) data.begin();
       data.contextBook = 0;
       data.prompt = question;
       data.answer = reply;
@@ -62,6 +63,7 @@ class _PlaygroundState extends State<Playground> {
       nav.currentState!.pushAndRemoveUntil(route(target), (_) => false);
       report(scene.name);
     });
+    if (scene == Scene.reader || scene == Scene.playing) data.begin();
     if (scene == Scene.blank) data.draft();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) report(scene.name);
@@ -75,10 +77,11 @@ class _PlaygroundState extends State<Playground> {
   }
 
   void open(Scene next) {
+    if (next == Scene.reader || next == Scene.playing) data.begin();
     final root = next == Scene.home;
     if (root) {
       stack.clear();
-      data.choose(0);
+      data.choose(data.reading.lastRead ?? 0);
     } else {
       stack.add(scene);
     }

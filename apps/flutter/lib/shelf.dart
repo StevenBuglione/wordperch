@@ -136,6 +136,7 @@ class _HomeState extends State<Home> {
             top: tv ? 18 : 8,
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               between([
                 text(
@@ -192,75 +193,87 @@ class _HomeState extends State<Home> {
                 ),
               ),
             ],
-            crossAxisAlignment: CrossAxisAlignment.start,
           ),
         );
+    final reading = widget.data.reading;
+    final active = reading.lastRead;
     return ListView(
       padding: EdgeInsets.only(bottom: d.mobile ? 20 : d.footer + 36),
       children: [
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            const Positioned.fill(child: Light(0)),
-            Column(
-              children: [
-                gap(d.header + space),
-                cover(0, width),
-                gap(space),
-                text(
-                  books[0].title,
-                  tv
-                      ? 64
-                      : tiny
-                      ? 29
-                      : d.split
-                      ? 45
-                      : 34,
-                  book: true,
-                  height: 1.09,
-                ),
-                if (!d.short) ...[
-                  gap(space * .42),
+        if (active != null)
+          Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Positioned.fill(child: Light(active)),
+              Column(
+                children: [
+                  gap(d.header + space),
+                  cover(active, width),
+                  gap(space),
                   text(
-                    'Chapter 7  ·  The crossing',
+                    books[active].title,
                     tv
-                        ? 27
+                        ? 64
+                        : tiny
+                        ? 29
                         : d.split
-                        ? 18
-                        : 15,
-                    color: muted,
+                        ? 45
+                        : 34,
+                    book: true,
+                    height: 1.09,
                   ),
-                ],
-                gap(space),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    action(
-                      'Resume',
-                      Icons.menu_book_rounded,
-                      () => choose(0, Scene.reader),
-                      primary: true,
-                      first: tv,
-                      tv: tv,
-                    ),
-                    gap(tv ? 26 : 12),
-                    action(
-                      'Details',
-                      Icons.info_outline,
-                      () => choose(0),
-                      tv: tv,
+                  if (!d.short) ...[
+                    gap(space * .42),
+                    text(
+                      active == 0
+                          ? 'Chapter ${reading.at(active).chapter + 1}  ·  ${chapters[reading.at(active).chapter]}'
+                          : books[active].author,
+                      tv
+                          ? 27
+                          : d.split
+                          ? 18
+                          : 15,
+                      color: muted,
                     ),
                   ],
-                ),
-                gap(space),
-              ],
-            ),
-          ],
-        ),
+                  gap(space),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      action(
+                        'Resume',
+                        Icons.menu_book_rounded,
+                        () => choose(active, Scene.reader),
+                        primary: true,
+                        first: tv,
+                        tv: tv,
+                      ),
+                      gap(tv ? 26 : 12),
+                      action(
+                        'Details',
+                        Icons.info_outline,
+                        () => choose(active),
+                        tv: tv,
+                      ),
+                    ],
+                  ),
+                  gap(space),
+                ],
+              ),
+            ],
+          ),
         if (d.short) gap(24),
-        shelf('Continue Reading', [1, 3, 10]),
+        if (reading.alsoReading.isNotEmpty)
+          shelf('Continue Reading', reading.alsoReading),
         if (d.mobile) gap(27),
-        shelf('Recently added', [7, 8, 9, 4, 5, 6, 2], recent: true),
+        shelf(
+          'Recently added',
+          widget.data.catalog.order
+              .take(13)
+              .where((i) => !reading.started(i) && !reading.finished(i))
+              .toList(),
+          recent: true,
+        ),
       ],
     );
   }
@@ -304,7 +317,7 @@ class Details extends StatelessWidget {
         : 15.0;
     final poster = Hero(tag: id, child: Jacket(id, size));
     void read([int? i]) {
-      data.choose(id, i ?? data.chapter);
+      data.choose(id, i);
       open(Scene.reader);
     }
 
@@ -362,7 +375,7 @@ class Details extends StatelessWidget {
           ),
         ),
         gap(9),
-        text('${b.genre}    ·    ${b.year}    ·    3h 12m', meta, color: white),
+        text('${b.genre}    ·    ${b.year}    ·    3h 12m', meta),
       ],
     );
     final blurb = Padding(
@@ -573,7 +586,7 @@ class Details extends StatelessWidget {
                   lockup,
                   by,
                   text(
-                    'Chapter ${data.chapter + 4}   ·   ${chapters[data.chapter]}',
+                    'Chapter ${data.chapter + 1}   ·   ${chapters[data.chapter]}',
                     meta,
                     color: muted,
                   ),
@@ -589,7 +602,7 @@ class Details extends StatelessWidget {
                 if (wide && !d.short) ...[
                   gap(30),
                   text(
-                    'Chapter ${data.chapter + 4}   ·   ${chapters[data.chapter]}',
+                    'Chapter ${data.chapter + 1}   ·   ${chapters[data.chapter]}',
                     meta,
                     color: muted,
                   ),
@@ -602,7 +615,7 @@ class Details extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 18),
               child: Row(
                 children: [
-                  for (int i = 0; i < 4; i++) ...[
+                  for (int i = 0; i < chapters.length; i++) ...[
                     if (i > 0) gap(18),
                     Press(
                       chapters[i],
@@ -619,7 +632,7 @@ class Details extends StatelessWidget {
                           children: [
                             between([
                               text(
-                                'Chapter ${i + 4}',
+                                'Chapter ${i + 1}',
                                 meta * .82,
                                 color: i == data.chapter ? gold : muted,
                               ),
@@ -636,6 +649,9 @@ class Details extends StatelessWidget {
                             gap(8),
                             text(
                               [
+                                '24 min',
+                                '28 min',
+                                '25 min',
                                 '33 min',
                                 '22 min',
                                 '30 min  ·  1 note',

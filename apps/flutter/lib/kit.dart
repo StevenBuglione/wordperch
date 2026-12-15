@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'catalog/typeset_jacket.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'books.dart';
@@ -91,12 +91,13 @@ class _PressState extends State<Press> {
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (v) => setState(() => focus = v),
         onFocusChange: (v) {
-          if (v)
+          if (v) {
             Scrollable.ensureVisible(
               context,
               alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
               duration: motion(context, 170),
             );
+          }
         },
         onShowHoverHighlight: (v) => setState(() => over = v),
         actions: {
@@ -312,7 +313,6 @@ class Jacket extends StatelessWidget {
           ? "library-review"
           : "more-jackets"}.jpg',
       fit: light || id != 0 ? BoxFit.fill : BoxFit.cover,
-      filterQuality: FilterQuality.medium,
       excludeFromSemantics: true,
     );
     return Semantics(
@@ -340,21 +340,8 @@ class Jacket extends StatelessWidget {
             children: [
               if (id == 0)
                 image
-              else if (id == 10)
-                CustomPaint(
-                  painter: _Signal(),
-                  child: light
-                      ? null
-                      : Column(
-                          children: [
-                            gap(width * .11),
-                            text('Signal Fire', width * .155, book: true),
-                            const Spacer(),
-                            text('M A E   L I N D E N', width * .063),
-                            gap(width * .11),
-                          ],
-                        ),
-                )
+              else if (id >= 13)
+                TypesetJacket(id, width, artOnly: light)
               else
                 Transform.scale(
                   scale: 1.012,
@@ -387,39 +374,6 @@ class Jacket extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Signal extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final r = Offset.zero & s;
-    const ink = Color(0xff352720), sun = Color(0xffffdf96);
-    c.drawRect(
-      r,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [ink, ink, sun, ink],
-          stops: [0, .37, .62, .97],
-        ).createShader(r),
-    );
-    final center = Offset(s.width * .46, s.height * .55);
-    final line = Paint()
-      ..color = ink
-      ..strokeWidth = s.width * .012;
-    for (int n = -3; n < 8; n++) {
-      c.drawLine(center, Offset(n * s.width / 4, s.height * .9), line);
-    }
-    for (int n = 0; n < 7; n++) {
-      final y = (.56 + math.pow(n / 7, 2) * .36) * s.height;
-      c.drawLine(Offset(0, y), Offset(s.width, y), line);
-    }
-    c.drawCircle(center, s.width * .05, Paint()..color = sun);
-  }
-
-  @override
-  bool shouldRepaint(_Signal old) => false;
 }
 
 // Blur a small rendering of the selected jacket. Never blur the editor or a screen capture.

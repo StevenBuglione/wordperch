@@ -15,7 +15,7 @@ The reviewer should try the following with Play off as well as with it on.
 | Ask | Change book or choose the library, ask a question, open a source and save the answer. Start a voice sample deliberately. Check the difference between remote, pointer and touch input. |
 | Notebook | Hide and restore the rail, edit a document, start with a blank page and insert a passage. Check the private phone view when starting from the TV. |
 
-Record the decision and discrepancies in #250 per screen and display. The decision can be approval, changes requested, or a stop pending technical evidence. An acceptably similar image on a desktop does not qualify native text input, frame pacing or TV controls. **Stop here until the owner reviews the comparison.**
+The owner approved continuing after #250. Follow the [Flutter architecture and package decisions](flutter-architecture.md) during conversion. An image comparison on a desktop leaves native text input, frame pacing and TV controls to be qualified separately.
 
 ## 2. Bring the complete Playground across
 

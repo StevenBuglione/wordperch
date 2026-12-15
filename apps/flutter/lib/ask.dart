@@ -119,7 +119,7 @@ class _AskState extends State<Ask> {
           text(id > 0 ? books[id].line : quote, 24, book: true, height: 1.45),
           gap(20),
           option(context, 'Read in Focus', Icons.menu_book, () {
-            data.choose(id < 0 ? 0 : id, 2);
+            data.choose(id < 0 ? 0 : id, id > 0 ? 0 : 5);
             widget.open(Scene.reader);
           }),
         ],
@@ -177,7 +177,7 @@ class _AskState extends State<Ask> {
       decoration: pane(fill: const Color(0xee1c1c20), line: Colors.white24),
       child: Row(
         children: [
-          circle('Add context', Icons.add, add, flat: true, size: 44),
+          circle('Add context', Icons.add, add, flat: true),
           Expanded(
             child: TextField(
               controller: draft,
@@ -715,7 +715,6 @@ class _VoiceSampleState extends State<VoiceSample>
                 animation: phase,
                 builder: (c, _) => Row(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     for (int i = 0; i < 37; i++)
                       Container(
