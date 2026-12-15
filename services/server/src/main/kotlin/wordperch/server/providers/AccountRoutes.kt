@@ -33,6 +33,18 @@ internal class AccountRoute(
      * applies. Turned off, the route may spend and their approval with its limits does (#17).
      */
     val freeTerms: Boolean = false,
+    /**
+     * The reader may pick this account's model for each chat answer (#241): OpenRouter's, from its public list. Other
+     * accounts run their one model.
+     */
+    val choosesModel: Boolean = false,
+    /** Whether [reader] may pick [model] on this account for one answer (#241). */
+    val accepts: (reader: String, model: String) -> Boolean = { _, _ -> false },
+    /**
+     * Every model this account offers [reader] for the chat's model menu (#241), its own first; empty when it lists
+     * only its one model. OpenRouter's comes from its public list instead.
+     */
+    val models: (reader: String) -> List<wordperch.study.AiModel> = { emptyList() },
 ) {
     val id get() = entry.id
     val choiceId get() = PREFIX + entry.id
@@ -105,7 +117,7 @@ internal class AccountRoutes(
      * Free models only choice and acceptance, and OpenCode with each reader's own route.
      */
     class Readers(val store: wordperch.server.install.Store,
-                  val openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider)
+                  val openCode: (OpenRouterProvider, ReaderRoute) -> IntelligenceProvider)
 
     companion object {
         val NONE = AccountRoutes()
@@ -209,14 +221,37 @@ internal class AccountRoutes(
         }
 
         /**
-         * Each reader's own Claude plan (#69, #175), on Claude's fixed Haiku model. The plan's own limits are what a
-         * request uses, so its charge is `allowance`. The reader signs in with Claude's own code, pasted once.
+         * Each reader's own Claude plan (#69, #175), on Haiku unless they pick Sonnet or Opus in the chat (#241): Claude
+         * Code runs the newest model of that family the plan offers. The plan's own limits are what a request uses, so
+         * its charge is `allowance`. The reader signs in with Claude's own code, pasted once.
          */
         fun claude(hosting: ClaudeHosting) = AccountRoute(
             AiSignIns.Entry("claude", ClaudeProvider.DECLARATION.label, "claude.ai",
                 ReaderProviders(ClaudeProvider(hosting), Provider.CLAUDE), method = "paste_code"),
             wordperch.intelligence.claude.ClaudeModel.HAIKU.alias, charge = "allowance", explainsOnly = true,
+            choosesModel = true,
+            accepts = { _, model -> wordperch.intelligence.claude.ClaudeModel.of(model) != null },
+            models = { _ -> claudeModels },
         )
+
+        /** Claude's families as the chat's model menu lists them (#241), Haiku first as the route's own. */
+        val claudeModels = wordperch.intelligence.claude.ClaudeModel.entries.map {
+            wordperch.study.AiModel(it.alias, it.label, description = it.about, context = 200_000, reasoning = true, vision = true)
+        }
+
+        /**
+         * What the chat's model menu lists for a ChatGPT plan (#241): Codex's own choice first, then every model Codex
+         * listed for the plan; only the first until Codex has run once for this reader.
+         */
+        fun codexModels(provider: CodexProvider, reader: String): List<wordperch.study.AiModel> {
+            val listed = provider.choices(reader)
+            if (listed.isEmpty()) return emptyList()
+            return listOf(wordperch.study.AiModel(provider.routeModel, CODEX_DEFAULT_LABEL, description = CODEX_DEFAULT_ABOUT)) +
+                listed.map { wordperch.study.AiModel(it.slug, it.label, description = it.description, context = it.context,
+                    reasoning = it.reasoning, vision = it.vision) }
+        }
+        const val CODEX_DEFAULT_LABEL = "Codex's choice"
+        const val CODEX_DEFAULT_ABOUT = "Codex picks the model for your plan."
 
         /** Why a reader who doesn't operate the server can't connect ChatGPT through Codex yet (#170). */
         const val CODEX_NOT_FOR_YOU = "Not available for your account yet. Only the person who runs this server can " +
@@ -234,8 +269,11 @@ internal class AccountRoutes(
                     ReaderProviders(provider, Provider.CHATGPT, operator = isOperator),
                     method = "device_code", slot = VaultSlot.CODEX,
                     notFor = { reader -> if (isOperator(reader)) null else CODEX_NOT_FOR_YOU }),
-                // Codex picks its own model unless one qualifies; its cost is the plan's allowance.
-                provider.routeModel, charge = "allowance", explainsOnly = true,
+                // Codex picks its own model unless one qualifies or the reader picks one its plan lists (#241); its cost is
+                // the plan's allowance.
+                provider.routeModel, charge = "allowance", explainsOnly = true, choosesModel = true,
+                accepts = { reader, model -> provider.choices(reader).any { it.slug == model } },
+                models = { reader -> codexModels(provider, reader) },
             )
         }
 
@@ -247,7 +285,7 @@ internal class AccountRoutes(
          * offered until that route is registered.
          */
         fun fromSettings(store: wordperch.server.install.Store, vault: CredentialVault, base: URI? = null,
-                         openCode: ((OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider)? = null): AccountRoutes {
+                         openCode: ((OpenRouterProvider, ReaderRoute) -> IntelligenceProvider)? = null): AccountRoutes {
             val owner = wordperch.server.admin.ServerSettings.readerOpenCode(store)
             if (!owner.on) return NONE
             if (openCode != null) return AccountRoutes(listOf(readersOpenCode(store, vault,
@@ -272,7 +310,7 @@ internal class AccountRoutes(
          */
         private fun readersOpenCode(store: wordperch.server.install.Store, vault: CredentialVault,
                                     owner: () -> wordperch.server.admin.ReaderOpenCode, base: URI?,
-                                    openCode: (OpenRouterProvider, (String) -> OpenRouterProvider) -> IntelligenceProvider,
+                                    openCode: (OpenRouterProvider, ReaderRoute) -> IntelligenceProvider,
                                     named: RouterRoute? = null): AccountRoute {
             val api = base ?: URI("https://openrouter.ai/api/v1")
             val keys = VaultKeys(vault)
@@ -285,12 +323,19 @@ internal class AccountRoutes(
             // The reader's own limit for one request bounds a paid task, within the operator's ceiling if one is named.
             fun zeroRetention(model: String) = OpenRouterProvider(keys, RouterRoute(model, RouterRoute.ANY, named?.ceilingUsd ?: BigDecimal.ONE), api)
             val first = owner().freeModel.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel) ?: wordperch.server.admin.DEFAULT_FREE_MODEL
-            val provider = openCode(free(first)) { reader ->
+            val provider = openCode(free(first)) { reader, model ->
                 val settings = preferences(reader)
                 val now = owner()
-                now.freeModelFor(settings)?.let(::free)
-                    ?: zeroRetention((settings.openRouterFreeModel?.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel)
-                        ?: now.freeModel).removeSuffix(":free"))
+                // A model picked for this answer (#241): a free one on its free endpoint, a paid one only once the reader
+                // turned Free models only off, and then zero-retention only.
+                when {
+                    model != null && wordperch.server.admin.ReaderOpenCode.isFreeModel(model) -> free(model)
+                    model != null && settings.openRouterFreeOnly -> throw ProviderFailure(ProviderProblem.UNSUPPORTED, "only free models run here")
+                    model != null -> zeroRetention(model)
+                    else -> now.freeModelFor(settings)?.let(::free)
+                        ?: zeroRetention((settings.openRouterFreeModel?.takeIf(wordperch.server.admin.ReaderOpenCode::isFreeModel)
+                            ?: now.freeModel).removeSuffix(":free"))
+                }
             }
             val check = { reader: String -> owner().refusal(preferences(reader)) }
             // While Free models only is on, OpenRouter's rate limit or no free endpoint means free models are busy.
@@ -300,8 +345,12 @@ internal class AccountRoutes(
             return AccountRoute(AiSignIns.Entry("openrouter", "OpenRouter", "openrouter.ai",
                 ReaderProviders(provider, Provider.OPENROUTER, precheck = check, explain = explain), method = "api_key",
                 slot = VaultSlot.OPENROUTER, harness = "opencode", cost = OPENCODE_COST, dataHandling = OPENCODE_DATA),
-                owner().freeModel, charge = "unknown", freeTerms = true)
+                owner().freeModel, charge = "unknown", freeTerms = true, choosesModel = true,
+                accepts = { _, model -> OPENROUTER_MODEL.matches(model) })
         }
+
+        /** An OpenRouter model id: `vendor/model`, optionally with a variant such as `:free`. */
+        private val OPENROUTER_MODEL = Regex("""[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}""")
 
         /** Free models are busy: a rate limit, or no free endpoint up. Nothing ran. */
         const val FREE_BUSY = "openrouter_free_busy"

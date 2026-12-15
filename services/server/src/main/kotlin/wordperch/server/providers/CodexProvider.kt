@@ -90,8 +90,22 @@ internal class CodexProvider(
     private fun pinned(): CodexContainers = try { host() } catch (problem: CodexFailure) { throw failure(problem) }
     override val declaration = DECLARATION
 
-    /** The one model this route names in its requests (#202). */
-    override suspend fun models(reader: String) = listOf(ModelInfo(routeModel, routeModel.take(60)))
+    /** The route's own model, then every model Codex listed for this reader's plan (#241). */
+    override suspend fun models(reader: String) =
+        listOf(ModelInfo(routeModel, routeModel.take(60))) + choices(reader).map { ModelInfo(it.slug, it.label) }
+
+    /**
+     * The models Codex last listed for [reader]'s plan (#241), read from its own model list after each step, before the
+     * step's volume goes. Empty until the reader's first step; they hold no token or account.
+     */
+    fun choices(reader: String): List<wordperch.intelligence.codex.CodexModel> = listed[reader].orEmpty()
+    private val listed = ConcurrentHashMap<String, List<wordperch.intelligence.codex.CodexModel>>()
+
+    /** Keeps what Codex listed in [reader]'s volume, if it listed anything. */
+    private fun remember(containers: CodexContainers, reader: String) {
+        runCatching { containers.readModels(reader) }.getOrNull()
+            ?.let(wordperch.intelligence.codex.CodexModels::parse)?.takeIf { it.isNotEmpty() }?.let { listed[reader] = it }
+    }
 
     /** The model a route names in its requests: the qualified one, or [DEFAULT_MODEL] for Codex's own choice. */
     val routeModel: String get() = model ?: DEFAULT_MODEL
@@ -247,9 +261,13 @@ internal class CodexProvider(
     }
 
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.study != null || request.passages.size != 1 || (request.model != null && request.model != routeModel))
-            throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val reader = request.reader
+        // A model the reader picked (#241) must be one Codex listed for their plan; the route's own runs as before.
+        val picked = request.model?.takeIf { it != routeModel }
+        if (picked != null && choices(reader).none { it.slug == picked }) throw ProviderFailure(ProviderProblem.UNSUPPORTED)
+        val runModel = picked ?: model
+        if (request.task != "explain" || request.study != null || request.passages.size != 1)
+            throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val passage = request.passages.single()
         val stored = withContext(Dispatchers.IO) {
             try { vault.use(reader, VaultSlot.CODEX) { it.reveal() } } catch (missing: ReaderFailure) {
@@ -265,7 +283,7 @@ internal class CodexProvider(
                     coroutineScope {
                         val started = withContext(Dispatchers.IO) {
                             val volume = containers.volumeWith(reader, stored.encodeToByteArray())
-                            containers.start(volume, CodexProcess.explainArguments(model))
+                            containers.start(volume, CodexProcess.explainArguments(runModel))
                         }.also { process = it }
                         val collected = async(Dispatchers.IO) {
                             started.outputStream.use { it.write(CodexProcess.prompt(passage).encodeToByteArray()) }
@@ -287,7 +305,7 @@ internal class CodexProvider(
                 throw problem
             }
             return TaskResult(Draft.Explanation(answer.answer.meaning, answer.answer.evidence),
-                Usage(model = model, inputUnits = answer.inputTokens, outputUnits = answer.outputTokens, reference = answer.thread))
+                Usage(model = runModel, inputUnits = answer.inputTokens, outputUnits = answer.outputTokens, reference = answer.thread))
         } catch (problem: CodexFailure) {
             throw failure(problem)
         } finally {
@@ -295,6 +313,7 @@ internal class CodexProvider(
                 process?.let { if (!it.waitFor(10, TimeUnit.SECONDS)) it.destroy() }
                 // Codex may have refreshed its tokens, even in a run that failed or was cancelled. Keep the newest.
                 writeBack(containers, reader, stored)
+                remember(containers, reader)
                 runCatching { containers.removeVolume(reader) }
                 step.unlock()
             }
@@ -323,6 +342,7 @@ internal class CodexProvider(
                     if (!started.waitFor(10, TimeUnit.SECONDS)) started.destroy()
                 }
                 writeBack(containers, reader, stored)
+                remember(containers, reader)
                 runCatching { containers.removeVolume(reader) }
                 step.unlock()
             }

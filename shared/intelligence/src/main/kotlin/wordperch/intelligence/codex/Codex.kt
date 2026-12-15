@@ -170,6 +170,12 @@ class CodexContainers(
     /** Codex's `auth.json` in [reader]'s volume, or null. Read without running anything. */
     fun readAuth(reader: String): ByteArray? = sandboxed { runtime.readFile(PROVIDER, reader, image, AUTH, MAX_AUTH) }
 
+    /**
+     * The models Codex listed for this reader's plan (#241), from the `models_cache.json` it keeps beside the sign-in
+     * after it asks OpenAI, or null. Read without running anything. It holds no token or account.
+     */
+    fun readModels(reader: String): ByteArray? = sandboxed { runtime.readFile(PROVIDER, reader, image, MODELS, MAX_MODELS) }
+
     fun removeVolume(reader: String) = sandboxed { if (runtime.hasVolume(PROVIDER, reader)) runtime.removeVolume(PROVIDER, reader) }
 
     /** The exact container one step uses. Nothing here comes from a reader or the model. */
@@ -203,6 +209,8 @@ class CodexContainers(
         const val AUTH = "auth.json"
         /** Fits the vault's largest secret. */
         const val MAX_AUTH = 8192
+        const val MODELS = "models_cache.json"
+        const val MAX_MODELS = 1 shl 20
         /** OpenAI's sign-in and API hosts, as the recipe declares them. */
         val EGRESS = EgressPolicy(listOf("openai.com", "*.openai.com", "chatgpt.com", "*.chatgpt.com"))
         private val IMAGE_ID = Regex("sha256:[0-9a-f]{64}")
@@ -311,4 +319,37 @@ object CodexStream {
     }
 
     private val THREAD = Regex("[A-Za-z0-9_-]{1,120}")
+}
+
+/** One model a reader's ChatGPT plan offers through Codex (#241), as Codex's own model list names it. */
+data class CodexModel(
+    val slug: String, val label: String, val description: String?, val context: Int?,
+    val reasoning: Boolean, val vision: Boolean,
+)
+
+/** Codex's `models_cache.json`: the models it shows in its own picker, in its order. Hidden and unusable ones are left out. */
+object CodexModels {
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val SLUG = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
+
+    fun parse(bytes: ByteArray): List<CodexModel> = runCatching {
+        val root = json.parseToJsonElement(bytes.decodeToString()) as? kotlinx.serialization.json.JsonObject ?: return emptyList()
+        val models = root["models"] as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+        fun kotlinx.serialization.json.JsonObject.text(key: String) =
+            (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+        fun kotlinx.serialization.json.JsonObject.number(key: String) =
+            (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+        models.mapNotNull { it as? kotlinx.serialization.json.JsonObject }
+            .filter { it.text("visibility") == "list" }
+            .mapNotNull { m ->
+                val slug = m.text("slug")?.takeIf(SLUG::matches) ?: return@mapNotNull null
+                val levels = (m["supported_reasoning_levels"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0
+                val inputs = (m["input_modalities"] as? kotlinx.serialization.json.JsonArray)
+                    ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty()
+                (m.number("priority") ?: Int.MAX_VALUE) to CodexModel(slug, (m.text("display_name") ?: slug).take(60),
+                    m.text("description")?.take(140), m.number("context_window")?.takeIf { it > 0 },
+                    reasoning = levels > 0, vision = "image" in inputs)
+            }
+            .sortedBy { it.first }.map { it.second }.distinctBy { it.slug }
+    }.getOrDefault(emptyList())
 }

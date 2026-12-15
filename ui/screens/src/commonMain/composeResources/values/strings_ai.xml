@@ -222,4 +222,19 @@
     <string name="ai_free_qr">Code to scan with your phone’s camera</string>
     <string name="ai_free_save_failed">Couldn’t save that. Check your connection and try again.</string>
     <string name="ai_use_free_models">Use free models</string>
+    <!-- The chat's model menu (#241). -->
+    <string name="ai_model_search">Search models</string>
+    <string name="ai_model_favorites">Favorites</string>
+    <string name="ai_model_recent">Recent</string>
+    <string name="ai_model_free_section">Free models</string>
+    <string name="ai_model_paid_section">Paid models</string>
+    <string name="ai_model_show_all">Show all %1$d</string>
+    <string name="ai_model_no_match">No models match “%1$s”</string>
+    <string name="ai_model_context">%1$s context</string>
+    <string name="ai_model_free">Free</string>
+    <string name="ai_model_reasoning">Reasoning</string>
+    <string name="ai_model_tools">Tools</string>
+    <string name="ai_model_vision">Images</string>
+    <string name="ai_model_star">Add %1$s to favorites</string>
+    <string name="ai_model_unstar">Remove %1$s from favorites</string>
 </resources>

@@ -222,4 +222,19 @@
     <string name="ai_free_qr">Código para escanear con la cámara de tu teléfono</string>
     <string name="ai_free_save_failed">No se pudo guardar. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="ai_use_free_models">Usar modelos gratuitos</string>
+    <!-- The chat's model menu (#241). -->
+    <string name="ai_model_search">Buscar modelos</string>
+    <string name="ai_model_favorites">Favoritos</string>
+    <string name="ai_model_recent">Recientes</string>
+    <string name="ai_model_free_section">Modelos gratuitos</string>
+    <string name="ai_model_paid_section">Modelos de pago</string>
+    <string name="ai_model_show_all">Mostrar los %1$d</string>
+    <string name="ai_model_no_match">Ningún modelo coincide con «%1$s»</string>
+    <string name="ai_model_context">Contexto de %1$s</string>
+    <string name="ai_model_free">Gratis</string>
+    <string name="ai_model_reasoning">Razona</string>
+    <string name="ai_model_tools">Herramientas</string>
+    <string name="ai_model_vision">Imágenes</string>
+    <string name="ai_model_star">Añadir %1$s a favoritos</string>
+    <string name="ai_model_unstar">Quitar %1$s de favoritos</string>
 </resources>

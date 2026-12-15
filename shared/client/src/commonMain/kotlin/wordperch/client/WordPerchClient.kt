@@ -445,6 +445,12 @@ class WordPerchClient(
     suspend fun aiModels(display: Boolean = false): wordperch.study.AiModels =
         http.get(if (display) "api/v2/display/me/ai/models" else "api/v2/me/ai/models").ok()
 
+    /** Stars models in the chat's model menu (#241); the server keeps them for every device. */
+    suspend fun favorAiModels(favorites: List<wordperch.study.AiModelChoice>, display: Boolean = false): wordperch.study.AiModelFavorites =
+        http.put(if (display) "api/v2/display/me/ai/models/favorites" else "api/v2/me/ai/models/favorites") {
+            mutation(); contentType(ContentType.Application.Json); setBody(wordperch.study.AiModelFavorites(favorites))
+        }.ok()
+
     /** Stops the answer being written in a thread. */
     suspend fun stopAiThread(id: String, display: Boolean = false): AiThread =
         http.post("${aiThreadBase(display)}/${taskId(id)}/stop") { mutation() }.ok()

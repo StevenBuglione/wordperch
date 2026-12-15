@@ -201,4 +201,18 @@
     <string name="ai_free_qr">⟦Çöđé ţö šçåñ ŵîţĥ ýöûŕ þĥöñé’š çåɱéŕå ŏñé ţŵŏ ţĥŕ⟧</string>
     <string name="ai_free_save_failed">⟦Çöûļđñ’ţ šåʋé ţĥåţ. Çĥéçķ ýöûŕ çöññéçţîöñ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧</string>
     <string name="ai_use_free_models">⟦Ûšé ƒŕéé ɱöđéļš ŏñé⟧</string>
+    <string name="ai_model_search">⟦Šéåŕçĥ ɱöđéļš ŏñé⟧</string>
+    <string name="ai_model_favorites">⟦Ƒåʋöŕîţéš ŏñé⟧</string>
+    <string name="ai_model_recent">⟦Ŕéçéñţ ŏñ⟧</string>
+    <string name="ai_model_free_section">⟦Ƒŕéé ɱöđéļš ŏñé⟧</string>
+    <string name="ai_model_paid_section">⟦Þåîđ ɱöđéļš ŏñé⟧</string>
+    <string name="ai_model_show_all">⟦Šĥöŵ åļļ %1$d ŏñé⟧</string>
+    <string name="ai_model_no_match">⟦Ñö ɱöđéļš ɱåţçĥ “%1$s” ŏñé ţ⟧</string>
+    <string name="ai_model_context">⟦%1$s çöñţéхţ ŏñ⟧</string>
+    <string name="ai_model_free">⟦Ƒŕéé ŏ⟧</string>
+    <string name="ai_model_reasoning">⟦Ŕéåšöñîñĝ ŏñé⟧</string>
+    <string name="ai_model_tools">⟦Ţööļš ŏñ⟧</string>
+    <string name="ai_model_vision">⟦Îɱåĝéš ŏñ⟧</string>
+    <string name="ai_model_star">⟦Åđđ %1$s ţö ƒåʋöŕîţéš ŏñé ţ⟧</string>
+    <string name="ai_model_unstar">⟦Ŕéɱöʋé %1$s ƒŕöɱ ƒåʋöŕîţéš ŏñé ţŵŏ⟧</string>
 </resources>

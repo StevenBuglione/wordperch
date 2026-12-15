@@ -178,9 +178,12 @@ private val shots = listOf(
     Shot("chat-expanded") { it.withChats(); it.open(Route.Reader("75", "The River Gate")); it.open(Route.Chat("t-key", expanded = true)) },
     // Connect another account (#211): the "ai-" key gives the fake server its Claude, ChatGPT and OpenRouter accounts.
     Shot("ai-chat-connect", clicks = listOf("Claude · Opus 5.5", "Connect another account")) { it.withChats(); it.open(Route.Chat("t-key")) },
-    Shot("chat-free-notice", clicks = listOf("Claude · Opus 5.5", "Any free model")) { it.withChats(); it.open(Route.Chat("t-key")) },
+    Shot("chat-free-notice", clicks = listOf("Claude · Opus 5.5", "Muse Ember 1.1")) { it.withChats(); it.open(Route.Chat("t-key")) },
     Shot("chat-streaming") { it.withChats(streaming = true); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("chat-models", clicks = listOf("Claude · Opus 5.5")) { it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
+    // The model menu's OpenRouter list opened out (#241): every free model, and the paid ones waiting on Free models only.
+    Shot("chat-models-all", clicks = listOf("Claude · Opus 5.5", "Show all 7"), scrollTo = "Wren 3") {
+        it.withChats(); it.open(wordperch.ui.screens.Route.Chat("t-key")) },
     Shot("library") { it.tab("library") },
     Shot("library-chats") { it.withChats(); it.tab("library") },
     Shot("search-chats") { it.withChats(); it.tab("search") },
@@ -1164,6 +1167,16 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
             onAllNodes(hasTextL("His voice")).onFirst().assertIsFocused()
         }
         for (label in shot.clicks) {
+            // The model menu is a lazy list: a row below the fold isn't composed until the list scrolls to it (#241).
+            if (shot.key.startsWith("chat-") && onAllNodes(hasTextL(label) or hasContentDescriptionL(label)).fetchSemanticsNodes().isEmpty()) {
+                runCatching {
+                    onNode(androidx.compose.ui.test.hasScrollToNodeAction() and
+                        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(wordperch.ui.screens.ai.MODEL_MENU_TAG)))
+                        .performScrollToNode(hasTextL(label) or hasContentDescriptionL(label))
+                }
+                mainClock.advanceTimeBy(500)
+                waitForIdle()
+            }
             if (model.isTv && label == "Request sample") {
                 onRoot().performKeyInput { pressKey(Key.DirectionRight) }
                 mainClock.advanceTimeBy(450)
@@ -1279,6 +1292,11 @@ private fun renderScreen(out: File, name: String, size: Size, server: FakeServer
         }
         // A row further down a list, scrolled into view without tapping it.
         shot.scrollTo?.let { label ->
+            if (shot.key.startsWith("chat-")) runCatching {
+                onNode(androidx.compose.ui.test.hasScrollToNodeAction() and
+                    androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(wordperch.ui.screens.ai.MODEL_MENU_TAG)))
+                    .performScrollToNode(hasTextL(label))
+            }
             onAllNodes(hasTextL(label)).onFirst().performScrollTo()
             mainClock.advanceTimeBy(500)
         }

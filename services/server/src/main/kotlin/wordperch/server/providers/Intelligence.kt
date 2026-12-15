@@ -13,10 +13,21 @@ import wordperch.study.*
  * reader's own connection.
  */
 internal data class LocalChoice(val provider: LocalReadingProvider?, val generation: String, val preferences: Long,
-                                val book: Long, val capability: Capability, val account: AccountRoute? = null) {
-    init { require((provider == null) != (account == null)) }
+                                val book: Long, val capability: Capability, val account: AccountRoute? = null,
+                                /** The model the reader picked for this answer in the chat (#241), on an account that lets them. */
+                                val requested: String? = null) {
+    init { require((provider == null) != (account == null) && (requested == null || account?.choosesModel == true)) }
     /** The model shown on the receipt and the result. */
-    val model get() = provider?.model ?: account!!.model
+    val model get() = requested ?: provider?.model ?: account!!.model
+
+    /**
+     * This choice with [picked] as its model (#241), when the account lets [reader] pick that one; otherwise as it is,
+     * on the account's own model.
+     */
+    fun picking(reader: String, picked: String?): LocalChoice =
+        if (picked == null || account?.choosesModel != true || picked == account.model || picked.length > 200 ||
+            !account.accepts(reader, picked)) this
+        else copy(requested = picked)
     /** What a sealed operation is bound to: the server model's profile, or the account's choice. */
     val profile get() = provider?.profile ?: account!!.choiceId
     val id get() = provider?.choiceId ?: account!!.choiceId
@@ -107,10 +118,11 @@ internal object Intelligence {
                now: Long = System.currentTimeMillis() / 1000) {
         val current = preferences(db, reader)
         // The server records when the reader accepted free models' terms, never the device's clock; withdrawing clears it.
+        // The chat's starred models change only from its model menu (#241), so a Settings save never drops them.
         val settings = change.settings.copy(openRouterFreeAcceptedAt = when {
             change.settings.openRouterFreeAcceptedAt == null -> null
             else -> current.settings.openRouterFreeAcceptedAt ?: now
-        })
+        }, chatFavorites = current.settings.chatFavorites)
         if (current.revision != change.revision) throw ReaderFailure("intelligence_conflict")
         // Revocation must not trap a reader in old settings. Unavailable models may stay in
         // their original slots, but cannot be chosen again or copied to another feature.
@@ -130,6 +142,18 @@ internal object Intelligence {
             it.setString(1, reader)
             it.setString(2, Json.encodeToString(settings))
             it.setLong(3, change.revision)
+            if (it.executeUpdate() != 1) throw ReaderFailure("intelligence_conflict")
+        }
+    }
+
+    /** Keeps the models the reader starred in the chat (#241), whatever else their settings hold. */
+    fun favorChatModels(db: Connection, reader: String, favorites: List<wordperch.study.AiModelChoice>) {
+        val current = preferences(db, reader)
+        db.prepareStatement("""INSERT INTO ai_preference VALUES(?,1,?)
+            ON CONFLICT(principal_id) DO UPDATE SET revision=revision+1,settings=excluded.settings WHERE revision=?""").use {
+            it.setString(1, reader)
+            it.setString(2, Json.encodeToString(current.settings.copy(chatFavorites = favorites)))
+            it.setLong(3, current.revision)
             if (it.executeUpdate() != 1) throw ReaderFailure("intelligence_conflict")
         }
     }

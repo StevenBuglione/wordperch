@@ -3292,7 +3292,11 @@ internal class Library(
                     Unit
                 }
             }
-            { request -> outgoing(request); account.run(grant.id, request, receipt) }
+            { request ->
+                // A model the reader picked in the chat (#241) runs in place of the account's own.
+                val asked = choice.requested?.let(request::withModel) ?: request
+                outgoing(asked); account.run(grant.id, asked, receipt)
+            }
         }
         try {
             val result = generate(run)
@@ -3399,7 +3403,7 @@ internal class Library(
             wordperch.server.assistant.builtParts(question, scope)
         } else emptyList()
         val task = if (input.noteId != null) "explain" else "ask"
-        val choice = if (parts.isEmpty()) modelChoice(grant, id, task, provider, input.choice) else null
+        val choice = if (parts.isEmpty()) modelChoice(grant, id, task, provider, input.choice)?.picking(grant.id, input.model) else null
         val write = writer(grant, id, task, choice, scope, input.noteId, input.operationId)
         val answer = (if (input.noteId != null) {
             wordperch.server.assistant.explainNote(scope, input.noteId, question, write)
@@ -4009,7 +4013,7 @@ internal class Library(
                 wordperch.server.assistant.askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
             }
         }
-        val choice = modelChoice(grant, id, "word", provider, input.choice)
+        val choice = modelChoice(grant, id, "word", provider, input.choice)?.picking(grant.id, input.model)
         val result = wordperch.server.assistant.lookUpWord(scope, input, dictionary,
             choice?.let { model -> { w, s, l ->
                 // A combined legacy lookup may perform two tasks. Never reuse its definition receipt.

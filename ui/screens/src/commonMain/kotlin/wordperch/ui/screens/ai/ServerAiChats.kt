@@ -47,6 +47,8 @@ class ServerAiChats(private val conversations: AiConversations, private val scop
         conversations.choose(thread, choice)
     }
 
+    override suspend fun favor(favorites: List<AiModelChoice>) = conversations.favor(favorites)
+
     override suspend fun rename(thread: String, title: String) {
         title.trim().takeIf(String::isNotEmpty)?.let { conversations.change(thread, AiThreadChange(title = it)) }
     }

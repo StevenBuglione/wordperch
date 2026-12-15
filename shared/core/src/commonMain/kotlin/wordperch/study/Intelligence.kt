@@ -29,6 +29,8 @@ data class IntelligencePreferences(
      * null until they do, or after they withdraw it. While Free models only is on, nothing runs on OpenRouter without it.
      */
     val openRouterFreeAcceptedAt: Long? = null,
+    /** The models the reader starred in the chat's model menu (#241), at most 24, in the order they starred them. */
+    val chatFavorites: List<AiModelChoice> = emptyList(),
 ) {
     fun rank(id: String) = favorites.indexOf(id).takeIf { it >= 0 } ?: Int.MAX_VALUE
     fun selection(task: String) = tasks[task] ?: defaultModel

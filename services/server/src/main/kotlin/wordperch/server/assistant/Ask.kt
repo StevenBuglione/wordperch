@@ -17,7 +17,9 @@ import java.sql.Connection
  * Without a model the answer is the passages themselves: where the subject appears, chapter by chapter.
  */
 @Serializable internal data class AskRequest(val question: String, val previous: String? = null, val noteId: String? = null,
-    val choice: String? = null, val operationId: String? = null)
+    val choice: String? = null, val operationId: String? = null,
+    /** The model picked in the chat for this answer (#241), on an account that lets the reader pick one. */
+    val model: String? = null)
 
 @Serializable internal data class AskMoment(
     val chapter: Int,

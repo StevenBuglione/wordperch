@@ -14,6 +14,8 @@ import kotlinx.serialization.Serializable
     val choice: String? = null,
     val location: WordLocation? = null,
     val operationId: String? = null,
+    /** The model picked in the chat for this lookup (#241), on an account that lets the reader pick one. */
+    val model: String? = null,
 )
 
 /** The word under [at] in [text], with the sentence around it; null when [at] isn't on a word. */

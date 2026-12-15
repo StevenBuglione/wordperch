@@ -115,7 +115,7 @@ class ReaderOpenCodeTest {
                 val vault = CredentialVault(f.store, { setup.active?.vaultKey })
                 // With [openCode], as Main registers it (#157): the stand-in OpenCode runs each reader's key.
                 val harness = if (!openCode) null else { keys: wordperch.server.providers.OpenRouterProvider,
-                                                          forReader: (String) -> wordperch.server.providers.OpenRouterProvider ->
+                                                          forReader: wordperch.server.providers.ReaderRoute ->
                     wordperch.server.providers.OpenCodeProvider(keys, { standIn.containers }, seconds = 20, forReader = forReader) }
                 if (listed != null) {
                     // As Main does when the environment lists OpenRouter: that route decides, Admin only shows it.
@@ -403,6 +403,72 @@ class ReaderOpenCodeTest {
         assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
         assertTrue("openrouter_sign_in_failed" in refused.bodyAsText())
         assertEquals("signed_out", rows().single()["state"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun aChatAnswerRunsOnTheModelTheReaderPicked() = household(openCode = true) {
+        val picked = "other/lantern-2:free"
+        router.model = picked
+        router.free = true
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("b-free", pricing = """"prompt":"0","completion":"0","request":"0","image":"0""""), picked)
+        obj(turnOn())
+        addKey()
+        choose { it.copy(openRouterFreeAcceptedAt = 1_765_000_000) }
+        val connections = setup.accounts!!.routes.single { it.id == "openrouter" }.entry.connections
+        val principal = setup.active!!.readerId(f.reader)
+        suspend fun explain(model: String?) = connections.run(principal,
+            wordperch.plugin.api.TaskRequest(principal, "explain", listOf(StandInRouter.PASSAGE), model = model))
+        suspend fun refused(model: String) = kotlin.runCatching { explain(model) }.exceptionOrNull()
+
+        // A free model picked in the chat runs on its free endpoint, in place of the reader's own.
+        assertEquals(0L, explain(picked).usage.cost)
+        assertEquals(picked, router.sent.single()["model"]!!.jsonPrimitive.content)
+        // A paid one is refused while Free models only is on, and nothing is sent.
+        assertTrue(refused("other/lantern-2") != null)
+        assertEquals(1, router.sent.size)
+
+        // Turned off, a paid pick runs zero-retention on the reader's own key.
+        choose { it.copy(openRouterFreeOnly = false) }
+        router.model = "other/lantern-2"
+        router.free = false
+        router.listing = StandInRouter.listing(StandInRouter.endpoint("z-cheap"), "other/lantern-2")
+        explain("other/lantern-2")
+        val paid = router.sent.last()
+        assertEquals("other/lantern-2", paid["model"]!!.jsonPrimitive.content)
+        assertEquals("deny", paid["provider"]!!.jsonObject["data_collection"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun theChatsModelMenuListsOpenRoutersModelsAndKeepsStars() = household(openCode = true) {
+        val before = wordperch.server.intelligence.AiModelCatalog.openRouter
+        wordperch.server.intelligence.AiModelCatalog.openRouter = wordperch.server.intelligence.OpenRouterModels(fetch = {
+            """{"data":[
+              {"id":"other/lantern-2:free","name":"Lantern 2 (free)","context_length":131072,"supported_parameters":["tools"],
+               "pricing":{"prompt":"0","completion":"0"},"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},
+              {"id":"other/lantern-2","name":"Lantern 2","pricing":{"prompt":"0.000002","completion":"0.000008"},
+               "supported_parameters":["reasoning"],"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}
+            ]}"""
+        })
+        try {
+            obj(turnOn())
+            addKey()
+            suspend fun menu() = json.decodeFromString<wordperch.study.AiModels>(send("GET", "/api/v2/me/ai/models", reader).bodyAsText())
+            val account = menu().accounts.single { it.provider == "openrouter" }
+            assertEquals(listOf(DEFAULT_FREE_MODEL, "other/lantern-2:free", "other/lantern-2"), account.models.map { it.id },
+                "the reader's own model first, then OpenRouter's, free ones first")
+            assertEquals(wordperch.server.intelligence.AiModelCatalog.PAID_OFF, account.models.last().hint)
+            assertTrue(account.models.last().vision && account.models.last().reasoning)
+            assertEquals(null, account.models[1].hint)
+
+            // Stars hold on every device, and a Settings save never drops them.
+            val star = wordperch.study.AiModelChoice(account.id, "other/lantern-2:free")
+            assertEquals(HttpStatusCode.OK, send("PUT", "/api/v2/me/ai/models/favorites", reader, """{"favorites":[{"account":"${account.id}","model":"other/lantern-2:free"}]}""").status)
+            assertEquals(listOf(star), menu().favorites)
+            choose { it.copy(openRouterFreeOnly = false) }
+            assertEquals(listOf(star), menu().favorites)
+            assertEquals(null, menu().accounts.single { it.provider == "openrouter" }.models.last().hint, "paid models open once Free models only is off")
+            // Another server's model can't be starred.
+            assertEquals(HttpStatusCode.UnprocessableEntity,
+                send("PUT", "/api/v2/me/ai/models/favorites", reader, """{"favorites":[{"account":"local:fixture"}]}""").status)
+        } finally { wordperch.server.intelligence.AiModelCatalog.openRouter = before }
     }
 
     @Test fun busyFreeModelsAndOtherAccountProblemsSayWhatHappened() {

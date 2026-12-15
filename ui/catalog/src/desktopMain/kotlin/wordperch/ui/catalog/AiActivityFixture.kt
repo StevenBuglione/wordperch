@@ -43,23 +43,56 @@ internal fun AppModel.withAiActivity(open: Boolean = false) {
     aiActivityOpen = open
 }
 
-/** The composer chip's accounts, as a reader with a Claude plan, a ChatGPT plan and the free route would see them. */
-internal val chatModels = wordperch.study.AiModels(
-    accounts = listOf(
-        wordperch.study.AiModelAccount("claude", "anthropic", "Claude", "CL", "your plan", "Uses your Claude plan’s limits",
-            "Sent to Anthropic under your plan’s settings", models = listOf(
-                wordperch.study.AiModel("opus-5.5", "Opus 5.5", "Best for long, careful answers"),
-                wordperch.study.AiModel("sonnet-5.5", "Sonnet 5.5", "Fast and thorough"),
-                wordperch.study.AiModel("haiku-5.5", "Haiku 5.5", "Quickest"))),
-        wordperch.study.AiModelAccount("chatgpt", "openai", "ChatGPT", "CG", "your plan", "Uses your ChatGPT plan’s limits",
-            "Sent to OpenAI under your plan’s settings", models = listOf(
-                wordperch.study.AiModel("gpt-5.5", "GPT-5.5", "Best for long answers"),
-                wordperch.study.AiModel("gpt-5.5-mini", "GPT-5.5 mini", "Quicker"))),
-        wordperch.study.AiModelAccount("openrouter-free", "openrouter", "Free · OpenRouter", "OR", null, "No cost. Answers one request at a time",
-            "Free models may keep what’s sent", free = true, models = listOf(wordperch.study.AiModel("free", "Any free model"))),
-    ),
-    defaults = mapOf("ask" to wordperch.study.AiModelChoice("claude", "opus-5.5")),
-)
+/**
+ * The chat's model menu (#241), as a reader with a Claude plan, a ChatGPT plan and an OpenRouter key with Free models
+ * only on would see it: OpenRouter's free models, its paid ones waiting on that switch, one starred and one recent.
+ * Synthetic model names only.
+ */
+internal val chatModels = run {
+    val paidOff = "Turn off Free models only in Settings to use paid models"
+    fun free(id: String, label: String, about: String, context: Int, tools: Boolean = false, reasoning: Boolean = false) =
+        wordperch.study.AiModel("$id:free", label, description = about, context = context, tools = tools, reasoning = reasoning,
+            free = true, section = "free")
+    fun paid(id: String, label: String, about: String, context: Int, price: String) = wordperch.study.AiModel(id, label, paidOff,
+        description = about, context = context, tools = true, reasoning = true, vision = true, price = price, section = "paid")
+    wordperch.study.AiModels(
+        accounts = listOf(
+            wordperch.study.AiModelAccount("claude", "anthropic", "Claude", "CL", "your plan", "Uses your Claude plan’s limits",
+                "Sent to Anthropic under your plan’s settings", models = listOf(
+                    wordperch.study.AiModel("haiku", "Haiku 5.5", description = "Fastest, for quick questions.", context = 200_000,
+                        reasoning = true, vision = true),
+                    wordperch.study.AiModel("sonnet", "Sonnet 5.5", description = "Balanced speed and depth for most reading.",
+                        context = 200_000, reasoning = true, vision = true),
+                    wordperch.study.AiModel("opus-5.5", "Opus 5.5", description = "Most capable, for long and careful answers.",
+                        context = 200_000, reasoning = true, vision = true))),
+            wordperch.study.AiModelAccount("chatgpt", "openai", "ChatGPT", "CG", "your plan", "Uses your ChatGPT plan’s limits",
+                "Sent to OpenAI under your plan’s settings", models = listOf(
+                    wordperch.study.AiModel("Codex", "Codex's choice", description = "Codex picks the model for your plan."),
+                    wordperch.study.AiModel("gpt-5.5", "GPT-5.5", description = "Most capable, for complex work.", context = 400_000,
+                        reasoning = true, vision = true),
+                    wordperch.study.AiModel("gpt-5.5-mini", "GPT-5.5 Mini", description = "Fast and affordable, for easier tasks.",
+                        context = 272_000, reasoning = true),
+                    wordperch.study.AiModel("gpt-5.4", "GPT-5.4", description = "Previous generation, for everyday work.",
+                        context = 272_000, reasoning = true, vision = true))),
+            wordperch.study.AiModelAccount("openrouter", "openrouter", "OpenRouter", "OR", null, "Free models only: no cost",
+                "Free models may keep what’s sent", free = true, models = listOf(
+                    free("ember/muse-1.1", "Muse Ember 1.1", "A quick, friendly reader for short questions.", 131_072, tools = true),
+                    free("lantern/lantern-2", "Lantern 2", "Careful answers that show their working.", 163_840, reasoning = true),
+                    free("quill/quill-mini", "Quill Mini", "Small and fast.", 32_768),
+                    free("harbor/harbor-70b", "Harbor 70B", "A large open model for long passages.", 131_072, tools = true),
+                    free("atlas/atlas-small", "Atlas Small", "Good at summaries.", 65_536),
+                    free("kestrel/kestrel-9b", "Kestrel 9B", "Follows instructions closely.", 8_192),
+                    free("wren/wren-3", "Wren 3", "Short, plain answers.", 32_768),
+                    paid("lantern/lantern-2", "Lantern 2", "Careful answers that show their working.", 163_840, "$0.40 in · $1.60 out per M"),
+                    paid("orchard/orchard-pro", "Orchard Pro", "Long, detailed answers.", 1_000_000, "$3.00 in · $15.00 out per M"),
+                    paid("summit/summit-4", "Summit 4", "Strong at reasoning over a whole book.", 256_000, "$1.25 in · $10.00 out per M"),
+                )),
+        ),
+        defaults = mapOf("ask" to wordperch.study.AiModelChoice("claude", "opus-5.5")),
+        favorites = listOf(wordperch.study.AiModelChoice("openrouter", "lantern/lantern-2:free")),
+        recent = listOf(wordperch.study.AiModelChoice("chatgpt", "gpt-5.5")),
+    )
+}
 
 /**
  * Two chats about the fixture book: one answered, one being written. Synthetic questions and answers only; the

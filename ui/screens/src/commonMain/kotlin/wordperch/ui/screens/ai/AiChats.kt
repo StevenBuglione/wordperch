@@ -11,6 +11,7 @@ import wordperch.study.AiModels
 import wordperch.study.AiPart
 import wordperch.study.AiRole
 import wordperch.study.AiThread
+import wordperch.client.picked
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.resources.Res
 import wordperch.ui.screens.resources.ai_new_chat
@@ -37,6 +38,9 @@ interface AiChats {
 
     /** The model for this thread from now on; it also becomes the default for new threads in its mode. */
     suspend fun choose(thread: String, choice: AiModelChoice)
+
+    /** The models the reader starred in the model menu (#241), listed first on every device. */
+    suspend fun favor(favorites: List<AiModelChoice>)
 
     suspend fun rename(thread: String, title: String)
     suspend fun pin(thread: String, pinned: Boolean)
@@ -100,8 +104,10 @@ class MemoryAiChats(
     override suspend fun choose(thread: String, choice: AiModelChoice) {
         val mode = list.value.firstOrNull { it.id == thread }?.mode ?: return
         edit(thread) { it.copy(choice = choice) }
-        catalog.update { it.copy(defaults = it.defaults + (mode to choice)) }
+        catalog.update { it.picked(mode, choice) }
     }
+
+    override suspend fun favor(favorites: List<AiModelChoice>) = catalog.update { it.copy(favorites = favorites) }
 
     override suspend fun rename(thread: String, title: String) = edit(thread) { it.copy(title = title.trim().ifBlank { it.title }) }
     override suspend fun pin(thread: String, pinned: Boolean) = edit(thread) { it.copy(pinned = pinned) }

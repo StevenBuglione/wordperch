@@ -1,5 +1,7 @@
 package wordperch.server.providers
 
+import wordperch.intelligence.claude.ClaudeModel
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -129,11 +131,13 @@ internal class ClaudeProvider(
 
     /** One approved passage for this reader, in this reader's profile only. Cancelling stops the whole process tree. */
     override suspend fun run(request: TaskRequest): TaskResult {
-        if (request.task != "explain" || request.study != null || request.passages.size != 1 || request.model != null)
+        // The family the reader picked in the chat (#241), else Haiku, as this route has always run.
+        val model = request.model?.let { ClaudeModel.of(it) ?: throw ProviderFailure(ProviderProblem.UNSUPPORTED) } ?: ClaudeModel.HAIKU
+        if (request.task != "explain" || request.study != null || request.passages.size != 1)
             throw ProviderFailure(ProviderProblem.UNSUPPORTED)
         val explain = withContext(Dispatchers.IO) {
             val session = session(request.reader, create = false) ?: throw ProviderFailure(ProviderProblem.SIGNED_OUT)
-            session.explain(transcript = transcript)
+            session.explain(model, transcript = transcript)
         }
         val answer = coroutineScope {
             val work = async(Dispatchers.IO) {

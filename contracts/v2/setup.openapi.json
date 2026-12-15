@@ -4844,6 +4844,52 @@
         }
       }
     },
+    "/api/v2/me/ai/models/favorites": {
+      "put": {
+        "operationId": "readerAiModelFavorites",
+        "summary": "Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed first on every device.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiModelFavorites"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Starred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelFavorites"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v2/me/ai/threads": {
       "get": {
         "operationId": "listReaderAiThreads",
@@ -5192,6 +5238,52 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v2/display/me/ai/models/favorites": {
+      "put": {
+        "operationId": "displayAiModelFavorites",
+        "summary": "Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed first on every device.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiModelFavorites"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Starred",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelFavorites"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "503": {
@@ -13141,6 +13233,20 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/AiModelChoice"
             }
+          },
+          "favorites": {
+            "type": "array",
+            "description": "Models the reader starred (#241), listed first.",
+            "items": {
+              "$ref": "#/components/schemas/AiModelChoice"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "description": "The models the reader's latest chats used, newest first, at most five.",
+            "items": {
+              "$ref": "#/components/schemas/AiModelChoice"
+            }
           }
         }
       },
@@ -13202,7 +13308,52 @@
             "type": "string"
           },
           "hint": {
-            "type": "string"
+            "type": "string",
+            "description": "Why it can't be picked now."
+          },
+          "description": {
+            "type": "string",
+            "description": "One line on what it's good for, from its provider."
+          },
+          "context": {
+            "type": "integer",
+            "description": "How many tokens it reads at once."
+          },
+          "reasoning": {
+            "type": "boolean",
+            "default": false
+          },
+          "tools": {
+            "type": "boolean",
+            "default": false
+          },
+          "vision": {
+            "type": "boolean",
+            "default": false
+          },
+          "free": {
+            "type": "boolean",
+            "default": false
+          },
+          "price": {
+            "type": "string",
+            "description": "Per million tokens in and out, for a model the reader pays for."
+          },
+          "section": {
+            "type": "string",
+            "description": "How an account groups its models: free or paid on OpenRouter."
+          }
+        }
+      },
+      "AiModelFavorites": {
+        "type": "object",
+        "properties": {
+          "favorites": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/AiModelChoice"
+            }
           }
         }
       },
@@ -13398,6 +13549,14 @@
             "type": ["integer", "null"],
             "default": null,
             "description": "When the reader accepted that OpenRouter's free models may keep and use the text they send (#207), in epoch seconds; null until they do or after they withdraw it. While Free models only is on, nothing runs on OpenRouter without it (openrouter_free_consent_required)."
+          },
+          "chatFavorites": {
+            "type": "array",
+            "maxItems": 24,
+            "description": "The models the reader starred in the chat's model menu (#241), in the order they starred them. Changed only by PUT .../ai/models/favorites; a Settings save keeps them.",
+            "items": {
+              "$ref": "#/components/schemas/AiModelChoice"
+            }
           }
         }
       },
@@ -14097,6 +14256,14 @@
             ],
             "maxLength": 300,
             "description": "The question before this one, for a follow-up"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The model picked in the chat for this answer (#241), on an account that lets the reader pick one."
           }
         }
       },
@@ -14519,6 +14686,14 @@
           },
           "define": {
             "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "The model picked in the chat for this lookup (#241), on an account that lets the reader pick one."
           }
         }
       },

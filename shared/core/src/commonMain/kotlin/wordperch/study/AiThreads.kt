@@ -202,7 +202,15 @@ data class AiModels(
     val accounts: List<AiModelAccount> = emptyList(),
     /** The reader's default per mode, updated when they pick a model in a thread of that mode. */
     val defaults: Map<String, AiModelChoice> = emptyMap(),
+    /** Models the reader starred (#241), listed first, in the order they starred them. */
+    val favorites: List<AiModelChoice> = emptyList(),
+    /** The models the reader's latest chats used, newest first, at most five. */
+    val recent: List<AiModelChoice> = emptyList(),
 )
+
+/** `PUT /api/v2/me/ai/models/favorites` (#241): the starred models, at most 24. */
+@Serializable
+data class AiModelFavorites(val favorites: List<AiModelChoice> = emptyList())
 
 @Serializable
 data class AiModelAccount(
@@ -223,8 +231,26 @@ data class AiModelAccount(
     val models: List<AiModel> = emptyList(),
 )
 
+/**
+ * One model an account can answer with (#241). [hint] says why it can't be picked now; [section] groups an account's
+ * models ("free" or "paid" for OpenRouter); [price] is per million tokens in and out, for a model the reader pays for.
+ */
 @Serializable
-data class AiModel(val id: String, val label: String, val hint: String? = null)
+data class AiModel(
+    val id: String,
+    val label: String,
+    val hint: String? = null,
+    /** One line on what it's good for, from its provider. */
+    val description: String? = null,
+    /** How many tokens it reads at once. */
+    val context: Int? = null,
+    val reasoning: Boolean = false,
+    val tools: Boolean = false,
+    val vision: Boolean = false,
+    val free: Boolean = false,
+    val price: String? = null,
+    val section: String? = null,
+)
 
 /** `GET /api/v2/me/ai/threads?book=&mode=&q=&archived=`. */
 @Serializable

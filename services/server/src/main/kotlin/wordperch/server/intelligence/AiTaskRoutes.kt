@@ -7,6 +7,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.patch
+import io.ktor.server.routing.put
 import io.ktor.server.routing.delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -141,7 +142,21 @@ private fun Route.aiThreadRoutes(ctx: ServerContext) {
             val library = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
             call.privateResponse()
             val state = library.intelligence(call.request.cookies[cookie], display, ctx.registry.locals, null)
-            call.respond(AiModelCatalog.of(state, withContext(Dispatchers.IO) { threads.chosen(reader) }))
+            val routes = library.accounts.routesFor(reader).filter { it.choosesModel }
+            val choosers = routes.filter { it.id == "openrouter" }.map { it.choiceId }.toSet()
+            call.respond(withContext(Dispatchers.IO) {
+                val listed = routes.filter { it.choiceId !in choosers }.associate { it.choiceId to it.models(reader) }
+                AiModelCatalog.of(state, threads.chosen(reader), threads.recent(reader), choosers, listed)
+            })
+        }
+        // The models the reader starred in the chat's model menu (#241); the menu lists them first on every device.
+        put(base.removeSuffix("/threads") + "/models/favorites") {
+            call.privateResponse()
+            if (!call.trustedMutation(ctx.config)) return@put
+            val reader = call.reader()
+            val input = call.sourceRequest<wordperch.study.AiModelFavorites>("invalid_preferences", 16_384) ?: return@put
+            withContext(Dispatchers.IO) { threads.favor(reader, input.favorites) }
+            call.respond(input)
         }
         get("$base/{id}") {
             val reader = call.reader()

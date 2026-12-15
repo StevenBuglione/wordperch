@@ -41,7 +41,7 @@ internal class AiAnswer(val parts: List<AiPart>, val scope: AiScope? = null, val
  * Writes the answer to [question], the reader's message with what they attached, in [thread]; [earlier] is the thread's
  * messages before it, oldest first.
  */
-internal typealias AiAnswerer = suspend (thread: AiThread, question: AiMessage, earlier: List<AiMessage>, choice: String?, operation: String) -> AiAnswer
+internal typealias AiAnswerer = suspend (thread: AiThread, question: AiMessage, earlier: List<AiMessage>, choice: AiModelChoice?, operation: String) -> AiAnswer
 
 /**
  * Saved AI conversations (#211): each reader's titled threads, one mode each, and their messages in order.
@@ -135,6 +135,25 @@ internal class AiThreadStore(
 
     /** The reader's threads, pinned first, then the most recently used. [q] matches titles and message text. */
     /** The model the reader last picked in a thread of each mode: the composer's default for a new one. */
+    /** The models the reader's latest chats answered with, newest first (#241). */
+    fun recent(reader: String): List<AiModelChoice> = store.transaction { db ->
+        db.prepareStatement("SELECT choice FROM ai_thread WHERE principal_id=? AND choice IS NOT NULL ORDER BY updated_at DESC LIMIT 40").use {
+            it.setString(1, reader)
+            it.executeQuery().use { r ->
+                buildList { while (r.next()) runCatching { json.decodeFromString(AiModelChoice.serializer(), r.getString(1)) }.getOrNull()?.let(::add) }
+            }
+        }
+    }.distinct()
+
+    /**
+     * Stars [favorites] in the chat's model menu (#241): at most 24 of the reader's own accounts' models, each once.
+     */
+    fun favor(reader: String, favorites: List<AiModelChoice>) {
+        if (favorites.size > 24 || favorites.distinct() != favorites || favorites.any { usable(it) != it })
+            throw ReaderFailure("invalid_preferences")
+        store.transaction { db -> wordperch.server.providers.Intelligence.favorChatModels(db, reader, favorites) }
+    }
+
     fun chosen(reader: String): Map<String, AiModelChoice> = store.transaction { db ->
         db.prepareStatement("SELECT mode, choice FROM ai_thread WHERE principal_id=? AND choice IS NOT NULL ORDER BY updated_at DESC").use {
             it.setString(1, reader)
@@ -212,7 +231,7 @@ internal class AiThreadStore(
         val started = System.nanoTime()
         val job = scope.launch(AiTaskStore.Link(id, message.id), start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val reply = try {
-                answer(before.copy(choice = choice), message, earlier, choice.account, input.operationId)
+                answer(before.copy(choice = choice), message, earlier, choice, input.operationId)
             } catch (stopped: CancellationException) {
                 AiAnswer(listOf(AiPart.Problem(AiTaskStore.STOPPED, problem(AiTaskStore.STOPPED))))
             } catch (failure: ReaderFailure) {

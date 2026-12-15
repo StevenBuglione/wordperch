@@ -91,7 +91,7 @@ class AiThreadTest {
         assertEquals("Free models may keep what's sent", free.privacyLine)
         assertTrue(free.free)
         assertNull(free.account)
-        assertEquals(AiModel("vendor/model:free", "vendor/model"), free.models.single())
+        assertEquals(AiModel("vendor/model:free", "vendor/model", free = true, section = "free"), free.models.single())
         val plan = AiModelCatalog.account(ModelOption("account:claude", "a-model", "Claude", "anthropic", listOf("ask"),
             status = "needs_sign_in", billing = "allowance"))
         assertEquals("Claude", plan.label)

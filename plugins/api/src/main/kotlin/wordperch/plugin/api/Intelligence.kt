@@ -561,6 +561,10 @@ class TaskRequest(
     init { require(passages.isNotEmpty() && (maxCost == null || maxCost > 0) && (!prose || task == "ask")) }
     override fun toString() = "TaskRequest($task)"
 
+    /** This request on [model], the one the reader picked for it (#241). */
+    fun withModel(model: String) = TaskRequest(reader, task, passages, language, model, locator, question, previous, subject,
+        word, translateTo, study, progress, onReference, maxCost, prose, onText, onReasoning)
+
     /** The same request with core's spend bound and reference callback (#17). */
     fun bounded(maxCost: Long?, onReference: (String) -> Unit) = TaskRequest(reader, task, passages, language, model, locator,
         question, previous, subject, word, translateTo, study, progress, onReference, maxCost, prose, onText, onReasoning)

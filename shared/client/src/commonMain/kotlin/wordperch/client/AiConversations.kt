@@ -53,8 +53,18 @@ class AiConversations(
     /** The model for thread [id] from now on; it becomes the default for new threads of its mode too. */
     suspend fun choose(id: String, choice: AiModelChoice): AiThread {
         val thread = change(id, AiThreadChange(choice = choice))
-        _models.update { it.copy(defaults = it.defaults + (thread.mode to choice)) }
+        _models.update { it.picked(thread.mode, choice) }
         return thread
+    }
+
+    /** Stars [favorites] in the model menu (#241), at once here and then on the server; a refusal puts them back. */
+    suspend fun favor(favorites: List<AiModelChoice>) {
+        val before = _models.value.favorites
+        _models.update { it.copy(favorites = favorites) }
+        try { client.favorAiModels(favorites, display) } catch (failure: Throwable) {
+            _models.update { it.copy(favorites = before) }
+            throw failure
+        }
     }
 
     /** An open thread and its messages as they arrive; null until [open] has read it. */
@@ -147,3 +157,7 @@ internal fun randomUuid(): String {
     fun part(n: Int) = buildString { repeat(n) { append(hex[r.nextInt(16)]) } }
     return "${part(8)}-${part(4)}-4${part(3)}-${hex[8 + r.nextInt(4)]}${part(3)}-${part(12)}"
 }
+
+/** The menu after [choice] was picked in a thread of [mode] (#241): that mode's default, and the newest of its recent models. */
+fun AiModels.picked(mode: String, choice: AiModelChoice): AiModels = copy(defaults = defaults + (mode to choice),
+    recent = if (choice.model == null) recent else (listOf(choice) + recent.filterNot { it == choice }).take(5))

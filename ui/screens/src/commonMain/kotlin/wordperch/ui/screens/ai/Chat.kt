@@ -23,6 +23,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -87,7 +90,6 @@ import wordperch.ui.screens.Route
 import wordperch.ui.screens.i18n.stringResource
 import wordperch.ui.screens.i18n.tr
 import wordperch.ui.screens.resources.Res
-import wordperch.ui.screens.resources.ai_any_free_model
 import wordperch.ui.screens.resources.ai_ask_about_book
 import wordperch.ui.screens.resources.ai_ask_again
 import wordperch.ui.screens.resources.ai_connect_another
@@ -98,7 +100,6 @@ import wordperch.ui.screens.resources.ai_empty_any_note
 import wordperch.ui.screens.resources.ai_empty_book_note
 import wordperch.ui.screens.resources.ai_feature_explain
 import wordperch.ui.screens.resources.ai_model_chip_description
-import wordperch.ui.screens.resources.ai_model_sheet_title
 import wordperch.ui.screens.resources.ai_open_full_screen
 import wordperch.ui.screens.resources.ai_placeholder_any
 import wordperch.ui.screens.resources.ai_placeholder_explain
@@ -166,7 +167,8 @@ internal fun ChatConversation(
     var afterNotice by remember { mutableStateOf<(() -> Unit)?>(null) }
     // The server's own record of the free models' terms (#207) decides, so one agreement holds on every device.
     fun freeFirst(next: AiModelChoice?, then: () -> Unit) {
-        if (models.resolve(next)?.first?.free != true) { then(); return }
+        val (account, picked) = models.resolve(next) ?: run { then(); return }
+        if ((picked?.free ?: account.free) != true) { then(); return }
         scope.launch { if (model.freeTermsAccepted()) then() else afterNotice = then }
     }
     var bookChip by remember(threadId) { mutableStateOf(true) }
@@ -207,6 +209,8 @@ internal fun ChatConversation(
     val title = thread?.title ?: modeLabel(mode)
     // The TV keeps the overscan margin every TV screen keeps; the conversation itself stays a readable column.
     Column(Modifier.fillMaxSize().background(wp.colors.canvas)
+        // Ctrl+Shift+M (⌘⇧M on a Mac) opens the model menu from anywhere in the chat (#241).
+        .onPreviewKeyEvent { e -> opensModelMenu(e).also { if (it) picking = true } }
         .then(if (tv && header) Modifier.padding(horizontal = 90.dp, vertical = 40.dp) else Modifier)) {
         if (top != null) top(title)
         else if (header) ChatHeader(model, title, expanded)
@@ -247,7 +251,8 @@ internal fun ChatConversation(
             placeholder = if (messages.isEmpty()) placeholderFor(mode, start.bookTitle) else stringResource(Res.string.ai_placeholder_follow_up),
         )
     }
-    if (picking) ModelSheet(models, choice, onClose = { picking = false }, onConnect = { picking = false; connecting = true }) { next ->
+    if (picking) ModelMenu(models, choice, onClose = { picking = false }, onConnect = { picking = false; connecting = true },
+        onFavor = { favorites -> scope.launch { runCatching { chats.favor(favorites) } } }) { next ->
         picking = false
         freeFirst(next) {
             picked = next
@@ -261,6 +266,11 @@ internal fun ChatConversation(
 }
 
 internal const val CONVERSATION_TAG = "chat-conversation"
+
+/** Whether [e] is the model menu's shortcut: Ctrl+Shift+M, or ⌘⇧M on a Mac. */
+internal fun opensModelMenu(e: androidx.compose.ui.input.key.KeyEvent): Boolean =
+    e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.M &&
+        e.isShiftPressed && (e.isCtrlPressed || e.isMetaPressed)
 internal const val COMPOSER_TAG = "chat-composer"
 
 /** Hides the keyboard and lets go of the field, so a phone's conversation reclaims the screen at once. */
@@ -496,6 +506,10 @@ private fun Composer(
     val tv = wp.isTv
     val field = rememberTextFieldState()
     val submit = { val q = field.text.toString(); if (q.trim().length >= 2) { field.clearText(); onSend(q) } }
+    // "@" typed into an empty composer opens the model menu, as LibreChat's does (#241).
+    LaunchedEffect(field) {
+        androidx.compose.runtime.snapshotFlow { field.text.toString() }.collect { if (it == "@") { field.clearText(); onChip() } }
+    }
     if (tv) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(40.dp)).background(c.raised).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -616,72 +630,8 @@ private fun TvField(field: androidx.compose.foundation.text.input.TextFieldState
     }
 }
 
-/**
- * The model sheet (#211): every account the reader has connected, each with its models, what it costs and where
- * the text goes. The choice holds for this chat and becomes the default for new chats of the same kind.
- */
 @Composable
-private fun ModelSheet(models: AiModels, choice: AiModelChoice?, onClose: () -> Unit, onConnect: () -> Unit, onPick: (AiModelChoice) -> Unit) {
-    val c = wp.colors
-    val tv = wp.isTv
-    val current = models.resolve(choice)
-    // On a TV the remote lands on the model in use, so Back leaves it unchanged and one press moves to the next.
-    val landing = remember { FocusRequester() }
-    if (tv) LaunchedEffect(Unit) { runCatching { landing.requestFocus() } }
-    WpModal(onClose) {
-        val frame = when {
-            wp.isPhone -> Modifier.fillMaxWidth()
-            tv -> Modifier.size(width = 760.dp, height = 1080.dp)
-            else -> Modifier.widthIn(max = 480.dp)
-        }
-        Box(frame) {
-            WpSheet(stringResource(Res.string.ai_model_sheet_title), Modifier.fillMaxWidth()) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 4.dp)) {
-                    for (account in models.accounts) {
-                        Row(Modifier.padding(top = if (tv) 18.dp else 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 12.dp)) {
-                            ProviderBadge(account.monogram, if (tv) 48f else 32f)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                WpText(account.account?.let { "${account.label} · $it" } ?: account.label, if (tv) 26f else 16f, c.text1,
-                                    Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
-                                WpText(account.costLine, if (tv) 22f else 13f, c.text2)
-                                WpText(account.privacyLine, if (tv) 22f else 13f, if (account.free) c.accent("amber") ?: c.text2 else c.text3)
-                            }
-                        }
-                        val rows = if (account.free) account.models.take(1) else account.models
-                        for (m in rows) {
-                            val on = current?.first?.id == account.id && (account.free || current.second?.id == m.id)
-                            ModelRow(if (account.free) stringResource(Res.string.ai_any_free_model) else m.label, m.hint, on,
-                                if (on) Modifier.focusRequester(landing) else Modifier) { onPick(AiModelChoice(account.id, m.id)) }
-                        }
-                    }
-                    if (!tv) ConnectRow(onConnect)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModelRow(label: String, hint: String?, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = wp.colors
-    val tv = wp.isTv
-    val i = rememberInteraction()
-    val lit = tv && i.focused
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(if (tv) 20.dp else 12.dp)).wpTap(i, onClick, role = androidx.compose.ui.semantics.Role.RadioButton)
-        .background(if (lit) c.primary else if (on) c.selected else if (i.hovered || i.focused) c.fill2 else Color.Transparent)
-        .padding(horizontal = if (tv) 24.dp else 12.dp, vertical = if (tv) 16.dp else 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val ink = if (lit) c.textOnPrimary else c.text1
-        Column(Modifier.weight(1f)) {
-            WpText(label, if (tv) 26f else 16f, ink, weight = FontWeight.Medium)
-            hint?.let { WpText(it, if (tv) 22f else 13f, if (lit) ink else c.text2) }
-        }
-        if (on) WpIconView(WpIcons.check, if (tv) 26f else 18f, ink)
-    }
-}
-
-@Composable
-private fun ConnectRow(onClick: () -> Unit) {
+internal fun ConnectRow(onClick: () -> Unit) {
     val c = wp.colors
     val i = rememberInteraction()
     Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).wpTap(i, onClick)

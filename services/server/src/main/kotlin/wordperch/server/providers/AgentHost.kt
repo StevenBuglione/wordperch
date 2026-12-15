@@ -43,7 +43,7 @@ internal class AgentHost(
      * Readers' OpenRouter keys through OpenCode on this host (#157): each task gets the image verified just then and a
      * fresh key relay, behind OpenRouter's own proxy. A refusal is recorded in the owner's run log with its reason.
      */
-    fun openCode(router: OpenRouterProvider, forReader: (String) -> OpenRouterProvider = { router }): OpenCodeProvider =
+    fun openCode(router: OpenRouterProvider, forReader: ReaderRoute = { _, _ -> router }): OpenCodeProvider =
         OpenCodeProvider(router, { openCodeContainers() }, runs, forReader = forReader)
 
     private fun openCodeContainers(): OpenCodeContainers = try {

@@ -40,6 +40,12 @@ import wordperch.plugin.api.TaskResult
 import wordperch.plugin.api.Usage
 
 /**
+ * A reader's OpenRouter route (#207, #241): their own free model, or the zero-retention one when they turned Free models
+ * only off; or, for one chat answer, the model they picked in the chat's model menu, as [model].
+ */
+internal typealias ReaderRoute = (reader: String, model: String?) -> OpenRouterProvider
+
+/**
  * Readers' OpenRouter keys, run only through OpenCode (#157): the owner's one standard harness for API keys. Every
  * tool-free task (Explain, Ask, Word, X-Ray, quiz, recap) runs as one OpenCode session in the agent sandbox.
  *
@@ -59,7 +65,7 @@ internal class OpenCodeProvider(
      * The route for [TaskRequest.reader]: their own free model, or the zero-retention one when they turned Free models
      * only off (#207). [router] holds every reader's key either way.
      */
-    private val forReader: (reader: String) -> OpenRouterProvider = { router },
+    private val forReader: ReaderRoute = { _, _ -> router },
 ) : IntelligenceProvider {
     override val declaration = DECLARATION
     override val accounts: ReaderAccounts get() = router
@@ -67,11 +73,11 @@ internal class OpenCodeProvider(
     override suspend fun usage(reader: String, reference: String): Usage? = router.usage(reader, reference)
 
     /** The one model this reader's route pins for the session (#160, #202). */
-    override suspend fun models(reader: String) = forReader(reader).models(reader)
+    override suspend fun models(reader: String) = forReader(reader, null).models(reader)
 
     override suspend fun run(request: TaskRequest): TaskResult {
         // Every check before sending; a failure here means nothing was sent.
-        val prepared = forReader(request.reader).prepare(request)
+        val prepared = forReader(request.reader, request.model).prepare(request)
         if (prepared.freeOnly && prepared.ceiling.signum() != 0) throw ProviderFailure(ProviderProblem.UNAVAILABLE, "only free models run here")
         val harness = try { containers() } catch (failure: OpenCodeFailure) {
             throw ProviderFailure(ProviderProblem.UNAVAILABLE, failure.detail)

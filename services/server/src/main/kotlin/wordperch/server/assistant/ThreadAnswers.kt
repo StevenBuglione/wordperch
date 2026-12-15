@@ -28,13 +28,14 @@ internal fun Library.threadAnswers(token: String?, display: Boolean, locals: Lis
         when (thread.mode) {
             "ask", "explain" -> {
                 val previous = earlier.lastOrNull { it.role == AiRole.READER }?.text()
-                val input = AskRequest(explained(text, question), previous = previous?.take(300), choice = choice, operationId = operation)
+                val input = AskRequest(explained(text, question), previous = previous?.take(300), choice = choice?.account,
+                    operationId = operation, model = choice?.model)
                 askParts(if (display) askForDisplay(token, book, input, locals, strict = true)
                     else askForReader(token, book, input, locals, strict = true))
             }
             "words" -> {
                 if (display) throw ReaderFailure("ai_thread_mode_unsupported")
-                val input = wordperch.reader.WordRequest(word = text, choice = choice, operationId = operation)
+                val input = wordperch.reader.WordRequest(word = text, choice = choice?.account, operationId = operation, model = choice?.model)
                 wordParts(wordForReader(token, book, input, locals, LocalDictionary.at(System.getenv("WORDPERCH_DICTIONARY"))))
             }
             else -> throw ReaderFailure("ai_thread_mode_unsupported")

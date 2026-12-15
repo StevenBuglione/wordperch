@@ -175,7 +175,19 @@ class ClaudeBinaries(
 
 // ---- Whose account ---------------------------------------------------------------------------------------------
 
-enum class ClaudeModel(val alias: String, val family: String) { HAIKU("haiku", "haiku"), SONNET("sonnet", "sonnet") }
+/**
+ * The models a Claude plan runs through Claude Code (#241), by the alias Claude Code takes for each family: it runs the
+ * newest model of that family the reader's plan offers.
+ */
+enum class ClaudeModel(val alias: String, val family: String, val label: String, val about: String) {
+    HAIKU("haiku", "haiku", "Haiku", "Fastest, for quick questions."),
+    SONNET("sonnet", "sonnet", "Sonnet", "Balanced speed and depth for most reading."),
+    OPUS("opus", "opus", "Opus", "Most capable, for long and careful answers.");
+
+    companion object {
+        fun of(alias: String): ClaudeModel? = entries.firstOrNull { it.alias == alias }
+    }
+}
 
 enum class ClaudeAccount { SIGNED_OUT, PLAN, OTHER }
 

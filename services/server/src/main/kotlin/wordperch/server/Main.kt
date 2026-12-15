@@ -275,8 +275,10 @@ private fun run(args: Array<String>) {
     val vault = wordperch.server.vault.CredentialVault(store, { setup.active?.vaultKey })
     fun gated(routes: wordperch.server.providers.AccountRoutes) =
         routes.also { r -> r.signIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) } }
+    // The chat's model menu lists OpenRouter's public catalogue (#241); it needs no key and sends nothing about a reader.
+    wordperch.server.intelligence.AiModelCatalog.openRouter = wordperch.server.intelligence.OpenRouterModels()
     // Readers' OpenRouter keys run only through OpenCode in the agent runtime (#157).
-    val openCode = { router: wordperch.server.providers.OpenRouterProvider, forReader: (String) -> wordperch.server.providers.OpenRouterProvider ->
+    val openCode = { router: wordperch.server.providers.OpenRouterProvider, forReader: wordperch.server.providers.ReaderRoute ->
         agentHost.openCode(router, forReader) }
     val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, claude = claude,
         codex = { v -> agentHost.codex(v) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) },

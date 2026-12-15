@@ -13,7 +13,9 @@ import wordperch.study.AiTaskProvider
  * model this server runs itself names no provider: Activity and the answer line never offer or mention one.
  */
 internal object AiTaskProviders {
-    fun of(choice: LocalChoice): AiTaskProvider? = choice.account?.let(::of)
+    fun of(choice: LocalChoice): AiTaskProvider? = choice.account?.let { route ->
+        of(route.connections.declaration, route.choiceId, choice.model, account(route.charge))
+    }
 
     fun of(route: AccountRoute): AiTaskProvider {
         val declared = route.connections.declaration
