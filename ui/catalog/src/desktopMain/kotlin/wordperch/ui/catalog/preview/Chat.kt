@@ -66,7 +66,11 @@ private fun Welcome(c: Conversation, modifier: Modifier) {
                 WpIconView(WpIcons.chevronDown, 16f, dim)
             }
             Spacer(Modifier.height(if (short) 8.dp else 18.dp))
-            Link(WpIcons.history, "Catch me up", initial = true) { c.open(Topic.RECAP) }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Link(WpIcons.history, "Recap", accent = false, initial = true) { c.open(Topic.RECAP) }
+                Link(WpIcons.users, "People", accent = false) { c.study.show(StudyPage.PEOPLE) }
+                Link(WpIcons.lightbulb, if (c.study.quizLabel == "Resume quiz") "Resume" else "Quiz", accent = false) { c.open(Topic.QUIZ) }
+            }
         }
     }
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -196,34 +200,24 @@ internal fun Transcript(c: Conversation, modifier: Modifier) {
         Question(c.question ?: c.topic.prompt)
         Spacer(Modifier.height(24.dp))
         WpText(c.topic.answer, size, ink, lineHeight = 1.5f)
-        if (c.topic == Topic.QUIZ) {
-            answers.forEachIndexed { i, answer ->
-                val shape = RoundedCornerShape(16.dp)
-                WpText(answer, 17f, if (c.choice == i) gold else ink, Modifier.padding(top = 8.dp)
-                    .fillMaxWidth().action(answer, shape, initial = i == 0) { c.choice = i }.background(tile).padding(15.dp))
-            }
-            if (c.choice >= 0) WpText(quizFeedback(c.choice), 16f, gold, Modifier.padding(top = 16.dp))
-        }
-        if (c.topic != Topic.QUIZ || c.choice >= 0) {
-            Spacer(Modifier.height(12.dp))
-            SourceLink(c, initial = c.topic != Topic.QUIZ)
-            if (c.topic == Topic.KEY && c.scope != "This passage only") {
-                Spacer(Modifier.height(22.dp))
-                Row(Modifier.action("Your note from Chapter 3") { c.panel = Panel.NOTE }.padding(6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    WpIconView(WpIcons.notebookPen, 16f, dim)
-                    WpText("Your note from Chapter 3", 14f, dim)
-                }
-                Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min)) {
-                    Spacer(Modifier.width(2.dp).fillMaxHeight().background(gold))
-                    WpText(NOTE, size + 3f, ink, Modifier.padding(start = 14.dp), book = true, italic = true)
-                }
-            }
+        Spacer(Modifier.height(12.dp))
+        SourceLink(c, initial = true)
+        if (c.topic == Topic.KEY && c.scope != "This passage only") {
             Spacer(Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Save(c)
-                if (c.topic != Topic.QUIZ) Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
+            Row(Modifier.action("Your note from Chapter 3") { c.panel = Panel.NOTE }.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WpIconView(WpIcons.notebookPen, 16f, dim)
+                WpText("Your note from Chapter 3", 14f, dim)
             }
+            Row(Modifier.padding(top = 8.dp).height(IntrinsicSize.Min)) {
+                Spacer(Modifier.width(2.dp).fillMaxHeight().background(gold))
+                WpText(NOTE, size + 3f, ink, Modifier.padding(start = 14.dp), book = true, italic = true)
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Save(c)
+            Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
         }
         turns.forEach { turn ->
             Spacer(Modifier.height(26.dp))

@@ -34,10 +34,13 @@ internal fun Companion(c: Conversation, still: Boolean) {
                     }
                     Button(WpIcons.x, "Disconnect") { c.disconnect() }
                 }
+                if (linked && c.study.active) {
+                    StudyController(c.study)
+                    return@Column
+                }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 26.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val quiz = linked && c.topic == Topic.QUIZ
-                    Cover(if (quiz) 72 else 110)
+                    Cover(110)
                     WpText(BOOK, 32f, ink, Modifier.padding(top = 22.dp), book = true)
                     WpText(c.scope, 16f, dim)
                     Spacer(Modifier.height(26.dp))
@@ -47,13 +50,6 @@ internal fun Companion(c: Conversation, still: Boolean) {
                         c.surface == Surface.VOICE -> {
                             Ribbon(c, Modifier.fillMaxWidth().height(118.dp))
                             WpText(when { c.muted -> "Muted"; c.speaking -> "Speaking on TV"; else -> "Listening" }, 18f, ink)
-                        }
-                        quiz -> {
-                            answers.forEachIndexed { i, option ->
-                                WpButton(option, { c.choice = i }, Modifier.fillMaxWidth().padding(top = 9.dp),
-                                    if (c.choice == i) ButtonKind.PRIMARY else ButtonKind.SECONDARY)
-                            }
-                            WpText(quizFeedback(c.choice), 15f, dim, Modifier.padding(top = 14.dp), align = TextAlign.Center)
                         }
                         c.surface == Surface.CHAT -> {
                             WpText(c.displayQuestion ?: c.topic.prompt, 19f, ink, align = TextAlign.Center)

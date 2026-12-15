@@ -829,7 +829,7 @@ internal class FakePlatform(override val device: Device, private val server: Fak
  * and optionally a folder of cover images named by book id.
  */
 fun main(args: Array<String>) {
-    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired")) {
+    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired", "study-motion")) {
         return wordperch.ui.catalog.preview.renderReview(File(args[0], "intelligence"))
     }
     // A scene that hangs fails its shard after WP_SCENE_TIMEOUT seconds instead of holding the machine.

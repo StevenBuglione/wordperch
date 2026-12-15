@@ -33,6 +33,9 @@ internal enum class Viewport(val label: String, val device: Device, val w: Int, 
     val safe get() = Modifier.padding(start = side.dp, end = side.dp, top = top.dp, bottom = bottom.dp)
 }
 
+// The paired preview shares one Desktop window. Return D-pad focus after a phone-only citation.
+internal val LocalPhonePassage = compositionLocalOf<Int?> { null }
+
 internal val LocalView = staticCompositionLocalOf { Viewport.PHONE }
 internal val view @Composable get() = LocalView.current
 
@@ -62,6 +65,12 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     }
                     direction != null && focus.moveFocus(direction)
                 }) {
+                if (c.study.active) {
+                    CompositionLocalProvider(LocalPhonePassage provides c.study.privatePassage.takeIf { frame == Viewport.TV }) {
+                        Study(c, illustrated)
+                    }
+                    return@Box
+                }
                 if (frame == Viewport.TV) {
                     BookStage(c, illustrated) { Television(c) }
                     return@Box

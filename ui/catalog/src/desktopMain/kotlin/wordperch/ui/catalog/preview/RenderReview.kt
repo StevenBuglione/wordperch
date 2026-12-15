@@ -22,6 +22,10 @@ internal fun renderReview(folder: File) {
     folder.mkdirs()
     val (shard, count) = (System.getenv("WP_SHARD") ?: "0/1").split('/').map(String::toInt)
     when (System.getenv("WP_CHAT_PREVIEW")) {
+        "study-motion" -> {
+            if (shard == 0) studyMotion(folder)
+            return
+        }
         "paired" -> {
             if (shard == 0) pairedMotion(folder)
             return
@@ -41,6 +45,16 @@ internal fun renderReview(folder: File) {
             if (!scene.supports(frame) || index++ % count != shard) continue
             val sample = Conversation(scene).startScene(frame, scene)
             val tag = frame.name.lowercase() + "-" + scene.name.lowercase()
+            if (scene == Scene.HANDOFF) {
+                capture(folder, "controller-handoff", 804, 1748, 2f) { Companion(sample, true) }
+                sample.study.privatePassage = 0
+                capture(folder, "controller-passage", 804, 1748, 2f) { Companion(sample, true) }
+            }
+            if (scene == Scene.PERSON || scene == Scene.RECAP) {
+                capture(folder, tag + "-plain", frame.w * scale, frame.h * scale, scale.toFloat()) {
+                    Review(sample, frame, paper = false, still = true, illustrated = false)
+                }
+            }
             if (frame.split && scene == Scene.ASK) {
                 capture(folder, frame.name.lowercase() + "-cover", frame.w, frame.h) {
                     Review(sample, frame, paper = false, still = true, illustrated = false)
@@ -110,5 +124,43 @@ private fun capture(folder: File, name: String, w: Int, h: Int, density: Float =
         println("Rendered $name")
     } finally {
         scene.close()
+    }
+}
+
+/** A single conversation. Cuts between device frames are editorial, inside each frame it is Compose. */
+private fun studyMotion(folder: File) {
+    val c = Conversation(Scene.HANDOFF)
+    val s = c.study
+    val tablet = androidx.compose.runtime.mutableStateOf(false)
+    capture(folder, "study", 1440, 810, frames = 600, advance = { frame ->
+        when (frame) {
+            66 -> s.show(StudyPage.MOMENTS, 1)
+            132 -> s.privatePassage = 1
+            205 -> { s.privatePassage = null; s.show(StudyPage.MOMENTS, 2) }
+            269 -> { tablet.value = true; s.show(StudyPage.QUIZ) }
+            327 -> s.answer(0)
+            380 -> s.show(StudyPage.HELP)
+            453 -> s.back()
+            475 -> s.answer(1)
+            529 -> s.next()
+        }
+    }) {
+        Box(Modifier.fillMaxSize().background(Color(0xff18191b)), Alignment.Center) {
+            if (tablet.value) {
+                Box(Modifier.size(1146.dp, 800.dp)) {
+                    CompositionLocalProvider(LocalDensity provides Density(.96f)) { Review(c, Viewport.TABLET, false, false) }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Box(Modifier.size(1056.dp, 594.dp)) {
+                        CompositionLocalProvider(LocalDensity provides Density(.55f)) { Review(c, Viewport.TV, false, false) }
+                    }
+                    Box(Modifier.size(337.dp, 734.dp)) {
+                        CompositionLocalProvider(LocalDensity provides Density(.84f)) { Companion(c, false) }
+                    }
+                }
+            }
+        }
     }
 }

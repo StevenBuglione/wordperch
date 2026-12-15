@@ -23,7 +23,7 @@ import wordperch.ui.kit.*
 
 /** A paired display shows the current book and the shared turn. Never project private drafts,
  * notebook contents, model/account details or the reader's list of other conversations. */
-private enum class Stage { BOOK, INVITE, ANSWER, VOICE, SOURCE, QUESTION, QUIZ, GUIDE, PRIVATE }
+private enum class Stage { BOOK, INVITE, ANSWER, VOICE, SOURCE, QUESTION, GUIDE, PRIVATE }
 
 @Composable
 internal fun Television(c: Conversation) {
@@ -35,7 +35,6 @@ internal fun Television(c: Conversation) {
         c.typing -> Stage.QUESTION
         c.surface == Surface.ASK -> Stage.BOOK
         c.surface == Surface.VOICE -> Stage.VOICE
-        c.topic == Topic.QUIZ -> Stage.QUIZ
         else -> Stage.ANSWER
     }
     val ms = if (wp.reduceMotion) 0 else 260
@@ -59,7 +58,6 @@ internal fun Television(c: Conversation) {
                     Stage.QUESTION -> TvKeyboard(c)
                     Stage.SOURCE -> TvSource(c)
                     Stage.ANSWER -> TvAnswer(c)
-                    Stage.QUIZ -> TvQuiz(c)
                     Stage.PRIVATE -> TvPrivate(c)
                     Stage.GUIDE -> TvGuide(c)
                     Stage.BOOK -> Unit
@@ -70,9 +68,9 @@ internal fun Television(c: Conversation) {
 }
 
 @Composable
-private fun TvButton(icon: WpIcon, label: String, first: Boolean = false, action: () -> Unit) {
+internal fun TvButton(icon: WpIcon, label: String, first: Boolean = false, action: () -> Unit) {
     val focus = remember { FocusRequester() }
-    if (first) LaunchedEffect(Unit) {
+    if (first) LaunchedEffect(LocalPhonePassage.current) {
         // The kit collects focus events after the first composition.
         withFrameNanos { }
         focus.requestFocus()
@@ -102,8 +100,8 @@ private fun ColumnScope.TvBook(c: Conversation) {
         Spacer(Modifier.height(28.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             TvButton(WpIcons.history, "Catch me up") { c.open(Topic.RECAP) }
-            TvButton(WpIcons.lightbulb, "Quick quiz") { c.open(Topic.QUIZ) }
-            TvButton(WpIcons.messageCircle, "Ask about a character") { c.open(Topic.KEY) }
+            TvButton(WpIcons.lightbulb, c.study.quizLabel) { c.open(Topic.QUIZ) }
+            TvButton(WpIcons.users, "Who’s who") { c.study.show(StudyPage.PEOPLE) }
         }
     }
 }
@@ -213,22 +211,6 @@ private fun ColumnScope.TvSource(c: Conversation) {
             48f, wp.colors.text2, book = true)
     }
     TvButton(WpIcons.chevronLeft, "Return to conversation") { c.back() }
-}
-
-@Composable
-private fun ColumnScope.TvQuiz(c: Conversation) {
-    Column(Modifier.weight(1f).width(1380.dp), verticalArrangement = Arrangement.Center) {
-        WpText("Quick quiz", 32f, gold)
-        WpText(Topic.QUIZ.answer, 62f, ink, Modifier.padding(vertical = 36.dp), book = true, lineHeight = 1.2f)
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-            answers.forEachIndexed { i, answer ->
-                TvButton(if (c.choice == i) WpIcons.check else WpIcons.circleQuestionMark, answer, first = i == 0) {
-                    c.choice = i
-                }
-            }
-        }
-        WpText(quizFeedback(c.choice), 32f, wp.colors.text2, Modifier.padding(top = 44.dp))
-    }
 }
 
 @Composable

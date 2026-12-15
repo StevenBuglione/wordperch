@@ -7,13 +7,17 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 
 /** Synthetic, in-memory scenes for choosing the interaction design. No AppModel, storage or transport. */
 internal enum class Scene(val title: String) {
+    HANDOFF("TV + phone study"), RECAP("Catch me up"), MOMENTS("Story · second beat"), SUMMARY("Short recap"), PEOPLE("Who’s who"),
+    PERSON("Character"), LORE("Explore a clue"), CONNECTIONS("Relationships"), LIFE("Character timeline"), PASSAGE("Cited passage"), QUIZ("Quick quiz"), HINT("Try again"), FEEDBACK("Answer"),
+    HELP("Side chat"), COACH("Voice coach"), PORTRAITS("Who said it?"), CLUE("Find the clue"),
+    RESULT("Quiz result"), REVIEW("Review a miss"),
     ASK("Ask about a book"), EXPLAIN("Explain a passage"), CHAT("Conversation"), SOURCE("View source"),
     VOICE("Voice"), LISTEN("Listening"), MODELS("Model picker"), CATALOG("All models"), HISTORY("Recent chats"), ADD("Add context"), DRAFT("Draft with a note"),
-    RECAP("Catch me up"), QUIZ("Quiz"), NOTE("Saved note"),
+    NOTE("Saved note"),
     PAIR("Connect phone"), REMOTE("Phone remote");
 
     fun supports(frame: Viewport) = when (this) {
-        PAIR, REMOTE -> frame == Viewport.TV
+        HANDOFF, PAIR, REMOTE -> frame == Viewport.TV
         MODELS, CATALOG, ADD, NOTE -> frame != Viewport.TV
         else -> true
     }
@@ -50,6 +54,7 @@ internal val models = listOf(
 )
 
 internal class Conversation(scene: Scene) {
+    val study = StudySession(scene)
     // Coordinates in the Playground window, where each device frame can have a different scale.
     var origin by mutableStateOf(Offset.Zero)
     var composer by mutableStateOf(Offset.Zero)
@@ -57,7 +62,7 @@ internal class Conversation(scene: Scene) {
         Scene.ASK, Scene.HISTORY, Scene.ADD, Scene.DRAFT, Scene.PAIR, Scene.REMOTE -> Surface.ASK
         Scene.EXPLAIN -> Surface.EXPLAIN
         Scene.VOICE, Scene.LISTEN -> Surface.VOICE
-        else -> Surface.CHAT
+        else -> if (study.active) Surface.ASK else Surface.CHAT
     })
     var panel by mutableStateOf(when (scene) {
         Scene.SOURCE -> Panel.SOURCE
@@ -70,8 +75,6 @@ internal class Conversation(scene: Scene) {
     })
     var topic by mutableStateOf(when (scene) {
         Scene.EXPLAIN -> Topic.MAP
-        Scene.RECAP -> Topic.RECAP
-        Scene.QUIZ -> Topic.QUIZ
         else -> Topic.KEY
     })
     var model by mutableIntStateOf(0)
@@ -79,7 +82,7 @@ internal class Conversation(scene: Scene) {
     var scope by mutableStateOf("Through Chapter 7")
     var link by mutableStateOf(when (scene) {
         Scene.PAIR -> PhoneLink.INVITED
-        Scene.REMOTE -> PhoneLink.CONNECTED
+        Scene.REMOTE, Scene.HANDOFF -> PhoneLink.CONNECTED
         else -> PhoneLink.OFF
     })
     var typing by mutableStateOf(false)
@@ -97,7 +100,6 @@ internal class Conversation(scene: Scene) {
     var question by mutableStateOf<String?>(null)
     var sourceReturn by mutableStateOf(Surface.CHAT)
     var context by mutableStateOf(if (scene == Scene.DRAFT) NOTE else "")
-    var choice by mutableIntStateOf(-1)
     val saved = mutableStateListOf<Topic>().apply { if (scene == Scene.NOTE) add(Topic.KEY) }
     val turns = mutableStateListOf<String>()
     var fromReader by mutableStateOf(scene == Scene.EXPLAIN)
@@ -105,12 +107,16 @@ internal class Conversation(scene: Scene) {
 
     fun open(next: Topic? = null) {
         panel = null
+        if (next == Topic.RECAP || next == Topic.QUIZ) {
+            study.show(if (next == Topic.RECAP) StudyPage.MOMENTS else StudyPage.QUIZ)
+            return
+        }
+        study.close()
         phoneSaved = false
         displayQuestion = null
         typing = false
         surface = if (next == null) Surface.ASK else Surface.CHAT
         topic = next ?: Topic.KEY
-        choice = -1
         turns.clear()
         question = null
         readingSource = false
@@ -163,6 +169,7 @@ internal class Conversation(scene: Scene) {
 
     fun back() {
         when {
+            study.active -> study.back()
             typing -> typing = false
             link == PhoneLink.INVITED -> link = PhoneLink.OFF
             panel == Panel.ALL || panel == Panel.EFFORT -> panel = Panel.MODEL
@@ -184,9 +191,3 @@ internal val Conversation.spoken get() = when (topic) {
 }
 
 internal val Conversation.citation get() = if (topic == Topic.MAP) "Chapter 2 · Her mother’s lesson" else "Chapter 6 · The river gate"
-internal val answers = listOf("The ferry bell", "The tide lines", "Jory’s watch")
-internal fun quizFeedback(choice: Int) = when (choice) {
-    -1 -> "Choose an answer to check it."
-    1 -> "Exactly. Each line marks one hour."
-    else -> "Try again. What did her mother teach her to read?"
-}

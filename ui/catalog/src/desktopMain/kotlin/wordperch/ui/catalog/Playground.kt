@@ -198,7 +198,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Intelligence review · Living room",
+        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Study review",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -331,9 +331,9 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 /** Switch device without losing the selected model, live draft or spot in the conversation. */
 @Composable
 private fun IntelligencePlayground() {
-    androidx.compose.runtime.LaunchedEffect(Unit) { println("Living room review ready (synthetic data only)") }
+    androidx.compose.runtime.LaunchedEffect(Unit) { println("Study review ready (synthetic data only)") }
     var frame by remember { mutableStateOf(Viewport.TV) }
-    var scene by remember { mutableStateOf(Scene.ASK) }
+    var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var conversation by remember { mutableStateOf(Conversation(scene)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
@@ -351,15 +351,16 @@ private fun IntelligencePlayground() {
                     if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
                 }
             }
-            Label("Jump to a scene")
+            Label("Restart a study scene")
             Scene.entries.filter { it.supports(frame) }.forEach { s ->
+                if (s == Scene.ASK) Label("Conversation")
                 Pick(s.title, scene == s) {
                     scene = s
                     conversation = Conversation(s).startScene(frame, s)
                 }
             }
             Label("Appearance")
-            if (frame.split) Pick("Cover artwork only", !illustrated) { illustrated = !illustrated }
+            Pick("Cover artwork only", !illustrated) { illustrated = !illustrated }
             Pick("Paper", paper) { paper = !paper }
             Pick("Reduce motion", still) { still = !still }
         }

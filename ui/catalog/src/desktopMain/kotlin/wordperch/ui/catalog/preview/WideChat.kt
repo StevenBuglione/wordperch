@@ -37,7 +37,8 @@ internal fun WideChat(c: Conversation, landing: Boolean) {
                     Spacer(Modifier.height(26.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         WpButton("Catch me up", { c.open(Topic.RECAP) }, icon = WpIcons.history, lifted = true)
-                        WpButton("Quick quiz", { c.open(Topic.QUIZ) }, kind = ButtonKind.SECONDARY, icon = WpIcons.lightbulb)
+                        WpButton("Who’s who", { c.study.show(StudyPage.PEOPLE) }, kind = ButtonKind.SECONDARY, icon = WpIcons.users)
+                        WpButton(c.study.quizLabel, { c.open(Topic.QUIZ) }, kind = ButtonKind.SECONDARY, icon = WpIcons.lightbulb)
                     }
                     Spacer(Modifier.height(if (view.wide) 12.dp else 76.dp))
                 }

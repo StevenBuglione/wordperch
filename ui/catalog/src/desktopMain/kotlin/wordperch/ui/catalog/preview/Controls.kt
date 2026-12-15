@@ -36,7 +36,11 @@ internal fun Modifier.action(label: String, shape: Shape = pill, initial: Boolea
     val interaction = rememberInteraction()
     val focus = remember { FocusRequester() }
     val target = LocalTarget.current
-    if (initial && target) LaunchedEffect(target) { focus.requestFocus() }
+    val wpTv = wp.isTv
+    if (initial && target) LaunchedEffect(target, LocalPhonePassage.current) {
+        if (wpTv) withFrameNanos { }
+        focus.requestFocus()
+    }
     return semantics { contentDescription = label }.focusRequester(focus)
         .wpTap(interaction, click)
         .then(if (interaction.focused) Modifier.border(2.dp, gold, shape) else Modifier)

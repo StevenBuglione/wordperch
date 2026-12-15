@@ -104,7 +104,7 @@ class ConversationTest {
     }
 
     @Test fun quizShowsFeedbackAndAllowsAnotherTry() = runDesktopComposeUiTest(402, 874) {
-        val c = Conversation(Scene.RECAP)
+        val c = Conversation(Scene.SUMMARY)
         setContent { Review(c, Viewport.PHONE, paper = false, still = false) }
         onNodeWithContentDescription("Quiz me").performClick()
         onNodeWithContentDescription("The ferry bell").performClick()
