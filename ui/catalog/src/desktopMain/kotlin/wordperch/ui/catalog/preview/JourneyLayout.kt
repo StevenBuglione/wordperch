@@ -18,31 +18,39 @@ import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
 internal val pageWidth @Composable get() = when { wp.isTv -> 1520.dp; view.wide -> 1170.dp; else -> 710.dp }
-internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> 64.dp; view.split -> 44.dp; view.short -> 8.dp; else -> 20.dp }
-internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 46f; view.short -> 29f; else -> 33f }
-internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 20f; else -> 17f }
+internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> if (view.w < 1200) 38.dp else 64.dp; view.split -> 44.dp; view.short -> 8.dp; else -> 20.dp }
+internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 41f; view.short -> 29f; else -> 33f }
+internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 18f; else -> 17f }
 internal val shape = RoundedCornerShape(20.dp)
 private val privateViews = setOf(ADMIN, CHATS, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
     REWRITE, RECEIPT, MANAGE_CHAT, SOURCES, INBOX, CORRECT, SEND, SYNC, FAMILY, FIX)
-internal fun Place.privateOnTv() = this in privateViews
+internal val Place.adminOnly get() = this == ADMIN || shelf == Shelf.OPERATIONS || this in listOf(INVITE, CLAIM)
+internal fun Place.privateOnTv() = this in privateViews || adminOnly ||
+    (shelf == Shelf.ACCOUNT && this !in listOf(JOIN, PAIR_DEVICE, HIDDEN)) ||
+    this in listOf(PRIVACY, IDENTITY, LINKS, NOTE_PREFS, DEBRIEF, REVISIONS, SUGGESTIONS, OUTBOX, QUOTE_CARD, SAVED_VIEW, REQUEST)
 
 @Composable
 internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
     val tv = wp.isTv
     val ms = if (wp.reduceMotion) 0 else 225
-    val entering = remember(place) { Animatable(if (ms == 0) 1f else 0f) }
-    LaunchedEffect(place) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
+    val group = when {
+        place.adminOnly && place != INVITE && place != CLAIM -> ADMIN
+        place.shelf == Shelf.PERSONAL -> SETTINGS
+        else -> place
+    }
+    val entering = remember(group) { Animatable(if (ms == 0) 1f else 0f) }
+    LaunchedEffect(group) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
     Box(Modifier.fillMaxSize().background(canvas)) {
         if (wp.mode == wordperch.ui.tokens.Mode.DARK)
             WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize().graphicsLayer { alpha = .31f })
         CompositionLocalProvider(LocalTarget provides tv) {
-            key(place) {
+            key(group) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = entering.value
                     translationY = 9.dp.toPx() * (1f - entering.value)
                 }) {
                     when {
-                        place == ADMIN && !c.journey.isAdmin -> AccountTools(c, SETTINGS)
+                        place.adminOnly && !c.journey.isAdmin -> Preferences(c, SETTINGS)
                         tv && place.privateOnTv() -> Handoff(c, place)
                         place == HOME || place == MIX -> Discover(c, illustrated, place == MIX)
                         place == AUDIO || place == PODCAST -> TitleStage(c,audio=true)
@@ -53,6 +61,9 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                         place.shelf == Shelf.WRITE -> Writing(c, place)
                         place.shelf == Shelf.PRACTISE -> Training(c, place, illustrated)
                         place.shelf == Shelf.AGENT -> AgentTools(c, place)
+                        place == SETTINGS || place == ADMIN || place.shelf in listOf(Shelf.PERSONAL,Shelf.OPERATIONS) -> Preferences(c, place)
+                        place.shelf == Shelf.ACCOUNT -> SetupFlow(c, place)
+                        place.shelf == Shelf.CATALOG -> MoreTools(c, place, illustrated)
                         place.shelf == Shelf.MANAGE -> AccountTools(c, place)
                         else -> LibraryTools(c, place)
                     }
@@ -150,9 +161,9 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(.83f).verticalScroll(rememberScrollState()).padding(vertical = gap)) { heading() }
                 Column(Modifier.weight(1.17f).verticalScroll(rememberScrollState()).padding(vertical = gap),
-                    verticalArrangement = Arrangement.spacedBy(gap * .44f), content = body)
+                    verticalArrangement = Arrangement.spacedBy(gap * .55f), content = body)
             } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = gap),
-                verticalArrangement = Arrangement.spacedBy(gap * .45f)) {
+                verticalArrangement = Arrangement.spacedBy(gap * .55f)) {
                 heading()
                 Spacer(Modifier.height(gap))
                 body()
@@ -163,7 +174,7 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
 
 @Composable
 internal fun Section(text: String) {
-    WpText(text, meta, gold, Modifier.padding(top = gap * .45f, bottom = 4.dp), FontWeight.Medium)
+    WpText(text, meta, gold, Modifier.padding(top = gap * .55f, bottom = 4.dp), FontWeight.Medium)
 }
 
 @Composable
@@ -177,9 +188,9 @@ internal fun Item(label: String, detail: String? = null, icon: WpIcon? = null, f
                   checked: Boolean? = null, click: () -> Unit) {
     Row(Modifier.fillMaxWidth().action(label, shape, initial = first, click = click)
         .background(ink.copy(alpha = if (checked == true) .095f else .046f), shape)
-        .heightIn(min = if (wp.isTv) 82.dp else 52.dp)
-        .padding(horizontal = gap, vertical = gap * .68f), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(gap * .68f)) {
+        .heightIn(min = if (wp.isTv) 80.dp else 52.dp)
+        .padding(horizontal = gap, vertical = gap * .57f), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap * .57f)) {
         if (icon != null) WpIconView(icon, meta + 6, if (checked == true) gold else ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             WpText(label, bodySize, ink, weight = FontWeight.Medium)

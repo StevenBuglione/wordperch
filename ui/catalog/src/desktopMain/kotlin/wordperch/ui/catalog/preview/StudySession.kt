@@ -60,6 +60,12 @@ internal class StudySession(scene: Scene) {
         private set
     var choice by mutableIntStateOf(-1)
         private set
+    var laterEvidence by mutableStateOf(false)
+    fun chooseBond(family: Boolean) {
+        laterEvidence = false
+        show(StudyPage.BOND,if (family) 1 else 0)
+    }
+
     val unlocked = mutableStateListOf<Int>()
     var category by mutableIntStateOf(0)
     val lookup = androidx.compose.foundation.text.input.TextFieldState()

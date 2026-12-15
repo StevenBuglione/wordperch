@@ -37,7 +37,7 @@ internal fun BookStage(c: Conversation, illustrated: Boolean, content: @Composab
         Box(Modifier.fillMaxSize().wpGlassSource(glass).background(canvas)) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = light }) {
                 if (useArt) {
-                    val portrait = view == Viewport.PAD
+                    val portrait = view.portraitTablet
                     Image(panorama, null, Modifier.fillMaxWidth().fillMaxHeight(if (portrait) .78f else 1f),
                         alignment = if (portrait) Alignment.Center else Alignment.CenterEnd, contentScale = ContentScale.Crop)
                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to canvas.copy(.80f),

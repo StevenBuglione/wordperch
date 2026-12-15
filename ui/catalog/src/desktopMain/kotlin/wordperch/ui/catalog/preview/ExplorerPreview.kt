@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -70,9 +69,9 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
                     Box(Modifier.fillMaxWidth().weight(1f),if (wideArt && split) Alignment.CenterStart else Alignment.Center) {
                         if (page == BOND && split) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap*2),verticalAlignment=Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { Relations(s,id,art) }
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap*.6f)) { Relations(s,id,art) }
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap)) {
-                                    Evidence(s,id)
+                                    Evidence(c,id)
                                 }
                             }
                         } else Column(Modifier.widthIn(max=if (page==ENCYCLOPEDIA) pageWidth else if (split && wideArt)
@@ -94,7 +93,7 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
                                         if (id!=0) c.lab.go(Place.KINSHIP,family=id==2)
                                     }
                                 }
-                                BOND -> { Relations(s,id,art); Evidence(s,id) }
+                                BOND -> { Relations(s,id,art); Evidence(c,id) }
                                 ENTRY -> {
                                     val entry=lore[id]
                                     Heading("Story guide   ·   Through Chapter 7",entry.label,entry.detail)
@@ -195,7 +194,7 @@ private fun Biography(s: StudySession,id: Int) {
     WpText(lives[id],bodySize*1.08f,ink,lineHeight=1.48f)
     Spacer(Modifier.height(gap))
     Row(horizontalArrangement=Arrangement.spacedBy(gap*.5f)) {
-        Action(WpIcons.users,"Relationships",true) { s.show(BOND,if (id==2) 1 else 0) }
+        Action(WpIcons.users,"Relationships",true) { s.chooseBond(id==2) }
         Action(WpIcons.sparkles,"Ask") { s.investigate(id) }
     }
     Spacer(Modifier.height(gap*.65f))
@@ -215,61 +214,6 @@ private fun Biography(s: StudySession,id: Int) {
     }
     val entry=if (id==1) 0 else 1
     Item(lore[entry].label,icon=WpIcons.bookOpen) { s.show(ENTRY,entry) }
+    Spacer(Modifier.height(gap*.5f))
     Item("Gate key",icon=WpIcons.bookOpen) { s.show(ENTRY,2) }
-}
-
-@Composable
-private fun Relations(s: StudySession, bond: Int, art: Boolean) {
-    val tv=wp.isTv
-    val edge=when { tv -> 184.dp; view.short -> 56.dp; view.wide -> 146.dp; view.split -> 112.dp; else -> 76.dp }
-    val line=gold
-    val muted=dim
-    Column(horizontalAlignment=Alignment.CenterHorizontally) {
-        WpText("Relationships",if (view.short) 26f else titleSize*.86f,ink,book=true)
-        Spacer(Modifier.height(gap))
-        Box(Modifier.fillMaxWidth().height(edge*2.72f)) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r=edge.toPx()*.5f
-                val root=Offset(size.width*.5f,r)
-                for (i in 0..1) drawLine(if (i==bond) line else muted.copy(.55f),root,
-                    Offset(size.width*(if (i==1) .19f else .81f),size.height-r),
-                    (if (i==bond) 2.5.dp else 1.4.dp).toPx())
-            }
-            listOf(0,2,1).forEach { id ->
-                val align=when(id) { 0 -> Alignment.TopCenter;2 -> Alignment.BottomStart;else -> Alignment.BottomEnd }
-                val name=people[id].name
-                val onPath = id==0 || (id==2)==(bond==1)
-                Box(Modifier.fillMaxWidth(.38f).align(align),Alignment.Center) {
-                    Box(Modifier.size(edge).action("Open "+name,pill) { s.show(BIO,id) }
-                        .clip(pill).background(tile).border(2.dp,if(onPath) line else muted,pill),Alignment.Center) {
-                        if (art) Art(id,Modifier.fillMaxSize())
-                        if (!art) WpText(name.take(1),bodySize,ink,book=true)
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(.65f)).padding(bottom=4.dp),
-                            Alignment.Center) { WpText(name,if (view.short) 12f else meta,Color.White) }
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical=gap*.6f),horizontalArrangement=Arrangement.SpaceAround) {
-            listOf(1,0).forEach { i ->
-                WpText(if (i==1) "Mother" else "Confidant",meta,if (bond==i) canvas else ink,
-                    Modifier.action(if (i==1) "Family" else "Trust",initial=i==bond) { s.show(BOND,i) }
-                        .background(if (bond==i) ink else tile,pill).padding(horizontal=gap,vertical=gap*.56f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Evidence(s: StudySession,bond: Int) {
-    val family=bond==1
-    Heading(if (family) "Family   ·   Mother and daughter" else "Trust   ·   Through Chapter 7",
-        if (family) "Mara & Elin" else "Mara & Jory",if (family)
-            "Elin shows Mara how the lines on a harbour map mark the passing hours." else
-            "Jory stays at his post after his watch ends. Later, Mara gives him the gate key.")
-    Section("One interpretation")
-    Prose(if (family) "At the gate, counting the hours is a way for Mara to borrow her mother’s calm."
-        else "The handoff could be a sign of trust. We know what Jory did, but we don’t yet know why he waited.")
-    Cite(s,if (family) 0 else 1)
-    Cite(s,2)
 }

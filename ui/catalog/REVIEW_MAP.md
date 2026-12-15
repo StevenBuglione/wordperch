@@ -2,7 +2,7 @@
 
 Use the [launch instructions](README.md), then choose a group and a named example. The group opens only in the review sidebar. Readers would reach each feature from the book, a passage, a chat, Notebook or their profile. Changing the device keeps local state. Restarting an example clears it.
 
-This design inventory covers 109 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
+This design inventory covers 168 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
 
 ## Start with the reading flow
 
@@ -17,26 +17,26 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 5. **Check a response.** Conversation → Answer options → compare versions → Compare answers → Ask a different model. The last step is only an approval example.
 6. **Keep the TV private.** TV → Document → Use phone. Open the source from the draft. The TV stays on the handoff screen. Select Back to the book to end the private view.
 
-7. **Follow a relationship.** Library → Book explorer → Mara → Relationships → Mother → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
-8. **Change the shelves.** Profile → Settings → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
+7. **Follow a relationship.** Library → Book explorer → Mara → Relationships → Family → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
+8. **Change the shelves.** Profile → Settings → Personalize → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
 9. **Verify navigation by role.** Profile → Settings → Admin. Back out and choose Profile → Switch profile → Robin → Settings. Admin is hidden. Switching the example role does not isolate simulated data.
 10. **Organize a thought.** Structured document → check an item → move it above the heading → open Mara’s biography → close the explorer. The checklist and arrangement survive the detour.
 
 11. **Explore an idea live.** Play walkthrough, pause after the timeline and switch devices. Open a passage, return and try the hypothetical branch.
-12. **Work with assumptions.** Interactive model → change monthly loss → Challenge it → Make a draft → Suggest an edit → Apply → Save with sources. Find the copy under Explore options → Discoveries.
+12. **Work with assumptions.** Interactive model → change the month and monthly loss → Challenge it → Make a draft → Suggest an edit → Apply → Save with sources. Find the copy under Explore options → Discoveries.
 
 ## Live exploration
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Live brainstorm | #247, #211, #215, #217 | Choose Her mother or select a portrait. Continue through Timeline and What if? The question bar recognizes scripted topics only. |
-| Focus on a bond | #247, #65 | The reply focuses on one person and the source of the connection. Try His choice to compare the second bond. |
+| Focus on a bond | #247, #65 | Open Trace this relationship and compare the two cited moments. Try His choice to compare the second bond. |
 | Evolving timeline | #247, #61, #66 | Choose a chapter, inspect the exact local passage and return to the same point in the discussion. |
 | What if? | #247, #217 | Compare an event with a hypothetical alternative. The fictional branch never changes the book. |
 | Connect two books | #247, #215 | Compare the map with another book. Each source reopens in context. |
 | Research consent | #247, #66, #215 | Inspect a proposed outside search, decline or preview one fictional result. No network or credentials. |
 | Outside perspective | #247, #64 | See the difference between the source text and an interpretation of a fictional almanac. |
-| Interactive model | #247, #217 | Use the stepper controls for a subscription example. The mock starts with 100 people and rounds the remaining cohort at month six. |
+| Interactive model | #247, #217 | Use the stepper controls for a subscription example. Compare monthly estimates for the original 100 members. |
 | Challenge assumptions | #247, #217 | Compare the current loss rate against a lower one. Try the alternate rate or turn the result into a draft. |
 | Working draft | #247, #63 | Edit the plan. Review a suggestion, apply or dismiss it and try Undo. TV uses the simulated private phone. |
 | Presentation | #247, #217 | Present three slides from the current discussion. Step through them and reopen the draft. |
@@ -61,14 +61,14 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
 | Library | #44, #77, #99, #103, #189, #199 | Switch formats or enter Book explorer without opening a conversation. Seven books and two audio shelves use local artwork. |
 | Book detail | #38, #65, #77, #127 | Open the sample novel’s guide directly, resume reading or inspect formats. Only The River Gate has story material. |
-| Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Genre pages, real camera input and semantic ranking remain open. |
+| Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
-| Author | #158, #164 | Open a related book. Author bios, licensed images and source review need further design. |
+| Author | #158, #164 | Open a related book. Open Author & source review to inspect a proposed biography. |
 | Series | #164 | Browse reading order and return to the selected book. |
 | Editions | #44, #78, #186, #187, #188, #189 | Choose an edition, check unavailable copies and inspect a suggested match. |
-| Match copies | #137, #187 | Inspect matching passages before grouping copies. Splitting and real merges are future work. |
+| Match copies | #137, #187 | Inspect matching passages before grouping copies. After grouping, review the option to separate copies. |
 | Carry over notes | #78, #188, #238 | Compare locations and check a questionable anchor before transferring notes. |
-| Borrow & return | #100, #196 | Borrow and return a shared title. Hidden and expired loans need their own states. |
+| Borrow & return | #100, #196 | Borrow and return a shared title. Compare unavailable and expired access. |
 | Year in books | #141 | Look back on the year and reopen a highlight. No award notifications. |
 
 ## Read & listen
@@ -126,7 +126,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Review a miss | #24, #62 | Revisit the questions that took more than one try. |
 | Book explorer | #65, #217 | Enter from Home, Library or book details. Search or browse people, places and objects through Chapter 7. TV uses categories without typing. |
 | Character biography | #65, #217 | Read a sample AI biography, open the timeline sources and ask a question. Turn off illustrations to check the fallback. |
-| Family & relationships | #65, #217 | Select Mother or Confidant to change the highlighted link and its evidence. Open a portrait to follow the person. This is a three-person example. |
+| Family & relationships | #65, #217 | Select Family or Trust and change the chapter to compare evidence. Open a portrait to follow the person. This is a three-person example. |
 | Character question | #65, #215, #217 | Review an interpretation separately from the text. Follow the citation, return and try a second question. Six fixed answers demonstrate reuse. |
 | Lore entry | #65, #217 | Review a place or object, inspect what is still unknown and follow the citation or linked character. |
 
@@ -222,11 +222,85 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Connect phone | #5, #20, #51 | Pairing example only. No network connection. |
 | Phone remote | #5, #43, #84 | Try typing or speaking from a paired phone. |
 
+## Preferences
+
+| Playground example | Related issues | What to try and limits |
+|---|---|---|
+| Reading | #3, #7, #73, #114 | Change size, typeface or spacing and compare the passage before opening the book. |
+| Personalize | #99, #103, #114 | Open Edit Home or compare a plain page with the illustrated treatment. |
+| Fonts & layout | #7, #74 | Compare serif and sans text. Font installation is a sample state. |
+| Intelligence | #13, #53, #201, #211 | Open accounts, model defaults, activity and limits in one place. |
+| Voice & Ask | #43, #55, #56, #57, #58, #153 | Choose how to start a voice interaction and preview a confirmed action. No audio. |
+| Notes & export | #22, #39, #111, #143 | Choose sort order, data transfer, suggestions, the queue or an automation. |
+| X-Ray & spoilers | #60, #61, #65, #232 | Review progress limits, hints and note exclusions. The mock has a fixed story boundary. |
+| Devices | #5, #20, #51, #84, #196 | Open display pairing or approve a single request privately. |
+| Notifications | #141, #216 | Select a reminder time or mark alerts read. No scheduling. |
+| Library & server | #44, #78, #186 | Find sources, extensions, imports and recovery. |
+| Privacy | #13, #22, #65, #247 | Review an example receipt and cancel or confirm forgetting a history entry. |
+| Connected accounts | #92, #130, #131, #142, #195 | Reconnect a collection or review an external app. |
+| Account | #49, #50, #195, #196 | Review sign-out, server change or profile deletion before continuing. |
+| Help & about | #45, #152, #239 | Open setup help or preview sending a message to the administrator. |
+| Your reading | #141, #198 | Set a reading target, revisit the year or record a finish. |
+
+## Administration
+
+| Playground example | Related issues | What to try and limits |
+|---|---|---|
+| Library sources | #44, #78, #133, #186, #187, #209 | Manage sources, scanning schedule, editions and metadata. |
+| Reader access | #100, #196 | Change example borrowing or Intelligence permissions. Review suspension and undo. |
+| Sign-in methods | #138, #196 | Choose sign-in methods and review sample identity provider access. |
+| Intelligence policy | #13, #96, #154, #157, #170, #208, #215, #236 | Inspect usage and refused runs. Expand agent services for updates and rollback. |
+| Home curation | #99, #141 | Select a featured title and preview a publish confirmation. |
+| Extensions & registries | #87, #94, #96, #204, #209 | Inspect extension permissions before an example update. |
+| Reader feedback | #216 | Review a sample reader request, draft a reply and mark resolved. |
+| Background jobs | #78, #133, #212, #229 | Inspect an interrupted scan and retry. No tasks actually run. |
+| API keys | #87, #203 | Review a scoped app key, expiry and revocation without generating credentials. |
+| Server settings | #78, #93, #100 | Edit server name, lending and offline limits in memory. |
+
+## Account & setup
+
+| Playground example | Related issues | What to try and limits |
+|---|---|---|
+| Connect to server | #44, #196, #239 | Choose an existing reading server, display or owner setup. |
+| Set up a server | #44, #239 | Use sample ownership proof or find help without installation-specific instructions. |
+| Sign in | #138, #196 | Try either profile or a simulated identity provider return. |
+| Link a library | #44, #133, #148, #186, #209 | Choose a library, folder, transfer or upload. Preview the import. |
+| Invite a reader | #100, #196 | Create a fictional single-use invitation and try the new reader view. |
+| Pair a display | #5, #20, #51, #196 | Approve, cancel or unlink a display using a sample code. |
+| Review account changes | #49, #50, #195 | Check consequences and export before a simulated sign-out or change. |
+| Approve sign-in | #155, #156, #161, #165, #197 | Follow the code path, cancel or simulate approval. |
+| Sign-in expired | #49, #50, #161, #165 | Recover from a stale provider handoff. |
+| Plan & limits | #13, #53, #67, #68, #207, #214 | Review an example allowance and the receipt for a single response. |
+| Import & export | #39, #143, #148, #247 | Choose import or export. Inspect conflicts and excluded secrets. |
+| Automations | #92, #142 | Review a destination for new highlights and check the delivery queue. |
+| App permissions | #87, #142, #203 | Change sample app permissions or review removal. |
+| Review sharing | #92, #130, #131, #142 | Select a service and which reading records to share. |
+| Downloaded books | #78, #93 | Keep or remove an example download. Follow unsynced notes. |
+| Loan unavailable | #78, #100, #196 | Compare unavailable and expired access. Recover notes without exposing the book. |
+| Separate editions | #137, #187, #188, #189 | Review the separate copies and inspect notes before confirming. |
+| Author & source review | #79, #134, #158 | Review the biography source, portrait permissions and proposed file write. |
+
+## More library tools
+
+| Playground example | Related issues | What to try and limits |
+|---|---|---|
+| Genres & tags | #77, #194, #199 | Filter a genre by favorites. Choose a jacket to open it. |
+| Request a book | #151 | Explore an optional suggestion for a librarian. Acquisition is undecided. |
+| Book options | #38, #73, #77, #189 | Find original pages, marks, downloads or a finish from details. |
+| Original pages | #3, #72, #126, #210 | Zoom, change illustrated pages and reach the last page. No file parser. |
+| Illustrated reader | #3, #72, #126 | Step through three sample panels with zoom and a written description. |
+| Search in book | #65, #232 | Search within three known passages, visit a result and return. |
+| Bookmarks & notes | #22, #57, #73, #213 | Toggle a bookmark and review notes and highlights in the book. |
+| Book finished | #73, #141 | Record a finish or continue to a reflection and a new book. |
+| Reading reflection | #22, #63, #141 | Write a short reflection or discuss the ending. |
+| Note history | #22, #63, #111, #200 | Restore an earlier draft and compare competing changes. |
+| Note suggestions | #63, #203, #231 | Review a named agent draft, dismiss it or open a comparison. |
+| Pending notes | #22, #92, #93, #200 | Try sync again while the local draft stays readable. |
+| Share a quote | #22, #143 | Preview a share with attribution and optional illustration. |
+| Saved study | #22, #24, #61, #62, #82, #83, #84, #85 | Open a saved recap, character bond, quiz or review card. |
+| Loading library | #44, #77, #199 | Leave indexing to open available books or simulate an interruption. |
+| Empty library | #44, #152 | Link a collection or try the fictional library. |
+
 ## Work outside the screen inventory
 
-- #31, #32, #82–85, #115, #119, #123 and #221 require real hardware, browser, accessibility or tooling checks. The watch and car layouts show control proportions only. Neither implies a supported client.
-- #37, #40, #41, #59, #69, #80, #81, #86, #97, #98, #154, #171, #208, #222, #237 and #245 concern contracts, cleanup, eligibility, server architecture, releases, test data or infrastructure. Release PR #1 and distribution work #45 have no reader screen in this review.
-- #151 is a decision on book acquisition. No acquisition flow is implied. The demo and import previews use local fixtures.
-- Review remains open on larger relationship graphs, long context lists, collaboration and version history, scaled libraries, provider branding, account recovery, translation and physical input behavior. Account changes, offline storage, third-party integrations, AI generation and device continuity require later implementation and validation.
-
-The UI should still work with no AI, no character art, no phone and no network where the required book data is available. Test with a second household reader before enabling any shared display features.
+See the [coverage and interaction audit](SCREEN_AUDIT.md) for the production comparison, dependencies and open verification work.

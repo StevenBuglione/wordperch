@@ -202,7 +202,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "Playground · Book chat",
+        Window(onCloseRequest = ::exitApplication, title = "Playground · Design review",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -336,10 +336,10 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 @Composable
 private fun IntelligencePlayground() {
     var previewReady by remember { mutableStateOf(false) }
-    var frame by remember { mutableStateOf(Viewport.WEB) }
+    var frame by remember { mutableStateOf(Viewport.TABLET) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
-    var group by remember { mutableStateOf(ReviewShelf.LIVE.label) }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.PAGE)) }
+    var group by remember { mutableStateOf(ReviewShelf.PERSONAL.label) }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.SETTINGS)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
@@ -371,7 +371,11 @@ private fun IntelligencePlayground() {
                             val label = when (v) {
                                 Viewport.SMALL -> "Android"
                                 Viewport.PAD -> "iPad"
-                                Viewport.TABLET -> "Tablet"
+                                Viewport.TABLET -> "iPad wide"
+                                Viewport.ANDROID -> "Tablet"
+                                Viewport.SLATE -> "Tab wide"
+                                Viewport.MINI -> "1024×600"
+                                Viewport.LARGE -> "1366×1024"
                                 Viewport.LANDSCAPE -> "Sideways"
                                 Viewport.COMPACT -> "Narrow"
                                 else -> v.label
@@ -384,6 +388,14 @@ private fun IntelligencePlayground() {
                     }
                 }
             }
+            Label("Review shortcuts")
+            Pick("Settings", conversation.journey.current == ReviewPlace.SETTINGS) { conversation = sampleAt(ReviewPlace.SETTINGS) }
+            Pick("Administration", conversation.journey.current == ReviewPlace.ADMIN) { conversation = sampleAt(ReviewPlace.ADMIN) }
+            Pick("Relationships", conversation.study.current?.page == wordperch.ui.catalog.preview.StudyPage.BOND) {
+                scene = Scene.BOND
+                conversation = Conversation(scene).startScene(frame, scene)
+            }
+            Pick("Start at Home", conversation.journey.current == ReviewPlace.HOME) { conversation = sampleAt(ReviewPlace.HOME) }
             Label("Book → Chat → Book")
             val started = walk.step in 0 until walk.labels.lastIndex
             Pick(if (walk.playing) "Pause reading demo" else if (started) "Continue reading demo" else "Play reading demo",walk.playing) {
@@ -455,7 +467,7 @@ private fun IntelligencePlayground() {
                 Box(Modifier.fillMaxSize().onGloballyPositioned {
                     if (!previewReady && it.size.width > 0 && it.size.height > 0) {
                         previewReady = true
-                        println("Book chat ready (synthetic data only) " + it.size)
+                        println("Design review ready (synthetic data only) " + it.size)
                     }
                 }) { Review(conversation, frame, paper, still, illustrated) }
             }

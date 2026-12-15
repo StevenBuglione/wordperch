@@ -24,7 +24,7 @@ import wordperch.ui.kit.*
 internal fun Overlay(c: Conversation, panel: Panel) {
     val history = panel == Panel.HISTORY
     val modal = view.split || view.short
-    val picker = view.split && c.surface != Surface.VOICE &&
+    val picker = view.split && view.h - view.top - view.bottom >= 640 && c.surface != Surface.VOICE &&
         panel in listOf(Panel.MODEL, Panel.ALL, Panel.EFFORT)
     val add = panel == Panel.ADD && !view.short && !wp.isTv
     val position = when {
@@ -47,7 +47,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
                 .width(392.dp).heightIn(max = 680.dp)
         }
         history -> Modifier.widthIn(max = 350.dp).fillMaxWidth(.90f).fillMaxHeight()
-        modal -> Modifier.width(490.dp).heightIn(max = if (view.short) 388.dp else 760.dp)
+        modal -> Modifier.width(490.dp).heightIn(max = minOf(760,view.h-view.top-view.bottom-20).dp)
         else -> Modifier.fillMaxWidth().heightIn(max = (view.h - view.top - 10).dp)
     }
     val shape = when {
@@ -166,14 +166,15 @@ private fun Models(c: Conversation, all: Boolean) {
     else Group {
         matching.forEach { i ->
             val (name, detail) = models[i]
-            Option(name, detail, selected = c.model == i) {
+            Option(name, detail, icon=if(detail.startsWith("Claude")) ProviderIcons.claude else ProviderIcons.openai, selected = c.model == i) {
                 c.model = i
                 c.panel = null
             }
         }
     }
     if (!all) Group {
-        if (c.model != 2 && c.model != 3) Option("Effort", value = c.effort) { c.panel = Panel.EFFORT }
+        if (c.model != 2 && c.model != 3) Option("Thinking",selected = !c.journey.enabled("quick")) { c.journey.toggle("quick") }
+        if (!c.journey.enabled("quick") && c.model != 2 && c.model != 3) Option("Effort", value = c.effort) { c.panel = Panel.EFFORT }
         Option("All models", value = "") { c.panel = Panel.ALL }
     }
     val provider = models[c.model].second.substringBefore(" ·")

@@ -99,7 +99,7 @@ internal fun ReadingPage(c: Conversation, p: Place) {
     val accent = if (j.pick("pivot") == 0) gold else hues[j.pick("pivot") - 1]
     LaunchedEffect(j.playing, p) {
         while (j.playing && p != PAGE) {
-            delay(if (p == FOCUS) 280L else 470L - j.pick("rate") * 70)
+            delay(if (p == FOCUS) listOf(200L,171L,150L)[j.pick("focusRate")] else 470L - j.pick("rate") * 70)
             if (j.beat >= words.lastIndex) { j.playing = false; break }
             j.beat++
         }
@@ -115,6 +115,8 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     c.visit(PAGE)
                 }
             }
+            c.to(BOOKMARKS,icon=WpIcons.bookmark)
+            c.to(SEARCH_BOOK,icon=WpIcons.search)
             c.to(END, "Look back at this chapter")
         }
         DISPLAY -> Shell(c, "Display", "Make it yours", lead = {
@@ -171,15 +173,15 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     }
                     val size = copy * 1.13f + j.pick("font") * 3 + if (j.enabled("Larger type")) 4f else 0f
                     val height = if (j.enabled("More line spacing")) 1.84f else 1.52f
-                    if ((!chatting || ideaSplit) && j.book == 0 && j.chapter == 7) WpText("Jory held the key up to the light.", size, ink, book = true, lineHeight = height)
+                    if ((!chatting || ideaSplit) && j.book == 0 && j.chapter == 7) WpText("Jory held the key up to the light.", size, ink, book = j.pick("face")==0, lineHeight = height)
                     if (j.selecting) SelectionMenu(c)
                     val start = words.take(index).sumOf { it.length + 1 }
                     WpText(text, size, ink, Modifier.action("Select passage", shape) { j.playing = false; j.selecting = !j.selecting }.padding(vertical = gap),
-                        book = true, lineHeight = height, marks = if (marked) listOf(text.indices) else emptyList(),
+                        book = j.pick("face")==0, lineHeight = height, marks = if (marked) listOf(text.indices) else emptyList(),
                         mark = gold.copy(.23f), spans = if (p == ALONG) listOf(
                             (start until start + active.length) to SpanStyle(background = gold.copy(.32f), fontWeight = FontWeight.Bold)) else emptyList())
                     if (j.book == 0 && j.chapter == 7) WpText("The ferry bell sounded twice. She folded the paper along its old crease and pressed it into his hand.",
-                        size, ink, book = true, lineHeight = height)
+                        size, ink, book = j.pick("face")==0, lineHeight = height)
                 }
             }
             if (!j.playing && p!=PAGE && c.lab.pausedSuggestion) {

@@ -17,9 +17,17 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Book chat** opens on Chapter 7 of *The River Gate* in the web frame. Open **Home & library → Home** to start from a shelf. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens in Settings on iPad landscape. Use the review shortcuts to jump to **Settings**, **Administration**, **Relationships** or **Start at Home**. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 147 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+## Check tablet layout and privacy
+
+Switch between iPad portrait (834 × 1194) and landscape (1194 × 834), then Android tablet (800 × 1280) and wide (1280 × 800). Use 1024 × 600 and 1366 × 1024 to check shorter and larger landscape layouts. Keep an example open while changing frames to check that the current selection survives.
+
+- In **Settings**, change the reading preview and switch frames. Compare the compact list with the wide layout.
+- In **Administration**, open the readers section, start a change, cancel with Back, confirm it on a second attempt and undo. On TV, use the simulated companion for personal details.
+- In **Relationships**, compare Family and Trust, move between chapters and open the cited passage. Follow another portrait to see the relationship from the other person's perspective.
 
 ## Book → Chat → Book
 
@@ -54,9 +62,9 @@ Does the visual answer make the idea easier to follow from across a room? Can th
 Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Scroll for the description, chapters or episodes and related actions. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
 
 - **Home** keeps navigation above the shelves on TV, tablet and web. Phones have a bottom dock in portrait and compact tabs in landscape. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
-- **Library → Book explorer** works independently of chat. Try Mara → Relationships → Mother → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
+- **Library → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
 - **Profile** opens at the avatar. Compare Alex → Settings → Admin with Switch profile → Robin → Settings. TV redirects the Admin example to a private companion. These sample roles demonstrate layout and visibility only. They share the same in-memory fixtures. They cannot grant permission, change a real profile or modify a server.
-- **Settings → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.
+- **Settings → Personalize → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.
 - **Structured document** shows editable blocks and links to characters. Try moving a checklist item and opening its source. **Context & commands** lets you select multiple sources and remove them individually from the composer.
 
 ### Decisions to test in review
@@ -111,12 +119,12 @@ WP_CHAT_PREVIEW=explorer-motion tools/dev/gradlew :ui:catalog:renderParallel -Ps
 WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 ```
 
-The reading pass writes 224 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across eight displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
+The reading pass writes 336 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across twelve displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
 
-The journeys pass writes 1,774 captures under `ui/catalog/build/catalog/journeys`. The 109 examples cover eight frames in both appearance modes and 30 companion captures. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes 4,098 captures under `ui/catalog/build/catalog/journeys`. The 168 examples cover twelve frames in both appearance modes and 66 companion captures. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
-The original conversation and study pass writes 587 stills in `ui/catalog/build/catalog/intelligence`. These include
-eight device frames, nine controller views and 36 artwork fallbacks. The motion, paired,
+The original conversation and study pass writes 879 stills in `ui/catalog/build/catalog/intelligence`. These include
+twelve device frames, nine controller views and 56 artwork fallbacks. The motion, paired,
 study-motion, explorer-motion and brainstorm-motion passes write silent PNG sequences at 30 fps (240, 360, 600, 492 and 975 frames respectively).
 All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private
 account boundaries and real pairing require separate checks.

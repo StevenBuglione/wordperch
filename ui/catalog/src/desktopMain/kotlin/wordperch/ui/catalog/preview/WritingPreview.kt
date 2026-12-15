@@ -150,6 +150,11 @@ internal fun Writing(c: Conversation, p: Place) {
                 c.saved.forEach { topic -> Quote(topic.title, topic.answer) { c.discuss(topic) } }
                 Section("Keep learning")
                 c.to(DUE, if (j.enabled("Finished")) "Caught up" else "One card ready", WpIcons.history)
+                if(j.enabled("reflect")) Quote("Reading reflection",j.reflection.text.toString()) { c.visit(DEBRIEF) }
+                c.to(SAVED_VIEW,icon=WpIcons.bookmark)
+                c.to(SUGGESTIONS,icon=WpIcons.sparkles)
+                c.to(OUTBOX,icon=WpIcons.cloudOff)
+                c.to(REVISIONS,icon=WpIcons.history)
                 c.to(WORDS, "Your saved words", WpIcons.wholeWord)
                 Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
                 c.to(HIGHLIGHTS, "Search across books", WpIcons.highlighter)
@@ -196,6 +201,7 @@ internal fun Writing(c: Conversation, p: Place) {
                 }
             }
             if (results.isEmpty()) Prose("No matching highlights.")
+            c.to(QUOTE_CARD,icon=WpIcons.share)
             c.to(EXPORT, "Choose a format", WpIcons.share)
         }
         ANCHOR -> Shell(c, "Moved passage", "Is this the same line?", "A different edition has new page numbers.", WpIcons.mapPin) {

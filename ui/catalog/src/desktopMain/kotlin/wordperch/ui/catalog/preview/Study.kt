@@ -65,7 +65,7 @@ internal fun Study(c: Conversation, illustrated: Boolean) {
     if (stop.page in explorerPages) { BookExplorer(c,stop,illustrated); return }
     val ms = if (wp.reduceMotion) 0 else 230
     val paper = wp.mode == wordperch.ui.tokens.Mode.PAPER
-    val pad = when { wp.isTv -> 22; view.wide -> 56; view == Viewport.PAD -> 60; view.short -> 10; else -> 20 }
+    val pad = when { wp.isTv -> 22; view.wide -> 56; view.portraitTablet -> 60; view.short -> 10; else -> 20 }
     val art = stop.art.takeIf { illustrated && (broad || stop.page != StudyPage.PEOPLE) }
     val tint = canvas
     val swipe = if (stop.page == StudyPage.MOMENTS) Modifier.pointerInput(stop) {
@@ -197,12 +197,17 @@ private fun Recap(s: StudySession) {
     Spacer(Modifier.height(gap * .55f))
     Cite(s, 2)
     Spacer(Modifier.height(gap))
-    Row(horizontalArrangement = Arrangement.spacedBy(gap * .58f)) {
-        Action(WpIcons.history, "Key moments", true) { s.show(StudyPage.MOMENTS) }
-        Action(WpIcons.users, "Who’s who") { s.show(StudyPage.PEOPLE) }
-        if (!small) Action(WpIcons.lightbulb, "Quiz me") { s.show(StudyPage.QUIZ) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wrap = !wp.isTv && maxWidth < 540.dp
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap * .58f)) {
+                Action(WpIcons.history, "Key moments", true) { s.show(StudyPage.MOMENTS) }
+                Action(WpIcons.users, "Who’s who") { s.show(StudyPage.PEOPLE) }
+                if (!wrap) Action(WpIcons.lightbulb, "Quiz me") { s.show(StudyPage.QUIZ) }
+            }
+            if (wrap) Link(WpIcons.lightbulb, "Quiz me", false) { s.show(StudyPage.QUIZ) }
+        }
     }
-    if (small) Link(WpIcons.lightbulb, "Quiz me", false) { s.show(StudyPage.QUIZ) }
 }
 
 @Composable

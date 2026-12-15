@@ -17,6 +17,9 @@ internal data class IdeaFrame(
     val slide: Int = 0,
     val choice: Int = -1,
     val family: Boolean = true,
+    val evidenceOpen: Boolean = false,
+    val laterEvidence: Boolean = false,
+    val month: Int = 6,
 ) {
     fun subscribers(month: Int) = (100 * (1 - loss / 100.0).pow(month)).roundToInt()
     val revenue get() = price * subscribers(6)

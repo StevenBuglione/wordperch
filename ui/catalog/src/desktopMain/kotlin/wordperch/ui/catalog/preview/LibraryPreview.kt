@@ -86,6 +86,7 @@ internal fun LibraryTools(c: Conversation, p: Place) {
             if (j.enabled("Table view")) results.forEach { i ->
                 Item(titles[i], authors[i]) { j.book = i; c.visit(DETAIL) }
             }
+            c.to(GENRE,icon=WpIcons.library)
             c.to(SCAN, "Find a book by its words", WpIcons.scanText)
             c.to(MENTIONS, "Search the chapters you’ve read", WpIcons.bookOpen, label = "Search by meaning")
         }
@@ -100,6 +101,7 @@ internal fun LibraryTools(c: Conversation, p: Place) {
             (if (id < 2) listOf(0,1) else listOf(id)).forEachIndexed { i, b ->
                 Item(titles[b], if (p == SERIES) "Book " + (i + 1) else "Novel", WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
             }
+            if(p == AUTHOR) c.to(ENRICH,icon=WpIcons.userRound)
             c.to(CORRECT, "Check sources and suggested changes", WpIcons.info)
         }
         COPIES -> Shell(c, "Editions", title, "Choose which copy opens when you read.", lead = { Jacket(id, if (small) 92 else 176) }) {
@@ -113,11 +115,13 @@ internal fun LibraryTools(c: Conversation, p: Place) {
             Quote("Home · Chapter 7", "Mara traced the tide lines on the map…")
             Quote("Travel copy · Page 84", "Mara traced the tide lines on the map…")
             j.switch(if (p == MOVE) "Carry over 3 notes" else "Group these copies", "One highlight needs review", true)
+            if(j.enabled("Group these copies")) c.to(UNLINK,icon=WpIcons.link)
             c.to(ANCHOR, icon = WpIcons.mapPin)
             Action(WpIcons.check, "Done") { c.back() }
         }
         LOAN -> Shell(c, "Household", title, "Shared by Robin · Available for 14 days", lead = { Jacket(id, 124) }) {
             Prose("Your place and notes stay private. Return the book whenever you’re finished.")
+            c.to(HIDDEN,icon=WpIcons.lock)
             j.switch("Borrowed", if (j.enabled("Borrowed")) "Select to return early" else "Select to borrow", true)
         }
         YEAR -> Shell(c, "Year in books", "A year by the water", "12 books   ·   48 hours   ·   36 notes",

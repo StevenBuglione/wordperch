@@ -64,7 +64,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
                 val chosen = root == page
                 val edge = when { tv -> 35.dp; compact -> 12.dp; else -> 21.dp }
                 val tab = if (chosen && tabFocus != null) Modifier.focusRequester(tabFocus) else Modifier
-                Box(tab.height(if (tv) 60.dp else 42.dp).semantics { this.selected = chosen }.action(label) {
+                Box(tab.height(if (tv) 60.dp else 46.dp).semantics { this.selected = chosen }.action(label) {
                     c.journey.tab(page)
                 }.background(if (chosen) ink else Color.Transparent,pill).padding(horizontal = edge), Alignment.Center) {
                     WpText(label, if (tv) 26f else if (compact) 15f else 17f, if (chosen) canvas else ink,
@@ -146,23 +146,5 @@ internal fun ProfileMenu(c: Conversation) {
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun AdminPreview(c: Conversation) {
-    val j = c.journey
-    if (!j.isAdmin) return
-    Shell(c,"Admin","Reading server","Home library  ·  Sample status",WpIcons.server) {
-        Section("Overview")
-        Prose("2 readers    ·    3 devices    ·    1 library")
-        c.to(FAMILY,"Readers and paired displays",WpIcons.users,true,"Access")
-        Item("AI usage",if (j.enabled("usage")) "Alex · 3 requests   /   Robin · 0 requests" else "View sample request counts",WpIcons.sparkles) {
-            j.toggle("usage")
-        }
-        c.to(SOURCES,"Library order, imports and indexing",WpIcons.library)
-        c.to(PLUGINS,"Review installed services",WpIcons.puzzle)
-        c.to(ACTIVITY,"Inspect pending work",WpIcons.sparkles)
-        c.to(FIX,"Connections and recovery",WpIcons.shieldCheck)
     }
 }

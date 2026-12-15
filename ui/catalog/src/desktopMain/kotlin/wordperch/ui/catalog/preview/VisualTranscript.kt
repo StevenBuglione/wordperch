@@ -160,7 +160,7 @@ private fun FollowUps(b: Brainstorm, f: IdeaFrame) {
 @Composable
 private fun MapCitation(b: Brainstorm, art: Boolean) {
     val tv = wp.isTv
-    val compact = small || view == Viewport.PAD
+    val compact = small || view.portraitTablet
     val h = if (tv) 156.dp else if (compact) 76.dp else 101.dp
     Row(Modifier.fillMaxWidth().action("Check source",shape) { b.go(PROOF,proof=0) }
         .background(ink.copy(.055f)).padding(if (tv) 16.dp else 10.dp),

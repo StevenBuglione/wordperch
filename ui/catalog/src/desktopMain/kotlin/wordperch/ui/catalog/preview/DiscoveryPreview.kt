@@ -303,6 +303,7 @@ internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
                         WpIconView(WpIcons.chevronRight,meta+2,ink,Modifier.padding(end=gap))
                     }
                     c.to(SERIES,"2 books by Mae Linden",WpIcons.library,label="The Harbour novels")
+                    c.to(GENRE,icon=WpIcons.library)
                     c.to(SCAN,"Look up a book",WpIcons.scanText)
                 }
                 c.to(SOURCES,"Manage libraries",WpIcons.server)

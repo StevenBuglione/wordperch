@@ -119,7 +119,7 @@ internal fun Composer(c: Conversation) {
             if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
             BasicTextField(c.input, Modifier.weight(1f).padding(if (stacked) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
-                    if (it.key == Key.Enter && !it.isShiftPressed && it.type == KeyEventType.KeyDown) {
+                    if (it.key == Key.Enter && it.isShiftPressed == c.journey.enabled("newline") && it.type == KeyEventType.KeyDown) {
                         c.send()
                         true
                     } else false

@@ -32,6 +32,12 @@ private fun Conversations(c: Conversation) {
                 Action(WpIcons.list, filters[j.pick("chatFilter")]) { j.cycle("chatFilter",4) }
                 Action(WpIcons.lock, if (j.enabled("Private")) "Private" else "Temporary") { j.toggle("Private") }
             }
+            Item("Sort and filter",listOf("Last updated","Title","Oldest first")[j.pick("chatSort")],WpIcons.list) { j.toggle("filters") }
+            if (j.enabled("filters")) {
+                j.cycleRow("chatSort","Sort","Last updated","Title","Oldest first")
+                j.cycleRow("accountFilter","Account","All","ChatGPT","Claude")
+                j.switch("With study cards")
+            }
             if (j.enabled("Private")) {
                 Prose("A temporary conversation stays out of history.")
                 Link(WpIcons.messageCircle, "Start temporary chat") { c.discuss() }
@@ -40,19 +46,27 @@ private fun Conversations(c: Conversation) {
                 val searchable = j.history[i] + " " + Topic.entries[i % Topic.entries.size].answer
                 searchable.contains(j.chatQuery.text, true) &&
                     (j.pick("chatFilter") == 3) == j.enabled("Archived " + i) &&
+                    (j.pick("accountFilter")==0 || j.pick("accountFilter")==i%2 + 1) &&
+                    (!j.enabled("With study cards") || i>=2) &&
                     (j.pick("chatFilter") != 2 || i >= 2) && !j.enabled("Deleted " + i)
             }
             if (result.isEmpty()) Prose("No conversations match this view.")
-            result.sortedByDescending { j.enabled("Pin " + it) }.forEach { i ->
+            val ordered = when(j.pick("chatSort")) {
+                1 -> result.sortedBy { j.history[it] }
+                2 -> result.reversed()
+                else -> result
+            }
+            ordered.sortedByDescending { j.enabled("Pin " + it) }.forEach { i ->
                 val pinned = j.enabled("Pin " + i)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).action(j.history[i], shape) {
+                        if (j.enabled("unread$i")) j.toggle("unread$i")
                         c.discuss(Topic.entries[i % Topic.entries.size])
                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(gap)) {
                         if (pinned) WpIconView(WpIcons.star, 22f, gold) else Cover(32)
                         Column(Modifier.weight(1f)) {
-                            WpText(j.history[i], bodySize, ink, weight = FontWeight.Medium)
+                            WpText((if(j.enabled("unread$i")) "•  " else "") + j.history[i], bodySize, ink, weight = FontWeight.Medium)
                             WpText((if (pinned) "Pinned" else if (i < 2) "Today" else "Yesterday") + "   ·   " + BOOK, meta-1, dim)
                         }
                     }
@@ -78,6 +92,19 @@ internal fun AgentTools(c: Conversation, p: Place) {
         MANAGE_CHAT -> Shell(c, "Conversation", j.history[i], "Only this thread will change.", WpIcons.messageCircle) {
             Item(if (j.enabled("Pin " + i)) "Unpin" else "Pin to top", icon = WpIcons.star, first = true) { j.toggle("Pin " + i) }
             Item(if (j.enabled("Archived " + i)) "Restore" else "Archive", icon = WpIcons.history) { j.toggle("Archived " + i); c.visit(CHATS) }
+            Item("Rename",icon=WpIcons.penLine) {
+                j.chatName.setTextAndPlaceCursorAtEnd(j.history[i])
+                j.toggle("renaming")
+            }
+            if (j.enabled("renaming")) {
+                Field(j.chatName,"Conversation title",icon=WpIcons.messageCircle)
+                if(j.chatName.text.isNotBlank()) Action(WpIcons.check,"Save name") {
+                    j.history[i]=j.chatName.text.toString().trim()
+                    j.toggle("renaming")
+                }
+            }
+            Item(if(j.enabled("unread$i")) "Mark read" else "Mark unread",icon=WpIcons.bell) { j.toggle("unread$i") }
+            j.confirm("Export this chat","Markdown with source links. Private account details stay out.","Markdown ready")
             Item("Duplicate", icon = WpIcons.copy) { j.history.add(j.history[i] + " · Copy"); c.visit(CHATS) }
             c.to(TURNS, "See earlier answers", WpIcons.messageCircle)
             if (j.enabled("Remove")) {
@@ -120,6 +147,15 @@ internal fun AgentTools(c: Conversation, p: Place) {
                 Button(WpIcons.chevronRight,"Next version") { j.cycle("version",3) }
             }
             Prose(variants[v])
+            if(j.enabled("continued$v")) Prose("The watch had already ended. Jory was free to leave.")
+            if(!j.enabled("continued$v")) Link(WpIcons.plus,"Continue answer",false) { j.toggle("continued$v") }
+            Item("Use this answer",if(j.enabled("copied$v")) "Copied in preview" else "Copy, quote or give feedback",WpIcons.ellipsis) { j.toggle("answerTools") }
+            if(j.enabled("answerTools")) {
+                Item("Copy answer",icon=WpIcons.copy) { if(!j.enabled("copied$v")) j.toggle("copied$v") }
+                Item("Quote in a new message",icon=WpIcons.textQuote) { c.discuss();c.context=variants[v] }
+                j.cycleRow("feedback$v","Private feedback","None","Helpful","Missed the point")
+                j.confirm("Remove answer","Keep later follow-ups in the conversation.","Answer removed")
+            }
             Cite(c.study,1)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Action(WpIcons.refreshCw, "Regenerate") { j.cycle("version",3) }
@@ -161,6 +197,8 @@ internal fun AgentTools(c: Conversation, p: Place) {
             c.to(RECOVER, "Translation · Connection lost", WpIcons.wifiOff)
         }
         TRACE -> Shell(c, "How this answer was made", "Two passages used", "Only material through your place was searched.", WpIcons.list) {
+            Item("Source activity",if(j.enabled("trace")) "Hide steps" else "Show two steps",WpIcons.list) { j.toggle("trace") }
+            if(j.enabled("trace")) Prose("Looked for the end of the watch, then checked who held the key. No later chapters were used.")
             Item("Searched Chapter 6", "Found Jory on watch", WpIcons.circleCheck, true) { c.study.show(StudyPage.PASSAGE,1) }
             Item("Checked Chapter 7", "Found the key", WpIcons.circleCheck) { c.study.show(StudyPage.PASSAGE,2) }
             Item("Explore Mara and Jory",icon=WpIcons.users) { c.study.show(StudyPage.BOND) }
@@ -201,7 +239,7 @@ internal fun AgentTools(c: Conversation, p: Place) {
             c.to(ACCOUNTS,icon = WpIcons.plug)
         }
         PREFERENCES -> Shell(c,"Chat", "Writing preferences","Use the keyboard the way you like.", WpIcons.settings) {
-            j.switch("Enter sends", "Shift and Enter adds a line", true)
+            Item("Enter sends","Use Shift and Enter for the other action",first=true,checked=!j.enabled("newline")) { j.toggle("newline") }
             j.switch("Queue while answering")
             j.switch("Show source activity")
             c.to(MODELS,icon = WpIcons.sparkles)

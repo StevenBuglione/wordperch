@@ -23,16 +23,19 @@ internal fun Membership(lab: Brainstorm, f: IdeaFrame) {
     val alt=gold
     val muted=ink.copy(.14f)
     val critique=f.page==CRITIQUE
+    val month = if (view.short) 6 else f.month
+    val count = f.subscribers(month)
+    val value = count * f.price
     val testLoss=f.loss/2
     val loss by animateFloatAsState(f.loss.toFloat(),tween(if (wp.reduceMotion) 0 else 420))
     Column(Modifier.fillMaxWidth().frost(shape).padding(if (view.short) 10.dp else gap),
         verticalArrangement=Arrangement.spacedBy(if (view.short) 2.dp else gap*.35f)) {
-        WpText("Monthly revenue   ·   Month 6",meta,wp.colors.text2)
+        WpText("Monthly revenue   ·   Month "+month,meta,wp.colors.text2)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            WpText("$"+f.revenue,when { wp.isTv -> 68f; view.short -> 30f; else -> 42f },ink,book=true)
-            WpText(f.subscribers(6).toString()+" members",meta,line)
+            WpText("$"+value,when { wp.isTv -> 68f; view.short -> 30f; else -> 42f },ink,book=true)
+            WpText(count.toString()+" members",meta,line)
         }
-        if (critique) WpText("At "+testLoss+"% loss   ·   $"+f.copy(loss=testLoss).revenue,meta,alt)
+        if (critique) WpText("At "+testLoss+"% loss   ·   $"+(f.copy(loss=testLoss).subscribers(month)*f.price),meta,alt)
         Canvas(Modifier.fillMaxWidth().height(when { wp.isTv -> 181.dp; view.short -> 57.dp;view.split -> 140.dp;else -> 95.dp })
             .padding(horizontal=6.dp,vertical=8.dp)) {
             repeat(4) { i ->
@@ -49,14 +52,25 @@ internal fun Membership(lab: Brainstorm, f: IdeaFrame) {
                     path.close()
                     drawPath(path,Brush.verticalGradient(listOf(color.copy(.33f),Color.Transparent)))
                 }
-                points.forEach { drawCircle(color,3.4.dp.toPx(),it) }
+                points.forEachIndexed { i,point ->
+                    drawCircle(color,if(i==month) 6.dp.toPx() else 2.4.dp.toPx(),point)
+                }
             }
+            val x = size.width*month/6
+            drawLine(muted,Offset(x,0f),Offset(x,size.height),2.dp.toPx())
             plot(loss,line,true)
             if (critique) plot(testLoss.toFloat(),alt,false)
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
             WpText("Today",meta,dim)
             WpText("6 months",meta,dim)
+        }
+        if (!view.short) {
+            AdjustValue("Month",month.toString(),month,1..6) { lab.change(f.copy(month=it)) }
+            if(critique) {
+                val increase = f.copy(loss=testLoss).subscribers(month)-count
+                Prose("Keeping "+increase+" more members adds $"+(increase*f.price)+" this month, before costs.")
+            }
         }
         if (critique) {
             ChoicePill("Try "+testLoss+"% loss",icon=WpIcons.refreshCw) {

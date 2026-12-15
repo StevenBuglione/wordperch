@@ -9,9 +9,9 @@ import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
-private val providers = listOf("ChatGPT", "Claude", "Antigravity", "OpenRouter", "GitHub Copilot")
+internal val providers = listOf("ChatGPT", "Claude", "Antigravity", "OpenRouter", "GitHub Copilot")
 private val methods = listOf("Sign-in with ChatGPT","Claude account","Google account","Provider authorization","Device code")
-private val readerLinks = listOf("Kobo", "KOReader", "Hardcover", "StoryGraph", "Readwise")
+internal val readerLinks = listOf("Kobo", "KOReader", "Hardcover", "StoryGraph", "Readwise")
 
 @Composable
 internal fun AccountTools(c: Conversation, p: Place) {
@@ -22,24 +22,12 @@ internal fun AccountTools(c: Conversation, p: Place) {
     when (p) {
         WELCOME -> Shell(c, "Welcome", "Make a little time for reading.", "Start with a sample or bring your own library.",
             lead = { BookRow(c, listOf(0,3,2)) }) {
+            c.to(JOIN,"Sign in or set up a server",WpIcons.server)
             Action(WpIcons.bookOpen, "Explore sample books", true) { c.visit(HOME) }
             c.to(SOURCES,"Kavita, local folders and imports", WpIcons.library, label = "Connect a library")
             c.to(FAMILY,"Continue on another display", WpIcons.tv)
             c.to(FIX, "Connection help", WpIcons.info)
         }
-        SETTINGS -> Shell(c,"Settings", j.profileName,
-            if (j.isAdmin) "Administrator" else "Reader", WpIcons.userRound) {
-            c.to(ACCOUNTS,"Models and connected services", WpIcons.sparkles, true)
-            c.to(PERSONALIZE, "Collections and recommendations", WpIcons.layoutGrid)
-            if (j.isAdmin) c.to(ADMIN, "Server, access and activity", WpIcons.shieldCheck, label = "Admin")
-            c.to(FAMILY,icon = WpIcons.users)
-            c.to(SOURCES,icon = WpIcons.library)
-            c.to(SYNC,icon = WpIcons.download)
-            c.to(ACCESS,icon = WpIcons.accessibility)
-            c.to(PLUGINS,icon = WpIcons.puzzle)
-            c.to(YEAR,icon = WpIcons.star)
-        }
-        ADMIN -> AdminPreview(c)
         ALERTS -> Shell(c,"Alerts","While you were away", "Recent updates for " + j.profileName, WpIcons.bell) {
             c.to(END, "The River Gate · Chapter 7", WpIcons.history, true, "Your recap is ready")
             c.to(DUE, "From your notebook", WpIcons.notebookPen, label = "A card is due")
@@ -51,11 +39,12 @@ internal fun AccountTools(c: Conversation, p: Place) {
                 val linked = index in j.linked
                 val pending = index == j.pendingProvider
                 Item(service, if (pending) "Removal pending" else if (linked) "Connected in preview" else if (tv) "Continue on phone" else methods[index],
-                    if (linked) WpIcons.circleCheck else WpIcons.plus, index == 0) {
+                    listOf(ProviderIcons.openai,ProviderIcons.claude,ProviderIcons.antigravity,ProviderIcons.openrouter,WpIcons.plug)[index], index == 0) {
                     j.provider = index
                     c.visit(if (linked || pending) REVOKE else CONNECT)
                 }
             }
+            c.to(BUDGET,icon=WpIcons.history)
             c.to(MODELS,"Default and book preferences", WpIcons.settings)
             c.to(APPROVAL,"Review the request on your phone", WpIcons.smartphone)
         }
@@ -66,7 +55,8 @@ internal fun AccountTools(c: Conversation, p: Place) {
                 else "Your provider handles sign-in. Signing in alone never shares a book.")
             Section("Review access")
             Prose("Use for this reader only. Each request shows the selected material. Sign out here to stop access.")
-            Action(WpIcons.shieldCheck, "Preview connection", true) {
+            if(chosen==4) c.to(AUTH_CODE,icon=WpIcons.smartphone,first=true)
+            else Action(WpIcons.shieldCheck, "Preview connection", true) {
                 if (chosen !in j.linked) j.linked.add(chosen)
                 c.visit(ACCOUNTS)
             }
@@ -97,10 +87,13 @@ internal fun AccountTools(c: Conversation, p: Place) {
             Section("Displays")
             j.switch("Living room TV","Review before sharing a session")
             c.to(APPROVAL,"Approve one action", WpIcons.smartphone)
+            if(j.isAdmin) c.to(INVITE,icon=WpIcons.plus)
+            c.to(PAIR_DEVICE,icon=WpIcons.tv)
             c.to(LOAN,"Books shared with you", WpIcons.share)
         }
         SOURCES -> Shell(c, "Libraries", "Your collections", "Choose which library takes priority when a title appears twice.", WpIcons.libraryBig) {
             j.options("libraryOrder",listOf("Kavita · 6 books", "Local folder · 2 books"))
+            c.to(LINK_LIBRARY,icon=WpIcons.plus)
             c.to(INBOX,"Files, watched folders and transfers", WpIcons.plus)
             c.to(MATCH,"One possible match", WpIcons.library)
             c.to(FIX,"Library unavailable", WpIcons.serverOff)
@@ -113,6 +106,7 @@ internal fun AccountTools(c: Conversation, p: Place) {
             c.to(CORRECT,"Check title and author",WpIcons.penLine)
             c.to(MATCH,"Review possible duplicates", WpIcons.library)
             j.switch("Added to library")
+            if(j.enabled("Added to library")) c.to(LOADING,label="View library")
         }
         CORRECT -> Shell(c,"Suggested changes","Check the source", "Review the sample before changing any metadata.", WpIcons.penLine) {
             Quote("Current title", "Orchard_final")
@@ -126,7 +120,13 @@ internal fun AccountTools(c: Conversation, p: Place) {
             j.switch("Keep offline",BOOK, true)
             j.switch("Sync notes and position","Home library")
             Section("Connected services")
-            readerLinks.forEach { j.switch(it) }
+            readerLinks.forEachIndexed { i,name ->
+                Item(name,if (j.enabled("done:Link "+name)) "Connected" else "Review sharing") {
+                    j.choose("service",i)
+                    c.visit(SYNC_SERVICE)
+                }
+            }
+            c.to(OFFLINE,icon=WpIcons.download)
             c.to(SEND, "Share a copy", WpIcons.smartphone)
             c.to(MOVE, "Resolve a changed edition", WpIcons.mapPin)
         }
@@ -148,7 +148,7 @@ internal fun AccountTools(c: Conversation, p: Place) {
             Item("Language sample", languages[j.pick("locale")], WpIcons.wholeWord,true) { j.cycle("locale",3) }
             Section(listOf("Continue reading","Continuar leyendo","متابعة القراءة")[j.pick("locale")])
             j.switch("Larger type","Reader text")
-            j.switch("Reduce motion","Use the matching Playground switch to preview")
+            j.switch("Reduce motion","Use simpler transitions")
             j.switch("Image descriptions")
             c.to(DISPLAY,icon = WpIcons.type)
         }
@@ -156,6 +156,7 @@ internal fun AccountTools(c: Conversation, p: Place) {
             Action(WpIcons.refreshCw,"Retry",true) { c.visit(SOURCES) }
             Action(WpIcons.bookOpen,"Open downloaded book") { c.visit(PAGE) }
             c.to(SYNC,"Review offline copies", WpIcons.download)
+            c.to(JOIN,icon=WpIcons.server)
             c.to(WELCOME,icon = WpIcons.settings)
         }
         else -> error("Unknown settings example")

@@ -17,10 +17,16 @@ import wordperch.ui.kit.LocalTextOverflow
 import wordperch.ui.tokens.Device
 import java.io.File
 
+internal fun reviewFrames(filter: String?): List<Viewport> {
+    if (filter.isNullOrBlank()) return Viewport.entries
+    return filter.split(',').map { Viewport.valueOf(it.trim().uppercase()) }.distinct()
+}
+
 /** Reuse the catalog's sharded runner. These scenes must never load a real library or session. */
 internal fun renderReview(folder: File) {
     folder.mkdirs()
     val (shard, count) = (System.getenv("WP_SHARD") ?: "0/1").split('/').map(String::toInt)
+    val frames = reviewFrames(System.getenv("WP_REVIEW_FRAMES"))
     when (System.getenv("WP_CHAT_PREVIEW")) {
         "reading", "reading-motion" -> {
             readingRoute(folder, shard, count, System.getenv("WP_CHAT_PREVIEW") == "reading-motion")
@@ -29,7 +35,7 @@ internal fun renderReview(folder: File) {
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
             var index = 0
-            for (frame in Viewport.entries) for (p in Place.entries) {
+            for (frame in frames) for (p in Place.entries) {
                 if (only != null && p.name !in only && p.shelf.name !in only) continue
                 if (index++ % count != shard) continue
                 val c = sampleAt(p)
@@ -78,7 +84,7 @@ internal fun renderReview(folder: File) {
         }
     }
     var index = 0
-    for (frame in Viewport.entries) {
+    for (frame in frames) {
         val scale = if (frame.device == Device.PHONE) 2 else 1
         for (scene in Scene.entries) {
             if (!scene.supports(frame) || index++ % count != shard) continue
@@ -236,7 +242,7 @@ private fun brainstormMotion(folder: File) {
 
 /** Capture the same route used by the Playground controls, including the return. */
 private fun readingRoute(folder: File, shard: Int, count: Int, motion: Boolean) {
-    val devices = if (motion) listOf(Viewport.PHONE, Viewport.WEB, Viewport.TV) else Viewport.entries
+    val devices = if (motion) listOf(Viewport.PHONE, Viewport.WEB, Viewport.TV) else reviewFrames(System.getenv("WP_REVIEW_FRAMES"))
     for ((index, frame) in devices.withIndex()) {
         if (index % count != shard) continue
         val name = "reading-" + frame.name.lowercase()

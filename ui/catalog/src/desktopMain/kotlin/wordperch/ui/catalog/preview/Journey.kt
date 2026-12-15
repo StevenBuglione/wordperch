@@ -8,6 +8,10 @@ import androidx.compose.ui.graphics.Color
 internal enum class Shelf(val label: String) {
     LIVE("Live exploration"), BROWSE("Home & library"), READ("Read & listen"), LEARN("Look up & revisit"),
     WRITE("Notebook"), PRACTISE("More challenges"), AGENT("Agent tools"), MANAGE("Setup & accounts"),
+    PERSONAL("Preferences"),
+    OPERATIONS("Administration"),
+    ACCOUNT("Account & setup"),
+    CATALOG("More library tools"),
 }
 
 internal enum class Place(val shelf: Shelf, val label: String) {
@@ -51,6 +55,65 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     CORRECT(Shelf.MANAGE, "Review metadata"), SYNC(Shelf.MANAGE, "Sync & offline"),
     SEND(Shelf.MANAGE, "Send to device"), PLUGINS(Shelf.MANAGE, "Extensions"), ACCESS(Shelf.MANAGE, "Language & access"),
     FIX(Shelf.MANAGE, "Setup recovery"),
+    READING_PREFS(Shelf.PERSONAL, "Reading"),
+    APPEARANCE(Shelf.PERSONAL, "Personalize"),
+    TYPEFACE(Shelf.PERSONAL, "Fonts & layout"),
+    INTELLIGENCE(Shelf.PERSONAL, "Intelligence"),
+    VOICE_PREFS(Shelf.PERSONAL, "Voice & Ask"),
+    NOTE_PREFS(Shelf.PERSONAL, "Notes & export"),
+    SPOILERS(Shelf.PERSONAL, "X-Ray & spoilers"),
+    DEVICES(Shelf.PERSONAL, "Devices"),
+    NOTIFICATIONS(Shelf.PERSONAL, "Notifications"),
+    SERVER(Shelf.PERSONAL, "Library & server"),
+    PRIVACY(Shelf.PERSONAL, "Privacy"),
+    LINKS(Shelf.PERSONAL, "Connected accounts"),
+    IDENTITY(Shelf.PERSONAL, "Account"),
+    ABOUT(Shelf.PERSONAL, "Help & about"),
+    STATS(Shelf.PERSONAL, "Your reading"),
+    LIBRARIES(Shelf.OPERATIONS, "Library sources"),
+    READERS(Shelf.OPERATIONS, "Reader access"),
+    AUTH(Shelf.OPERATIONS, "Sign-in methods"),
+    AI_POLICY(Shelf.OPERATIONS, "Intelligence policy"),
+    HOME_POLICY(Shelf.OPERATIONS, "Home curation"),
+    REGISTRY(Shelf.OPERATIONS, "Extensions & registries"),
+    FEEDBACK(Shelf.OPERATIONS, "Reader feedback"),
+    JOBS(Shelf.OPERATIONS, "Background jobs"),
+    KEYS(Shelf.OPERATIONS, "API keys"),
+    HOST(Shelf.OPERATIONS, "Server settings"),
+    JOIN(Shelf.ACCOUNT, "Connect to server"),
+    CLAIM(Shelf.ACCOUNT, "Set up a server"),
+    LOGIN(Shelf.ACCOUNT, "Sign in"),
+    LINK_LIBRARY(Shelf.ACCOUNT, "Link a library"),
+    INVITE(Shelf.ACCOUNT, "Invite a reader"),
+    PAIR_DEVICE(Shelf.ACCOUNT, "Pair a display"),
+    DEPART(Shelf.ACCOUNT, "Review account changes"),
+    AUTH_CODE(Shelf.ACCOUNT, "Approve sign-in"),
+    EXPIRED(Shelf.ACCOUNT, "Sign-in expired"),
+    BUDGET(Shelf.ACCOUNT, "Plan & limits"),
+    TRANSFER(Shelf.ACCOUNT, "Import & export"),
+    AUTOMATION(Shelf.ACCOUNT, "Automations"),
+    TOKEN(Shelf.ACCOUNT, "App permissions"),
+    SYNC_SERVICE(Shelf.ACCOUNT, "Review sharing"),
+    OFFLINE(Shelf.ACCOUNT, "Downloaded books"),
+    HIDDEN(Shelf.ACCOUNT, "Loan unavailable"),
+    UNLINK(Shelf.ACCOUNT, "Separate editions"),
+    ENRICH(Shelf.ACCOUNT, "Author & source review"),
+    GENRE(Shelf.CATALOG, "Genres & tags"),
+    REQUEST(Shelf.CATALOG, "Request a book"),
+    BOOK_MENU(Shelf.CATALOG, "Book options"),
+    PAGES(Shelf.CATALOG, "Original pages"),
+    COMIC(Shelf.CATALOG, "Illustrated reader"),
+    SEARCH_BOOK(Shelf.CATALOG, "Search in book"),
+    BOOKMARKS(Shelf.CATALOG, "Bookmarks & notes"),
+    FINISHED(Shelf.CATALOG, "Book finished"),
+    DEBRIEF(Shelf.CATALOG, "Reading reflection"),
+    REVISIONS(Shelf.CATALOG, "Note history"),
+    SUGGESTIONS(Shelf.CATALOG, "Note suggestions"),
+    OUTBOX(Shelf.CATALOG, "Pending notes"),
+    QUOTE_CARD(Shelf.CATALOG, "Share a quote"),
+    SAVED_VIEW(Shelf.CATALOG, "Saved study"),
+    LOADING(Shelf.CATALOG, "Loading library"),
+    EMPTY(Shelf.CATALOG, "Empty library"),
 }
 
 internal val titles = listOf(BOOK, "The Last Light", "Orchard", "A World of Tides", "The Orchid House", "After Rain", "The Watchmaker")
@@ -66,6 +129,16 @@ internal class Journey {
     var unread by mutableIntStateOf(2)
     val isAdmin get() = pick("reader") == 0
     val profileName get() = if (isAdmin) "Alex" else "Robin"
+    val settingsScroll = androidx.compose.foundation.ScrollState(0)
+    val adminScroll = androidx.compose.foundation.ScrollState(0)
+    val chatName = TextFieldState()
+    var settingsPage by mutableStateOf(Place.READING_PREFS)
+    var adminPage by mutableStateOf(Place.ADMIN)
+    var confirmation by mutableStateOf<String?>(null)
+    val feedback = TextFieldState()
+    val searchBook = TextFieldState("river")
+    val serverName = TextFieldState("Home library")
+    val reflection = TextFieldState()
     var homeDepth by mutableIntStateOf(0)
     var volume by mutableIntStateOf(0)
     var episode by mutableIntStateOf(0)
@@ -140,8 +213,21 @@ internal class Journey {
     val history = mutableStateListOf("Mara and the key", "The harbour map", "Before chapter seven", "The lesson by the river")
     var thread by mutableIntStateOf(0)
 
+    fun selectSection(page: Place) {
+        if (page.adminOnly && !isAdmin) return
+        confirmation = null
+        if (page.adminOnly) adminPage = page else settingsPage = page
+        if (current?.shelf in listOf(Shelf.OPERATIONS, Shelf.PERSONAL)) path.removeLast()
+        if (page != Place.ADMIN && current != page) path.add(page)
+    }
+
     fun show(next: Place) {
-        if (next == Place.ADMIN && !isAdmin) return
+        if (next.adminOnly && !isAdmin) return
+        confirmation = null
+        if (next.shelf == Shelf.PERSONAL) settingsPage = next
+        if (next.shelf == Shelf.OPERATIONS) adminPage = next
+        if (next == Place.SETTINGS) settingsPage = Place.READING_PREFS
+        if (next == Place.ADMIN) adminPage = Place.ADMIN
         if (next == Place.PROFILE) {
             profileOpen = true
             return
@@ -168,13 +254,18 @@ internal class Journey {
     }
 
     fun back() {
+        if (confirmation != null) { confirmation = null; return }
         if (away) { away = false; return }
         if (current in listOf(Place.FOCUS, Place.LISTEN, Place.PLAYER, Place.ALONG, Place.PAGE)) {
             playing = false
             show(Place.HOME)
             return
         }
-        if (path.isNotEmpty()) path.removeLast()
+        if (path.isNotEmpty()) {
+            val left = path.removeLast()
+            if (left.shelf == Shelf.PERSONAL && current == Place.SETTINGS) settingsPage = Place.READING_PREFS
+            if (left.shelf == Shelf.OPERATIONS && current == Place.ADMIN) adminPage = Place.ADMIN
+        }
     }
 }
 
@@ -194,7 +285,11 @@ internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     visit(Place.HOME)
     if (place == Place.MARK) visit(Place.PAGE)
     if (place == Place.PODCAST) journey.volume = 3
-    if (place == Place.ADMIN) visit(Place.SETTINGS)
+    if (place.shelf == Shelf.PERSONAL) visit(Place.SETTINGS)
+    if (place.adminOnly) visit(Place.SETTINGS)
+    if (place.shelf == Shelf.OPERATIONS) visit(Place.ADMIN)
+    if (place == Place.AUTH_CODE || place == Place.EXPIRED) journey.provider = 4
+    if (place == Place.UNLINK) journey.toggle("Group these copies")
     if (place == Place.SERIES) journey.book = 1
     if (place == Place.AUTHOR) journey.book = 0
     if (place == Place.OUTLINE) {

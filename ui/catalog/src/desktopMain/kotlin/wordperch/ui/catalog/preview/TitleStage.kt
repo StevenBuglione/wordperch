@@ -132,6 +132,7 @@ internal fun TitleStage(c: Conversation,audio: Boolean) {
                         }
                         c.to(AUTHOR,"Author",WpIcons.userRound,label=authors[id])
                         if (id<2) c.to(SERIES,"Two books",WpIcons.library,label="The Harbour novels")
+                        c.to(BOOK_MENU,icon=WpIcons.ellipsis)
                         c.to(COPIES,"Compare formats and reading position",WpIcons.bookOpen)
                         c.to(LOAN,"Household",WpIcons.share)
                         c.to(SEND,icon=WpIcons.smartphone)

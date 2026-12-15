@@ -22,14 +22,19 @@ internal enum class Viewport(val label: String, val device: Device, val w: Int, 
     SMALL("Android phone", Device.PHONE, 360, 800, 28, 22),
     LANDSCAPE("Phone landscape", Device.PHONE, 874, 402, 0, 21, 54),
     PAD("iPad portrait", Device.TABLET, 834, 1194, 32, 20),
-    TABLET("Tablet landscape", Device.TABLET, 1194, 834, 32, 20),
+    TABLET("iPad landscape", Device.TABLET, 1194, 834, 32, 20),
+    ANDROID("Android tablet", Device.TABLET, 800, 1280, 26, 24),
+    SLATE("Android landscape", Device.TABLET, 1280, 800, 26, 24),
+    MINI("Small landscape", Device.TABLET, 1024, 600, 24, 20),
+    LARGE("Large landscape", Device.TABLET, 1366, 1024, 32, 20),
     WEB("Web", Device.WEB, 1440, 900),
     COMPACT("Narrow web", Device.WEB, 600, 760),
     TV("TV", Device.TV, 1920, 1080, 62, 62, 96);
 
+    val portraitTablet get() = device == Device.TABLET && w < h
     val short get() = h < 500
     val wide get() = w >= 1000
-    val split get() = w >= 820 && !short
+    val split get() = w >= 800 && !short
     val safe get() = Modifier.padding(start = side.dp, end = side.dp, top = top.dp, bottom = bottom.dp)
 }
 
@@ -46,7 +51,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
     val sideSource = frame.split && c.panel == Panel.SOURCE && c.surface == Surface.CHAT
     val overlay = c.panel.takeUnless { sideSource }
     CompositionLocalProvider(LocalView provides frame) {
-        WpTheme(frame.device, mode, reduceMotion = still) {
+        WpTheme(frame.device, mode, reduceMotion = still || c.journey.enabled("Reduce motion")) {
             val focus = LocalFocusManager.current
             Box(Modifier.fillMaxSize().onGloballyPositioned { c.origin = it.positionInRoot() }.background(canvas)
                 .onPreviewKeyEvent {

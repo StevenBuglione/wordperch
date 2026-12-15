@@ -22,7 +22,22 @@ internal fun IdeaVisual(lab: Brainstorm, f: IdeaFrame, art: Boolean) {
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(space)) {
         when(f.page) {
             IDEAS, HANDSET, LIVEVOICE -> CharactersInContext(lab,art)
-            KINSHIP -> CharacterPlate(lab,f,art)
+            KINSHIP -> {
+                CharacterPlate(lab,f,art)
+                val b = bondFor(f.family)
+                if (f.evidenceOpen) {
+                    EvidenceLineage(f.family,f.laterEvidence) { lab.change(f.copy(laterEvidence=it)) }
+                    val id = b.source(f.laterEvidence)
+                    Quote("Read Chapter " + moments[id].chapter, if(f.laterEvidence) b.later else b.fact) {
+                        lab.go(PROOF,proof=id)
+                    }
+                    Section("One interpretation")
+                    Prose(b.reading)
+                }
+                Link(if(f.evidenceOpen) WpIcons.minus else WpIcons.plus,if(f.evidenceOpen) "Hide evidence" else "Trace this relationship",false) {
+                    lab.change(f.copy(evidenceOpen=!f.evidenceOpen))
+                }
+            }
             THREADLINE -> EventLine(lab,art)
             FORK -> Branches(lab,art)
             CONTRAST -> listOf(0,3).forEach { i ->
