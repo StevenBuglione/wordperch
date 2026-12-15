@@ -1,5 +1,8 @@
 package wordperch.ui.catalog.preview
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
@@ -108,5 +111,63 @@ class ConversationTest {
         onNodeWithText("Try again.", substring = true).assertIsDisplayed()
         onNodeWithContentDescription("The tide lines").performClick()
         onNodeWithText("Exactly.", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun remoteAloneCanStartAQuizAndReturnToTheBook() = runDesktopComposeUiTest(1920, 1080) {
+        val c = Conversation(Scene.ASK)
+        setContent { Review(c, Viewport.TV, paper = false, still = true) }
+        fun key(key: Key) = onRoot().performKeyInput { pressKey(key) }
+        onNodeWithContentDescription("Ask with phone").assertIsFocused()
+        key(Key.DirectionDown)
+        onNodeWithContentDescription("Catch me up").assertIsFocused()
+        key(Key.DirectionRight)
+        key(Key.Enter)
+        onNodeWithContentDescription("The ferry bell").assertIsFocused()
+        key(Key.DirectionRight)
+        key(Key.Enter)
+        onNodeWithText("Exactly.", substring = true).assertIsDisplayed()
+        key(Key.Escape)
+        onNodeWithContentDescription("Ask with phone").assertIsFocused()
+    }
+
+    @Test fun tvDoesNotInheritThePrivateDraftWhenChangingFrames() = runDesktopComposeUiTest(1920, 1080) {
+        val c = Conversation(Scene.DRAFT).forDisplay()
+        setContent { Review(c, Viewport.TV, paper = false, still = true) }
+        onNodeWithContentDescription("Ask with remote").performClick()
+        onNodeWithText(NOTE, substring = true).assertDoesNotExist()
+        onNodeWithText(c.draft).assertDoesNotExist()
+        onNode(hasSetTextAction()).performTextInput("What happened?")
+        onNodeWithContentDescription("Send").performClick()
+        onNodeWithText("What happened?").assertIsDisplayed()
+        runOnIdle { assertEquals(NOTE, c.context) }
+    }
+
+    @Test fun phoneControlsTheDisplayWithoutProjectingTheDraft() = runDesktopComposeUiTest(2322, 1080) {
+        val c = Conversation(Scene.ASK)
+        setContent {
+            Row {
+                Box(Modifier.size(1920.dp, 1080.dp)) { Review(c, Viewport.TV, paper = false, still = true) }
+                if (c.link != PhoneLink.OFF) Box(Modifier.size(402.dp, 874.dp)) { Companion(c, true) }
+            }
+        }
+        onNodeWithContentDescription("Ask with phone").performClick()
+        onNodeWithText("Connect to TV").performClick()
+        onNode(hasSetTextAction()).performTextInput("Private draft")
+        onAllNodesWithText("Private draft").assertCountEquals(1)
+        onNodeWithText("Talk").performClick()
+        onNodeWithText("Listening on your phone").assertIsDisplayed()
+        onAllNodesWithText("Finish question").onLast().performClick()
+        onNodeWithText(c.spoken).assertIsDisplayed()
+        onNodeWithText("Show passage on TV").performClick()
+        onNodeWithText("Jory was still", substring = true).assertIsDisplayed()
+        onNodeWithText("Return to answer").performClick()
+        onNodeWithContentDescription("End call").performClick()
+        onNodeWithContentDescription("Save answer privately").performClick()
+        onAllNodesWithText("Saved privately").assertCountEquals(1)
+        onNodeWithContentDescription("Disconnect").performClick()
+        runOnIdle {
+            assertEquals(PhoneLink.OFF, c.link)
+            assertEquals("", c.phoneDraft.text.toString())
+        }
     }
 }

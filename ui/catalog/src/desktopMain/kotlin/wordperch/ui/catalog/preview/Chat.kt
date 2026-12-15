@@ -17,17 +17,14 @@ import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
 
 @Composable
-internal fun Chat(c: Conversation, modifier: Modifier, rail: Boolean) {
+internal fun Chat(c: Conversation, modifier: Modifier) {
     val start = c.surface == Surface.ASK
-    val inset = if (view.split) 30.dp else 16.dp
-    Column(modifier.fillMaxHeight().padding(horizontal = inset, vertical = if (view.split) 20.dp else 5.dp),
+    Column(modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (!rail || c.fromReader) {
-                if (start) Button(menu, "Chat history") { c.panel = Panel.HISTORY }
-                else Button(WpIcons.chevronLeft, "Back") { c.back() }
-            }
-            if (!start && (view.split || view.short) && (c.panel != Panel.SOURCE || view.wide)) {
+            if (start) Button(menu, "Chat history") { c.panel = Panel.HISTORY }
+            else Button(WpIcons.chevronLeft, "Back") { c.back() }
+            if (!start && view.short && c.panel != Panel.SOURCE) {
                 WpText(c.topic.title, 26f, ink, Modifier.weight(1f).padding(start = 12.dp), book = true)
             } else Spacer(Modifier.weight(1f))
             ModelPill(c)
@@ -44,7 +41,7 @@ internal fun Chat(c: Conversation, modifier: Modifier, rail: Boolean) {
             }
         }
         Composer(c)
-        if (start && !rail && !view.short && !wp.isTv) Tabs(c)
+        if (start && !view.short) Tabs(c)
         else if (!view.short) Spacer(Modifier.height(10.dp))
     }
 }
@@ -52,8 +49,7 @@ internal fun Chat(c: Conversation, modifier: Modifier, rail: Boolean) {
 @Composable
 private fun Welcome(c: Conversation, modifier: Modifier) {
     val short = view.short
-    val large = view.split
-    val width = when { c.context.isNotEmpty() -> 92; short -> 112; large -> 166; view == Viewport.SMALL -> 116; else -> 130 }
+    val width = when { c.context.isNotEmpty() -> 92; short -> 112; view == Viewport.SMALL -> 116; else -> 130 }
     val cover = @Composable {
         val glow = gold.copy(alpha = .10f)
         Box(Modifier.background(Brush.radialGradient(listOf(glow, Color.Transparent)))
@@ -63,7 +59,7 @@ private fun Welcome(c: Conversation, modifier: Modifier) {
     }
     val heading = @Composable {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            WpText(BOOK, if (large) 42f else 33f, ink, book = true, weight = FontWeight.Medium)
+            WpText(BOOK, 33f, ink, book = true, weight = FontWeight.Medium)
             Row(Modifier.action("Reading context") { c.panel = Panel.SCOPE }.padding(9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WpText(c.scope, 16f, dim)
@@ -112,7 +108,7 @@ internal fun ModelPill(c: Conversation) {
 internal fun Composer(c: Conversation) {
     val hint = if (c.surface == Surface.ASK) "Ask about this book" else "Ask a follow-up"
     val shape = RoundedCornerShape(28.dp)
-    Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
+    Column(Modifier.widthIn(max = if (view.split) 716.dp else 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
         .glass(shape).padding(5.dp)) {
         if (c.context.isNotEmpty()) Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             WpIconView(WpIcons.textQuote, 18f, gold)
@@ -120,8 +116,9 @@ internal fun Composer(c: Conversation) {
             Button(WpIcons.x, "Remove context", flat = true, glyph = 17) { c.context = "" }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
-            BasicTextField(c.input, Modifier.weight(1f).padding(horizontal = 6.dp)
+            val stacked = view.split
+            if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
+            BasicTextField(c.input, Modifier.weight(1f).padding(if (view.split) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
                     if (it.key == Key.Enter && !it.isShiftPressed && it.type == KeyEventType.KeyDown) {
                         c.send()
@@ -133,16 +130,30 @@ internal fun Composer(c: Conversation) {
                     Box { if (c.draft.isEmpty()) WpText(hint, if (view.w <= 360) 14f else 16f, dim)
                         field() }
                 })
-            if (c.draft.isBlank()) {
-                Button(WpIcons.mic, "Sample dictation", flat = true) { c.draft = Topic.KEY.prompt }
-                Button(WpIcons.audioLines, "Start voice", solid = true, size = 38) {
-                    c.muted = false
-                    c.speaking = false
-                    c.surface = Surface.VOICE
-                }
-            } else Button(WpIcons.arrowUp, "Send", solid = true, size = 38) { c.send() }
+            if (!stacked) SendControls(c)
+        }
+        if (view.split) Spacer(Modifier.height(6.dp))
+        if (view.split) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Button(WpIcons.plus, "Add context", flat = true, glyph = 22) { c.panel = Panel.ADD }
+            Row(Modifier.action("Choose model") { c.panel = Panel.MODEL }.padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                WpText(models[c.model].first, 15f, wp.colors.text2)
+                WpIconView(WpIcons.chevronDown, 15f, dim)
+            }
+            Spacer(Modifier.weight(1f))
+            SendControls(c)
         }
     }
+}
+
+@Composable
+private fun SendControls(c: Conversation) {
+    if (c.draft.isBlank()) {
+        Button(WpIcons.mic, "Sample dictation", flat = true) { c.draft = Topic.KEY.prompt }
+        Button(WpIcons.audioLines, "Start voice", solid = true, size = 38) {
+            c.talk()
+        }
+    } else Button(WpIcons.arrowUp, "Send", solid = true, size = 38) { c.send() }
 }
 
 @Composable
@@ -156,7 +167,7 @@ internal fun Question(text: String, big: Boolean = false) {
 
 @Composable
 internal fun SourceLink(c: Conversation, initial: Boolean = false) {
-    Link(WpIcons.bookOpen, if (c.topic == Topic.MAP) "Chapter 2 · Her mother’s lesson" else "Chapter 6 · The river gate",
+    Link(WpIcons.bookOpen, c.citation,
         initial = initial) { c.panel = Panel.SOURCE }
 }
 
@@ -169,7 +180,7 @@ internal fun Save(c: Conversation) {
 }
 
 @Composable
-private fun Transcript(c: Conversation, modifier: Modifier) {
+internal fun Transcript(c: Conversation, modifier: Modifier) {
     val scroll = rememberScrollState()
     LaunchedEffect(c.turns.size, c.topic) {
         if (c.turns.isNotEmpty()) scroll.animateScrollTo(scroll.maxValue) else scroll.scrollTo(0)
@@ -186,13 +197,12 @@ private fun Transcript(c: Conversation, modifier: Modifier) {
         Spacer(Modifier.height(24.dp))
         WpText(c.topic.answer, size, ink, lineHeight = 1.5f)
         if (c.topic == Topic.QUIZ) {
-            listOf("The ferry bell", "The tide lines", "Jory’s watch").forEachIndexed { i, answer ->
+            answers.forEachIndexed { i, answer ->
                 val shape = RoundedCornerShape(16.dp)
                 WpText(answer, 17f, if (c.choice == i) gold else ink, Modifier.padding(top = 8.dp)
                     .fillMaxWidth().action(answer, shape, initial = i == 0) { c.choice = i }.background(tile).padding(15.dp))
             }
-            if (c.choice >= 0) WpText(if (c.choice == 1) "Exactly. Each line marks one hour." else
-                "Try again. What did her mother teach her to read?", 16f, gold, Modifier.padding(top = 16.dp))
+            if (c.choice >= 0) WpText(quizFeedback(c.choice), 16f, gold, Modifier.padding(top = 16.dp))
         }
         if (c.topic != Topic.QUIZ || c.choice >= 0) {
             Spacer(Modifier.height(12.dp))

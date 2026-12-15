@@ -10,7 +10,16 @@ internal enum class Scene(val title: String) {
     ASK("Ask about a book"), EXPLAIN("Explain a passage"), CHAT("Conversation"), SOURCE("View source"),
     VOICE("Voice"), LISTEN("Listening"), MODELS("Model picker"), CATALOG("All models"), HISTORY("Recent chats"), ADD("Add context"), DRAFT("Draft with a note"),
     RECAP("Catch me up"), QUIZ("Quiz"), NOTE("Saved note"),
+    PAIR("Connect phone"), REMOTE("Phone remote");
+
+    fun supports(frame: Viewport) = when (this) {
+        PAIR, REMOTE -> frame == Viewport.TV
+        MODELS, CATALOG, ADD, NOTE -> frame != Viewport.TV
+        else -> true
+    }
 }
+
+internal enum class PhoneLink { OFF, INVITED, CONNECTED }
 
 internal enum class Surface { ASK, CHAT, READING, EXPLAIN, VOICE }
 internal enum class Panel(val title: String) {
@@ -45,7 +54,7 @@ internal class Conversation(scene: Scene) {
     var origin by mutableStateOf(Offset.Zero)
     var composer by mutableStateOf(Offset.Zero)
     var surface by mutableStateOf(when (scene) {
-        Scene.ASK, Scene.HISTORY, Scene.ADD, Scene.DRAFT -> Surface.ASK
+        Scene.ASK, Scene.HISTORY, Scene.ADD, Scene.DRAFT, Scene.PAIR, Scene.REMOTE -> Surface.ASK
         Scene.EXPLAIN -> Surface.EXPLAIN
         Scene.VOICE, Scene.LISTEN -> Surface.VOICE
         else -> Surface.CHAT
@@ -68,6 +77,16 @@ internal class Conversation(scene: Scene) {
     var model by mutableIntStateOf(0)
     var effort by mutableStateOf("Medium")
     var scope by mutableStateOf("Through Chapter 7")
+    var link by mutableStateOf(when (scene) {
+        Scene.PAIR -> PhoneLink.INVITED
+        Scene.REMOTE -> PhoneLink.CONNECTED
+        else -> PhoneLink.OFF
+    })
+    var typing by mutableStateOf(false)
+    var displayQuestion by mutableStateOf<String?>(null)
+    val tvInput = TextFieldState()
+    val phoneDraft = TextFieldState()
+    var phoneSaved by mutableStateOf(false)
     var muted by mutableStateOf(false)
     var speaking by mutableStateOf(scene != Scene.LISTEN)
     var showText by mutableStateOf(true)
@@ -86,6 +105,9 @@ internal class Conversation(scene: Scene) {
 
     fun open(next: Topic? = null) {
         panel = null
+        phoneSaved = false
+        displayQuestion = null
+        typing = false
         surface = if (next == null) Surface.ASK else Surface.CHAT
         topic = next ?: Topic.KEY
         choice = -1
@@ -95,6 +117,37 @@ internal class Conversation(scene: Scene) {
         context = ""
         draft = ""
         fromReader = false
+    }
+
+    fun startScene(frame: Viewport, scene: Scene) = apply {
+        if (frame == Viewport.TV) {
+            forDisplay()
+            if (scene == Scene.DRAFT) {
+                typing = true
+                tvInput.setTextAndPlaceCursorAtEnd(Topic.KEY.prompt)
+            }
+        }
+    }
+
+    fun forDisplay() = apply {
+        typing = false
+        if (surface == Surface.VOICE) link = PhoneLink.CONNECTED
+    }
+
+    fun disconnect() {
+        link = PhoneLink.OFF
+        tvInput.setTextAndPlaceCursorAtEnd("")
+        phoneDraft.setTextAndPlaceCursorAtEnd("")
+        phoneSaved = false
+        typing = false
+        open()
+    }
+
+    fun talk() {
+        muted = false
+        speaking = false
+        panel = null
+        surface = Surface.VOICE
     }
 
     fun send() {
@@ -110,6 +163,8 @@ internal class Conversation(scene: Scene) {
 
     fun back() {
         when {
+            typing -> typing = false
+            link == PhoneLink.INVITED -> link = PhoneLink.OFF
             panel == Panel.ALL || panel == Panel.EFFORT -> panel = Panel.MODEL
             panel != null -> panel = null
             surface == Surface.VOICE -> surface = Surface.CHAT
@@ -121,4 +176,17 @@ internal class Conversation(scene: Scene) {
             else -> open()
         }
     }
+}
+
+internal val Conversation.spoken get() = when (topic) {
+    Topic.KEY -> "He stayed at the gate long after his watch ended. She knew he’d keep his word."
+    else -> topic.answer.substringBefore("\n")
+}
+
+internal val Conversation.citation get() = if (topic == Topic.MAP) "Chapter 2 · Her mother’s lesson" else "Chapter 6 · The river gate"
+internal val answers = listOf("The ferry bell", "The tide lines", "Jory’s watch")
+internal fun quizFeedback(choice: Int) = when (choice) {
+    -1 -> "Choose an answer to check it."
+    1 -> "Exactly. Each line marks one hour."
+    else -> "Try again. What did her mother teach her to read?"
 }

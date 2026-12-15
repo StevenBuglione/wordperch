@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.tokens.Device
@@ -25,7 +25,7 @@ internal enum class Viewport(val label: String, val device: Device, val w: Int, 
     TABLET("Tablet landscape", Device.TABLET, 1194, 834, 32, 20),
     WEB("Web", Device.WEB, 1440, 900),
     COMPACT("Narrow web", Device.WEB, 600, 760),
-    TV("TV", Device.TV, 1920, 1080, 24, 24, 42);
+    TV("TV", Device.TV, 1920, 1080, 62, 62, 96);
 
     val short get() = h < 500
     val wide get() = w >= 1000
@@ -37,55 +37,54 @@ internal val LocalView = staticCompositionLocalOf { Viewport.PHONE }
 internal val view @Composable get() = LocalView.current
 
 @Composable
-internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boolean) {
-    val density = LocalDensity.current
+internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boolean, illustrated: Boolean = true) {
     val voice = c.surface == Surface.VOICE
     val mode = if (paper && !voice) Mode.PAPER else Mode.DARK
     val sideSource = frame.split && c.panel == Panel.SOURCE && c.surface == Surface.CHAT
-    val rail = frame.wide && (!sideSource || frame == Viewport.WEB) && !c.fromReader &&
-        frame != Viewport.TV && (c.surface == Surface.ASK || c.surface == Surface.CHAT)
-    val overlay = c.panel.takeUnless { sideSource || (rail && c.panel == Panel.HISTORY) }
-    val tv = frame == Viewport.TV
-    CompositionLocalProvider(LocalView provides frame, LocalDensity provides
-        if (tv) Density(density.density * 1.65f, density.fontScale) else density) {
+    val overlay = c.panel.takeUnless { sideSource }
+    CompositionLocalProvider(LocalView provides frame) {
         WpTheme(frame.device, mode, reduceMotion = still) {
-            Box(Modifier.fillMaxSize().onGloballyPositioned { c.origin = it.positionInRoot() }.background(canvas).onPreviewKeyEvent {
-                if (it.type == KeyEventType.KeyDown && it.key == Key.Escape) { c.back(); true } else false
-            }) {
-                CompositionLocalProvider(LocalTarget provides (tv && overlay == null)) {
+            val focus = LocalFocusManager.current
+            Box(Modifier.fillMaxSize().onGloballyPositioned { c.origin = it.positionInRoot() }.background(canvas)
+                .onPreviewKeyEvent {
+                    if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    if (it.key == Key.Escape) {
+                        c.back()
+                        return@onPreviewKeyEvent true
+                    }
+                    if (frame != Viewport.TV) return@onPreviewKeyEvent false
+                    val direction = when (it.key) {
+                        Key.DirectionDown -> FocusDirection.Down
+                        Key.DirectionUp -> FocusDirection.Up
+                        Key.DirectionLeft -> if (c.typing) null else FocusDirection.Left
+                        Key.DirectionRight -> if (c.typing) null else FocusDirection.Right
+                        else -> null
+                    }
+                    direction != null && focus.moveFocus(direction)
+                }) {
+                if (frame == Viewport.TV) {
+                    BookStage(c, illustrated) { Television(c) }
+                    return@Box
+                }
+                val screens = @Composable {
                     AnimatedContent(c.surface, modifier = Modifier.fillMaxSize(), transitionSpec = {
-                        val ms = if (still) 0 else 220
+                        val ms = if (still) 0 else 240
                         (fadeIn(tween(ms)) + scaleIn(tween(ms), initialScale = .987f)) togetherWith fadeOut(tween(ms / 2))
                     }) { surface ->
                         when (surface) {
                             Surface.VOICE -> Voice(c)
                             Surface.READING, Surface.EXPLAIN -> Reader(c)
-                            else -> Row(Modifier.fillMaxSize().then(frame.safe)) {
-                                if (rail) {
-                                    History(c, docked = true)
-                                    Divider()
-                                }
-                                Chat(c, Modifier.weight(1f), rail)
-                                if (sideSource) {
-                                    Divider()
-                                    Box(Modifier.fillMaxWidth(if (frame.wide) .35f else .45f).fillMaxHeight().background(sheet)) {
-                                        PanelContent(c, Panel.SOURCE)
-                                    }
-                                }
-                            }
+                            else -> if (frame.split) WideChat(c, surface == Surface.ASK)
+                                else Chat(c, Modifier.fillMaxSize().then(frame.safe))
                         }
                     }
                 }
-                CompositionLocalProvider(LocalTarget provides tv) {
-                    AnimatedContent(overlay, transitionSpec = {
-                        val ms = if (still) 0 else 210
-                        (fadeIn(tween(ms)) + slideInVertically(tween(ms)) { it / 16 }) togetherWith fadeOut(tween(ms / 2))
-                    }) { p -> if (p != null) Overlay(c, p) }
-                }
+                if (frame.split) BookStage(c, illustrated, screens) else screens()
+                AnimatedContent(overlay, transitionSpec = {
+                    val ms = if (still) 0 else 210
+                    (fadeIn(tween(ms)) + slideInVertically(tween(ms)) { it / 16 }) togetherWith fadeOut(tween(ms / 2))
+                }) { p -> if (p != null) Overlay(c, p) }
             }
         }
     }
 }
-
-@Composable
-private fun Divider() = Spacer(Modifier.fillMaxHeight().width(1.dp).background(hairline))

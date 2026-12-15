@@ -24,12 +24,12 @@ import wordperch.ui.kit.*
 internal fun Overlay(c: Conversation, panel: Panel) {
     val history = panel == Panel.HISTORY
     val modal = view.split || view.short
-    val picker = !wp.isTv && view.split && c.surface == Surface.CHAT &&
+    val picker = view.split && c.surface != Surface.VOICE &&
         panel in listOf(Panel.MODEL, Panel.ALL, Panel.EFFORT)
     val add = panel == Panel.ADD && !view.short && !wp.isTv
     val position = when {
         add -> Alignment.BottomStart
-        picker -> Alignment.TopEnd
+        picker -> Alignment.BottomStart
         history -> Alignment.CenterStart
         modal -> Alignment.Center
         else -> Alignment.BottomCenter
@@ -40,9 +40,14 @@ internal fun Overlay(c: Conversation, panel: Panel) {
             Modifier.padding(start = anchor.x.toDp().coerceIn(12.dp, (view.w - 312).dp),
                 bottom = (view.h.dp - anchor.y.toDp() + 10.dp).coerceIn(12.dp, (view.h - 280).dp)).width(300.dp)
         }
-        picker -> Modifier.padding(top = (view.top + 74).dp, end = 26.dp).width(392.dp).heightIn(max = 680.dp)
+        picker -> with(LocalDensity.current) {
+            val anchor = c.composer - c.origin
+            Modifier.padding(start = (anchor.x.toDp() + 40.dp).coerceIn(10.dp, (view.w - 408).dp),
+                bottom = (view.h.dp - anchor.y.toDp() + 10.dp).coerceIn(14.dp, (view.h - 620).dp))
+                .width(392.dp).heightIn(max = 680.dp)
+        }
         history -> Modifier.widthIn(max = 350.dp).fillMaxWidth(.90f).fillMaxHeight()
-        modal -> Modifier.width(490.dp).heightIn(max = if (view.short) 388.dp else if (wp.isTv) 580.dp else 760.dp)
+        modal -> Modifier.width(490.dp).heightIn(max = if (view.short) 388.dp else 760.dp)
         else -> Modifier.fillMaxWidth().heightIn(max = (view.h - view.top - 10).dp)
     }
     val shape = when {
@@ -61,7 +66,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
             .clip(shape).background(sheet).pointerInput(Unit) { detectTapGestures {} }
             .padding(top = if (history) view.top.dp else 0.dp, bottom = if ((!modal || history) && !add) view.bottom.dp else 0.dp)) {
             when {
-                history -> History(c, docked = false)
+                history -> History(c)
                 add -> AddContext(c)
                 else -> PanelContent(c, panel)
             }
@@ -200,14 +205,14 @@ private fun Option(label: String, detail: String? = null, icon: WpIcon? = null,
 }
 
 @Composable
-internal fun History(c: Conversation, docked: Boolean) {
+private fun History(c: Conversation) {
     val query = rememberTextFieldState()
-    Column(Modifier.width(if (docked) 260.dp else 350.dp).fillMaxHeight().background(sheet)
+    Column(Modifier.width(350.dp).fillMaxHeight().background(sheet)
         .verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WpText(if (docked) "WordPerch" else "Chats", 28f, ink, Modifier.weight(1f).padding(start = 10.dp), book = true)
-            if (!docked) Button(WpIcons.x, "Close history", initial = true) { c.panel = null }
+            WpText("Chats", 28f, ink, Modifier.weight(1f).padding(start = 10.dp), book = true)
+            Button(WpIcons.x, "Close history", initial = true) { c.panel = null }
         }
         Link(WpIcons.penLine, "New chat", accent = false) { c.open() }
         Search(query, "Search chats")

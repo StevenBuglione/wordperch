@@ -27,7 +27,11 @@ kotlin {
     }
 }
 
-tasks.withType<Test>().configureEach { systemProperty("java.awt.headless", "true") }
+tasks.withType<Test>().configureEach {
+    // Exercise the same glass renderer as the Playground.
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+    systemProperty("java.awt.headless", "true")
+}
 
 tasks.register<JavaExec>("render") {
     // The glass library is built for Java 21.

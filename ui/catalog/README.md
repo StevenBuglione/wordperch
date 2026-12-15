@@ -3,7 +3,7 @@
 This optional Playground mode uses Kotlin and Compose Desktop with the WordPerch kit, fonts and gestures.
 It starts before the usual Playground loads its fixture, sessions or local cover directory. There is no
 service connection, microphone, speech output or account access. The models, plans, dictation and replies
-are examples. The fictional book uses a generated cover in `src/desktopMain/resources/river-gate.jpg`.
+are examples. The fictional book uses a generated cover and a matching optional panoramic illustration in `src/desktopMain/resources`.
 Nothing in this module is bundled with a shipping reader.
 
 ## Open the preview
@@ -16,6 +16,17 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
+
+The TV frame opens first. Choose **Ask with phone**, then **Connect to TV** on the phone that
+appears beside it. Both are local views of one in-memory session. Talk, finish the sample question,
+open its source, return to the answer, end the call and save the sample privately. Disconnect to
+return to the book. Use **Ask with remote** to type independently of the phone. Arrow keys move
+focus, Enter selects and Escape returns. The remote can also start a recap or quiz without a phone.
+
+On tablet and wide web, chat stays centered until the reader opens a source or history.
+The opening uses a supplied landscape image when available. **Cover artwork only** shows the
+fallback using the kit’s ambient backdrop. Paper uses this fallback automatically. No artwork is
+generated at runtime.
 
 **Device** changes the frame while keeping the in-memory conversation, draft and choices.
 **Jump to a scene** starts a new example and resets the conversation. Scroll down for Paper and
@@ -38,8 +49,11 @@ Reduce motion. Voice keeps a dark background in either theme.
 tools/dev/gradlew :ui:catalog:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
 WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
+WP_CHAT_PREVIEW=paired tools/dev/gradlew :ui:catalog:render
 ```
 
-The output in `ui/catalog/build/catalog/intelligence` includes 208 stills across eight frame sizes
-and 14 scenes. The motion command renders 240 silent frames at 30 fps. These are Compose Desktop
-captures. Native keyboards, physical remotes, Wasm, audio and model behavior require their own checks.
+The sharded pass writes 215 stills in `ui/catalog/build/catalog/intelligence`. These include
+the eight device frames, seven controller views and four cover-only examples. The motion and
+paired passes write silent PNG sequences at 30 fps (240 and 360 frames respectively).
+All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private
+account boundaries and real pairing require separate checks.

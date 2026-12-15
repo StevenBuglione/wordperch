@@ -67,6 +67,8 @@ import wordperch.client.WordPerchClient
 import wordperch.ui.screens.AppModel
 import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.Platform
+import wordperch.ui.catalog.preview.Companion
+import wordperch.ui.catalog.preview.PhoneLink
 import wordperch.ui.catalog.preview.Conversation
 import wordperch.ui.catalog.preview.Review
 import wordperch.ui.catalog.preview.Scene
@@ -196,7 +198,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Intelligence review",
+        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Intelligence review · Living room",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -329,37 +331,56 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 /** Switch device without losing the selected model, live draft or spot in the conversation. */
 @Composable
 private fun IntelligencePlayground() {
-    androidx.compose.runtime.LaunchedEffect(Unit) { println("Intelligence review ready (synthetic data only)") }
-    var frame by remember { mutableStateOf(Viewport.PHONE) }
-    var scene by remember { mutableStateOf(Scene.VOICE) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { println("Living room review ready (synthetic data only)") }
+    var frame by remember { mutableStateOf(Viewport.TV) }
+    var scene by remember { mutableStateOf(Scene.ASK) }
     var conversation by remember { mutableStateOf(Conversation(scene)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
+    var illustrated by remember { mutableStateOf(true) }
+    val phone = frame == Viewport.TV && conversation.link != PhoneLink.OFF
     Row(Modifier.fillMaxSize().background(Color(0xFF232328))) {
         Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF141417))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
             BasicText("Intelligence", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
             Label("Preview · Simulated only")
             Label("Device")
-            Viewport.entries.forEach { v -> Pick(v.label, frame == v) { frame = v } }
+            Viewport.entries.forEach { v ->
+                Pick(v.label, frame == v) {
+                    frame = v
+                    if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
+                }
+            }
             Label("Jump to a scene")
-            Scene.entries.forEach { s ->
-                Pick(s.title, scene == s) { scene = s; conversation = Conversation(s) }
+            Scene.entries.filter { it.supports(frame) }.forEach { s ->
+                Pick(s.title, scene == s) {
+                    scene = s
+                    conversation = Conversation(s).startScene(frame, s)
+                }
             }
             Label("Appearance")
+            if (frame.split) Pick("Cover artwork only", !illustrated) { illustrated = !illustrated }
             Pick("Paper", paper) { paper = !paper }
             Pick("Reduce motion", still) { still = !still }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-            val scale = minOf(maxWidth.value / frame.w, maxHeight.value / frame.h, 1.35f)
-            val bezel = RoundedCornerShape((if (frame.device == Device.PHONE) 36 else 12).dp * scale)
-            Box(Modifier.size((frame.w * scale).dp, (frame.h * scale).dp).shadow(32.dp, bezel)
-                .border(1.dp, Color.White.copy(alpha = .16f), bezel).clip(bezel)) {
-                val outer = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(outer.density * scale, outer.fontScale)) {
-                    key(conversation) { Review(conversation, frame, paper, still) }
-                }
+        key(conversation) {
+            ReviewFrame(frame, Modifier.weight(1f), phone) { Review(conversation, frame, paper, still, illustrated) }
+            if (phone) {
+                ReviewFrame(Viewport.PHONE, Modifier.fillMaxWidth(.245f), true) { Companion(conversation, still) }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReviewFrame(frame: Viewport, modifier: Modifier, paired: Boolean, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier.fillMaxHeight().padding(if (paired) 10.dp else 16.dp), contentAlignment = Alignment.Center) {
+        val scale = minOf(maxWidth.value / frame.w, maxHeight.value / frame.h, 1.35f)
+        val bezel = RoundedCornerShape((if (frame.device == Device.PHONE) 36 else 12).dp * scale)
+        Box(Modifier.size((frame.w * scale).dp, (frame.h * scale).dp).shadow(32.dp, bezel)
+            .border(1.dp, Color.White.copy(alpha = .16f), bezel).clip(bezel)) {
+            val outer = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(outer.density * scale, outer.fontScale)) { content() }
         }
     }
 }

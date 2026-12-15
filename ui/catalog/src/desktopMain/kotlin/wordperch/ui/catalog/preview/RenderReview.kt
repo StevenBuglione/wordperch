@@ -1,52 +1,114 @@
 package wordperch.ui.catalog.preview
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import org.jetbrains.skia.EncodedImageFormat
 import wordperch.ui.kit.LocalTextOverflow
+import wordperch.ui.tokens.Device
 import java.io.File
 
 /** Reuse the catalog's sharded runner. These scenes must never load a real library or session. */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 internal fun renderReview(folder: File) {
     folder.mkdirs()
     val (shard, count) = (System.getenv("WP_SHARD") ?: "0/1").split('/').map(String::toInt)
-    val movie = System.getenv("WP_CHAT_PREVIEW") == "motion"
+    when (System.getenv("WP_CHAT_PREVIEW")) {
+        "paired" -> {
+            if (shard == 0) pairedMotion(folder)
+            return
+        }
+        "motion" -> {
+            if (shard == 0) {
+                val c = Conversation(Scene.VOICE)
+                capture(folder, "voice", 804, 1748, 2f, 240) { Review(c, Viewport.PHONE, false, false) }
+            }
+            return
+        }
+    }
     var index = 0
     for (frame in Viewport.entries) {
+        val scale = if (frame.device == Device.PHONE) 2 else 1
         for (scene in Scene.entries) {
-            if (index++ % count != shard) continue
-            if (movie && (frame != Viewport.PHONE || scene != Scene.VOICE)) continue
+            if (!scene.supports(frame) || index++ % count != shard) continue
+            val sample = Conversation(scene).startScene(frame, scene)
+            val tag = frame.name.lowercase() + "-" + scene.name.lowercase()
+            if (frame.split && scene == Scene.ASK) {
+                capture(folder, frame.name.lowercase() + "-cover", frame.w, frame.h) {
+                    Review(sample, frame, paper = false, still = true, illustrated = false)
+                }
+            }
+            if (frame == Viewport.TV && scene in listOf(Scene.PAIR, Scene.REMOTE, Scene.VOICE,
+                    Scene.LISTEN, Scene.CHAT, Scene.QUIZ, Scene.SOURCE)) {
+                val paired = Conversation(scene).startScene(frame, scene)
+                if (scene != Scene.PAIR) paired.link = PhoneLink.CONNECTED
+                if (scene == Scene.SOURCE) paired.surface = Surface.VOICE
+                capture(folder, "controller-" + scene.name.lowercase(), 804, 1748, 2f) { Companion(paired, true) }
+            }
             for (paper in listOf(false, true)) {
                 if (paper && (scene == Scene.VOICE || scene == Scene.LISTEN)) continue
-                val scale = if (frame.device == wordperch.ui.tokens.Device.PHONE) 2 else 1
-                val tone = if (paper) "paper" else "dark"
-                val tag = (frame.name + "-" + scene.name + "-" + tone).lowercase()
-                val sample = Conversation(scene)
-                val overflow = mutableSetOf<String>()
-                val image = ImageComposeScene(frame.w * scale, frame.h * scale, Density(scale.toFloat())) {
-                    CompositionLocalProvider(LocalTextOverflow provides { overflow.add(it) }) {
-                        Review(sample, frame, paper, still = !movie)
-                    }
-                }
-                try {
-                    repeat(5) { image.render(it * 100_000_000L).close() }
-                    val frames = if (movie) 240 else 1
-                    repeat(frames) { i ->
-                        val name = if (movie) "voice-" + i.toString().padStart(3, '0') else tag
-                        image.render(500_000_000L + i * 1_000_000_000L / 30).use { pixels ->
-                            pixels.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
-                                File(folder, "$name.png").writeBytes(data.bytes)
-                            }
-                        }
-                    }
-                    check(overflow.isEmpty()) { "Clipped type in $tag: $overflow" }
-                    println("Rendered $tag")
-                } finally {
-                    image.close()
+                val name = tag + if (paper) "-paper" else "-dark"
+                capture(folder, name, frame.w * scale, frame.h * scale, scale.toFloat()) {
+                    Review(sample, frame, paper, still = true)
                 }
             }
         }
+    }
+}
+
+/** Script a silent walkthrough with the same shared state and transitions as the interactive pair. */
+private fun pairedMotion(folder: File) {
+    val c = Conversation(Scene.PAIR)
+    capture(folder, "paired", 1600, 768, frames = 360, advance = { frame ->
+        when (frame) {
+            52 -> c.link = PhoneLink.CONNECTED
+            97 -> c.talk()
+            145 -> c.speaking = true
+            226 -> c.panel = Panel.SOURCE
+            287 -> { c.panel = null; c.surface = Surface.CHAT }
+        }
+    }) {
+        Row(Modifier.fillMaxSize().background(Color(0xff202124)), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly) {
+            Box(Modifier.size(1200.dp, 675.dp)) {
+                CompositionLocalProvider(LocalDensity provides Density(.625f)) { Review(c, Viewport.TV, false, false) }
+            }
+            Box(Modifier.size(312.dp, 678.dp)) {
+                CompositionLocalProvider(LocalDensity provides Density(.776f)) { Companion(c, false) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+private fun capture(folder: File, name: String, w: Int, h: Int, density: Float = 1f,
+                    frames: Int = 1, advance: (Int) -> Unit = {}, content: @Composable () -> Unit) {
+    val overflow = mutableSetOf<String>()
+    val scene = ImageComposeScene(w, h, Density(density)) {
+        CompositionLocalProvider(LocalTextOverflow provides { overflow.add(it) }, content = content)
+    }
+    try {
+        repeat(5) { scene.render(it * 100_000_000L).close() }
+        repeat(frames) { i ->
+            advance(i)
+            val file = if (frames > 1) "$name-" + i.toString().padStart(3, '0') else name
+            scene.render(500_000_000L + i * 1_000_000_000L / 30).use { pixels ->
+                pixels.encodeToData(EncodedImageFormat.PNG)!!.use { data ->
+                    File(folder, "$file.png").writeBytes(data.bytes)
+                }
+            }
+        }
+        check(overflow.isEmpty()) { "Clipped type in $name: $overflow" }
+        println("Rendered $name")
+    } finally {
+        scene.close()
     }
 }

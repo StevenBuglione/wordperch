@@ -16,15 +16,14 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.ui.kit.*
-import wordperch.ui.tokens.Mode
 
-internal val gold @Composable get() = if (wp.mode == Mode.PAPER) Color(0xff904609) else Color(0xffffcb78)
+internal val gold @Composable get() = wp.colors.position
 internal val ink @Composable get() = wp.colors.text1
-internal val dim @Composable get() = if (wp.mode == Mode.PAPER) Color(0xff6e655d) else Color(0xffb3b2b6)
-internal val canvas @Composable get() = if (wp.mode == Mode.PAPER) Color(0xfffcf9f5) else Color(0xff09090b)
-internal val sheet @Composable get() = if (wp.mode == Mode.PAPER) Color(0xfff5f1eb) else Color(0xff19191b)
-internal val tile @Composable get() = if (wp.mode == Mode.PAPER) Color(0xffece6df) else Color(0xff242426)
-internal val hairline @Composable get() = ink.copy(alpha = .12f)
+internal val dim @Composable get() = wp.colors.text3
+internal val canvas @Composable get() = wp.colors.canvas
+internal val sheet @Composable get() = wp.colors.raised
+internal val tile @Composable get() = wp.colors.fill2.compositeOver(wp.colors.raised)
+internal val hairline @Composable get() = wp.colors.hairline
 internal val pill = RoundedCornerShape(50)
 internal val menu = WpIcon("chats", listOf("M3 8h18", "M3 16h11"))
 internal val adjust = WpIcon("voice-settings", listOf("M2 7h10m6 0h4M2 17h4m6 0h10", "M18 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0", "M12 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"))
@@ -48,6 +47,7 @@ internal val LocalTarget = compositionLocalOf { false }
 
 @Composable
 internal fun Modifier.glass(shape: Shape = pill): Modifier {
+    if (view.split) return wpGlass(shape)
     val edge = listOf(ink.copy(alpha = .24f), hairline, ink.copy(alpha = .06f))
     return clip(shape).background(Brush.verticalGradient(listOf(tile, sheet, tile)))
         .border(1.dp, Brush.linearGradient(edge), shape)
@@ -79,7 +79,7 @@ internal fun Link(icon: WpIcon, text: String, accent: Boolean = true, initial: B
 }
 
 @OptIn(ExperimentalResourceApi::class)
-private val cover by lazy {
+internal val cover by lazy {
     checkNotNull(Conversation::class.java.getResourceAsStream("/river-gate.jpg"))
         .use { it.readBytes() }.decodeToImageBitmap()
 }

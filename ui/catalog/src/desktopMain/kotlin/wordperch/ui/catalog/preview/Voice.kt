@@ -16,7 +16,7 @@ import kotlin.math.*
 
 /** A silent, periodic illustration. No audio input, playback or real session. */
 @Composable
-private fun Ribbon(c: Conversation, modifier: Modifier) {
+internal fun Ribbon(c: Conversation, modifier: Modifier) {
     val moving = !wp.reduceMotion
     val time = if (moving) rememberInfiniteTransition().animateFloat(0f, 1f,
         infiniteRepeatable(tween(8000, easing = LinearEasing))) else rememberUpdatedState(0f)
@@ -88,10 +88,7 @@ internal fun Voice(c: Conversation) {
             Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
                 Question(c.topic.prompt, big)
                 Spacer(Modifier.height(if (short) 14.dp else 28.dp))
-                val text = when (c.topic) {
-                    Topic.KEY -> "He stayed at the gate long after his watch ended. She knew he’d keep his word."
-                    else -> c.topic.answer.substringBefore("\n")
-                }
+                val text = c.spoken
                 WpText(text, when { short -> 18f; big -> 26f; else -> 21f }, ink, lineHeight = 1.36f,
                     spans = if (c.topic != Topic.KEY) emptyList() else listOf(
                         (text.indexOf("keep") until text.length) to SpanStyle(gold, fontWeight = FontWeight.SemiBold)))
@@ -117,7 +114,7 @@ internal fun Voice(c: Conversation) {
             }
         } else {
             if (c.showText && c.speaking) {
-                Spacer(Modifier.height(if (wp.isTv) 18.dp else if (big) 42.dp else 28.dp))
+                Spacer(Modifier.height(if (big) 42.dp else 28.dp))
                 transcript(Modifier.widthIn(max = 690.dp).fillMaxWidth().heightIn(max = if (big) 290.dp else 274.dp))
             }
             wave(Modifier.fillMaxWidth().weight(1f))
