@@ -18,6 +18,21 @@ require(!voiceLab || !approval)
 if (voiceLab) layout.buildDirectory.set(layout.projectDirectory.dir("build/voiceLab"))
 if (approval) layout.buildDirectory.set(layout.projectDirectory.dir("build/approval"))
 
+// Binaryen's optimisation of the production Wasm. Kotlin's default runs five full pipelines (-O3 -O3 --gufa -O3
+// --type-merging -O3 -Oz), about 12 minutes on the workstation and nearly all of a household build. One -O2 pass takes
+// about 30 seconds; the reader is about 8% larger compressed (4.0 MB against 3.7 MB). `-Pwordperch.wasmOpt=full` keeps
+// Kotlin's default for a production release.
+val fullWasmOpt = providers.gradleProperty("wordperch.wasmOpt").orNull == "full"
+if (!fullWasmOpt) tasks.withType<org.jetbrains.kotlin.gradle.targets.wasm.binaryen.BinaryenExec>().configureEach {
+    binaryenArguments.set(listOf(
+        "--enable-gc", "--enable-reference-types", "--enable-exception-handling", "--enable-bulk-memory",
+        "--enable-stack-switching", "--enable-multivalue", "--enable-nontrapping-float-to-int",
+        "--no-inline=kotlin.wasm.internal.throwValue", "--no-inline=kotlin.wasm.internal.getKotlinException",
+        "--no-inline=kotlin.wasm.internal.jsToKotlinStringAdapter",
+        "--inline-functions-with-loops", "--traps-never-happen", "--fast-math", "--closed-world", "--type-ssa", "-O2",
+    ))
+}
+
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
