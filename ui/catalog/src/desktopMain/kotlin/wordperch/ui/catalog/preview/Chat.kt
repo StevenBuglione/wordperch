@@ -81,12 +81,10 @@ internal fun Welcome(c: Conversation, modifier: Modifier) {
 }
 
 @Composable
-internal fun ModelPill(c: Conversation) {
-    val phone = view.device == Device.PHONE
+internal fun ModelSelector(c: Conversation, modifier: Modifier = Modifier) {
     Row(Modifier.height(44.dp).action("Choose model") { c.panel = Panel.MODEL }
-        .then(if (phone) Modifier.padding(vertical = 4.dp).background(ink.copy(.075f), pill) else Modifier.glass())
-        .padding(horizontal = if (phone) 12.dp else 15.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        .then(modifier).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         WpText(models[c.model].first, 15f, ink)
         WpIconView(WpIcons.chevronDown, 17f, ink)
     }
@@ -145,19 +143,19 @@ internal fun Composer(c: Conversation) {
                         field() }
                 })
             if (slim) {
-                if (!phone) ModelPill(c)
+                if (!phone) ModelSelector(c)
                 if (c.draft.isBlank()) {
                     Button(WpIcons.mic, "Sample dictation", flat = true, glyph = 20) { c.draft = c.samplePrompt }
                     Button(WpIcons.audioLines, "Start voice", solid = true, size = 44) { c.askVoice() }
                 } else Button(WpIcons.arrowUp, "Send", solid = true, size = 44) { c.send() }
             } else if (!stacked) {
-                ModelPill(c)
+                ModelSelector(c)
                 SendControls(c)
             }
         }
         if (stacked) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Button(WpIcons.plus, "Add context", flat = true, glyph = 22) { c.panel = Panel.ADD }
-            ModelPill(c)
+            ModelSelector(c)
             Spacer(Modifier.weight(1f))
             SendControls(c)
         }

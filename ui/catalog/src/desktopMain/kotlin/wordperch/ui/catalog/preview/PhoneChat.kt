@@ -142,7 +142,7 @@ internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
                 if (short && !inbox && !start && !c.askBooks.free) {
                     Box(Modifier.weight(1f)) { AskContext(c, compact = true) }
                 } else Spacer(Modifier.weight(1f))
-                ModelPill(c)
+                ModelSelector(c, Modifier.padding(vertical = 4.dp).background(ink.copy(.075f), pill))
                 Spacer(Modifier.weight(1f))
                 if (!inbox) Button(WpIcons.penLine, "New chat", flat = true) { c.newAsk() }
                 Button(WpIcons.ellipsis, "Chat options", flat = true) { c.panel = Panel.CHAT_MENU }
