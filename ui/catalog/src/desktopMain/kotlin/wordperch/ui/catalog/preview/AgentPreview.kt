@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
@@ -35,68 +34,11 @@ internal fun Journey.matchingChats(query: CharSequence): List<Int> {
 }
 
 @Composable
-private fun Conversations(c: Conversation) {
-    if (!topTabs) {
-        PhoneChat(c, visual = false)
-        return
-    }
-    val j = c.journey
-    Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppHeader(c, CHATS)
-        Column(Modifier.widthIn(max = 830.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
-            .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap * .64f)) {
-            Field(j.chatQuery, "Search conversations")
-            if (c.lab.parked && j.chatQuery.text.isBlank()) {
-                Item("Continue book chat", c.lab.origin, WpIcons.messageCircle) { c.resumeDiscussion() }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val filters = listOf("All chats","This book","Study","Archived")
-                Action(WpIcons.list, filters[j.pick("chatFilter")]) { j.cycle("chatFilter",4) }
-                Action(WpIcons.lock, if (j.enabled("Private")) "Private" else "Temporary") { j.toggle("Private") }
-            }
-            Item("Sort and filter",listOf("Last updated","Title","Oldest first")[j.pick("chatSort")],WpIcons.list) { j.toggle("filters") }
-            if (j.enabled("filters")) {
-                j.cycleRow("chatSort","Sort","Last updated","Title","Oldest first")
-                j.cycleRow("accountFilter","Account","All","ChatGPT","Claude")
-                j.switch("With study cards")
-            }
-            if (j.enabled("Private")) {
-                Prose("A temporary conversation stays out of history.")
-                Link(WpIcons.messageCircle, "Start temporary chat") { c.startTemporary() }
-            }
-            val results = j.matchingChats(j.chatQuery.text)
-            if (results.isEmpty()) Prose("No conversations match this view.")
-            results.forEach { i ->
-                val pinned = j.enabled("Pin " + i)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).action(j.history[i], shape) {
-                        c.openSession(i)
-                    }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        if (pinned) WpIconView(WpIcons.star, 22f, gold) else Cover(32)
-                        Column(Modifier.weight(1f)) {
-                            WpText((if(j.enabled("unread$i")) "•  " else "") + j.history[i], bodySize, ink, weight = FontWeight.Medium)
-                            WpText((if (pinned) "Pinned" else if (i < 2) "Today" else "Yesterday") + "   ·   " + BOOK, meta-1, dim)
-                        }
-                    }
-                    Button(WpIcons.ellipsis, "Options for " + j.history[i], flat = true) { j.thread = i; c.visit(MANAGE_CHAT) }
-                }
-            }
-            Section("In this book")
-            Item("Brainstorm together",BOOK,WpIcons.sparkles) { c.brainstorm(IDEAS) }
-            Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
-            c.to(COMPOSE, "Choose what to include", WpIcons.plus)
-            c.to(MODELS, models[c.model].first, WpIcons.sparkles)
-        }
-    }
-}
-
-@Composable
 internal fun AgentTools(c: Conversation, p: Place) {
     val j = c.journey
     val i = j.thread
     when (p) {
-        CHATS -> Conversations(c)
+        CHATS -> AskWorkspace(c)
         MANAGE_CHAT -> Shell(c, "Conversation", j.history[i], "Only this thread will change.", WpIcons.messageCircle) {
             Item(if (j.enabled("Pin " + i)) "Unpin" else "Pin to top", icon = WpIcons.star, first = true) { j.toggle("Pin " + i) }
             Item(if (j.enabled("Archived " + i)) "Restore" else "Archive", icon = WpIcons.history) { j.toggle("Archived " + i); c.visit(CHATS) }

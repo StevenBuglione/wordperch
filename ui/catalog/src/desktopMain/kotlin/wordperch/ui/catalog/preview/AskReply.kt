@@ -1,0 +1,238 @@
+package wordperch.ui.catalog.preview
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.unit.*
+import wordperch.ui.catalog.preview.Place.BOOKS
+import wordperch.ui.catalog.preview.Place.PAGE
+import wordperch.ui.kit.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import wordperch.ui.catalog.preview.AskTurn.*
+
+internal val AskTurn.hasFigure get() = this in listOf(BOND, TIME, WHAT_IF, COMPARE, QUIZ, GUIDE)
+internal val AskTurn.recap get() = this in listOf(RETURN, WATCH, HAND)
+
+@Composable
+internal fun AskBody(c: Conversation, modifier: Modifier, companion: Boolean = false) {
+    val turn = c.askTurn ?: return
+    val thread = c.askThread
+    val tv = wp.isTv
+    val short = view.short
+    val ms = if (wp.reduceMotion) 0 else 285
+    val room = (tv || short) && turn.hasFigure
+    val story = turn.recap && view.split && view.h >= 755
+    val show = remember(turn) { Animatable(if (ms == 0) 1f else 0f) }
+    LaunchedEffect(turn) { show.animateTo(1f, tween(ms)) }
+    val entry = Modifier.graphicsLayer {
+        translationY = (1f-show.value) * if (tv) 24.dp.toPx() else 9.dp.toPx()
+        alpha = show.value
+    }
+    @Composable fun words(compact: Boolean) {
+        val heading = when { tv -> 66f; story -> 46f; short -> 24f; view.split -> 37f; else -> 27f }
+        val body = when { tv -> if (room) 36f else 45f; story -> 24f; short -> 16f; view.split -> 20f; else -> 17f }
+        val space = if (tv) 28.dp else if (short) 6.dp else 15.dp
+        if (turn.recap) {
+            if (story) {
+                Box(Modifier.fillMaxWidth().padding(bottom = if (tv) 36.dp else 18.dp), Alignment.Center) {
+                    Jacket(c.journey.book, when {
+                        tv -> 154
+                        view.portraitTablet -> 162
+                        view.h >= 885 -> 112
+                        else -> 82
+                    })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                for (i in 0..2) Spacer(Modifier.weight(1f).height(if (tv) 6.dp else 3.dp)
+                    .background(if (i <= turn.ordinal) gold else ink.copy(.16f), pill))
+            }
+            Spacer(Modifier.height(space))
+            WpText(listOf("Chapter 2", "Chapter 6", "Chapter 7")[turn.ordinal] + "    ·    " + (turn.ordinal + 1) + " of 3",
+                if (tv) 29f else 15f, gold)
+        } else {
+            val text = thread.prompt
+            if (tv || short) WpText(text, if (tv) 32f else 15f, wp.colors.text2)
+            else {
+                if (thread.path.size > 1) {
+                    Link(if (thread.expanded) WpIcons.chevronDown else WpIcons.chevronRight,
+                        if (thread.expanded) "Hide earlier messages" else "Earlier messages", false) {
+                        thread.expanded = !thread.expanded
+                    }
+                    if (thread.expanded) for (i in 0 until thread.path.lastIndex) {
+                        Question(thread.questions[i], view.wide)
+                        WpText(thread.path[i].answer, body, wp.colors.text2, Modifier.padding(vertical = 16.dp), lineHeight = 1.45f)
+                    }
+                }
+                Question(text, view.wide)
+            }
+        }
+        Spacer(Modifier.height(space))
+        val stopped = turn == OFFLINE && c.ask.stopped
+        if (turn != WHY && turn != WAIT) WpText(if (stopped) "Stopped" else turn.title, heading, ink,
+            Modifier.padding(bottom=space), book = true, lineHeight = 1.14f)
+        if (turn == WHAT_IF) WpText("Hypothetical", if (tv) 28f else 15f, gold, Modifier.padding(bottom=space))
+        WpText(if (stopped) "Your question and attachment are still here." else turn.answer,body,ink,book=tv || turn.recap,lineHeight = if (tv) 1.28f else 1.45f)
+        if (!tv && turn !in listOf(WAIT, OFFLINE, FREE, RESULT, QUIZ, WHAT_IF, HAND)) {
+            Spacer(Modifier.height(5.dp))
+            Link(WpIcons.bookOpen, if (turn == RETURN || turn == COMPARE || turn == GUIDE) "Chapter 2 · The map" else "Chapter 6 · The river gate") {
+                c.topic = if (turn == RETURN || turn == COMPARE || turn == GUIDE) Topic.MAP else Topic.KEY
+                c.panel = Panel.SOURCE
+            }
+        }
+        if (turn == WHY && !tv && !short && c.scope != "This passage only") {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Spacer(Modifier.width(2.dp).fillMaxHeight().background(gold))
+                Column(Modifier.padding(start=15.dp)) {
+                    WpText("Your note from Chapter 3",14f,dim)
+                    WpText(NOTE,if(view.wide) 23f else 19f,ink,Modifier.padding(top=6.dp),book=true,italic=true)
+                }
+            }
+        }
+        if (!tv && !compact && turn.hasFigure && (!view.wide || !thread.figureHidden)) {
+            val tablet = view.portraitTablet
+            Spacer(Modifier.height(if (tablet) 22.dp else 12.dp))
+            AskFigure(c, Modifier.fillMaxWidth().clip(shape).background(ink.copy(.04f))
+                .padding(if (tablet) 30.dp else 14.dp), inline = true)
+        }
+        if (!tv) {
+            Spacer(Modifier.height(space))
+            AskActions(c)
+            if (turn !in listOf(WAIT, OFFLINE) && !turn.recap) {
+                Link(if (thread.activity) WpIcons.chevronDown else WpIcons.chevronRight,
+                    models[c.model].first + "  ·  " + if (turn == FREE) "Answer details" else "Sources & steps", false) {
+                    thread.activity = !thread.activity
+                }
+                if (thread.activity) {
+                    WpText(models[c.model].second + "   ·   2.4 s",15f,wp.colors.text2)
+                    WpText(when (turn) {
+                        FREE -> "No book included."
+                        COMPARE, GUIDE -> "Compared the map lesson with the opening of A World of Tides."
+                        else -> "Checked your place. Read the map lesson and the scene at the gate."
+                    },16f,ink, Modifier.padding(top=7.dp))
+                }
+            }
+        }
+    }
+    key(turn, thread.path.size) {
+        AnswerLayout(modifier.then(entry), room, tv, turn, c, companion) { words(it) }
+    }
+}
+
+@Composable
+private fun AnswerLayout(modifier: Modifier, room: Boolean, tv: Boolean, turn: AskTurn, c: Conversation,
+                         companion: Boolean, words: @Composable (Boolean) -> Unit) {
+    Box(modifier, contentAlignment=Alignment.Center) {
+        if (room) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement=Arrangement.spacedBy(if (tv) 94.dp else 22.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(.91f).verticalScroll(rememberScrollState())) { words(true) }
+                AskFigure(c, Modifier.weight(1.09f).fillMaxHeight())
+            }
+        } else {
+            val measure = when { tv -> 1210.dp; view.portraitTablet -> 650.dp; else -> 716.dp }
+            Column(Modifier.widthIn(max=measure).fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(vertical=when {tv -> 8.dp; view.short -> 4.dp; else -> 16.dp}),
+                verticalArrangement=if (tv || turn.recap || view.portraitTablet && !c.askThread.expanded) Arrangement.Center else Arrangement.Top) {
+                words(companion)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AskActions(c: Conversation) {
+    val t = c.askTurn ?: return
+    val thread = c.askThread
+    val tv = wp.isTv
+    var initial = true
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment=Alignment.CenterVertically,
+        horizontalArrangement=Arrangement.spacedBy(if (tv) 22.dp else 10.dp)) {
+        @Composable fun option(name: String, icon: WpIcon, press: () -> Unit) {
+            if (tv) TvButton(icon, name, if (t == QUIZ && thread.choice != 1) false else if (c.ask.focus.isEmpty()) initial else c.ask.focus == name) {
+                c.ask.focus = name
+                press()
+            } else if (initial) ChoicePill(name, solid=true, icon=icon, click=press)
+            else Row(Modifier.heightIn(min = 46.dp).action(name, click=press).padding(horizontal=6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                WpIconView(icon,18f,wp.colors.text2)
+                WpText(name,16f,wp.colors.text2)
+            }
+            initial = false
+        }
+        @Composable fun save() {
+            if (thread.saved) option(if (tv) "Saved on phone" else "Open Notebook", WpIcons.check) {
+                if (tv) c.ask.privateView = true else c.phoneTab(BOOKS)
+            } else option(if (tv) "Save on phone" else "Save to Notebook", WpIcons.bookmark) { c.askSave() }
+        }
+        when(t) {
+            RETURN, WATCH -> option("Next", WpIcons.chevronRight) { c.advanceAsk(if (t == RETURN) WATCH else HAND) }
+            HAND -> option("Resume reading", WpIcons.bookOpen) { c.resumeFromAsk() }
+            WHY -> {
+                if (tv) option("Read passage", WpIcons.bookOpen) { c.topic = Topic.KEY; c.panel=Panel.SOURCE }
+                option("Show connections", WpIcons.users) { c.advanceAsk(BOND) }
+                if (!tv) save()
+            }
+            BOND -> option("Timeline", WpIcons.history) { c.advanceAsk(TIME) }
+            TIME -> {
+                option("What if?", WpIcons.lightbulb) { c.advanceAsk(WHAT_IF) }
+                save()
+            }
+            WHAT_IF -> option("Back to the story", WpIcons.rotateCcw) { c.back() }
+            COMPARE -> option("Quiz me", WpIcons.lightbulb) { c.advanceAsk(QUIZ) }
+            QUIZ -> {
+                if (thread.choice == 1) option("Make study guide", WpIcons.notebookPen) { c.advanceAsk(GUIDE) }
+                else option("Review books", WpIcons.chevronLeft) { c.advanceAsk(COMPARE) }
+            }
+            GUIDE -> save()
+            WAIT -> option("Stop", WpIcons.square) { c.ask.stopped = true; c.advanceAsk(OFFLINE) }
+            OFFLINE -> option("Retry", WpIcons.refreshCw) { c.retryAsk() }
+            RESULT, FREE -> option("New question", WpIcons.plus) { c.newAsk() }
+        }
+        if (t.recap && t != HAND) option("Resume reading", WpIcons.bookOpen) { c.resumeFromAsk() }
+        if (tv && !t.recap && t != WAIT) {
+            option("Follow up", WpIcons.mic) { c.askVoice() }
+            option("Type", keyboard) { c.typing = true }
+        }
+    }
+}
+
+internal fun Conversation.resumeFromAsk() {
+    rememberThread()
+    journey.playing = false
+    visit(PAGE)
+}
+
+internal fun Conversation.retryAsk() {
+    ask.retrySample = false
+    advanceAsk(RESULT)
+    context = ""
+}
+
+@Composable
+internal fun ReviewNote(c: Conversation) {
+    val a = c.ask
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(.62f)).pointerInput(Unit) {
+        detectTapGestures { a.reviewSave = false }
+    }, contentAlignment = Alignment.Center) {
+        Column(Modifier.then(view.safe).padding(12.dp).widthIn(max = 530.dp).fillMaxWidth().clip(shape)
+            .background(sheet).pointerInput(Unit) { detectTapGestures {} }.verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            WpText("Save to Notebook",15f,gold)
+            WpText(c.askThread.title,32f,ink,book=true)
+            Field(a.guide,"Note",4,WpIcons.penLine)
+            WpText(if(c.askTurn == GUIDE) "The River Gate · Ch. 2   /   A World of Tides · Ch. 1"
+                else "The River Gate · Chapters 2 and 6",15f,dim)
+            Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                ChoicePill("Save",solid=true,icon=WpIcons.check) { c.keepAsk() }
+                Link(WpIcons.x,"Cancel",false) { a.reviewSave = false }
+            }
+        }
+    }
+}

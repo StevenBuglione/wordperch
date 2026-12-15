@@ -102,6 +102,12 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     return@Box
                 }
                 val place = c.journey.current
+                if (c.journey.inAsk && !c.lab.visible && c.surface !in listOf(Surface.READING, Surface.EXPLAIN)) {
+                    // Font resolution can replace both families during a cold Wasm launch. Mount
+                    // fresh interaction slots for that change while keeping the session outside.
+                    key(wp.ui, wp.book) { AskWorkspace(c) }
+                    return@Box
+                }
                 if (frame.device == Device.PHONE && (place == Place.CHATS ||
                         (place == null && c.surface in listOf(Surface.ASK, Surface.CHAT)))) {
                     PhoneChat(c, inline)

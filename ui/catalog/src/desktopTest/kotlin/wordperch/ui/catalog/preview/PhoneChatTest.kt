@@ -38,16 +38,16 @@ class PhoneChatTest {
         runOnIdle { assertEquals("Why did he stay?", c.question) }
         type("An unfinished reply")
         tap("Library")
-        tap("Chats")
+        tap("Ask")
         onNodeWithText("An unfinished reply").assertIsDisplayed()
         tap("Back")
         onNodeWithText("New chat").assertIsDisplayed()
         type("A new question")
         tap("Why did he stay?")
         onNodeWithText("An unfinished reply").assertIsDisplayed()
-        tap("Chats")
+        tap("Ask")
         onNodeWithText("A new question").assertIsDisplayed()
-        onNodeWithContentDescription("Chats").assertIsSelected()
+        onNodeWithContentDescription("Ask").assertIsSelected()
     }
 
     @Test fun phoneOptionsCloseOnTheSameScreenAndHistoryHonorsArchive() = runDesktopComposeUiTest(402, 874) {
@@ -77,7 +77,7 @@ class PhoneChatTest {
         onNodeWithContentDescription("Sample dictation").performClick()
         onNodeWithContentDescription("Send").assertIsDisplayed().performClick()
         onNodeWithText("Reply").assertIsDisplayed()
-        for (label in listOf("Home", "Library", "Chats", "Notebook")) {
+        for (label in listOf("Home", "Library", "Ask", "Notebook")) {
             onNodeWithContentDescription(label).assertIsDisplayed()
         }
         onNodeWithContentDescription("Back").performClick()
@@ -91,7 +91,7 @@ class PhoneChatTest {
         onNode(hasSetTextAction()).performTextInput("Why the key?")
         tap("Send")
         runOnIdle { assertEquals(KINSHIP, c.lab.page) }
-        onNodeWithContentDescription("Chats").assertIsSelected()
+        onNodeWithContentDescription("Ask").assertIsSelected()
         tap("Back")
         tap("Continue book chat")
         runOnIdle { assertEquals(KINSHIP, c.lab.page); assertTrue(c.lab.visible) }

@@ -25,7 +25,7 @@ internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> if
 internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 41f; view.short -> 29f; else -> 33f }
 internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 18f; else -> 17f }
 internal val shape = RoundedCornerShape(20.dp)
-private val privateViews = setOf(ADMIN, CHATS, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
+private val privateViews = setOf(ADMIN, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
     REWRITE, RECEIPT, MANAGE_CHAT, SOURCES, INBOX, CORRECT, SEND, SYNC, FAMILY, FIX)
 internal val Place.adminOnly get() = this == ADMIN || shelf == Shelf.OPERATIONS || this in listOf(INVITE, CLAIM)
 internal fun Place.privateOnTv() = this in privateViews || adminOnly ||
@@ -111,31 +111,6 @@ internal fun JourneyView(c: Conversation, route: Place) {
 internal fun Handoff(c: Conversation, place: Place) {
     val ready = c.link == PhoneLink.CONNECTED
     val approved = place == APPROVAL && c.journey.enabled("Approved")
-    if (place == CHATS && !ready) {
-        CoverLight(c.journey.book, false)
-        Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=gutter)) {
-            AppHeader(c, CHATS)
-            Column(Modifier.weight(1f).padding(start=32.dp),verticalArrangement=Arrangement.Center) {
-                StageTitle(c)
-                Spacer(Modifier.height(46.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(20.dp)) {
-                    TvButton(WpIcons.smartphone,"Ask with phone",true) { c.discuss(); c.link=PhoneLink.INVITED }
-                    TvButton(keyboard,"Ask with remote") { c.discuss(); c.typing=true }
-                    TvButton(WpIcons.users,"Book explorer") { c.study.browse() }
-                    TvButton(WpIcons.sparkles,"Brainstorm") { c.brainstorm() }
-                }
-            }
-            Column(Modifier.padding(start=32.dp,bottom=24.dp)) {
-                WpText("Conversation history stays on your phone.",meta,wp.colors.text2)
-                Spacer(Modifier.height(gap*.6f))
-                TvButton(WpIcons.history,"Open private history") {
-                    c.journey.privateTask=CHATS
-                    c.link=PhoneLink.CONNECTED
-                }
-            }
-        }
-        return
-    }
     if (ready) LaunchedEffect(place) { c.journey.privateTask = place }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 84.dp),
         verticalArrangement = Arrangement.Center) {

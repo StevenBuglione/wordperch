@@ -107,7 +107,7 @@ private fun ColumnScope.TvBook(c: Conversation) {
 }
 
 @Composable
-private fun ColumnScope.TvInvite(c: Conversation) {
+internal fun ColumnScope.TvInvite(c: Conversation) {
     Column(Modifier.weight(1f).fillMaxWidth().padding(start = 36.dp), verticalArrangement = Arrangement.Center) {
         WpIconView(WpIcons.monitorSmartphone, 88f, gold)
         Spacer(Modifier.height(32.dp))
@@ -145,12 +145,17 @@ private fun ColumnScope.TvGuide(c: Conversation) {
 }
 
 @Composable
-private fun ColumnScope.TvKeyboard(c: Conversation) {
+internal fun ColumnScope.TvKeyboard(c: Conversation) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     fun submit() {
         val question = c.tvInput.text.toString().trim().ifEmpty { Topic.KEY.prompt }
         c.typing = false
+        if (c.journey.inAsk) {
+            if (!c.askFromInput(question)) c.advanceAsk(AskTurn.WHY, question)
+            c.tvInput.edit { replace(0, length, "") }
+            return
+        }
         if (c.visualQuestion(question)) {
             c.tvInput.edit { replace(0, length, "") }
             return
@@ -199,7 +204,7 @@ private fun ColumnScope.TvAnswer(c: Conversation) {
 }
 
 @Composable
-private fun ColumnScope.TvSource(c: Conversation) {
+internal fun ColumnScope.TvSource(c: Conversation) {
     val map = c.topic == Topic.MAP
     Column(Modifier.width(1310.dp).weight(1f).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center) {
@@ -215,7 +220,7 @@ private fun ColumnScope.TvSource(c: Conversation) {
         WpText(if (map) "Mara ran a finger over the ink." else "She drew the key from her pocket and held it out to him.",
             48f, wp.colors.text2, book = true)
     }
-    TvButton(WpIcons.chevronLeft, "Return to conversation") { c.back() }
+    TvButton(WpIcons.chevronLeft, "Return to conversation", first = c.journey.inAsk) { c.back() }
 }
 
 @Composable

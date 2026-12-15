@@ -31,7 +31,7 @@ internal fun BookStage(c: Conversation, content: @Composable () -> Unit) {
 private val destinations = listOf(
     NavTab("home", "Home", WpIcons.house) to Panel.HOME,
     NavTab("library", "Library", WpIcons.bookOpen) to Panel.LIBRARY,
-    NavTab("chats", "Chats", WpIcons.messageCircle) to Panel.HISTORY,
+    NavTab("chats", "Ask", WpIcons.messageCircle) to Panel.HISTORY,
     NavTab("notes", "Notebook", WpIcons.notebookPen) to Panel.NOTE,
 )
 

@@ -21,7 +21,7 @@ internal val topTabs @Composable get() = view.device != Device.PHONE
 internal val headerSpace @Composable get() = when { wp.isTv -> 100.dp; view.short -> 60.dp; topTabs -> 76.dp; else -> 60.dp }
 internal val LocalLookupExpansion = compositionLocalOf<Float?> { null }
 internal val searchEndInset = 46.dp + 12.dp // Profile width and header spacing.
-private val primaryTabs = listOf(HOME to "Home", LIBRARY to "Library", CHATS to "Chats", BOOKS to "Notebook")
+private val primaryTabs = listOf(HOME to "Home", LIBRARY to "Library", CHATS to "Ask", BOOKS to "Notebook")
 
 @Composable
 private fun Avatar(c: Conversation) {
@@ -72,7 +72,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
                 val edge = when { tv -> 35.dp; compact -> 12.dp; else -> 21.dp }
                 val tab = if (chosen && tabFocus != null) Modifier.focusRequester(tabFocus) else Modifier
                 Box(tab.height(if (tv) 60.dp else 46.dp).semantics { this.selected = chosen }.action(label) {
-                    c.journey.tab(page)
+                    if (page == CHATS && c.journey.inAsk) c.newAsk() else c.phoneTab(page)
                 }.padding(horizontal = edge), Alignment.Center) {
                     if (chosen) Spacer(Modifier.align(Alignment.BottomCenter).width(if (tv) 36.dp else 24.dp)
                         .height(if (tv) 4.dp else 2.dp).background(gold, pill))
@@ -85,7 +85,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
             horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 12.dp)) {
             when(root) {
                 BOOKS -> Button(WpIcons.penLine,"Write", size=sz, glyph=sz/2) { c.visit(EDITOR) }
-                CHATS -> Button(WpIcons.penLine,"New chat", size=sz, glyph=sz/2) { c.discuss() }
+                CHATS -> if (!tv) Button(WpIcons.penLine,"New chat", flat=true, size=sz, glyph=sz/2) { c.newAsk() }
                 else -> if (expansion != null) Spacer(Modifier.size(sz.dp)) else {
                     val restore = remember { c.journey.returnToSearchButton }
                     LaunchedEffect(Unit) { c.journey.returnToSearchButton = false }

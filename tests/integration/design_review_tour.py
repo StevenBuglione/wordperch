@@ -107,6 +107,49 @@ def check(page, origin):
     page.locator("#settings").click()
     page.locator("#explore").click()
     expect(page.locator("#play")).to_be_visible()
+    # Cold starts must mount a text input on the first screen without visiting Home.
+    for frame in ("PAD", "ANDROID", "TABLET", "WEB"):
+        page.goto("about:blank")
+        page.goto(origin + "#display=" + frame + "&example=CHATS")
+        page.locator("#splash").wait_for(state="hidden", timeout=30000)
+        expect(page.locator("#example")).to_have_value("CHATS")
+        expect(page.locator("#device")).to_have_value(frame)
+        assert not errors, (frame, errors)
+    page.locator("#play").click()
+    expect(run).to_have_text("Pause")
+    expect(position.locator("optgroup")).to_have_count(5)
+    expect(position.locator("option")).to_have_count(50)
+    position.select_option("9")
+    expect(page.locator("#caption")).to_have_text("Explore the relationship")
+    page.locator("#settings").click()
+    devices = page.locator("#askDisplay")
+    expect(devices.locator("option")).to_have_count(12)
+    devices.select_option("TABLET")
+    expect(position).to_have_value("9")
+    expect(page.locator("#device")).to_have_value("TABLET")
+    page.reload()
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    expect(position).to_have_value("9")
+    expect(run).to_have_text("Play")
+    for stop, caption in [("3", "See where you left off"), ("21", "Try again"),
+                          ("33", "Check the passage privately"), ("47", "Retry in place")]:
+        position.select_option(stop)
+        expect(page.locator("#caption")).to_have_text(caption)
+        if stop == "33":
+            expect(page.locator("#paired")).to_have_text("Show TV")
+            page.locator("#paired").click()
+            expect(page.locator("#paired")).to_have_text("Show phone")
+    expect(page.locator("#device")).to_have_value("TABLET")
+    expect(page.locator("#paired")).to_be_hidden()
+    # On a short viewport the review controls move from the top to the side.
+    # This also changes the Compose density on the first tour frame.
+    page.goto("about:blank")
+    page.set_viewport_size({"width": 874, "height": 476})
+    page.goto(origin + "#display=LANDSCAPE&example=CHATS&tour=ASK&at=0")
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    expect(position).to_have_value("0")
+    page.locator("#forward").click()
+    expect(page.locator("#caption")).to_have_text("Catch up through your place")
     assert images == {"river-gate.jpg", "more-jackets.jpg", "audio-review.jpg", "library-review.jpg"}, images
     assert not errors, errors
 

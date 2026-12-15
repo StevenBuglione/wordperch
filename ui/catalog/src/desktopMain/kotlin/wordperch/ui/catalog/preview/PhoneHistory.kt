@@ -39,18 +39,20 @@ internal fun PhoneChatList(c: Conversation, modifier: Modifier) {
     val label = if (view.short) 16f else 17f
     Column(modifier.fadeEnd(chatPaper).verticalScroll(rememberScrollState()).padding(horizontal = inner)
         .padding(top = if (view.short) 2.dp else 10.dp, bottom = 12.dp)) {
-        WpText("Chats", 33f, ink, weight = FontWeight.Medium, book = true)
+        WpText("Ask", 33f, ink, weight = FontWeight.Medium, book = true)
         Spacer(Modifier.height(if (view.short) 13.dp else 31.dp))
         Row(Modifier.fillMaxWidth().action("Reading context", shape) { c.panel = Panel.SCOPE }.padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Cover(if (view.short) 32 else 50)
+            if (c.scope != "No book") Jacket(j.book, if (view.short) 32 else 50)
+            else WpIconView(WpIcons.library, 28f, gold)
             Column(Modifier.weight(1f)) {
-                ThreadTitle(BOOK, 21, FontWeight.SemiBold)
+                ThreadTitle(if (c.scope == "No book") "Your library" else titles[j.book], 21, FontWeight.SemiBold)
                 ThreadTitle(c.scope, 15, modifier = Modifier.padding(top = 5.dp), color = gold)
             }
             WpIconView(WpIcons.chevronDown, 19f, ink)
         }
         Spacer(Modifier.height(if (view.short) 10.dp else 23.dp))
+        if (filter == 0) AskStarters(c)
         WpText(heading, label, chatMuted, Modifier.padding(bottom = 12.dp))
         if (c.lab.parked) Link(WpIcons.messageCircle, "Continue book chat", false) {
             j.away = true

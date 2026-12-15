@@ -34,6 +34,25 @@ internal fun renderReview(folder: File) {
         }
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
+            if (only == listOf("ASK_TOUR")) {
+                val stops = System.getenv("WP_ASK_STEPS")?.split(',')?.map(String::toInt)
+                var index = 0
+                for (frame in frames) {
+                    val tour = ReviewTour()
+                    tour.start(TourMode.ASK, frame, play = false)
+                    for ((i, step) in tour.steps.withIndex()) {
+                        if (stops != null && i !in stops || index++ % count != shard) continue
+                        tour.seek(i)
+                        val c = checkNotNull(tour.current)
+                        val display = if (step.phone) Viewport.PHONE else step.frame
+                        val name = frame.name.lowercase() + "-ask-" + i.toString().padStart(2, '0')
+                        capture(folder, name, display.w, display.h) {
+                            if (step.phone) Companion(c, true) else Review(c, display, paper=false, still=true)
+                        }
+                    }
+                }
+                return
+            }
             if (only == listOf("WEB_SEARCH_MOTION")) {
                 var index = 0
                 for (frame in frames.filter { it.web }) for (shelf in listOf(Place.HOME, Place.LIBRARY)) {

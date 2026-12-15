@@ -169,6 +169,7 @@ internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
             alpha = page.value
         }
         when {
+            c.askTurn != null && !visual && j.inAsk -> AskBody(c, body)
             inbox -> PhoneChatList(c, body)
             start -> Welcome(c, body)
             else -> Transcript(c, body, visual)

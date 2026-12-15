@@ -147,6 +147,10 @@ internal fun Writing(c: Conversation, p: Place) {
                     }
                 }
                 Quote(j.noteTitle.text.toString().ifBlank { "Untitled" }, j.note.text.toString()) { c.visit(EDITOR) }
+                for (note in c.ask.notes) Quote(note.title, note.text) {
+                    c.newAsk()
+                    if (note.thread >= 0) c.openSession(note.thread)
+                }
                 c.saved.forEach { topic -> Quote(topic.title, topic.answer) { c.discuss(topic) } }
                 Section("Keep learning")
                 c.to(DUE, if (j.enabled("Finished")) "Caught up" else "One card ready", WpIcons.history)

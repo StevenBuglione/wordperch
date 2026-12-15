@@ -66,7 +66,7 @@ internal fun Overlay(c: Conversation, panel: Panel) {
             .clip(shape).background(sheet).pointerInput(Unit) { detectTapGestures {} }
             .padding(top = if (history) view.top.dp else 0.dp, bottom = if ((!modal || history) && !add) view.bottom.dp else 0.dp)) {
             when {
-                history -> History(c)
+                history -> if (c.journey.inAsk) AskHistory(c, Modifier.width(340.dp)) else History(c)
                 add -> Box(Modifier.verticalScroll(rememberScrollState())) { AddContext(c) }
                 else -> PanelContent(c, panel)
             }
@@ -106,7 +106,7 @@ internal fun PanelContent(c: Conversation, panel: Panel) {
                     }
                 }
                 Panel.SCOPE -> Group {
-                    listOf("Through Chapter 7" to "Avoid spoilers beyond my place", "This passage only" to "Leave out notes and history",
+                    listOf("No book" to "Ask a general question", "Through Chapter 7" to "Avoid spoilers beyond my place", "This passage only" to "Leave out notes and history",
                         "Entire book" to "May include spoilers").forEach { (name, detail) ->
                         Option(name, detail, selected = c.scope == name) { c.scope = name; c.panel = null }
                     }

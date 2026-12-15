@@ -8,7 +8,7 @@ import androidx.compose.ui.input.pointer.*
 import kotlinx.coroutines.delay
 import wordperch.ui.catalog.preview.Place.*
 
-internal enum class TourMode { SHOWCASE, SINGLE, SEARCH, CATALOG }
+internal enum class TourMode { SHOWCASE, SINGLE, SEARCH, ASK, CATALOG }
 
 /** Each chapter starts with a reproducible sample. Within a chapter we use the same state
  * changes as a reader. Seeking replays only that chapter and never needs a live account. */
@@ -267,6 +267,7 @@ private class Script(val fixed: Viewport?) {
 
 
 internal fun tourSteps(mode: TourMode, display: Viewport): List<TourStep> {
+    if (mode == TourMode.ASK) return askTour(display)
     if (mode == TourMode.SEARCH) return Script(display).apply { searchStory() }.steps
     if (mode != TourMode.CATALOG) return Script(display.takeIf { mode == TourMode.SINGLE }).apply { story() }.steps
     return buildList {

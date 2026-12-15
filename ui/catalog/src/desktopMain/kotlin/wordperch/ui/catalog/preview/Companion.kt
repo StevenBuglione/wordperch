@@ -20,7 +20,11 @@ import wordperch.ui.tokens.Device
 /** Another viewport on the SAME synthetic state. There is no pairing protocol or microphone. */
 @Composable
 internal fun Companion(c: Conversation, still: Boolean) {
-    if (c.lab.visible) {
+    if (c.journey.inAsk && (c.panel != null || c.scope == "No book") && c.surface != Surface.VOICE) {
+        Review(c, Viewport.PHONE, paper = false, still = still)
+        return
+    }
+    if (c.lab.visible || c.journey.current == Place.BOOKS) {
         Review(c, Viewport.PHONE, paper = false, still = still)
         return
     }
@@ -30,6 +34,10 @@ internal fun Companion(c: Conversation, still: Boolean) {
     }
     CompositionLocalProvider(LocalView provides Viewport.PHONE) {
         WpTheme(Device.PHONE, reduceMotion = still) {
+            if (c.journey.inAsk) {
+                AskRemote(c)
+                return@WpTheme
+            }
             val linked = c.link == PhoneLink.CONNECTED
             val place = c.journey.current
             if (linked && place != null && place.privateOnTv()) {

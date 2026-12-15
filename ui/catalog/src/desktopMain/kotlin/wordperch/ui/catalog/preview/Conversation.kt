@@ -60,6 +60,7 @@ internal data class ChatSnapshot(
 )
 
 internal class Conversation(scene: Scene) {
+    val ask = AskSession()
     val walk = ReadingWalk()
     val journey = Journey()
     val lab = Brainstorm()
@@ -105,7 +106,7 @@ internal class Conversation(scene: Scene) {
     val inbox get() = journey.current == Place.CHATS && !lab.visible
     var returnToThread by mutableStateOf(false)
     var activeThread by mutableIntStateOf(if (scene == Scene.CHAT) 0 else -1)
-    private var temporary by mutableStateOf(false)
+    var temporary by mutableStateOf(false)
     var readPreview by mutableStateOf<String?>(null)
     fun rememberThread() {
         if (activeThread < 0 || temporary || lab.visible) return
@@ -121,6 +122,7 @@ internal class Conversation(scene: Scene) {
         if (j.enabled("unread$index")) j.toggle("unread$index")
         if (j.visible) discuss(entry.topic) else open(entry.topic)
         if (study.active) return
+        ask.select(index)
         activeThread = index
         question = entry.question
         turns.addAll(entry.turns)
@@ -161,6 +163,7 @@ internal class Conversation(scene: Scene) {
         returnToThread = false
         temporary = false
         activeThread = -1
+        ask.select()
         if (lab.visible) leaveThread()
         lab.inChat = false
         panel = null
@@ -228,6 +231,7 @@ internal class Conversation(scene: Scene) {
     }
 
     fun talk(preview: String? = null) {
+        if (journey.inAsk && !lab.visible && preview == null) return askVoice()
         beginMessage()
         readPreview = preview
         muted = false
@@ -239,6 +243,7 @@ internal class Conversation(scene: Scene) {
     fun send() {
         val text = draft.trim()
         if (text.isEmpty()) return
+        if (askFromInput(text)) return
         beginMessage()
         val message = if (context.isEmpty()) text else "$context\n$text"
         if (lab.visible) {
@@ -267,6 +272,7 @@ internal class Conversation(scene: Scene) {
     }
 
     fun back() {
+        if (askBack()) return
         when {
             (lab.visible || inbox) && panel != null -> panel = when (panel) {
                 Panel.ALL, Panel.EFFORT -> Panel.MODEL

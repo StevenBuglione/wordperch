@@ -44,7 +44,7 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     BANK(Shelf.PRACTISE, "Word bank"), BOOLEAN(Shelf.PRACTISE, "True or false"),
     LOCATE(Shelf.PRACTISE, "Find the line"), VISUAL(Shelf.PRACTISE, "Image choice"),
     FACT(Shelf.PRACTISE, "Nonfiction"), SPOKEN(Shelf.PRACTISE, "Voice answer"), GOAL(Shelf.PRACTISE, "Practice goals"),
-    CHATS(Shelf.AGENT, "All chats"), MANAGE_CHAT(Shelf.AGENT, "Chat options"), COMPOSE(Shelf.AGENT, "Context & commands"),
+    CHATS(Shelf.AGENT, "Ask"), MANAGE_CHAT(Shelf.AGENT, "Chat options"), COMPOSE(Shelf.AGENT, "Context & commands"),
     TURNS(Shelf.AGENT, "Message versions"), REWRITE(Shelf.AGENT, "Edit question"), RECEIPT(Shelf.AGENT, "Turn usage"),
     COMPARE(Shelf.AGENT, "Compare answers"), ACTIVITY(Shelf.AGENT, "Activity"), TRACE(Shelf.AGENT, "Sources & steps"),
     RECOVER(Shelf.AGENT, "Interrupted answer"), COMMAND(Shelf.AGENT, "Voice action"), AFTER(Shelf.AGENT, "End a call"),
@@ -177,6 +177,7 @@ internal class Journey {
     var away by mutableStateOf(false)
     val current get() = if (away) null else path.lastOrNull()
     val visible get() = current != null
+    val inAsk get() = path.lastOrNull() == Place.CHATS
     var privateTask by mutableStateOf<Place?>(null)
     private val roots = setOf(Place.HOME, Place.LIBRARY, Place.BOOKS, Place.CHATS)
     private val tabPaths = mutableMapOf<Place, List<Place>>()

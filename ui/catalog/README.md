@@ -18,13 +18,36 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Design review** opens on **Home** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens paused at the start of the **Ask** walkthrough in the Web frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace during manual review. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
 See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. All sample covers come from the design catalog.
 
+## Review Ask
+
+**Ask** is the conversation tab immediately before Notebook. The underlying capability is still called Agent.
+On desktop, press **Play tour** or restart with **Play Ask · 5 stories**. In the private web preview, choose **Ask** and press **Play tour**, or use **… → Ask · 5 stories**. A link ending in `#display=WEB&example=CHATS&tour=ASK&at=0` opens paused on the first step. The route keeps its original CHATS identifier for older links.
+
+| Steps | Story | Try it |
+| --- | --- | --- |
+| 1–5 | Returning reader | Catch up through three moments and resume at the crossing with playback paused. |
+| 6–16 | Curious reader | Ask why Mara trusts Jory, check the passage, select Elin, open a timeline and explore a hypothetical ending. |
+| 17–27 | Study session | Compare two books, try both quiz answers, review the editable guide, save it in Notebook and reopen the thread. |
+| 28–38 | Living room | Pair the simulated phone, start voice, read the source privately, decide whether to save and continue on iPad. |
+| 39–50 | Everyday questions | Start without a book, choose a model, attach a passage, recover from an interruption and reopen the answer from history. |
+
+On the web tap the caption to jump, then **… → Review Ask on** to compare the same step across 12 layouts. On desktop use **Change device**. Changing the base display during the tour replays the current chapter up to the selected step. The living room story intentionally visits TV, the companion and iPad before returning to the selected display. TV review uses the phone for personal information. In the browser use **Show phone** or **Show TV** for the other side of a handoff. For free exploration end the tour first.
+
+The review runs on local example state. Voice, pairing, account access, model replies, synchronization and failures are simulated. Only the sample questions have authored answers. No real inference, microphone capture or cross-device data transfer occurs. Reloading clears manual changes.
+
+Render the 600 review frames from the repository root. Set `WP_ASK_STEPS=0,9,17` for selected zero-based steps or `WP_REVIEW_FRAMES=web,tv` for a subset of displays.
+
+```sh
+WP_CHAT_PREVIEW=journeys WP_FLOWS=ASK_TOUR tools/dev/gradlew :ui:catalog:renderParallel -Pshards=6
+```
+
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about eight and a half minutes at normal speed. The 152 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, searches for a series, finishes a book and starts the next, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+Choose **All displays** on the web, or **Stop and explore** followed by **Play all displays** on desktop, for the full catalog tour. It takes about eight and a half minutes at normal speed. The 152 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, searches for a series, finishes a book and starts the next, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
@@ -85,11 +108,11 @@ Open the printed link in Safari with Tailscale connected to the same account. Ta
 
 ## Review phone navigation and chat
 
-The four phone tabs stay in the same order on Home, Library, Chats and Notebook. Only the selected icon has a background. In landscape the composer shares the bottom row with the tabs.
+The four phone tabs stay in the same order on Home, Library, Ask and Notebook. Only the selected icon has a background. In landscape the composer shares the bottom row with the tabs.
 
-1. In **Chats**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
+1. In **Ask**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
 2. Open **Mara and the key**. Tap the model pill in the composer. Try the waveform to start a voice session, then return to your draft. The ellipsis opens conversation options. Try the citation, Copy, read aloud, save and quiz actions. Voice and dictation are simulated.
-3. Type a reply and switch to Library, then Chats. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
+3. Type a reply and switch to Library, then Ask. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
 4. Send “Why the key?” to open the relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
 5. Switch to the smaller Android phone and phone landscape. Check the composer, clipped long titles, hit areas and the last row of the scrolled list in both appearances.
 
@@ -108,7 +131,7 @@ Choose **Play reading demo** to watch ten steps, or **Start from the page** to t
 1. Select the sentence about tide lines and choose **Explain**. The book stays open and the source is the map lesson from Chapter 2. Phones use a sheet. Wide displays keep the answer beside the page.
 2. Choose **Who taught her?** or ask “Who taught Mara to read the map?” Read the answer and tap the citation to check the earlier passage. Use **Return** to continue. The TV remote can select suggestions without a phone.
 3. Expand chat. On a portrait phone the handle also accepts a swipe up. The full conversation uses the normal chat layout, composer, model picker and context. Try **Timeline** and choose a chapter. The earlier text stays above the current answer on upright phones, tablets and web. TV and landscape phone focus on the current turn.
-4. Close the sheet, swipe down on the phone, or use Back from the expanded discussion to get straight back to the book. Playback stays paused. Tap the chat bubble to resume with a draft. **Continue book chat** also appears under Chats when the discussion has been put away.
+4. Close the sheet, swipe down on the phone, or use Back from the expanded discussion to get straight back to the book. Playback stays paused. Tap the chat bubble to resume with a draft. **Continue book chat** also appears under Ask when the discussion has been put away.
 5. For the other entry point, choose **Start from regular chat** and send “Show me a timeline”. The same interactive answer can follow an ordinary text reply. For a hypothetical branch, try “What if Jory had left?”
 
 The synthetic preview holds one active book discussion in memory. Reopening the same book and passage can recall it. Selecting a new passage and choosing Explain starts over. The saved discovery samples are separate snapshots. Restarting an example clears the session. The passage, chat replies, voice samples and chapter references all come from local fixtures.

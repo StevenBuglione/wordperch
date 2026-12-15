@@ -231,10 +231,10 @@ class DiscoveryTest {
     @Test fun tvChatStartsAtTheBookWithoutProjectingHistory() = runDesktopComposeUiTest(1920,1080) {
         val c = sampleAt(CHATS)
         setContent { Review(c,Viewport.TV,false,true) }
-        onNodeWithContentDescription("Ask with phone").assertIsFocused()
+        onNodeWithContentDescription("Ask about this book").assertIsFocused()
         onNodeWithText(c.journey.history.first()).assertDoesNotExist()
-        onNodeWithContentDescription("Open private history").performClick()
-        onNodeWithText("Continue on your phone").assertIsDisplayed()
+        onNodeWithContentDescription("Use phone").performClick()
+        onNodeWithText("Ask from your phone").assertIsDisplayed()
         onNodeWithText(c.journey.history.first()).assertDoesNotExist()
     }
 
@@ -243,7 +243,7 @@ class DiscoveryTest {
         setContent { Review(c,Viewport.LANDSCAPE,false,true) }
         onNodeWithContentDescription("Library").performClick()
         onNodeWithContentDescription("Notebook").performClick()
-        onNodeWithContentDescription("Chats").performClick()
+        onNodeWithContentDescription("Ask").performClick()
         onNodeWithContentDescription("Home").performClick()
         onNodeWithContentDescription("Resume").assertIsDisplayed()
     }

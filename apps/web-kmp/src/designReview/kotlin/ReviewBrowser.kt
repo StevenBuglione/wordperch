@@ -95,6 +95,7 @@ private class BrowserReview {
                 phone = false
                 if (frame == Viewport.TV) c.forDisplay() else c.typing = false
             }
+            "askFrame" -> tour.start(TourMode.ASK, Viewport.valueOf(value), tour.index, play = false)
             "scene" -> start(value)
             "reset" -> start(route)
             "paper" -> paper = value == "true"
@@ -136,10 +137,16 @@ fun main() {
     Viewport.entries.forEach { add("Display", it.name, it.label) }
     Place.entries.forEach { add(it.shelf.label, it.name, it.label) }
     Scene.entries.forEach { add(if (it.ordinal < Scene.ASK.ordinal) "Story & characters" else "Chat & voice", "scene-" + it.name, it.title) }
-    install(session::command)
-    installKeys(session::shortcut)
     ComposeViewport("app") {
         if (!rememberKitFontsLoaded()) return@ComposeViewport
+        // Install the deep link after Compose has a root and text input service, before showing the canvas.
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            install(session::command)
+            installKeys(session::shortcut)
+            repeat(2) { withFrameNanos { } }
+            ready()
+        }
         val tour = session.tour
         TourClock(tour)
         val stop = tour.step
@@ -191,12 +198,13 @@ fun main() {
             val density = LocalDensity.current
             Box(Modifier.size((display.w * scale).dp, (display.h * scale).dp).clipToBounds().pauseTour(tour)) {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale), LocalFocusVisible provides true) {
-                    key(c) {
+                    // The review controls change the canvas size, especially in landscape. Rebuild
+                    // density-dependent controls when that happens, retaining the conversation above.
+                    key(c, display, scale) {
                         if (phone) Companion(c, session.still)
                         else Review(c, display, session.paper, session.still)
                     }
                 }
-                LaunchedEffect(Unit) { withFrameNanos { }; ready() }
             }
         }
     }

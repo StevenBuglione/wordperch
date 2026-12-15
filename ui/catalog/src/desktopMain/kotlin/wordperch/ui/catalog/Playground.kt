@@ -344,7 +344,7 @@ private fun IntelligencePlayground() {
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf("Chat & voice") }
     var manual by remember { mutableStateOf(sampleAt(ReviewPlace.HOME)) }
-    val tour = remember { ReviewTour() }
+    val tour = remember { ReviewTour().apply { start(TourMode.ASK, Viewport.WEB, play = false) } }
     TourClock(tour)
     val conversation = tour.current ?: manual
     val frame = tour.step?.frame ?: manualFrame
@@ -383,6 +383,7 @@ private fun IntelligencePlayground() {
             Pick(when {
                 tour.finished -> "Replay tour"
                 tour.playing -> "Ⅱ   Pause tour"
+                tour.active && tour.index == 0 -> "▶   Play tour"
                 tour.active -> "▶   Resume tour"
                 else -> "▶   Play all displays"
             }, true) {
@@ -402,6 +403,7 @@ private fun IntelligencePlayground() {
                 }
                 Pick("Stop and explore", false) { takeOver() }
             }
+            Pick("Play Ask · 5 stories", tour.active && tour.mode == TourMode.ASK) { tour.start(TourMode.ASK, frame) }
             Pick("Search & return", tour.active && tour.mode == TourMode.SEARCH) { tour.start(TourMode.SEARCH, frame) }
             Pick("Play this display", false) { tour.start(TourMode.SINGLE, frame) }
             Pick("Play every example", false) { tour.start(TourMode.CATALOG, frame) }
@@ -423,9 +425,13 @@ private fun IntelligencePlayground() {
                                 else -> v.label
                             }
                             Pick(label, frame == v) {
-                                takeOver()
-                                manualFrame = v
-                                if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
+                                if (tour.active && tour.mode == TourMode.ASK) {
+                                    tour.start(TourMode.ASK, v, tour.index, play = false)
+                                } else {
+                                    takeOver()
+                                    manualFrame = v
+                                    if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
+                                }
                             }
                         }
                     }
@@ -434,7 +440,7 @@ private fun IntelligencePlayground() {
             Label("Review shortcuts")
             Pick("Focus reader", conversation.journey.current == ReviewPlace.FOCUS) { open(sampleAt(ReviewPlace.FOCUS)) }
             Pick("X-Ray", conversation.journey.current == ReviewPlace.XRAY) { open(sampleAt(ReviewPlace.FOCUS).also { it.journey.show(ReviewPlace.XRAY) }) }
-            Pick("Chats", conversation.journey.current == ReviewPlace.CHATS && conversation.panel == null) {
+            Pick("Ask", conversation.journey.current == ReviewPlace.CHATS && conversation.panel == null) {
                 open(sampleAt(ReviewPlace.CHATS))
             }
             Pick("Chat drawer", conversation.panel == wordperch.ui.catalog.preview.Panel.HISTORY) {

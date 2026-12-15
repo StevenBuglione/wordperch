@@ -96,9 +96,10 @@ internal fun ModelPill(c: Conversation) {
 internal fun Composer(c: Conversation) {
     val phone = view.device == Device.PHONE
     val hint = when {
+        c.scope == "No book" && c.askLanding -> "Ask anything"
         phone && (c.inbox || c.surface == Surface.ASK && !c.lab.visible) -> "New chat"
         phone -> "Reply"
-        !c.lab.visible && c.surface == Surface.ASK -> "Ask about this book"
+        !c.lab.visible && c.askLanding -> "Ask about this book"
         else -> "Ask a follow-up"
     }
     val shape = RoundedCornerShape(28.dp)
@@ -120,7 +121,8 @@ internal fun Composer(c: Conversation) {
             }
         } else if (c.context.isNotEmpty()) Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             WpIconView(WpIcons.textQuote, 18f, gold)
-            WpText(c.context, 14f, dim, Modifier.weight(1f).padding(start = 8.dp), maxLines = 2)
+            ThreadTitle(if (c.context == PASSAGE) "Passage · Chapter 7" else c.context, 14,
+                    modifier=Modifier.weight(1f).padding(start=8.dp),color=dim)
             Button(WpIcons.x, "Remove context", flat = true, glyph = 17) { c.context = "" }
         }
         val stacked = !view.short && (phone || view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded))
