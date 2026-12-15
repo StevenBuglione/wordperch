@@ -1,0 +1,87 @@
+"""Exercise the isolated Kotlin/Wasm review. Requires Python Playwright and a local browser."""
+import argparse
+import os
+import shutil
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+DIST = ROOT / "apps/web-kmp/build/designReview/dist/wasmJs/productionExecutable"
+
+
+class Assets(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def check(page, origin):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(origin)
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    run, position = page.locator("#run"), page.locator("#position")
+    page.locator("#play").click()
+    expect(run).to_have_text("Pause")
+    expect(position).to_have_value("1", timeout=12000)
+    run.click()
+    expect(run).to_have_text("Play")
+    page.locator("#forward").click()
+    expect(position).to_have_value("2")
+    page.locator("#prev").click()
+    expect(position).to_have_value("1")
+    page.reload()
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    expect(position).to_have_value("1")
+    expect(run).to_have_text("Play")
+    run.click()
+    expect(run).to_have_text("Pause")
+    page.touchscreen.tap(200, 350)
+    expect(run).to_have_text("Play")
+
+    # Stepping through unrelated parts of the tour reconstructs the scripted workspace.
+    position.select_option(label=next(text for text in position.locator("option").all_text_contents()
+                                      if text.endswith("Read privately on the phone")))
+    expect(page.locator("#paired")).to_have_text("Show TV")
+    page.locator("#settings").click()
+    page.locator('[data-tour="CATALOG"]').click()
+    count = page.locator("#example option").count()
+    expect(position.locator("option")).to_have_count(count)
+    position.select_option(str(count - 1))
+    expect(run).to_have_text("Play")
+    run.click()
+    expect(run).to_have_text("Replay", timeout=10000)
+    run.click()
+    expect(position).to_have_value("0")
+    expect(run).to_have_text("Pause")
+    page.locator("#settings").click()
+    page.locator("#explore").click()
+    expect(page.locator("#play")).to_be_visible()
+    assert not errors, errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--webkit", action="store_true")
+    args = parser.parse_args()
+    assert (DIST / "review.js").is_file(), "Build the design review distribution first"
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Assets, directory=str(DIST))) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as play:
+                browser = play.webkit.launch() if args.webkit else play.chromium.launch(
+                    executable_path=os.getenv("CHROME_BIN") or shutil.which("chromium"),
+                    args=["--enable-unsafe-swiftshader"])
+                page = browser.new_page(viewport={"width": 402, "height": 874}, has_touch=True, is_mobile=True)
+                check(page, f"http://127.0.0.1:{server.server_port}/")
+                browser.close()
+        finally:
+            server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

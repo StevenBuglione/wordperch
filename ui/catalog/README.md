@@ -17,9 +17,18 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Design review** opens on **Focus** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens on **Home** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
 See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set come from the design catalog.
+
+## Play the guided tour
+
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five minutes at normal speed. The 89 steps cover all 12 frames in one pass. The tour opens a book, changes reading modes, explores a character, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+
+- Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
+- On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
+- **Copy review link** includes the tour mode and step. The link reopens paused so a reviewer can see the same scripted action. Private edits, playback timing and any interaction after pausing are excluded.
+- On desktop, use **Play this display** for a full walkthrough on one device, **Next chapter** to skip ahead, or **Stop and explore** to keep using the current workspace.
 
 ## Try the reader
 
@@ -41,7 +50,7 @@ tools/dev/design-review stop
 
 **Start** builds the isolated Kotlin/Wasm review, verifies the distribution, copies a snapshot outside the build directory and prints its private Tailscale address. Run it again to refresh the snapshot or after reboot. **Status** checks the response. **Stop** stops the review user service. The preview binds only to the Tailscale IPv4 address on port 19036 and checks that each peer belongs to the host’s Tailscale user. It uses HTTP inside Tailscale’s encrypted connection. It does not configure Serve or Funnel. The normal web build and the household reader have separate origins and assets.
 
-Open the printed link in Safari with Tailscale connected to the same account. The first menu changes the display while keeping your place. The second starts an example. Under **…** try **Book to chat demo** or **Ideas demo**, then pause and step through the sequence. In a paired TV example switch between **Show phone** and **Show TV**. **Copy review link** includes the starting example, frame and appearance choices. Include the last action you took when reporting a problem. Drafts and taps stay in memory and reload resets the example.
+Open the printed link in Safari with Tailscale connected to the same account. Tap **Play tour** or explore manually. The first menu changes the display while keeping your place. The second starts an example. Under **…** try **Book to chat demo** or **Ideas demo**, then pause and step through the sequence. In a paired TV example switch between **Show phone** and **Show TV**. **Copy review link** includes the starting example, frame and appearance choices. Include the last action you took when reporting a problem. Drafts and taps stay in memory and reload resets the example.
 
 ## Review phone navigation and chat
 
@@ -137,6 +146,16 @@ Reduce motion. Voice keeps a dark background in either theme.
   Open the current model for a shortlist, then All models to search the sample catalog.
 
 ## Reproduce the checks
+
+The browser check uses Python Playwright with Chromium or WebKit on a temporary loopback server. It checks the tour controls, step links and Replay without contacting a device or changing the running review.
+
+```sh
+tools/dev/gradlew -PwordperchDesignReview=true :apps:web-kmp:verifyWebDistribution
+python3 tests/integration/design_review_tour.py
+python3 tests/integration/design_review_tour.py --webkit
+```
+
+Run the desktop tests and render passes from the same checkout.
 
 ```sh
 tools/dev/gradlew :ui:catalog:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest

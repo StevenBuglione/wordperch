@@ -75,6 +75,10 @@ import wordperch.ui.catalog.preview.Companion
 import wordperch.ui.catalog.preview.PhoneLink
 import wordperch.ui.catalog.preview.Conversation
 import wordperch.ui.catalog.preview.Review
+import wordperch.ui.catalog.preview.ReviewTour
+import wordperch.ui.catalog.preview.TourClock
+import wordperch.ui.catalog.preview.TourMode
+import wordperch.ui.catalog.preview.pauseTour
 import wordperch.ui.catalog.preview.Scene
 import wordperch.ui.catalog.preview.Viewport
 import wordperch.ui.screens.WordPerchApp
@@ -336,10 +340,23 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 @Composable
 private fun IntelligencePlayground() {
     var previewReady by remember { mutableStateOf(false) }
-    var frame by remember { mutableStateOf(Viewport.PHONE) }
+    var manualFrame by remember { mutableStateOf(Viewport.PHONE) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf("Chat & voice") }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.FOCUS)) }
+    var manual by remember { mutableStateOf(sampleAt(ReviewPlace.HOME)) }
+    val tour = remember { ReviewTour() }
+    TourClock(tour)
+    val conversation = tour.current ?: manual
+    val frame = tour.step?.frame ?: manualFrame
+    fun takeOver() {
+        manual = conversation
+        manualFrame = frame
+        tour.stop()
+    }
+    fun open(next: Conversation) {
+        takeOver()
+        manual = next
+    }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
@@ -363,6 +380,31 @@ private fun IntelligencePlayground() {
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
             BasicText("Design review", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
             Label("Preview · Simulated only")
+            val current = tour.step
+            Pick(when {
+                tour.finished -> "Replay tour"
+                tour.playing -> "Ⅱ   Pause tour"
+                tour.active -> "▶   Resume tour"
+                else -> "▶   Play all displays"
+            }, true) {
+                if (!tour.active) tour.start(TourMode.SHOWCASE, frame) else tour.toggle(frame)
+            }
+            if (current != null) {
+                Label("${tour.index + 1} / ${tour.steps.size}  ·  ${current.frame.label}")
+                Label(current.chapter)
+                BasicText(current.caption, Modifier.padding(10.dp), style = TextStyle(Color.White, 16.sp))
+                Row {
+                    Box(Modifier.weight(1f)) { Pick("Previous", false) { tour.seek(tour.index - 1) } }
+                    Box(Modifier.weight(1f)) { Pick("Next", false) { tour.seek(tour.index + 1) } }
+                }
+                Pick("Next chapter", false) { tour.seek(tour.chapterStart(1),tour.playing) }
+                Pick("Speed  ·  ${tour.speed}×", false) {
+                    tour.speed = when (tour.speed) { 1f -> 1.5f; 1.5f -> 2f; 2f -> .75f; else -> 1f }
+                }
+                Pick("Stop and explore", false) { takeOver() }
+            }
+            Pick("Play this display", false) { tour.start(TourMode.SINGLE, frame) }
+            Pick("Play every example", false) { tour.start(TourMode.CATALOG, frame) }
             Label("Change device")
             Viewport.entries.chunked(2).forEach { pair ->
                 Row {
@@ -381,7 +423,8 @@ private fun IntelligencePlayground() {
                                 else -> v.label
                             }
                             Pick(label, frame == v) {
-                                frame = v
+                                takeOver()
+                                manualFrame = v
                                 if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
                             }
                         }
@@ -389,37 +432,37 @@ private fun IntelligencePlayground() {
                 }
             }
             Label("Review shortcuts")
-            Pick("Focus reader", conversation.journey.current == ReviewPlace.FOCUS) { conversation = sampleAt(ReviewPlace.FOCUS) }
-            Pick("X-Ray", conversation.journey.current == ReviewPlace.XRAY) { conversation = sampleAt(ReviewPlace.FOCUS).also { it.journey.show(ReviewPlace.XRAY) } }
+            Pick("Focus reader", conversation.journey.current == ReviewPlace.FOCUS) { open(sampleAt(ReviewPlace.FOCUS)) }
+            Pick("X-Ray", conversation.journey.current == ReviewPlace.XRAY) { open(sampleAt(ReviewPlace.FOCUS).also { it.journey.show(ReviewPlace.XRAY) }) }
             Pick("Chats", conversation.journey.current == ReviewPlace.CHATS && conversation.panel == null) {
-                conversation = sampleAt(ReviewPlace.CHATS)
+                open(sampleAt(ReviewPlace.CHATS))
             }
             Pick("Chat drawer", conversation.panel == wordperch.ui.catalog.preview.Panel.HISTORY) {
                 scene = Scene.HISTORY
-                conversation = Conversation(scene).startScene(frame, scene)
+                open(Conversation(scene).startScene(frame, scene))
             }
             Pick("Open conversation", conversation.surface == wordperch.ui.catalog.preview.Surface.CHAT &&
                 !conversation.journey.visible && !conversation.study.active && conversation.panel == null) {
                 scene = Scene.CHAT
-                conversation = Conversation(scene).startScene(frame, scene)
+                open(Conversation(scene).startScene(frame, scene))
             }
-            Pick("Settings", conversation.journey.current == ReviewPlace.SETTINGS) { conversation = sampleAt(ReviewPlace.SETTINGS) }
-            Pick("Administration", conversation.journey.current == ReviewPlace.ADMIN) { conversation = sampleAt(ReviewPlace.ADMIN) }
+            Pick("Settings", conversation.journey.current == ReviewPlace.SETTINGS) { open(sampleAt(ReviewPlace.SETTINGS)) }
+            Pick("Administration", conversation.journey.current == ReviewPlace.ADMIN) { open(sampleAt(ReviewPlace.ADMIN)) }
             Pick("Relationships", conversation.study.current?.page == wordperch.ui.catalog.preview.StudyPage.BOND) {
                 scene = Scene.BOND
-                conversation = Conversation(scene).startScene(frame, scene)
+                open(Conversation(scene).startScene(frame, scene))
             }
-            Pick("Start at Home", conversation.journey.current == ReviewPlace.HOME) { conversation = sampleAt(ReviewPlace.HOME) }
+            Pick("Start at Home", conversation.journey.current == ReviewPlace.HOME) { open(sampleAt(ReviewPlace.HOME)) }
             Label("Book → Chat → Book")
-            val started = walk.step in 0 until walk.labels.lastIndex
+            val started = !tour.active && walk.step in 0 until walk.labels.lastIndex
             Pick(if (walk.playing) "Pause reading demo" else if (started) "Continue reading demo" else "Play reading demo",walk.playing) {
                 if (walk.playing) walk.playing = false
                 else {
                     if (!started) {
-                        conversation = sampleAt(ReviewPlace.PAGE)
-                        conversation.walk.next(conversation)
+                        open(sampleAt(ReviewPlace.PAGE))
+                        manual.walk.next(manual)
                     }
-                    conversation.walk.playing = true
+                    manual.walk.playing = true
                 }
             }
             if (started) {
@@ -429,19 +472,19 @@ private fun IntelligencePlayground() {
                     walk.next(conversation)
                 }
             }
-            Pick("Start from the page", false) { conversation = sampleAt(ReviewPlace.PAGE) }
+            Pick("Start from the page", false) { open(sampleAt(ReviewPlace.PAGE)) }
             Pick("Start from regular chat", false) {
                 scene = Scene.CHAT
-                conversation = Conversation(scene).startScene(frame, scene)
+                open(Conversation(scene).startScene(frame, scene))
             }
             Label("Other examples")
-            val midway = lab.visible && lab.tourIndex in 0 until wordperch.ui.catalog.preview.demoTurns.lastIndex
+            val midway = !tour.active && lab.visible && lab.tourIndex in 0 until wordperch.ui.catalog.preview.demoTurns.lastIndex
             Pick(if (lab.touring) "Pause walkthrough" else if (midway) "Continue walkthrough" else "Play walkthrough",lab.touring) {
                 if (lab.touring) lab.touring=false
                 else if (midway) lab.playTurn(lab.tourIndex+1)
                 else {
-                    conversation = sampleAt(ReviewPlace.IDEAS)
-                    conversation.lab.playTurn(0)
+                    open(sampleAt(ReviewPlace.IDEAS))
+                    manual.lab.playTurn(0)
                 }
             }
             if (midway) {
@@ -458,14 +501,14 @@ private fun IntelligencePlayground() {
                 if (expanded) Column(Modifier.padding(start = 12.dp)) {
                     ReviewPlace.entries.filter { it.shelf.label == name }.forEach { p ->
                         Pick(p.label, if (conversation.lab.visible) conversation.lab.page == p else (if (conversation.journey.profileOpen) p == ReviewPlace.PROFILE else conversation.journey.current == p) && !conversation.study.active) {
-                            conversation = sampleAt(p)
+                            open(sampleAt(p))
                         }
                     }
                     if (name == "Story & characters" || name == "Chat & voice") {
                         Scene.entries.filter { it.supports(frame) && (it.ordinal < Scene.ASK.ordinal) == (name == "Story & characters") }.forEach { s ->
                             Pick(s.title, !conversation.journey.visible && scene == s) {
                                 scene = s
-                                conversation = Conversation(s).startScene(frame, s)
+                                open(Conversation(s).startScene(frame, s))
                             }
                         }
                     }
@@ -478,7 +521,7 @@ private fun IntelligencePlayground() {
         }
         key(conversation) {
             ReviewFrame(frame, Modifier.weight(1f), phone) {
-                Box(Modifier.fillMaxSize().onGloballyPositioned {
+                Box(Modifier.fillMaxSize().pauseTour(tour).onGloballyPositioned {
                     if (!previewReady && it.size.width > 0 && it.size.height > 0) {
                         previewReady = true
                         println("Design review ready (synthetic data only) " + it.size)
@@ -486,7 +529,7 @@ private fun IntelligencePlayground() {
                 }) { Review(conversation, frame, paper, still, illustrated) }
             }
             if (phone) {
-                ReviewFrame(Viewport.PHONE, Modifier.fillMaxWidth(.245f), true) { Companion(conversation, still) }
+                ReviewFrame(Viewport.PHONE, Modifier.fillMaxWidth(.245f).pauseTour(tour), true) { Companion(conversation, still) }
             }
         }
     }

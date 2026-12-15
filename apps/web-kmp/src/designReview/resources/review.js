@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id)
   const device = $('device'), example = $('example'), options = $('options')
   const groups = new Map()
+  let tour = null
   const timeout = setTimeout(() => fail("This is taking longer than expected. You can keep waiting or reload."), 45000)
   function fail(message) {
     $('message').textContent = message
@@ -15,7 +16,13 @@
   function link() {
     const path = new URLSearchParams({ display: device.value, example: example.value })
     for (const id of ['paper','still','illustrated']) path.set(id, $(id).checked ? '1' : '0')
-    history.replaceState(null, '', '#' + path.toString())
+    if (tour) {
+      path.set('display', tour.base)
+      path.set('tour', tour.mode)
+      path.set('at', String(tour.position))
+    }
+    const hash = '#' + path.toString()
+    if (location.hash !== hash) history.replaceState(null, '', hash)
   }
   window.design = {
     add(group, key, title) {
@@ -32,8 +39,8 @@
       const path = new URLSearchParams(location.hash.slice(1))
       device.value = path.get('display') || 'PHONE'
       if (!device.value) device.value = 'PHONE'
-      example.value = path.get('example') || 'FOCUS'
-      if (!example.value) example.value = 'FOCUS'
+      example.value = path.get('example') || 'HOME'
+      if (!example.value) example.value = 'HOME'
       function open() {
         if (['scene-HANDOFF','scene-PAIR','scene-REMOTE'].includes(example.value)) device.value = 'TV'
         if (device.value === 'TV' && ['scene-MODELS','scene-CATALOG','scene-ADD','scene-NOTE'].includes(example.value)) device.value = 'PHONE'
@@ -51,7 +58,31 @@
       device.onchange = () => { change('frame', device.value); link() }
       example.onchange = open
       $('back').onclick = () => change('back', '')
-      $('more').onclick = () => { $('link').hidden = true; $('copy').textContent = 'Copy review link'; options.showModal() }
+      $('play').onclick = () => change('tour', 'SHOWCASE')
+      $('run').onclick = () => change('play', '')
+      // Touching empty space on the Compose canvas may never hit a Compose control.
+      // Pause at the viewport boundary and still deliver the original tap to the reader.
+      for (const type of ['pointerdown','touchstart','wheel']) {
+        $('app').addEventListener(type, () => { if (tour) change('interrupt', '') }, {capture:true, passive:true})
+      }
+      $('position').onpointerdown = () => change('pause', '')
+      $('position').onchange = () => change('seek', $('position').value)
+      $('prev').onclick = () => change('seek', String(tour.position - 1))
+      $('forward').onclick = () => change('seek', String(tour.position + 1))
+      $('speed').onchange = () => change('speed', $('speed').value)
+      $('more').onclick = $('settings').onclick = () => {
+        change('pause', '')
+        $('single').textContent = 'Only ' + device.selectedOptions[0].text
+        $('link').hidden = true
+        $('copy').textContent = 'Copy review link'
+        options.showModal()
+      }
+      $('explore').onclick = () => { change('explore', ''); options.close() }
+      document.addEventListener('visibilitychange', () => { if (document.hidden) change('pause', '') })
+      for (const button of options.querySelectorAll('[data-tour]')) button.onclick = () => {
+        options.close()
+        change('tour', button.dataset.tour)
+      }
       $('done').onclick = () => options.close()
       $('copy').onclick = async () => {
         try { await navigator.clipboard.writeText(location.href); $('copy').textContent = 'Link copied' }
@@ -77,6 +108,45 @@
         link()
       }
       open()
+      if (path.has('tour')) {
+        if ([...device.options].some(item => item.value === path.get('display'))) change('frame', path.get('display'))
+        change('tour', path.get('tour') + '/' + (path.get('at') || '0'))
+      }
+    },
+    chapters(labels) {
+      const menu = $('position')
+      menu.replaceChildren()
+      let section
+      if (!labels) return
+      labels.split('\n').forEach((line, i) => {
+        const split = line.indexOf(' · ')
+        const title = line.slice(0, split)
+        if (!section || section.label !== title) {
+          section = document.createElement('optgroup')
+          section.label = title
+          menu.append(section)
+        }
+        section.append(new Option((i + 1) + '. ' + line.slice(split + 3), i))
+      })
+      if (tour) menu.value = tour.position
+    },
+    tour(mode, base, frame, position, count, caption, playing, finished) {
+      if (position < 0 && !tour) return
+      const active = position >= 0
+      tour = active ? { mode, base, position } : null
+      $('tour').hidden = $('explore').hidden = !active
+      $('controls').hidden = active
+      if (active) {
+        device.value = frame
+        $('position').value = position
+        $('place').textContent = (position + 1) + ' / ' + count + ' · ' + device.selectedOptions[0].text
+        $('caption').textContent = finished ? 'Tour complete' : caption
+        $('run').textContent = finished ? 'Replay' : playing ? 'Pause' : 'Play'
+        $('meter').style.width = ((position + 1) * 100 / count) + '%'
+        $('prev').disabled = position === 0
+        $('forward').disabled = position === count - 1
+      }
+      link()
     },
     status(paired, phone, step, playing) {
       $('guide').hidden = !paired && !step

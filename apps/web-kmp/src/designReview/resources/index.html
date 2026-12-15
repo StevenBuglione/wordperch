@@ -19,31 +19,62 @@ dialog::backdrop{background:#000a}h1{font:25px Georgia,serif;margin:4px 0 12px}l
 #link{width:100%;font-size:16px;padding:8px;height:44px}input{width:21px;height:21px;accent-color:#f1ce85}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
 #done,#retry{background:#f3e6cf;color:#251d14;width:100%;margin-top:14px}
 @media(orientation:landscape) and (max-height:520px){body{flex-direction:row}header{flex-direction:column;max-width:142px;border:none}header select,#device{width:128px;flex:0}#guide{flex-direction:column;max-width:92px}#step{white-space:normal}#app{height:100%;min-width:0}}
+#play,#run{font-weight:650;border-radius:22px;background:#f2d395;color:#211a10;padding:6px 15px}
+#play{white-space:nowrap;display:flex;align-items:center;gap:7px}button:disabled{opacity:.35}
+#tour{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;padding:7px 6px;background:#161619;border-bottom:1px solid #ffffff19}
+#tour button{background:none;padding:0;min-width:44px;border-radius:22px;font-size:21px}
+#tour #run{background:#f2d395;color:#211a10;font-size:15px;min-width:68px;font-weight:650}
+#tourLabel{position:relative;display:flex;flex:1;max-width:450px;margin:0 5px;min-width:0;align-items:start;flex-direction:column;justify-content:center}
+#tourLabel select{position:absolute;inset:0;opacity:0;width:100%;max-width:none;height:100%;cursor:pointer}
+#tourLabel:focus-within{outline:2px solid #f2d395;outline-offset:3px}
+#place{font-size:12px;color:#f2d395;line-height:1.4}#caption{font-size:14px;line-height:1.24;font-weight:500}
+#meter{position:absolute;bottom:0;left:0;height:2px;background:#f2d395}
+#options h2{font-size:16px;margin:16px 0 8px}#options .grid{margin:8px 0}
+#speed{max-width:110px}#explore{width:100%} #options .primary{background:#f2d395;color:#211a10}
+@media(max-width:480px){header{gap:2px}#play{padding:6px 11px}#device{flex:1}header select{padding:4px;font-size:14px}#tour{gap:0}#tourLabel{margin:0 0 0 9px}}
+@media(orientation:landscape) and (max-height:520px){#tour{width:144px;display:grid;grid-template-columns:1fr 1fr;align-content:center;text-align:center}
+#tourLabel,#run,#settings{grid-column:span 2}#tourLabel{align-items:center;min-height:75px;margin:0}#play{justify-content:center;width:100%}#guide{max-width:84px}#guide button{padding:5px}}
 </style></head>
 <body>
-<header aria-label="Review controls">
+<header id="controls" aria-label="Review controls">
 <button id="back" aria-label="Back">‹</button>
+<button id="play" aria-label="Play all displays" title="Play the tour across all displays"><span aria-hidden="true">▶</span> Play tour</button>
 <select id="device" aria-label="Display"></select>
 <select id="example" aria-label="Example"></select>
 <button id="more" aria-label="Review options">•••</button>
 </header>
+<nav id="tour" aria-label="Guided review" hidden>
+<button id="run">Pause</button>
+<label id="tourLabel"><span id="place"></span><span id="caption" aria-live="polite"></span><select id="position" aria-label="Jump to a step"></select></label>
+<button id="prev" aria-label="Previous step">‹</button><button id="forward" aria-label="Next step">›</button>
+<button id="settings" aria-label="Tour options">•••</button><div id="meter"></div>
+</nav>
 <div id="guide" hidden><button id="paired" hidden>Phone</button><span id="step"></span><button id="toggle">Pause</button><button id="next">Next</button></div>
 <div id="app"></div>
 <div id="splash" role="status"><strong>Design review</strong><span id="message">Preparing sample books…</span><button id="retry" hidden>Reload</button></div>
 <dialog id="options">
 <h1>Review options</h1>
-<small>Sample data only. Voice and AI are simulated. Changing displays keeps your place. Choosing another example resets it.</small>
+<small>Sample data only. Voice and AI are simulated.</small>
+<h2>Guided tour</h2>
+<small>Play across all displays or follow the story on one. Tap the caption to jump to a step. Touch the app to pause.</small>
+<div class="grid">
+<button class="primary" data-tour="SHOWCASE">All displays</button><button data-tour="SINGLE" id="single">This display</button>
+<button data-tour="CATALOG">Every example</button><button id="copy">Copy review link</button>
+</div>
+<input hidden id="link" readonly aria-label="Review link">
+<label>Playback speed<select id="speed"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+<button hidden id="explore">End tour and explore</button>
+<h2>Shortcuts</h2>
 <div class="grid">
 <button data-open="FOCUS">Focus</button><button data-open="PAGE">Page</button>
 <button data-open="CHATS">Chats</button><button data-open="scene-CHAT">Conversation</button>
 <button data-action="read">Book to chat demo</button><button data-action="ideas">Ideas demo</button>
-<button data-action="reset">Restart example</button><button id="copy">Copy review link</button>
 </div>
-<input hidden id="link" readonly aria-label="Review link">
+<button data-action="reset">Restart example</button>
 <label>Paper appearance<input id="paper" type="checkbox"></label>
 <label>Reduce motion<input id="still" type="checkbox"></label>
 <label>Illustrations<input id="illustrated" type="checkbox" checked></label>
-<small>Copy a link to share the display and starting example. Changes within a session stay on this device.</small>
+<small>Copied links open at the current tour step or starting example. Manual edits stay on this device.</small>
 <button id="done">Done</button>
 </dialog>
 <script src="review.js"></script>
