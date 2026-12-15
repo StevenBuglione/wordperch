@@ -62,10 +62,10 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
 | Library | #44, #77, #99, #103, #189, #199 | Sort 69 covers. Open Library options to change format, enter Book explorer or manage sources. |
 | Book detail | #38, #65, #77, #127 | Tap the byline, or scroll below Chapters to choose a known character. On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
-| Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
+| Search | #38, #77, #194, #199, #232 | Browse covers, type a partial name, refine by format or open a series or author. Compare the TV keyboard with phone results and wide shelves. Sort, table, genres and scan live in options. The local catalog supports a spelling suggestion, with no camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
 | Author | #158, #164 | Expand the biography. Search and sort 58 books or browse six series in reading order. Open a volume and return to your place. Author options opens the source review. |
-| Series | #164 | Browse reading order and return to the selected book. |
+| Series | #103, #136, #164 | Open the same reading order from Library, a book, an author and Search. Inspect the next volume, resume the current one, finish or undo. Look for a missing seventh book in The Glass House. |
 | Editions | #44, #78, #186, #187, #188, #189 | Choose an edition, check unavailable copies and inspect a suggested match. |
 | Match copies | #137, #187 | Inspect matching passages before grouping copies. After grouping, review the option to separate copies. |
 | Carry over notes | #78, #188, #238 | Compare locations and check a questionable anchor before transferring notes. |

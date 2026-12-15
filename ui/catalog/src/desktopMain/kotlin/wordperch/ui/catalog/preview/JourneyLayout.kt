@@ -9,6 +9,8 @@ import androidx.compose.foundation.text.input.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +43,8 @@ internal fun JourneyView(c: Conversation, place: Place) {
     LaunchedEffect(group) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
     Box(Modifier.fillMaxSize().background(canvas)) {
         val j = c.journey
-        val full = place == AUTHOR || place == SERIES
-        val ownLight = place in listOf(HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS)
+        val full = place == AUTHOR
+        val ownLight = place in listOf(HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS, SERIES, FIND)
         if (!ownLight) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (full) .87f else .36f }) {
                 CoverLight(j.book, false)
@@ -144,7 +146,7 @@ internal fun Top(c: Conversation, label: String, root: Boolean = false, extra: @
 internal fun Shell(c: Conversation, label: String, title: String, subtitle: String? = null,
                    icon: WpIcon? = null, lead: (@Composable ColumnScope.() -> Unit)? = null,
                    body: @Composable ColumnScope.() -> Unit) {
-    val coverPage = c.journey.current in listOf(SERIES,COPIES,LOAN,CORRECT,SEND)
+    val coverPage = c.journey.current in listOf(COPIES,LOAN,CORRECT,SEND)
     val split = !coverPage && (view.wide || view.short)
     val heading = @Composable {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * .65f),
@@ -158,7 +160,6 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (topTabs && c.journey.current == BOOKS) AppHeader(c, BOOKS)
-        else if (topTabs && c.journey.current == SERIES) AppHeader(c, LIBRARY)
         else Top(c, label) {
             Button(WpIcons.house, "Home", size = if (wp.isTv) 62 else 44, glyph = if (wp.isTv) 28 else 20) { c.visit(HOME) }
         }
@@ -228,14 +229,18 @@ internal fun Journey.options(key: String, labels: List<String>, initial: Boolean
 }
 
 @Composable
-internal fun Field(state: TextFieldState, hint: String, lines: Int = 1, icon: WpIcon = WpIcons.search) {
-    Row(Modifier.fillMaxWidth().background(ink.copy(.07f), shape).padding(horizontal = gap, vertical = 14.dp),
+internal fun Field(state: TextFieldState, hint: String, lines: Int = 1, icon: WpIcon = WpIcons.search,
+                   searchFocus: FocusRequester? = null) {
+    val inputModifier = if (searchFocus == null) Modifier else Modifier.focusRequester(searchFocus)
+        .heightIn(min = if (wp.isTv) 60.dp else 44.dp)
+    Row(Modifier.fillMaxWidth().background(ink.copy(.07f), shape)
+        .padding(horizontal = gap, vertical = if (searchFocus == null) 14.dp else 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         WpIconView(icon, meta + 5, dim)
-        BasicTextField(state, Modifier.weight(1f).semantics { contentDescription = hint },
+        BasicTextField(state, inputModifier.weight(1f).semantics { contentDescription = hint },
             lineLimits = if (lines == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = lines),
             textStyle = TextStyle(ink, bodySize.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
-            decorator = { field -> Box {
+            decorator = { field -> Box(contentAlignment = if (searchFocus == null) Alignment.TopStart else Alignment.CenterStart) {
                 if (state.text.isEmpty()) WpText(hint, bodySize, dim)
                 field()
             } })

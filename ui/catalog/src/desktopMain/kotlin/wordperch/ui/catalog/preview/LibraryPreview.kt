@@ -65,36 +65,14 @@ internal fun LibraryTools(c: Conversation, p: Place) {
     val id = j.book
     val title = j.title
     when (p) {
-        FIND -> Shell(c, "Library", "Find a book", icon = WpIcons.search) {
-            Field(j.libraryQuery, "Title, author or idea")
-            val sort = listOf("Recent", "Title", "Author")[j.pick("sort")]
-            Item("Sorted by " + sort, icon = WpIcons.list, first = true) { j.cycle("sort", 3) }
-            val results = titles.indices.filter { (titles[it] + " " + authors[it]).contains(j.libraryQuery.text, true) }
-                .sortedBy { when (sort) { "Title" -> titles[it]; "Author" -> authors[it]; else -> "" } }
-            if (results.isEmpty()) Prose("No match in this library. Search a passage or scan a page.")
-            if (results.isNotEmpty()) BookRow(c, results)
-            j.switch("Table view")
-            if (j.enabled("Table view")) results.forEach { i ->
-                Item(titles[i], authors[i]) { j.book = i; c.visit(DETAIL) }
-            }
-            c.to(GENRE,icon=WpIcons.library)
-            c.to(SCAN, "Find a book by its words", WpIcons.scanText)
-            c.to(MENTIONS, "Search the chapters you’ve read", WpIcons.bookOpen, label = "Search by meaning")
-        }
+        FIND -> SearchPage(c)
         SCAN -> Shell(c, "Find a book", "A line from the page", "Sample scan · Camera off",
             icon = WpIcons.scanText) {
             Quote("Recognized text", "Mara traced the tide lines on the map…")
             Item(BOOK, "Chapter 7 · One close match", WpIcons.bookOpen, true) { j.book = 0; c.visit(MARK) }
         }
         AUTHOR -> AuthorPage(c)
-        SERIES -> Shell(c, p.label, sampleBooks[id].series ?: "Series",
-            if (id < 2) "Two stories of life on the water." else "In your library",
-            lead = { Jacket(id, if (small) 88 else 146) }) {
-            (sampleBooks[id].series?.let(::volumesIn) ?: listOf(id)).forEachIndexed { i, b ->
-                Item(titles[b], "Book " + (i + 1), WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
-            }
-            c.to(CORRECT, "Check sources and suggested changes", WpIcons.info)
-        }
+        SERIES -> SeriesPage(c)
         COPIES -> Shell(c, "Editions", title, "Choose which copy opens when you read.", lead = { Jacket(id, if (small) 92 else 176) }) {
             j.options("copy", listOf("Home library · EPUB", "Travel copy · PDF"))
             c.to(MOVE, "Check your place and notes", WpIcons.highlighter)

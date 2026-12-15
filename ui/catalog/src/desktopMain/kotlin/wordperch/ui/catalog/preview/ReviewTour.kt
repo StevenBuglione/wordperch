@@ -83,13 +83,22 @@ private class Script(val fixed: Viewport?) {
         begin("Browse an author", Viewport.TV, "Mae Linden · 58 books") { sampleAt(AUTHOR) }
         step("Browse all 58 books") { journey.authorVisit?.open("Books") }
         step("Find a series") { journey.authorVisit?.query?.setTextAndPlaceCursorAtEnd("North Line") }
-        step("Follow the reading order") { journey.authorVisit?.open("The North Line") }
+        step("Follow the reading order") { openSeries("The North Line") }
         step("Look inside Northbound") {
-            journey.book = volumesIn("The North Line").first()
-            journey.authorVisit?.selected = titles[journey.book]
-            visit(DETAIL)
+            inspectVolume(northLine.first())
         }
         step("Back to the same series") { back() }
+
+        begin("Find your next book", Viewport.TV, "Browse the library") { sampleAt(FIND) }
+        step("Search for North") { journey.catalogSearch.type("north") }
+        step("Choose The North Line") {
+            val results = searchCatalog("north")
+            journey.catalogSearch.open(this, results.first { it.kind == ResultKind.SERIES })
+        }
+        step("See what follows Signal Fire") { inspectVolume(northLine[3]) }
+        step("Return to book three") { back() }
+        step("Finish Signal Fire") { journey.seriesVisit!!.complete(journey, northLine[2]) }
+        step("Start Cold Iron") { journey.book = northLine[3]; visit(PAGE) }
 
         begin("Explore the story", Viewport.SMALL, "Return to the page") { sampleAt(PAGE).apply { journey.beat = 24 } }
         step("Open X-Ray") { visit(XRAY) }

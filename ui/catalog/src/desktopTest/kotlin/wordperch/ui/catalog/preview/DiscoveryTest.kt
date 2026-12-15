@@ -29,7 +29,7 @@ class DiscoveryTest {
         runOnIdle { assertEquals(3,j.book); assertEquals(0,j.beat); assertEquals(1,j.chapter) }
         tap("Back")
         onNodeWithContentDescription("Open " + titles[3]).assertIsDisplayed()
-        runOnIdle { assertEquals(listOf(0,1), j.alsoReading) }
+        runOnIdle { assertEquals(listOf(0,1,northLine[2]), j.alsoReading) }
         tap(BOOK)
         tap("Resume")
         runOnIdle { assertEquals(5,j.beat); assertEquals(7,j.chapter); assertFalse(j.playing) }

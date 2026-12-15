@@ -56,10 +56,26 @@ internal fun renderReview(folder: File) {
                     frame.w * scale, frame.h * scale, scale.toFloat()) {
                     Review(c, frame, paper, still = true)
                 }
+                if (p == Place.FIND || p == Place.SERIES) {
+                    fun extra(label: String, sample: Conversation) {
+                        capture(folder, "$tag-$label", frame.w * scale, frame.h * scale, scale.toFloat()) {
+                            Review(sample, frame, paper = false, still = true)
+                        }
+                    }
+                    if (p == Place.FIND) {
+                        for ((label, query) in listOf("results" to "north", "author" to "mae", "typo" to "nroth line", "empty" to "winter sun"))
+                            extra(label, sampleAt(p).apply { journey.catalogSearch.type(query) })
+                    } else {
+                        extra("new", sampleAt(p).apply { journey.startFresh() })
+                        extra("next", sampleAt(p).apply { journey.seriesVisit!!.complete(journey, northLine[2]) })
+                        extra("complete", sampleAt(p).apply { northLine.forEach { journey.markRead(it) } })
+                        extra("missing", sampleAt(Place.HOME).apply { openSeries("The Glass House") })
+                    }
+                }
                 if (p == Place.AUTHOR) {
                     for (page in listOf("Books", "The North Line")) {
                         val sample = sampleAt(p)
-                        sample.journey.authorVisit?.open(page)
+                        if (page == "Books") sample.journey.authorVisit?.open(page) else sample.openSeries(page)
                         val suffix = if (page == "Books") "all" else "series"
                         capture(folder, "$tag-$suffix", frame.w * scale, frame.h * scale, scale.toFloat()) {
                             Review(sample, frame, paper = false, still = true)

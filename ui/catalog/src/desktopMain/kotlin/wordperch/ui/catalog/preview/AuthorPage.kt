@@ -37,8 +37,6 @@ internal class AuthorVisit(val origin: Int, val credit: String?) {
     var options by mutableStateOf(false)
     val overview = ScrollState(0)
     var grid = LazyGridState()
-    // A series can be entered from its shelf or from a matching search.
-    private var searchGrid: LazyGridState? = null
     fun matchingSeries(): String? {
         val text = query.text.trim().toString()
         if (page != "Books" || text.isEmpty()) return null
@@ -46,13 +44,8 @@ internal class AuthorVisit(val origin: Int, val credit: String?) {
     }
 
     fun open(label: String) {
-        if (label == matchingSeries()) {
-            searchGrid = grid
-        } else {
-            searchGrid = null
-            sort = 0
-            query = TextFieldState()
-        }
+        sort = 0
+        query = TextFieldState()
         page = label
         selected = null
         grid = LazyGridState()
@@ -60,7 +53,6 @@ internal class AuthorVisit(val origin: Int, val credit: String?) {
     }
     fun results(): List<Int> {
         val key = page ?: return books
-        if (key in series) return volumesIn(key)
         val text = query.text.trim().toString()
         val matches = shelves.getValue(key).filter { id ->
             titles[id].contains(text, true) || sampleBooks[id].series?.contains(text, true) == true
@@ -75,14 +67,7 @@ internal class AuthorVisit(val origin: Int, val credit: String?) {
         if (options) { options = false; return true }
         val key = page ?: return false
         selected = key
-        val prior = searchGrid
-        if (prior == null) {
-            page = null
-        } else {
-            grid = prior
-            searchGrid = null
-            page = "Books"
-        }
+        page = null
         return true
     }
 }
@@ -122,7 +107,7 @@ private fun AuthorContent(c: Conversation) {
                     Button(if (visit.options) WpIcons.x else WpIcons.ellipsis, "Author options", size = if (tv) 64 else 44) {
                         visit.options = !visit.options
                     }
-                } else if (page !in visit.series) {
+                } else {
                     val order = listOf("Newest", "Oldest", "Title")[visit.sort]
                     Row(Modifier.heightIn(min = if (tv) 64.dp else 44.dp).action("Sort by $order") {
                         visit.sort = (visit.sort + 1) % 3
@@ -143,8 +128,7 @@ private fun AuthorContent(c: Conversation) {
         }
         val edge = inset - view.side.dp
         if (page != null) {
-            val ordered = page in visit.series
-            if (!ordered) Box(Modifier.padding(horizontal = edge)) { Field(visit.query, "Search by title or series") }
+            Box(Modifier.padding(horizontal = edge)) { Field(visit.query, "Search by title or series") }
             val text = visit.query.text.toString()
             val results = remember(page, text, visit.sort) { visit.results() }
             // Changing a filter starts at the top. Re-entering the same results keeps the saved grid.
@@ -158,13 +142,13 @@ private fun AuthorContent(c: Conversation) {
             }
             val columns = when { tv -> 7; view.wide -> 6; view.short -> 5; view.split -> 4; else -> 3 }
             Row(Modifier.fillMaxWidth().padding(horizontal = edge), verticalAlignment = Alignment.CenterVertically) {
-                WpText(if (ordered) "In reading order" else if (results.isEmpty()) "No titles found" else
+                WpText(if (results.isEmpty()) "No titles found" else
                     "${results.size} " + if (results.size == 1) "book" else "books", meta, wp.colors.text2,
                     Modifier.padding(vertical = spacing))
                 visit.matchingSeries()?.let { series ->
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.heightIn(min = if (tv) 68.dp else 44.dp)
-                        .action("Reading order for $series", initial = returning == series) { visit.open(series) }
+                        .action("Reading order for $series", initial = returning == series) { c.openSeries(series) }
                         .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         WpText("$series · Reading order", meta, ink)
                         WpIconView(WpIcons.chevronRight, meta, dim, Modifier.padding(start = 4.dp))
@@ -179,8 +163,8 @@ private fun AuthorContent(c: Conversation) {
                         val target = titles[id]
                         Column(Modifier.fillMaxWidth().action(target, radius,
                             initial = returning == target || returning == null && n == 0 && text.isEmpty()) { open(id, target) }) {
-                            AuthorJacket(id, this@BoxWithConstraints.maxWidth.value.toInt())
-                            WpText(if (ordered) "Book ${n + 1}" else sampleBooks[id].year.toString(),
+                            ShelfJacket(id, this@BoxWithConstraints.maxWidth.value.toInt())
+                            WpText(sampleBooks[id].year.toString(),
                                 meta, dim, Modifier.padding(top = 6.dp))
                         }
                     }
@@ -213,14 +197,14 @@ private fun AuthorContent(c: Conversation) {
                             val token = if (series) target else "$label/$target"
                             Column(Modifier.width(width.dp).action(target, radius,
                                 initial = returning == token || returning == null && label == "Books" && id == entries.first()) {
-                                if (series) visit.open(target) else open(id, token)
+                                if (series) c.openSeries(target) else open(id, token)
                             }) {
                                 if (series) {
                                     val volumes = volumesIn(target)
                                     CoverStack(volumes, width)
                                     WpText(target, bodySize, ink, Modifier.padding(top = spacing * .5f), FontWeight.Medium)
                                     WpText("${volumes.size} books", meta, wp.colors.text2)
-                                } else AuthorJacket(id, width)
+                                } else ShelfJacket(id, width)
                             }
                         }
                     }
@@ -233,7 +217,7 @@ private fun AuthorContent(c: Conversation) {
 
 /** Equal focus bounds keep Down on the same column when a jacket is slightly shorter. */
 @Composable
-private fun AuthorJacket(id: Int, width: Int) {
+internal fun ShelfJacket(id: Int, width: Int) {
     Box(Modifier.width(width.dp).aspectRatio(.68f).clearAndSetSemantics { }, Alignment.Center) {
         Jacket(id, width)
     }
@@ -266,7 +250,7 @@ private fun AuthorIntro(visit: AuthorVisit, edge: Dp) {
 }
 
 @Composable
-private fun CoverStack(ids: List<Int>, width: Int) {
+internal fun CoverStack(ids: List<Int>, width: Int) {
     val stack = ids.take(3)
     val face = (width * .78f).toInt()
     Box(Modifier.width(width.dp).height((width * 1.24f).dp).clearAndSetSemantics { }, Alignment.Center) {

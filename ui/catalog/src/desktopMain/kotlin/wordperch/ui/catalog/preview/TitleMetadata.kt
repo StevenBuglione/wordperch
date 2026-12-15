@@ -9,6 +9,12 @@ import wordperch.client.ShelfBook
 
 /** Use the same metadata contract as the reader, with in-memory, fictional editions only. */
 private val crossingMinutes = listOf(24, 28, 25, 33, 22, 30, 30)
+internal fun crossingProgress(chapter: Int): Int {
+    val total = crossingMinutes.sum()
+    val left = if (chapter == crossingMinutes.size) 12 else crossingMinutes.drop(chapter - 1).sum()
+    return (total - left) * 100 / total
+}
+
 private val recordingMinutes = listOf(
     listOf(47, 62, 51), listOf(65, 39, 54), listOf(38, 46, 42),
     listOf(32, 28, 34), listOf(46, 52, 39), listOf(24, 30, 27)
@@ -36,7 +42,7 @@ internal fun Journey.sampleEdition(): DisplayBookDetail {
         book = DisplayBook(book.toString(), entry.title, "Home library", entry.author, coverPath = "",
             chapter = if (started) chapter else null, chapters = sections.size.takeIf { it > 0 },
             words = total?.times(250), wordsLeft = remaining?.times(250), minutes = total, minutesLeft = remaining,
-            progressPercent = if (remaining != null && total != null) (total - remaining) * 100 / total else 0),
+            progressPercent = progress(book)),
         canRead = true, sections = sections, series = series,
         about = BookAbout(entry.summary, listOf(entry.genre), entry.year, listOf(entry.author),
             language = "en", pages = when (book) { 0 -> 224; 1 -> 288; else -> null }, words = total?.times(250L))

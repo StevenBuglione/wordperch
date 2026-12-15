@@ -180,7 +180,7 @@ private fun LibraryMenu(c: Conversation) {
             }
             Spacer(Modifier.height(8.dp))
             ShelfLink("Book explorer", WpIcons.bookOpen) { j.libraryTools = false; j.book = 0; c.study.browse() }
-            ShelfLink("The Harbour novels", WpIcons.library) { j.book = 0; c.visit(SERIES) }
+            ShelfLink("Series", WpIcons.library) { j.search(seriesOnly = true) }
             ShelfLink("Genres & tags", WpIcons.list) { c.visit(GENRE) }
             ShelfLink("Scan a passage", WpIcons.scanText) { c.visit(SCAN) }
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))

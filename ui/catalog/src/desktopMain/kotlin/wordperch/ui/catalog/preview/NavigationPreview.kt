@@ -80,7 +80,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
             when(root) {
                 BOOKS -> Button(WpIcons.penLine,"Write", size=sz, glyph=sz/2) { c.visit(EDITOR) }
                 CHATS -> Button(WpIcons.penLine,"New chat", size=sz, glyph=sz/2) { c.discuss() }
-                else -> Button(WpIcons.search,"Search",flat=true,size=sz,glyph=sz/2) { c.visit(FIND) }
+                else -> Button(WpIcons.search,"Search",flat=true,size=sz,glyph=sz/2) { c.journey.search() }
             }
             Avatar(c)
         }

@@ -64,6 +64,12 @@ def check(page, origin):
         page.locator("#forward").click()
         expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
 
+    # Browsing the following volume must leave the current book available until it is completed.
+    for caption in ["Browse the library", "Search for North", "Choose The North Line",
+                    "See what follows Signal Fire", "Return to book three", "Finish Signal Fire", "Start Cold Iron"]:
+        page.locator("#forward").click()
+        expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
+
     # Stepping through unrelated parts of the tour reconstructs the scripted workspace.
     position.select_option(label=next(text for text in position.locator("option").all_text_contents()
                                       if text.endswith("Read privately on the phone")))

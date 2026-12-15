@@ -24,7 +24,7 @@ See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issue
 
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about six and a half minutes at normal speed. The 112 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, explores a six-book series, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about seven minutes at normal speed. The 119 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, searches for a series, finishes a book and starts the next, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
@@ -42,6 +42,13 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - The selected cover supplies the frosted color on Home, Details and the book’s study surfaces. Chapters use type, progress and time. The quill identifies the author. Characters use a compass, a gate or a map based on their role. The review bundles no scene images or portraits.
 - Jump to **Meet the cast** in the guided tour. Compare a new book with the same book after chapters two and six. Follow Mara twice to see her profile grow with the evidence.
 - In **Browse an author**, open Mae Linden’s biography with **More**. Browse **Books**, **Series**, **Standalone novels** and **Short stories**. Choose **See all 58** and search for “North Line”. Use the reading order link, open *Northbound*, then go back to the series, search results and author overview. On the overview, the **Series** shelf also opens reading order directly. Compare with the single title by Ada Wren from *Orchard* in Library.
+
+## Find your next book
+
+- Choose **Series** to see *Signal Fire*, book three of *The North Line*, at 45%. **Resume** opens the short sample at its saved word with playback paused. **Up next** lets you inspect *Cold Iron*. Back preserves the current book. Tap **Mark as read** to move to book four, or **Undo** to restore the previous place. **Read again** starts the first book of a completed series. These actions change only the current example.
+- Open **Library → Library options → Series** for a list of all six series. *The Glass House* has six jackets and an expected seventh book missing from the sample library. There is no invented title or link for that gap. Use **Series information** to jump to the description and author.
+- Choose **Search** from Home or Library. With the preview focused, try **/** or **Ctrl/Cmd + K** on those pages. Try “north”, “Mae”, “north line book 2”, “nroth line” and “winter sun”. Open a result, go back and clear the search. Compare the remote keyboard with the phone list and tablet shelves. Open **Search options** to sort, switch to a table, browse genres, or visit the separate scan and passage examples.
+- In the tour, choose **Find your next book**. The scripted example browses the next volume before finishing the current one. The search and the local correction example use synthetic metadata. They never contact the server. Notes, people, voice, recents and real typo handling in the shipping search have separate implementations.
 
 ## Try the reader
 

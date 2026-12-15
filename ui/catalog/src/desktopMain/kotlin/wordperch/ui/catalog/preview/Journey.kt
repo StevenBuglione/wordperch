@@ -25,7 +25,7 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     FRESH(Shelf.BROWSE, "Home before first read"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
     PODCAST(Shelf.BROWSE, "Podcast detail"), COLLECTION(Shelf.BROWSE, "Inside a collection"),
     PERSONALIZE(Shelf.BROWSE, "Edit Home"), LIBRARY(Shelf.BROWSE, "Library"), DETAIL(Shelf.BROWSE, "Book detail"),
-    FIND(Shelf.BROWSE, "Search & sort"), SCAN(Shelf.BROWSE, "Scan a passage"), AUTHOR(Shelf.BROWSE, "Author"),
+    FIND(Shelf.BROWSE, "Search"), SCAN(Shelf.BROWSE, "Scan a passage"), AUTHOR(Shelf.BROWSE, "Author"),
     SERIES(Shelf.BROWSE, "Series"), COPIES(Shelf.BROWSE, "Editions"), MATCH(Shelf.BROWSE, "Match copies"),
     MOVE(Shelf.BROWSE, "Carry over notes"), LOAN(Shelf.BROWSE, "Borrow & return"), YEAR(Shelf.BROWSE, "Year in books"),
     PAGE(Shelf.READ, "Page"), FOCUS(Shelf.READ, "Focus"), LISTEN(Shelf.READ, "Listen"),
@@ -144,6 +144,17 @@ internal class Journey {
     var returnCredit: String? = null
     var revealCast by mutableStateOf(false)
     var authorVisit: AuthorVisit? = null
+    var seriesVisit: SeriesVisit? = null
+    private val globalSearch = CatalogSearch()
+    private val seriesSearch = CatalogSearch(seriesOnly = true)
+    var catalogSearch = globalSearch
+        private set
+    var focusQuery by mutableStateOf(false)
+    fun search(seriesOnly: Boolean = false, focus: Boolean = false) {
+        catalogSearch = if (seriesOnly) seriesSearch else globalSearch
+        focusQuery = focus
+        show(Place.FIND)
+    }
     var detailSection by mutableIntStateOf(0)
     var homeDepth by mutableIntStateOf(0)
     private val shelfPositions = mutableMapOf<String, androidx.compose.foundation.ScrollState>()
@@ -184,15 +195,34 @@ internal class Journey {
 
     var book by mutableIntStateOf(0)
     // Looking up a book is independent of reading it. Every book keeps its own place.
-    private val inProgress = mutableStateListOf(0, 1, 3)
+    private val inProgress = mutableStateListOf(0, 1, 3, northLine[2])
+    private val completed = mutableStateListOf(northLine[0], northLine[1])
     private val positions = mutableStateMapOf(0 to 7)
-    private val beats = mutableStateMapOf<Int, Int>()
+    private val beats = mutableStateMapOf(northLine[2] to 5)
+    fun finished(id: Int) = id in completed
+    fun markRead(id: Int): Int {
+        val index = inProgress.indexOf(id)
+        inProgress.remove(id)
+        if (!finished(id)) completed.add(id)
+        return index
+    }
+    fun undoRead(id: Int, index: Int) {
+        completed.remove(id)
+        if (index >= 0 && id !in inProgress) inProgress.add(index.coerceAtMost(inProgress.size), id)
+    }
+    fun progress(id: Int): Int = when {
+        finished(id) -> 100
+        !started(id) -> 0
+        id == 0 -> crossingProgress(chapterOf(id))
+        else -> ((beats[id] ?: 0) * 100 / excerpts[id].split(" ").lastIndex.coerceAtLeast(1)).coerceIn(0, 99)
+    }
     val lastRead get() = inProgress.firstOrNull()
     val alsoReading get() = inProgress.drop(1)
     fun started(id: Int) = id in inProgress
     fun chapterOf(id: Int) = positions[id] ?: 1
     fun startFresh() {
         inProgress.clear()
+        completed.clear()
         positions.clear()
         beats.clear()
     }
@@ -287,6 +317,10 @@ internal class Journey {
         away = false
         if (current == next) return
         if (next in readingPlaces && book != lastRead) {
+            if (completed.remove(book)) {
+                positions.remove(book)
+                beats.remove(book)
+            }
             inProgress.remove(book)
             inProgress.add(0, book)
         }
@@ -303,7 +337,13 @@ internal class Journey {
                 returnCredit = previous.credit
             } else authorVisit = AuthorVisit(book, returnCredit)
         }
-        if (current == Place.AUTHOR && next == Place.DETAIL) {
+        if (next == Place.SERIES) {
+            val name = checkNotNull(sampleBooks[book].series)
+            val previous = seriesVisit?.takeIf { next in path }
+            if (previous?.name != name) seriesVisit = SeriesVisit(name, previous?.origin ?: book)
+            book = checkNotNull(seriesVisit).origin
+        }
+        if ((current == Place.AUTHOR || current == Place.SERIES) && next == Place.DETAIL) {
             // Preserve the open catalogue, including a search or a particular series.
             path.add(next)
         } else if (next in path) {
@@ -323,6 +363,7 @@ internal class Journey {
             detailSection = 0
             return
         }
+        if (current == Place.FIND && catalogSearch.back()) return
         if (current == Place.AUTHOR && authorVisit?.back() == true) return
         if (libraryTools) { libraryTools = false; return }
         if (choosingMode) { choosingMode = false; return }
@@ -336,7 +377,9 @@ internal class Journey {
         }
         if (path.isNotEmpty()) {
             val left = path.removeLast()
-            if (current == Place.AUTHOR || left == Place.AUTHOR) authorVisit?.let {
+            if (current == Place.SERIES || left == Place.SERIES && current == Place.DETAIL) {
+                seriesVisit?.let { book = it.origin }
+            } else if (current == Place.AUTHOR || left == Place.AUTHOR) authorVisit?.let {
                 book = it.origin
                 returnCredit = it.credit
             }
@@ -371,7 +414,7 @@ internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     if (place.shelf == Shelf.OPERATIONS) visit(Place.ADMIN)
     if (place == Place.AUTH_CODE || place == Place.EXPIRED) journey.provider = 4
     if (place == Place.UNLINK) journey.toggle("Group these copies")
-    if (place == Place.SERIES) journey.book = 1
+    if (place == Place.SERIES) journey.book = northLine[2]
     if (place == Place.AUTHOR) journey.book = 0
     if (place == Place.OUTLINE) {
         journey.blocks.addAll(listOf("Heading","Checklist","Link to character","Table").map(::NoteBlock))

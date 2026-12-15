@@ -316,6 +316,7 @@ private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier
     val type = when { tv -> 30f; view.split -> 18f; else -> 16f }
     val label = when {
         data.audio -> if (j.listening) "Pause" else "Play"
+        j.finished(data.id) -> "Read again"
         data.started -> "Resume"
         else -> "Read"
     }

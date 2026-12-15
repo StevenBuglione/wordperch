@@ -108,7 +108,7 @@ private fun Printed(c: Conversation, title: String, ids: List<Int>, up: FocusReq
 private fun OtherBooks(c: Conversation, variant: Boolean, primary: FocusRequester, first: FocusRequester) {
     val j = c.journey
     val others = j.alsoReading
-    val unread = recentBooks.filterNot(j::started)
+    val unread = recentBooks.filterNot { j.started(it) || j.finished(it) }
     val available = unread.filterNot { j.enabled("savedBook$it") }
     val themed = if (variant) listOf(5, 6, 4, 2, 0, 1, 3).filter { it in available } else emptyList()
     val saved = unread.filter { j.enabled("savedBook$it") }

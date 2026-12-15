@@ -18,8 +18,8 @@ class AuthorPageTest {
         mae.sort = 1
         assertEquals("Blue Glass", titles[mae.results().first()])
         for (series in mae.series) {
-            mae.open(series)
-            assertEquals((1..mae.results().size).toList(), mae.results().map { sampleBooks[it].volume })
+            val volumes = SeriesVisit(series, 0).ids
+            assertEquals((1..volumes.size).toList(), volumes.map { sampleBooks[it].volume })
         }
         assertEquals(listOf(3), AuthorVisit(3, null).books)
     }
@@ -34,7 +34,7 @@ class AuthorPageTest {
         onNodeWithText("6 books").assertIsDisplayed()
         tap("Reading order for The North Line")
         onNodeWithText("In reading order").assertIsDisplayed()
-        tap("Northbound")
+        tap("Signal Fire")
         tap("Back")
         onNodeWithText("In reading order").assertIsDisplayed()
         tap("Back")
@@ -61,11 +61,13 @@ class AuthorPageTest {
         press(Key.DirectionRight)
         focus("The North Line")
         press(Key.Enter)
-        focus("Northbound")
-        press(Key.DirectionRight)
+        focus("Resume")
+        press(Key.DirectionDown)
+        focus("Signal Fire")
+        press(Key.DirectionLeft)
         focus("The Lost Car")
         press(Key.Enter)
-        focus("Read")
+        focus("Read again")
         press(Key.Escape)
         focus("The Lost Car")
         press(Key.Escape)

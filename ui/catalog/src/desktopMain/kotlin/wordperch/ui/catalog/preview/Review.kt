@@ -58,6 +58,12 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     c.walk.playing = false
                     if (c.lab.visible) c.lab.touring=false
+                    if (frame != Viewport.TV && c.journey.current in listOf(Place.HOME, Place.LIBRARY, Place.MIX)
+                        && !c.journey.profileOpen && !c.study.active && !c.lab.visible
+                        && (it.key == Key.Slash || it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed))) {
+                        c.journey.search(focus = true)
+                        return@onPreviewKeyEvent true
+                    }
                     if (it.key == Key.Escape) {
                         if (!c.lab.visible && frame == Viewport.TV && c.journey.privateTask != null) c.endPersonalView()
                         else c.back()
