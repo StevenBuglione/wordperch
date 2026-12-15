@@ -89,7 +89,7 @@ internal fun SearchPrompt(c: Conversation) {
 }
 
 @Composable
-internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boolean = false) {
+internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boolean = false, active: Boolean = true) {
     val s = c.journey.catalogSearch
     val tv = wp.isTv
     val manager = LocalFocusManager.current
@@ -100,7 +100,7 @@ internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boole
     val field = when {
         s.seriesOnly -> hint
         view.w < 380 -> "Find a book…"
-        view.w < 600 -> "Search your library"
+        quick || view.w < 600 -> "Search your library"
         else -> "Title, author or description"
     }
     fun submit() {
@@ -108,16 +108,21 @@ internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boole
         val selected = matches.getOrNull(s.highlighted)
         if (selected != null) s.open(c, selected) else s.submit()
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = if (view.short) 4.dp else if (tv) 19.dp else 10.dp),
+    Row(Modifier.fillMaxWidth().padding(vertical = when {
+        quick -> 0.dp
+        view.short -> 4.dp
+        tv -> 19.dp
+        else -> 10.dp
+    }),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 6.dp)) {
         if (!quick) Button(WpIcons.chevronLeft, "Back", flat = !tv, size = size, glyph = size / 2) { c.back() }
         val radius = RoundedCornerShape(if (quick) 16.dp else 26.dp)
         Row(Modifier.weight(1f).background(ink.copy(if (tv || quick) 0f else .083f), radius)
-            .padding(start = if (quick) 4.dp else 13.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically,
+            .padding(start = if (quick) 44.dp else 13.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 8.dp)) {
             val longQuery = view.w < 650 && !s.editing && s.query.text.length > 21
-            if (!longQuery) WpIconView(WpIcons.search, if (tv) 38f else 20f, wp.colors.text2)
-            val textSize = when { tv -> 42f; quick -> 21f; longQuery -> 16f; else -> 17f }
+            if (!quick && !longQuery) WpIconView(WpIcons.search, if (tv) 38f else 20f, wp.colors.text2)
+            val textSize = when { tv -> 42f; quick -> 18f; longQuery -> 16f; else -> 17f }
             BasicTextField(s.query, Modifier.weight(1f).heightIn(min = size.dp)
                 .padding(vertical = if (view.w < 650 && !s.editing && !blank) 6.dp else 0.dp).focusRequester(request)
                 .onFocusChanged { if (it.isFocused && !tv) s.editing = true }
@@ -153,6 +158,7 @@ internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boole
                 manager.clearFocus()
                 s.voice = true
             }
+            if (quick && blank) Button(WpIcons.x, "Close search", flat = true, glyph = 18) { c.back() }
         }
         if (tv && !s.seriesOnly) Button(WpIcons.smartphone, "Type on phone", size = size, glyph = 32) { c.phoneSearch() }
         if (!quick) Button(if (s.options) WpIcons.x else WpIcons.ellipsis, "Search options", flat = !tv, size = size, glyph = size / 2) {
@@ -160,8 +166,8 @@ internal fun QueryBar(c: Conversation, matches: List<LibraryMatch>, quick: Boole
             s.options = !s.options
         }
     }
-    LaunchedEffect(Unit) {
-        if ((c.journey.focusQuery || quick) && !tv) {
+    LaunchedEffect(active) {
+        if (active && (c.journey.focusQuery || quick) && !tv) {
             c.journey.focusQuery = false
             request.requestFocus()
         }

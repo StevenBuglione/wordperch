@@ -31,6 +31,7 @@ internal enum class Viewport(val label: String, val device: Device, val w: Int, 
     COMPACT("Narrow web", Device.WEB, 600, 760),
     TV("TV", Device.TV, 1920, 1080, 62, 62, 96);
 
+    val web get() = device == Device.WEB
     val portraitTablet get() = device == Device.TABLET && w < h
     val short get() = h < 500
     val wide get() = w >= 1000
@@ -61,7 +62,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     if (frame != Viewport.TV && c.journey.current in listOf(Place.HOME, Place.LIBRARY, Place.MIX)
                         && !c.journey.profileOpen && !c.study.active && !c.lab.visible
                         && (it.key == Key.Slash || it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed))) {
-                        c.journey.search(focus = true, quick = frame == Viewport.WEB)
+                        c.journey.search(focus = true, quick = frame.web)
                         return@onPreviewKeyEvent true
                     }
                     if (it.key == Key.Escape) {

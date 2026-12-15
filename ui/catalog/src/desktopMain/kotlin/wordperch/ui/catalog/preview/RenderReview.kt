@@ -34,6 +34,23 @@ internal fun renderReview(folder: File) {
         }
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
+            if (only == listOf("WEB_SEARCH_MOTION")) {
+                var index = 0
+                for (frame in frames.filter { it.web }) for (shelf in listOf(Place.HOME, Place.LIBRARY)) {
+                    if (index++ % count != shard) continue
+                    val c = sampleAt(shelf)
+                    val label = "${frame.name.lowercase()}-${shelf.name.lowercase()}-search"
+                    capture(folder, label, frame.w, frame.h, frames = 96, advance = { tick ->
+                        when (tick) {
+                            12 -> c.journey.search(quick = true)
+                            30 -> c.journey.catalogSearch.type("nor")
+                            40 -> c.journey.catalogSearch.type("north")
+                            68 -> c.back()
+                        }
+                    }) { Review(c, frame, paper = false, still = false) }
+                }
+                return
+            }
             if (only == listOf("SEARCH_MOTION")) {
                 for ((i, frame) in frames.withIndex()) {
                     if (i % count != shard) continue

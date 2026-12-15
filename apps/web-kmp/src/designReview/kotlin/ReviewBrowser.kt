@@ -67,7 +67,7 @@ private class BrowserReview {
         } else {
             if (display == Viewport.TV || j.current !in listOf(Place.HOME, Place.LIBRARY, Place.MIX)) return false
             tour.pause(interacting = true)
-            j.search(focus = true, quick = display == Viewport.WEB)
+            j.search(focus = true, quick = display.web)
         }
         return true
     }

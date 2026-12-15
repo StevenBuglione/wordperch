@@ -35,7 +35,7 @@ private class Script(val fixed: Viewport?) {
 
     fun searchStory() {
         begin("Find a book from memory", Viewport.PHONE, "Start on Home") { sampleAt(HOME) }
-        val quick = frame == Viewport.WEB
+        val quick = frame.web
         step("Open Search") { journey.search(quick = quick) }
         step("Describe it by voice") { journey.catalogSearch.voice = true }
         step("See why The Last Light matches") {
@@ -56,7 +56,7 @@ private class Script(val fixed: Viewport?) {
         step("Return to Home") { back() }
 
         begin("Quick lookup", Viewport.WEB, "Find something from Library") { sampleAt(LIBRARY) }
-        val desktop = frame == Viewport.WEB
+        val desktop = frame.web
         step("See matches as you type") {
             journey.search(quick = desktop)
             journey.catalogSearch.apply { editing = true; type("nor") }

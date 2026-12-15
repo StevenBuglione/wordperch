@@ -48,7 +48,7 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 Choose a display, then **Search & return** in the desktop sidebar or the browser’s **…** menu. A link ending in `#display=PHONE&example=HOME&tour=SEARCH&at=0` opens the 28-step tour paused. Press Play, pause to interact, or jump to any step. The tour uses the selected display throughout, including a brief phone companion view on TV.
 
 - **Find a book from memory.** Preview voice input, check the reading evidence on *The Last Light*, open the book and return. Try “nroth line”, accept the spelling suggestion, narrow to Books, inspect *Signal Fire*, then return to the same filter and cover.
-- **Quick lookup.** On wide web, try **/** or **Ctrl/Cmd + K** from Home or Library. Type “north”, use the arrow keys and Enter to open a result, or choose **See all results**. Escape returns one step. Inspect the audiobook, look up “Jory” and open a chapter reference. Phone and tablet suggestions collapse into the full results when you submit.
+- **Quick lookup.** On wide and narrow web, select the magnifying glass or use **/** or **Ctrl/Cmd + K** from Home or Library. The search field expands in the header while the shelf stays in place. Click outside or press Escape to collapse the field. Type “north”, use the arrow keys and Enter to open a result, or choose **See all results**. Inspect the audiobook, look up “Jory” and open a chapter reference. Phone and tablet suggestions collapse into the full results when you submit.
 - **Personal searches.** Open Search options and turn on **Include my notes**. Try “trust” and open the original note. Submitted searches and opened matches can appear in Recent. Clear one or all. The review keeps history only in memory and skips it while notes are enabled. Changing profiles clears it. The TV omits notes and recent queries.
 - **Search from the couch.** Choose **Type on phone** and switch to the companion. Edit the sample or try “What comes after Signal Fire?” and choose **Show on TV**. Cancel to discard the draft. Only submission updates the TV query.
 
@@ -199,6 +199,7 @@ WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=journeys tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=journeys WP_FLOWS=FIND tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=journeys WP_FLOWS=SEARCH_MOTION tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=journeys WP_FLOWS=WEB_SEARCH_MOTION tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=reading tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=reading-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
@@ -210,7 +211,7 @@ WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -
 
 The reading pass writes 336 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across twelve displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
 
-The journeys pass writes captures under `ui/catalog/build/catalog/journeys`. It covers all twelve frames in both appearance modes with additional states and companion screens. Use `SEARCH_MOTION` for 108 frames per display at 30 fps, from the selected search result to its centered title and back. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes captures under `ui/catalog/build/catalog/journeys`. It covers all twelve frames in both appearance modes with additional states and companion screens. Use `SEARCH_MOTION` for 108 frames per display at 30 fps, from the selected search result to its centered title and back. Use `WEB_SEARCH_MOTION` for 96 frames each of Home and Library on wide and narrow web. Inspect the header opening, suggestions and dismissal while the shelves stay still. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
 The conversation and study pass writes 823 stills in `ui/catalog/build/catalog/intelligence`. These include
 twelve device frames and nine controller views. The motion, paired,

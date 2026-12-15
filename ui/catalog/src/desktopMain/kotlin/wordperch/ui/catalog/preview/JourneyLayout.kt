@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.*
@@ -32,7 +33,11 @@ internal fun Place.privateOnTv() = this in privateViews || adminOnly ||
     this in listOf(PRIVACY, IDENTITY, LINKS, NOTE_PREFS, DEBRIEF, REVISIONS, SUGGESTIONS, OUTBOX, QUOTE_CARD, SAVED_VIEW, REQUEST)
 
 @Composable
-internal fun JourneyView(c: Conversation, place: Place) {
+internal fun JourneyView(c: Conversation, route: Place) {
+    val search = c.journey.catalogSearch
+    // Preserve the shelf's composition, scroll and entrance animation while the web field opens.
+    val lookup = route == FIND && view.web && search.quick && !search.voice && !search.phone
+    val place = if (lookup) search.origin else route
     val tv = wp.isTv
     val ms = if (wp.reduceMotion) 0 else 225
     val group = when {
@@ -40,6 +45,14 @@ internal fun JourneyView(c: Conversation, place: Place) {
         place.shelf == Shelf.PERSONAL -> SETTINGS
         else -> place
     }
+    val expansion = remember(group) { Animatable(if (lookup) 1f else 0f) }
+    LaunchedEffect(group, lookup, ms) {
+        val target = if (lookup) 1f else 0f
+        if (ms == 0) expansion.snapTo(target)
+        else if (target != expansion.value) expansion.animateTo(target,
+            tween(if (lookup) 265 else 190, easing = FastOutSlowInEasing))
+    }
+    val showLookup = lookup || expansion.value > 0f
     val entering = remember(group) { Animatable(if (ms == 0) 1f else 0f) }
     LaunchedEffect(group) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
     Box(Modifier.fillMaxSize().background(canvas).onGloballyPositioned { c.journey.motion.root = it }) {
@@ -58,9 +71,11 @@ internal fun JourneyView(c: Conversation, place: Place) {
                 CoverLight(j.book, false)
             }
         }
-        CompositionLocalProvider(LocalTarget provides tv, LocalCovers provides j.motion) {
+        CompositionLocalProvider(LocalTarget provides tv, LocalCovers provides j.motion,
+            LocalLookupExpansion provides expansion.value.takeIf { showLookup }) {
             key(group) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
+                val behind = if (showLookup) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false } else Modifier
+                Box(Modifier.fillMaxSize().then(behind).graphicsLayer {
                     alpha = entering.value
                     translationY = 9.dp.toPx() * (1f - entering.value)
                 }) {
@@ -85,7 +100,8 @@ internal fun JourneyView(c: Conversation, place: Place) {
                     }
                 }
             }
-            MovingCover(j, place)
+            if (showLookup) SearchPage(c, expansion.value, lookup)
+            MovingCover(j, route)
             if (c.journey.profileOpen) ProfileMenu(c)
         }
     }

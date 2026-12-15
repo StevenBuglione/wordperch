@@ -1,5 +1,7 @@
 package wordperch.ui.catalog.preview
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -44,6 +46,48 @@ class SearchJourneyTest {
         j.startFresh()
         assertTrue(lookup(j, "one hour for each line").isEmpty())
         assertTrue(lookup(j, "Jory").isEmpty())
+    }
+
+    @Test fun webLookupNeverFadesTheShelfEvenWhenReversed() = runDesktopComposeUiTest(1440,900) {
+        val c = sampleAt(HOME)
+        setContent { Review(c, Viewport.WEB, false, false) }
+        fun shelfPixels(): List<Color> {
+            val image = onRoot().captureToImage().toPixelMap()
+            return (100..780 step 40).flatMap { y -> (100..900 step 80).map { x -> image[x, y] } }
+        }
+        val before = shelfPixels()
+        assertTrue(before.distinct().size > 10)
+        mainClock.autoAdvance = false
+        try {
+            onNodeWithContentDescription("Search").performClick()
+            mainClock.advanceTimeBy(112)
+            runOnIdle { assertEquals(FIND, c.journey.current) }
+            assertEquals(before, shelfPixels())
+            runOnIdle { c.back() }
+            mainClock.advanceTimeBy(64)
+            assertEquals(before, shelfPixels())
+            runOnIdle { c.journey.search(quick = true) }
+            mainClock.advanceTimeBy(340)
+            onNodeWithContentDescription("Books, series, authors, audio").assertIsFocused()
+            assertEquals(before, shelfPixels())
+            onNodeWithContentDescription("Close search").performClick()
+            mainClock.advanceTimeBy(260)
+            onNodeWithContentDescription("Search").assertIsDisplayed()
+            assertEquals(before, shelfPixels())
+        } finally {
+            mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun narrowWebExpandsInPlaceAndHonorsReduceMotion() = runDesktopComposeUiTest(600,760) {
+        val c = sampleAt(LIBRARY)
+        setContent { Review(c, Viewport.COMPACT, false, true) }
+        onNodeWithContentDescription("Search").performClick()
+        onNodeWithContentDescription("Books, series, authors, audio").assertIsFocused().performTextInput("north")
+        onNodeWithContentDescription("Series · The North Line").assertIsDisplayed()
+        onNodeWithContentDescription("Close search").performClick()
+        onNodeWithContentDescription("Search").assertIsDisplayed()
+        runOnIdle { assertEquals(LIBRARY, c.journey.current) }
     }
 
     @Test fun desktopLookupHandlesKeyboardAndReturnsToTheSameShelf() = runDesktopComposeUiTest(1440,900) {

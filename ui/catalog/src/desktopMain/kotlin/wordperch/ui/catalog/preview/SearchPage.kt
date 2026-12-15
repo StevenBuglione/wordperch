@@ -1,7 +1,11 @@
 package wordperch.ui.catalog.preview
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +14,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -19,10 +24,9 @@ import wordperch.ui.kit.*
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SearchPage(c: Conversation) {
+internal fun SearchPage(c: Conversation, expansion: Float? = null, active: Boolean = true) {
     val search = c.journey.catalogSearch
     val tv = wp.isTv
-    val quick = view == Viewport.WEB && search.quick
     val edge = titleInset - view.side.dp
     val margin = with(LocalDensity.current) { 24.dp.toPx() }
     val insets = if (tv) remember(margin) { ShelfInsets(margin, margin) } else LocalBringIntoViewSpec.current
@@ -41,7 +45,7 @@ internal fun SearchPage(c: Conversation) {
         }
     }
     if (search.voice || search.phone) return SearchPrompt(c)
-    if (quick) return QuickLookup(c, results)
+    if (expansion != null) return QuickLookup(c, results, expansion, active)
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = edge)) {
         if (query.isBlank() && !view.short && !tv && !search.editing && !search.options) {
             WpText(if (search.seriesOnly) "Series" else "Search", if (view.split) 39f else 32f, ink,
@@ -158,50 +162,68 @@ private fun Recovery(s: CatalogSearch, query: String) {
     }
 }
 
-/** A desktop lookup stays over the shelf until the reader asks for every match. */
+/** Expand from the header icon and reveal the editor once its controls fit. */
 @Composable
-private fun QuickLookup(c: Conversation, results: List<LibraryMatch>) {
+private fun QuickLookup(c: Conversation, results: List<LibraryMatch>, expansion: Float, active: Boolean) {
     val s = c.journey.catalogSearch
     val query = s.query.text.toString()
+    val end = gutter + searchEndInset
+    val width = if (view == Viewport.COMPACT) view.w.dp - gutter - end else 384.dp
+    val field = 44.dp + (width - 44.dp) * expansion
+    val opacity = ((expansion - .84f) / .16f).coerceIn(0f, 1f)
+    val duration = if (wp.reduceMotion) 0 else 145
+    val manager = LocalFocusManager.current
+    LaunchedEffect(active) { if (!active) manager.clearFocus(force = true) }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().clearAndSetSemantics { }.focusProperties { canFocus = false }) {
-            if (s.origin == LIBRARY) LibraryPage(c) else Discover(c, s.origin == MIX)
-        }
-        Spacer(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(.36f))
-            .clickable(interactionSource = null, indication = null) { c.back() })
-        val r = RoundedCornerShape(26.dp)
-        Column(Modifier.align(Alignment.TopEnd).padding(top = 15.dp, end = gutter).width(484.dp)
-            .heightIn(max = 834.dp).shadow(32.dp, r).clip(r).background(sheet).glass(r)
-            .focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
-            QueryBar(c, results, quick = true)
-            Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
-            when {
-                query.isBlank() -> {
-                    if (s.recent.isNotEmpty()) Recents(s)
-                    SectionName("Try searching")
-                    for (title in listOf("Books I started", "A lighthouse", "After Signal Fire")) {
-                        ShelfLink(title, WpIcons.search) { s.type(title) }
-                    }
+        // Catch outside clicks without changing the brightness of the underlying page.
+        Spacer(Modifier.fillMaxSize().pointerInput(active) {
+            detectTapGestures { if (active) c.back() }
+        })
+        Column(Modifier.align(Alignment.TopEnd).padding(top = (headerSpace - 44.dp) / 2, end = end)
+            .width(width).focusProperties { onExit = { if (active) cancelFocusChange() } }.focusGroup(),
+            horizontalAlignment = Alignment.End) {
+            Box(Modifier.width(field).height(44.dp).clip(pill)) {
+                Spacer(Modifier.matchParentSize().graphicsLayer { alpha = expansion }.background(sheet).glass())
+                // Keep the editor measured while the pill is too small for its controls.
+                Box(Modifier.fillMaxSize().wrapContentWidth(Alignment.Start, unbounded = true)
+                    .width(maxOf(field, 330.dp)).graphicsLayer { alpha = opacity }) {
+                    QueryBar(c, results, quick = true, active = active)
                 }
-                results.isEmpty() -> Recovery(s, query)
-                else -> {
-                    for (title in completions(query, results).take(2))
-                        ShelfLink(title, WpIcons.search) { s.type(title) }
-                    for ((i, item) in results.take(4).withIndex()) {
-                        val action = Modifier.fillMaxWidth().action(item.key, shape) { s.open(c, item) }
-                            .background(ink.copy(if (i == s.highlighted || item.key == s.selected) .1f else 0f), shape)
-                        MatchRow(action, item, false, 14.dp, quick = true)
+                Box(Modifier.size(44.dp).align(Alignment.CenterStart), Alignment.Center) {
+                    WpIconView(WpIcons.search, 22f, ink)
+                }
+            }
+            AnimatedVisibility(visible = query.isNotBlank() || s.recent.isNotEmpty(),
+                enter = fadeIn(tween(duration)) + expandVertically(tween(duration), expandFrom = Alignment.Top),
+                exit = fadeOut(tween(duration)) + shrinkVertically(tween(duration), shrinkTowards = Alignment.Top)) {
+                val radius = RoundedCornerShape(22.dp)
+                Column(Modifier.padding(top = 9.dp).width(width).heightIn(max = view.h.dp - headerSpace - 20.dp)
+                    .graphicsLayer { alpha = opacity }.shadow(22.dp, radius).clip(radius).background(sheet).glass(radius)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 13.dp, vertical = 9.dp)) {
+                    when {
+                        query.isBlank() -> Recents(s)
+                        results.isEmpty() -> Recovery(s, query)
+                        else -> {
+                            for (title in completions(query, results).take(2))
+                                ShelfLink(title, WpIcons.search) { s.type(title) }
+                            for ((i, item) in results.take(4).withIndex()) {
+                                val action = Modifier.fillMaxWidth().action(item.key, shape) { s.open(c, item) }
+                                    .background(ink.copy(if (i == s.highlighted || item.key == s.selected) .1f else 0f), shape)
+                                MatchRow(action, item, false, 14.dp, quick = true)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        ShelfLink(if (query.isBlank() || results.isEmpty()) "Open full search" else "See all results",
+                            WpIcons.arrowRight) { s.submit() }
+                        if (query.isNotBlank()) Button(WpIcons.x, "Close search", flat = true, glyph = 18) { c.back() }
                     }
                 }
             }
-            Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                ShelfLink(if (query.isBlank() || results.isEmpty()) "Open full search" else "See all results", WpIcons.arrowRight) { s.submit() }
-                Button(WpIcons.x, "Close search", flat = true, glyph = 18) { c.back() }
-            }
         }
+        if (!active) Spacer(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures {} })
     }
 }
 
