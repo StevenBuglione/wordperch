@@ -22,6 +22,10 @@ internal fun renderReview(folder: File) {
     folder.mkdirs()
     val (shard, count) = (System.getenv("WP_SHARD") ?: "0/1").split('/').map(String::toInt)
     when (System.getenv("WP_CHAT_PREVIEW")) {
+        "reading", "reading-motion" -> {
+            readingRoute(folder, shard, count, System.getenv("WP_CHAT_PREVIEW") == "reading-motion")
+            return
+        }
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
             var index = 0
@@ -227,5 +231,47 @@ private fun brainstormMotion(folder: File) {
         if (i%interval==0 && i>0) c.lab.playTurn(i/interval)
     }) {
         Review(c,Viewport.WEB,false,false)
+    }
+}
+
+/** Capture the same route used by the Playground controls, including the return. */
+private fun readingRoute(folder: File, shard: Int, count: Int, motion: Boolean) {
+    val devices = if (motion) listOf(Viewport.PHONE, Viewport.WEB, Viewport.TV) else Viewport.entries
+    for ((index, frame) in devices.withIndex()) {
+        if (index % count != shard) continue
+        val name = "reading-" + frame.name.lowercase()
+        val c = sampleAt(Place.PAGE)
+        if (motion) {
+            val density = when (frame) {
+                Viewport.PHONE -> 1f
+                Viewport.TV -> 2f/3f
+                else -> 1280f/1440f
+            }
+            val h = when (frame) { Viewport.PHONE -> 874; Viewport.TV -> 720; else -> 800 }
+            c.walk.next(c)
+            val beats = listOf(42, 95, 187, 241, 338, 410, 500, 575, 623)
+            capture(folder, name, if (frame == Viewport.PHONE) 402 else 1280, h,
+                density, frames = 681, advance = { if (it in beats) c.walk.next(c) }) {
+                Review(c, frame, paper = false, still = false)
+            }
+        } else {
+            val scale = if (frame.device == Device.PHONE) 2 else 1
+            val chat = Conversation(Scene.CHAT).startScene(frame,Scene.CHAT)
+            for (i in 0..3) {
+                when (i) {
+                    1 -> chat.visualQuestion("Show me a timeline")
+                    2 -> chat.lab.go(Place.PROOF, proof=0)
+                    3 -> chat.lab.back()
+                }
+                for (paper in listOf(false, true)) capture(folder,
+                    "regular-" + frame.name.lowercase() + "-$i-" + if (paper) "paper" else "dark",
+                    frame.w*scale, frame.h*scale, scale.toFloat()) { Review(chat, frame, paper, true) }
+            }
+            for (i in c.walk.labels.indices) {
+                c.walk.next(c)
+                for (paper in listOf(false, true)) capture(folder, "$name-$i-" + if (paper) "paper" else "dark",
+                    frame.w*scale, frame.h*scale, scale.toFloat()) { Review(c, frame, paper, true) }
+            }
+        }
     }
 }

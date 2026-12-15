@@ -14,7 +14,7 @@ import wordperch.ui.kit.*
 
 /** A single reading measure. Only the requested passage takes space away from the conversation. */
 @Composable
-internal fun WideChat(c: Conversation, landing: Boolean) {
+internal fun WideChat(c: Conversation, landing: Boolean, art: Boolean = true, visual: Boolean = false) {
     val ms = if (wp.reduceMotion) 0 else 240
     val source = c.panel == Panel.SOURCE
     val margin = if (view.wide) 38.dp else 22.dp
@@ -46,22 +46,24 @@ internal fun WideChat(c: Conversation, landing: Boolean) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(WpIcons.chevronLeft, "Back") { c.back() }
-                    if (view.wide || !source) Button(menu, "Chat history") { c.panel = Panel.HISTORY }
+                    if (!visual && (view.wide || !source)) Button(menu, "Chat history") { c.panel = Panel.HISTORY }
                     Box(Modifier.weight(1f), Alignment.Center) {
-                        BookIdentity(c, Modifier.action("Reading context", RoundedCornerShape(12.dp)) {
+                        if (visual && (c.lab.modelContext || c.lab.origin != BOOK)) {
+                            WpText(c.bookContext, 18f, ink)
+                        } else BookIdentity(c, Modifier.action("Reading context", RoundedCornerShape(12.dp)) {
                             c.panel = Panel.SCOPE
                         }.padding(6.dp))
                     }
-                    Button(WpIcons.penLine, "New chat") { c.open() }
+                    if (visual) AnswerActions(c) else Button(WpIcons.penLine, "New chat") { c.open() }
                 }
                 val narrow = source && !view.wide
                 val column = Modifier.widthIn(max = 716.dp).fillMaxWidth()
-                if (!narrow) WpText(c.topic.title, 32f, ink, column.padding(top = 34.dp),
+                if (!narrow && (!visual || c.lab.previousAnswer != null)) WpText(c.topic.title, 32f, ink, column.padding(top = 34.dp),
                     weight = FontWeight.Medium, book = true)
-                Transcript(c, column.weight(1f))
+                Transcript(c, column.weight(1f), art, visual)
             }
             Box(Modifier.widthIn(max = 716.dp).fillMaxWidth().padding(bottom = 16.dp), Alignment.Center) {
-                Composer(c)
+                ChatInput(c, visual)
             }
         }
         AnimatedVisibility(source, enter = expandHorizontally(tween(ms)) + fadeIn(tween(ms)),

@@ -30,7 +30,15 @@ internal class Brainstorm {
     val history: List<IdeaFrame> get() = trail
     val frame get() = trail.last()
     val page get() = trail.lastOrNull()?.page
-    val visible get() = trail.isNotEmpty()
+    var parked by mutableStateOf(false)
+    var reader by mutableStateOf(false)
+    var expanded by mutableStateOf(true)
+    var inChat by mutableStateOf(false)
+    var previousAnswer by mutableStateOf<Topic?>(null)
+    var previousQuestion by mutableStateOf("")
+    var previousTurns by mutableStateOf<List<String>>(emptyList())
+    var showAnchor by mutableStateOf(true)
+    val visible get() = trail.isNotEmpty() && !parked
     var paired by mutableStateOf(false)
     var tray by mutableStateOf<Tray?>(null)
     val input = TextFieldState()
@@ -90,6 +98,13 @@ internal class Brainstorm {
         touring=false
         tourIndex=-1
         trail.clear()
+        parked = false
+        reader = false
+        expanded = true
+        inChat = false
+        previousAnswer = null
+        previousTurns = emptyList()
+        showAnchor = true
         tray = null
         paired = false
         notice = ""
@@ -114,7 +129,7 @@ internal class Brainstorm {
         voiceRunning = false
         notice = ""
         val previous = trail.lastOrNull() ?: IdeaFrame(at)
-        if (at==IDEAS || at==KINSHIP || at==THREADLINE) origin=BOOK
+        if (!reader && (at==IDEAS || at==KINSHIP || at==THREADLINE)) origin=BOOK
         val next = IdeaFrame(at, question, previous.loss, previous.price, proof, family=family)
         trail.add(next)
         if (at == MANUSCRIPT && draft.text.isEmpty()) draft.setTextAndPlaceCursorAtEnd(
@@ -138,27 +153,12 @@ internal class Brainstorm {
         revision++
     }
 
-    fun ask(text: String) {
+    fun ask(text: String, display: String = text) {
         val q = text.trim()
         if (q.isBlank()) return
         val normalized = q.lowercase()
         fun mentions(vararg terms: String) = terms.any { it in normalized }
-        val destination = when {
-            mentions("what if","instead","alternate","had left") && !mentions("%","churn") -> FORK
-            mentions("mother","father","elin","family") -> KINSHIP
-            mentions("timeline","when","how did","events") -> THREADLINE
-            mentions("web","outside","research","look up") -> RESEARCH
-            mentions("compare","across","other book") -> CONTRAST
-            mentions("slide","presentation") -> SLIDES
-            mentions("draft","plan","document","write") -> MANUSCRIPT
-            mentions("quiz","teach","practice","course") -> LESSON
-            mentions("challenge","overlook","risk","critique") -> CRITIQUE
-            mentions("model","business","subscription","churn","%","price") -> SIMULATE
-            mentions("jory","key") -> KINSHIP
-            mentions("who","relationship","mara","map") -> IDEAS
-            mentions("source","passage","citation") -> PROOF
-            else -> null
-        }
+        val destination = sampleDestination(q)
         if (destination == null) {
             input.setTextAndPlaceCursorAtEnd(q)
             tray = Tray.PROMPTS
@@ -167,7 +167,7 @@ internal class Brainstorm {
         val reference = if (modelContext && frame.page in listOf(MANUSCRIPT,SLIDES,LESSON)) 4
             else if (frame.page in listOf(MANUSCRIPT,SLIDES,LESSON)) 0 else referenceFor(frame)
         input.setTextAndPlaceCursorAtEnd("")
-        go(destination, q, proof = reference, family = !mentions("jory","key","trust"))
+        go(destination, display.trim(), proof = reference, family = !mentions("jory","key","trust"))
         if (destination == SIMULATE) {
             val loss = Regex("""(\d{1,3})\s*%""").find(q)?.groupValues?.get(1)?.toIntOrNull()
             if (loss != null) change(frame.copy(loss=loss.coerceIn(0,30)))
@@ -237,3 +237,25 @@ internal val demoTurns = listOf(
     IdeaFrame(SLIDES,"Show the plan as slides."),
     IdeaFrame(LESSON,"Test my understanding.")
 )
+
+
+internal fun sampleDestination(text: String): Place? {
+    val normalized = text.lowercase()
+    fun mentions(vararg terms: String) = terms.any { it in normalized }
+    return when {
+        mentions("what if","instead","alternate","had left") && !mentions("%","churn") -> FORK
+        mentions("mother","father","family","taught","parents") || Regex("""\belin\b""").containsMatchIn(normalized) -> KINSHIP
+        mentions("timeline","unfolds","when","how did","events") -> THREADLINE
+        mentions("web","outside","research","look up") -> RESEARCH
+        mentions("compare","across","other book") -> CONTRAST
+        mentions("slide","presentation") -> SLIDES
+        mentions("draft","plan","document","write") -> MANUSCRIPT
+        mentions("quiz","teach","practice","course") -> LESSON
+        mentions("challenge","overlook","risk","critique") -> CRITIQUE
+        mentions("model","business","subscription","churn","%","price") -> SIMULATE
+        mentions("jory","key") -> KINSHIP
+        mentions("who","relationship","map") -> IDEAS
+        mentions("source","passage","citation") -> PROOF
+        else -> null
+    }
+}

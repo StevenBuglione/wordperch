@@ -202,7 +202,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "Playground · Live exploration",
+        Window(onCloseRequest = ::exitApplication, title = "Playground · Book chat",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -336,14 +336,21 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 @Composable
 private fun IntelligencePlayground() {
     var previewReady by remember { mutableStateOf(false) }
-    var frame by remember { mutableStateOf(Viewport.TV) }
+    var frame by remember { mutableStateOf(Viewport.WEB) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf(ReviewShelf.LIVE.label) }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.IDEAS)) }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.PAGE)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
+    val walk = conversation.walk
     val lab = conversation.lab
+    androidx.compose.runtime.LaunchedEffect(walk, walk.step, walk.playing) {
+        if (walk.playing) {
+            kotlinx.coroutines.delay(if (walk.step == 0 || walk.step == 3) 2200L else 4200L)
+            walk.next(conversation)
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(lab,lab.touring,lab.tourIndex,lab.tray) {
         if (lab.touring && lab.tray == null) {
             kotlinx.coroutines.delay(5400)
@@ -377,7 +384,31 @@ private fun IntelligencePlayground() {
                     }
                 }
             }
-            Label("Guided conversation")
+            Label("Book → Chat → Book")
+            val started = walk.step in 0 until walk.labels.lastIndex
+            Pick(if (walk.playing) "Pause reading demo" else if (started) "Continue reading demo" else "Play reading demo",walk.playing) {
+                if (walk.playing) walk.playing = false
+                else {
+                    if (!started) {
+                        conversation = sampleAt(ReviewPlace.PAGE)
+                        conversation.walk.next(conversation)
+                    }
+                    conversation.walk.playing = true
+                }
+            }
+            if (started) {
+                Label(walk.labels[walk.step])
+                Pick("Next · " + walk.labels[walk.step+1], false) {
+                    walk.playing = false
+                    walk.next(conversation)
+                }
+            }
+            Pick("Start from the page", false) { conversation = sampleAt(ReviewPlace.PAGE) }
+            Pick("Start from regular chat", false) {
+                scene = Scene.CHAT
+                conversation = Conversation(scene).startScene(frame, scene)
+            }
+            Label("Other examples")
             val midway = lab.visible && lab.tourIndex in 0 until wordperch.ui.catalog.preview.demoTurns.lastIndex
             Pick(if (lab.touring) "Pause walkthrough" else if (midway) "Continue walkthrough" else "Play walkthrough",lab.touring) {
                 if (lab.touring) lab.touring=false
@@ -424,7 +455,7 @@ private fun IntelligencePlayground() {
                 Box(Modifier.fillMaxSize().onGloballyPositioned {
                     if (!previewReady && it.size.width > 0 && it.size.height > 0) {
                         previewReady = true
-                        println("Live exploration ready (synthetic data only) " + it.size)
+                        println("Book chat ready (synthetic data only) " + it.size)
                     }
                 }) { Review(conversation, frame, paper, still, illustrated) }
             }

@@ -24,6 +24,9 @@ private fun Conversations(c: Conversation) {
         Column(Modifier.widthIn(max = 830.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
             .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap * .64f)) {
             Field(j.chatQuery, "Search conversations")
+            if (c.lab.parked && j.chatQuery.text.isBlank()) {
+                Item("Continue book chat", c.lab.origin, WpIcons.messageCircle) { c.resumeDiscussion() }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val filters = listOf("All chats","This book","Study","Archived")
                 Action(WpIcons.list, filters[j.pick("chatFilter")]) { j.cycle("chatFilter",4) }

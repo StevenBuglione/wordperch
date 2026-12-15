@@ -109,6 +109,7 @@ internal class Journey {
     val query = TextFieldState()
     val mentionQuery = TextFieldState()
     val contextQuery = TextFieldState()
+    var selecting by mutableStateOf(false)
     var selectedPassage by mutableStateOf(false)
     var previousTitle by mutableStateOf<String?>(null)
     var pendingProvider by mutableIntStateOf(-1)
@@ -180,6 +181,7 @@ internal class Journey {
 internal fun Conversation.visit(next: Place) {
     panel = null
     typing = false
+    journey.selecting = false
     journey.show(next)
 }
 
@@ -190,6 +192,7 @@ internal fun Conversation.discuss(next: Topic? = null) {
 
 internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     visit(Place.HOME)
+    if (place == Place.MARK) visit(Place.PAGE)
     if (place == Place.PODCAST) journey.volume = 3
     if (place == Place.ADMIN) visit(Place.SETTINGS)
     if (place == Place.SERIES) journey.book = 1

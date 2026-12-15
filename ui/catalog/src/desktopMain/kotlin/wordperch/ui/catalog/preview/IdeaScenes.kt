@@ -43,10 +43,10 @@ internal fun ideaTitle(f: IdeaFrame) = when (f.page) {
 }
 
 internal fun Brainstorm.response(f: IdeaFrame): String = when (f.page) {
-    IDEAS, HANDSET, LIVEVOICE -> "Elin taught Mara how to read the river. Jory stayed at the gate. One gives her a way to measure time, the other gives her a reason to trust."
-    KINSHIP -> if (f.family) "Elin is Mara’s mother. At the kitchen table she taught Mara to count the hours on the map. At the crossing, that lesson becomes a deadline."
+    IDEAS, HANDSET, LIVEVOICE -> "Mara trusts Elin’s reading of the river. She trusts Jory for a different reason. He kept watch long after he could have gone home."
+    KINSHIP -> if (f.family) "Her mother, Elin. A kitchen-table lesson in Chapter 2 becomes a way to get Jory through the gate in Chapter 7."
         else "Jory’s watch was over. He could have left, but he chose to wait. Mara may be responding to that small act when she gives him the key."
-    THREADLINE -> "Three moments connect the map to the key. Choose a chapter to check the exact words."
+    THREADLINE -> "The map tells Mara how much time she has. Jory’s decision to stay tells her who to trust with the key."
     FORK -> "If Jory had gone home after his watch, Mara might have kept the key and missed the crossing. That possibility changes how we read his decision."
     CONTRAST -> "Elin teaches Mara to count the lines. Cal West explains why the water rises. Together, the two passages connect a family memory to a physical rhythm."
     RESEARCH -> "Preview one outside search for “how local tide tables work”. Only the query would leave the app. No book, notes or transcript. This demo uses a fictional result and costs nothing."
@@ -60,7 +60,8 @@ internal fun Brainstorm.response(f: IdeaFrame): String = when (f.page) {
     NUDGE -> "Choose how often connections appear. Suggestions never interrupt reading or playback. Background research stays off."
     PROOF -> "Return to the same question when you’re done. Your reading position stays put."
     UNAVAILABLE -> "The visual is unavailable. Elin taught Mara to read the map like a clock. Each line represents one hour."
-    ANCHOR_IDEA -> "Take this thought in a different direction. Connect it to another book, or try a worked example from The Reader’s Club."
+    ANCHOR_IDEA -> if (atMap) "Mara reads the map like a clock. She counts the tide lines to see how long Jory has before the gate closes."
+        else "Which detail stands out to you? Keep the passage here while you compare it with another book."
     else -> ""
 }
 
@@ -89,7 +90,8 @@ internal fun Brainstorm.nextSteps(f: IdeaFrame): List<NextIdea> {
         SLIDES -> listOf(learn,write)
         LESSON -> if (modelContext) listOf(model,write) else listOf(diagram,write)
         UNAVAILABLE -> listOf(diagram,timeline)
-        ANCHOR_IDEA -> listOf(compare,model)
+        ANCHOR_IDEA -> if (atMap) listOf(NextIdea("Who taught her?", KINSHIP, "Who taught Mara to read the map?"), timeline)
+            else listOf(compare,model)
         else -> emptyList()
     }
 }

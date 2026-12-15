@@ -28,7 +28,7 @@ internal val panorama by lazy {
 @Composable
 internal fun BookStage(c: Conversation, illustrated: Boolean, content: @Composable () -> Unit) {
     val glass = rememberWpGlass()
-    val landing = c.surface == Surface.ASK && c.panel == null && !c.typing
+    val landing = !c.lab.visible && c.surface == Surface.ASK && c.panel == null && !c.typing
     val paper = wp.mode == Mode.PAPER
     val useArt = illustrated && !paper
     val light by animateFloatAsState(if (landing) 1f else if (wp.isTv) .083f else .052f,

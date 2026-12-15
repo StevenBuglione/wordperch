@@ -229,6 +229,7 @@ private fun History(c: Conversation) {
             }
         }
         WpText("Recent", 14f, dim, Modifier.padding(top = 18.dp, start = 10.dp))
+        if (c.lab.parked) Link(WpIcons.messageCircle, "Continue book chat", false) { c.resumeDiscussion() }
         val matching = Topic.entries.filter { it.title.contains(query.text, ignoreCase = true) }
         if (matching.isEmpty()) WpText("No matching chats", 16f, dim, Modifier.padding(10.dp))
         matching.forEach { topic ->
@@ -258,7 +259,10 @@ private fun AddContext(c: Conversation) {
         Option("Passage", "Chapter 7 · The crossing", WpIcons.textQuote) { c.context = PASSAGE; c.panel = null }
         Option("Note", "Chapter 3 · A promise", WpIcons.notebookPen) { c.context = NOTE; c.panel = null }
         Option("Book", BOOK, WpIcons.bookOpen) { c.context = BOOK; c.panel = null }
-        Option("Brainstorm", "Explore a book idea", WpIcons.sparkles) { c.panel = null; c.brainstorm(Place.IDEAS) }
-        Option("More context", icon = WpIcons.plus) { c.visit(Place.COMPOSE) }
+        Option("Explore", "Questions about this book", WpIcons.sparkles) {
+            c.panel = null
+            if (c.lab.visible) c.lab.tray = Tray.PROMPTS else c.visualQuestion("Show the relationships")
+        }
+        if (!c.lab.visible) Option("More context", icon = WpIcons.plus) { c.visit(Place.COMPOSE) }
     }
 }

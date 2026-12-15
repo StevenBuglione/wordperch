@@ -20,6 +20,7 @@ internal fun BrainTray(c: Conversation,tray: Tray) {
             when(tray) {
                 Tray.MENU -> {
                     Heading("This conversation","Explore")
+                    Item("Save discovery","Keep this answer with its sources",WpIcons.bookmark) { lab.proposeSave() }
                     Item("Earlier ideas","Return to a step",WpIcons.history,true) { lab.tray=Tray.HISTORY }
                     Item("Discoveries","Saved in this example",WpIcons.bookmark) { lab.go(DISCOVERIES) }
                     Item("Look beyond the book","Review the search first",WpIcons.search) { lab.go(RESEARCH) }

@@ -55,6 +55,7 @@ internal val models = listOf(
 )
 
 internal class Conversation(scene: Scene) {
+    val walk = ReadingWalk()
     val journey = Journey()
     val lab = Brainstorm()
     val study = StudySession(scene)
@@ -96,7 +97,8 @@ internal class Conversation(scene: Scene) {
     var muted by mutableStateOf(false)
     var speaking by mutableStateOf(scene != Scene.LISTEN)
     var showText by mutableStateOf(true)
-    val input = TextFieldState(if (scene == Scene.DRAFT) "How does this change the way Mara sees Jory?" else "")
+    val input get() = if (lab.visible) lab.input else chatInput
+    private val chatInput = TextFieldState(if (scene == Scene.DRAFT) "How does this change the way Mara sees Jory?" else "")
     var draft: String
         get() = input.text.toString()
         set(value) = input.setTextAndPlaceCursorAtEnd(value)
@@ -109,6 +111,8 @@ internal class Conversation(scene: Scene) {
     var readingSource by mutableStateOf(false)
 
     fun open(next: Topic? = null) {
+        if (lab.visible) leaveThread()
+        lab.inChat = false
         panel = null
         if (next == Topic.RECAP || next == Topic.QUIZ) {
             study.show(if (next == Topic.RECAP) StudyPage.MOMENTS else StudyPage.QUIZ)
@@ -163,6 +167,16 @@ internal class Conversation(scene: Scene) {
         val text = draft.trim()
         if (text.isEmpty()) return
         val message = if (context.isEmpty()) text else "$context\n$text"
+        if (lab.visible) {
+            lab.ask(text, message)
+            if (lab.tray != Tray.PROMPTS) context = ""
+            return
+        }
+        if (visualQuestion(text, message)) {
+            chatInput.setTextAndPlaceCursorAtEnd("")
+            context = ""
+            return
+        }
         if (surface == Surface.ASK) question = message else turns.add(message)
         draft = ""
         context = ""
@@ -172,7 +186,14 @@ internal class Conversation(scene: Scene) {
 
     fun back() {
         when {
+            lab.visible && panel != null -> panel = when (panel) {
+                Panel.ALL, Panel.EFFORT -> Panel.MODEL
+                else -> null
+            }
+            lab.visible && (lab.tray != null || lab.page == Place.PROOF) -> lab.back()
+            lab.visible && (lab.reader || lab.inChat) -> leaveThread()
             lab.visible -> lab.back()
+            journey.selecting -> journey.selecting = false
             journey.profileOpen -> if (journey.switching) journey.switching = false else journey.closeMenu()
             study.active -> study.back()
             journey.visible -> {

@@ -29,11 +29,8 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
                 }
             }
             Item("Explain", icon = WpIcons.sparkles, first = true) {
-                c.discuss(Topic.MAP)
-                c.fromReader = true
-                c.surface = if (tv) Surface.CHAT else Surface.EXPLAIN
+                c.askFromPage(true)
             }
-            Item("Brainstorm",icon=WpIcons.sparkles) { c.brainstorm() }
             Item("Add note", "Keep the quote with your thought", WpIcons.notebookPen) {
                 j.selectedPassage = true
                 c.visit(EDITOR)

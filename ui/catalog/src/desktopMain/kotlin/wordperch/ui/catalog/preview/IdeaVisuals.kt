@@ -21,7 +21,8 @@ internal fun IdeaVisual(lab: Brainstorm, f: IdeaFrame, art: Boolean) {
     val space=gap*.53f
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(space)) {
         when(f.page) {
-            IDEAS, HANDSET, LIVEVOICE, KINSHIP -> Constellation(lab,f,art)
+            IDEAS, HANDSET, LIVEVOICE -> CharactersInContext(lab,art)
+            KINSHIP -> CharacterPlate(lab,f,art)
             THREADLINE -> EventLine(lab,art)
             FORK -> Branches(lab,art)
             CONTRAST -> listOf(0,3).forEach { i ->
@@ -43,11 +44,12 @@ internal fun IdeaVisual(lab: Brainstorm, f: IdeaFrame, art: Boolean) {
             FINDINGS, ANCHOR_IDEA, UNAVAILABLE, PROOF -> {
                 val i=referenceFor(f)
                 val evidence=sources.getOrNull(i) ?: EvidenceLine(lab.origin,lab.quote)
-                Column(Modifier.fillMaxWidth().frost(shape).padding(gap*1.1f)) {
-                    WpIconView(WpIcons.textQuote,bodySize*1.5f,gold)
-                    Spacer(Modifier.height(gap*.55f))
+                if (art && i in moments.indices && !view.short) {
+                    Art(i + 3, Modifier.fillMaxWidth().height(when { wp.isTv -> 230.dp; view.split -> 176.dp; else -> 125.dp }).clip(shape))
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical = gap*.6f)) {
                     WpText(evidence.passage,if (view.short) 18f else bodySize*1.26f,ink,book=true,lineHeight=1.36f)
-                    WpText(evidence.label,meta,accent,Modifier.padding(top=gap))
+                    if (f.page != PROOF) WpText(evidence.label,meta,accent,Modifier.padding(top=gap))
                 }
                 if (f.page==PROOF) ChoicePill("Return",true,true,WpIcons.chevronLeft) { lab.back() }
             }
@@ -101,85 +103,75 @@ internal fun IdeaVisual(lab: Brainstorm, f: IdeaFrame, art: Boolean) {
     }
 }
 
+/** A captioned illustration from the book. A tap opens the passage behind the claim. */
 @Composable
-private fun Constellation(lab: Brainstorm,f: IdeaFrame,art: Boolean) {
-    val pair=f.page==KINSHIP
-    val tv=wp.isTv
-    val h=when { tv -> 525;view.short -> 205; view.wide -> 382;view.split -> 365;else -> 237 }
-    val tone=accent
-    val goldLine=gold
-    val scale=when { tv -> 165;view.short -> 65;view.split -> 124;else -> 76 }
-    val paper=canvas
-    val ids=listOf(0,2,1)
-    val reduced=wp.reduceMotion
-    val progress=remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) { if (!reduced) progress.animateTo(1f,tween(610)) }
-    Box(Modifier.fillMaxWidth().height(h.dp)) {
-        val zoom by animateFloatAsState(if (pair) 1f else 0f,tween(if (reduced) 0 else 440))
-        fun x(id: Int): Float {
-            val from=when (id) { 0 -> .5f;1 -> .79f;else -> .21f }
-            return from + ((if (id==0) .26f else .74f)-from)*zoom
-        }
-        fun y(id: Int): Float {
-            val from=if (id==0) .23f else .73f
-            return from + (.44f-from)*zoom
-        }
-        fun visible(id: Int) = !pair || id==0 || (id==2)==f.family
-        Canvas(Modifier.fillMaxSize()) {
-            val center=Offset(size.width*.5f,size.height*.48f)
-            repeat(3) { i -> drawCircle(tone.copy(.09f),size.minDimension*(.23f+i*.12f),center,style=Stroke(1.dp.toPx())) }
-            ids.drop(1).filter(::visible).forEach { id ->
-                val a=Offset(size.width*x(0),size.height*y(0))
-                val b=Offset(size.width*x(id),size.height*y(id))
-                val color=if (id==2) goldLine else tone
-                drawLine(color.copy(.7f),a,a+(b-a)*progress.value,2.dp.toPx())
-                drawCircle(color,4.dp.toPx(),(a+b)*.5f)
+private fun CharacterPlate(lab: Brainstorm, f: IdeaFrame, art: Boolean) {
+    val person = if (f.family) people[2] else people[1]
+    val tv = wp.isTv
+    val artId = if (f.family) 2 else 1
+    val paper = if (art) Color(0xff081c1f) else tile
+    val text = if (art) Color(0xfffcf6e8) else ink
+    val caption = if (f.family) "Mara’s mother" else "Keeper of the gate"
+    val height = when {
+        tv -> 348.dp
+        view.short -> 154.dp
+        view.split && lab.expanded -> 254.dp
+        else -> 159.dp
+    }
+    Box(Modifier.fillMaxWidth().height(height).action(person.name, shape) { lab.go(PROOF,proof=person.source) }
+        .background(paper), Alignment.CenterStart) {
+        if (art) {
+            Box(Modifier.fillMaxWidth(.57f).fillMaxHeight(), Alignment.Center) {
+                Art(artId, Modifier.fillMaxSize())
+                Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                    0f to Color.Transparent, .6f to Color.Transparent, 1f to paper)))
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            ids.filter(::visible).forEach { id ->
-                val side=(scale*((if (id==0) 1.06f else 1f)+.13f*zoom)).dp
-                val label=people[id].name
-                val line=if (id==2) goldLine else tone
-                val width=side+26.dp
-                Column(Modifier.offset(maxWidth*x(id)-width/2,maxHeight*y(id)-side/2)
-                    .width(width).action(label,shape) {
-                        if (id==0 || pair) lab.go(THREADLINE)
-                        else lab.go(KINSHIP,if (id==2) "What did Elin teach her?" else "Why trust Jory?",family=id==2)
-                    },horizontalAlignment=Alignment.CenterHorizontally) {
-                    Box(Modifier.size(side).border(1.5.dp,line.copy(.9f),pill).padding(5.dp).clip(pill)
-                        .background(paper),Alignment.Center) {
-                        if (art) Art(id,Modifier.fillMaxSize()) else WpText(label.take(1),bodySize*1.6f,ink,book=true)
-                    }
-                    WpText(label,bodySize,ink,weight=FontWeight.Medium)
-                }
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (art) .50f else .9f)) {
+            WpText(person.name, when { tv -> 73f; view.split -> 43f; else -> 33f }, text, book = true)
+            WpText(caption, if (tv) 27f else 15f, text.copy(.84f), Modifier.padding(end=8.dp))
+            Row(Modifier.padding(top = if (tv) 26.dp else 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val accent = if (art) Color(0xffebc588) else gold
+                WpText("Chapter " + moments[person.source].chapter, meta, accent)
+                WpIconView(WpIcons.chevronRight, meta, accent)
             }
         }
-        if (pair) WpText(if (f.family) "Mother and daughter" else "A key entrusted",meta,gold,
-            Modifier.align(Alignment.BottomCenter).padding(bottom=gap))
     }
 }
 
 @Composable
-private fun EventLine(lab: Brainstorm,art: Boolean) {
-    val line=accent
-    val height=when { wp.isTv -> 118.dp;view.short -> 62.dp;view.split -> 89.dp;else -> 65.dp }
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        moments.forEachIndexed { i,m ->
-            Row(Modifier.fillMaxWidth().action(m.title,shape) { lab.go(PROOF,proof=i) }
-                .padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,
-                horizontalArrangement=Arrangement.spacedBy(gap*.64f)) {
-                Canvas(Modifier.width(20.dp).height(height)) {
-                    val delta=Offset(0f,size.height/2+10.dp.toPx())
-                    if (i!=0) drawLine(line.copy(.52f),center-delta,center,1.dp.toPx())
-                    if (i!=2) drawLine(line.copy(.52f),center,center+delta,1.dp.toPx())
-                    drawCircle(line,5.dp.toPx())
-                    drawCircle(line.copy(.28f),9.dp.toPx(),style=Stroke(1.dp.toPx()))
-                }
-                if (art) Art(i+3,Modifier.size(height*1.13f,height).clip(RoundedCornerShape(13.dp)))
+private fun CharactersInContext(lab: Brainstorm, art: Boolean) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(if (wp.isTv) 22.dp else 10.dp)) {
+        for (id in listOf(2,0,1)) {
+            val person = people[id]
+            Column(Modifier.weight(1f).action(person.name, shape) {
+                if (id == 0) lab.go(THREADLINE, "How did this unfold?")
+                else lab.go(KINSHIP, if (id == 2) "Who taught her?" else "Why did Mara trust Jory?", family = id == 2)
+            }) {
+                if (art) Art(id, Modifier.fillMaxWidth().aspectRatio(if (view.short) 1f else .9f)
+                    .clip(RoundedCornerShape(if (wp.isTv) 22.dp else 12.dp)))
+                WpText(person.name, if (wp.isTv) 42f else 22f, ink, Modifier.padding(top=8.dp), book=true)
+                WpText(listOf("Daughter","Gatekeeper","Mother")[id],meta,wp.colors.text2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventLine(lab: Brainstorm, art: Boolean) {
+    val tv = wp.isTv
+    val height = when { tv -> 99.dp; view.short -> 49.dp; view.split -> 70.dp; else -> 56.dp }
+    Column(Modifier.fillMaxWidth()) {
+        moments.forEachIndexed { i, m ->
+            if (i > 0) Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
+            Row(Modifier.fillMaxWidth().action(m.title, RoundedCornerShape(12.dp)) { lab.go(PROOF, proof=i) }
+                .padding(vertical = if (view.short) 7.dp else if (tv) 18.dp else 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap*.84f)) {
+                if (art) Art(i+3,Modifier.size(height*1.29f,height).clip(RoundedCornerShape(10.dp)))
                 Column(Modifier.weight(1f)) {
-                    WpText("Chapter "+m.chapter,meta,accent)
-                    WpText(m.title,bodySize*1.18f,ink,book=true,lineHeight=1.19f)
+                    WpText("Chapter " + m.chapter,meta-1,wp.colors.text2)
+                    WpText(m.title,bodySize*1.2f,ink,Modifier.padding(top=3.dp), book=true,lineHeight=1.14f)
                 }
                 WpIconView(WpIcons.chevronRight,meta,dim)
             }
@@ -206,7 +198,7 @@ private fun Branches(lab: Brainstorm,art: Boolean) {
                 Column(Modifier.weight(1f).action(label+" branch",shape) {
                     if (i==0) lab.go(PROOF,proof=1) else lab.go(MANUSCRIPT)
                 }.frost(shape)) {
-                    if (art) Art(5-i,Modifier.fillMaxWidth().aspectRatio(1.56f))
+                    if (art) Art(5-i,Modifier.fillMaxWidth().aspectRatio(if (view.split) 2.05f else 1.56f))
                     Column(Modifier.padding(gap*.74f)) {
                         WpText(label,meta,if(i==0) accent else gold)
                         WpText(if (i==0) "Jory stays" else "Jory leaves",bodySize*1.17f,ink,book=true)

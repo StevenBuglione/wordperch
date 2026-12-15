@@ -4,6 +4,10 @@ Use the [launch instructions](README.md), then choose a group and a named exampl
 
 This design inventory covers 109 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
 
+## Start with the reading flow
+
+Use **Play reading demo** in the Kotlin Playground. The ten stops show a selection in Chapter 7, an explanation, a follow-up about Elin, the expanded conversation, a timeline, a Chapter 2 citation and a return to Chapter 7. Try the same request from **Chat & voice → Conversation**. The [review guide](README.md#book--chat--book) describes the states and limits. Related work includes #211, #215, #217 and #247.
+
 ## Paths worth reviewing together
 
 1. **Return to a book.** Home → Resume → Focus → Play → Back. Check that you land on Home without stepping through Page.
@@ -26,7 +30,7 @@ This design inventory covers 109 navigation and task examples plus 38 study and 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Live brainstorm | #247, #211, #215, #217 | Choose Her mother or select a portrait. Continue through Timeline and What if? The question bar recognizes scripted topics only. |
-| Focus on a bond | #247, #65 | The map refocuses on one relationship. Try His choice to compare the second bond. |
+| Focus on a bond | #247, #65 | The reply focuses on one person and the source of the connection. Try His choice to compare the second bond. |
 | Evolving timeline | #247, #61, #66 | Choose a chapter, inspect the exact local passage and return to the same point in the discussion. |
 | What if? | #247, #217 | Compare an event with a hypothetical alternative. The fictional branch never changes the book. |
 | Connect two books | #247, #215 | Compare the map with another book. Each source reopens in context. |

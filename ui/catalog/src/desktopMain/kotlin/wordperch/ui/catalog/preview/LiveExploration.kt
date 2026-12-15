@@ -4,25 +4,22 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
-import wordperch.ui.tokens.Mode
 
-internal val ideaSplit @Composable get() = view.wide || view.short
-internal val ideaEdge @Composable get() = if (wp.isTv) 48.dp else gutter
-internal val accent @Composable get() = if (wp.mode == Mode.PAPER) Color(0xff146960) else Color(0xff96e1d1)
+internal val ideaSplit @Composable get() = view.split || view.short
+internal val accent @Composable get() = gold
 
 @Composable
 internal fun Modifier.frost(round: Shape = pill) = clip(round)
@@ -42,222 +39,176 @@ internal fun ChoicePill(text: String, first: Boolean = false, solid: Boolean = f
     }
 }
 
+/** The book stays mounted. Changing the size of a reply never creates another session. */
 @Composable
-internal fun LiveExploration(c: Conversation, art: Boolean) {
-    val lab = c.lab
-    val f = lab.frame
+internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
+    val b = c.lab
+    val open = b.visible
+    val beside = ideaSplit
+    val attached = b.reader && reading != null
+    val docked = attached && !b.expanded
     val tv = wp.isTv
-    val private = tv && lab.privatePage
-    val motion = !wp.reduceMotion
-    val model = lab.modelContext
-    val tone by animateColorAsState(when {
-        model -> Color(0xff315c72)
-        f.page == FORK -> Color(0xff6b3862)
-        f.page == KINSHIP -> Color(0xff8b5128)
-        else -> Color(0xff18595b)
-    },tween(if (motion) 580 else 0))
-    val tint = canvas
-    val paper = wp.mode == Mode.PAPER
-    val side = ideaSplit
-    val tray = lab.tray
-    val version = lab.revision
-    val familyView=f.page in listOf(IDEAS,KINSHIP,HANDSET,LIVEVOICE)
-    val diagram = if (familyView) -1 else version
-    CompositionLocalProvider(LocalTarget provides tv) {
-        Box(Modifier.fillMaxSize().background(tint).pointerInput(lab) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event=awaitPointerEvent(PointerEventPass.Initial)
-                    if (event.type==PointerEventType.Press || event.type==PointerEventType.Scroll) lab.touring=false
+    val ms = if (wp.reduceMotion) 0 else 320
+    val split = when { tv -> .48f; view.short -> .52f; view.wide -> .42f; else -> .50f }
+    val portion by animateFloatAsState(if (open && docked && beside) split else 0f, tween(ms))
+    val radius = if (tv) 38.dp else if (view.short) 20.dp else 30.dp
+    Box(Modifier.fillMaxSize().background(canvas).pointerInput(c) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) {
+                    b.touring = false
+                    c.walk.playing = false
                 }
             }
-        }) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.radialGradient(listOf(tone.copy(if (paper) .12f else .74f),Color.Transparent),
-                    center=androidx.compose.ui.geometry.Offset(size.width * (if (side) .76f else .58f),size.height*.38f),
-                    radius=size.maxDimension*.53f))
+        }
+    }) {
+        if (reading != null && (!open || attached)) {
+            val locked = if (open) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
+                else Modifier
+            Box(Modifier.fillMaxWidth(1f - portion).fillMaxHeight().then(locked)) {
+                JourneyView(c, reading, art)
             }
-            Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=ideaEdge),
-                horizontalAlignment=Alignment.CenterHorizontally) {
-                IdeaHeader(c,private)
-                if (private) {
-                    Column(Modifier.weight(1f).widthIn(max=1060.dp),verticalArrangement=Arrangement.Center) {
-                        Heading("Private workspace",if (lab.paired) "Continue on your phone" else "Keep this on your phone",
-                            "Your draft, saved ideas and permission choices stay off the shared display.")
-                        Spacer(Modifier.height(gap))
-                        if (!lab.paired) ChoicePill("Use phone",true,true,WpIcons.smartphone) { lab.paired=true }
-                        else ChoicePill("Return to discussion",true,true) { lab.back() }
-                    }
-                    return@Column
+            if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(if (beside) .11f else .18f))
+                .clickable(interactionSource = null, indication = null) { c.leaveThread() })
+        }
+        // Leave the last answer intact for the duration of the dismiss animation.
+        AnimatedVisibility(open, modifier = Modifier.align(Alignment.BottomEnd),
+            enter = fadeIn(tween(ms/2)) + if (beside) slideInHorizontally(tween(ms)) { it/6 }
+                else slideInVertically(tween(ms)) { it/2 },
+            exit = fadeOut(tween(ms/2)) + if (beside) slideOutHorizontally(tween(ms)) { it/8 }
+                else slideOutVertically(tween(ms)) { it/3 }) {
+            if (b.page != null) {
+                val card = when {
+                    !docked -> RoundedCornerShape(0.dp)
+                    beside -> RoundedCornerShape(radius)
+                    else -> RoundedCornerShape(topStart = radius, topEnd = radius)
                 }
-                if (tray != null && tray != Tray.VOICE) {
-                    Box(Modifier.weight(1f).fillMaxWidth(),Alignment.Center) { BrainTray(c,tray) }
-                    return@Column
+                val pad = if (!docked || !beside || view.short) 0.dp else if (tv) 40.dp else 18.dp
+                val size = when {
+                    !docked -> Modifier.fillMaxSize()
+                    beside -> Modifier.fillMaxWidth(split).fillMaxHeight()
+                    else -> Modifier.fillMaxWidth().fillMaxHeight(if (b.firstExplanation) .60f else .72f)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth(),Alignment.Center) {
-                    key(diagram) {
-                        val reveal=remember { Animatable(if (motion) 0f else 1f) }
-                        LaunchedEffect(Unit) { if (motion) reveal.animateTo(1f,tween(350)) }
-                        val transform=Modifier.graphicsLayer {
-                            alpha=reveal.value
-                            translationY=(1f-reveal.value)*14.dp.toPx()
-                        }
-                        if (side) Row(Modifier.fillMaxWidth().then(transform),horizontalArrangement=Arrangement.spacedBy(
-                            if (view.short) 24.dp else gap*2.1f),verticalAlignment=Alignment.CenterVertically) {
-                            Column(Modifier.weight(if (view.short) 1f else .88f).verticalScroll(rememberScrollState())
-                                .padding(vertical=if (view.short) 2.dp else gap*.45f)) {
-                                key(version) {
-                                    Answer(lab,f)
-                                    if (tray!=Tray.VOICE) FollowUps(lab,f)
-                                }
-                            }
-                            Column(Modifier.weight(if (view.short) 1f else 1.12f).verticalScroll(rememberScrollState())
-                                .padding(vertical=if (view.short) 2.dp else gap*.55f)) {
-                                IdeaVisual(lab,f,art)
-                            }
-                        } else Column(Modifier.widthIn(max=676.dp).fillMaxWidth().then(transform)
-                            .verticalScroll(rememberScrollState()).padding(vertical=gap*.55f)) {
-                            Title(f)
-                            Spacer(Modifier.height(gap*.72f))
-                            val explainFirst = f.page in listOf(RESEARCH,LESSON,NUDGE,DISCOVERIES,MANUSCRIPT)
-                            if (explainFirst) {
-                                Explanation(lab,f)
-                                Spacer(Modifier.height(gap*.75f))
-                            }
-                            IdeaVisual(lab,f,art)
-                            if (!explainFirst) {
-                                Spacer(Modifier.height(gap*.75f))
-                                Explanation(lab,f)
-                            }
-                            if (tray!=Tray.VOICE) key(version) { FollowUps(lab,f) }
-                        }
-                    }
+                Box(Modifier.animateContentSize(tween(ms), alignment = Alignment.BottomEnd).then(size)
+                    .padding(end = pad, top = pad, bottom = pad)
+                    .pullToDismiss(if (attached && !beside) c::leaveThread else null)
+                    .clip(card).background(if (docked) sheet else canvas)
+                    .then(if (docked) Modifier.border(1.dp, hairline, card) else Modifier)) {
+                    if (!docked && b.origin == BOOK && !b.privatePage) {
+                        BookStage(c, art) { Discussion(c, art, false) }
+                    } else Discussion(c, art, docked)
                 }
-                if (lab.notice.isNotEmpty()) WpText(lab.notice,meta,accent,Modifier.padding(6.dp))
-                if (tray == Tray.VOICE) VoiceDock(c) else DialogueBar(c)
             }
         }
     }
 }
 
 @Composable
-private fun IdeaHeader(c: Conversation, private: Boolean) {
-    val lab=c.lab
-    val tv=wp.isTv
-    val size=if (tv) 64 else 44
-    Row(Modifier.fillMaxWidth().padding(vertical=if (view.short) 3.dp else 9.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if (small) 6.dp else 13.dp)) {
-        Button(WpIcons.chevronLeft,"Back",size=size,glyph=size/2) { lab.back() }
+private fun Discussion(c: Conversation, art: Boolean, docked: Boolean) {
+    if (!docked && !wp.isTv) {
+        if (view.split) WideChat(c, landing = false, art = art, visual = true)
+        else Chat(c, Modifier.fillMaxSize().then(view.safe), art, visual = true)
+        return
+    }
+    val b = c.lab
+    val tv = wp.isTv
+    val private = tv && b.privatePage
+    val tray = b.tray
+    val pad = when { tv -> 46.dp; view.short -> 12.dp; view.split -> 26.dp; else -> 17.dp }
+    val safe = when {
+        !docked -> view.safe
+        view.short -> Modifier.padding(end = view.side.dp, bottom = view.bottom.dp)
+        ideaSplit -> Modifier
+        else -> Modifier.padding(bottom = view.bottom.dp)
+    }
+    CompositionLocalProvider(LocalTarget provides (tv && c.panel == null)) {
+        Column(Modifier.fillMaxSize().then(safe).padding(horizontal = pad), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (docked && !ideaSplit) {
+                Box(Modifier.fillMaxWidth().height(22.dp).pointerInput(b) {
+                    var dy = 0f
+                    detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
+                        if (dy < -34.dp.toPx()) b.expanded = true
+                        if (dy > 46.dp.toPx()) c.leaveThread()
+                    }) { _, delta -> dy += delta }
+                }, Alignment.Center) { Handle() }
+            }
+            DiscussionHeader(c, private, docked)
+            if (private) {
+                Column(Modifier.weight(1f).widthIn(max = 980.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center) {
+                    Heading("On your phone", if (b.paired) "Continue on your phone" else "Keep this private",
+                        "Drafts, saved ideas and permissions stay off the TV.")
+                    Spacer(Modifier.height(gap))
+                    if (!b.paired) ChoicePill("Use phone",true,true,WpIcons.smartphone) { b.paired = true }
+                    else ChoicePill("Return to discussion",true,true) { b.back() }
+                }
+            } else if (tray != null && tray != Tray.VOICE) {
+                Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { BrainTray(c, tray) }
+            } else {
+                val column = Modifier.weight(1f).widthIn(max = if (tv) 1560.dp else 716.dp).fillMaxWidth()
+                Transcript(c, column, art, visual = true)
+                if (tv && tray == null) {
+                    if (b.notice.isNotEmpty()) WpText(b.notice, meta, gold, Modifier.padding(6.dp))
+                    TvComposer(c)
+                } else ChatInput(c, visual = true)
+                if (!view.short) Spacer(Modifier.height(if (tv || view.split) 16.dp else 6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscussionHeader(c: Conversation, private: Boolean, docked: Boolean) {
+    val b = c.lab
+    val tv = wp.isTv
+    val size = if (tv) 62 else 44
+    val title = when {
+        private -> "Book chat"
+        docked -> if (tv) "Book chat" else "Chat"
+        b.modelContext -> "The Reader’s Club"
+        else -> b.origin
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = if (view.short) 1.dp else if (tv) 18.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 16.dp else 2.dp)) {
+        val overlay = b.tray != null || b.page == PROOF
+        if (!docked || overlay) Button(WpIcons.chevronLeft, "Back", flat = true, size = size, glyph = size/2) {
+            if (overlay || !b.reader && !b.inChat) b.back() else c.leaveThread()
+        }
+        if (!tv && !docked && !view.short && title == BOOK) {
+            Cover(26)
+            Spacer(Modifier.width(10.dp))
+        }
         Column(Modifier.weight(1f)) {
-            WpText(when {
-                private -> "Exploration"
-                lab.modelContext -> "The Reader’s Club"
-                else -> lab.origin
-            }, if (tv) 31f else if (small) 17f else 20f,ink,weight=FontWeight.Medium)
-            if (!view.short) WpText(if (lab.paired) "Phone connected" else "Live exploration",meta-1,wp.colors.text2)
+            WpText(title, if (tv) 32f else if (small) 16f else 19f, ink, weight = FontWeight.SemiBold)
+            if (!view.short && !private && !small && !docked) WpText(
+                if (b.modelContext) "Chapter 4" else if (b.reader) "Chapter " + c.journey.chapter else c.scope,
+                meta - 2, wp.colors.text2)
         }
-        if (tv && !private) ChoicePill(if (lab.paired) "Disconnect" else "Use phone",icon=WpIcons.smartphone) {
-            lab.paired=!lab.paired
-        }
-        if (!private && lab.tray==null) {
-            if (lab.page !in listOf(DISCOVERIES,NUDGE,RESEARCH)) Button(WpIcons.bookmark,"Save discovery",size=size,glyph=size/2) {
-                lab.proposeSave()
+        if (!private && !overlay) {
+            if (!tv && docked) Button(adjust, "Choose model", flat = true) { c.panel = Panel.MODEL }
+            if (tv) Button(WpIcons.smartphone, if (b.paired) "Disconnect" else "Use phone", size = size, glyph = 30) {
+                b.paired = !b.paired
             }
-            Button(WpIcons.ellipsis,"Explore options",size=size,glyph=size/2) { lab.tray=Tray.MENU }
+            if (tv && b.page !in listOf(DISCOVERIES, NUDGE, RESEARCH))
+                Button(WpIcons.bookmark, "Save discovery", flat = true, size = size, glyph = size/2) { b.proposeSave() }
+            Button(WpIcons.ellipsis, "Explore options", flat = true, size = size, glyph = size/2) { b.tray = Tray.MENU }
         }
-        Button(WpIcons.x,"Close exploration",size=size,glyph=size/2) { lab.close() }
-    }
-}
-
-@Composable
-private fun Title(f: IdeaFrame) {
-    val label = when (f.page) {
-        FORK -> "Hypothesis   ·   Outside the story"
-        RESEARCH -> "Outside sources   ·   Preview"
-        FINDINGS -> "External source   ·   Fictional example"
-        SIMULATE, CRITIQUE -> "Experiment   ·   Six months"
-        MANUSCRIPT -> "Private   ·   Editable"
-        DISCOVERIES -> "Your notebook"
-        ANCHOR_IDEA -> "From your place"
-        NUDGE -> "Suggestions"
-        PROOF -> "Source   ·   Reading position held"
-        SLIDES -> "Presentation   ·   "+(f.slide+1)+" of 3"
-        LESSON -> "Practice   ·   One question"
-        CONTRAST -> "Across your library"
-        else -> "Interpretation   ·   Through Chapter 7"
-    }
-    if (f.question.isNotEmpty() && !view.short) {
-        WpText("“"+f.question+"”",meta,wp.colors.text2,Modifier.padding(bottom=gap*.68f),italic=true)
-    }
-    WpText(label,meta,accent,weight=FontWeight.Medium)
-    WpText(ideaTitle(f),when { wp.isTv -> 82f;view.wide -> 57f;view.short -> 30f;view.split -> 48f;else -> 35f },
-        ink,Modifier.padding(top=gap*.26f),book=true,lineHeight=1.05f,letterSpacing=-.8f)
-}
-
-@Composable
-private fun Explanation(lab: Brainstorm,f: IdeaFrame) {
-    WpText(lab.response(f),when { wp.isTv -> 32f; view.short -> 16f; else -> bodySize },
-        wp.colors.text2,lineHeight=if (view.short) 1.32f else 1.44f)
-    if (f.page in listOf(IDEAS,HANDSET,LIVEVOICE,KINSHIP,FORK,FINDINGS,SIMULATE,CRITIQUE,UNAVAILABLE,ANCHOR_IDEA)) {
-        val index=referenceFor(f)
-        val title=sources.getOrNull(index)?.label ?: lab.origin
-        Row(Modifier.padding(top=if (view.short) 1.dp else gap*.46f).action("Check source") { lab.go(PROOF,proof=index) }
-            .heightIn(min=if (wp.isTv) 64.dp else 44.dp).padding(horizontal=4.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            WpIconView(WpIcons.bookOpen,meta+3,gold)
-            WpText(title,meta,gold,Modifier.weight(1f,fill=false))
-            WpIconView(WpIcons.chevronRight,meta,gold)
+        if (docked) Button(expand, "Expand chat", size = size, glyph = size/2, flat = true) { b.expanded = true }
+        if (docked || (!b.reader && !b.inChat) || overlay) {
+            Button(WpIcons.x, if (b.reader) "Return to book" else "Close exploration", size = size, glyph = size/2) { c.leaveThread() }
         }
     }
 }
 
 @Composable
-private fun Answer(lab: Brainstorm,f: IdeaFrame) {
-    Title(f)
-    Spacer(Modifier.height(if (view.short) 5.dp else gap*.65f))
-    Explanation(lab,f)
-}
-
-@Composable
-private fun FollowUps(lab: Brainstorm,f: IdeaFrame) {
-    val steps=lab.nextSteps(f)
-    if (steps.isEmpty()) return
-    Spacer(Modifier.height(if (view.short) 1.dp else gap*.66f))
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=if (view.short) 2.dp else 6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        steps.forEachIndexed { i,step ->
-            ChoicePill(step.label,first=i==0,solid=i==0) {
-                lab.go(step.page,step.question,family=step.label!="His choice")
-            }
-        }
-    }
-}
-
-@Composable
-private fun DialogueBar(c: Conversation) {
-    val lab=c.lab
-    val tv=wp.isTv
-    val size=if (tv) 60 else 44
-    val field=lab.input
-    Row(Modifier.widthIn(max=if (tv) 1080.dp else 740.dp).fillMaxWidth()
-        .padding(vertical=if (view.short) 4.dp else gap*.58f).frost().padding(6.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        Button(WpIcons.plus,"Explore another idea",flat=true,size=size,glyph=size/2) { lab.tray=Tray.PROMPTS }
-        if (tv) {
-            WpText("Ask a follow-up",bodySize-3,wp.colors.text2,Modifier.weight(1f).action("Choose a question") {
-                lab.tray=Tray.PROMPTS
-            }.padding(vertical=10.dp))
-        } else BasicTextField(field,Modifier.weight(1f).semantics { contentDescription="Ask a follow-up" }
-            .onPreviewKeyEvent {
-                if (it.type==KeyEventType.KeyDown && it.key==Key.Enter) { lab.ask(field.text.toString()); true } else false
-            },lineLimits=TextFieldLineLimits.SingleLine,textStyle=TextStyle(ink,bodySize.sp,fontFamily=wp.ui),
-            cursorBrush=SolidColor(gold),decorator={ inner -> Box {
-                if (field.text.isEmpty()) WpText("Ask a follow-up",bodySize,dim)
-                inner()
-            } })
-        if (field.text.isNotBlank() && !tv) Button(WpIcons.arrowUp,"Send",solid=true,size=size) { lab.ask(field.text.toString()) }
-        else {
-            if (view.split) Ribbon(c,Modifier.width(if (tv) 132.dp else 92.dp).height(40.dp))
-            Button(WpIcons.audioLines,"Voice preview",solid=true,size=size,glyph=size/2) { lab.tray=Tray.VOICE }
-        }
+private fun TvComposer(c: Conversation) {
+    Row(Modifier.widthIn(max = 960.dp).fillMaxWidth().glass().padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(WpIcons.plus, "Explore another idea", flat=true, size=60, glyph=32) { c.lab.tray = Tray.PROMPTS }
+        WpText("Ask a follow-up", 27f, wp.colors.text2,
+            Modifier.weight(1f).action("Choose a question") { c.lab.tray = Tray.PROMPTS }.padding(12.dp))
+        Ribbon(c, Modifier.width(108.dp).height(38.dp))
+        Button(WpIcons.audioLines, "Voice preview", solid=true, size=60, glyph=30) { c.lab.tray = Tray.VOICE }
     }
 }

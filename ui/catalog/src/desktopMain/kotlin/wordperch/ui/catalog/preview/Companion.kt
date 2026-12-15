@@ -100,8 +100,12 @@ internal fun Companion(c: Conversation, still: Boolean) {
                             if (c.phoneDraft.text.isBlank()) Button(WpIcons.mic, "Sample dictation", flat = true) {
                                 c.phoneDraft.setTextAndPlaceCursorAtEnd(Topic.KEY.prompt)
                             } else Button(WpIcons.arrowUp, "Send to TV", solid = true) {
-                                c.open(Topic.KEY)
-                                c.displayQuestion = c.phoneDraft.text.toString().trim()
+                                val message = c.phoneDraft.text.toString().trim()
+                                if (c.visualQuestion(message)) c.lab.paired = true
+                                else {
+                                    c.open(Topic.KEY)
+                                    c.displayQuestion = message
+                                }
                                 c.phoneDraft.setTextAndPlaceCursorAtEnd("")
                             }
                         }

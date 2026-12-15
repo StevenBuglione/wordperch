@@ -65,9 +65,9 @@ private fun PlayerBar(c: Conversation, p: Place) {
             if (chapter) {
                 control(WpIcons.list, "Chapters") { c.visit(QUEUE) }
                 control(WpIcons.type, "Display") { c.visit(DISPLAY) }
-                Button(WpIcons.headphones, "Listen", solid = true, size = size, glyph = size/2, initial = true) { c.visit(LISTEN) }
+                Button(WpIcons.headphones, "Listen", solid = true, size = size, glyph = size/2, initial = !j.selecting) { c.visit(LISTEN) }
                 control(WpIcons.wholeWord, "Focus") { c.visit(FOCUS) }
-                control(WpIcons.sparkles, "Study") { c.visit(MARK) }
+                control(WpIcons.messageCircle, if (c.canResumeBookChat) "Resume chat" else "Chat") { c.askFromPage() }
             } else {
                 control(WpIcons.list, "Chapters") { c.visit(QUEUE) }
                 control(WpIcons.rotateCcw, "Back a phrase") { j.beat = (j.beat - 4).coerceAtLeast(0) }
@@ -94,6 +94,8 @@ internal fun ReadingPage(c: Conversation, p: Place) {
     val active = words[index]
     val isPlayer = p == PLAYER || p == LISTEN
     val tv = wp.isTv
+    val chatting = c.lab.visible && c.lab.reader
+    val marked = chatting || j.selecting
     val accent = if (j.pick("pivot") == 0) gold else hues[j.pick("pivot") - 1]
     LaunchedEffect(j.playing, p) {
         while (j.playing && p != PAGE) {
@@ -143,11 +145,12 @@ internal fun ReadingPage(c: Conversation, p: Place) {
         else -> Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Top(c, if (p == PAGE) j.title else p.label) {
-                Button(WpIcons.sparkles,"Brainstorm",size = if (tv) 62 else 44) { c.brainstorm() }
+                if (p != PAGE) Button(WpIcons.messageCircle,
+                    if (c.lab.parked) "Resume chat" else "Chat", size = if (tv) 62 else 44) { c.askFromPage() }
                 Button(if (j.enabled("Bookmark")) WpIcons.check else WpIcons.bookmark, "Bookmark", flat = true,
                     size = if (tv) 62 else 44) { j.toggle("Bookmark") }
             }
-            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth(), if (chatting && !ideaSplit) Alignment.TopCenter else Alignment.Center) {
                 if (p == FOCUS) {
                     WpText(active, if (tv) 114f else if (small) 42f else 75f, ink,
                         spans = listOf(active.length/2..active.length/2 to SpanStyle(color = accent)), book = true)
@@ -162,14 +165,18 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                         else Link(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
                     }
                 } else Column(Modifier.widthIn(max = if (tv) 1180.dp else 650.dp).verticalScroll(rememberScrollState()).padding(vertical = gap)) {
-                    WpText("Chapter " + j.chapter, meta, gold)
-                    WpText(if (j.book == 0) chapters[j.chapter-1] else "Preview", titleSize, ink, Modifier.padding(vertical = gap), book = true)
+                    if (!chatting || ideaSplit) {
+                        WpText("Chapter " + j.chapter, meta, gold)
+                        WpText(if (j.book == 0) chapters[j.chapter-1] else "Preview", titleSize, ink, Modifier.padding(vertical = gap), book = true)
+                    }
                     val size = copy * 1.13f + j.pick("font") * 3 + if (j.enabled("Larger type")) 4f else 0f
                     val height = if (j.enabled("More line spacing")) 1.84f else 1.52f
-                    if (j.book == 0 && j.chapter == 7) WpText("Jory held the key up to the light.", size, ink, book = true, lineHeight = height)
+                    if ((!chatting || ideaSplit) && j.book == 0 && j.chapter == 7) WpText("Jory held the key up to the light.", size, ink, book = true, lineHeight = height)
+                    if (j.selecting) SelectionMenu(c)
                     val start = words.take(index).sumOf { it.length + 1 }
-                    WpText(text, size, ink, Modifier.action("Select passage", shape) { j.playing = false; c.visit(MARK) }.padding(vertical = gap),
-                        book = true, lineHeight = height, spans = if (p == ALONG) listOf(
+                    WpText(text, size, ink, Modifier.action("Select passage", shape) { j.playing = false; j.selecting = !j.selecting }.padding(vertical = gap),
+                        book = true, lineHeight = height, marks = if (marked) listOf(text.indices) else emptyList(),
+                        mark = gold.copy(.23f), spans = if (p == ALONG) listOf(
                             (start until start + active.length) to SpanStyle(background = gold.copy(.32f), fontWeight = FontWeight.Bold)) else emptyList())
                     if (j.book == 0 && j.chapter == 7) WpText("The ferry bell sounded twice. She folded the paper along its old crease and pressed it into his hand.",
                         size, ink, book = true, lineHeight = height)
@@ -184,7 +191,7 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     }
                 }
             }
-            PlayerBar(c, p)
+            if (!chatting) PlayerBar(c, p)
         }
     }
 }
@@ -257,6 +264,30 @@ private fun RemotePlayer(c: Conversation, watch: Boolean, end: Int) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SelectionMenu(c: Conversation) {
+    val j = c.journey
+    fun more(destination: Place? = null) {
+        c.visit(MARK)
+        if (destination != null) c.visit(destination)
+    }
+    Row(Modifier.padding(top = 10.dp).glass().horizontalScroll(rememberScrollState()).padding(horizontal = 7.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (wp.isTv) {
+            ChoicePill("Explain", true, true) { c.askFromPage(true) }
+            ChoicePill("Translate") { more(TRANSLATE) }
+            ChoicePill("More") { more() }
+        } else {
+            WpText("Explain", 16f, gold, Modifier.action("Explain") { c.askFromPage(true) }
+                .padding(horizontal=12.dp, vertical=14.dp), weight=FontWeight.Medium)
+            WpText("Translate", 16f, ink, Modifier.action("Translate") { more(TRANSLATE) }
+                .padding(horizontal=10.dp, vertical=14.dp))
+            Button(WpIcons.penLine, "Add note", flat = true) { j.selectedPassage = true; more(EDITOR) }
+            Button(WpIcons.ellipsis, "More", flat = true) { more() }
         }
     }
 }

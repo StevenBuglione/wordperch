@@ -17,30 +17,31 @@ import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
 
 @Composable
-internal fun Chat(c: Conversation, modifier: Modifier) {
-    val start = c.surface == Surface.ASK
+internal fun Chat(c: Conversation, modifier: Modifier, art: Boolean = true, visual: Boolean = false) {
+    val start = !visual && c.surface == Surface.ASK
     Column(modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (start) Button(menu, "Chat history") { c.panel = Panel.HISTORY }
             else Button(WpIcons.chevronLeft, "Back") { c.back() }
-            if (!start && view.short && c.panel != Panel.SOURCE) {
+            if (!start && view.short && !visual && c.panel != Panel.SOURCE) {
                 WpText(c.topic.title, 26f, ink, Modifier.weight(1f).padding(start = 12.dp), book = true)
             } else Spacer(Modifier.weight(1f))
             ModelPill(c)
+            if (visual) AnswerActions(c)
         }
         val body = Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()
-        if (start) Welcome(c, body) else Transcript(c, body)
-        if (!start && !view.short) {
+        if (start) Welcome(c, body) else Transcript(c, body, art, visual)
+        if (!start && !view.short && (!visual || c.lab.tray == null)) {
             Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().action("Reading context") { c.panel = Panel.SCOPE }
                 .padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Cover(24)
-                WpText("$BOOK · " + c.scope, 13f, dim, Modifier.weight(1f, fill = false))
+                if (!visual || c.lab.origin == BOOK && !c.lab.modelContext) Cover(24)
+                WpText(if (visual) c.bookContext else "$BOOK · " + c.scope, 13f, dim, Modifier.weight(1f, fill = false))
                 WpIconView(WpIcons.chevronDown, 14f, dim)
             }
         }
-        Composer(c)
+        ChatInput(c, visual)
         if (start && !view.short) Dock(c, Place.CHATS)
         else if (!view.short) Spacer(Modifier.height(10.dp))
     }
@@ -91,7 +92,7 @@ internal fun ModelPill(c: Conversation) {
 
 @Composable
 internal fun Composer(c: Conversation) {
-    val hint = if (c.surface == Surface.ASK) "Ask about this book" else "Ask a follow-up"
+    val hint = if (!c.lab.visible && c.surface == Surface.ASK) "Ask about this book" else "Ask a follow-up"
     val shape = RoundedCornerShape(28.dp)
     Column(Modifier.widthIn(max = if (view.split) 716.dp else 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
         .glass(shape).padding(5.dp)) {
@@ -114,9 +115,9 @@ internal fun Composer(c: Conversation) {
             Button(WpIcons.x, "Remove context", flat = true, glyph = 17) { c.context = "" }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val stacked = view.split
+            val stacked = view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded)
             if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
-            BasicTextField(c.input, Modifier.weight(1f).padding(if (view.split) 15.dp else 6.dp)
+            BasicTextField(c.input, Modifier.weight(1f).padding(if (stacked) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
                     if (it.key == Key.Enter && !it.isShiftPressed && it.type == KeyEventType.KeyDown) {
                         c.send()
@@ -130,8 +131,7 @@ internal fun Composer(c: Conversation) {
                 })
             if (!stacked) SendControls(c)
         }
-        if (view.split) Spacer(Modifier.height(6.dp))
-        if (view.split) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded)) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Button(WpIcons.plus, "Add context", flat = true, glyph = 22) { c.panel = Panel.ADD }
             Row(Modifier.action("Choose model") { c.panel = Panel.MODEL }.padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -148,8 +148,8 @@ internal fun Composer(c: Conversation) {
 private fun SendControls(c: Conversation) {
     if (c.draft.isBlank()) {
         Button(WpIcons.mic, "Sample dictation", flat = true) { c.draft = Topic.KEY.prompt }
-        Button(WpIcons.audioLines, "Start voice", solid = true, size = 38) {
-            c.talk()
+        Button(WpIcons.audioLines, if (c.lab.visible) "Voice preview" else "Start voice", solid = true, size = 38) {
+            if (c.lab.visible) c.lab.tray = Tray.VOICE else c.talk()
         }
     } else Button(WpIcons.arrowUp, "Send", solid = true, size = 38) { c.send() }
 }
@@ -178,7 +178,14 @@ internal fun Save(c: Conversation) {
 }
 
 @Composable
-internal fun Transcript(c: Conversation, modifier: Modifier) {
+internal fun Transcript(c: Conversation, modifier: Modifier, art: Boolean = true, visual: Boolean = false) {
+    if (visual) {
+        val tray = c.lab.tray
+        if (tray != null && tray != Tray.VOICE) {
+            Box(modifier, Alignment.Center) { BrainTray(c,tray) }
+        } else VisualTranscript(c, modifier, art)
+        return
+    }
     val scroll = rememberScrollState()
     LaunchedEffect(c.turns.size, c.topic) {
         if (c.turns.isNotEmpty()) scroll.animateScrollTo(scroll.maxValue) else scroll.scrollTo(0)
@@ -213,12 +220,42 @@ internal fun Transcript(c: Conversation, modifier: Modifier) {
             Save(c)
             Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
         }
+        Link(WpIcons.users, "Show the connections", false) { c.visualQuestion("How are they connected on the map?") }
         Link(WpIcons.ellipsis, "Answer options", false) { c.visit(Place.TURNS) }
         turns.forEach { turn ->
             Spacer(Modifier.height(26.dp))
             Question(turn)
-            WpText("The bell rang an hour before Mara arrived. That’s how she knows Jory chose to stay.",
+            WpText(bellAnswer,
                 size, ink, Modifier.padding(top = 20.dp), lineHeight = 1.5f)
+        }
+    }
+}
+
+internal const val bellAnswer = "The bell rang an hour before Mara arrived. That’s how she knows Jory chose to stay."
+
+internal val Conversation.bookContext get() = when {
+    lab.modelContext -> "The Reader’s Club · Chapter 4"
+    lab.reader -> lab.origin + " · Chapter " + journey.chapter
+    else -> lab.origin + " · " + scope
+}
+
+@Composable
+internal fun AnswerActions(c: Conversation) {
+    val b = c.lab
+    if (b.tray == null && b.page != Place.PROOF) {
+        if (b.page !in listOf(Place.DISCOVERIES, Place.NUDGE, Place.RESEARCH))
+            Button(WpIcons.bookmark, "Save discovery", flat = true) { b.proposeSave() }
+        Button(WpIcons.ellipsis, "Explore options", flat = true) { b.tray = Tray.MENU }
+    } else Button(WpIcons.x, "Close discussion") { c.leaveThread() }
+}
+
+@Composable
+internal fun ChatInput(c: Conversation, visual: Boolean) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (visual && c.lab.notice.isNotEmpty()) WpText(c.lab.notice, meta, gold, Modifier.padding(5.dp))
+        when {
+            !visual || c.lab.tray == null -> Composer(c)
+            c.lab.tray == Tray.VOICE -> VoiceDock(c)
         }
     }
 }

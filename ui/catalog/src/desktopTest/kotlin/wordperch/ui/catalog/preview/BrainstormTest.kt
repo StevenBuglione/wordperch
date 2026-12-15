@@ -93,6 +93,7 @@ class BrainstormTest {
         press("What if?")
         runOnIdle { assertEquals(FORK,c.lab.page) }
         press("Compare books")
+        runOnIdle { assertEquals(CONTRAST, c.lab.page) }
         press("Look it up")
         press("Preview one search")
         runOnIdle { assertEquals(FINDINGS,c.lab.page) }

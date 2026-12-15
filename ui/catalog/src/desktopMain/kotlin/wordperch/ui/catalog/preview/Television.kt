@@ -151,6 +151,10 @@ private fun ColumnScope.TvKeyboard(c: Conversation) {
     fun submit() {
         val question = c.tvInput.text.toString().trim().ifEmpty { Topic.KEY.prompt }
         c.typing = false
+        if (c.visualQuestion(question)) {
+            c.tvInput.edit { replace(0, length, "") }
+            return
+        }
         c.displayQuestion = question
         c.surface = Surface.CHAT
         c.tvInput.edit { replace(0, length, "") }
@@ -189,6 +193,7 @@ private fun ColumnScope.TvAnswer(c: Conversation) {
             if (c.link == PhoneLink.CONNECTED) c.talk() else c.link = PhoneLink.INVITED
         }
         TvButton(keyboard, "Follow up") { c.typing = true }
+        TvButton(WpIcons.users, "Connections") { c.visualQuestion("Show the relationships") }
         TvButton(WpIcons.lightbulb, "Quiz me") { c.open(Topic.QUIZ) }
     }
 }

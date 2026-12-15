@@ -51,6 +51,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
             Box(Modifier.fillMaxSize().onGloballyPositioned { c.origin = it.positionInRoot() }.background(canvas)
                 .onPreviewKeyEvent {
                     if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    c.walk.playing = false
                     if (c.lab.visible) c.lab.touring=false
                     if (it.key == Key.Escape) {
                         if (!c.lab.visible && frame == Viewport.TV && c.journey.privateTask != null) c.endPersonalView()
@@ -68,8 +69,13 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     }
                     direction != null && (focus.moveFocus(direction) || c.journey.profileOpen)
                 }) {
-                if (c.lab.visible) {
-                    LiveExploration(c, illustrated)
+                val reading = c.journey.current?.takeIf { it in readingPlaces }
+                // An ordinary chat keeps its existing header and input mounted as the answer changes.
+                val inline = c.lab.visible && c.lab.inChat && c.surface == Surface.CHAT &&
+                    frame != Viewport.TV && !c.journey.visible && !c.study.active
+                if ((c.lab.visible && !inline) || (reading != null && !c.study.active)) {
+                    BookConversation(c, reading, illustrated)
+                    if (!wp.isTv && c.lab.visible && overlay != null) Overlay(c, overlay)
                     return@Box
                 }
                 val held = c.journey.privateTask
@@ -100,8 +106,8 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                         when (surface) {
                             Surface.VOICE -> Voice(c)
                             Surface.READING, Surface.EXPLAIN -> Reader(c)
-                            else -> if (frame.split) WideChat(c, surface == Surface.ASK)
-                                else Chat(c, Modifier.fillMaxSize().then(frame.safe))
+                            else -> if (frame.split) WideChat(c, surface == Surface.ASK, illustrated, inline)
+                                else Chat(c, Modifier.fillMaxSize().then(frame.safe), illustrated, inline)
                         }
                     }
                 }

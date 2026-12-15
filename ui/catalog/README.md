@@ -17,9 +17,21 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The opening screen is **Live brainstorm** on TV. Open **Home & library → Home** to start from a shelf. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Book chat** opens on Chapter 7 of *The River Gate* in the web frame. Open **Home & library → Home** to start from a shelf. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
 See the [complete review map](REVIEW_MAP.md) for 147 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+## Book → Chat → Book
+
+Choose **Play reading demo** to watch ten steps, or **Start from the page** to try them yourself. The sidebar belongs to the review tool. Readers enter from the text or the chat control.
+
+1. Select the sentence about tide lines and choose **Explain**. The book stays open and the source is the map lesson from Chapter 2. Phones use a sheet. Wide displays keep the answer beside the page.
+2. Choose **Who taught her?** or ask “Who taught Mara to read the map?” Read the answer and tap the illustration to check the earlier passage. Use **Return** to continue. The TV remote can select suggestions without a phone.
+3. Expand chat. On a portrait phone the handle also accepts a swipe up. The full conversation uses the normal chat layout, composer, model picker and context. Try **Timeline** and choose a chapter. The earlier text stays above the current answer on upright phones, tablets and web. TV and landscape phone focus on the current turn.
+4. Close the sheet, swipe down on the phone, or use Back from the expanded discussion to get straight back to the book. Playback stays paused. Tap the chat bubble to resume with a draft. **Continue book chat** also appears under Chats when the discussion has been put away.
+5. For the other entry point, choose **Start from regular chat** and send “Show me a timeline”. The same illustrated answer can follow an ordinary text reply. For a hypothetical branch, try “What if Jory had left?”
+
+The synthetic preview holds one active book discussion in memory. Reopening the same book and passage can recall it. Selecting a new passage and choosing Explain starts over. The saved discovery samples are separate snapshots. Restarting an example clears the session. The passage, chat replies, voice samples and chapter references all come from local fixtures.
 
 ## Live exploration
 
@@ -27,11 +39,11 @@ See the [complete review map](REVIEW_MAP.md) for 147 examples, the related issue
 
 Choose **Play walkthrough** to follow 13 steps. Use **Pause walkthrough** or interact with the workspace. **Next step** advances once. Changing only the display keeps the same discussion. The walkthrough includes a permission example and a fictional result. No outside request occurs. Restarting an example creates a clean workspace.
 
-- **Follow the story.** From Live brainstorm, select Her mother → Timeline. Open a chapter, use Return, then try What if? and Compare books. A teal source label identifies the context. Gold links open the sample passages.
+- **Follow the story.** From Live brainstorm, select Her mother → Timeline. Open a chapter, use Return, then try What if? and Compare books. Open a portrait or chapter to check a sample passage. Gold marks citations and the current selection.
 - **Try a different question.** The plus menu has sample prompts. A typed phrase such as “Show me a subscription model” or “What if churn drops to 5%?” selects a scripted turn. A question outside the demo offers suggestions and preserves the draft. The waveform offers a cancellable silent voice sample. No audio is recorded.
 - **Make something.** Start from Interactive model. Adjust price or monthly loss, challenge it, then make a draft. Try applying an edit and undoing it, creating slides or testing recall. The numbers describe a fictional cohort of 100 members. After six months the remaining group is rounded to a whole person before revenue is calculated.
-- **Keep a version.** Use the bookmark, review its name and confirm Save. Reopen through the ellipsis → Discoveries. The saved example contains an independent snapshot of the conversation, assumptions and draft. With a TV and its simulated phone, editing, history, saved ideas and consent appear on the personal display. Both views share one local session.
-- **Check interruption.** On a page, in Focus or in the player, the sparkle control pauses the reading example. Close the exploration to return. Use Play to resume. Under Suggestion controls choose When I pause to see an optional book connection. Off and Only when I ask remain quiet.
+- **Keep a version.** Use the bookmark or choose **Save discovery** under the ellipsis, review its name and confirm Save. Reopen through the ellipsis → Discoveries. The saved example contains an independent snapshot of the conversation, assumptions and draft. With a TV and its simulated phone, editing, history, saved ideas and consent appear on the personal display. Both views share one local session.
+- **Check interruption.** On a page, in Focus or in the player, the chat bubble pauses the reading example. Close the exploration to return. Use Play to resume. Under Suggestion controls choose When I pause to see an optional book connection. Off and Only when I ask remain quiet.
 
 ### What to assess
 
@@ -90,12 +102,16 @@ Reduce motion. Voice keeps a dark background in either theme.
 tools/dev/gradlew :ui:catalog:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
 WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=journeys tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=reading tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=reading-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=paired tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=study-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 WP_CHAT_PREVIEW=explorer-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 ```
+
+The reading pass writes 224 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across eight displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
 
 The journeys pass writes 1,774 captures under `ui/catalog/build/catalog/journeys`. The 109 examples cover eight frames in both appearance modes and 30 companion captures. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
