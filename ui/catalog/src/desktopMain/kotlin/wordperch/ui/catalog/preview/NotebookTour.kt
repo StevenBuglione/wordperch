@@ -21,44 +21,67 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
         })
     }
 
-    begin("Read and write", "Read the crossing", PAGE)
-    step("Select a passage", false) { journey.selecting = true }
-    step("Carry the passage into your journal") { newNote(fromReader = true) }
-    step("Write beside the excerpt") {
-        it.current.heading.setTextAndPlaceCursorAtEnd("The map is a clock")
-        it.current.text.setTextAndPlaceCursorAtEnd("Mara counts hours where I expected her to see distance. Elin gave her a way to read time.")
+    begin("Write a complete document", "Start a page in Notebook")
+    step("Start with a blank page") { newNote(loose = true) }
+    step("Write your opening and add a book passage") {
+        val p=it.current
+        p.heading.setTextAndPlaceCursorAtEnd("The map is a clock")
+        p.text.setTextAndPlaceCursorAtEnd("I expected a route. Elin gave Mara a way to read time.")
+        p.styleText("Italic")
+        p.insert(NoteBlock("Passage").apply { citation=it.second })
     }
-    step("Check the passage and links") { it.sources = true }
+    step("Organize the thought into sections") {
+        val p=it.current
+        p.insert(blockOf("Heading","A different measure"))
+        p.insert(blockOf("Paragraph","The marks on the map count the hours left before the crossing."))
+        p.insert(NoteBlock("Link to note",it.first))
+        p.links.add(it.first)
+    }
+    step("Check the passage and links") { it.desk.passage=it.second;it.sources=true }
     step("Add a question to revisit") {
-        it.sources = false
-        it.current.parts.add(NoteBlock("Checklist").apply { text.setTextAndPlaceCursorAtEnd("Compare the map with Jory’s watch.") })
+        it.sources=false
+        it.current.insert(blockOf("Checklist","Compare the map with Jory’s watch."))
     }
-    step("Browse this book without losing your page") {
-        it.book = 0
-        if (display.split && !tv) it.desk.navigator = true else it.panel = JournalPanel.INDEX
+    step("Build an evidence table") {
+        val p=it.current
+        p.insert(blockOf("Heading","What gives time its value?"))
+        p.insert(blockOf("Table","Observation").apply {
+            column.setTextAndPlaceCursorAtEnd("Evidence")
+            rows.first().first.setTextAndPlaceCursorAtEnd("A deadline")
+            rows.first().second.setTextAndPlaceCursorAtEnd("The gate closes at high tide.")
+        })
     }
-    step("Choose the book and collapse the list") { it.openBook(0); openNote(it.current) }
+    step("Move through the outline") { it.desk.navigator=false;it.desk.show(Margin.OUTLINE) }
 
     begin("Work with a voice editor", if (tv) "Think out loud and edit privately" else "Return to A promise kept") {
         if (tv) journey.journal.tvMode = "editor"
     }
     step("Choose voice editing or dictation") { it.tvMode = ""; openNote(it.first); it.desk.show(Margin.VOICE) }
     step("Talk while the page stays open") { it.desk.start(it.first) }
-    step("Review the proposed link and question") { it.first.edit.stage = VoiceStage.PROPOSED }
+    step("Restructure a paragraph while writing") {
+        it.first.edit.session.propose(it,"Make a section and add a question: The price of waiting")
+        it.first.text.setTextAndPlaceCursorAtEnd(NOTE+" I want to remember that distinction.")
+    }
     step("Interrupt and keep your wording") { it.first.edit.interrupt() }
-    step("Keep the link and decline the tag") { it.first.edit.revise(); it.first.edit.topic = false }
+    step("Change the instruction and review the link") {
+        it.first.edit.session.propose(it,"Just link A map that tells time")
+        it.first.edit.session.check=tv || !display.split || display.portraitTablet || display.h<700
+    }
     step("Apply one change and keep writing") {
         it.first.edit.apply(it.first, it.editorLink())
         it.first.text.setTextAndPlaceCursorAtEnd(NOTE + " I want to remember that distinction.")
     }
-    step("Undo the link and keep your words") { it.first.edit.undo(it.first) }
+    step("Undo just the link and keep your words") { it.first.edit.undo(it.first);it.first.edit.session.expanded=true }
 
-    begin("Build a personal knowledge library", "Start with your journals")
+    begin("Organize a research library", "Browse 246 notes across books")
     step("Find a heading inside a page") {
         it.search = true
         it.query.setTextAndPlaceCursorAtEnd("hour after the bell")
     }
-    step("Compare the thought with another book") { openNote(it.first); it.suggestLink(it.science) }
+    step("Save this search and compare two books") {
+        it.shelves.saved["An hour after the bell"]=JournalView(it)
+        openNote(it.first); it.suggestLink(it.science)
+    }
     step("Link the two pages") { it.first.links.add(it.science) }
     step("Collect both without making copies") { it.collect(it.science) }
     step("Follow the link to A World of Tides") { openNote(it.science, linked = true) }
@@ -71,14 +94,25 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
     begin("Create an intelligent document", "Compare a story with science", CHATS) { advanceAsk(AskTurn.COMPARE) }
     step("Build a study guide", false) { advanceAsk(AskTurn.GUIDE) }
     step("Keep the complete interactive guide") { askSave() }
-    step("Open the saved comparison") { keepAsk(); phoneTab(BOOKS); openNote(it.current) }
+    step("Add your own writing beside the guide") {
+        keepAsk(); phoneTab(BOOKS); openNote(it.current)
+        it.current.insert(blockOf("Paragraph","I want to compare a physical limit with a choice someone makes."))
+    }
     step("Inspect both passages") { it.sources = true }
-    step("Make the question your own") {
+    step("Add a second interactive view to this page") {
         it.sources = false
+        it.current.embed(listOf(it.first,it.second,it.science),"Timeline")
         checkNotNull(it.current.guide).section = 1
         it.current.prompt.question.setTextAndPlaceCursorAtEnd("How would Mara know when the last safe crossing begins?")
     }
-    step("Reveal the answer in the offline copy") {
+    step("Explore the connections in the offline copy") {
+        it.current.draft.jump(it.current.parts.last())
+        it.current.parts.last().research?.apply {
+            mode="Idea map"
+            caption.setTextAndPlaceCursorAtEnd("Time as a promise")
+            relations[1].setTextAndPlaceCursorAtEnd("Measured in hours")
+            relations[2].setTextAndPlaceCursorAtEnd("Limited by the tide")
+        }
         it.desk.offline = true
         checkNotNull(it.current.guide).revealed = true
     }
@@ -89,9 +123,12 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
     }
 
     begin("Study and remember", "Choose a thought to practise")
-    step("Make a question from your note") { openNote(it.first); it.desk.show(Margin.PRACTISE) }
+    step("Make a question from your note") {
+        openNote(it.first)
+        it.prepareCard("What did Jory choose to do?\nHe stayed past his watch without being asked.")
+    }
     step(if (tv) "Show the sample card on TV" else "Try to recall before revealing", false) {
-        it.review(this)
+        it.startPractice(this,listOf(it.practice.keep(checkNotNull(it.practice.draft))))
         if (tv) {
             // Leave the private editor on the phone. The shared sample contains no reader text.
             link = PhoneLink.OFF
@@ -102,7 +139,10 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
     step("Reveal the answer", false) { it.revealed = true }
     step("Inspect the supporting line", false) { it.desk.excerpt = true }
     step("Ask for a hint", false) { it.desk.excerpt = false; it.desk.explaining = true }
-    step("Come back to the same card", false) { it.desk.explaining = false }
+    step(if (tv) "Return to the card" else "Check your review history", false) {
+        it.desk.explaining = false
+        if (!tv) { it.ratePractice(false); it.practice.historyOpen=true }
+    }
     step("Finish at the original note") {
         it.desk.finished = true
         it.revealed = false

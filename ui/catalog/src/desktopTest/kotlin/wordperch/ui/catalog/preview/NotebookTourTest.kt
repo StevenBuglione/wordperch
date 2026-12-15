@@ -36,8 +36,8 @@ class NotebookTourTest {
                 assertEquals(n.desk.offline, other.desk.offline)
                 assertEquals(n.current.guide?.section, other.current.guide?.section)
                 when (i) {
-                    2 -> assertEquals(c.journey.sampleText, n.current.source)
-                    5 -> assertEquals("Checklist", n.current.parts.single().kind)
+                    2 -> assertSame(n.second, n.current.parts.single().citation)
+                    5 -> assertEquals("Checklist", n.current.parts.last().kind)
                     7 -> { assertEquals(false, n.desk.navigator); assertEquals("The map is a clock", n.current.name) }
                     10 -> assertSame(n.first, n.desk.live)
                     12 -> assertEquals(VoiceStage.INTERRUPTED, n.first.edit.stage)
@@ -74,9 +74,11 @@ class NotebookTourTest {
         setContent { Review(c, Viewport.WEB, false, true) }
         fun tap(label: String) = onNodeWithContentDescription(label).performClick()
         tap("Sources & links")
-        tap("Open A map that tells time")
+        onNodeWithContentDescription("Open A map that tells time").performScrollTo().performClick()
+        runOnIdle { assertSame(n.second, n.current) }
         onAllNodes(hasSetTextAction()).onLast().performTextReplacement("An independent draft")
-        tap("Open A promise kept")
+        onNodeWithContentDescription("Open A promise kept").performScrollTo().performClick()
+        runOnIdle { assertSame(n.first, n.current) }
         tap("Search notebook")
         runOnIdle {
             n.query.setTextAndPlaceCursorAtEnd("independent")
@@ -142,7 +144,8 @@ class NotebookTourTest {
         page.text.setTextAndPlaceCursorAtEnd("My own draft")
         editor.undo(page)
         assertEquals("My own draft", page.text.text.toString())
-        assertEquals("My own question", page.parts.last().text.text.toString())
+        assertSame(changed, page.parts.first())
+        assertEquals("My own question", changed.text.text.toString())
         assertEquals(listOf("Trust"), page.topics)
         assertTrue(n.second in page.links)
         assertTrue(page.parts.none { it.linked != null })

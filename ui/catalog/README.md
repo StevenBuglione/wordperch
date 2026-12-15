@@ -24,15 +24,19 @@ See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issue
 
 ## Review Notebook
 
-In the desktop review choose **Play Notebook · 5 stories**. On the web choose **Notebook** and press **Play tour**, or open **… → Notebook · 5 stories**. The link ending in `#display=WEB&example=BOOKS&tour=NOTEBOOK&at=0` opens paused. The caption jumps to a particular step. Use **Review on** in the tour options to see that step on another display.
+**Start without the tour.** Use **Shortcuts → Blank page** on the web or append `#display=WEB&example=BOOKS&blank=1` to the review address. For the index omit `&blank=1`. On desktop, open Notebook and choose **New in Inbox** or press Ctrl/Command+N. On phones use the pen. TV keeps personal writing on the companion. These examples stay in memory only. Keep your own copy of anything you want to retain. Reloading, selecting a new example or seeking in the tour resets the workspace.
 
-| Steps | Story | Try it |
+Try these tasks with a detail of your own choosing, then compare with the corresponding part of the tour.
+
+| Steps | Story | Try it without playback |
 | --- | --- | --- |
-| 1–8 | Read and write | Select a passage, capture a thought and a task, check the source, then choose a book to dismiss the navigator. |
-| 9–16 | Work with a voice editor | Preview an inline proposal. Interrupt, revise the request, apply just the link and undo it after more typing. |
-| 17–24 | Build a personal knowledge library | Find a heading inside a page, connect two books, follow the reference and open the saved collection. |
-| 25–32 | Create an intelligent document | Save both viewpoints and the self-test from Ask. Edit the question, see the offline copy and return to the conversation. |
-| 33–40 | Study and remember | Turn the thought into a card, recall before revealing, compare the passage, ask for help and return to the note. |
+| 1–8 | Write a complete document | Type a paragraph. Split it with Enter. Use Format to make a heading, select words for emphasis, insert a passage, create a table and add a row. Collapse a section, find it through the outline, then move a block. |
+| 9–16 | Work with a voice editor | Select some words, open **Ask** beside the page and start the voice rehearsal. Type “Make a section and add a question: The crossing”. Interrupt. Try “Keep only the heading”. Apply, type more and undo the edit. Select a phrase and try “Rewrite: the last ferry”. Change the phrase before applying to test stale edits. |
+| 17–24 | Organize a research library | Search 246 fictional notes across 24 journals. Filter and bookmark a search. Use **Select notes → Organize** to make a collection or apply a topic in bulk. Undo the topic. Reopen your search and collection through **Books & topics** and compare their membership. |
+| 25–32 | Create an intelligent document | Use **Insert → Research** twice. Choose sources in order, add captions, annotate the comparison, edit connections on the idea map and inspect a timeline event. Switch to text and back. For a guide from Ask, choose **Destination** at save time and select your page. |
+| 33–40 | Study and remember | Write a question and answer, select the thought, use the lightbulb to make a card and save it. Review it from Notebook. Check the evidence, ask for a hint, correct the answer, rate recall and open history. Try again with a note that has no citation. |
+
+To watch the walkthrough, choose **Play Notebook · 5 stories** on desktop. On the web choose **Notebook** and press **Play tour**, or open **… → Notebook · 5 stories**. The link ending in `#display=WEB&example=BOOKS&tour=NOTEBOOK&at=0` opens paused. Use the caption to jump and **Review on** to compare the same moment on another display.
 
 [Design and production checklist](../../docs/tv-redesign/notebook-design.md) · [Design review #248](https://github.com/StevenBuglione/wordperch/issues/248)
 
@@ -41,7 +45,7 @@ To start directly at a story append `#display=WEB&example=BOOKS&tour=NOTEBOOK&at
 ### Try the controls
 
 - Choose the book in the navigator or beside the title of a page. The list closes after selection unless pinned. Use the split-view button to show it again. Drag a divider to resize on wide layouts. A narrower window favors the working margin, with the navigator available over the page. Portrait tablets put the margin below the document. Phones use a dismissible sheet.
-- Use **+** to insert, **T** to work with blocks, the link to compare notes and the lightbulb to make a card. Try **Note options** for filing, suggestions and earlier versions. Select the star to pin a note. Ctrl or Command with N creates a page, K opens links, F searches and S leaves a draft. Ctrl or Command with backslash toggles the sidebar. A slash at the start of a blank line opens Insert.
+- Use **+** to insert, **T** to format text or arrange blocks, the link to compare notes and the lightbulb to make a card. Try **Note options** for filing, suggestions and earlier versions. Select the star to pin a note. Ctrl or Command with N creates a page, K opens links, F searches and S leaves a draft. Ctrl or Command with backslash toggles the sidebar. A slash at the start of a blank line opens Insert.
 - The microphone prepares a sample transcript. **Ask** opens the voice editor. In *A promise kept*, choose **Start voice editor**, **Preview changes**, **Interrupt** and **Revise proposal**. Try deselecting Time, applying the link, typing into the document and undoing the link. Close the margin to keep a compact mute and stop control on the page.
 - Choose **Compare** or **Practise** on a saved guide. Both explanations and the question are editable. **Text view** shows a simple alternative. **Keep offline** simulates reopening without a provider.
 - TV offers review with a remote, a sample passage for study and a private handoff. Choose **Talk it through** to see voice options. The tour switches to the simulated phone for personal editing and back to the TV for the public example.

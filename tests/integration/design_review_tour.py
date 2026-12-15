@@ -161,6 +161,14 @@ def check(page, origin):
     position.select_option("31")
     expect(page.locator("#caption")).to_have_text("Reopen the original conversation")
     expect(page).to_have_url(re.compile("tour=NOTEBOOK&at=31"))
+    # A personal page can also be opened without playing or seeking a tour.
+    page.goto("about:blank")
+    page.goto(origin + "#display=PHONE&example=BOOKS&blank=1")
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    expect(page.locator("#example")).to_have_value("BOOKS")
+    expect(page.locator("#play")).to_have_accessible_name("Play five Notebook stories")
+    expect(page).to_have_url(re.compile("example=BOOKS&blank=1"))
+    expect(position).to_be_hidden()
     # On a short viewport the review controls move from the top to the side.
     # This also changes the Compose density on the first tour frame.
     page.goto("about:blank")

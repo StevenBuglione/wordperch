@@ -250,6 +250,19 @@ internal fun ReviewNote(c: Conversation) {
                     WpIcons.bookOpen, selected = a.fullGuide) { a.fullGuide = !a.fullGuide }
                 if (a.fullGuide) Quote("Test yourself", guidePrompt)
             }
+            var choosing by remember { mutableStateOf(false) }
+            val journal=c.journey.journal
+            Option("Destination",a.destination?.let { it.name+" · At the cursor" } ?: "New page",WpIcons.notebookPen) {
+                choosing=!choosing
+            }
+            if (choosing) {
+                val search=androidx.compose.foundation.text.input.rememberTextFieldState()
+                Field(search,"Find a page")
+                Option("New page",selected=a.destination==null) { a.destination=null;choosing=false }
+                val pages=listOf(journal.current)+journal.library.filterNot { it===journal.current }
+                for(page in pages.filter { it.name.contains(search.text,true) }.take(8))
+                    Option(page.name,page.location,selected=a.destination===page) { a.destination=page;choosing=false }
+            }
             Field(a.guide, "Note", 4, WpIcons.penLine)
             WpText(if(c.askTurn == GUIDE) "The River Gate · Ch. 2   /   A World of Tides · Ch. 1"
                 else "The River Gate · Chapters 2 and 6",15f,dim)

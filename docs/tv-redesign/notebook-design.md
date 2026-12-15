@@ -21,7 +21,19 @@ Follow the [motion standard](motion-standard.md). Animate a changing pane in pla
 
 ## Five journeys to approve
 
-### 1. Read and write
+**Design review reopened.** Test with playback off and a blank page. [Manual exercises and review links](../../ui/catalog/README.md#review-notebook) cover the same five outcomes as the tour. The reader must be able to substitute their own words, order, sources, edits, collection and questions. A tour stop reached by seeking counts as visual evidence only. Record failures separately for navigation, authoring, recovery and input.
+
+| Try changing the example | Acceptance check |
+| --- | --- |
+| Put a checklist in the middle of a sentence | Both halves remain in order. Move the first paragraph, fold a section and jump to a search match inside it. |
+| Ask for two edits, then change your mind | Toggle either change back on. Rewrite a selection, type while the proposal is open and check that stale wording cannot overwrite new work. Undo a previous turn independently. |
+| Group dozens of notes from several journals | A named collection keeps those pages. A saved search picks up later matches. Bulk topic undo preserves earlier tags. |
+| Combine writing, source material and multiple interactive elements | Verify the quotation against its original book after refiling. Preserve authorship, comments and branch labels through changes of view. |
+| Make a card with and without a passage | A personal answer stays distinct from evidence. Edit, rate, revisit history and return to the same note. |
+
+The Playground uses a local command interpreter for the voice rehearsal, sample transcripts and native Compose stand-ins for interactive answers. It never enables a microphone, invokes a provider or persists a document. Formatting is per block. The table has two editable columns and variable rows. A connected map has one center and editable branches. Cross-block text selection, arbitrary graph editing, durable revision history, real spoken dialogue, synchronization and device-level input testing remain open.
+
+### 1. Write a complete document
 
 Open a highlight from a book and start a thought beside it. Choose that book in Notebook. The list closes and the same thought is ready to continue. Check its surrounding lines in the margin. Keep the original citation in place, even while reading the full passage. Move a paragraph, insert a checklist, follow the citation and come back. The checklist belongs at the insertion point and starts empty unless the reader converted existing text.
 
@@ -47,7 +59,7 @@ Each book has a journal. Loose captures group by chapter in reading order, with 
 
 Make *Listening*, *Thinking*, *Speaking*, *Muted*, *Stopped* and an unsaved change distinguishable without sound. Keep the scope visible on request. Switching profiles ends capture and removes private work from view. A new request must respect the active profile, book privacy, provider permission and each title's confirmed reading boundary. No silent fallback, generation on reopen or sharing a later edit with a thread.
 
-### 3. Build a personal knowledge library
+### 3. Organize a research library
 
 Find “An hour after the bell” inside a heading. Narrow the results without losing the query. Show the matching words, book and location. Pin two passages for comparison, link an idea across books and follow the backlink. Return to the same results. Save the search as a collection. Edits to a matching item appear everywhere it is referenced.
 

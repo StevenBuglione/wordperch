@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
@@ -17,17 +18,22 @@ internal fun DeskPanel(c: Conversation, margin: Margin, modifier: Modifier, comp
     val n = c.journey.journal
     val desk = n.desk
     val p = n.current
+    val splitView=view.split
     val close = { desk.show(null) }
     Column(modifier.padding(horizontal = 19.dp).padding(top = 9.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (compact && !view.short) Handle()
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            ThreadTitle(margin.title, 19, FontWeight.Medium, Modifier.weight(1f))
+            val confirm = margin==VOICE && p.edit.pending && p.edit.session.check
+            ThreadTitle(if(confirm) "Review changes" else margin.title, 19, FontWeight.Medium, Modifier.weight(1f))
+            if (confirm && desk.live === p) VoiceStrip(c)
             Button(WpIcons.x, if (margin == SOURCE) "Close sources" else "Close margin", flat = true, click = close)
         }
         Crossfade(margin, animationSpec = tween(if (wp.reduceMotion) 0 else 175),
-            modifier = Modifier.weight(1f, fill = !compact).fillMaxWidth()) { mode ->
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            modifier = Modifier.weight(1f, fill = !compact && !p.edit.session.check).fillMaxWidth()) { mode ->
+            val scroll = rememberScrollState()
+            LaunchedEffect(p,p.edit.stage,p.edit.session.task) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (mode) {
                     SOURCE -> JournalSources(c)
@@ -35,35 +41,28 @@ internal fun DeskPanel(c: Conversation, margin: Margin, modifier: Modifier, comp
                     CONNECT -> Connections(c)
                     OUTLINE -> {
                         WpText(p.name, 24f, ink, book = true)
-                        p.parts.forEachIndexed { i, block ->
-                            Link(WpIcons.list, block.text.text.toString().ifBlank { block.kind }, false) {
-                                p.parts.add(i+1, NoteBlock("Paragraph"))
-                                c.journey.organizing = true
-                                close()
+                        p.order.forEachIndexed { i,block ->
+                            Row(Modifier.fillMaxWidth().heightIn(min=44.dp).action("Go to block "+(i+1),shape) {
+                                p.reveal(block)
+                                p.draft.jump(block,true)
+                                if (!splitView) close()
+                            },verticalAlignment=Alignment.CenterVertically) {
+                                ThreadTitle((i+1).toString(),14,modifier=Modifier.width(28.dp),color=dim)
+                                ThreadTitle(block.label,16,if (block.kind=="Heading") FontWeight.Bold else FontWeight.Normal,
+                                    Modifier.weight(1f), if (block==p.draft.active) gold else ink)
                             }
                         }
-                        WpText("Select a block to insert a paragraph beneath it.", 15f, dim)
-                        Link(WpIcons.plus, "Insert block") { close(); n.panel = JournalPanel.INSERT }
-                        if (p.parts.isNotEmpty()) Link(WpIcons.gripVertical, "Arrange blocks") { c.journey.organizing = true; close() }
+                        Link(WpIcons.plus,"Insert block") { close(); n.panel=JournalPanel.INSERT }
+                        Link(WpIcons.gripVertical,"Arrange blocks") { c.journey.organizing=true;close() }
                     }
-                    PRACTISE -> {
-                        ThreadTitle(titles[p.book] + "  ·  Chapter " + p.chapter, 15, color = gold)
-                        WpText("Question", 16f, wp.colors.text2)
-                        Field(p.prompt.question, "Question", 3, WpIcons.penLine)
-                        WpText("Answer", 16f, wp.colors.text2)
-                        Field(p.prompt.answer, "Answer", 4, WpIcons.textQuote)
-                        if (p.prompt.question.text.isNotBlank() && p.prompt.answer.text.isNotBlank()) {
-                            ChoicePill("Review now", solid = true, icon = WpIcons.play) { n.review(c) }
-                        }
-                        if (p.source.isNotEmpty()) Quote("Source", p.source)
-                    }
+                    PRACTISE -> PracticeEditor(c)
                     DICTATE -> {
                         ThreadTitle(p.name, 17, FontWeight.Medium)
                         WpText("Sample transcript", 15f, gold)
                         Field(desk.dictation, "Transcript", 5, WpIcons.mic)
                         if (desk.dictation.text.isNotBlank()) ChoicePill("Insert at cursor", solid = true) {
                             val words = desk.dictation.text.toString()
-                            p.text.edit { replace(selection.min, selection.max, words) }
+                            p.draft.active.text.edit { replace(selection.min, selection.max, words) }
                             close()
                         }
                         Link(WpIcons.audioLines, "Talk to Ask", false) { desk.show(VOICE) }
@@ -71,7 +70,7 @@ internal fun DeskPanel(c: Conversation, margin: Margin, modifier: Modifier, comp
                 }
             }
         }
-        if (margin == VOICE && desk.live == p && p.edit.stage in listOf(VoiceStage.PROPOSED, VoiceStage.REVISED)) {
+        if (margin == VOICE && p.edit.pending) {
             VoiceDecisions(n)
         }
     }
@@ -100,13 +99,14 @@ private fun Connections(c: Conversation) {
                 Jacket(entry.book, 43)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ThreadTitle(entry.name, 17, FontWeight.Medium)
-                    ThreadTitle(titles[entry.book] + " · Ch. " + entry.chapter, 14, color = wp.colors.text2)
+                    ThreadTitle(entry.location, 14, color = wp.colors.text2)
                 }
                 WpIconView(WpIcons.chevronRight, 15f, dim)
             }
         }
     }
-    if (target.source.isNotBlank()) Quote("From " + titles[target.book], target.source) { c.openNote(target, linked = true) }
+    if (target.text.text.isNotBlank()) Quote("Personal note",target.text.text.toString())
+    if (target.source.isNotBlank()) Quote(target.sourceLocation, target.source) { c.openNote(target, linked = true) }
     if (target !in page.links) Link(WpIcons.link, "Link these notes") { page.links.add(target) }
     else Link(WpIcons.check, "Follow link") { c.openNote(target, linked = true) }
     val split = view.split
@@ -118,7 +118,9 @@ private fun Connections(c: Conversation) {
         if (desk.collectionName.text.isNotBlank()) ChoicePill("Collect both", solid = true) { n.collect(target) }
     }
     Section("Compare with")
-    for (other in n.pages.filter { it != page && it != target }) {
+    val needle = rememberTextFieldState()
+    Field(needle,"Find another page")
+    for (other in n.library.filter { it != page && it != target && it.name.contains(needle.text,true) }.take(10)) {
         Link(WpIcons.bookOpen, other.name, false) { desk.preview = other }
     }
 }
@@ -160,6 +162,7 @@ internal fun GuideBlock(c: Conversation, p: JournalPage, guide: TideGuide) {
             val novel = index == 0
             Column(modifier) {
                 Row(Modifier.fillMaxWidth().action(if (novel) "Inspect the novel" else "Inspect the science", shape) {
+                    n.desk.passage = if (novel) p else n.science
                     n.sources = true
                 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Jacket(if (novel) 0 else 3, 38)

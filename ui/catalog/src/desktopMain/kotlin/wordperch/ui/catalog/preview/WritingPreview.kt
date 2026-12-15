@@ -23,73 +23,21 @@ internal fun PaperField(state: TextFieldState, title: Boolean) {
         textStyle = TextStyle(ink, if (title) titleSize.sp else (bodySize + 2).sp,
             fontFamily = if (title) wp.book else wp.ui, lineHeight = (if (title) titleSize * 1.1f else bodySize * 1.55f).sp),
         cursorBrush = SolidColor(gold), decorator = { inner -> Box {
-            if (state.text.isEmpty()) WpText(if (title) "Untitled" else "Write a thought…", bodySize, dim)
+            if (state.text.isEmpty()) WpText(if (title) "Untitled" else "Write a thought…", if (title) titleSize else bodySize, dim, book=title)
             inner()
         } })
-}
-
-/** Each insert owns its text, so reordering never swaps edits or checklist state. */
-internal class NoteBlock(val kind: String, val linked: JournalPage? = null) {
-    val text = TextFieldState(when (kind) {
-        "Heading" -> "What changed?"
-        "Checklist" -> ""
-        "Callout" -> moments[0].detail
-        "Table" -> "The promise"
-        else -> ""
-    })
-    val column = TextFieldState("Chapter 6")
-    var checked by mutableStateOf(false)
-}
-
-@Composable
-private fun BlockRow(c: Conversation, index: Int, block: NoteBlock, quote: @Composable () -> Unit) {
-    val j = c.journey
-    val label = block.kind + " " + (index+1)
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp),verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) {
-            when (block.kind) {
-                "Paragraph" -> PaperField(block.text, false)
-                "Passage" -> quote()
-                "Checklist" -> Row(verticalAlignment=Alignment.CenterVertically) {
-                    Button(if (block.checked) WpIcons.circleCheck else WpIcons.check,
-                        (if (block.checked) "Uncheck " else "Check ") + label,solid=block.checked) { block.checked = !block.checked }
-                    Box(Modifier.weight(1f).padding(start=8.dp)) { PaperField(block.text,false) }
-                }
-                "Heading" -> BasicTextField(block.text,Modifier.fillMaxWidth().padding(vertical=8.dp),
-                    textStyle=TextStyle(ink,(bodySize+7).sp,fontFamily=wp.book),cursorBrush=SolidColor(gold))
-                "Link to note" -> {
-                    val page = block.linked ?: j.journal.second
-                    Link(WpIcons.link, page.name) { c.openNote(page, linked = true) }
-                }
-                "Link to character" -> Link(WpIcons.users,"Mara’s biography") { c.study.show(StudyPage.BIO) }
-                "Divider" -> Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
-                "Callout" -> Box(Modifier.background(gold.copy(.09f),shape).padding(horizontal=gap)) { PaperField(block.text,false) }
-                "Table" -> Row(Modifier.fillMaxWidth().background(hairline,shape),horizontalArrangement=Arrangement.spacedBy(1.dp)) {
-                    listOf(block.column,block.text).forEach { cell ->
-                        Box(Modifier.weight(1f).background(tile,shape).padding(horizontal=10.dp)) { PaperField(cell,false) }
-                    }
-                }
-            }
-        }
-        if (j.organizing) {
-            if (index>0) Button(WpIcons.arrowUp,"Move up "+label,flat=true) {
-                j.blocks.add(index-1,j.blocks.removeAt(index))
-            }
-            Button(WpIcons.minus,"Remove "+label,flat=true) { j.blocks.remove(block) }
-        }
-    }
 }
 
 @Composable
 internal fun JournalSource(c: Conversation) {
     val n = c.journey.journal
     val page = n.current
-    if (page.source.isNotEmpty()) Quote("Chapter " + page.chapter + "   ·   " + titles[page.book], page.source) {
+    if (page.source.isNotEmpty()) Quote(page.sourceLocation, page.source) {
         n.panel = null
-        val index = moments.indexOfFirst { it.chapter == page.chapter }
-        if (page.book == 0 && index >= 0) c.study.show(StudyPage.PASSAGE, index)
+        val index = moments.indexOfFirst { it.chapter == page.originChapter }
+        if (page.originBook == 0 && index >= 0 && moments[index].passage == page.source) c.study.show(StudyPage.PASSAGE, index)
         else n.panel = JournalPanel.PASSAGE
-    } else Link(WpIcons.bookOpen, "Add a passage") { page.source = sampleBooks[page.book].excerpt }
+    } else Link(WpIcons.bookOpen, "Add a passage") { n.panel = REFERENCE }
 }
 
 internal val sidebarGlyph = WpIcon("journal-sidebar", listOf("M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2", "M9 4v16"))
@@ -113,7 +61,7 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
                     if (list) desk.pinned = false
                 }
             }
-            ThreadTitle(if (desk.offline) "Saved on device" else if (n.focus) titles[p.book] else
+            ThreadTitle(if (desk.offline) "Saved on device" else if (n.focus) p.location else
                 if (p.author == "Agent") "From Ask" else "Reading journal", 15,
                 modifier = Modifier.weight(1f), color = wp.colors.text2)
             if (!n.focus) {
@@ -127,28 +75,43 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
                 flat = true, glyph = 18) { n.focus = !n.focus }
             else Button(WpIcons.check, "Save draft", solid = true, size = 36) { c.returnToJournal() }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(p.scroll).padding(vertical = if (short) 4.dp else 12.dp)) {
-            if (!n.focus) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.weight(1f).action("Choose journal", shape) { n.panel = INDEX },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                    Jacket(p.book, if (short) 32 else if (wide) 46 else 38)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ThreadTitle(titles[p.book], 17, FontWeight.Medium)
-                        val info = listOf("Chapter " + p.chapter, p.author) + p.topics + listOfNotNull(p.folder.takeIf { it.isNotEmpty() })
-                        ThreadTitle(info.joinToString("  ·  "), 14, color = wp.colors.text2)
-                    }
+        if (wide && !short) PageTools(c)
+        p.draft.pin?.takeIf { !n.focus }?.let { pinned ->
+            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    ThreadTitle(pinned.sourceLocation,14,color=gold)
+                    WpText(pinned.source,16f,ink,book=true)
                 }
-                Button(WpIcons.star, if (p.pinned) "Unpin" else "Pin", flat = true, glyph = 18) { p.pinned = !p.pinned }
+                Button(WpIcons.x,"Unpin passage",flat=true) { p.draft.pin=null }
             }
-            Spacer(Modifier.height(if (short) 2.dp else 10.dp))
-            PaperField(p.heading, true)
-            if (!n.focus && p.guide == null && p.source.isNotEmpty() && p.parts.none { it.kind == "Passage" }) JournalSource(c)
-            PaperField(p.text, false)
-            if (p.guide != null) GuideBlock(c, p, checkNotNull(p.guide))
-            if (desk.live == p && p.edit.stage in listOf(VoiceStage.PROPOSED, VoiceStage.REVISED)) {
-                RevisionMark(n)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(p.scroll).padding(vertical = if (short) 3.dp else 16.dp)) {
+            if (!n.focus) Row(Modifier.fillMaxWidth().heightIn(min=44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).action("Choose journal",shape) { n.panel=FILING },
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if (p.loose) WpIconView(WpIcons.notebookPen,20f,gold) else Jacket(p.book,if(short) 26 else 31)
+                    Column(Modifier.weight(1f)) {
+                        ThreadTitle(p.location,15,FontWeight.Medium,color=gold)
+                        val info = (listOf(p.author) + p.topics + p.folder).filter { it.isNotBlank() }
+                        ThreadTitle(info.joinToString("  ·  "),14,color=wp.colors.text2)
+                    }
+                    WpIconView(WpIcons.chevronDown,15f,dim)
+                }
+                Button(WpIcons.star,if (p.pinned) "Unpin" else "Pin", flat=true,glyph=18) {p.pinned=!p.pinned}
             }
+            PaperField(p.heading,true)
+            if (!n.focus && p.guide == null && p.source.isNotEmpty()) JournalSource(c)
+            if (j.organizing) Link(WpIcons.check,"Done arranging") { j.organizing=false }
+            val hidden = if (j.organizing) emptySet() else p.order.filter { it.folded }.flatMap { p.section(it) }.toSet()
+            p.order.forEachIndexed { i,b ->
+                if (b in hidden) return@forEachIndexed
+                key(b.text) {
+                    if (p.edit.pending && p.edit.anchor(p) === b) RevisionMark(n,before=true)
+                    DocumentBlock(c,p,b,i)
+                    if (p.edit.pending && p.edit.anchor(p) === b) RevisionMark(n)
+                }
+            }
+            if (p.guide != null) GuideBlock(c,p,checkNotNull(p.guide))
             if (p.thread >= 0) Link(WpIcons.messageCircle, if (desk.offline) "Reconnect to Ask" else "Open conversation") {
                 desk.offline = false
                 c.newAsk()
@@ -157,12 +120,6 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
             if (p.previous != null && !(p.edit.stage == VoiceStage.APPLIED && p.edit.reviseWords)) {
                 if (p.applied == p.text.text.toString()) Link(WpIcons.rotateCcw, "Undo suggestion") { p.undo() }
                 else Link(WpIcons.history, "Compare earlier draft") { c.visit(REVISIONS) }
-            }
-            if (p.parts.isNotEmpty()) {
-                if (j.organizing) Link(WpIcons.check, "Done arranging") { j.organizing = false }
-                p.parts.forEachIndexed { index,block ->
-                    key(block) { BlockRow(c,index,block) { JournalSource(c) } }
-                }
             }
             if (!n.focus && desk.margin != Margin.SOURCE && p.guide == null && p.links.isNotEmpty() && p.parts.none { it.kind == "Link to note" }) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -183,23 +140,7 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
                 }
             }
         }
-        if (desk.live != null && (desk.margin != Margin.VOICE || n.focus)) {
-            VoiceStrip(c) { n.focus = false; desk.show(Margin.VOICE) }
-        } else if (!n.focus) Row(Modifier.padding(vertical = if (short) 3.dp else 8.dp).frost()
-            .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Button(WpIcons.plus, "Insert", flat = true) { n.panel = INSERT }
-            Button(WpIcons.type, "Page outline", flat = true) { desk.show(Margin.OUTLINE) }
-            Button(WpIcons.link, "Connections", flat = true) { n.suggestLink(n.related()) }
-            Button(WpIcons.lightbulb, "Make a card", flat = true) { desk.show(Margin.PRACTISE) }
-            Spacer(Modifier.width(1.dp).height(20.dp).background(hairline))
-            Button(WpIcons.mic, "Dictate", flat = true) { desk.show(Margin.DICTATE) }
-            Row(Modifier.action("Voice editor") { desk.show(Margin.VOICE) }.height(44.dp).padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WpIconView(WpIcons.audioLines, 20f, gold)
-                WpText("Ask", 16f, ink)
-            }
-        }
+        if (!wide || short) PageTools(c)
     }
 }
 

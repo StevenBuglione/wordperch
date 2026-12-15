@@ -73,7 +73,7 @@ private class BrowserReview {
     }
 
     fun command(action: String, value: String) {
-        if (action in listOf("frame", "back", "explore")) takeOver()
+        if (action in listOf("frame", "back", "explore", "blank")) takeOver()
         val c = tour.current ?: sample
         when (action) {
             "tour" -> {
@@ -96,6 +96,11 @@ private class BrowserReview {
                 if (frame == Viewport.TV) c.forDisplay() else c.typing = false
             }
             "askFrame" -> tour.start(tour.mode, Viewport.valueOf(value), tour.index, play = false)
+            "blank" -> {
+                // The shared screen keeps the existing private handoff instead of showing a personal page.
+                if (frame == Viewport.TV) c.phoneTab(Place.BOOKS)
+                else c.newNote(loose = true)
+            }
             "scene" -> start(value)
             "reset" -> start(route)
             "paper" -> paper = value == "true"

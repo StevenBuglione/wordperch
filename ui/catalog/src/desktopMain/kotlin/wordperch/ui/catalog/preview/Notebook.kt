@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
@@ -51,11 +52,13 @@ internal fun Notebook(c: Conversation, place: Place) {
         if (event.type != KeyEventType.KeyDown || n.panel != null || tv) false
         else when {
             event.key == Key.Slash && editing && !n.search && !event.isShiftPressed &&
-                page.text.text.take(page.text.selection.start).toString().substringAfterLast('\n').isBlank() -> { n.panel = INSERT; true }
+                page.draft.typing && page.draft.active.text.text.take(page.draft.active.text.selection.start).toString().substringAfterLast('\n').isBlank() -> { n.panel = INSERT; true }
             !event.isCtrlPressed && !event.isMetaPressed -> false
             event.key == Key.Backslash && wide -> { desk.navigator = !list; desk.pinned = false; true }
             event.key == Key.F -> { desk.show(null); desk.navigator = true; n.search = true; true }
-            event.key == Key.N -> { c.newNote(); true }
+            event.key == Key.N -> { c.newNote(loose = n.book == null); true }
+            page.draft.typing && event.key == Key.B -> { page.styleText("Bold"); true }
+            page.draft.typing && event.key == Key.I -> { page.styleText("Italic"); true }
             event.key == Key.S && editing -> { c.returnToJournal(); true }
             event.key == Key.K -> { n.panel = if (editing) LINK else INDEX; true }
             else -> false
@@ -107,7 +110,7 @@ internal fun Notebook(c: Conversation, place: Place) {
             }
             if (stacked) {
                 DeskPanel(c, checkNotNull(margin), Modifier.padding(bottom = 12.dp).fillMaxWidth()
-                    .heightIn(max = (view.h * .49f).dp).pullToDismiss { desk.show(null) }.frost(shape), compact = true)
+                    .heightIn(max = (view.h * .46f).dp).pullToDismiss { desk.show(null) }.frost(shape), compact = true)
             }
             if (!topTabs && root && !n.focus) PhoneTabs(c, BOOKS)
         }
@@ -135,6 +138,7 @@ private fun NotebookIndex(c: Conversation, modifier: Modifier) {
     val wide = view.split
     val short = view.h <= 620
     val items = n.results()
+    val lib = n.shelves
     val desk = n.desk
     Column(modifier) {
         Row(Modifier.fillMaxWidth().height(if (short) 54.dp else 72.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,25 +150,58 @@ private fun NotebookIndex(c: Conversation, modifier: Modifier) {
                 if (!n.search) n.query.setTextAndPlaceCursorAtEnd("")
             }
             Button(WpIcons.ellipsis, "Notebook tools", flat = true) { n.panel = TOOLS }
-            if (!topTabs) Button(WpIcons.penLine, "Write", solid = true, size = 40) { c.newNote() }
+            if (!topTabs) Button(WpIcons.penLine, "Write", solid = true, size = 40) { c.newNote(loose = n.book == null) }
         }
-        if (!n.search && !short) {
-            Row(Modifier.fillMaxWidth().action("Choose a book", shape) { n.panel = INDEX }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Jacket(n.current.book, 40)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    ThreadTitle("Reading journal", 13, color = gold)
-                    ThreadTitle(titles[n.current.book], 17, FontWeight.Medium)
+        if (!n.search && !short && !lib.selecting) {
+            Row(Modifier.fillMaxWidth().action("Books & topics",shape) { n.panel=INDEX }
+                .padding(vertical=10.dp,horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                val books=n.library.filterNot { it.loose }.map { it.book }.distinct()
+                Box(Modifier.width(76.dp)) {
+                    books.take(3).reversed().forEachIndexed { i,id ->
+                        Box(Modifier.padding(start=(32-16*i).dp).graphicsLayer { rotationZ=(2-i)*4f }) { Jacket(id,35) }
+                    }
                 }
-                WpIconView(WpIcons.chevronDown, 16f, ink)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                    ThreadTitle("Books & topics",17,FontWeight.Medium)
+                    ThreadTitle(books.size.toString()+" journals",14,color=dim)
+                }
+                WpIconView(WpIcons.chevronRight,16f,dim)
             }
-            if (desk.collection.isNotEmpty() && n.group != "Collection") Link(WpIcons.library,
-                desk.collectionName.text.toString().ifBlank { "Collection" }, false) { n.openCollection() }
+            Row(Modifier.fillMaxWidth().action("Inbox",shape) { n.browse("Inbox") }.height(44.dp)
+                .padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                WpIconView(WpIcons.notebookPen,18f,wp.colors.text2)
+                ThreadTitle("Inbox",16,modifier=Modifier.weight(1f))
+                ThreadTitle(n.pages.count { it.loose }.toString(),14,color=dim)
+            }
+            if (wide) Row(Modifier.fillMaxWidth().height(44.dp).action("New page",shape) {
+                c.newNote(loose=n.book==null)
+            }.padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                WpIconView(WpIcons.plus,18f,gold)
+                ThreadTitle(if(n.book==null) "New in Inbox" else "New journal page",16,color=gold)
+            }
+            Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
         }
-        if (n.search) Field(n.query, "Search notes and passages")
-        if (n.book != null && !n.search) Link(WpIcons.chevronLeft, "All notes", false) { n.reset() }
-        LaunchedEffect(n.query.text.toString(), n.collection, n.device, n.kind, n.color) {
-            if (n.search || n.filtered || n.group != "All notes") n.listScroll.scrollTo(0)
+        if (n.search) {
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            Field(n.query,"Search notes and passages",searchFocus=focus)
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        }
+        if (n.filtered || n.group != "All notes") Link(WpIcons.chevronLeft, "All notes", false) { n.browse() }
+        if (lib.tagged.isNotEmpty()) Link(WpIcons.rotateCcw,"Undo topic") { lib.undoTag() }
+        if (lib.selecting) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(WpIcons.x,"Cancel selection",flat=true) { lib.clearSelection() }
+                if (lib.selection.isNotEmpty()) Link(WpIcons.library,"Organize · " + lib.selection.size) { n.panel = COLLECTIONS }
+                else Link(WpIcons.check,"Select all") { lib.selection.addAll(items) }
+            }
+        }
+        val scope = listOf(n.query.text.toString(), n.collection, n.device, n.kind, n.color, n.group)
+        SideEffect {
+            if (lib.previousFilter != scope) {
+                // Schedule for the next measure. A new list already starts at the first item.
+                if (lib.previousFilter.isNotEmpty()) lib.position.requestScrollToItem(0)
+                lib.previousFilter = scope
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).action("Browse notebook") { n.panel = INDEX }.height(44.dp),
@@ -174,22 +211,31 @@ private fun NotebookIndex(c: Conversation, modifier: Modifier) {
                 WpIconView(WpIcons.chevronDown, 17f, gold)
             }
             ThreadTitle(items.size.toString(), 15, color = dim)
+            if (n.search || n.filtered) Button(WpIcons.bookmark,"Save search",flat=true,glyph=17) { n.panel = SAVE_SEARCH }
+            if (!lib.selecting) Button(WpIcons.circleCheck,"Select notes",flat=true,glyph=17) { lib.selecting = true }
             Button(adjust, "Filter notes", flat = !n.filtered, glyph = 18) { n.panel = FILTER }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(n.listScroll).padding(bottom = 18.dp)) {
-            if (items.isEmpty()) {
-                WpText("No matching notes", 24f, ink, Modifier.padding(top = 32.dp), book = true)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state=lib.position,contentPadding=PaddingValues(bottom=16.dp)) {
+            if (items.isEmpty()) item {
+                WpText(if(n.group=="Inbox") "Your inbox is empty" else "No matching notes", 22f, ink, Modifier.padding(top=24.dp),book=true)
+                if(n.group=="Inbox") Link(WpIcons.plus,"Write a note") { c.newNote(loose=true) }
                 Link(WpIcons.rotateCcw, "Show all notes") { n.reset() }
             }
-            for (entry in items) key(entry) {
-                val selected = wide && entry == n.current
+            items(items, key = { it }) { entry ->
+                val selected = if (lib.selecting) entry in lib.selection else wide && entry == n.current
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                    .action(entry.name, shape) { c.openNote(entry) }
+                    .action(entry.name, shape) {
+                        if (lib.selecting) {
+                            if (!lib.selection.remove(entry)) lib.selection.add(entry)
+                        } else c.openNote(entry)
+                    }
                     .background(if (selected) ink.copy(.095f) else Color.Transparent, shape)
                     .padding(horizontal = if (wide) 10.dp else 4.dp, vertical = if (short) 8.dp else 13.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (wide) 13.dp else 17.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Jacket(entry.book, if (wide) 42 else if (view.portraitTablet) 68 else 52)
+                    if (lib.selecting) WpIconView(if (selected) WpIcons.circleCheck else WpIcons.square,21f,if (selected) gold else dim)
+                    else if (entry.loose) WpIconView(WpIcons.notebookPen,26f,dim)
+                    else Jacket(entry.book, if (wide) 42 else if (view.portraitTablet) 68 else 52)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (entry.pinned) {
@@ -204,19 +250,19 @@ private fun NotebookIndex(c: Conversation, modifier: Modifier) {
                             else entry.text.text.toString().ifBlank { entry.source.ifBlank { "New note" } },
                             if (wide) 14 else 16, color = wp.colors.text2)
                         ThreadTitle(if (entry.thread >= 0) "From Ask  ·  " + entry.author else
-                            titles[entry.book] + "  ·  Ch. " + entry.chapter, if (wide) 13 else 14,
+                            entry.location, if (wide) 13 else 14,
                             color = if (selected || entry.author == "Agent") gold else dim)
                     }
                 }
             }
         }
-        if (!n.search && !c.journey.enabled("Finished")) {
+        if (!n.search && (n.practice.cards.isNotEmpty() || !c.journey.enabled("Finished"))) {
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
-            Row(Modifier.fillMaxWidth().height(if (short) 48.dp else 64.dp).action("Review cards") { desk.card = null; c.visit(DUE) },
+            Row(Modifier.fillMaxWidth().height(if (short) 48.dp else 64.dp).action("Review cards") { n.openPractice(c) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 WpIconView(WpIcons.history, 20f, gold)
                 ThreadTitle("Review cards", 16, modifier = Modifier.weight(1f))
-                ThreadTitle("2 due", 15, color = gold)
+                ThreadTitle(n.practice.dueLabel, 15, color = gold)
                 WpIconView(WpIcons.chevronRight, 16f, dim)
             }
         }
@@ -228,7 +274,12 @@ internal fun JournalSources(c: Conversation) {
     val n = c.journey.journal
     val page = n.current
     Spacer(Modifier.height(14.dp))
-    if (page.book == 0 && page.chapter == 7 && page.source == PASSAGE) {
+    n.desk.passage?.takeIf { it != page }?.let { cited ->
+        if (cited.source.isNotEmpty()) Quote(cited.sourceLocation,cited.source)
+        else Quote("Personal note · "+cited.name,cited.text.text.toString())
+        Link(WpIcons.x,"Close passage",false) { n.desk.passage=null }
+    }
+    if (page.originBook == 0 && page.originChapter == 7 && page.source == PASSAGE) {
         ThreadTitle("The crossing", 20, FontWeight.Medium)
         WpText("Jory held the key up to the light.", 17f, wp.colors.text2, book = true)
         JournalSource(c)
@@ -238,16 +289,21 @@ internal fun JournalSources(c: Conversation) {
     } else JournalSource(c)
     if (page.thread >= 0) {
         for (other in page.links.filter { it.book != page.book && it.source.isNotBlank() }) {
-            Quote("Chapter " + other.chapter + "   ·   " + titles[other.book], other.source) {
+            Quote(other.sourceLocation, other.source) {
                 c.openNote(other, linked = true)
             }
         }
     }
-    if (page.book == 0 && page.chapter >= 6) {
+    if (!page.loose && page.book == 0 && page.chapter >= 6 && page.source.isNotBlank()) {
         Link(WpIcons.users, "Mara and Jory", false) { n.panel = null; c.study.show(StudyPage.BOND) }
         Link(WpIcons.mapPin, "Check the location", false) { n.panel = null; c.visit(ANCHOR) }
     }
-    val incoming = n.pages.filter { page in it.links }
+    val passage = n.desk.passage ?: page.practiceSource
+    if (passage!=null && passage.source.isNotBlank()) {
+        if (page.draft.pin!==passage) Link(WpIcons.bookmark,"Pin above my writing",false) { page.draft.pin=passage }
+        Link(WpIcons.plus,"Insert at cursor",false) { page.insert(NoteBlock("Passage").apply { citation=passage }) }
+    }
+    val incoming = n.library.filter { page in it.links }
     for ((title, pages) in listOf("Linked notes" to page.links, "Linked here" to incoming)) {
         if (pages.isNotEmpty()) {
             Section(title)
@@ -258,7 +314,8 @@ internal fun JournalSources(c: Conversation) {
                     Jacket(other.book, 34)
                     Column(Modifier.weight(1f)) {
                         ThreadTitle(other.name, 16, FontWeight.Medium)
-                        ThreadTitle(titles[other.book], 14, color = dim)
+                        ThreadTitle(other.location,14,color=dim)
+                        if (title=="Linked here") ThreadTitle(other.text.text.toString(),14,color=wp.colors.text2)
                     }
                 }
             }

@@ -8,21 +8,35 @@ import wordperch.ui.catalog.preview.Place.*
 
 /** Session-local fixtures. A note owns its draft, selection, links and scroll position across panes. */
 internal class JournalPage(
-    title: String, thought: String, val book: Int, val chapter: Int, source: String,
+    title: String, thought: String, book: Int, chapter: Int, source: String,
     val author: String = "You", val thread: Int = -1, val kind: String = "Note",
     val device: String = "Phone", val color: String = "Gold", tag: String = "Trust",
 ) {
-    val edit = JournalEdit()
+    var book by mutableIntStateOf(book)
+    var chapter by mutableIntStateOf(chapter)
+    var loose by mutableStateOf(false)
+    val location get() = if (loose) "Inbox" else titles[book] + "  ·  Ch. " + chapter
+    var edit by mutableStateOf(JournalEdit())
+    val accepted = mutableListOf<JournalEdit>()
+    fun nextProposal(): JournalEdit {
+        if (edit.stage==VoiceStage.APPLIED) accepted.add(edit)
+        val turns = edit.session.turns.toList()
+        edit = JournalEdit().also { it.session.turns.addAll(turns) }
+        return edit
+    }
     var guide by mutableStateOf<TideGuide?>(null)
     val prompt by lazy { RecallPrompt(this) }
     val extraTags = mutableStateListOf<String>()
     val topics get() = (listOf(tag) + extraTags).filter { it.isNotBlank() }.distinct()
-    fun searchable() = listOf(name, titles[book], text.text.toString(), source, folder, author) +
-        topics + parts.flatMap { block -> listOfNotNull(block.text.text.toString(), block.column.text.toString().takeIf { block.kind == "Table" }) } +
+    val originBook = book
+    val originChapter = chapter
+    val sourceLocation get() = "Chapter " + originChapter + "   ·   " + titles[originBook]
+    fun searchable() = listOf(name, location, text.text.toString(), source, folder, author) +
+        topics + parts.flatMap { it.words() } +
         (guide?.let { listOf(it.story.text.toString(), it.science.text.toString(), prompt.question.text.toString()) } ?: emptyList())
     var source by mutableStateOf(source)
     val heading = TextFieldState(title)
-    val text = TextFieldState(thought)
+    val text get() = draft.first.text
     val name get() = heading.text.toString().ifBlank { "Untitled" }
     var pinned by mutableStateOf(false)
     var dismissed by mutableStateOf(false)
@@ -33,6 +47,8 @@ internal class JournalPage(
     var previousTitle by mutableStateOf<String?>(null)
     var applied by mutableStateOf<String?>(null)
     val parts = mutableStateListOf<NoteBlock>()
+    val draft = PageDraft(TextFieldState(thought))
+    val order get() = parts.toMutableList().apply { add(draft.firstAt.coerceIn(0,size), draft.first) }
     val links = mutableStateListOf<JournalPage>()
     val scroll = ScrollState(0)
     fun revise(words: String, title: String? = null) {
@@ -52,7 +68,8 @@ internal class JournalPage(
 }
 
 internal enum class JournalPanel(val label: String) {
-    SOURCES("Sources & links"), FILE("File note"), OUTPUT("Export preview"), INSERT("Insert"), INDEX("Browse notebook"), MORE("Note options"),
+    FORMAT("Format"), REFERENCE("Add a passage"), RESEARCH("Research"), FILING("Move to journal"),
+    COLLECTIONS("Collections"), SAVE_SEARCH("Save search"), SOURCES("Sources & links"), FILE("File note"), OUTPUT("Export preview"), INSERT("Insert"), INDEX("Browse notebook"), MORE("Note options"),
     TOOLS("Notebook"), FILTER("Filter"), ORGANIZE("Organize notes"), LINK("Link to note"),
     ASK("Ask about this note"), PASSAGE("Source passage")
 }
@@ -95,6 +112,9 @@ internal class Journal {
     var panel by mutableStateOf<JournalPanel?>(null)
     var focus by mutableStateOf(false)
     val desk = JournalDesk()
+    val practice = PracticeDesk()
+    val shelves = JournalLibrary()
+    val library get() = pages + shelves.samples
     var sources: Boolean
         get() = desk.margin == Margin.SOURCE
         set(value) { desk.show(if (value) Margin.SOURCE else null) }
@@ -107,7 +127,11 @@ internal class Journal {
     var tag by mutableStateOf("")
     var folder by mutableStateOf("")
     var series by mutableStateOf("")
-    val collection get() = book?.let { titles[it] } ?: tag.ifBlank { folder.ifBlank { series.ifBlank { if (group == "Collection") desk.collectionName.text.toString().ifBlank { "Collection" } else group } } }
+    val collection get() = book?.let { titles[it] } ?: tag.ifBlank { folder.ifBlank { series.ifBlank { when (group) {
+        "Collection" -> desk.collectionName.text.toString().ifBlank { "Collection" }
+        "Saved group" -> shelves.activeGroup
+        else -> group
+    } } } }
     var format by mutableStateOf("Markdown")
     var exportNotes by mutableStateOf(false)
     var tvMode by mutableStateOf("")
@@ -130,25 +154,34 @@ internal class Journal {
         kind = ""
         color = ""
     }
-    fun results(highlights: Boolean = false): List<JournalPage> = pages.filter { p ->
+    fun results(highlights: Boolean = false): List<JournalPage> = (if (highlights) pages else library).filter { p ->
         (if (highlights) p.source.isNotEmpty() else when (group) {
             "Collection" -> p in desk.collection
+            "Inbox" -> p.loose
+            "Recent" -> p in shelves.recent
+            "Saved group" -> p in shelves.groups[shelves.activeGroup].orEmpty()
             "Pinned" -> p.pinned
             "From Ask" -> p.thread >= 0 || p.author == "Agent"
             "Highlights" -> p.kind == "Highlight"
             else -> true
-        }) && (book == null || book == p.book) && (color.isBlank() || color == p.color) &&
+        }) && (book == null || !p.loose && book == p.book) && (color.isBlank() || color == p.color) &&
             (kind.isBlank() || kind == p.kind) && (device.isBlank() || device == p.device) &&
             (tag.isBlank() || tag in p.topics) && (folder.isBlank() || folder == p.folder) &&
             (series.isBlank() || sampleBooks[p.book].series == series) &&
-            p.searchable()
-                .any { it.contains(query.text.trim(), ignoreCase = true) }
-    }.sortedByDescending { it.pinned }
+            (query.text.isBlank() || p.searchable().any { it.contains(query.text.trim(), ignoreCase = true) })
+    }.let { result ->
+        when {
+            group == "Recent" -> result.sortedBy { shelves.recent.indexOf(it) }
+            book != null -> result.sortedBy { it.chapter }
+            else -> result.sortedByDescending { it.pinned }
+        }
+    }
 
     fun select(page: JournalPage) {
         if (current != page) {
             desk.stop()
             desk.textOnly = false
+            desk.passage = null
             if (desk.margin != Margin.SOURCE) desk.show(null)
         }
         current = page
@@ -175,6 +208,7 @@ internal class Journal {
         organization = !organization
     }
     fun close(place: Place?): Boolean = when {
+        place == DUE && desk.card != null -> closePracticeStep()
         panel != null -> { panel = null; true }
         tvMode.isNotEmpty() -> { tvMode = ""; true }
         place !in listOf(EDITOR, OUTLINE, BOOKS) -> false
@@ -194,16 +228,25 @@ internal fun Conversation.openNote(page: JournalPage, linked: Boolean = false) {
     }
     if (!linked) {
         n.desk.navigator = n.desk.pinned
-        n.search = false
+        n.search = n.query.text.isNotBlank()
+    }
+    n.shelves.recent.remove(page)
+    n.shelves.recent.add(0,page)
+    val term = n.query.text.toString().trim()
+    if (term.isNotEmpty()) {
+        page.draft.match = term
+        page.order.firstOrNull { it.words().any { word -> word.contains(term,true) } }?.let { page.reveal(it); page.draft.jump(it) }
     }
     journey.organizing = false
     visit(EDITOR)
 }
 
-internal fun Conversation.newNote(fromReader: Boolean = false) {
-    val id = if (fromReader) journey.book else journey.journal.current.book
+internal fun Conversation.newNote(fromReader: Boolean = false, loose: Boolean = !fromReader && journey.journal.book == null) {
+    val id = if (fromReader) journey.book else journey.journal.book ?: journey.journal.current.book
     val page = JournalPage("", "", id, journey.chapterOf(id), if (fromReader) journey.sampleText else "", tag = "")
+    page.loose = loose
     journey.journal.add(page)
+    page.draft.jump(page.draft.first, write = true)
     openNote(page)
 }
 

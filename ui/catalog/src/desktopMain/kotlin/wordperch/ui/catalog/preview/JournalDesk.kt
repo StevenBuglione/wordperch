@@ -17,6 +17,7 @@ internal class JournalDesk {
     var navWidth by mutableFloatStateOf(296f)
     var marginWidth by mutableFloatStateOf(370f)
     var margin by mutableStateOf<Margin?>(null)
+    var passage by mutableStateOf<JournalPage?>(null)
     var preview by mutableStateOf<JournalPage?>(null)
     var offline by mutableStateOf(false)
     var textOnly by mutableStateOf(false)
@@ -32,6 +33,7 @@ internal class JournalDesk {
     val collectionName = TextFieldState("Time and trust")
     fun show(target: Margin?) {
         margin = target
+        if (target != Margin.SOURCE) passage = null
         if (target != Margin.CONNECT) preview = null
     }
     fun stop() {
@@ -42,7 +44,7 @@ internal class JournalDesk {
     fun start(page: JournalPage) {
         stop()
         live = page
-        page.edit.stage = VoiceStage.LISTENING
+        if (page.edit.stage != VoiceStage.APPLIED && !page.edit.pending) page.edit.stage = VoiceStage.LISTENING
         show(Margin.VOICE)
     }
     fun practise(page: JournalPage) {
@@ -57,6 +59,10 @@ internal class JournalDesk {
 
 /** Only undo owned additions. Later writing and independently existing links are never replaced. */
 internal class JournalEdit {
+    val session = EditSession()
+    var target by mutableStateOf<NoteBlock?>(null)
+    val pending get() = stage == VoiceStage.PROPOSED || stage == VoiceStage.REVISED
+    fun anchor(p: JournalPage): NoteBlock = target?.takeIf { it in p.order } ?: p.draft.first
     var stage by mutableStateOf(VoiceStage.READY)
     var link by mutableStateOf(true)
     var question by mutableStateOf(true)
@@ -68,12 +74,15 @@ internal class JournalEdit {
     private var created = false
     var linked by mutableStateOf<JournalPage?>(null)
     var tagged by mutableStateOf(false)
-    val count get() = listOf(link, question, topic, reviseWords).count { it }
-    val changed get() = listOfNotNull(inserted, linked, "Time".takeIf { tagged }, suggested.takeIf { changedWords }).size
+    val count get() = listOf(link, question, topic, reviseWords, session.heading, session.move!=0).count { it }
+    val changed get() = listOfNotNull(inserted, linked, "Time".takeIf { tagged }, suggested.takeIf { changedWords }).size + session.count
     fun interrupt() {
+        session.finish("Interrupted")
         stage = VoiceStage.INTERRUPTED
     }
     fun revise() {
+        session.heading = false
+        session.move = 0
         question = false
         reviseWords = false
         link = true
@@ -82,39 +91,55 @@ internal class JournalEdit {
     }
     fun apply(page: JournalPage, other: JournalPage) {
         if (stage !in listOf(VoiceStage.PROPOSED, VoiceStage.REVISED)) return
-        if (link && other != page && page.parts.none { it.linked == other }) {
-            created = other !in page.links
-            if (created) page.links.add(other)
-            reference = NoteBlock("Link to note", other).also { page.parts.add(it) }
-            linked = other
-        }
-        if (reviseWords && page.text.text.toString() == NOTE && page.previous == null) {
+        if (session.needsReview(page) && session.concrete) return
+        val b = anchor(page)
+        val lines = page.order
+        if (session.concrete) session.apply(page,b,lines)
+        else if (reviseWords && page.text.text.toString() == NOTE && page.previous == null) {
             page.revise(suggested)
             changedWords = true
         }
-        if (question) {
-            inserted = NoteBlock("Callout").also {
-                it.text.setTextAndPlaceCursorAtEnd(QUESTION)
-                page.parts.add(it)
-            }
+        var position=lines.indexOf(b)+1
+        val dest=session.picked ?: other
+        if (link && dest != page && lines.none { it.linked == dest }) {
+            created = dest !in page.links
+            if (created) page.links.add(dest)
+            reference = NoteBlock("Link to note",dest).also { lines.add(position++,it) }
+            linked = dest
         }
+        if (question) inserted = blockOf("Callout",session.questionText).also { lines.add(position,it) }
         if (topic && "Time" !in page.topics) {
             page.extraTags.add("Time")
             tagged = true
         }
-        if (changed > 0) stage = VoiceStage.APPLIED
+        if (changed > 0) {
+            session.finish(if(changed == 1) "One change applied" else "$changed changes applied")
+            stage = VoiceStage.APPLIED
+            page.arrange(lines)
+            val applied = inserted ?: reference ?: session.addedTitle ?: b
+            page.reveal(applied)
+            page.draft.jump(applied)
+        }
     }
     fun undo(page: JournalPage) {
+        val b = anchor(page)
+        val lines=page.order
         if (changedWords && page.applied == suggested && page.text.text.toString() == suggested) page.undo()
         changedWords = false
-        if (created) linked?.let { page.links.remove(it) }
-        reference?.let { page.parts.remove(it) }
+        if (created) linked?.let { dest ->
+            if (lines.none { it!==reference && (it.linked==dest || it.research?.sources?.contains(dest)==true) }) page.links.remove(dest)
+        }
+        reference?.let { lines.remove(it) }
         reference = null
         if (tagged) page.extraTags.remove("Time")
-        inserted?.takeIf { it.text.text.toString() == QUESTION }?.let { page.parts.remove(it) }
+        inserted?.takeIf { it.text.text.toString() == session.questionText }?.let { lines.remove(it) }
+        session.undo(b,lines)
+        page.arrange(lines)
+        page.draft.jump(b)
         tagged = false
         linked = null
         inserted = null
+        session.finish("Undone")
         stage = VoiceStage.UNDONE
     }
     companion object {

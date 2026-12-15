@@ -40,7 +40,9 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                 WpText(panel.label, 24f, ink, Modifier.weight(1f), book = true)
                 Button(WpIcons.x, "Close", flat = true) { n.panel = null }
             }
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            val scroll = rememberScrollState()
+            LaunchedEffect(panel) { scroll.scrollTo(0) }
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 fun go(page: Place) { n.panel = null; c.visit(page) }
                 when (panel) {
@@ -50,7 +52,7 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                             Option("Voice editor", icon = WpIcons.audioLines) { c.openNote(p); n.desk.show(Margin.VOICE) }
                             Option("Highlights", icon = WpIcons.highlighter) { go(HIGHLIGHTS) }
                             Option("Vocabulary", icon = WpIcons.wholeWord) { go(WORDS) }
-                            Option("Review cards", icon = WpIcons.history) { n.desk.card = null; go(DUE) }
+                            Option("Review cards", icon = WpIcons.history) { n.panel = null; n.openPractice(c) }
                             Option("Quiz me", icon = WpIcons.lightbulb) { n.panel = null; c.open(Topic.QUIZ) }
                         }
                         Group {
@@ -67,6 +69,8 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         }
                     }
                     MORE -> {
+                        Option("Move to journal",p.location,WpIcons.bookOpen) { n.panel = FILING }
+                        Option("Page outline",icon=WpIcons.list) { n.panel = null; n.desk.show(Margin.OUTLINE) }
                         Option("Ask about this note", icon = WpIcons.messageCircle) { n.panel = ASK }
                         Option("Link to note", icon = WpIcons.link) { n.panel = LINK }
                         Option("File note", icon = WpIcons.bookmark) { n.panel = FILE }
@@ -80,35 +84,13 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         Option("Sync status", icon = WpIcons.cloudOff) { go(OUTBOX) }
                         Option("Export highlights", icon = WpIcons.share) { go(EXPORT) }
                     }
-                    INDEX -> {
-                        for (group in listOf("All notes", "Pinned", "Highlights", "From Ask")) {
-                            Option(group, selected = n.group == group && !n.filtered) {
-                                n.reset(); n.group = group; n.panel = null
-                            }
-                        }
-                        if (n.desk.collection.isNotEmpty()) Link(WpIcons.library, n.desk.collectionName.text.toString()) { n.openCollection() }
-                        Section("Books")
-                        for (id in n.pages.map { it.book }.distinct()) {
-                            Row(Modifier.fillMaxWidth().action(titles[id], shape) {
-                                n.openBook(id); c.openNote(n.current)
-                            }.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                                Jacket(id, 34)
-                                ThreadTitle(titles[id], 17, modifier = Modifier.weight(1f))
-                                ThreadTitle(n.pages.count { it.book == id }.toString(), 15, color = dim)
-                            }
-                        }
-                        for (label in n.pages.mapNotNull { sampleBooks[it.book].series }.distinct())
-                            Link(WpIcons.library, label, false) { n.reset(); n.series = label; n.panel = null }
-                        if (n.pages.any { it.folder.isNotBlank() }) {
-                            Section("Folders")
-                            for (folder in n.pages.map { it.folder }.filter { it.isNotBlank() }.distinct())
-                                Link(WpIcons.notebookPen, folder, false) { n.reset(); n.folder = folder; n.panel = null }
-                        }
-                        Section("Topics")
-                        for (tag in n.pages.flatMap { it.topics }.filter { it.isNotBlank() }.distinct())
-                            Link(WpIcons.bookmark, tag, false) { n.reset(); n.tag = tag; n.panel = null }
-                    }
+                    INDEX -> NotebookPlaces(c)
+                    FORMAT -> FormatOptions(c)
+                    REFERENCE -> SelectPassage(c)
+                    JournalPanel.RESEARCH -> ResearchMenu(c)
+                    COLLECTIONS -> SaveJournalView(n, false)
+                    SAVE_SEARCH -> SaveJournalView(n, true)
+                    FILING -> JournalDestination(n)
                     FILE -> {
                         val folder = androidx.compose.foundation.text.input.rememberTextFieldState(p.folder)
                         val topic = androidx.compose.foundation.text.input.rememberTextFieldState(p.tag)
@@ -125,38 +107,8 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                     }
                     FILTER -> JournalFilters(n)
                     JournalPanel.SOURCES -> JournalSources(c)
-                    INSERT -> for (kind in tools) {
-                        Option(kind, icon = when (kind) {
-                            "Checklist" -> WpIcons.circleCheck
-                            "Heading" -> WpIcons.type
-                            "Link to note" -> WpIcons.link
-                            "Link to character" -> WpIcons.users
-                            "Table" -> WpIcons.layoutGrid
-                            "Divider" -> WpIcons.minus
-                            else -> WpIcons.textQuote
-                        }) {
-                            if (kind == "Link to note") n.panel = LINK
-                            else {
-                                if (kind == "Passage" && p.source.isEmpty()) p.source = sampleBooks[p.book].excerpt
-                                p.parts.add(NoteBlock(kind))
-                                n.panel = null
-                            }
-                        }
-                    }
-                    LINK -> {
-                        for (other in n.pages.filter { it != p }) {
-                            Option(other.name, titles[other.book], WpIcons.link, selected = other in p.links) {
-                                if (other in p.links) {
-                                    p.links.remove(other)
-                                    p.parts.removeAll { it.linked == other }
-                                } else {
-                                    p.links.add(other)
-                                    p.parts.add(NoteBlock("Link to note", other))
-                                }
-                                n.panel = null
-                            }
-                        }
-                    }
+                    INSERT -> InsertOptions(c)
+                    LINK -> NotePicker(c)
                     JournalPanel.PASSAGE -> {
                         Jacket(p.book, 92)
                         Quote(titles[p.book] + " · Chapter " + p.chapter, p.source)
@@ -223,11 +175,12 @@ internal fun JournalFilters(n: Journal) {
             }
         }
     }
-    pick("Book", n.pages.map { titles[it.book] }.distinct(), n.book?.let { titles[it] }.orEmpty()) {
+    pick("Book", n.library.map { titles[it.book] }.distinct(), n.book?.let { titles[it] }.orEmpty()) {
         n.book = titles.indexOf(it).takeIf { id -> id >= 0 }
     }
     pick("Kind", n.pages.map { it.kind }.distinct(), n.kind) { n.kind = it }
     pick("Color", listOf("Gold", "Blue", "Rose"), n.color) { n.color = it }
+    pick("Topic", n.library.flatMap { it.topics }.distinct(), n.tag) { n.tag = it }
     pick("Device", listOf("Phone", "Tablet", "Web"), n.device) { n.device = it }
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Link(WpIcons.rotateCcw, "Reset") { n.reset() }

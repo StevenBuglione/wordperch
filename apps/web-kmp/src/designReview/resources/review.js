@@ -13,8 +13,10 @@
   $('retry').onclick = () => location.reload()
   addEventListener('error', () => fail("The preview couldn't draw this screen. Reload to restart the example."))
   addEventListener('unhandledrejection', () => fail("The preview stopped. Reload to restart the example."))
+  let blank = false
   function link() {
     const path = new URLSearchParams({ display: device.value, example: example.value })
+    if (blank && !tour && example.value === 'BOOKS') path.set('blank','1')
     for (const id of ['paper','still']) path.set(id, $(id).checked ? '1' : '0')
     if (tour) {
       path.set('display', tour.base)
@@ -55,6 +57,7 @@
       example.value = path.get('example') || 'HOME'
       if (!example.value) example.value = 'HOME'
       function open() {
+        blank = false
         if (['scene-HANDOFF','scene-PAIR','scene-REMOTE'].includes(example.value)) device.value = 'TV'
         if (device.value === 'TV' && ['scene-MODELS','scene-CATALOG','scene-ADD','scene-NOTE'].includes(example.value)) device.value = 'PHONE'
         const label = example.value === 'CHATS' ? 'Play five Ask stories' : example.value === 'BOOKS' ? 'Play five Notebook stories' : 'Play all displays'
@@ -125,12 +128,19 @@
         options.close()
         if (button.dataset.open) { example.value = button.dataset.open; open(); return }
         const action = button.dataset.action
+        blank = action === 'blank'
+        if (blank) example.value = 'BOOKS'
         if (action === 'read') example.value = 'PAGE'
         if (action === 'ideas') example.value = 'IDEAS'
         change(action, '')
         link()
       }
       open()
+      if (example.value === 'BOOKS' && path.get('blank') === '1' && !path.has('tour')) {
+        blank = true
+        change('blank', '')
+        link()
+      }
       if (path.has('tour')) {
         if ([...device.options].some(item => item.value === path.get('display'))) change('frame', path.get('display'))
         change('tour', path.get('tour') + '/' + (path.get('at') || '0'))

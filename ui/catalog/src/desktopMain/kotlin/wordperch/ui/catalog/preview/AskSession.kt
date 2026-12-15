@@ -96,6 +96,7 @@ internal class AskSession {
     var pairedSource by mutableStateOf(false)
     var reviewSave by mutableStateOf(false)
     val guide = TextFieldState()
+    var destination by mutableStateOf<JournalPage?>(null)
     var fullGuide by mutableStateOf(true)
     val notes = mutableStateListOf<AskNote>()
     var retrySample by mutableStateOf(false)
@@ -198,6 +199,7 @@ internal fun Conversation.askSave() {
     askThread.title = if (guide) "Reading the tide" else "How trust grew"
     ask.guide.setTextAndPlaceCursorAtEnd(if (guide) "The tide gives Mara a deadline. The Moon’s pull explains why the water moves."
         else "Elin teaches Mara to read the tide. Jory earns her trust by staying past the bell.")
+    ask.destination = null
     ask.fullGuide = true
     ask.reviewSave = true
     if (ask.onTv) link = PhoneLink.CONNECTED
@@ -213,7 +215,18 @@ internal fun Conversation.keepAsk() {
         saved.links.add(journey.journal.science)
         if (ask.fullGuide) saved.guide = TideGuide()
     }
-    journey.journal.add(saved)
+    val target=ask.destination
+    if (target==null) journey.journal.add(saved)
+    else {
+        if (saved.guide != null) {
+            val item=target.embed(listOf(saved,journey.journal.science),"Comparison",activeThread)
+            item.caption.setTextAndPlaceCursorAtEnd(saved.name)
+            item.annotations[0].setTextAndPlaceCursorAtEnd(novelLine)
+            item.annotations[1].setTextAndPlaceCursorAtEnd(natureLine)
+            item.guide=saved
+        } else target.insert(blockOf("Callout",ask.guide.text.toString()))
+        journey.journal.select(target)
+    }
     askThread.saved = true
     ask.reviewSave = false
 }
