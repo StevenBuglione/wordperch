@@ -19,7 +19,21 @@ with the desktop toolchain. Omit the environment variable to use the regular Pla
 
 The opening screen is **Home** on TV. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 114 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+See the [complete review map](REVIEW_MAP.md) for 128 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+## Home and character review
+
+- **Home** keeps navigation above the shelves on TV, tablet and web. Phones have a bottom dock in portrait and compact tabs in landscape. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
+- **Library → Book explorer** works independently of chat. Try Mara → Relationships → Mother → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
+- **Profile** opens at the avatar. Compare Alex → Settings → Admin with Switch profile → Robin → Settings. TV redirects the Admin example to a private companion. These sample roles demonstrate layout and visibility only. They share the same in-memory fixtures. They cannot grant permission, change a real profile or modify a server.
+- **Settings → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.
+- **Structured document** shows editable blocks and links to characters. Try moving a checklist item and opening its source. **Context & commands** lets you select multiple sources and remove them individually from the composer.
+
+### Decisions to test in review
+
+Keep the main tabs on browse screens. A detail, document, source or biography takes over the frame and has a way back. The TV shows only one relationship at a time with the evidence next to it. Phones stack the same graph above its evidence. Larger families, a changing spoiler boundary, document conflicts with multiple editors and real authorization need separate design and validation.
+
+## Study and conversation
 
 Choose **Story & characters → TV + phone study** to try the handoff.
 The phone can check a citation privately or advance the TV. Press Play to advance a recap every
@@ -61,12 +75,13 @@ WP_CHAT_PREVIEW=journeys tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=paired tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=study-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
+WP_CHAT_PREVIEW=explorer-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 ```
 
-The journeys pass writes 1,319 captures under `ui/catalog/build/catalog/journeys`. The 81 examples cover eight frames in both appearance modes and 23 companion captures. For a smaller pass add `WP_FLOWS=HOME,WRITE` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes 1,465 captures under `ui/catalog/build/catalog/journeys`. The 90 examples cover eight frames in both appearance modes and 25 companion captures. For a smaller pass add `WP_FLOWS=HOME,WRITE` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
-The original conversation and study pass writes 491 stills in `ui/catalog/build/catalog/intelligence`. These include
-eight device frames, nine controller views and 20 cover-only examples. The motion, paired and
-study-motion passes write silent PNG sequences at 30 fps (240, 360 and 600 frames respectively).
+The original conversation and study pass writes 587 stills in `ui/catalog/build/catalog/intelligence`. These include
+eight device frames, nine controller views and 36 artwork fallbacks. The motion, paired,
+study-motion and explorer-motion passes write silent PNG sequences at 30 fps (240, 360, 600 and 492 frames respectively).
 All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private
 account boundaries and real pairing require separate checks.

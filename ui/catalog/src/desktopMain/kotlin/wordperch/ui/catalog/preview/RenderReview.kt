@@ -33,13 +33,20 @@ internal fun renderReview(folder: File) {
                 val scale = if (frame.device == Device.PHONE) 2 else 1
                 if (frame == Viewport.TV && p.privateOnTv()) {
                     c.link = PhoneLink.CONNECTED
+                    c.journey.privateTask = p
                     capture(folder, "personal-" + p.name.lowercase(), 804, 1748, 2f) { Companion(c, true) }
+                    c.journey.privateTask = null
+                    if (p == Place.CHATS) c.link = PhoneLink.OFF
                 }
                 for (paper in listOf(false, true)) capture(folder, tag + if (paper) "-paper" else "-dark",
                     frame.w * scale, frame.h * scale, scale.toFloat()) {
                     Review(c, frame, paper, still = true)
                 }
             }
+            return
+        }
+        "explorer-motion" -> {
+            if (shard == 0) explorerMotion(folder)
             return
         }
         "study-motion" -> {
@@ -70,7 +77,7 @@ internal fun renderReview(folder: File) {
                 sample.study.privatePassage = 0
                 capture(folder, "controller-passage", 804, 1748, 2f) { Companion(sample, true) }
             }
-            if (scene == Scene.PERSON || scene == Scene.RECAP) {
+            if (scene == Scene.PERSON || scene == Scene.RECAP || scene == Scene.BIO || scene == Scene.EXPLORE) {
                 capture(folder, tag + "-plain", frame.w * scale, frame.h * scale, scale.toFloat()) {
                     Review(sample, frame, paper = false, still = true, illustrated = false)
                 }
@@ -183,4 +190,23 @@ private fun studyMotion(folder: File) {
             }
         }
     }
+}
+
+/** The same local book with a pinned header, profile menu and two evidence paths. */
+private fun explorerMotion(folder: File) {
+    val c = sampleAt(Place.HOME)
+    val s = c.study
+    capture(folder, "explorer", 1440, 810, .75f, frames = 492, advance = { frame ->
+        when (frame) {
+            55 -> c.visit(Place.PROFILE)
+            101 -> c.back()
+            114 -> c.visit(Place.MIX)
+            169 -> s.browse()
+            219 -> s.show(StudyPage.BIO)
+            287 -> s.show(StudyPage.BOND)
+            341 -> s.show(StudyPage.BOND,1)
+            392 -> s.show(StudyPage.PASSAGE,0)
+            449 -> s.back()
+        }
+    }) { Review(c, Viewport.TV, false, false) }
 }

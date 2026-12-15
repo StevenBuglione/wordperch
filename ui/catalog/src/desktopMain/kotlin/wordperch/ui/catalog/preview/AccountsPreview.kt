@@ -20,22 +20,31 @@ internal fun AccountTools(c: Conversation, p: Place) {
     val name = providers[chosen]
     val tv = wp.isTv
     when (p) {
-        WELCOME -> Shell(c, "WordPerch", "Make a little time for reading.", "Start with a sample or bring your own library.",
+        WELCOME -> Shell(c, "Welcome", "Make a little time for reading.", "Start with a sample or bring your own library.",
             lead = { BookRow(c, listOf(0,3,2)) }) {
             Action(WpIcons.bookOpen, "Explore sample books", true) { c.visit(HOME) }
             c.to(SOURCES,"Kavita, local folders and imports", WpIcons.library, label = "Connect a library")
             c.to(FAMILY,"Continue on another display", WpIcons.tv)
             c.to(FIX, "Connection help", WpIcons.info)
         }
-        PROFILE -> Shell(c,"Profile","My reading","Resume across your devices.", WpIcons.userRound) {
-            c.to(ACTIVITY, "Review recent work", WpIcons.bell, true)
-            c.to(ACCOUNTS,"Models and connected services", WpIcons.sparkles)
+        SETTINGS -> Shell(c,"Settings", j.profileName,
+            if (j.isAdmin) "Administrator" else "Reader", WpIcons.userRound) {
+            c.to(ACCOUNTS,"Models and connected services", WpIcons.sparkles, true)
+            c.to(PERSONALIZE, "Collections and recommendations", WpIcons.layoutGrid)
+            if (j.isAdmin) c.to(ADMIN, "Server, access and activity", WpIcons.shieldCheck, label = "Admin")
             c.to(FAMILY,icon = WpIcons.users)
             c.to(SOURCES,icon = WpIcons.library)
             c.to(SYNC,icon = WpIcons.download)
             c.to(ACCESS,icon = WpIcons.accessibility)
             c.to(PLUGINS,icon = WpIcons.puzzle)
             c.to(YEAR,icon = WpIcons.star)
+        }
+        ADMIN -> AdminPreview(c)
+        ALERTS -> Shell(c,"Alerts","While you were away", "Recent updates for " + j.profileName, WpIcons.bell) {
+            c.to(END, "The River Gate · Chapter 7", WpIcons.history, true, "Your recap is ready")
+            c.to(DUE, "From your notebook", WpIcons.notebookPen, label = "A card is due")
+            if (j.unread > 0) Action(WpIcons.check,"Mark all read") { j.unread = 0 }
+            else Prose("All caught up")
         }
         ACCOUNTS -> Shell(c,"Intelligence","Your AI accounts","Connection examples only. Model and task availability depend on the account.",WpIcons.plug) {
             providers.forEachIndexed { index, service ->
@@ -55,6 +64,8 @@ internal fun AccountTools(c: Conversation, p: Place) {
             Prose(methods[chosen])
             Prose(if (chosen == 3) "Check the spending limit and provider access before using a key."
                 else "Your provider handles sign-in. Signing in alone never shares a book.")
+            Section("Review access")
+            Prose("Use for this reader only. Each request shows the selected material. Sign out here to stop access.")
             Action(WpIcons.shieldCheck, "Preview connection", true) {
                 if (chosen !in j.linked) j.linked.add(chosen)
                 c.visit(ACCOUNTS)
@@ -82,7 +93,7 @@ internal fun AccountTools(c: Conversation, p: Place) {
             } else Action(WpIcons.check,"Done",true) { c.back() }
         }
         FAMILY -> Shell(c, "Household", "Who’s reading?", "Reading activity, drafts and permissions are separate.", WpIcons.users) {
-            j.options("reader",listOf("Alex · Me", "Robin · Family"))
+            j.options("reader",listOf("Alex · Administrator", "Robin · Reader"))
             Section("Displays")
             j.switch("Living room TV","Review before sharing a session")
             c.to(APPROVAL,"Approve one action", WpIcons.smartphone)

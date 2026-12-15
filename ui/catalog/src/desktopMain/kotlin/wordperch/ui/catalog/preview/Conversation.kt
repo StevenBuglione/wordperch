@@ -11,6 +11,7 @@ internal enum class Scene(val title: String) {
     PERSON("Character"), LORE("Explore a clue"), CONNECTIONS("Relationships"), LIFE("Character timeline"), PASSAGE("Cited passage"), QUIZ("Quick quiz"), HINT("Try again"), FEEDBACK("Answer"),
     HELP("Side chat"), COACH("Voice coach"), PORTRAITS("Who said it?"), CLUE("Find the clue"),
     RESULT("Quiz result"), REVIEW("Review a miss"),
+    EXPLORE("Book explorer"), BIO("Character biography"), BOND("Family & relationships"), INQUIRY("Character question"), ENTRY("Lore entry"),
     ASK("Ask about a book"), EXPLAIN("Explain a passage"), CHAT("Conversation"), SOURCE("View source"),
     VOICE("Voice"), LISTEN("Listening"), MODELS("Model picker"), CATALOG("All models"), HISTORY("Recent chats"), ADD("Add context"), DRAFT("Draft with a note"),
     NOTE("Saved note"),
@@ -170,6 +171,7 @@ internal class Conversation(scene: Scene) {
 
     fun back() {
         when {
+            journey.profileOpen -> if (journey.switching) journey.switching = false else journey.closeMenu()
             study.active -> study.back()
             journey.visible -> {
                 if (journey.privateTask == null && journey.current?.privateOnTv() == true) link = PhoneLink.OFF

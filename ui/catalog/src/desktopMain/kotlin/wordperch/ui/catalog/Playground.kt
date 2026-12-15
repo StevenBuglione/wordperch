@@ -201,7 +201,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Full design review",
+        Window(onCloseRequest = ::exitApplication, title = "Playground · Home & character review",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -334,7 +334,7 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 /** Switch device without losing the selected model, live draft or spot in the conversation. */
 @Composable
 private fun IntelligencePlayground() {
-    androidx.compose.runtime.LaunchedEffect(Unit) { println("Full design review ready (synthetic data only)") }
+    androidx.compose.runtime.LaunchedEffect(Unit) { println("Home and character review ready (synthetic data only)") }
     var frame by remember { mutableStateOf(Viewport.TV) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf(ReviewShelf.BROWSE.label) }
@@ -346,7 +346,7 @@ private fun IntelligencePlayground() {
     Row(Modifier.fillMaxSize().background(Color(0xFF232328))) {
         Column(Modifier.width(220.dp).fillMaxHeight().background(Color(0xFF141417))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
-            BasicText("WordPerch", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
+            BasicText("Design review", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
             Label("Preview · Simulated only")
             Label("Change device")
             Viewport.entries.chunked(2).forEach { pair ->
@@ -378,7 +378,7 @@ private fun IntelligencePlayground() {
                 Pick((if (expanded) "⌄  " else "›  ") + name, expanded) { group = if (expanded) "" else name }
                 if (expanded) Column(Modifier.padding(start = 12.dp)) {
                     ReviewPlace.entries.filter { it.shelf.label == name }.forEach { p ->
-                        Pick(p.label, conversation.journey.current == p && !conversation.study.active) {
+                        Pick(p.label, (if (conversation.journey.profileOpen) p == ReviewPlace.PROFILE else conversation.journey.current == p) && !conversation.study.active) {
                             conversation = sampleAt(p)
                         }
                     }

@@ -36,7 +36,7 @@ internal val questions = listOf(
         "Look for the clue about time.", "His watch had already ended. He was free to go.", 1),
 )
 
-internal enum class StudyPage { RECAP, MOMENTS, PEOPLE, PERSON, CONNECTIONS, LIFE, LORE, QUIZ, HELP, RESULT, REVIEW, PASSAGE }
+internal enum class StudyPage { ENCYCLOPEDIA, BIO, BOND, INQUIRY, ENTRY, RECAP, MOMENTS, PEOPLE, PERSON, CONNECTIONS, LIFE, LORE, QUIZ, HELP, RESULT, REVIEW, PASSAGE }
 internal data class Stop(val page: StudyPage, val index: Int = 0)
 
 /** One place in a conversation, independent of the device presenting it. */
@@ -61,6 +61,13 @@ internal class StudySession(scene: Scene) {
     var choice by mutableIntStateOf(-1)
         private set
     val unlocked = mutableStateListOf<Int>()
+    var category by mutableIntStateOf(0)
+    val lookup = androidx.compose.foundation.text.input.TextFieldState()
+    val insights = mutableStateListOf<Int>()
+    fun investigate(index: Int) {
+        if (index !in insights) insights.add(index)
+        show(StudyPage.INQUIRY,index)
+    }
     private val missed = mutableStateListOf<Int>()
     val correct get() = choice == questions[step].correct
     val score get() = questions.size - missed.size
@@ -94,6 +101,17 @@ internal class StudySession(scene: Scene) {
 
     init {
         when (scene) {
+            Scene.EXPLORE -> show(StudyPage.ENCYCLOPEDIA)
+            Scene.BIO, Scene.BOND, Scene.INQUIRY, Scene.ENTRY -> {
+                show(StudyPage.ENCYCLOPEDIA)
+                show(StudyPage.BIO)
+                when (scene) {
+                    Scene.BOND -> show(StudyPage.BOND)
+                    Scene.INQUIRY -> investigate(0)
+                    Scene.ENTRY -> show(StudyPage.ENTRY,2)
+                    else -> Unit
+                }
+            }
             Scene.RECAP, Scene.HANDOFF -> show(StudyPage.MOMENTS)
             Scene.SUMMARY -> show(StudyPage.RECAP)
             Scene.MOMENTS -> show(StudyPage.MOMENTS, 1)
@@ -142,6 +160,11 @@ internal class StudySession(scene: Scene) {
         // Stepping between moments or following a reference does not grow the Back stack.
         if (current?.page == page) path.removeLast()
         path.add(Stop(page, index))
+    }
+
+    fun browse() {
+        while (current?.page in explorerPages) path.removeLast()
+        show(StudyPage.ENCYCLOPEDIA)
     }
 
     fun unlock(person: Int) {

@@ -22,7 +22,7 @@ internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> 64
 internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 46f; view.short -> 29f; else -> 33f }
 internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 20f; else -> 17f }
 internal val shape = RoundedCornerShape(20.dp)
-private val privateViews = setOf(CHATS, COMPOSE, MODELS, PREFERENCES, EDITOR, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
+private val privateViews = setOf(ADMIN, CHATS, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
     REWRITE, RECEIPT, MANAGE_CHAT, SOURCES, INBOX, CORRECT, SEND, SYNC, FAMILY, FIX)
 internal fun Place.privateOnTv() = this in privateViews
 
@@ -42,8 +42,12 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                     translationY = 9.dp.toPx() * (1f - entering.value)
                 }) {
                     when {
+                        place == ADMIN && !c.journey.isAdmin -> AccountTools(c, SETTINGS)
                         tv && place.privateOnTv() -> Handoff(c, place)
-                        place == HOME || place == LIBRARY || place == DETAIL -> LibraryPage(c, place, illustrated)
+                        place == HOME || place == MIX -> Discover(c, illustrated, place == MIX)
+                        place == AUDIO || place == PODCAST -> AudioDetail(c)
+                        place == COLLECTION || place == PERSONALIZE -> CollectionView(c, place)
+                        place == LIBRARY || place == DETAIL -> LibraryPage(c, place, illustrated)
                         place.shelf == Shelf.READ -> ReadingPage(c, place)
                         place.shelf == Shelf.LEARN -> ReadingTools(c, place, illustrated)
                         place.shelf == Shelf.WRITE -> Writing(c, place)
@@ -54,6 +58,7 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                     }
                 }
             }
+            if (c.journey.profileOpen) ProfileMenu(c)
         }
     }
 }
@@ -62,6 +67,30 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
 internal fun Handoff(c: Conversation, place: Place) {
     val ready = c.link == PhoneLink.CONNECTED
     val approved = place == APPROVAL && c.journey.enabled("Approved")
+    if (place == CHATS && !ready) {
+        if (wp.mode == wordperch.ui.tokens.Mode.DARK) Banner(panorama, Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=gutter)) {
+            AppHeader(c, CHATS)
+            Column(Modifier.weight(1f).padding(start=32.dp),verticalArrangement=Arrangement.Center) {
+                StageTitle(c)
+                Spacer(Modifier.height(46.dp))
+                Row(horizontalArrangement=Arrangement.spacedBy(20.dp)) {
+                    TvButton(WpIcons.smartphone,"Ask with phone",true) { c.discuss(); c.link=PhoneLink.INVITED }
+                    TvButton(keyboard,"Ask with remote") { c.discuss(); c.typing=true }
+                    TvButton(WpIcons.users,"Book explorer") { c.study.browse() }
+                }
+            }
+            Column(Modifier.padding(start=32.dp,bottom=24.dp)) {
+                WpText("Conversation history stays on your phone.",meta,wp.colors.text2)
+                Spacer(Modifier.height(gap*.6f))
+                TvButton(WpIcons.history,"Open private history") {
+                    c.journey.privateTask=CHATS
+                    c.link=PhoneLink.CONNECTED
+                }
+            }
+        }
+        return
+    }
     if (ready) LaunchedEffect(place) { c.journey.privateTask = place }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 84.dp),
         verticalArrangement = Arrangement.Center) {
@@ -108,7 +137,9 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
     }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Top(c, label) {
+        if (topTabs && c.journey.current == BOOKS) AppHeader(c, BOOKS)
+        else if (topTabs && c.journey.current in listOf(AUTHOR,SERIES)) AppHeader(c, LIBRARY)
+        else Top(c, label) {
             Button(WpIcons.house, "Home", size = if (wp.isTv) 62 else 44, glyph = if (wp.isTv) 28 else 20) { c.visit(HOME) }
         }
         Box(Modifier.widthIn(max = pageWidth).fillMaxWidth().weight(1f), Alignment.Center) {

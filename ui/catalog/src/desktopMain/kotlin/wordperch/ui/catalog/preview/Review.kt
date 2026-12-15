@@ -57,6 +57,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                         return@onPreviewKeyEvent true
                     }
                     if (frame != Viewport.TV) return@onPreviewKeyEvent false
+                    if (c.journey.profileOpen && it.key in listOf(Key.DirectionLeft, Key.DirectionRight)) return@onPreviewKeyEvent true
                     val direction = when (it.key) {
                         Key.DirectionDown -> FocusDirection.Down
                         Key.DirectionUp -> FocusDirection.Up
@@ -64,7 +65,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                         Key.DirectionRight -> if (c.typing) null else FocusDirection.Right
                         else -> null
                     }
-                    direction != null && focus.moveFocus(direction)
+                    direction != null && (focus.moveFocus(direction) || c.journey.profileOpen)
                 }) {
                 val held = c.journey.privateTask
                 if (frame == Viewport.TV && held != null) {

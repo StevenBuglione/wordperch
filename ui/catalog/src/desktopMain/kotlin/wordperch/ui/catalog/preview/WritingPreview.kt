@@ -14,7 +14,7 @@ import wordperch.ui.catalog.preview.Place.*
 
 private val excerptsForNotes = listOf("Trust is what you do when nobody asks.",
     "One hour for each line.", "Jory was still at the gate.")
-private val tools = listOf("Heading", "Passage", "Checklist", "Link to note", "Callout", "Table", "Divider")
+private val tools = listOf("Heading", "Passage", "Checklist", "Link to note", "Link to character", "Callout", "Table", "Divider")
 private const val suggested = "Jory earns Mara’s trust by staying at the gate when no one is watching."
 
 @Composable
@@ -26,6 +26,54 @@ private fun PaperField(state: TextFieldState, title: Boolean) {
             if (state.text.isEmpty()) WpText(if (title) "Untitled" else "Write a thought…", bodySize, dim)
             inner()
         } })
+}
+
+/** Each insert owns its text, so reordering never swaps edits or checklist state. */
+internal class NoteBlock(val kind: String) {
+    val text = TextFieldState(when (kind) {
+        "Heading" -> "What changed?"
+        "Checklist" -> "Revisit Chapter 6"
+        "Callout" -> moments[0].detail
+        "Table" -> "The promise"
+        else -> ""
+    })
+    val column = TextFieldState("Chapter 6")
+    var checked by mutableStateOf(false)
+}
+
+@Composable
+private fun BlockRow(c: Conversation, index: Int, block: NoteBlock, quote: @Composable () -> Unit) {
+    val j = c.journey
+    val label = block.kind + " " + (index+1)
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp),verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            when (block.kind) {
+                "Passage" -> quote()
+                "Checklist" -> Row(verticalAlignment=Alignment.CenterVertically) {
+                    Button(if (block.checked) WpIcons.circleCheck else WpIcons.check,
+                        (if (block.checked) "Uncheck " else "Check ") + label,solid=block.checked) { block.checked = !block.checked }
+                    Box(Modifier.weight(1f).padding(start=8.dp)) { PaperField(block.text,false) }
+                }
+                "Heading" -> BasicTextField(block.text,Modifier.fillMaxWidth().padding(vertical=8.dp),
+                    textStyle=TextStyle(ink,(bodySize+7).sp,fontFamily=wp.book),cursorBrush=SolidColor(gold))
+                "Link to note" -> Link(WpIcons.link, "A map that tells time") { c.study.show(StudyPage.MOMENTS,0) }
+                "Link to character" -> Link(WpIcons.users,"Mara’s biography") { c.study.show(StudyPage.BIO) }
+                "Divider" -> Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
+                "Callout" -> Box(Modifier.background(gold.copy(.09f),shape).padding(horizontal=gap)) { PaperField(block.text,false) }
+                "Table" -> Row(Modifier.fillMaxWidth().background(hairline,shape),horizontalArrangement=Arrangement.spacedBy(1.dp)) {
+                    listOf(block.column,block.text).forEach { cell ->
+                        Box(Modifier.weight(1f).background(tile,shape).padding(horizontal=10.dp)) { PaperField(cell,false) }
+                    }
+                }
+            }
+        }
+        if (j.organizing) {
+            if (index>0) Button(WpIcons.arrowUp,"Move up "+label,flat=true) {
+                j.blocks.add(index-1,j.blocks.removeAt(index))
+            }
+            Button(WpIcons.minus,"Remove "+label,flat=true) { j.blocks.remove(block) }
+        }
+    }
 }
 
 @Composable
@@ -46,19 +94,11 @@ private fun Document(c: Conversation) {
                 PaperField(j.noteTitle, true)
                 if (!view.wide) quote()
                 PaperField(j.note, false)
-                j.blocks.forEach { type ->
-                    when (type) {
-                        "Passage" -> quote()
-                        "Checklist" -> j.switch("Revisit Chapter 6")
-                        "Heading" -> WpText("What changed?", bodySize + 6, ink)
-                        "Link to note" -> Link(WpIcons.link, "A map that tells time") { c.study.show(StudyPage.MOMENTS, 0) }
-                        "Divider" -> Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
-                        "Callout" -> Quote("Remember", moments[0].detail)
-                        "Table" -> Row(Modifier.fillMaxWidth().padding(vertical = gap)) {
-                            WpText("Chapter 6", bodySize, gold, Modifier.weight(1f))
-                            WpText("The promise", bodySize, ink)
-                        }
-                    }
+                if (j.blocks.isNotEmpty()) {
+                    Link(WpIcons.list,if (j.organizing) "Done arranging" else "Arrange blocks",false) { j.organizing = !j.organizing }
+                }
+                j.blocks.forEachIndexed { index,block ->
+                    key(block) { BlockRow(c,index,block,quote) }
                 }
                 if (j.previousNote != null) Link(WpIcons.rotateCcw, "Undo suggestion") {
                     j.note.setTextAndPlaceCursorAtEnd(j.previousNote!!)
@@ -66,21 +106,20 @@ private fun Document(c: Conversation) {
                     j.previousTitle = null
                     j.previousNote = null
                 }
-                if (j.blocks.isNotEmpty()) Link(WpIcons.rotateCcw, "Remove last block", false) { j.blocks.removeLast() }
             }
             if (view.wide) Column(Modifier.weight(.62f).verticalScroll(rememberScrollState()).padding(top = gap * 2)) {
                 Section("Linked passage")
                 quote()
                 c.to(ANCHOR, "Check the location", WpIcons.mapPin)
                 Section("Related")
-                Link(WpIcons.users, "Mara and Jory") { c.study.show(StudyPage.PERSON,1) }
+                Link(WpIcons.users, "Mara and Jory") { c.study.show(StudyPage.BOND) }
             }
         }
         Row(Modifier.padding(vertical = 10.dp).glass().padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(WpIcons.plus, "Insert", flat = true) { c.visit(BLOCK) }
-            Button(WpIcons.textQuote, "Insert quote", flat = true) { j.blocks.add("Passage") }
-            Button(WpIcons.link, "Link note", flat = true) { j.blocks.add("Link to note") }
+            Button(WpIcons.textQuote, "Insert quote", flat = true) { j.blocks.add(NoteBlock("Passage")) }
+            Button(WpIcons.link, "Link note", flat = true) { j.blocks.add(NoteBlock("Link to note")) }
             Link(WpIcons.sparkles, "Suggest", false) { c.visit(PROPOSE) }
         }
     }
@@ -91,17 +130,13 @@ internal fun Writing(c: Conversation, p: Place) {
     val j = c.journey
     val tv = wp.isTv
     when (p) {
-        EDITOR -> Document(c)
+        EDITOR, OUTLINE -> Document(c)
         BOOKS -> if (tv) Shell(c, "Notebook", "Your study session", "Personal writing stays on your phone.", WpIcons.notebookPen) {
             c.to(EDITOR, "Continue privately", WpIcons.smartphone, true)
             Item("Quiz me", "Through Chapter 7", WpIcons.lightbulb) { c.open(Topic.QUIZ) }
             c.to(TRAIN, icon = WpIcons.star)
-            c.to(HOME, icon = WpIcons.house)
         } else Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Top(c, "Notebook", true) {
-                Button(WpIcons.search, "Find highlights") { c.visit(HIGHLIGHTS) }
-                Button(WpIcons.penLine, "Write", solid = true) { c.visit(EDITOR) }
-            }
+            AppHeader(c, BOOKS)
             Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                 .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap * .7f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -122,7 +157,7 @@ internal fun Writing(c: Conversation, p: Place) {
             Dock(c,p)
         }
         BLOCK -> Shell(c, "Notebook", "Add to this page", "Choose a block to insert at the end of the document.", WpIcons.plus) {
-            tools.forEachIndexed { index, name -> Item(name, first = index == 0) { j.blocks.add(name); c.back() } }
+            tools.forEachIndexed { index, name -> Item(name, first = index == 0) { j.blocks.add(NoteBlock(name)); c.back() } }
         }
         PROPOSE, CONFLICT -> {
             val conflict = p == CONFLICT
@@ -131,7 +166,7 @@ internal fun Writing(c: Conversation, p: Place) {
                 j.selectedPassage -> "Mara reads the map as a clock, just as her mother taught her."
                 else -> suggested
             }
-            Shell(c, if (conflict) "Revisions" else "WordPerch suggestion", if (conflict) "Two drafts" else "Make the link clearer",
+            Shell(c, if (conflict) "Revisions" else "Suggested edit", if (conflict) "Two drafts" else "Make the link clearer",
                 if (conflict) "The original stays available until you choose." else "Only this thought and its linked passage. Sample only.",
                 lead = { Quote("Your words", j.note.text.toString()) }) {
                 Quote(if (conflict) "Other device" else "Suggested wording", proposal)

@@ -11,7 +11,9 @@ internal enum class Shelf(val label: String) {
 }
 
 internal enum class Place(val shelf: Shelf, val label: String) {
-    HOME(Shelf.BROWSE, "Home"), LIBRARY(Shelf.BROWSE, "Library"), DETAIL(Shelf.BROWSE, "Book detail"),
+    HOME(Shelf.BROWSE, "Home"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
+    PODCAST(Shelf.BROWSE, "Podcast detail"), COLLECTION(Shelf.BROWSE, "Inside a collection"),
+    PERSONALIZE(Shelf.BROWSE, "Edit Home"), LIBRARY(Shelf.BROWSE, "Library"), DETAIL(Shelf.BROWSE, "Book detail"),
     FIND(Shelf.BROWSE, "Search & sort"), SCAN(Shelf.BROWSE, "Scan a passage"), AUTHOR(Shelf.BROWSE, "Author"),
     SERIES(Shelf.BROWSE, "Series"), COPIES(Shelf.BROWSE, "Editions"), MATCH(Shelf.BROWSE, "Match copies"),
     MOVE(Shelf.BROWSE, "Carry over notes"), LOAN(Shelf.BROWSE, "Borrow & return"), YEAR(Shelf.BROWSE, "Year in books"),
@@ -24,7 +26,7 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     MENTIONS(Shelf.LEARN, "Mentions"), END(Shelf.LEARN, "Chapter end"),
     SCOPE(Shelf.LEARN, "Recap options"), EVIDENCE(Shelf.LEARN, "Evidence gap"),
     BOOKS(Shelf.WRITE, "Notebook"), HIGHLIGHTS(Shelf.WRITE, "Highlights"), EDITOR(Shelf.WRITE, "Document"),
-    BLOCK(Shelf.WRITE, "Insert a block"), PROPOSE(Shelf.WRITE, "Review AI edits"), CONFLICT(Shelf.WRITE, "Compare drafts"),
+    OUTLINE(Shelf.WRITE, "Structured document"), BLOCK(Shelf.WRITE, "Insert a block"), PROPOSE(Shelf.WRITE, "Review AI edits"), CONFLICT(Shelf.WRITE, "Compare drafts"),
     ANCHOR(Shelf.WRITE, "Moved passage"), WORDS(Shelf.WRITE, "Vocabulary"), DUE(Shelf.WRITE, "Due cards"),
     EXPORT(Shelf.WRITE, "Export selection"),
     TRAIN(Shelf.PRACTISE, "Practice"), PAIRS(Shelf.PRACTISE, "Match pairs"), ORDER(Shelf.PRACTISE, "Put in order"),
@@ -36,7 +38,8 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     COMPARE(Shelf.AGENT, "Compare answers"), ACTIVITY(Shelf.AGENT, "Activity"), TRACE(Shelf.AGENT, "Sources & steps"),
     RECOVER(Shelf.AGENT, "Interrupted answer"), COMMAND(Shelf.AGENT, "Voice action"), AFTER(Shelf.AGENT, "End a call"),
     MODELS(Shelf.AGENT, "Model defaults"), PREFERENCES(Shelf.AGENT, "Composer preferences"),
-    WELCOME(Shelf.MANAGE, "Get started"), PROFILE(Shelf.MANAGE, "Profile"), ACCOUNTS(Shelf.MANAGE, "AI accounts"),
+    WELCOME(Shelf.MANAGE, "Get started"), PROFILE(Shelf.MANAGE, "Profile menu"), ALERTS(Shelf.MANAGE, "Alerts"),
+    SETTINGS(Shelf.MANAGE, "Settings"), ADMIN(Shelf.MANAGE, "Administration"), ACCOUNTS(Shelf.MANAGE, "AI accounts"),
     CONNECT(Shelf.MANAGE, "Provider sign-in"), REVOKE(Shelf.MANAGE, "Disconnect"), APPROVAL(Shelf.MANAGE, "Approve once"),
     FAMILY(Shelf.MANAGE, "Household"), SOURCES(Shelf.MANAGE, "Libraries"), INBOX(Shelf.MANAGE, "Import inbox"),
     CORRECT(Shelf.MANAGE, "Review metadata"), SYNC(Shelf.MANAGE, "Sync & offline"),
@@ -51,6 +54,22 @@ internal val hues = listOf(Color(0xffffca7c), Color(0xff8edacf), Color(0xffcbacf
 /** One in-memory workspace across preview frames. No device, storage, account or network capabilities. */
 internal class Journey {
     private val path = mutableStateListOf<Place>()
+    var profileOpen by mutableStateOf(false)
+    var switching by mutableStateOf(false)
+    var menuReturn by mutableIntStateOf(0)
+    var unread by mutableIntStateOf(2)
+    val isAdmin get() = pick("reader") == 0
+    val profileName get() = if (isAdmin) "Alex" else "Robin"
+    var homeDepth by mutableIntStateOf(0)
+    var volume by mutableIntStateOf(0)
+    var episode by mutableIntStateOf(0)
+    var collection by mutableIntStateOf(0)
+    var listening by mutableStateOf(false)
+    fun closeMenu() {
+        profileOpen = false
+        switching = false
+        menuReturn++
+    }
     var away by mutableStateOf(false)
     val current get() = if (away) null else path.lastOrNull()
     val visible get() = current != null
@@ -58,6 +77,10 @@ internal class Journey {
     private val roots = setOf(Place.HOME, Place.LIBRARY, Place.BOOKS, Place.CHATS)
     private val tabPaths = mutableMapOf<Place, List<Place>>()
     fun tab(next: Place) {
+        if (next == Place.HOME && current == Place.HOME) {
+            homeDepth = 0
+            choose("homeReset",pick("homeReset")+1)
+        }
         val active = path.firstOrNull()
         if (active != null && active in roots && active != next) tabPaths[active] = path.toList()
         path.clear()
@@ -96,7 +119,8 @@ internal class Journey {
     val excerpt = TextFieldState("Why did Mara trust Jory?")
     val note = TextFieldState(NOTE)
     val noteTitle = TextFieldState("A promise kept")
-    val blocks = mutableStateListOf<String>()
+    val blocks = mutableStateListOf<NoteBlock>()
+    var organizing by mutableStateOf(false)
     val attached = mutableStateListOf("Chapter 7 · Selection")
     val selected = mutableStateListOf<Int>()
     val matched = mutableStateListOf<Int>()
@@ -110,6 +134,13 @@ internal class Journey {
     var thread by mutableIntStateOf(0)
 
     fun show(next: Place) {
+        if (next == Place.ADMIN && !isAdmin) return
+        if (next == Place.PROFILE) {
+            profileOpen = true
+            return
+        }
+        if (profileOpen) closeMenu()
+        listening = false
         away = false
         if (current == next) return
         if (next == Place.HOME) {
@@ -153,8 +184,15 @@ internal fun Conversation.discuss(next: Topic? = null) {
 
 internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     visit(Place.HOME)
+    if (place == Place.PODCAST) journey.volume = 3
+    if (place == Place.ADMIN) visit(Place.SETTINGS)
     if (place == Place.SERIES) journey.book = 1
     if (place == Place.AUTHOR) journey.book = 0
+    if (place == Place.OUTLINE) {
+        journey.blocks.addAll(listOf("Heading","Checklist","Link to character","Table").map(::NoteBlock))
+        journey.organizing = true
+    }
+    if (place == Place.COMPOSE) journey.attached.add("Note · Trust")
     if (place == Place.CHATS) journey.toggle("Pin 0")
     if (place == Place.REVOKE) { journey.pendingProvider = 0; journey.linked.clear() }
     if (place == Place.SYNC) journey.toggle("Keep offline")

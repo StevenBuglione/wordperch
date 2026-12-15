@@ -62,6 +62,7 @@ private val Stop.art get() = when (page) {
 internal fun Study(c: Conversation, illustrated: Boolean) {
     val session = c.study
     val stop = session.current ?: return
+    if (stop.page in explorerPages) { BookExplorer(c,stop,illustrated); return }
     val ms = if (wp.reduceMotion) 0 else 230
     val paper = wp.mode == wordperch.ui.tokens.Mode.PAPER
     val pad = when { wp.isTv -> 22; view.wide -> 56; view == Viewport.PAD -> 60; view.short -> 10; else -> 20 }
@@ -157,6 +158,7 @@ internal fun Study(c: Conversation, illustrated: Boolean) {
                                 StudyPage.LORE -> Lore(session, stop.index)
                                 StudyPage.RESULT -> Result(session)
                                 StudyPage.REVIEW -> Recall(session)
+                                else -> error("Explorer route")
                             }
                         }
                     }
@@ -297,6 +299,7 @@ private fun Cast(s: StudySession, illustrated: Boolean) {
 private fun Character(s: StudySession, index: Int, illustrated: Boolean) {
     val person = people[index]
     Heading(person.role, person.name, person.detail)
+    Link(WpIcons.bookOpen,"Full biography") { s.show(StudyPage.BIO,index) }
     Spacer(Modifier.height(gap * .6f))
     Cite(s, person.source, first = true)
     Spacer(Modifier.height(gap))

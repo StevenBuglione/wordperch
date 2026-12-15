@@ -72,12 +72,12 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
         XRAY -> Shell(c, "Through Chapter 7", "In this passage", "People, places and the things that connect them.", WpIcons.users) {
             Section("People")
             people.forEachIndexed { i, person ->
-                Item(person.name, person.role, WpIcons.userRound, i == 0) { c.study.show(StudyPage.PERSON,i) }
+                Item(person.name, person.role, WpIcons.userRound, i == 0) { c.study.show(StudyPage.BIO,i) }
             }
             Section("Places & objects")
             c.to(FIGURE, "A map that tells time", WpIcons.mapPin, label = "The harbour map")
             c.to(MENTIONS, "A promise kept", WpIcons.lock, label = "The gate key")
-            Item("How they’re connected", icon = WpIcons.users) { c.study.show(StudyPage.PERSON,0); c.study.show(StudyPage.CONNECTIONS,0) }
+            Item("How they’re connected", icon = WpIcons.users) { c.study.show(StudyPage.BOND,0) }
         }
         MENTIONS -> Shell(c, "Search the book", "The gate key", "Related passages through your place", WpIcons.search) {
             Field(j.mentionQuery, "Find a phrase or an idea")

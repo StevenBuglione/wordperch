@@ -95,7 +95,20 @@ internal fun Composer(c: Conversation) {
     val shape = RoundedCornerShape(28.dp)
     Column(Modifier.widthIn(max = if (view.split) 716.dp else 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
         .glass(shape).padding(5.dp)) {
-        if (c.context.isNotEmpty()) Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val sources = c.context.split("  ·  ")
+        if (c.context.isNotEmpty() && (sources.size > 1 || c.context in c.journey.attached)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                sources.forEach { source ->
+                    Row(Modifier.background(tile,pill).padding(start=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                        WpText(source,14f,ink)
+                        Button(WpIcons.x,"Remove "+source,flat=true,glyph=16) {
+                            c.journey.attached.remove(source)
+                            c.context = sources.filterNot { it == source }.joinToString("  ·  ")
+                        }
+                    }
+                }
+            }
+        } else if (c.context.isNotEmpty()) Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             WpIconView(WpIcons.textQuote, 18f, gold)
             WpText(c.context, 14f, dim, Modifier.weight(1f).padding(start = 8.dp), maxLines = 2)
             Button(WpIcons.x, "Remove context", flat = true, glyph = 17) { c.context = "" }

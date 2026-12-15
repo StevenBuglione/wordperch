@@ -37,6 +37,7 @@ internal fun Jacket(id: Int, w: Int, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun Dock(c: Conversation, p: Place) {
+    if (topTabs) return
     val tabs = listOf(HOME to WpIcons.house, LIBRARY to WpIcons.library, CHATS to WpIcons.messageCircle, BOOKS to WpIcons.notebookPen)
     Row(Modifier.widthIn(max = if (wp.isTv) 980.dp else if (roomy) 590.dp else 420.dp).fillMaxWidth()
         .glass().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -63,97 +64,6 @@ internal fun BookRow(c: Conversation, ids: List<Int>, first: Boolean = false) {
                 c.journey.book = id
                 c.visit(DETAIL)
             })
-        }
-    }
-}
-
-@Composable
-internal fun LibraryPage(c: Conversation, p: Place, illustrated: Boolean) {
-    val j = c.journey
-    val home = p == HOME
-    val detail = p == DETAIL
-    val hero = p != LIBRARY
-    val bg = canvas
-    val size = if (wp.isTv) 62 else 44
-    val art = illustrated && hero && (home || j.book == 0) && wp.mode == wordperch.ui.tokens.Mode.DARK
-    Box(Modifier.fillMaxSize()) {
-        if (art) Box(Modifier.fillMaxWidth().fillMaxHeight(if (detail) 1f else .73f)) {
-            Image(panorama, null, Modifier.fillMaxSize(), alignment = Alignment.CenterEnd, contentScale = ContentScale.Crop)
-            Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg.copy(.76f), .68f to Color.Transparent)))
-            Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(.60f), .25f to Color.Transparent,
-                .58f to bg.copy(if (small) .63f else .32f), 1f to bg)))
-        }
-        Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Top(c, if (home) "WordPerch" else if (detail) "Book" else "Library", root = !detail) {
-                if (detail) Button(if (j.enabled("Saved")) WpIcons.check else WpIcons.bookmark, "Save book", size = size) {
-                    j.toggle("Saved")
-                } else Button(WpIcons.search, "Search", size = size, glyph = size / 2) { c.visit(FIND) }
-                Button(WpIcons.userRound, "Profile", size = size, glyph = size / 2) { c.visit(PROFILE) }
-            }
-            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = gap)) {
-                if (hero) {
-                    if (!art && small) Jacket(if (home) 0 else j.book, 96)
-                    Spacer(Modifier.height(when { !art && small -> 44.dp; !art -> gap; view.short -> 6.dp; wp.isTv -> 82.dp; view.wide -> 120.dp; else -> 154.dp }))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * 1.6f)) {
-                        Column(Modifier.weight(1f)) {
-                            val id = if (home) 0 else j.book
-                            WpText(if (home) "Continue reading" else authors[id], meta, gold, weight = FontWeight.Medium)
-                            WpText(titles[id], titleSize * 1.12f, ink, Modifier.padding(vertical = gap * .35f), book = true, lineHeight = 1.08f)
-                            WpText(if (id == 0) "Chapter " + j.chapter + "   ·   12 min left" else "In your library", meta, wp.colors.text2)
-                            Spacer(Modifier.height(gap))
-                            Row(horizontalArrangement = Arrangement.spacedBy(gap * .66f)) {
-                                Action(WpIcons.bookOpen, if (id == 0) "Resume" else "Preview", true) { j.book = id; c.visit(PAGE) }
-                                if (id == 0) Action(WpIcons.history, "Catch me up") { j.book = 0; c.open(Topic.RECAP) }
-                                else Action(WpIcons.library, "Copies") { c.visit(COPIES) }
-                                if (view.split && id == 0) Action(WpIcons.headphones, "Listen") { j.book = id; c.visit(PLAYER) }
-                            }
-                        }
-                        if (!art && !small) Jacket(if (home) 0 else j.book, if (small) 78 else if (wp.isTv) 260 else 160)
-                    }
-                    Spacer(Modifier.height(gap * 1.35f))
-                }
-                if (detail) {
-                    Column(Modifier.widthIn(max = if (wp.isTv) 925.dp else 660.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (j.book == 0) {
-                            Prose("At the last crossing before high tide, a mapmaker’s daughter must choose who can be trusted with a key.")
-                            c.to(END, "Recap, characters and practice", WpIcons.sparkles, label = "Study this book")
-                        }
-                        c.to(AUTHOR, "Author", WpIcons.userRound, label = authors[j.book])
-                        if (j.book < 2) c.to(SERIES, "Two books", WpIcons.library, label = "The Harbour novels")
-                        c.to(COPIES, "Compare formats and reading position", WpIcons.bookOpen)
-                        c.to(LOAN, "Household", WpIcons.share)
-                        c.to(SEND, icon = WpIcons.smartphone)
-                    }
-                } else {
-                    if (!home) {
-                        Section("Your shelves")
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Action(WpIcons.search, "Find a book", true) { c.visit(FIND) }
-                            Action(WpIcons.scanText, "Scan") { c.visit(SCAN) }
-                        }
-                    }
-                    WpText(if (home) "Winter reading" else "Recently added", bodySize + 4, ink,
-                        Modifier.padding(top = gap), FontWeight.SemiBold)
-                    BookRow(c, if (home) (1..6).toList() else titles.indices.toList())
-                    if (home) {
-                        if (wp.isTv) Spacer(Modifier.height(40.dp))
-                        Section("Pick up where you left off")
-                        if (j.savedRecap) Item("Saved recap", "Through Chapter 7", WpIcons.history) { c.previewRecap(saved = true) }
-                        Item(c.study.quizLabel, BOOK, WpIcons.lightbulb) { c.open(Topic.QUIZ) }
-                        c.to(DUE, "From your notebook", WpIcons.notebookPen)
-                        Item(BOOK, "Editions, characters and more", WpIcons.book) { j.book = 0; c.visit(DETAIL) }
-                        c.to(TRAIN, "Flashcards, matching and more", WpIcons.star)
-                    } else {
-                        Section("Collections")
-                        c.to(SERIES, "2 books by Mae Linden", WpIcons.library, label = "The Harbour novels")
-                        c.to(SOURCES, "Manage libraries", WpIcons.server)
-                        c.to(INBOX, "Review an import", WpIcons.download)
-                    }
-                }
-            }
-            if (!detail && !view.short) Box(Modifier.padding(vertical = 9.dp)) { Dock(c, p) }
         }
     }
 }

@@ -2,9 +2,9 @@
 
 Use the [launch instructions](README.md), then choose a group and a named example. The group opens only in the review sidebar. Readers would reach each feature from the book, a passage, a chat, Notebook or their profile. Changing the device keeps local state. Restarting an example clears it.
 
-This design inventory covers 81 new scenes and 33 earlier review scenes. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
+This design inventory covers 90 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
 
-## Six paths worth reviewing together
+## Paths worth reviewing together
 
 1. **Return to a book.** Home → Resume → Focus → Play → Back. Check that you land on Home without stepping through Page.
 2. **Learn a word.** Page → select the passage → Translate → Dictionary → Save word → Vocabulary. Follow the citation back.
@@ -13,13 +13,23 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 5. **Check a response.** Conversation → Answer options → compare versions → Compare answers → Ask a different model. The last step is only an approval example.
 6. **Keep the TV private.** TV → Document → Use phone. Open the source from the draft. The TV stays on the handoff screen. Select Back to the book to end the private view.
 
+7. **Follow a relationship.** Library → Book explorer → Mara → Relationships → Mother → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
+8. **Change the shelves.** Profile → Settings → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
+9. **Verify navigation by role.** Profile → Settings → Admin. Back out and choose Profile → Switch profile → Robin → Settings. Admin is hidden. Switching the example role does not isolate simulated data.
+10. **Organize a thought.** Structured document → check an item → move it above the heading → open Mara’s biography → close the explorer. The checklist and arrangement survive the detour.
+
 ## Home & library
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| Home | #38, #75, #99, #103, #119 | Resume a book or return to a saved study result. Season, artwork and progress are fixtures. |
-| Library | #44, #77, #99, #103, #189, #199 | Browse by cover or collection. The sample shelf has seven books and no live paging. |
-| Book detail | #38, #75, #164, #189 | Choose a copy, start a sample or find the author. The River Gate has the complete study example. |
+| Home | #38, #75, #99, #103, #119, #120, #216 | Resume the book or scroll past the seasonal row. On TV move up through the book to the tabs. Artwork and progress are fictional. |
+| Curated shelves | #99, #127, #135 | Compare square audio covers with themed collections and people. Podcasts are a design proposal. Rows use fixed examples. |
+| Audiobook detail | #73, #127, #128 | Choose a chapter, preview the playback state and change speed. No audio plays. |
+| Podcast detail | #99, #127 | Follow the sample show and select an episode. A new design extension with no podcast service or dedicated issue implied. |
+| Inside a collection | #99, #135 | Browse an illustrated theme, open a book or mark the selection as saved for this session. |
+| Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
+| Library | #44, #77, #99, #103, #189, #199 | Switch formats or enter Book explorer without opening a conversation. Seven books and two audio shelves use local artwork. |
+| Book detail | #38, #65, #77, #127 | Open the sample novel’s guide directly, resume reading or inspect formats. Only The River Gate has story material. |
 | Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Genre pages, real camera input and semantic ranking remain open. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
 | Author | #158, #164 | Open a related book. Author bios, licensed images and source review need further design. |
@@ -39,7 +49,7 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 | Listen | #56, #73, #104 | Start paused and try playback controls. No speech service. |
 | Read along | #128 | Follow the active word through a sample sentence. Timing is simulated. |
 | Audiobook | #73, #127 | Explore a long listening session. Audio, routes and real playback position remain unconnected. |
-| Chapters | #73, #74, #127 | Pick a chapter. The illustration uses excerpts from a sample book. |
+| Chapters | #73, #74, #127 | Pick a chapter. Text is representative, not a complete book. |
 | Display | #4, #7, #74, #114, #119, #213 | Choose reading size, line spacing and separate pivot and progress colors. |
 | Narration & music | #104, #113, #127 | Compare voice, speed, music and the handoff to read along. No service connection. |
 | Sleep timer | #73, #127 | Choose a stop point. The preview does not run an actual countdown. |
@@ -83,6 +93,11 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 | Find the clue | #198 | Identify which detail supports the conclusion. |
 | Quiz result | #62 | Separate first attempts from eventual completion. |
 | Review a miss | #24, #62 | Revisit the questions that took more than one try. |
+| Book explorer | #65, #217 | Enter from Home, Library or book details. Search or browse people, places and objects through Chapter 7. TV uses categories without typing. |
+| Character biography | #65, #217 | Read a sample AI biography, open the timeline sources and ask a question. Turn off illustrations to check the fallback. |
+| Family & relationships | #65, #217 | Select Mother or Confidant to change the highlighted link and its evidence. Open a portrait to follow the person. This is a three-person example. |
+| Character question | #65, #215, #217 | Review an interpretation separately from the text. Follow the citation, return and try a second question. Six fixed answers demonstrate reuse. |
+| Lore entry | #65, #217 | Review a place or object, inspect what is still unknown and follow the citation or linked character. |
 
 ## Notebook
 
@@ -90,8 +105,9 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 |---|---|---|
 | Notebook | #22, #24, #111, #143 | Return to a draft, due card or saved response. TV offers private continuation. |
 | Highlights | #143, #213 | Find a highlight or preview an export. Sample entries come from one book. |
-| Document | #111, #203 | Edit the title and text beside a linked source. Rich blocks are samples. No durable saves. |
-| Insert a block | #111 | Insert an example heading, source, checklist, note link, callout, table or divider. |
+| Document | #111, #203 | Write beside a linked source. Try Insert and Arrange blocks, then a suggested revision. No durable saves. |
+| Structured document | #111, #203 | Edit the heading, table and checklist, change the block order, then follow the character link. Drafts live only during this example. |
+| Insert a block | #111 | Insert a heading, source, checklist, note or character link, callout, table or divider. Arrange blocks to move one up or remove it. |
 | Review AI edits | #63, #200, #231 | Compare an AI suggestion with your text, optionally change the title and undo. |
 | Compare drafts | #63, #200 | Choose between two draft versions. Actual concurrent editing and offline merge are unconnected. |
 | Moved passage | #188, #238 | Review a moved passage without removing the original reference. |
@@ -118,14 +134,14 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| All chats | #211, #216, #240, #244 | Search, filter and open threads. Temporary mode illustrates the entry, without retention logic. |
+| All chats | #211, #216, #240, #244 | Search or filter conversations on personal displays. On TV use a remote or phone for a book question. Private history opens only on the phone. |
 | Chat options | #243, #244 | Pin, duplicate, archive or confirm removal. Rename, export and unread state remain partial. |
-| Context & commands | #60, #215, #227, #242 | Choose multiple sources and return to the composer. Upload, slash commands and per-chip edits are open. |
+| Context & commands | #60, #215, #227, #242 | Pick several sources. Remove one in chat without losing the draft. Try Book explorer from the shortcuts. Uploads and slash commands remain open. |
 | Message versions | #240, #243 | Switch versions, rerun, fork or edit. Copy and feedback controls remain incomplete. |
 | Edit question | #243 | Save a change or choose to rerun using sample answers. |
 | Turn usage | #68, #214, #243 | Inspect an illustrative account, duration and usage. No real billing information. |
 | Compare answers | #67, #217 | Read two saved variants before deciding whether another request is worthwhile. |
-| Activity | #211, #212, #216, #236 | Stop and resume a simulated task. The header and background notifications need more work. |
+| Activity | #211, #212, #216, #236 | Stop or resume the sample recap, then check the avatar ring. No background notifications. |
 | Sources & steps | #215, #218, #227, #233, #234 | Show verifiable sources and steps. No real agent trace or internal reasoning. |
 | Interrupted answer | #64, #212, #229 | Keep the draft after an interruption and choose a local fallback. |
 | Voice action | #43, #56, #57, #153 | Confirm and undo a bookmark. Spoken verification and note commands require live qualification. |
@@ -138,7 +154,10 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Get started | #44, #152, #196 | Choose sample books, a library or a household. No public demo is running. |
-| Profile | #216 | Find activity, services, library and accessibility choices. |
+| Profile menu | #216 | Open the avatar menu over the current tab. Switch between Alex and Robin, inspect alerts, check AI activity or go to Settings. |
+| Alerts | #216, #236 | Open a recap or a due card. Mark all read and check the avatar dot. No push notifications. |
+| Settings | #100, #103, #216 | Find accounts, Home preferences and access. Only the Alex example includes Admin. The role switch demonstrates visibility only. |
+| Administration | #95, #190, #205, #216 | Inspect sample access, counts and library controls. Continue privately on a phone from TV. No server session, real quotas or actual privilege checks. |
 | AI accounts | #13, #49, #50, #53, #155, #156, #157, #161, #165, #170, #195, #201, #202, #207 | Review illustrative connectors. This list gives no assurance of eligibility or live support. |
 | Provider sign-in | #20, #49, #50, #155, #156, #161, #165, #197, #207 | Preview a connection without opening a real provider. Key entry and official consent are outside the mock. |
 | Disconnect | #20, #49, #50, #195 | Inspect unresolved removal and try the simulated retry. |
@@ -177,6 +196,6 @@ This design inventory covers 81 new scenes and 33 earlier review scenes. The iss
 - #31, #32, #82–85, #115, #119, #123 and #221 require real hardware, browser, accessibility or tooling checks. The watch and car layouts show control proportions only. Neither implies a supported client.
 - #37, #40, #41, #59, #69, #80, #81, #86, #97, #98, #154, #171, #208, #222, #237 and #245 concern contracts, cleanup, eligibility, server architecture, releases, test data or infrastructure. Release PR #1 and distribution work #45 have no reader screen in this review.
 - #151 is a decision on book acquisition. No acquisition flow is implied. The demo and import previews use local fixtures.
-- Review remains open on the full note block editor, scaled relationship trees, context chips, slash commands, version trees, provider branding and sign-in, rich sorting and tag pages, mapped access-expiry states, real translations, drag gestures and keyboard behavior. Account changes, offline storage, third-party integrations, AI generation and device continuity require later implementation and validation.
+- Review remains open on the full note block editor, scaled relationship trees, long context lists, slash commands, version trees, provider branding and sign-in, rich sorting and tag pages, mapped access-expiry states, real translations, drag gestures and keyboard behavior. Account changes, offline storage, third-party integrations, AI generation and device continuity require later implementation and validation.
 
 The UI should still work with no AI, no character art, no phone and no network where the required book data is available. Test with a second household reader before enabling any shared display features.

@@ -20,10 +20,7 @@ private val contextOptions = listOf("Chapter 7 · Selection","Chapter 6 · The g
 private fun Conversations(c: Conversation) {
     val j = c.journey
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
-        Top(c,"Chats",true) {
-            Button(WpIcons.bell, "Activity") { c.visit(ACTIVITY) }
-            Button(WpIcons.penLine, "New chat", solid = true) { c.discuss() }
-        }
+        AppHeader(c, CHATS)
         Column(Modifier.widthIn(max = 830.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
             .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap * .64f)) {
             Field(j.chatQuery, "Search conversations")
@@ -84,8 +81,18 @@ internal fun AgentTools(c: Conversation, p: Place) {
             } else Item("Remove chat", icon = WpIcons.trash2) { j.toggle("Remove") }
         }
         COMPOSE -> Shell(c, "New message", "What should I use?", "Only selected material through your place is included.",
-            lead = { Cover(if (small) 68 else 118) }) {
+            lead = {
+                Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(gap)) {
+                    Cover(if (small) 50 else 84)
+                    Column {
+                        WpText(BOOK,bodySize+4,ink,book=true)
+                        WpText(if (j.attached.isEmpty()) "No sources selected" else
+                            j.attached.size.toString() + " selected   ·   Through Chapter 7",meta,gold)
+                    }
+                }
+            }) {
             Field(j.contextQuery, "Find a book, note or passage")
+            if (contextOptions.none { it.contains(j.contextQuery.text,true) }) Prose("No matching sources. Try a chapter or note.")
             contextOptions.filter { it.contains(j.contextQuery.text,true) }.forEachIndexed { n, text ->
                 Item(text, first = n == 0, checked = text in j.attached) { if (!j.attached.remove(text)) j.attached.add(text) }
             }
@@ -95,6 +102,8 @@ internal fun AgentTools(c: Conversation, p: Place) {
                 c.draft = draft
                 c.context = j.attached.joinToString("  ·  ")
             }
+            Section("Start with a question")
+            Link(WpIcons.users,"Explore a character") { c.study.browse() }
             Link(WpIcons.lightbulb, "Quiz on this book") { c.open(Topic.QUIZ) }
             c.to(PREFERENCES, icon = WpIcons.settings)
         }
@@ -149,6 +158,7 @@ internal fun AgentTools(c: Conversation, p: Place) {
         TRACE -> Shell(c, "How this answer was made", "Two passages used", "Only material through your place was searched.", WpIcons.list) {
             Item("Searched Chapter 6", "Found Jory on watch", WpIcons.circleCheck, true) { c.study.show(StudyPage.PASSAGE,1) }
             Item("Checked Chapter 7", "Found the key", WpIcons.circleCheck) { c.study.show(StudyPage.PASSAGE,2) }
+            Item("Explore Mara and Jory",icon=WpIcons.users) { c.study.show(StudyPage.BOND) }
             c.to(TURNS, "Return to the answer", WpIcons.messageCircle)
         }
         RECOVER -> Shell(c, "Translation", "Your place is safe", "The connection stopped before the answer arrived. Your draft and selection are here.", WpIcons.cloudOff) {
