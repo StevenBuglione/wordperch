@@ -5,23 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
-
-/** Type remains legible when the library supplies only a name. */
-@Composable
-internal fun Monogram(name: String, diameter: Dp, author: Boolean = false) {
-    val text = name.split(" ").take(2).joinToString("") { it.take(1) }
-    val tint = if (author) gold else ink
-    Box(Modifier.size(diameter).background(Brush.linearGradient(listOf(tint.copy(.16f), tint.copy(.045f))), pill)
-        .border(1.dp, Brush.linearGradient(listOf(tint.copy(.32f), hairline)), pill), Alignment.Center) {
-        WpText(text, diameter.value * if (text.length == 1) .48f else .355f, tint, book = true)
-    }
-}
 
 /** Author is always available. Only characters established in this edition get a link. */
 @Composable
@@ -39,10 +27,10 @@ internal fun TitlePeople(c: Conversation, data: TitleContent, modifier: Modifier
             c.journey.returnCredit = label
             if (id == null) c.visit(AUTHOR) else c.study.show(StudyPage.BIO, id)
         }.padding(vertical = inset), horizontalAlignment = Alignment.CenterHorizontally) {
-            Monogram(name, diameter, author = id == null)
+            val mark = if (id == null) StoryMark.QUILL else people[id].mark
+            PersonBadge(mark, diameter)
             WpText(name, nameSize, ink, Modifier.padding(top = inset * 1.45f), FontWeight.Medium, align = TextAlign.Center)
-            val role = when (id) { null -> "Author"; 0 -> "Map reader"; 1 -> "Gatekeeper"; else -> "Mapmaker" }
-            WpText(role, nameSize * .91f, wp.colors.text2, Modifier.padding(top = 2.dp), align = TextAlign.Center)
+            WpText(mark.role, nameSize * .91f, wp.colors.text2, Modifier.padding(top = 2.dp), align = TextAlign.Center)
         }
     }
     if (cast.isEmpty()) {
@@ -52,6 +40,7 @@ internal fun TitlePeople(c: Conversation, data: TitleContent, modifier: Modifier
                 c.visit(AUTHOR)
             }.padding(horizontal = inset * 2), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(inset * 1.6f)) {
+            PersonBadge(StoryMark.QUILL, if (tv) 58.dp else 34.dp)
             WpText("By $author", nameSize + 2, ink, weight = FontWeight.Medium)
             WpIconView(WpIcons.chevronRight, nameSize, wp.colors.text2)
         }
@@ -76,7 +65,7 @@ internal fun EarlyProfile(c: Conversation, data: TitleContent, id: Int) {
             Top(c, data.title)
             Column(Modifier.widthIn(max = if (wp.isTv) 1100.dp else 620.dp).weight(1f).verticalScroll(rememberScrollState())
                 .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically)) {
-                Monogram(person.name, if (wp.isTv) 124.dp else 84.dp)
+                PersonBadge(person.mark, if (wp.isTv) 124.dp else 84.dp)
                 Heading(person.role, person.name, event.detail)
                 Quote("Chapter " + event.chapter, event.passage)
                 Action(WpIcons.chevronLeft, "Back to the book", true) { c.back() }
@@ -109,7 +98,7 @@ internal fun AuthorPage(c: Conversation) {
     var options by remember { mutableStateOf(false) }
 
     @Composable fun profile() {
-        Monogram(name, when { tv -> 158.dp; view.short -> 68.dp; else -> 90.dp }, true)
+        PersonBadge(StoryMark.QUILL, when { tv -> 158.dp; view.short -> 68.dp; else -> 90.dp })
         WpText(name, if (tv) 82f else titleSize, ink, book = true, align = TextAlign.Center, lineHeight = 1.12f)
         WpText(introduction, bodySize, wp.colors.text2, align = TextAlign.Center, lineHeight = 1.42f)
     }

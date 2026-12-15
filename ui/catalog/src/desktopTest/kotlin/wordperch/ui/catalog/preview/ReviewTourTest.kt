@@ -59,6 +59,26 @@ class ReviewTourTest {
         assertEquals(Viewport.LANDSCAPE, player.step?.frame)
     }
 
+    @Test fun castTourCanBeOpenedAtAnyPointWithoutLosingTheReadingBoundary() {
+        val player = ReviewTour()
+        player.start(TourMode.SHOWCASE, Viewport.PHONE)
+        val first = player.steps.indexOfFirst { it.chapter == "Meet the cast" }
+        assertTrue(first > 0)
+        fun at(offset: Int): Conversation {
+            player.seek(first + offset)
+            return checkNotNull(player.current)
+        }
+        val later = at(4)
+        assertEquals(StudyPage.BIO, later.study.current?.page)
+        assertTrue(later.journey.titleContent(false).canRecap)
+        val earlier = at(2)
+        assertEquals(StudyPage.BIO, earlier.study.current?.page)
+        assertFalse(earlier.journey.titleContent(false).canRecap)
+        assertEquals(listOf(0, 2), earlier.journey.titleContent(false).knownCharacters)
+        assertTrue(at(0).journey.titleContent(false).knownCharacters.isEmpty())
+        assertEquals(people.indices.toList(), at(3).journey.titleContent(false).knownCharacters)
+    }
+
     @Test fun eachDisplayCanRunItsOwnTourAndTheFullCatalog() {
         for (frame in Viewport.entries) {
             val player = ReviewTour()

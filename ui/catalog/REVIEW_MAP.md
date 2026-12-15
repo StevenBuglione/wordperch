@@ -77,7 +77,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Page | #3, #4, #5, #6, #7, #73, #74, #75, #102, #119 | Open the book, select a line or use the reading controls. Back returns Home. Pagination and edge swipes need device work. |
-| Focus | #73, #114 | Start explicitly, adjust WPM, seek by word or sentence and switch mode in the shared bottom pill. |
+| Focus | #73, #114 | Play and pause on the word, check the chapter line on black, adjust WPM, seek by word or sentence and switch mode in the shared bottom pill. |
 | Listen | #56, #73, #104 | Start paused and try playback controls. No speech service. |
 | Read along | #128 | Follow the active word through a sample sentence. Timing is simulated. |
 | Audiobook | #73, #127 | Explore a long listening session. Audio, routes and real playback position remain unconnected. |

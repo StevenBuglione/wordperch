@@ -1,6 +1,13 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import wordperch.ui.kit.WpTheme
+import wordperch.ui.tokens.Mode
+import wordperch.ui.tokens.Device
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -47,6 +54,29 @@ class TitleStageTest {
         assertTrue(j.titleContent(true).knownCharacters.isEmpty())
         j.book = 1
         assertTrue(j.titleContent(false).knownCharacters.isEmpty())
+    }
+
+    @Test fun portraitCanReplaceItsSymbolWithoutChangingTheTarget() = runDesktopComposeUiTest(90,90) {
+        val portrait = mutableStateOf<ImageBitmap?>(null)
+        setContent {
+            WpTheme(Device.PHONE, Mode.DARK, reduceMotion = true) {
+                Box(Modifier.action("Mara") {}) { PersonBadge(StoryMark.COMPASS, 68.dp, portrait.value) }
+            }
+        }
+        val target = onNodeWithContentDescription("Mara")
+        val before = target.fetchSemanticsNode().boundsInRoot
+        fun centerPixel() = target.captureToImage().toPixelMap()[34,34]
+        val original = centerPixel()
+        runOnIdle {
+            // Exercise the image slot with a test swatch. No portrait enters the catalog.
+            portrait.value = ImageBitmap(4,4).also { bitmap ->
+                Canvas(bitmap).drawRect(0f, 0f, 4f, 4f, Paint().apply { color = Color.Magenta })
+            }
+        }
+        assertEquals(before, target.fetchSemanticsNode().boundsInRoot)
+        assertEquals(Color.Magenta, centerPixel())
+        runOnIdle { portrait.value = null }
+        assertEquals(original, centerPixel())
     }
 
     @Test fun earlyProfilesStopAtTheFirstKnownPassage() = runDesktopComposeUiTest(402,874) {

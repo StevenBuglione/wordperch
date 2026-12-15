@@ -62,6 +62,21 @@ private class Script(val fixed: Viewport?) {
         step("Pause and adjust the text") { visit(DISPLAY) }
         step("Increase the type size") { journey.choose("font", 1); back() }
 
+        begin("Meet the cast", Viewport.TABLET, "Before reading · the author") {
+            sampleAt(DETAIL).apply { journey.startFresh() }
+        }
+        step("After chapter 2 · Mara and Elin") {
+            journey.show(PAGE)
+            journey.chapter = 3
+            journey.show(DETAIL)
+        }
+        step("What we know about Mara") { study.show(StudyPage.BIO, 0) }
+        step("After chapter 6 · Jory joins the cast") {
+            back()
+            journey.chapter = 7
+        }
+        step("Revisit Mara’s story") { study.show(StudyPage.BIO, 0) }
+
         begin("Explore the story", Viewport.SMALL, "Return to the page") { sampleAt(PAGE).apply { journey.beat = 24 } }
         step("Open X-Ray") { visit(XRAY) }
         step("Meet Mara") { study.show(StudyPage.BIO) }

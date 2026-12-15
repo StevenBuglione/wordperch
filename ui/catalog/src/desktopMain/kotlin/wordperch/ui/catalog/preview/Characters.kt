@@ -35,7 +35,7 @@ internal fun Connections(s: StudySession, selected: Int) {
                 horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Box(Modifier.size(portrait.dp).clip(pill).background(tile)
                     .then(if (index == selected) Modifier.border(3.dp, gold, pill) else Modifier), Alignment.Center) {
-                    WpText(person.name.take(1), copy, gold, book = true)
+                    PersonBadge(person.mark, portrait.dp)
                 }
                 Column(Modifier.weight(1f)) {
                     WpText(person.name, copy + 3, ink, weight = FontWeight.Medium)
@@ -130,9 +130,7 @@ private fun RelationshipDiagram(s: StudySession, selected: Int) {
                     s.back()
                     s.show(StudyPage.PERSON, index)
                 }.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(size).clip(pill).background(tile), Alignment.Center) {
-                        WpText(name.take(1), copy * 1.45f, gold, book = true)
-                    }
+                    PersonBadge(people[index].mark, size)
                     WpText(name, copy + 3, ink, Modifier.padding(top = gap * .5f), book = true)
                 }
             }

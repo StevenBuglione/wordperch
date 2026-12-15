@@ -142,7 +142,7 @@ internal fun PersonLink(s: StudySession,id: Int,first: Boolean=false) {
     val p = people[id]
     Row(Modifier.fillMaxWidth().action(p.name,shape,first) { s.show(BIO,id) }.padding(vertical=gap*.52f),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)) {
-        Monogram(p.name, if (wp.isTv) 114.dp else 70.dp)
+        PersonBadge(p.mark, if (wp.isTv) 114.dp else 70.dp)
         Column(Modifier.weight(1f)) {
             WpText(p.name,bodySize*1.32f,ink,book=true)
             WpText(p.role,meta,dim)
@@ -154,9 +154,14 @@ internal fun PersonLink(s: StudySession,id: Int,first: Boolean=false) {
 @Composable
 private fun Biography(s: StudySession,id: Int) {
     val person=people[id]
-    WpText(person.role,meta,gold,weight=FontWeight.Medium)
-    WpText(person.name,titleSize*1.49f,ink,Modifier.padding(vertical=gap*.23f),book=true,lineHeight=1.08f)
-    WpText("AI biography   ·   Through Chapter 7",meta,dim)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+        PersonBadge(person.mark, when { wp.isTv -> 142.dp; view.split -> 94.dp; else -> 68.dp })
+        Column(Modifier.weight(1f)) {
+            WpText(person.role,meta,gold,weight=FontWeight.Medium)
+            WpText(person.name,titleSize*1.49f,ink,Modifier.padding(vertical=gap*.23f),book=true,lineHeight=1.08f)
+        }
+    }
+    WpText("AI biography   ·   Through Chapter 7",meta,dim,Modifier.padding(top = 8.dp))
     Spacer(Modifier.height(gap*.75f))
     WpText(lives[id],bodySize*1.08f,ink,lineHeight=1.48f)
     Spacer(Modifier.height(gap))

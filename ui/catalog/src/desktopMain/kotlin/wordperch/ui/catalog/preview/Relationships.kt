@@ -46,9 +46,11 @@ internal fun Relations(s: StudySession, bond: Int) {
             listOf(0,selected).forEachIndexed { n,id ->
                 val name = people[id].name
                 Box(Modifier.weight(1f).fillMaxHeight().action("Open "+name, RoundedCornerShape(8.dp)) { s.show(StudyPage.BIO,id) }) {
-                    WpText(name.take(1),titleSize*1.45f,gold,Modifier.align(Alignment.Center),book=true)
-                    WpText(name,if(tv) 49f else if(small) 24f else 35f, ink,
-                        Modifier.align(Alignment.BottomStart).padding(gap*.72f),book=true)
+                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                        PersonBadge(people[id].mark, height * .52f)
+                        WpText(name, if(tv) 49f else if(small || view.short) 24f else 35f, ink,
+                            Modifier.padding(top = gap * .52f), book = true)
+                    }
                 }
             }
         }

@@ -56,6 +56,13 @@ internal fun renderReview(folder: File) {
                     frame.w * scale, frame.h * scale, scale.toFloat()) {
                     Review(c, frame, paper, still = true)
                 }
+                if (p == Place.FOCUS) {
+                    c.journey.beat = 20
+                    c.journey.playing = true
+                    capture(folder, "$tag-playing", frame.w * scale, frame.h * scale, scale.toFloat()) {
+                        Review(c, frame, paper = false, still = true)
+                    }
+                }
             }
             return
         }

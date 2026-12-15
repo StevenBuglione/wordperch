@@ -55,7 +55,7 @@ private fun PlayerBar(c: Conversation) {
                 WpText(rates[j.pick("rate")], 15f * scale, ink, weight = FontWeight.Medium)
             }
             control(WpIcons.rotateCcw, "Back a phrase") { j.beat = (j.beat - 4).coerceAtLeast(0) }
-            Button(if (playing) WpIcons.pause else WpIcons.play, if (playing) "Pause" else "Play",
+            Button(if (playing) WpIcons.pause else solidPlay, if (playing) "Pause" else "Play",
                 solid = true, size = size, glyph = size / 2, initial = true) {
                 if (!playing && j.beat == words.lastIndex) j.beat = 0
                 j.playing = !playing

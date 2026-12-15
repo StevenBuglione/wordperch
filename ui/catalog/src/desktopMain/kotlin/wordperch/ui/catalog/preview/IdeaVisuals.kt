@@ -128,7 +128,7 @@ private fun CharacterPlate(lab: Brainstorm, f: IdeaFrame) {
     Box(Modifier.fillMaxWidth().height(height).action(person.name, shape) { lab.go(PROOF,proof=person.source) }
         .background(paper), Alignment.CenterStart) {
         Box(Modifier.fillMaxWidth(.37f), Alignment.Center) {
-            Monogram(person.name, if (tv) 166.dp else if (small) 76.dp else 110.dp)
+            PersonBadge(person.mark, if (tv) 166.dp else if (small) 76.dp else 110.dp)
         }
         Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(.62f)) {
             WpText(person.name, when { tv -> 73f; view.split -> 43f; else -> 33f }, text, book = true)
@@ -152,7 +152,7 @@ private fun CharactersInContext(lab: Brainstorm) {
                 if (id == 0) lab.go(THREADLINE, "How did this unfold?")
                 else lab.go(KINSHIP, if (id == 2) "Who taught her?" else "Why did Mara trust Jory?", family = id == 2)
             }) {
-                Monogram(person.name, if (wp.isTv) 136.dp else if (small) 54.dp else 80.dp)
+                PersonBadge(person.mark, if (wp.isTv) 136.dp else if (small) 54.dp else 80.dp)
                 WpText(person.name, if (wp.isTv) 42f else 22f, ink, Modifier.padding(top=8.dp), book=true)
                 WpText(listOf("Daughter","Gatekeeper","Mother")[id],meta,wp.colors.text2)
             }

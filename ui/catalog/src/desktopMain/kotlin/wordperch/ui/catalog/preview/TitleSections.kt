@@ -51,7 +51,7 @@ private fun BookDiscoveries(c: Conversation, data: TitleContent) {
                 Column(Modifier.weight(1f).action(person.name, shape) { c.study.show(StudyPage.BIO, i) }
                     .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val size = if (tv) 174.dp else if (view.split) 115.dp else 82.dp
-                    Monogram(person.name, size)
+                    PersonBadge(person.mark, size)
                     WpText(person.name, bodySize, ink, Modifier.padding(top = if (tv) 22.dp else 12.dp),
                         weight = FontWeight.SemiBold)
                     WpText(person.role, meta, wp.colors.text2, Modifier.padding(top = 4.dp), align = TextAlign.Center)

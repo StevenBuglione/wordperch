@@ -218,7 +218,7 @@ private fun Profile(index: Int, caption: String, first: Boolean, action: () -> U
         Row(Modifier.fillMaxWidth().action(character.name, shape, initial = first, click = action)
             .padding(vertical = gap * .5f, horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * .8f)) {
-            Monogram(character.name, edge.dp)
+            PersonBadge(character.mark, edge.dp)
             Column(Modifier.weight(1f)) {
                 WpText(character.name, copy + 2, ink, weight = FontWeight.Medium)
                 WpText(caption, meta, wp.colors.text2)

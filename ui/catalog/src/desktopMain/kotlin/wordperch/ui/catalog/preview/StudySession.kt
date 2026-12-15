@@ -16,12 +16,12 @@ internal val moments = listOf(
 )
 
 internal data class Person(
-    val name: String, val role: String, val detail: String, val source: Int, val relation: Int, val connection: String,
+    val name: String, val mark: StoryMark, val role: String, val detail: String, val source: Int, val relation: Int, val connection: String,
 )
 internal val people = listOf(
-    Person("Mara", "The mapmaker’s daughter", "She can read the river like a clock. Now she’s counting the hours until the gate closes.", 2, 2, "Her mother taught her to read tides."),
-    Person("Jory", "The gatekeeper", "He stays at the river gate long after his watch ends. That small choice earns Mara’s trust.", 1, 0, "She leaves the key in his care."),
-    Person("Elin", "Mara’s mother", "She taught Mara how to tell time by the lines on the harbour map. Her lesson matters as the river rises.", 0, 0, "Her daughter uses the map at the gate."),
+    Person("Mara", StoryMark.COMPASS, "The mapmaker’s daughter", "She can read the river like a clock. Now she’s counting the hours until the gate closes.", 2, 2, "Her mother taught her to read tides."),
+    Person("Jory", StoryMark.ARCH, "The gatekeeper", "He stays at the river gate long after his watch ends. That small choice earns Mara’s trust.", 1, 0, "She leaves the key in his care."),
+    Person("Elin", StoryMark.MAP, "Mara’s mother", "She taught Mara how to tell time by the lines on the harbour map. Her lesson matters as the river rises.", 0, 0, "Her daughter uses the map at the gate."),
 )
 
 internal data class QuestionCard(

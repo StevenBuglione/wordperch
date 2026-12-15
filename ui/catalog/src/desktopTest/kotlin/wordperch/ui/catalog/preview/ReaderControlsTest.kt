@@ -1,6 +1,14 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlin.test.*
 import wordperch.ui.catalog.preview.Place.*
@@ -26,6 +34,8 @@ class ReaderControlsTest {
             runOnIdle { assertEquals(mode, j.current); assertFalse(j.playing); assertEquals(at, j.beat) }
         }
         tap("Play")
+        onNodeWithContentDescription("X-Ray").assertDoesNotExist()
+        onNodeWithContentDescription("Pause").performTouchInput { click(center) }
         tap("X-Ray")
         val paused = runOnIdle { j.beat.also { assertEquals(XRAY, j.current); assertFalse(j.playing) } }
         tap("Mara")
@@ -62,6 +72,69 @@ class ReaderControlsTest {
         onNodeWithContentDescription("Reading mode").performClick()
         runOnIdle { c.back(); assertFalse(c.journey.choosingMode); assertEquals(PAGE, c.journey.current) }
         assertEquals(original, positions())
+    }
+
+    @Test fun playbackIsCenteredOnEveryDisplay() = runDesktopComposeUiTest(1920,1280) {
+        val frame = mutableStateOf(Viewport.PHONE)
+        val c = sampleAt(FOCUS)
+        setContent {
+            val screen = frame.value
+            Box(Modifier.size(screen.w.dp, screen.h.dp)) {
+                Review(c, screen, false, true)
+            }
+        }
+        for (screen in Viewport.entries) {
+            runOnIdle { frame.value = screen }
+            fun bounds(name: String) = onNodeWithContentDescription(name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val play = bounds("Play")
+            assertEquals(screen.w / 2f, play.center.x, 1f, screen.label)
+            assertTrue(bounds("Previous sentence").right <= play.left)
+            assertTrue(bounds("Next sentence").left >= play.right)
+            assertTrue(bounds("Reading position").bottom <= play.top)
+            assertTrue(bounds("Reading mode").top >= play.bottom)
+        }
+    }
+
+    @Test fun paperPlaybackIsBlackAndPauseRestoresTheSameWord() = runDesktopComposeUiTest(1194,834) {
+        val c = sampleAt(FOCUS)
+        setContent { Review(c, Viewport.TABLET, true, true) }
+        val at = onNodeWithText("Mara").fetchSemanticsNode().boundsInRoot
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription("Play").performTouchInput { click(center) }
+        mainClock.advanceTimeBy(48)
+        assertEquals(at, onNodeWithText("Mara").fetchSemanticsNode().boundsInRoot)
+        for (item in listOf("Reading position", "Reading mode", "Play", "Reading speed", "Chapters", "Chat"))
+            onNodeWithContentDescription(item).assertDoesNotExist()
+        onNodeWithContentDescription("Chapter progress").assertIsDisplayed()
+        val pixels = onRoot().captureToImage().toPixelMap()
+        for (x in listOf(0,597,1193)) for (y in listOf(0,70,625,720,833)) assertEquals(Color.Black, pixels[x,y])
+        mainClock.advanceTimeBy(430)
+        val beat = runOnIdle { c.journey.beat }
+        assertTrue(beat > 0)
+        onRoot().performKeyInput { pressKey(Key.Spacebar) }
+        mainClock.advanceTimeBy(48)
+        mainClock.autoAdvance = true
+        onNodeWithContentDescription("Play").assertIsDisplayed()
+        onNodeWithContentDescription("Chapter progress").assertDoesNotExist()
+        runOnIdle { assertEquals(beat, c.journey.beat); assertFalse(c.journey.playing) }
+        onRoot().performKeyInput { pressKey(Key.Spacebar) }
+        onNodeWithContentDescription("Pause").assertExists()
+        onRoot().performKeyInput { pressKey(Key.Spacebar) }
+        onNodeWithContentDescription("Play").assertIsDisplayed()
+    }
+
+    @Test fun remoteCanPauseWithoutFocusingAnInvisibleControl() = runDesktopComposeUiTest(1920,1080) {
+        val c = sampleAt(FOCUS)
+        setContent { Review(c, Viewport.TV, false, true) }
+        fun press(key: Key) = onRoot().performKeyInput { pressKey(key) }
+        onNodeWithContentDescription("Play").assertIsFocused()
+        press(Key.Enter)
+        onNodeWithContentDescription("Pause").assertIsFocused()
+        onNodeWithContentDescription("Bookmark").assertDoesNotExist()
+        press(Key.Enter)
+        onNodeWithContentDescription("Play").assertIsFocused()
+        press(Key.Escape)
+        runOnIdle { assertEquals(HOME, c.journey.current); assertFalse(c.journey.playing) }
     }
 
     @Test fun activeReplyKeepsVoiceAndModelWithoutUsage() = runDesktopComposeUiTest(360, 800) {

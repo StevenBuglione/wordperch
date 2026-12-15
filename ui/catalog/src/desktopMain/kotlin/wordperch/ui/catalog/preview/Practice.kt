@@ -41,6 +41,7 @@ internal fun Quiz(s: StudySession, paused: Boolean = false) {
         val characterChoices = index == 1
         val options = @Composable { i: Int, m: Modifier ->
             val label = q.options[i]
+            val symbol = people.firstOrNull { it.name == label }?.mark ?: StoryMark.BOOK
             val selected = s.choice == i
             val accent = if (s.correct) good else gold
             val shape = RoundedCornerShape(if (wp.isTv) 24.dp else 17.dp)
@@ -54,13 +55,13 @@ internal fun Quiz(s: StudySession, paused: Boolean = false) {
             if (characterChoices && view.short) {
                 Row(deco.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Monogram(label, 46.dp)
+                    PersonBadge(symbol, 46.dp)
                     WpText(label, 17f, if (selected) accent else ink)
                     if (selected) mark()
                 }
             } else if (characterChoices) {
                 Column(deco.padding(if (wp.isTv) 18.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Monogram(label, if (wp.isTv) 126.dp else 58.dp)
+                    PersonBadge(symbol, if (wp.isTv) 126.dp else 58.dp)
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (selected) mark()

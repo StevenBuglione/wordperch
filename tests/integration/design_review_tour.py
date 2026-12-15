@@ -48,6 +48,16 @@ def check(page, origin):
     page.touchscreen.tap(200, 350)
     expect(run).to_have_text("Play")
 
+    # The cast progression must be reviewable without completing the book.
+    first = next(text for text in position.locator("option").all_text_contents()
+                 if text.endswith("Before reading · the author"))
+    position.select_option(label=first)
+    for caption in ["After chapter 2 · Mara and Elin", "What we know about Mara",
+                    "After chapter 6 · Jory joins the cast", "Revisit Mara’s story"]:
+        page.locator("#forward").click()
+        expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
+    expect(run).to_have_text("Play")
+
     # Stepping through unrelated parts of the tour reconstructs the scripted workspace.
     position.select_option(label=next(text for text in position.locator("option").all_text_contents()
                                       if text.endswith("Read privately on the phone")))

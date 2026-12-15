@@ -23,7 +23,7 @@ See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issue
 
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five and a half minutes at normal speed. The 101 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about six minutes at normal speed. The 106 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
@@ -38,13 +38,14 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - **Book detail** keeps the jacket centered. On a wide display, look for the synopsis and reading controls on the left and people on the right. On a phone, people sit below the synopsis. The main button shows time left in the book. The current chapter preview shows time left in that chapter.
 - On TV, press Down from **Resume** to reveal the chapter row. Press Enter to see the index or Down again to focus the current chapter. **Discover** opens a simulated interpretation with citations and character links. On phones, swipe up past the synopsis to reach chapters, notes, related titles and edition information.
 - Open **Mae Linden** directly for the author’s books or **Mara** for her biography. The fictional chapter-two passage introduces Mara and Elin. Their links appear after that chapter is complete. Jory joins after chapter six. Early profiles show the passage already read. The full example opens the chapter-seven explorer.
-- The selected cover supplies the frosted color on Home, Details and the book’s study surfaces. Chapters use type, progress and time. Author and character links use initials. The review bundles no scene images or portraits.
+- The selected cover supplies the frosted color on Home, Details and the book’s study surfaces. Chapters use type, progress and time. The quill identifies the author. Characters use a compass, a gate or a map based on their role. The review bundles no scene images or portraits.
+- Jump to **Meet the cast** in the guided tour. Compare a new book with the same book after chapters two and six. Follow Mara twice to see her profile grow with the evidence.
 
 ## Try the reader
 
 Open **Focus**. The mode button at the left of the bottom pill opens Page, Focus and Listen. That pill also contains X-Ray, Display and Chat. The chapter control at the top opens Contents. Try switching modes halfway through the sample, looking up a character, or asking about the passage. The position stays put and playback waits for you to start it again.
 
-- Tap the word or Play to start. Use the curved arrows to step by sentence, swipe horizontally on the word to step by word or drag the progress line to seek.
+- Tap the word or the centered Play button to start. While playing, only the word and a thin chapter line remain on black, even in Paper. Tap anywhere or press Select to pause at the same word. Use the curved arrows to step by sentence, swipe horizontally on the word to step by word or drag the progress line to seek.
 - Tap minus or plus to change speed by 25 words per minute. Tap the WPM number to choose a preset or drag the slider between 150 and 900 WPM. A vertical swipe on the word also adjusts speed.
 - In Focus on desktop, use Space to play or pause, Left and Right to step by sentence, and Up and Down to adjust speed. Escape dismisses the open menu first.
 
