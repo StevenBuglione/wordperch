@@ -2,6 +2,8 @@
 
 Read [the screen map](../../ui/screens/README.md) first. The shared Compose app owns the experience on web, Android, Android TV, iPhone and iPad. [Reader behavior and motion](premium-reader.md) describes the interactions in detail. Source for the library, playback and study controls lives in the same module.
 
+For the five proposed Notebook journeys, see the [workspace design and production checklist](notebook-design.md). The [design tour](../../ui/catalog/README.md#review-notebook) uses fictional books and simulated services.
+
 ## Preview a change
 
 The [desktop Playground](../../ui/catalog) runs the real screens against [synthetic books](../../design/fixtures/sample.json). On the NixOS workstation, use `tools/dev/playground.sh`. On other development machines with the desktop toolchain installed, run the Gradle task directly.

@@ -96,6 +96,7 @@ internal class AskSession {
     var pairedSource by mutableStateOf(false)
     var reviewSave by mutableStateOf(false)
     val guide = TextFieldState()
+    var fullGuide by mutableStateOf(true)
     val notes = mutableStateListOf<AskNote>()
     var retrySample by mutableStateOf(false)
     var stopped by mutableStateOf(false)
@@ -197,6 +198,7 @@ internal fun Conversation.askSave() {
     askThread.title = if (guide) "Reading the tide" else "How trust grew"
     ask.guide.setTextAndPlaceCursorAtEnd(if (guide) "The tide gives Mara a deadline. The Moon’s pull explains why the water moves."
         else "Elin teaches Mara to read the tide. Jory earns her trust by staying past the bell.")
+    ask.fullGuide = true
     ask.reviewSave = true
     if (ask.onTv) link = PhoneLink.CONNECTED
 }
@@ -207,7 +209,10 @@ internal fun Conversation.keepAsk() {
         if (askTurn == AskTurn.GUIDE) moments[0].passage else moments[1].passage,
         "Agent", activeThread, if (askTurn == AskTurn.GUIDE) "Study guide" else "Note",
         tag = if (askTurn == AskTurn.GUIDE) "Time" else "Trust")
-    if (askTurn == AskTurn.GUIDE) saved.links.add(journey.journal.science)
+    if (askTurn == AskTurn.GUIDE) {
+        saved.links.add(journey.journal.science)
+        if (ask.fullGuide) saved.guide = TideGuide()
+    }
     journey.journal.add(saved)
     askThread.saved = true
     ask.reviewSave = false

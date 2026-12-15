@@ -245,7 +245,12 @@ internal fun ReviewNote(c: Conversation) {
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             WpText("Save to Notebook",15f,gold)
             WpText(c.askThread.title,32f,ink,book=true)
-            Field(a.guide,"Note",4,WpIcons.penLine)
+            if (c.askTurn == GUIDE) {
+                Option("Keep interactive guide", "Two passages, editable comparison and self-test",
+                    WpIcons.bookOpen, selected = a.fullGuide) { a.fullGuide = !a.fullGuide }
+                if (a.fullGuide) Quote("Test yourself", guidePrompt)
+            }
+            Field(a.guide, "Note", 4, WpIcons.penLine)
             WpText(if(c.askTurn == GUIDE) "The River Gate · Ch. 2   /   A World of Tides · Ch. 1"
                 else "The River Gate · Chapters 2 and 6",15f,dim)
             Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {

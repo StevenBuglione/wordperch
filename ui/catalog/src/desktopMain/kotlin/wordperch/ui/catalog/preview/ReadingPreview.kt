@@ -270,6 +270,7 @@ private fun SelectionMenu(c: Conversation) {
         verticalAlignment = Alignment.CenterVertically) {
         if (wp.isTv) {
             ChoicePill("Explain", true, true) { c.askFromPage(true) }
+            ChoicePill("Add note") { c.newNote(fromReader = true) }
             ChoicePill("Translate") { more(TRANSLATE) }
             ChoicePill("More") { more() }
         } else {

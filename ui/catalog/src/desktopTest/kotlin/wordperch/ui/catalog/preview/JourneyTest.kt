@@ -75,7 +75,8 @@ class JourneyTest {
         onAllNodesWithText(moments[1].passage).assertCountEquals(1)
         onNodeWithText("Continue on your phone").assertIsDisplayed()
         onNodeWithContentDescription("Return").performClick()
-        onNodeWithContentDescription("Suggest").performClick()
+        onNodeWithContentDescription("Note options").performClick()
+        onNodeWithContentDescription("Suggest an edit").performScrollTo().performClick()
         onNodeWithText("Continue on your phone").assertIsDisplayed()
         onNodeWithContentDescription("Back to the book").performClick()
         runOnIdle { assertEquals(PhoneLink.OFF, c.link); assertEquals(HOME,c.journey.current) }
@@ -90,7 +91,8 @@ class JourneyTest {
             else Box(Modifier.size(360.dp,800.dp)) { Review(c,Viewport.SMALL,false,true) }
         }
         onNode(hasSetTextAction() and hasText(NOTE)).performTextReplacement("My own words")
-        onNodeWithContentDescription("Suggest").performClick()
+        onNodeWithContentDescription("Note options").performClick()
+        onNodeWithContentDescription("Suggest an edit").performScrollTo().performClick()
         runOnIdle { wide.value = true }
         onNodeWithText("My own words").assertIsDisplayed()
         onNodeWithContentDescription("Apply wording").performClick()

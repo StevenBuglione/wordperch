@@ -11,8 +11,6 @@ import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
-internal const val voiceDraft = "The tide turns the map into a clock."
-
 @Composable
 internal fun NotebookTool(c: Conversation, title: String, actions: @Composable RowScope.() -> Unit = {},
                          body: @Composable ColumnScope.() -> Unit) {
@@ -144,28 +142,38 @@ internal fun Clippings(c: Conversation, export: Boolean) {
 @Composable
 internal fun NotebookTV(c: Conversation) {
     val n = c.journey.journal
-    val voice = n.tvMode == "draft"
+    val talk = n.tvMode == "editor"
     Column(Modifier.fillMaxSize().then(view.safe), horizontalAlignment = Alignment.CenterHorizontally) {
         AppHeader(c, BOOKS)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically)) {
-            Jacket(0, 210)
-            WpText(if (voice) "Voice draft" else "Notebook", 65f, ink, book = true)
-            WpText(when {
-                voice -> voiceDraft
-                n.voicePage != null -> "Saved to your notebook"
-                c.journey.enabled("Finished") -> "All caught up"
-                else -> "Two cards to review   ·   $BOOK"
-            }, 29f, wp.colors.text2)
-            key(voice, n.voicePage) {
+            verticalArrangement = Arrangement.spacedBy(25.dp, Alignment.CenterVertically)) {
+            Jacket(0, if (talk) 142 else 200)
+            WpText(if (talk) "Think out loud" else "Notebook", 66f, ink, book = true)
+            if (talk) {
+                Ribbon(c, Modifier.width(600.dp).height(88.dp))
+                WpText("Discuss the book here. Review edits privately on your phone.", 30f, wp.colors.text2)
+            } else WpText(if (c.journey.enabled("Finished")) "All caught up" else "Two cards to review   ·   $BOOK",
+                29f, wp.colors.text2)
+            key(talk) {
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (voice) {
-                        TvButton(WpIcons.check, "Save note", true) { n.saveVoice() }
-                        TvButton(WpIcons.x, "Discard") { n.tvMode = "" }
+                    if (talk) {
+                        TvButton(WpIcons.smartphone, "Open voice editor", true) {
+                            n.tvMode = ""
+                            n.desk.show(Margin.VOICE)
+                            c.visit(EDITOR)
+                        }
+                        TvButton(WpIcons.messageCircle, "Ask on TV") { n.tvMode = ""; c.phoneTab(CHATS) }
+                        TvButton(WpIcons.x, "Cancel") { n.tvMode = "" }
                     } else {
-                        TvButton(WpIcons.history, "Review cards", true) { c.visit(DUE) }
-                        if (n.voicePage != null) TvButton(WpIcons.rotateCcw, "Undo voice note") { n.undoVoice() }
-                        else TvButton(WpIcons.mic, "Voice note") { n.tvMode = "draft" }
+                        TvButton(WpIcons.history, "Review cards", true) { n.desk.card = null; c.visit(DUE) }
+                        TvButton(WpIcons.bookOpen, "Study a passage") {
+                            n.desk.practise(n.first)
+                            n.desk.card = publicPrompt()
+                            n.desk.sharedSample = true
+                            n.revealed = false
+                            c.visit(DUE)
+                        }
+                        TvButton(WpIcons.audioLines, "Talk it through") { n.tvMode = "editor" }
                         TvButton(WpIcons.smartphone, "Open privately") { c.visit(EDITOR) }
                     }
                 }

@@ -28,19 +28,27 @@ In the desktop review choose **Play Notebook · 5 stories**. On the web choose *
 
 | Steps | Story | Try it |
 | --- | --- | --- |
-| 1–7 | Write beside the book | Follow a source, open a related page, insert a checklist and enter focus mode. |
-| 8–14 | Review an edit | Compare versions, accept a change, undo it, then approve a link without changing the topic. |
-| 15–20 | Find a passage | Search notes, filter highlights and preview an export with or without personal text. |
-| 21–28 | A guide from Ask | Review the guide, save it in Notebook, edit it, inspect both books and return to the conversation. |
-| 29–36 | A quick review | Confirm or undo a sample voice draft, then review two cards. |
+| 1–8 | Read and write | Select a passage, capture a thought and a task, check the source, then choose a book to dismiss the navigator. |
+| 9–16 | Work with a voice editor | Preview an inline proposal. Interrupt, revise the request, apply just the link and undo it after more typing. |
+| 17–24 | Build a personal knowledge library | Find a heading inside a page, connect two books, follow the reference and open the saved collection. |
+| 25–32 | Create an intelligent document | Save both viewpoints and the self-test from Ask. Edit the question, see the offline copy and return to the conversation. |
+| 33–40 | Study and remember | Turn the thought into a card, recall before revealing, compare the passage, ask for help and return to the note. |
 
-Phones and narrow windows show one page at a time. Tablets keep the document open as the collection gives way to sources. Wide windows can show all three panes. Each note retains its text, cursor, scroll position and blocks for the life of the example. The TV has a separate review surface. Use **Open privately** to move writing to the simulated companion.
+[Design and production checklist](../../docs/tv-redesign/notebook-design.md) · [Design review #248](https://github.com/StevenBuglione/wordperch/issues/248)
 
-During manual exploration, use **All notes** to browse by book, series, topic or folder. The bookmark beside a document files it. The star pins it. The editor toolbar inserts blocks, links notes, prepares a question in Ask and compares a sample edit. Keyboard shortcuts use Ctrl or Command with N for a new page, K for links and S to leave the draft. A slash at the start of an empty line opens Insert.
+To start directly at a story append `#display=WEB&example=BOOKS&tour=NOTEBOOK&at=8` to the private review URL. Positions are zero-based, so the starts are 0, 8, 16, 24 and 32. Choose a display in the options menu during playback to inspect the same moment elsewhere. Pausing to interact changes just this in-memory session. Seeking reconstructs the selected example.
 
-These are editable fixtures. Changing the tour step can rebuild the sample. Voice, suggested wording, sync, review scheduling and exports are previews. No file, live microphone, account or personal library is involved.
+### Try the controls
 
-Render 432 frames with the following command. `WP_NOTE_STEPS=0,2,8` limits the run to selected zero-based positions.
+- Choose the book in the navigator or beside the title of a page. The list closes after selection unless pinned. Use the split-view button to show it again. Drag a divider to resize on wide layouts. A narrower window favors the working margin, with the navigator available over the page. Portrait tablets put the margin below the document. Phones use a dismissible sheet.
+- Use **+** to insert, **T** to work with blocks, the link to compare notes and the lightbulb to make a card. Try **Note options** for filing, suggestions and earlier versions. Select the star to pin a note. Ctrl or Command with N creates a page, K opens links, F searches and S leaves a draft. Ctrl or Command with backslash toggles the sidebar. A slash at the start of a blank line opens Insert.
+- The microphone prepares a sample transcript. **Ask** opens the voice editor. In *A promise kept*, choose **Start voice editor**, **Preview changes**, **Interrupt** and **Revise proposal**. Try deselecting Time, applying the link, typing into the document and undoing the link. Close the margin to keep a compact mute and stop control on the page.
+- Choose **Compare** or **Practise** on a saved guide. Both explanations and the question are editable. **Text view** shows a simple alternative. **Keep offline** simulates reopening without a provider.
+- TV offers review with a remote, a sample passage for study and a private handoff. Choose **Talk it through** to see voice options. The tour switches to the simulated phone for personal editing and back to the TV for the public example.
+
+The preview uses authored responses, a drawn waveform, sample books and local editing state. It never starts a real microphone, model or sync service. A reload resets the example. This is a visual and interaction review. Rich text across blocks, ink, real provider actions, durable saves, file round trips and hardware qualification are production work.
+
+Render 480 frames with the following command. `WP_NOTE_STEPS=0,2,8` limits the run to selected zero-based positions.
 
 ```sh
 WP_CHAT_PREVIEW=journeys WP_FLOWS=NOTEBOOK_TOUR tools/dev/gradlew :ui:catalog:renderParallel -Pshards=6

@@ -12,6 +12,14 @@ internal class JournalPage(
     val author: String = "You", val thread: Int = -1, val kind: String = "Note",
     val device: String = "Phone", val color: String = "Gold", tag: String = "Trust",
 ) {
+    val edit = JournalEdit()
+    var guide by mutableStateOf<TideGuide?>(null)
+    val prompt by lazy { RecallPrompt(this) }
+    val extraTags = mutableStateListOf<String>()
+    val topics get() = (listOf(tag) + extraTags).filter { it.isNotBlank() }.distinct()
+    fun searchable() = listOf(name, titles[book], text.text.toString(), source, folder, author) +
+        topics + parts.flatMap { block -> listOfNotNull(block.text.text.toString(), block.column.text.toString().takeIf { block.kind == "Table" }) } +
+        (guide?.let { listOf(it.story.text.toString(), it.science.text.toString(), prompt.question.text.toString()) } ?: emptyList())
     var source by mutableStateOf(source)
     val heading = TextFieldState(title)
     val text = TextFieldState(thought)
@@ -46,7 +54,7 @@ internal class JournalPage(
 internal enum class JournalPanel(val label: String) {
     SOURCES("Sources & links"), FILE("File note"), OUTPUT("Export preview"), INSERT("Insert"), INDEX("Browse notebook"), MORE("Note options"),
     TOOLS("Notebook"), FILTER("Filter"), ORGANIZE("Organize notes"), LINK("Link to note"),
-    ASK("Ask about this note"), PASSAGE("Source passage"), VOICE("Voice note")
+    ASK("Ask about this note"), PASSAGE("Source passage")
 }
 
 internal class Journal {
@@ -86,7 +94,10 @@ internal class Journal {
     val listScroll = ScrollState(0)
     var panel by mutableStateOf<JournalPanel?>(null)
     var focus by mutableStateOf(false)
-    var sources by mutableStateOf(false)
+    val desk = JournalDesk()
+    var sources: Boolean
+        get() = desk.margin == Margin.SOURCE
+        set(value) { desk.show(if (value) Margin.SOURCE else null) }
     var search by mutableStateOf(false)
     var group by mutableStateOf("All notes")
     var color by mutableStateOf("")
@@ -96,10 +107,9 @@ internal class Journal {
     var tag by mutableStateOf("")
     var folder by mutableStateOf("")
     var series by mutableStateOf("")
-    val collection get() = book?.let { titles[it] } ?: tag.ifBlank { folder.ifBlank { series.ifBlank { group } } }
+    val collection get() = book?.let { titles[it] } ?: tag.ifBlank { folder.ifBlank { series.ifBlank { if (group == "Collection") desk.collectionName.text.toString().ifBlank { "Collection" } else group } } }
     var format by mutableStateOf("Markdown")
     var exportNotes by mutableStateOf(false)
-    var voicePage by mutableStateOf<JournalPage?>(null)
     var tvMode by mutableStateOf("")
     var card by mutableIntStateOf(0)
     var revealed by mutableStateOf(false)
@@ -122,19 +132,25 @@ internal class Journal {
     }
     fun results(highlights: Boolean = false): List<JournalPage> = pages.filter { p ->
         (if (highlights) p.source.isNotEmpty() else when (group) {
+            "Collection" -> p in desk.collection
             "Pinned" -> p.pinned
             "From Ask" -> p.thread >= 0 || p.author == "Agent"
             "Highlights" -> p.kind == "Highlight"
             else -> true
         }) && (book == null || book == p.book) && (color.isBlank() || color == p.color) &&
             (kind.isBlank() || kind == p.kind) && (device.isBlank() || device == p.device) &&
-            (tag.isBlank() || tag == p.tag) && (folder.isBlank() || folder == p.folder) &&
+            (tag.isBlank() || tag in p.topics) && (folder.isBlank() || folder == p.folder) &&
             (series.isBlank() || sampleBooks[p.book].series == series) &&
-            listOf(p.name, titles[p.book], p.text.text.toString(), p.source, p.tag, p.folder, p.author)
+            p.searchable()
                 .any { it.contains(query.text.trim(), ignoreCase = true) }
     }.sortedByDescending { it.pinned }
 
     fun select(page: JournalPage) {
+        if (current != page) {
+            desk.stop()
+            desk.textOnly = false
+            if (desk.margin != Margin.SOURCE) desk.show(null)
+        }
         current = page
         panel = null
     }
@@ -144,38 +160,27 @@ internal class Journal {
         pages.add(0, page)
         select(page)
     }
-    private var oldTag: String? = null
+    private var addedTime = false
     private var createdLink = false
     fun organize() {
         if (organization) {
             if (createdLink) first.links.remove(science)
-            if (oldTag != null && first.tag == "Time") first.tag = oldTag.orEmpty()
+            if (addedTime) first.extraTags.remove("Time")
         } else {
             createdLink = "Link the two notes" in selectedChanges && science !in first.links
             if (createdLink) first.links.add(science)
-            oldTag = first.tag.takeIf { "Add the tag" in selectedChanges }
-            if (oldTag != null) first.tag = "Time"
+            addedTime = "Add the tag" in selectedChanges && "Time" !in first.topics
+            if (addedTime) first.extraTags.add("Time")
         }
         organization = !organization
-    }
-    fun saveVoice() {
-        val page = JournalPage("A clock on the map", voiceDraft, 0, 7, PASSAGE, tag = "Time")
-        add(page)
-        voicePage = page
-        tvMode = ""
-    }
-    fun undoVoice() {
-        pages.remove(voicePage ?: return)
-        if (current == voicePage) select(first)
-        voicePage = null
     }
     fun close(place: Place?): Boolean = when {
         panel != null -> { panel = null; true }
         tvMode.isNotEmpty() -> { tvMode = ""; true }
         place !in listOf(EDITOR, OUTLINE, BOOKS) -> false
         focus -> { focus = false; true }
+        desk.margin != null -> { desk.show(null); true }
         previousPage != null -> { select(trail.removeLast()); true }
-        sources -> { sources = false; true }
         search && place == BOOKS -> { search = false; query.setTextAndPlaceCursorAtEnd(""); true }
         else -> false
     }
@@ -187,13 +192,17 @@ internal fun Conversation.openNote(page: JournalPage, linked: Boolean = false) {
         n.clearTrail()
         n.select(page)
     }
+    if (!linked) {
+        n.desk.navigator = n.desk.pinned
+        n.search = false
+    }
     journey.organizing = false
     visit(EDITOR)
 }
 
 internal fun Conversation.newNote(fromReader: Boolean = false) {
     val id = if (fromReader) journey.book else journey.journal.current.book
-    val page = JournalPage("", "", id, journey.chapterOf(id), if (fromReader) sampleBooks[id].excerpt else "", tag = "")
+    val page = JournalPage("", "", id, journey.chapterOf(id), if (fromReader) journey.sampleText else "", tag = "")
     journey.journal.add(page)
     openNote(page)
 }
@@ -203,6 +212,8 @@ internal fun Conversation.returnToJournal() {
     j.journal.clearTrail()
     j.journal.panel = null
     j.journal.focus = false
+    j.journal.desk.stop()
+    j.journal.desk.navigator = null
     j.journal.sources = false
     j.organizing = false
     if (j.fromOutsideNotebook) j.back() else if (j.current != BOOKS) visit(BOOKS)

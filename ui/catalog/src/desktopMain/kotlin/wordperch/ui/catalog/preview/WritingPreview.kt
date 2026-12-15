@@ -15,7 +15,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
 internal val tools = listOf("Heading", "Paragraph", "Passage", "Checklist", "Link to note", "Link to character", "Callout", "Table", "Divider")
-internal const val suggested = "Jory earns Mara’s trust by staying at the gate when no one is watching."
+internal const val suggested = "Jory stayed past his watch without being asked. I read that choice as a sign of trust."
 
 @Composable
 internal fun PaperField(state: TextFieldState, title: Boolean) {
@@ -32,7 +32,7 @@ internal fun PaperField(state: TextFieldState, title: Boolean) {
 internal class NoteBlock(val kind: String, val linked: JournalPage? = null) {
     val text = TextFieldState(when (kind) {
         "Heading" -> "What changed?"
-        "Checklist" -> "Revisit Chapter 6"
+        "Checklist" -> ""
         "Callout" -> moments[0].detail
         "Table" -> "The promise"
         else -> ""
@@ -92,55 +92,69 @@ internal fun JournalSource(c: Conversation) {
     } else Link(WpIcons.bookOpen, "Add a passage") { page.source = sampleBooks[page.book].excerpt }
 }
 
+internal val sidebarGlyph = WpIcon("journal-sidebar", listOf("M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2", "M9 4v16"))
+
 @Composable
-internal fun Document(c: Conversation, modifier: Modifier, beside: Boolean) {
+internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
     val j = c.journey
     val n = j.journal
     val p = n.current
+    val desk = n.desk
     val wide = view.split
     val short = view.h <= 630
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().height(if (short) 50.dp else 62.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!n.focus && n.previousPage != null) Button(WpIcons.chevronLeft, "Previous note", flat = true) { c.back() }
-            else if (!view.split && !n.focus) Button(WpIcons.chevronLeft, if (j.fromOutsideNotebook) "Return to source" else "All notes", flat = true) { c.back() }
-            else if (view.split && !n.focus && j.fromOutsideNotebook) Button(WpIcons.chevronLeft, "Return to source", flat = true) {
-                j.journal.sources = false
-                j.back()
+        Row(Modifier.fillMaxWidth().height(if (short) 48.dp else 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!n.focus) {
+                if (n.previousPage != null) Button(WpIcons.chevronLeft, "Previous note", flat = true) { c.back() }
+                else if (!wide || j.fromOutsideNotebook) Button(WpIcons.chevronLeft,
+                    if (j.fromOutsideNotebook) "Return to source" else "All notes", flat = true) { c.returnToJournal() }
+                if (wide) Button(sidebarGlyph, if (list) "Collapse sidebar" else "Show sidebar", flat = true) {
+                    desk.navigator = !list
+                    if (list) desk.pinned = false
+                }
             }
-            if (view.split && !n.focus && beside && view.w < 1260) Button(menu, "All notes", flat = true) { n.sources = false }
-            ThreadTitle(if (n.focus) p.name else if (p.author == "Agent") "From Ask" else "Reading journal", 15,
+            ThreadTitle(if (desk.offline) "Saved on device" else if (n.focus) titles[p.book] else
+                if (p.author == "Agent") "From Ask" else "Reading journal", 15,
                 modifier = Modifier.weight(1f), color = wp.colors.text2)
             if (!n.focus) {
-                if (!beside) Button(WpIcons.bookOpen, "Sources & links", flat = true) {
-                    if (wide) n.sources = true else n.panel = JournalPanel.SOURCES
+                if (wide && !list) Button(WpIcons.search, "Search notebook", flat = true) {
+                    desk.navigator = true; n.search = true
                 }
+                if (!n.sources) Button(WpIcons.bookOpen, "Sources & links", flat = true) { n.sources = true }
                 Button(WpIcons.ellipsis, "Note options", flat = true) { n.panel = MORE }
             }
-            if (view.split || n.focus) Button(if (n.focus) WpIcons.x else expand, if (n.focus) "Leave focus" else "Focus on note",
+            if (wide || n.focus) Button(if (n.focus) WpIcons.x else expand, if (n.focus) "Leave focus" else "Focus on note",
                 flat = true, glyph = 18) { n.focus = !n.focus }
-            if (!n.focus && !view.split) Button(WpIcons.check, "Save draft", solid = true, size = 38) { c.returnToJournal() }
+            else Button(WpIcons.check, "Save draft", solid = true, size = 36) { c.returnToJournal() }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(p.scroll).padding(vertical = if (short) 5.dp else 16.dp)) {
-            if (!n.focus) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Jacket(p.book, if (short) 32 else if (wide) 57 else 44)
-                Column(Modifier.weight(1f)) {
-                    ThreadTitle(titles[p.book], 17, FontWeight.Medium)
-                    ThreadTitle(listOf("Chapter " + p.chapter, p.author, p.tag).filter { it.isNotEmpty() }.joinToString("  ·  "),
-                        14, color = wp.colors.text2)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(p.scroll).padding(vertical = if (short) 4.dp else 12.dp)) {
+            if (!n.focus) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.weight(1f).action("Choose journal", shape) { n.panel = INDEX },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                    Jacket(p.book, if (short) 32 else if (wide) 46 else 38)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ThreadTitle(titles[p.book], 17, FontWeight.Medium)
+                        val info = listOf("Chapter " + p.chapter, p.author) + p.topics + listOfNotNull(p.folder.takeIf { it.isNotEmpty() })
+                        ThreadTitle(info.joinToString("  ·  "), 14, color = wp.colors.text2)
+                    }
                 }
-                Button(WpIcons.bookmark, "File note", flat = true, glyph = 19) { n.panel = FILE }
-                Button(WpIcons.star, if (p.pinned) "Unpin" else "Pin", flat = !p.pinned, glyph = 18) { p.pinned = !p.pinned }
+                Button(WpIcons.star, if (p.pinned) "Unpin" else "Pin", flat = true, glyph = 18) { p.pinned = !p.pinned }
             }
-            if (!n.focus && p.folder.isNotEmpty()) ThreadTitle(p.folder, 14, color = gold)
-            Spacer(Modifier.height(if (short) 2.dp else 12.dp))
+            Spacer(Modifier.height(if (short) 2.dp else 10.dp))
             PaperField(p.heading, true)
-            if (!n.focus && !beside && p.source.isNotEmpty() && p.parts.none { it.kind == "Passage" }) JournalSource(c)
+            if (!n.focus && p.guide == null && p.source.isNotEmpty() && p.parts.none { it.kind == "Passage" }) JournalSource(c)
             PaperField(p.text, false)
-            if (p.thread >= 0) Link(WpIcons.messageCircle, "Open conversation") {
+            if (p.guide != null) GuideBlock(c, p, checkNotNull(p.guide))
+            if (desk.live == p && p.edit.stage in listOf(VoiceStage.PROPOSED, VoiceStage.REVISED)) {
+                RevisionMark(n)
+            }
+            if (p.thread >= 0) Link(WpIcons.messageCircle, if (desk.offline) "Reconnect to Ask" else "Open conversation") {
+                desk.offline = false
                 c.newAsk()
                 c.openSession(p.thread)
             }
-            if (p.previous != null) {
+            if (p.previous != null && !(p.edit.stage == VoiceStage.APPLIED && p.edit.reviseWords)) {
                 if (p.applied == p.text.text.toString()) Link(WpIcons.rotateCcw, "Undo suggestion") { p.undo() }
                 else Link(WpIcons.history, "Compare earlier draft") { c.visit(REVISIONS) }
             }
@@ -150,8 +164,11 @@ internal fun Document(c: Conversation, modifier: Modifier, beside: Boolean) {
                     key(block) { BlockRow(c,index,block) { JournalSource(c) } }
                 }
             }
-            if (!n.focus && !beside && p.links.isNotEmpty() && p.parts.none { it.kind == "Link to note" }) {
-                Section("Related")
+            if (!n.focus && desk.margin != Margin.SOURCE && p.guide == null && p.links.isNotEmpty() && p.parts.none { it.kind == "Link to note" }) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ThreadTitle("Related", 16, FontWeight.Medium, Modifier.weight(1f), wp.colors.text2)
+                    Link(WpIcons.link, "Explore links") { n.suggestLink(n.related()) }
+                }
                 p.links.forEach { linked ->
                     Row(Modifier.fillMaxWidth().action(linked.name, shape) { c.openNote(linked, linked = true) }
                         .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
@@ -166,16 +183,21 @@ internal fun Document(c: Conversation, modifier: Modifier, beside: Boolean) {
                 }
             }
         }
-        if (!n.focus) Row(Modifier.padding(vertical = if (short) 3.dp else 10.dp).frost()
-            .horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (desk.live != null && (desk.margin != Margin.VOICE || n.focus)) {
+            VoiceStrip(c) { n.focus = false; desk.show(Margin.VOICE) }
+        } else if (!n.focus) Row(Modifier.padding(vertical = if (short) 3.dp else 8.dp).frost()
+            .horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             Button(WpIcons.plus, "Insert", flat = true) { n.panel = INSERT }
-            Button(WpIcons.link, "Link note", flat = true) { n.panel = LINK }
-            Button(WpIcons.messageCircle, "Ask about this note", flat = true) { n.panel = ASK }
-            Row(Modifier.action("Suggest") { c.visit(PROPOSE) }.height(44.dp).padding(horizontal = 10.dp),
+            Button(WpIcons.type, "Page outline", flat = true) { desk.show(Margin.OUTLINE) }
+            Button(WpIcons.link, "Connections", flat = true) { n.suggestLink(n.related()) }
+            Button(WpIcons.lightbulb, "Make a card", flat = true) { desk.show(Margin.PRACTISE) }
+            Spacer(Modifier.width(1.dp).height(20.dp).background(hairline))
+            Button(WpIcons.mic, "Dictate", flat = true) { desk.show(Margin.DICTATE) }
+            Row(Modifier.action("Voice editor") { desk.show(Margin.VOICE) }.height(44.dp).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                WpIconView(WpIcons.sparkles, 19f, gold)
-                WpText("Suggest", 16f, ink)
+                WpIconView(WpIcons.audioLines, 20f, gold)
+                WpText("Ask", 16f, ink)
             }
         }
     }
@@ -203,7 +225,7 @@ internal fun Writing(c: Conversation, p: Place) {
             c.to(BANK, "Practice in context", WpIcons.lightbulb)
             c.to(WORD, "Look up another word", WpIcons.search)
         }
-        DUE -> JournalReviewCard(c)
+        DUE -> j.journal.desk.card?.let { JournalRecall(c, it) } ?: JournalReviewCard(c)
         else -> error("Unknown writing view")
     }
 }

@@ -198,9 +198,9 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
                     else "That’s the story. Which author explains the science?",body,gold,lineHeight=1.45f)
             }
             GUIDE -> {
-                for ((headingText, detail) in listOf("In the novel" to "Count the lines on Elin’s map to find the hours before the gate closes.",
-                    "In nature" to "The Moon’s gravity contributes to the changing water level.",
-                    "Test yourself" to "Why would a tide chart matter to Mara?")) {
+                for ((headingText, detail) in listOf("In the novel" to novelLine,
+                    "In nature" to natureLine,
+                    "Test yourself" to guidePrompt)) {
                     WpText(headingText,body,gold)
                     WpText(detail,if(tv) 35f else 21f,ink,Modifier.padding(top=6.dp,bottom=gap),book=true,lineHeight=1.34f)
                 }

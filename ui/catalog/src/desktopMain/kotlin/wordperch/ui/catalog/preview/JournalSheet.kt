@@ -46,10 +46,11 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                 when (panel) {
                     TOOLS -> {
                         Group {
-                            Option("Voice note", icon = WpIcons.mic) { n.panel = VOICE }
+                            Option("Dictate", icon = WpIcons.mic) { c.openNote(p); n.desk.show(Margin.DICTATE) }
+                            Option("Voice editor", icon = WpIcons.audioLines) { c.openNote(p); n.desk.show(Margin.VOICE) }
                             Option("Highlights", icon = WpIcons.highlighter) { go(HIGHLIGHTS) }
                             Option("Vocabulary", icon = WpIcons.wholeWord) { go(WORDS) }
-                            Option("Review cards", icon = WpIcons.history) { go(DUE) }
+                            Option("Review cards", icon = WpIcons.history) { n.desk.card = null; go(DUE) }
                             Option("Quiz me", icon = WpIcons.lightbulb) { n.panel = null; c.open(Topic.QUIZ) }
                         }
                         Group {
@@ -66,6 +67,8 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         }
                     }
                     MORE -> {
+                        Option("Ask about this note", icon = WpIcons.messageCircle) { n.panel = ASK }
+                        Option("Link to note", icon = WpIcons.link) { n.panel = LINK }
                         Option("File note", icon = WpIcons.bookmark) { n.panel = FILE }
                         Option("Focus on note", icon = expand) { n.panel = null; n.focus = true }
                         if (p.parts.isNotEmpty()) Option("Arrange blocks", icon = WpIcons.gripVertical) {
@@ -83,10 +86,11 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                                 n.reset(); n.group = group; n.panel = null
                             }
                         }
+                        if (n.desk.collection.isNotEmpty()) Link(WpIcons.library, n.desk.collectionName.text.toString()) { n.openCollection() }
                         Section("Books")
                         for (id in n.pages.map { it.book }.distinct()) {
                             Row(Modifier.fillMaxWidth().action(titles[id], shape) {
-                                n.reset(); n.book = id; n.panel = null
+                                n.openBook(id); c.openNote(n.current)
                             }.padding(8.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                                 Jacket(id, 34)
@@ -102,7 +106,7 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                                 Link(WpIcons.notebookPen, folder, false) { n.reset(); n.folder = folder; n.panel = null }
                         }
                         Section("Topics")
-                        for (tag in n.pages.map { it.tag }.filter { it.isNotBlank() }.distinct())
+                        for (tag in n.pages.flatMap { it.topics }.filter { it.isNotBlank() }.distinct())
                             Link(WpIcons.bookmark, tag, false) { n.reset(); n.tag = tag; n.panel = null }
                     }
                     FILE -> {
@@ -171,7 +175,7 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         Quote(n.science.name, n.science.source)
                         if (!n.organization) {
                             for (change in listOf("Link the two notes", "Add the tag")) {
-                                Option(change, if (change == "Add the tag") "Trust → Time" else "Create a backlink",
+                                Option(change, if (change == "Add the tag") "Keep existing tags and add Time" else "Create a backlink",
                                     selected = change in n.selectedChanges) {
                                     if (!n.selectedChanges.remove(change)) n.selectedChanges.add(change)
                                 }
@@ -197,10 +201,7 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                             Prose(formatted)
                         }
                     }
-                    VOICE -> {
-                        Quote("Voice draft · The River Gate", "The tide turns the map into a clock.")
-                        ChoicePill("Save note", solid = true) { n.saveVoice(); n.panel = null }
-                    }
+
                 }
             }
         }

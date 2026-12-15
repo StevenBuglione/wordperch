@@ -184,6 +184,8 @@ internal class Journey {
     fun tab(next: Place) {
         journal.panel = null
         journal.tvMode = ""
+        if (next != Place.BOOKS) journal.desk.stop()
+        if (next == Place.BOOKS && current != next) journal.desk.navigator = null
         if (next == Place.BOOKS && current == next) { journal.clearTrail(); journal.reset(); journal.focus = false; journal.sources = false }
         motion.restore = null
         returnToSearchButton = false
