@@ -19,7 +19,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.tokens.Mode
 
 @OptIn(ExperimentalResourceApi::class)
-private val panorama by lazy {
+internal val panorama by lazy {
     checkNotNull(Conversation::class.java.getResourceAsStream("/river-gate-wide.jpg"))
         .use { it.readBytes() }.decodeToImageBitmap()
 }
@@ -66,7 +66,7 @@ private val destinations = listOf(
 @Composable
 internal fun StageNav(c: Conversation) {
     WpNavPill(destinations.map { it.first }, "chats", { id ->
-        c.panel = destinations.first { it.first.id == id }.second
+        c.goToTab(destinations.first { it.first.id == id }.second)
     }, Modifier.wpGlass(pill, GlassTint.CLEAR))
 }
 

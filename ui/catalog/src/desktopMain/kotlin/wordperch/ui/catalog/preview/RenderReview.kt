@@ -22,6 +22,26 @@ internal fun renderReview(folder: File) {
     folder.mkdirs()
     val (shard, count) = (System.getenv("WP_SHARD") ?: "0/1").split('/').map(String::toInt)
     when (System.getenv("WP_CHAT_PREVIEW")) {
+        "journeys" -> {
+            val only = System.getenv("WP_FLOWS")?.split(',')
+            var index = 0
+            for (frame in Viewport.entries) for (p in Place.entries) {
+                if (only != null && p.name !in only && p.shelf.name !in only) continue
+                if (index++ % count != shard) continue
+                val c = sampleAt(p)
+                val tag = frame.name.lowercase() + "-" + p.name.lowercase()
+                val scale = if (frame.device == Device.PHONE) 2 else 1
+                if (frame == Viewport.TV && p.privateOnTv()) {
+                    c.link = PhoneLink.CONNECTED
+                    capture(folder, "personal-" + p.name.lowercase(), 804, 1748, 2f) { Companion(c, true) }
+                }
+                for (paper in listOf(false, true)) capture(folder, tag + if (paper) "-paper" else "-dark",
+                    frame.w * scale, frame.h * scale, scale.toFloat()) {
+                    Review(c, frame, paper, still = true)
+                }
+            }
+            return
+        }
         "study-motion" -> {
             if (shard == 0) studyMotion(folder)
             return

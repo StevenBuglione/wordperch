@@ -67,6 +67,9 @@ import wordperch.client.WordPerchClient
 import wordperch.ui.screens.AppModel
 import wordperch.ui.kit.LocalSafeInsets
 import wordperch.ui.screens.Platform
+import wordperch.ui.catalog.preview.Place as ReviewPlace
+import wordperch.ui.catalog.preview.Shelf as ReviewShelf
+import wordperch.ui.catalog.preview.sampleAt
 import wordperch.ui.catalog.preview.Companion
 import wordperch.ui.catalog.preview.PhoneLink
 import wordperch.ui.catalog.preview.Conversation
@@ -198,7 +201,7 @@ private val places = listOf(
  */
 fun main() = application {
     if (System.getenv("WP_CHAT_PREVIEW") == "1") {
-        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Study review",
+        Window(onCloseRequest = ::exitApplication, title = "WordPerch Playground · Full design review",
             state = rememberWindowState(size = DpSize(1440.dp, 960.dp))) {
             IntelligencePlayground()
         }
@@ -331,32 +334,62 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 /** Switch device without losing the selected model, live draft or spot in the conversation. */
 @Composable
 private fun IntelligencePlayground() {
-    androidx.compose.runtime.LaunchedEffect(Unit) { println("Study review ready (synthetic data only)") }
+    androidx.compose.runtime.LaunchedEffect(Unit) { println("Full design review ready (synthetic data only)") }
     var frame by remember { mutableStateOf(Viewport.TV) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
-    var conversation by remember { mutableStateOf(Conversation(scene)) }
+    var group by remember { mutableStateOf(ReviewShelf.BROWSE.label) }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.HOME)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
     val phone = frame == Viewport.TV && conversation.link != PhoneLink.OFF
     Row(Modifier.fillMaxSize().background(Color(0xFF232328))) {
-        Column(Modifier.width(204.dp).fillMaxHeight().background(Color(0xFF141417))
+        Column(Modifier.width(220.dp).fillMaxHeight().background(Color(0xFF141417))
             .verticalScroll(rememberScrollState()).padding(12.dp)) {
-            BasicText("Intelligence", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
+            BasicText("WordPerch", Modifier.padding(10.dp), style = TextStyle(Color.White, 21.sp, FontWeight.SemiBold))
             Label("Preview · Simulated only")
-            Label("Device")
-            Viewport.entries.forEach { v ->
-                Pick(v.label, frame == v) {
-                    frame = v
-                    if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
+            Label("Change device")
+            Viewport.entries.chunked(2).forEach { pair ->
+                Row {
+                    pair.forEach { v ->
+                        Box(Modifier.weight(1f)) {
+                            val label = when (v) {
+                                Viewport.SMALL -> "Android"
+                                Viewport.PAD -> "iPad"
+                                Viewport.TABLET -> "Tablet"
+                                Viewport.LANDSCAPE -> "Sideways"
+                                Viewport.COMPACT -> "Narrow"
+                                else -> v.label
+                            }
+                            Pick(label, frame == v) {
+                                frame = v
+                                if (v == Viewport.TV) conversation.forDisplay() else conversation.typing = false
+                            }
+                        }
+                    }
                 }
             }
-            Label("Restart a study scene")
-            Scene.entries.filter { it.supports(frame) }.forEach { s ->
-                if (s == Scene.ASK) Label("Conversation")
-                Pick(s.title, scene == s) {
-                    scene = s
-                    conversation = Conversation(s).startScene(frame, s)
+            Label("Restart an example")
+            val groups = ReviewShelf.entries.map { it.label }.toMutableList()
+            groups.add(3, "Story & characters")
+            groups.add("Chat & voice")
+            groups.forEach { name ->
+                val expanded = group == name
+                Pick((if (expanded) "⌄  " else "›  ") + name, expanded) { group = if (expanded) "" else name }
+                if (expanded) Column(Modifier.padding(start = 12.dp)) {
+                    ReviewPlace.entries.filter { it.shelf.label == name }.forEach { p ->
+                        Pick(p.label, conversation.journey.current == p && !conversation.study.active) {
+                            conversation = sampleAt(p)
+                        }
+                    }
+                    if (name == "Story & characters" || name == "Chat & voice") {
+                        Scene.entries.filter { it.supports(frame) && (it.ordinal < Scene.ASK.ordinal) == (name == "Story & characters") }.forEach { s ->
+                            Pick(s.title, !conversation.journey.visible && scene == s) {
+                                scene = s
+                                conversation = Conversation(s).startScene(frame, s)
+                            }
+                        }
+                    }
                 }
             }
             Label("Appearance")

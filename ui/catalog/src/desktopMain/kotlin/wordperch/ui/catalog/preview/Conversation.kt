@@ -54,6 +54,7 @@ internal val models = listOf(
 )
 
 internal class Conversation(scene: Scene) {
+    val journey = Journey()
     val study = StudySession(scene)
     // Coordinates in the Playground window, where each device frame can have a different scale.
     var origin by mutableStateOf(Offset.Zero)
@@ -170,6 +171,10 @@ internal class Conversation(scene: Scene) {
     fun back() {
         when {
             study.active -> study.back()
+            journey.visible -> {
+                if (journey.privateTask == null && journey.current?.privateOnTv() == true) link = PhoneLink.OFF
+                journey.back()
+            }
             typing -> typing = false
             link == PhoneLink.INVITED -> link = PhoneLink.OFF
             panel == Panel.ALL || panel == Panel.EFFORT -> panel = Panel.MODEL
@@ -179,7 +184,9 @@ internal class Conversation(scene: Scene) {
                 readingSource = false
                 surface = sourceReturn
             }
+            journey.away && fromReader -> { fromReader = false; journey.back() }
             surface == Surface.EXPLAIN || (surface == Surface.CHAT && fromReader) -> surface = Surface.READING
+            journey.away -> journey.back()
             else -> open()
         }
     }

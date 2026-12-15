@@ -52,7 +52,8 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                 .onPreviewKeyEvent {
                     if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     if (it.key == Key.Escape) {
-                        c.back()
+                        if (frame == Viewport.TV && c.journey.privateTask != null) c.endPersonalView()
+                        else c.back()
                         return@onPreviewKeyEvent true
                     }
                     if (frame != Viewport.TV) return@onPreviewKeyEvent false
@@ -65,10 +66,20 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     }
                     direction != null && focus.moveFocus(direction)
                 }) {
+                val held = c.journey.privateTask
+                if (frame == Viewport.TV && held != null) {
+                    Handoff(c, held)
+                    return@Box
+                }
                 if (c.study.active) {
                     CompositionLocalProvider(LocalPhonePassage provides c.study.privatePassage.takeIf { frame == Viewport.TV }) {
                         Study(c, illustrated)
                     }
+                    return@Box
+                }
+                val place = c.journey.current
+                if (place != null) {
+                    JourneyView(c, place, illustrated)
                     return@Box
                 }
                 if (frame == Viewport.TV) {

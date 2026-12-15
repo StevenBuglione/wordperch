@@ -1,9 +1,9 @@
-# Intelligence design review
+# WordPerch design review
 
 This optional Playground mode uses Kotlin and Compose Desktop with the WordPerch kit, fonts and gestures.
 It starts before the usual Playground loads its fixture, sessions or local cover directory. There is no
 service connection, microphone, speech output or account access. The models, plans, dictation and replies
-are examples. The fictional book uses a generated cover, an optional panorama and six study illustrations in `src/desktopMain/resources`.
+are examples. The fictional book uses a generated cover, an optional panorama, six study illustrations and six additional fictional jackets in `src/desktopMain/resources`.
 Nothing in this module is bundled with a shipping reader.
 
 ## Open the preview
@@ -17,12 +17,16 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The opening scene is **TV + phone study**. See the [study walkthrough, UI audit and proposed backlog sequence](STUDY_REVIEW.md).
+The opening screen is **Home** on TV. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+
+See the [complete review map](REVIEW_MAP.md) for 114 examples, the related issues and the limits of each preview. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+Choose **Story & characters → TV + phone study** to try the handoff.
 The phone can check a citation privately or advance the TV. Press Play to advance a recap every
 8.5 seconds, or swipe and step at your own pace. Try the character timeline and connections.
 In a quiz, choose Explain or Voice and return to your answer. Switch devices midway.
 
-For the voice pairing preview, choose **Ask about a book**, then **Ask with phone** and **Connect to TV** on the phone that
+For the voice pairing preview, choose **Chat & voice → Ask about a book**, then **Ask with phone** and **Connect to TV** on the phone that
 appears beside it. Both are local views of one in-memory session. Talk, finish the sample question,
 open its source, return to the answer, end the call and save the sample privately. Disconnect to
 return to the book. Use **Ask with remote** to type independently of the phone. Arrow keys move
@@ -53,12 +57,15 @@ Reduce motion. Voice keeps a dark background in either theme.
 ```sh
 tools/dev/gradlew :ui:catalog:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
 WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=journeys tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=paired tools/dev/gradlew :ui:catalog:render
 WP_CHAT_PREVIEW=study-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=1
 ```
 
-The sharded pass writes 491 stills in `ui/catalog/build/catalog/intelligence`. These include
+The journeys pass writes 1,319 captures under `ui/catalog/build/catalog/journeys`. The 81 examples cover eight frames in both appearance modes and 23 companion captures. For a smaller pass add `WP_FLOWS=HOME,WRITE` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+
+The original conversation and study pass writes 491 stills in `ui/catalog/build/catalog/intelligence`. These include
 eight device frames, nine controller views and 20 cover-only examples. The motion, paired and
 study-motion passes write silent PNG sequences at 30 fps (240, 360 and 600 frames respectively).
 All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private

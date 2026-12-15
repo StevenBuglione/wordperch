@@ -41,7 +41,7 @@ internal fun Chat(c: Conversation, modifier: Modifier) {
             }
         }
         Composer(c)
-        if (start && !view.short) Tabs(c)
+        if (start && !view.short) Dock(c, Place.CHATS)
         else if (!view.short) Spacer(Modifier.height(10.dp))
     }
 }
@@ -77,25 +77,6 @@ private fun Welcome(c: Conversation, modifier: Modifier) {
         if (short) Row(verticalAlignment = Alignment.CenterVertically) { cover(); heading() }
         else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 62.dp),
             horizontalAlignment = Alignment.CenterHorizontally) { cover(); heading() }
-    }
-}
-
-@Composable
-private fun Tabs(c: Conversation) {
-    Row(Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        listOf(WpIcons.house to Panel.HOME, WpIcons.library to Panel.LIBRARY,
-            WpIcons.messageCircle to Panel.HISTORY, WpIcons.notebookPen to Panel.NOTE).forEach { (icon, page) ->
-            val selected = page == Panel.HISTORY
-            val color = if (selected) ink else dim
-            val shape = RoundedCornerShape(18.dp)
-            Column(Modifier.width(70.dp).action(page.title, shape) { c.panel = page }
-                .background(if (selected) tile else Color.Transparent).padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                WpIconView(icon, 21f, color)
-                Spacer(Modifier.height(3.dp))
-                WpText(page.title, 11f, color)
-            }
-        }
     }
 }
 
@@ -219,6 +200,7 @@ internal fun Transcript(c: Conversation, modifier: Modifier) {
             Save(c)
             Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
         }
+        Link(WpIcons.ellipsis, "Answer options", false) { c.visit(Place.TURNS) }
         turns.forEach { turn ->
             Spacer(Modifier.height(26.dp))
             Question(turn)

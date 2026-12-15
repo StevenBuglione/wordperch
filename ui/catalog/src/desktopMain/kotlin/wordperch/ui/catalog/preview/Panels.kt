@@ -134,6 +134,7 @@ internal fun PanelContent(c: Conversation, panel: Panel) {
                     }
                     WpText("Chapter 3", 16f, gold)
                     WpText(NOTE, 21f, ink, book = true, italic = true)
+                    Link(WpIcons.penLine, "Open document") { c.visit(Place.EDITOR) }
                     Link(WpIcons.messageCircle, "Discuss this note") { c.open(Topic.KEY); c.context = NOTE }
                 }
                 Panel.HOME, Panel.LIBRARY -> {
@@ -257,5 +258,6 @@ private fun AddContext(c: Conversation) {
         Option("Passage", "Chapter 7 · The crossing", WpIcons.textQuote) { c.context = PASSAGE; c.panel = null }
         Option("Note", "Chapter 3 · A promise", WpIcons.notebookPen) { c.context = NOTE; c.panel = null }
         Option("Book", BOOK, WpIcons.bookOpen) { c.context = BOOK; c.panel = null }
+        Option("More context", icon = WpIcons.plus) { c.visit(Place.COMPOSE) }
     }
 }

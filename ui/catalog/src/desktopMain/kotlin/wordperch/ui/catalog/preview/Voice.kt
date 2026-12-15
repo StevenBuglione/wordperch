@@ -128,7 +128,7 @@ internal fun Voice(c: Conversation) {
             }
             Button(if (c.muted) WpIcons.micOff else WpIcons.mic, if (c.muted) "Unmute" else "Mute",
                 size = 56, glyph = 25, initial = true) { c.muted = !c.muted }
-            Button(WpIcons.x, "End voice", solid = true, size = 56, glyph = 28) { c.back() }
+            Button(WpIcons.x, "End voice", solid = true, size = 56, glyph = 28) { c.visit(Place.AFTER) }
         }
     }
 }

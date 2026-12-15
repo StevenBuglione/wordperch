@@ -829,8 +829,9 @@ internal class FakePlatform(override val device: Device, private val server: Fak
  * and optionally a folder of cover images named by book id.
  */
 fun main(args: Array<String>) {
-    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired", "study-motion")) {
-        return wordperch.ui.catalog.preview.renderReview(File(args[0], "intelligence"))
+    if (System.getenv("WP_CHAT_PREVIEW") in listOf("1", "motion", "paired", "study-motion", "journeys")) {
+        val directory = if (System.getenv("WP_CHAT_PREVIEW") == "journeys") "journeys" else "intelligence"
+        return wordperch.ui.catalog.preview.renderReview(File(args[0], directory))
     }
     // A scene that hangs fails its shard after WP_SCENE_TIMEOUT seconds instead of holding the machine.
     val limit = (System.getenv("WP_SCENE_TIMEOUT")?.toLongOrNull() ?: 300L) * 1000

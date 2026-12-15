@@ -20,9 +20,18 @@ import wordperch.ui.tokens.Device
 /** Another viewport on the SAME synthetic state. There is no pairing protocol or microphone. */
 @Composable
 internal fun Companion(c: Conversation, still: Boolean) {
+    if (c.journey.privateTask != null) {
+        Review(c, Viewport.PHONE, paper = false, still = still)
+        return
+    }
     CompositionLocalProvider(LocalView provides Viewport.PHONE) {
         WpTheme(Device.PHONE, reduceMotion = still) {
             val linked = c.link == PhoneLink.CONNECTED
+            val place = c.journey.current
+            if (linked && place != null && place.privateOnTv()) {
+                JourneyView(c, place, true)
+                return@WpTheme
+            }
             Column(Modifier.fillMaxSize().background(canvas).then(view.safe).padding(horizontal = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,

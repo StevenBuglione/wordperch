@@ -1,0 +1,205 @@
+package wordperch.ui.catalog.preview
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import wordperch.ui.kit.*
+import wordperch.ui.catalog.preview.Place.*
+
+internal val pageWidth @Composable get() = when { wp.isTv -> 1520.dp; view.wide -> 1170.dp; else -> 710.dp }
+internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> 64.dp; view.split -> 44.dp; view.short -> 8.dp; else -> 20.dp }
+internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 46f; view.short -> 29f; else -> 33f }
+internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 20f; else -> 17f }
+internal val shape = RoundedCornerShape(20.dp)
+private val privateViews = setOf(CHATS, COMPOSE, MODELS, PREFERENCES, EDITOR, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
+    REWRITE, RECEIPT, MANAGE_CHAT, SOURCES, INBOX, CORRECT, SEND, SYNC, FAMILY, FIX)
+internal fun Place.privateOnTv() = this in privateViews
+
+@Composable
+internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
+    val tv = wp.isTv
+    val ms = if (wp.reduceMotion) 0 else 225
+    val entering = remember(place) { Animatable(if (ms == 0) 1f else 0f) }
+    LaunchedEffect(place) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
+    Box(Modifier.fillMaxSize().background(canvas)) {
+        if (wp.mode == wordperch.ui.tokens.Mode.DARK)
+            WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize().graphicsLayer { alpha = .31f })
+        CompositionLocalProvider(LocalTarget provides tv) {
+            key(place) {
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    alpha = entering.value
+                    translationY = 9.dp.toPx() * (1f - entering.value)
+                }) {
+                    when {
+                        tv && place.privateOnTv() -> Handoff(c, place)
+                        place == HOME || place == LIBRARY || place == DETAIL -> LibraryPage(c, place, illustrated)
+                        place.shelf == Shelf.READ -> ReadingPage(c, place)
+                        place.shelf == Shelf.LEARN -> ReadingTools(c, place, illustrated)
+                        place.shelf == Shelf.WRITE -> Writing(c, place)
+                        place.shelf == Shelf.PRACTISE -> Training(c, place, illustrated)
+                        place.shelf == Shelf.AGENT -> AgentTools(c, place)
+                        place.shelf == Shelf.MANAGE -> AccountTools(c, place)
+                        else -> LibraryTools(c, place)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Handoff(c: Conversation, place: Place) {
+    val ready = c.link == PhoneLink.CONNECTED
+    val approved = place == APPROVAL && c.journey.enabled("Approved")
+    if (ready) LaunchedEffect(place) { c.journey.privateTask = place }
+    Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 84.dp),
+        verticalArrangement = Arrangement.Center) {
+        WpIconView(if (approved) WpIcons.shieldCheck else WpIcons.smartphone, 72f, gold)
+        Spacer(Modifier.height(42.dp))
+        Heading(place.label, if (approved) "Request approved" else "Continue on your phone",
+            when {
+                approved -> "Only this request was approved."
+                ready -> "Your private details stay on your phone. You can keep reading here."
+                else -> "Open WordPerch on your phone to continue privately."
+            })
+        Spacer(Modifier.height(44.dp))
+        if (!ready) TvButton(WpIcons.smartphone, "Use phone", true) { c.journey.privateTask = place; c.link = PhoneLink.CONNECTED }
+        else TvButton(WpIcons.chevronLeft, "Back to the book", true) { c.endPersonalView() }
+    }
+}
+
+@Composable
+internal fun Top(c: Conversation, label: String, root: Boolean = false, extra: @Composable RowScope.() -> Unit = {}) {
+    val size = if (wp.isTv) 62 else 44
+    Row(Modifier.fillMaxWidth().padding(vertical = if (view.short) 4.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (small) 9.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!root) Button(WpIcons.chevronLeft, "Back", size = size, glyph = size / 2) {
+            c.back()
+        }
+        WpText(label, if (root) meta + 6 else meta + 2, ink, Modifier.weight(1f),
+            weight = FontWeight.SemiBold, book = root, lineHeight = 1.16f)
+        extra()
+    }
+}
+
+@Composable
+internal fun Shell(c: Conversation, label: String, title: String, subtitle: String? = null,
+                   icon: WpIcon? = null, lead: (@Composable ColumnScope.() -> Unit)? = null,
+                   body: @Composable ColumnScope.() -> Unit) {
+    val split = view.wide || view.short
+    val heading = @Composable {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * .65f)) {
+            if (lead != null) lead()
+            else if (icon != null && split && !view.short) WpIconView(icon, titleSize * .88f, gold)
+            WpText(title, titleSize, ink, book = true, lineHeight = 1.11f)
+            if (subtitle != null) WpText(subtitle, bodySize, wp.colors.text2, lineHeight = 1.4f)
+        }
+    }
+    Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Top(c, label) {
+            Button(WpIcons.house, "Home", size = if (wp.isTv) 62 else 44, glyph = if (wp.isTv) 28 else 20) { c.visit(HOME) }
+        }
+        Box(Modifier.widthIn(max = pageWidth).fillMaxWidth().weight(1f), Alignment.Center) {
+            if (split) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap * 2.35f),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(.83f).verticalScroll(rememberScrollState()).padding(vertical = gap)) { heading() }
+                Column(Modifier.weight(1.17f).verticalScroll(rememberScrollState()).padding(vertical = gap),
+                    verticalArrangement = Arrangement.spacedBy(gap * .44f), content = body)
+            } else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = gap),
+                verticalArrangement = Arrangement.spacedBy(gap * .45f)) {
+                heading()
+                Spacer(Modifier.height(gap))
+                body()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Section(text: String) {
+    WpText(text, meta, gold, Modifier.padding(top = gap * .45f, bottom = 4.dp), FontWeight.Medium)
+}
+
+@Composable
+internal fun Prose(text: String, book: Boolean = false) {
+    WpText(text, if (book) bodySize * 1.19f else bodySize, if (book) ink else wp.colors.text2,
+        Modifier.padding(vertical = gap * .27f), book = book, lineHeight = 1.4f)
+}
+
+@Composable
+internal fun Item(label: String, detail: String? = null, icon: WpIcon? = null, first: Boolean = false,
+                  checked: Boolean? = null, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().action(label, shape, initial = first, click = click)
+        .background(ink.copy(alpha = if (checked == true) .095f else .046f), shape)
+        .heightIn(min = if (wp.isTv) 82.dp else 52.dp)
+        .padding(horizontal = gap, vertical = gap * .68f), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap * .68f)) {
+        if (icon != null) WpIconView(icon, meta + 6, if (checked == true) gold else ink)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            WpText(label, bodySize, ink, weight = FontWeight.Medium)
+            if (detail != null) WpText(detail, meta, wp.colors.text2, lineHeight = 1.32f)
+        }
+        when (checked) {
+            null -> WpIconView(WpIcons.chevronRight, meta + 1, dim)
+            true -> WpIconView(WpIcons.circleCheck, meta + 6, gold)
+            false -> Spacer(Modifier.size((meta + 4).dp).border(1.5.dp, dim.copy(.62f), pill))
+        }
+    }
+}
+
+@Composable
+internal fun Conversation.to(place: Place, detail: String? = null, icon: WpIcon? = null, first: Boolean = false,
+                             label: String = place.label) {
+    Item(label, detail, icon, first) { visit(place) }
+}
+
+@Composable
+internal fun Journey.switch(label: String, detail: String? = null, first: Boolean = false) {
+    Item(label, detail, first = first, checked = enabled(label)) { toggle(label) }
+}
+
+@Composable
+internal fun Journey.options(key: String, labels: List<String>, initial: Boolean = true) {
+    labels.forEachIndexed { i, label -> Item(label, first = initial && i == pick(key),
+        checked = i == pick(key)) { choose(key, i) } }
+}
+
+@Composable
+internal fun Field(state: TextFieldState, hint: String, lines: Int = 1, icon: WpIcon = WpIcons.search) {
+    Row(Modifier.fillMaxWidth().background(ink.copy(.07f), shape).padding(horizontal = gap, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        WpIconView(icon, meta + 5, dim)
+        BasicTextField(state, Modifier.weight(1f).semantics { contentDescription = hint },
+            lineLimits = if (lines == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = lines),
+            textStyle = TextStyle(ink, bodySize.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
+            decorator = { field -> Box {
+                if (state.text.isEmpty()) WpText(hint, bodySize, dim)
+                field()
+            } })
+        if (state.text.isNotEmpty() && lines == 1) Button(WpIcons.x, "Clear", flat = true) { state.setTextAndPlaceCursorAtEnd("") }
+    }
+}
+
+@Composable
+internal fun Quote(label: String, text: String, click: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().then(if (click == null) Modifier else Modifier.action(label, shape, click = click))
+        .padding(vertical = 10.dp).height(IntrinsicSize.Min)) {
+        Spacer(Modifier.width(3.dp).fillMaxHeight().background(gold, pill))
+        Column(Modifier.padding(start = gap, end = 6.dp)) {
+            WpText(label, meta, gold, weight = FontWeight.Medium)
+            Prose(text, true)
+        }
+    }
+}
