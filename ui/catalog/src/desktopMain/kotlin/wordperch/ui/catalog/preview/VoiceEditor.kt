@@ -49,7 +49,7 @@ internal fun RevisionMark(n: Journal, before: Boolean = false) {
             if (e.reviseWords) WpText(if (s.concrete) s.after else suggested,17f,ink)
             if (e.link) ThreadTitle("↗  "+(s.picked ?: n.editorLink()).name,17)
             if (e.question) WpText(s.questionText,17f,ink,book=true)
-            if (e.topic) ThreadTitle("+  Time",16)
+            if (e.topic) ThreadTitle("+  "+s.tagName,16)
             if (e.count==0) ThreadTitle("No changes selected",16)
         }
     }
@@ -131,9 +131,9 @@ internal fun VoiceEditor(c: Conversation) {
                 CheckChange("Suggest wording",e.reviseWords) { e.reviseWords=!e.reviseWords }
                 if (e.reviseWords) WpText(suggested,16f,ink)
             }
-            if ("Time" !in p.topics && (!s.concrete || s.offeredTag)) CheckChange("Add Time",e.topic) { e.topic=!e.topic }
+            if (s.tagName !in p.topics && (!s.concrete || s.offeredTag)) CheckChange("Add "+s.tagName,e.topic) { e.topic=!e.topic }
             if (original && e.stage==PROPOSED) WpText("Elin measures time on the map. Jory gives his time to Mara. Could that be the connection?",16f,wp.colors.text2)
-            if (e.stage==PROPOSED) Link(WpIcons.audioLines,"Interrupt",false) { e.interrupt(); s.check=false }
+            if (e.pending) Link(WpIcons.audioLines,"Interrupt",false) { e.interrupt(); s.check=false }
         } else {
             if (e.stage==INTERRUPTED) {
                 WpText("Your page is unchanged. What should I keep?",17f,ink)
@@ -143,7 +143,7 @@ internal fun VoiceEditor(c: Conversation) {
                 WpText(if(e.stage==APPLIED) "Changes applied" else "Changes undone",22f,ink,book=true)
                 if(e.stage==APPLIED) {
                     e.linked?.let { ThreadTitle("Linked to "+it.name,16) }
-                    if(e.tagged) ThreadTitle("Added Time",16)
+                    if(e.tagged) ThreadTitle("Added "+s.tagName,16)
                     Link(WpIcons.rotateCcw,"Undo these changes") { e.undo(p) }
                 } else if(p.accepted.isNotEmpty()) {
                     Link(WpIcons.rotateCcw,"Undo previous edit") { p.edit=p.accepted.removeLast(); p.edit.undo(p) }
@@ -205,9 +205,15 @@ internal fun VoiceDecisions(n: Journal) {
         if(e.reviseWords) "Rewrite · "+(if(s.concrete) s.after else suggested) else null,
         if(e.link) "Link · "+other.name else null,
         if(e.question) "Question · "+s.questionText else null,
-        if(e.topic) "Topic · Time" else null)
+        if(e.topic) "Topic · "+s.tagName else null)
     Column(Modifier.fillMaxWidth().background(sheet,shape).padding(horizontal=10.dp,vertical=5.dp)) {
-        if (stale) WpText("This paragraph changed. Ask again to review your latest wording.",15f,gold)
+        if (stale) {
+            WpText("This paragraph changed. Check your latest wording.",15f,gold)
+            if (s.concrete && e.target in p.order) Link(WpIcons.refreshCw,"Review latest text") {
+                p.draft.jump(e.anchor(p))
+                s.propose(n,s.task)
+            }
+        }
         if (compact && s.check) {
             Column(Modifier.heightIn(max=if(view.short) 156.dp else 282.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(10.dp)) {

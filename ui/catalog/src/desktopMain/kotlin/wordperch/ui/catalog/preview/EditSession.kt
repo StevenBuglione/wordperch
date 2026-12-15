@@ -12,6 +12,7 @@ internal class EditSession {
     val message = TextFieldState()
     val turns = mutableStateListOf<EditTurn>()
     var expanded by mutableStateOf(false)
+    var tagName by mutableStateOf("Time")
     var task by mutableStateOf("")
     var detail by mutableStateOf("")
     var before by mutableStateOf("")
@@ -51,18 +52,41 @@ internal class EditSession {
     }
     fun propose(n: Journal, instruction: String) {
         val page=n.current
-        val b=page.draft.active
         val e=page.edit
         val raw=instruction.trim()
         if (raw.isEmpty()) return
-        val words=raw.lowercase()
+        val words=raw.substringBefore(':').lowercase()
+        val continuing=(e.pending || e.stage==VoiceStage.INTERRUPTED) && e.target in page.order
+        val follow=continuing && listOf("also ","keep ","only ","just ","instead ","change that").any(words::startsWith)
+        val b=if (follow) e.anchor(page) else page.draft.active
+        if (continuing && words in listOf("cancel","stop","discard","never mind")) {
+            e.interrupt()
+            notice="Nothing changed."
+            turns.add(EditTurn(raw,notice))
+            message.setTextAndPlaceCursorAtEnd("")
+            check=false
+            return
+        }
+        if (continuing && words.startsWith("also ") && !needsReview(page)) {
+            if (words.contains("question")) {
+                e.question=true
+                offeredQuestion=true
+                questionText=raw.substringAfter(':',"").trim().ifBlank { "What evidence supports this?" }
+                turns.add(EditTurn(raw,"Keep the proposal and add “$questionText”"))
+                e.stage=VoiceStage.REVISED
+                notice=""
+                message.setTextAndPlaceCursorAtEnd("")
+                check=false
+                return
+            }
+        }
         val phrase=raw.substringAfter(':',"").trim()
         task=raw
         if (e.pending) finish("Revised")
         val priorTitle = detail
         before=b.text.text.toString()
         val selection=b.text.selection
-        val line=page.draft.selected.ifBlank { before }.trim()
+        val line=before.substring(selection.min,selection.max).ifBlank { before }.trim()
         val keyword=line.split(" ").firstOrNull { it.length>=5 }?.trim('.',',','?')
         val title=line.substringBefore(".").substringBefore("?").take(40).trim()
         notice=""
@@ -70,7 +94,11 @@ internal class EditSession {
         chooseLink=false
         e.target=b
         e.link="link" in words || "connect" in words
-        e.topic="tag" in words && "Time" !in page.topics
+        if ("tag" in words) {
+            tagName=phrase.ifBlank { raw.substringAfter('#',"").trim() }
+                .trimStart('#').ifBlank { if(page===n.first) "Time" else keyword ?: "Reading" }
+        }
+        e.topic="tag" in words && tagName !in page.topics
         e.question="question" in words || "study" in words
         heading="section" in words || "heading" in words || "organize" in words || "outline" in words
         move=when {
@@ -105,14 +133,14 @@ internal class EditSession {
         offeredLink=e.link
         offeredTag=e.topic
         if (e.count==0 && !heading && move==0 && notice.isEmpty())
-            notice="Try “Make a section”, “Move up”, “Link a note”, “Add a question” or “Rewrite: your text”."
+            notice="Try “Make a section”, “Move up”, “Link a note”, “Tag: Memory”, “Add a question” or “Rewrite: your text”."
         val summary = listOfNotNull(
             if (heading) "Heading “$detail”" else null,
             if (move != 0) "Move " + if (move > 0) "down" else "up" else null,
             if (e.link) "Link to “${picked?.name}”" else null,
             if (e.question) questionText else null,
             if (e.reviseWords) "New wording “$after”" else null,
-            if (e.topic) "Tag as Time" else null
+            if (e.topic) "Tag as $tagName" else null
         )
         turns.add(EditTurn(raw, notice.ifEmpty { summary.joinToString(" · ") }))
         e.stage=if (notice.isEmpty()) VoiceStage.PROPOSED else VoiceStage.LISTENING

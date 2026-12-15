@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
@@ -17,6 +19,7 @@ internal fun InsertOptions(c: Conversation) {
     val p = n.current
     val b = p.draft.active
     ThreadTitle(if (b.text.text.isBlank()) "At the current line" else "At “" + b.label.take(36) + "”",15,color=dim)
+    Option("Page templates", "Fiction, argument, Cornell notes or one idea", WpIcons.notebookPen) { n.panel = PATTERN }
     Option("Research", "Compare sources, map ideas or build a timeline", WpIcons.sparkles) { n.panel = JournalPanel.RESEARCH }
     for (kind in tools) {
         Option(kind, icon = when (kind) {
@@ -56,6 +59,11 @@ internal fun FormatOptions(c: Conversation) {
                 }
             }
         }
+        if (p.writing().size > 1) Option("Select across paragraphs","Edit consecutive text together",WpIcons.type) {
+            n.panel = null
+            p.draft.continuous = ContinuousWriting(p)
+        }
+        if (b.text.text.isNotBlank()) Option("Create linked idea",icon=WpIcons.link) { n.panel=EXTRACT }
         for (kind in proseKinds) Option(kind,selected=b.kind == kind) { p.styleText(kind); n.panel=null }
         Row {
             if (b.depth > 0) Link(WpIcons.chevronLeft,"Outdent") { b.depth--; n.panel=null }
@@ -71,20 +79,28 @@ internal fun NotePicker(c: Conversation) {
     val n=c.journey.journal
     val p=n.current
     val search=rememberTextFieldState()
-    Field(search,"Find a page or heading")
+    val requester = remember { FocusRequester() }
+    Field(search,"Find a page or heading",searchFocus=requester)
+    LaunchedEffect(Unit) { requester.requestFocus() }
+    fun link(other: JournalPage, destination: NoteBlock? = null) {
+        val field = p.draft.active.text
+        val end = field.selection.end
+        if (field.selection.collapsed && end >= 2 && field.text.substring(end-2,end) == "[[") {
+            field.edit { delete(end-2,end); selection = TextRange(end-2) }
+        }
+        if (other !in p.links) p.links.add(other)
+        p.insert(NoteBlock("Link to note",other).apply { this.destination=destination })
+        n.panel=null
+    }
     val matches=n.library.filter { it != p && it.searchable().any { word -> word.contains(search.text.trim(),true) } }
     if (matches.isEmpty()) Prose("No matching pages.")
     for (other in matches.take(18)) {
         Option(other.name,other.location,WpIcons.link,selected=other in p.links) {
-            if (other !in p.links) p.links.add(other)
-            p.insert(NoteBlock("Link to note",other))
-            n.panel=null
+            link(other)
         }
-        if (search.text.isNotBlank()) for (heading in other.order.filter { it.kind == "Heading" && it.label.contains(search.text,true) }) {
+        if (search.text.isNotBlank()) for (heading in other.order.filter { it.writable && it.label.contains(search.text,true) }) {
             Link(WpIcons.type,heading.label,false) {
-                if (other !in p.links) p.links.add(other)
-                p.insert(NoteBlock("Link to note",other).apply { destination=heading })
-                n.panel=null
+                link(other,heading)
             }
         }
     }
@@ -117,6 +133,8 @@ internal fun PageTools(c: Conversation) {
     val p = n.current
     val d = n.desk
     val wide = view.split && !view.short
+    p.draft.previousWriting?.let { old -> Link(WpIcons.rotateCcw,"Undo text edit") { old.undo() } }
+    if (p.draft.notice.isNotBlank()) Link(WpIcons.x,p.draft.notice,false) { p.draft.notice="" }
     if (p.draft.removed != null) Link(WpIcons.rotateCcw,"Undo removal") { p.restoreBlock() }
     if (d.live != null && (d.margin != Margin.VOICE || n.focus)) {
         VoiceStrip(c) { n.focus=false;d.show(Margin.VOICE) }

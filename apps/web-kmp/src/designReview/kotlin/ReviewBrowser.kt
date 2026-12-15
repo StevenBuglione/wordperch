@@ -2,6 +2,7 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -18,6 +19,7 @@ internal fun fixtureBytes(name: String): ByteArray = kotlin.io.encoding.Base64.d
 
 private fun add(group: String, id: String, label: String): Unit = js("window.design.add(group,id,label)")
 private fun install(change: (String, String) -> Unit): Unit = js("window.design.install(change)")
+private fun installProse(write: (String) -> Boolean): Unit = js("window.design.prose(write)")
 private fun installKeys(handle: (String) -> Boolean): Unit = js("window.design.keys(handle)")
 private fun ready(): Unit = js("window.design.ready()")
 private fun setChapters(labels: String): Unit = js("window.design.chapters(labels)")
@@ -52,6 +54,29 @@ private class BrowserReview {
         route = id
         phone = false
         sample = if (scene != null) Conversation(scene).startScene(frame, scene) else sampleAt(checkNotNull(place))
+    }
+
+    // Keep insertions in the same event order as the native Compose Return handler.
+    fun writeProse(value: String): Boolean {
+        val c=tour.current ?: sample
+        val j=c.journey
+        val n=j.journal
+        if (c.study.active || c.lab.visible || j.profileOpen || j.privateTask!=null || phone ||
+            j.current !in listOf(Place.EDITOR,Place.BOOKS) || n.panel!=null) return false
+        val draft=n.current.draft
+        val block=draft.active
+        val field=block.text
+        if (draft.continuous!=null || !draft.typing || !block.writable || field.composition!=null) return false
+        if (value=="\n") {
+            n.current.breakLine(block)
+            return true
+        }
+        field.edit {
+            val at=selection.min
+            replace(at,selection.max,value)
+            selection=TextRange(at+value.length)
+        }
+        return true
     }
 
     // The canvas can lose its key target when a matched title replaces the input.
@@ -149,6 +174,7 @@ fun main() {
             withFrameNanos { }
             install(session::command)
             installKeys(session::shortcut)
+            installProse(session::writeProse)
             repeat(2) { withFrameNanos { } }
             ready()
         }

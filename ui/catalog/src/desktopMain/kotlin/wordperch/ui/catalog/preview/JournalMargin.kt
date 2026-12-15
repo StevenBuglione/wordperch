@@ -62,7 +62,8 @@ internal fun DeskPanel(c: Conversation, margin: Margin, modifier: Modifier, comp
                         Field(desk.dictation, "Transcript", 5, WpIcons.mic)
                         if (desk.dictation.text.isNotBlank()) ChoicePill("Insert at cursor", solid = true) {
                             val words = desk.dictation.text.toString()
-                            p.draft.active.text.edit { replace(selection.min, selection.max, words) }
+                            if (p.draft.active.writable) p.draft.active.text.edit { replace(selection.min, selection.max, words) }
+                            else p.insert(blockOf("Paragraph",words))
                             close()
                         }
                         Link(WpIcons.audioLines, "Talk to Ask", false) { desk.show(VOICE) }

@@ -41,6 +41,13 @@ internal fun DocumentBlock(c: Conversation, p: JournalPage, b: NoteBlock, index:
             p.splitLines(b)
         }
     }
+    if (active && b.writable && d.typing) {
+        LaunchedEffect(b.text.text.toString()) {
+            val end = b.text.selection.end
+            if (n.panel == null && b.text.composition == null && end>=2 &&
+                b.text.selection.collapsed && b.text.text.substring(end-2,end) == "[[") n.panel = JournalPanel.LINK
+        }
+    }
     val match = d.match.isNotBlank() && b.words().any { it.contains(d.match,true) }
     LaunchedEffect(d.jumpId) {
         if (d.target == b) {
@@ -103,7 +110,7 @@ internal fun DocumentBlock(c: Conversation, p: JournalPage, b: NoteBlock, index:
                             "Heading" -> "Heading"
                             "Callout" -> "Key idea"
                             "List" -> "List item"
-                            else -> "Write a thought…"
+                            else -> b.cue.ifBlank { "Write a thought…" }
                         }
                         BasicTextField(b.text, Modifier.fillMaxWidth().focusRequester(input).semantics { contentDescription = label }
                             .onFocusChanged {
@@ -112,18 +119,7 @@ internal fun DocumentBlock(c: Conversation, p: JournalPage, b: NoteBlock, index:
                             }.onPreviewKeyEvent { key ->
                                 if (key.type!=KeyEventType.KeyDown || key.isShiftPressed || b.text.composition!=null) false
                                 else when (key.key) {
-                                    Key.Enter -> {
-                                        if (b.text.text.isEmpty() && b.kind != "Paragraph") b.kind = "Paragraph"
-                                        else {
-                                            b.text.edit {
-                                                val at = selection.min
-                                                replace(at, selection.max, "\n")
-                                                selection = TextRange(at + 1)
-                                            }
-                                            p.splitLines(b)
-                                        }
-                                        true
-                                    }
+                                    Key.Enter -> { p.breakLine(b); true }
                                     Key.Backspace -> p.joinPrevious(b)
                                     else -> false
                                 }
@@ -137,30 +133,5 @@ internal fun DocumentBlock(c: Conversation, p: JournalPage, b: NoteBlock, index:
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TableBlock(b: NoteBlock,p: JournalPage) {
-    Column(Modifier.padding(vertical=10.dp).fillMaxWidth()) {
-        @Composable fun cells(a: TextFieldState,z: TextFieldState, i: Int) {
-            Row(Modifier.fillMaxWidth().background(if (i == 0) ink.copy(.08f) else Color.Transparent)
-                .border(1.dp,hairline),verticalAlignment = Alignment.CenterVertically) {
-                listOf(a,z).forEachIndexed { column,f ->
-                    val hint=if(i==0) listOf("Claim","Evidence")[column] else "Cell $i, "+(column+1)
-                    BasicTextField(f,Modifier.weight(1f).onFocusChanged { if (it.isFocused) p.draft.active=b }
-                        .semantics { contentDescription=hint }.padding(12.dp),
-                        textStyle=TextStyle(ink,16.sp,fontFamily=wp.ui,fontWeight=if (i==0) FontWeight.Medium else FontWeight.Normal),
-                        cursorBrush=SolidColor(gold),decorator={ inner ->
-                            Box { if(f.text.isEmpty()) ThreadTitle(if(i==0) hint else "…",16,color=dim);inner() }
-                        })
-                }
-                if(i>0) Button(WpIcons.minus,"Remove row $i",flat=true) { b.rows.removeAt(i-1) }
-                else Spacer(Modifier.width(44.dp))
-            }
-        }
-        cells(b.text,b.column,0)
-        b.rows.forEachIndexed { index,pair -> key(pair) { cells(pair.first,pair.second,index+1) } }
-        Link(WpIcons.plus,"Add row",false) { b.rows.add(TextFieldState() to TextFieldState()) }
     }
 }

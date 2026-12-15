@@ -80,16 +80,19 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         }
                         Option("Suggest an edit", icon = WpIcons.sparkles) { go(PROPOSE) }
                         Option("Organize notes", icon = WpIcons.list) { n.panel = ORGANIZE }
+                        Option("Preview Markdown", icon = WpIcons.share) { n.panel=MARKDOWN }
                         Option("Revisions", icon = WpIcons.history) { go(REVISIONS) }
                         Option("Sync status", icon = WpIcons.cloudOff) { go(OUTBOX) }
                         Option("Export highlights", icon = WpIcons.share) { go(EXPORT) }
                     }
+                    PATTERN -> PatternOptions(n)
+                    EXTRACT -> ExtractIdea(c)
                     INDEX -> NotebookPlaces(c)
                     FORMAT -> FormatOptions(c)
                     REFERENCE -> SelectPassage(c)
                     JournalPanel.RESEARCH -> ResearchMenu(c)
-                    COLLECTIONS -> SaveJournalView(n, false)
-                    SAVE_SEARCH -> SaveJournalView(n, true)
+                    COLLECTIONS -> SaveJournalView(c, false)
+                    SAVE_SEARCH -> SaveJournalView(c, true)
                     FILING -> JournalDestination(n)
                     FILE -> {
                         val folder = androidx.compose.foundation.text.input.rememberTextFieldState(p.folder)
@@ -120,24 +123,8 @@ internal fun JournalSheet(c: Conversation, panel: JournalPanel) {
                         Spacer(Modifier.height(12.dp))
                         ChoicePill("Continue in Ask", solid = true, icon = WpIcons.messageCircle) { c.discussNote() }
                     }
-                    ORGANIZE -> {
-                        WpText("A common thread", 32f, ink, book = true)
-                        Prose("The hour Jory stays at the gate and the pull of the Moon both give time a role in the story.")
-                        Quote(n.first.name, n.first.text.text.toString())
-                        Quote(n.science.name, n.science.source)
-                        if (!n.organization) {
-                            for (change in listOf("Link the two notes", "Add the tag")) {
-                                Option(change, if (change == "Add the tag") "Keep existing tags and add Time" else "Create a backlink",
-                                    selected = change in n.selectedChanges) {
-                                    if (!n.selectedChanges.remove(change)) n.selectedChanges.add(change)
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        if (n.selectedChanges.isNotEmpty()) ChoicePill(if (n.organization) "Undo changes" else "Apply selected", solid = true) {
-                            n.organize()
-                        }
-                    }
+                    ORGANIZE -> OrganizePanel(n)
+                    MARKDOWN -> MarkdownPreview(p)
                     OUTPUT -> {
                         for (page in n.results(true)) {
                             val fields = listOf(titles[page.book], page.source) +

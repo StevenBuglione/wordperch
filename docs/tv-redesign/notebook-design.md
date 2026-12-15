@@ -31,7 +31,32 @@ Follow the [motion standard](motion-standard.md). Animate a changing pane in pla
 | Combine writing, source material and multiple interactive elements | Verify the quotation against its original book after refiling. Preserve authorship, comments and branch labels through changes of view. |
 | Make a card with and without a passage | A personal answer stays distinct from evidence. Edit, rate, revisit history and return to the same note. |
 
-The Playground uses a local command interpreter for the voice rehearsal, sample transcripts and native Compose stand-ins for interactive answers. It never enables a microphone, invokes a provider or persists a document. Formatting is per block. The table has two editable columns and variable rows. A connected map has one center and editable branches. Cross-block text selection, arbitrary graph editing, durable revision history, real spoken dialogue, synchronization and device-level input testing remain open.
+### Where the design stands
+
+The review build keeps an in-memory journal, a local command interpreter for the voice rehearsal, sample transcripts and native Compose examples of interactive answers. Personal providers, the microphone and the reading server stay off. Start with [an empty page and the exercises](../../ui/catalog/README.md#review-notebook). These interactions are separate from the production reader.
+
+| Task | What the Playground lets you do | Still to verify or build |
+| --- | --- | --- |
+| Capture a thought | Write immediately in Inbox or beside a highlight. Choose Story journal, Claim & evidence, Cornell notes or One idea. Prompts disappear as you write. | Test a real reader selection, edition changes and household isolation in #22 and #188. |
+| Work on prose | Select a continuous run of paragraphs through Format, edit it, emphasize a range, commit or cancel and undo the last text edit. A citation, table or interactive block ends the selection. | Direct drag selection between independent blocks, mixed-content clipboard fidelity, long edit history, touch handles, composition and assistive input still need platform testing in #111. |
+| Compare evidence | Pin two passages above the page, add a table, edit headers, move columns and rows or append tab-separated cells. On a phone the pinned passages share a switcher. | Stress-test wide tables and spreadsheet paste with native input methods. The prototype does not implement formulas, merged cells or a spreadsheet engine. |
+| Synthesize across books | Select notes to create a new page with headings grouped by topic, backlinks, original passages and blank spaces for conclusions. Use the connections sheet to review lexical matches or choose a page. | Semantic clustering, duplicate merging with revision history and book-wide suggestions require real source boundaries and a tested undo path in #63 and #111. |
+| Build a research document | Mix original prose, timelines, comparisons and named directed links. Explore any node, make cycles, extend the map, remove or restore an edge, and check the readable alternative. A large graph shows a local neighborhood. | The renderer uses local Compose examples. Test generated, malformed and unavailable components, large graphs and accessible alternatives in #217, #228 and #247. |
+| Discuss an edit | Try several typed rehearsal turns, interrupt, add a follow-up, preview the diff and individually accept changes. Review fresh wording after a conflicting edit. | The commands simulate dialogue. A bookmark receipt does not qualify note editing. Require synthetic speech tests of interruption, wrong-target correction, citations, confirmation and undo under #55, #57, #59 and #66. |
+| Remember | Turn a question and answer into an editable card. Choose a source for that card or mark it as personal writing. Review, rate and revisit the result. Changing the card or its evidence puts it back in the current queue. | A durable spaced review schedule, sync and live explanations belong to #24 and #111. |
+| Take work with you | Preview a Markdown copy with front matter, named links, citations, tables and a text rendering of research. | Style runs and revision history do not round-trip. File import, collision handling, sync and interoperable exports remain in #108, #143 and #111. |
+
+### Why these patterns belong together
+
+The first capture takes no setup. Only offer structure when the reader asks for it. Keep the passage separate from personal writing, as in [Readwise Reader annotations](https://docs.readwise.io/reader/docs/faqs/highlights-tags-notes). A reader can preserve a line without deciding what it means yet.
+
+Let the reader move from a question to notes, a summary and recall without copying text into a second tool. This adapts [Cornell’s note-taking system](https://lsc.cornell.edu/notes.html) and [reading strategies](https://lsc.cornell.edu/how-to-study/reading-strategies/textbook-reading-systems/). Make an argument with evidence and a counterexample, or give fiction a lighter scene, interpretation and open-question structure. Never write the conclusion on the reader’s behalf.
+
+An idea that outgrows a paragraph can become its own page. Preserve a route to the original. [Obsidian’s internal links](https://obsidian.md/help/links) and [backlinks](https://obsidian.md/help/plugins/backlinks) inform the page and heading picker. A map should say *how* two sources relate, as well as letting the reader move between them. The page, passage and relationship label must remain legible without a visual graph.
+
+### Input qualification for sign-off
+
+On a physical keyboard start from a blank page and type several paragraphs quickly, including accented and composed words. Split a sentence in the middle. Move and extend a selection with Shift and the arrow keys. Cross two paragraphs in Format, undo, then type again before attempting another undo. Check Tab, Shift+Tab and a new row at the end of a table. Open links with two brackets, switch layouts with a selection active and return from a citation. Repeat with a software keyboard, a narrow split and a screen reader. Record the browser, keyboard or input method, operating system, device, build and observed result. Simulated keystrokes do not settle this check.
 
 ### 1. Write a complete document
 

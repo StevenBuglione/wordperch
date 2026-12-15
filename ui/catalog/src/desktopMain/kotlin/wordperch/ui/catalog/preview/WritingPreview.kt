@@ -61,7 +61,7 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
                     if (list) desk.pinned = false
                 }
             }
-            ThreadTitle(if (desk.offline) "Saved on device" else if (n.focus) p.location else
+            ThreadTitle(if (desk.offline) "Offline preview" else if (n.focus) p.location else
                 if (p.author == "Agent") "From Ask" else "Reading journal", 15,
                 modifier = Modifier.weight(1f), color = wp.colors.text2)
             if (!n.focus) {
@@ -76,15 +76,7 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
             else Button(WpIcons.check, "Save draft", solid = true, size = 36) { c.returnToJournal() }
         }
         if (wide && !short) PageTools(c)
-        p.draft.pin?.takeIf { !n.focus }?.let { pinned ->
-            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    ThreadTitle(pinned.sourceLocation,14,color=gold)
-                    WpText(pinned.source,16f,ink,book=true)
-                }
-                Button(WpIcons.x,"Unpin passage",flat=true) { p.draft.pin=null }
-            }
-        }
+        if (!n.focus) PinnedSources(p)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(p.scroll).padding(vertical = if (short) 3.dp else 16.dp)) {
             if (!n.focus) Row(Modifier.fillMaxWidth().heightIn(min=44.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).action("Choose journal",shape) { n.panel=FILING },
@@ -108,9 +100,12 @@ internal fun Document(c: Conversation, modifier: Modifier, list: Boolean) {
                 key(b.text) {
                     if (p.edit.pending && p.edit.anchor(p) === b) RevisionMark(n,before=true)
                     DocumentBlock(c,p,b,i)
+                    if (b.cue.isNotBlank() && !n.focus) StudyPrompt(n,b)
                     if (p.edit.pending && p.edit.anchor(p) === b) RevisionMark(n)
                 }
             }
+            if (!n.focus && p.parts.isEmpty() && p.text.text.isEmpty() && p.guide == null)
+                Link(WpIcons.notebookPen,"Start from a template",false) { n.panel=PATTERN }
             if (p.guide != null) GuideBlock(c,p,checkNotNull(p.guide))
             if (p.thread >= 0) Link(WpIcons.messageCircle, if (desk.offline) "Reconnect to Ask" else "Open conversation") {
                 desk.offline = false

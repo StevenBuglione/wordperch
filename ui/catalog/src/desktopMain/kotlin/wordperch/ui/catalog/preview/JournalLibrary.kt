@@ -137,7 +137,8 @@ internal fun NotebookPlaces(c: Conversation) {
 }
 
 @Composable
-internal fun SaveJournalView(n: Journal, dynamic: Boolean) {
+internal fun SaveJournalView(c: Conversation, dynamic: Boolean) {
+    val n=c.journey.journal
     val lib = n.shelves
     val selected = lib.selection
     if (dynamic) Prose("New matches will appear automatically.")
@@ -167,6 +168,15 @@ internal fun SaveJournalView(n: Journal, dynamic: Boolean) {
             lib.groups[name] = (list + selected).distinct()
             lib.clearSelection()
             n.panel = null
+        }
+        if (selected.size>=2) {
+            Section("Write from these notes")
+            Option("Build a synthesis page","Group by topic, keep the sources and leave space for your own conclusions.",WpIcons.notebookPen) {
+                val page=n.synthesize(name,selected.toList())
+                lib.clearSelection()
+                lib.name.setTextAndPlaceCursorAtEnd("")
+                c.openNote(page)
+            }
         }
         Section("Add topic")
         Field(lib.bulkTag,"Topic for selected notes",icon=WpIcons.bookmark)

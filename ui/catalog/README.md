@@ -42,6 +42,16 @@ To watch the walkthrough, choose **Play Notebook · 5 stories** on desktop. On t
 
 To start directly at a story append `#display=WEB&example=BOOKS&tour=NOTEBOOK&at=8` to the private review URL. Positions are zero-based, so the starts are 0, 8, 16, 24 and 32. Choose a display in the options menu during playback to inspect the same moment elsewhere. Pausing to interact changes just this in-memory session. Seeking reconstructs the selected example.
 
+### Work without playback
+
+- **Capture and connect.** Choose **Start from a template** or type immediately. Type `[[` to find a page, paragraph or heading. Select a sentence and use **Format → Create linked idea** to keep the sentence in place and develop it on a new page.
+- **Write from evidence.** Insert a passage. Open it and choose **Pin above my writing**. Pin a second one to compare. Use **Format → Select across paragraphs** or Ctrl/Command+Shift+A to edit adjacent writing together. Choose **Done** or Ctrl/Command+S. **Undo text edit** protects later changes.
+- **Build a table.** Select a cell. Open the grid button to add, reorder or remove columns and rows. Paste tab-separated lines under **Paste rows**. Tab moves forward and adds a final row. Shift+Tab moves back. Ctrl/Command+Enter adds a row below.
+- **Direct the editor.** Try “Make a section: Evidence”, then “Also add a question: What is missing?” before applying. Change an instruction or say “Cancel” by typing it. Try “Tag: Memory”. No speech is recorded.
+- **Synthesize.** Choose **Select notes** and select two or more entries. Open **Organize → Build a synthesis page**. The original notes remain in place. Inside a page use **Note options → Organize notes** to inspect suggested connections and undo the link or tag.
+- **Explore.** Use **Insert → Research → Idea map**. Pick the starting pages. Select a node, open **Edit connections**, name a relationship and choose a destination. Make a loop or add another book. Try switching to text and following an edge back to the cited passage.
+- **Review.** Fill in the question and notes sections of **Cornell notes**. Choose **Practise this question**. Pick the evidence for this particular answer, check recall and return to the page. **Note options → Preview Markdown** shows how much survives in a readable copy.
+
 ### Try the controls
 
 - Choose the book in the navigator or beside the title of a page. The list closes after selection unless pinned. Use the split-view button to show it again. Drag a divider to resize on wide layouts. A narrower window favors the working margin, with the navigator available over the page. Portrait tablets put the margin below the document. Phones use a dismissible sheet.
@@ -50,9 +60,9 @@ To start directly at a story append `#display=WEB&example=BOOKS&tour=NOTEBOOK&at
 - Choose **Compare** or **Practise** on a saved guide. Both explanations and the question are editable. **Text view** shows a simple alternative. **Keep offline** simulates reopening without a provider.
 - TV offers review with a remote, a sample passage for study and a private handoff. Choose **Talk it through** to see voice options. The tour switches to the simulated phone for personal editing and back to the TV for the public example.
 
-The preview uses authored responses, a drawn waveform, sample books and local editing state. It never starts a real microphone, model or sync service. A reload resets the example. This is a visual and interaction review. Rich text across blocks, ink, real provider actions, durable saves, file round trips and hardware qualification are production work.
+The preview uses authored responses, a drawn waveform, sample books and local editing state. It never starts a real microphone, model or sync service. A reload resets the example. This is a visual and interaction review. Direct selection across embedded items, ink, real provider actions, durable saves, file round trips and hardware qualification are production work.
 
-Render 480 frames with the following command. `WP_NOTE_STEPS=0,2,8` limits the run to selected zero-based positions.
+Render the 480 tour frames with the following command. Use `WP_FLOWS=NOTEBOOK_TOOLS` in its place for 108 additional template, editing, research and study captures. `WP_NOTE_STEPS=0,2,8` limits the run to selected zero-based positions.
 
 ```sh
 WP_CHAT_PREVIEW=journeys WP_FLOWS=NOTEBOOK_TOUR tools/dev/gradlew :ui:catalog:renderParallel -Pshards=6

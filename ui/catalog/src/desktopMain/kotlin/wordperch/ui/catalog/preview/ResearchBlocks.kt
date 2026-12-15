@@ -19,7 +19,7 @@ import wordperch.ui.kit.*
 
 /** Local stand-ins for native interactive answer components. Keep references separate from
  * the editor's own words and preserve a readable representation for every view. */
-internal class ResearchItem(val sources: List<JournalPage>, initial: String, val thread: Int = -1) {
+internal class ResearchItem(pages: List<JournalPage>, initial: String, val thread: Int = -1) {
     var guide by mutableStateOf<JournalPage?>(null)
     var mode by mutableStateOf(initial)
     var index by mutableIntStateOf(0)
@@ -27,9 +27,33 @@ internal class ResearchItem(val sources: List<JournalPage>, initial: String, val
     var expanded by mutableStateOf(false)
     val caption = TextFieldState()
     val name get() = caption.text.toString().ifBlank { mode }
-    val annotations = sources.map { TextFieldState() }
+    val sources = pages.distinct().toMutableStateList()
+    val annotations = sources.map { TextFieldState() }.toMutableStateList()
     val relations = sources.map { TextFieldState("Connects to") }
-    fun words() = listOf(mode, name) + relations.map { it.text.toString() } + annotations.map { it.text.toString() } +
+    val edges = sources.indices.drop(1).map { IdeaEdge(sources.first(),sources[it],relations[it]) }.toMutableStateList()
+    var removed by mutableStateOf<IdeaEdge?>(null)
+    val tree get() = sources.size <= 4 && edges.size == sources.size-1 &&
+        edges.indices.all { edges[it].from === sources.first() && edges[it].to === sources[it+1] && edges[it].label === relations[it+1] }
+
+    fun connect(from: JournalPage, to: JournalPage, label: String): Boolean {
+        if (from !in sources || from === to || label.isBlank()) return false
+        if (edges.any { it.from === from && it.to === to && it.label.text.toString().equals(label.trim(),true) }) return false
+        if (to !in sources) {
+            sources.add(to)
+            annotations.add(TextFieldState())
+        }
+        edges.add(IdeaEdge(from, to, TextFieldState(label.trim())))
+        removed = null
+        return true
+    }
+    fun disconnect(edge: IdeaEdge) {
+        if (edges.remove(edge)) removed = edge
+    }
+    fun restoreEdge() {
+        removed?.let { edges.add(it) }
+        removed = null
+    }
+    fun words() = listOf(mode, name) + edges.map { it.label.text.toString() } + annotations.map { it.text.toString() } +
         sources.flatMap { listOf(it.name, it.source, it.text.text.toString()) }
 }
 private val visualTypes = listOf("Comparison","Timeline","Idea map")
@@ -65,7 +89,7 @@ internal fun ResearchMenu(c: Conversation) {
         n.current.embed(chosen.toList(),mode)
         n.panel=null
     }
-    if (chosen.size<6) {
+    if (mode=="Idea map" || chosen.size<6) {
         Field(query,"Find a source")
         val available=n.library.filter { page -> page !== n.current && page !in chosen &&
             page.searchable().any { it.contains(query.text.trim(),true) } }
@@ -126,8 +150,10 @@ internal fun ResearchBlock(c: Conversation, b: NoteBlock, item: ResearchItem) {
             }
         }
         if(item.plain) {
+            if (item.mode=="Idea map") item.edges.forEach {
+                Prose(it.from.name+"  →  "+it.label.text+"  →  "+it.to.name)
+            }
             entries.indices.forEach {
-                if(it > 0 && item.mode=="Idea map") Prose(entries.first().name+" · "+item.relations[it].text)
                 source(it,Modifier.fillMaxWidth())
             }
         } else when(item.mode) {
@@ -162,7 +188,9 @@ internal fun ResearchBlock(c: Conversation, b: NoteBlock, item: ResearchItem) {
                 }
             }
             else -> {
-                IdeaTree(item) { focus(); item.index=it }
+                if (item.tree) IdeaTree(item) { focus(); item.index=it }
+                else IdeaNetwork(item) { focus(); item.index=it }
+                GraphControls(n,item) { focus() }
                 source(item.index,Modifier.fillMaxWidth(),compact=true)
             }
         }
@@ -192,7 +220,7 @@ private fun IdeaTree(item: ResearchItem, select: (Int) -> Unit) {
         val selected = index == item.index
         val entry = entries[index]
         Row(modifier.heightIn(min=50.dp).background(if(selected) gold.copy(.13f) else tile,shape)
-            .action(entry.name, shape) { select(index) }.padding(horizontal=12.dp,vertical=10.dp),
+            .action("Explore "+entry.name, shape) { select(index) }.padding(horizontal=12.dp,vertical=10.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             if(!entry.loose) Jacket(entry.book,25)
             ThreadTitle(entry.name,16,FontWeight.Medium,Modifier.weight(1f),color=if(selected) gold else ink)

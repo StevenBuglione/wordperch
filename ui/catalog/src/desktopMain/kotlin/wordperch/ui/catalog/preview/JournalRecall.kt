@@ -27,6 +27,18 @@ private fun CardFields(edit: PracticeDraft) {
             edit.answer.setTextAndPlaceCursorAtEnd(page.text.text.toString())
         }
     }
+    val sources = (page.evidence()+listOfNotNull(edit.evidence)).distinct()
+    if (sources.isNotEmpty()) {
+        var choose by remember(edit) { mutableStateOf(false) }
+        Option(edit.evidence?.sourceLocation ?: "Personal note", "Change source", WpIcons.bookOpen) { choose=!choose }
+        if (choose) {
+            Option("My own writing", selected=edit.evidence==null) { edit.evidence=null; choose=false }
+            for (source in sources) Option(source.sourceLocation,source.source,selected=edit.evidence===source) {
+                edit.evidence=source
+                choose=false
+            }
+        }
+    }
     if (edit.canUpdateNote) {
         Option("Also update my note", selected = edit.updateNote) { edit.updateNote = !edit.updateNote }
     }
@@ -50,7 +62,7 @@ internal fun ColumnScope.PracticeEditor(c: Conversation) {
             }
         }
     } else WpText("Add a question and answer to save this card.", 15f, wp.colors.text2)
-    page.practiceSource?.let { Quote(it.sourceLocation, it.source) }
+    edit.evidence?.let { Quote(it.sourceLocation, it.source) }
     val existing = desk.cards.filter { it.page === page }
     if (existing.isNotEmpty()) {
         Section("On this page")
@@ -63,15 +75,15 @@ internal fun ColumnScope.PracticeEditor(c: Conversation) {
 
 private fun RecallPrompt.hint() = when {
     page.guide != null -> "Think about a decision that depends on timing."
-    page.practiceSource?.source == moments[1].passage -> "What had already ended before this scene?"
-    page.practiceSource != null -> "Picture the scene. What changed from the beginning to the end?"
+    evidence?.source == moments[1].passage -> "What had already ended before this scene?"
+    evidence != null -> "Picture the scene. What changed from the beginning to the end?"
     else -> "Recall the moment you stopped to write this note."
 }
 
 @Composable
 private fun PracticeConversation(prompt: RecallPrompt, n: Journal) {
     val page = prompt.page
-    val jory = page.practiceSource?.source == moments[1].passage
+    val jory = prompt.evidence?.source == moments[1].passage
     val guide = page.guide != null
     val follow = n.practice.followUp
     ThreadTitle("Ask   ·   This card", if (wp.isTv) 26 else 16, color = gold)
@@ -82,14 +94,14 @@ private fun PracticeConversation(prompt: RecallPrompt, n: Journal) {
         jory -> "His watch had ended. What does the phrase “no one had asked him to” add to your reading of that choice?"
         guide && follow -> "The map tells Mara how long she has. Which extra detail would she need to know when to set out?"
         guide -> "Elin uses lines on a map to count hours. What becomes impossible once the water rises?"
-        follow && page.practiceSource == null -> "What could you look for in the book to test your answer?"
+        follow && prompt.evidence == null -> "What could you look for in the book to test your answer?"
         follow -> "Which words support your answer, and what part is your interpretation?"
-        page.practiceSource == null -> "Try saying your idea in one sentence. Can you think of an example that would change your mind?"
+        prompt.evidence == null -> "Try saying your idea in one sentence. Can you think of an example that would change your mind?"
         else -> "Look back at the passage. Which detail would you use to explain your answer to someone else?"
     }
     WpText(response, if (wp.isTv) 33f else 21f, ink, book = true, lineHeight = 1.36f)
     if (!follow) ChoicePill("Challenge me") { n.practice.followUp = true }
-    ChoicePill(if (page.practiceSource == null) "See note" else "See source", icon = WpIcons.bookOpen) {
+    ChoicePill(if (prompt.evidence == null) "See note" else "See source", icon = WpIcons.bookOpen) {
         n.desk.excerpt = true
         n.desk.explaining = false
     }
@@ -124,10 +136,10 @@ private fun PracticeDetails(n: Journal, prompt: RecallPrompt, beside: Boolean, m
             }
             d.explaining -> PracticeConversation(prompt, n)
             else -> {
-                val evidence = page.practiceSource
+                val evidence = prompt.evidence
                 if (evidence != null) Quote(evidence.sourceLocation, evidence.source)
                 else if (page.text.text.isBlank()) WpText("No passage attached.", bodySize, wp.colors.text2)
-                if (page.guide != null && !d.sharedSample && n.science in page.links) {
+                if (page.guide != null && !d.sharedSample && n.science in page.links && evidence != null && evidence!==n.science) {
                     n.science.practiceSource?.let { Quote(it.sourceLocation, it.source) }
                 }
                 if (!d.sharedSample && page.text.text.isNotBlank()) {
@@ -180,13 +192,13 @@ private fun PracticeFace(n: Journal, prompt: RecallPrompt, panel: Boolean) {
             }
             done -> Unit
             n.revealed -> {
-                if (page.practiceSource?.source == moments[1].passage && prompt.answer.text.contains("keeping his promise")) {
+                if (prompt.evidence?.source == moments[1].passage && prompt.answer.text.contains("keeping his promise")) {
                     WpText("One interpretation", meta, gold)
                 }
                 WpText(prompt.answer.text.toString(), if (tv) 34f else 21f, wp.colors.text2,
                     Modifier.widthIn(max = if (tv) 940.dp else 600.dp), lineHeight = 1.42f, align = TextAlign.Center)
                 if (!panel) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChoicePill(if (page.practiceSource == null) "Note" else "Source", icon = WpIcons.bookOpen) { d.excerpt = true }
+                    ChoicePill(if (prompt.evidence == null) "Note" else "Source", icon = WpIcons.bookOpen) { d.excerpt = true }
                     ChoicePill("Explain", icon = WpIcons.messageCircle) { d.explaining = true }
                 }
             }

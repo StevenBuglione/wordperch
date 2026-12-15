@@ -182,6 +182,33 @@ def check(page, origin):
     assert not errors, errors
 
 
+def check_notebook_keyboard(browser, origin):
+    """Real Wasm fields, simulated keystrokes and an isolated headless clipboard."""
+    page = browser.new_page(viewport={"width": 1440, "height": 974})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=origin.rstrip("/"))
+    page.goto(origin + "#display=WEB&example=BOOKS&blank=1")
+    page.locator("#splash").wait_for(state="hidden", timeout=30000)
+    page.wait_for_timeout(550)
+    lines = ["The first crossing.", "A second observation.", "Third.", "Fourth.", "Fifth.", "Sixth.", "Seventh."]
+    for i, line in enumerate(lines):
+        if i:
+            page.keyboard.press("Enter")
+        page.keyboard.type(line, delay=8)
+    page.wait_for_timeout(350)
+    page.keyboard.press("Control+Shift+a")
+    page.wait_for_timeout(500)
+    page.keyboard.press("Control+c")
+    page.wait_for_function("async expected => (await navigator.clipboard.readText()) === expected",
+                           arg="\n".join(lines), timeout=5000)
+    page.keyboard.press("Control+b")
+    page.keyboard.press("Control+s")
+    page.wait_for_timeout(350)
+    assert not errors, errors
+    page.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--webkit", action="store_true")
@@ -196,6 +223,8 @@ def main():
                     args=["--enable-unsafe-swiftshader"])
                 page = browser.new_page(viewport={"width": 402, "height": 874}, has_touch=True, is_mobile=True)
                 check(page, f"http://127.0.0.1:{server.server_port}/")
+                if not args.webkit:
+                    check_notebook_keyboard(browser, f"http://127.0.0.1:{server.server_port}/")
                 browser.close()
         finally:
             server.shutdown()

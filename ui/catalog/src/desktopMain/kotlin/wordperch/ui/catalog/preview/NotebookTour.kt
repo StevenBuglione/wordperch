@@ -46,9 +46,18 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
         val p=it.current
         p.insert(blockOf("Heading","What gives time its value?"))
         p.insert(blockOf("Table","Observation").apply {
-            column.setTextAndPlaceCursorAtEnd("Evidence")
-            rows.first().first.setTextAndPlaceCursorAtEnd("A deadline")
-            rows.first().second.setTextAndPlaceCursorAtEnd("The gate closes at high tide.")
+            val grid = checkNotNull(table)
+            val cells = grid.cells
+            if (display.split && !tv) {
+                grid.selected = cells[0][1]
+                grid.addColumn()
+                grid.target = null
+                cells[0][2].setTextAndPlaceCursorAtEnd("Source")
+                cells[1][2].setTextAndPlaceCursorAtEnd("Chapter six")
+            }
+            cells[0][1].setTextAndPlaceCursorAtEnd("Evidence")
+            cells[1][0].setTextAndPlaceCursorAtEnd("A deadline")
+            cells[1][1].setTextAndPlaceCursorAtEnd("The gate closes at high tide.")
         })
     }
     step("Move through the outline") { it.desk.navigator=false;it.desk.show(Margin.OUTLINE) }
@@ -112,6 +121,7 @@ internal fun notebookTour(display: Viewport): List<TourStep> = buildList {
             caption.setTextAndPlaceCursorAtEnd("Time as a promise")
             relations[1].setTextAndPlaceCursorAtEnd("Measured in hours")
             relations[2].setTextAndPlaceCursorAtEnd("Limited by the tide")
+            connect(sources[1],sources[2],"Predicts the crossing")
         }
         it.desk.offline = true
         checkNotNull(it.current.guide).revealed = true

@@ -37,6 +37,31 @@
       }
       groups.get(group).append(new Option(title, key))
     },
+    prose(write) {
+      // Only intercept direct keyboard text for a focused block. IME, paste, mobile
+      // dictation, selection and every other field stay with the platform input service.
+      let key = ''
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey &&
+            !e.shiftKey && e.cancelable && !e.defaultPrevented && !options.open &&
+            $('app').contains(e.target) && write('\n')) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+          return
+        }
+        key = !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && e.key.length === 1 ? e.key : ''
+      }, true)
+      window.addEventListener('keyup', () => { key = '' }, true)
+      window.addEventListener('beforeinput', e => {
+        if (!key || e.isComposing || !e.cancelable || e.defaultPrevented || options.open ||
+            e.inputType !== 'insertText' || e.data !== key || !$('app').contains(e.target)) return
+        key = ''
+        if (write(e.data)) {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }, true)
+    },
     keys(handle) {
       // Leave text composition, review controls and open dialogs with the browser.
       window.addEventListener('keydown', e => {

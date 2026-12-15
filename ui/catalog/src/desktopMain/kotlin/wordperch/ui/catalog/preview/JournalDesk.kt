@@ -75,7 +75,7 @@ internal class JournalEdit {
     var linked by mutableStateOf<JournalPage?>(null)
     var tagged by mutableStateOf(false)
     val count get() = listOf(link, question, topic, reviseWords, session.heading, session.move!=0).count { it }
-    val changed get() = listOfNotNull(inserted, linked, "Time".takeIf { tagged }, suggested.takeIf { changedWords }).size + session.count
+    val changed get() = listOfNotNull(inserted, linked, session.tagName.takeIf { tagged }, suggested.takeIf { changedWords }).size + session.count
     fun interrupt() {
         session.finish("Interrupted")
         stage = VoiceStage.INTERRUPTED
@@ -108,8 +108,8 @@ internal class JournalEdit {
             linked = dest
         }
         if (question) inserted = blockOf("Callout",session.questionText).also { lines.add(position,it) }
-        if (topic && "Time" !in page.topics) {
-            page.extraTags.add("Time")
+        if (topic && session.tagName !in page.topics) {
+            page.extraTags.add(session.tagName)
             tagged = true
         }
         if (changed > 0) {
@@ -131,7 +131,7 @@ internal class JournalEdit {
         }
         reference?.let { lines.remove(it) }
         reference = null
-        if (tagged) page.extraTags.remove("Time")
+        if (tagged) page.extraTags.remove(session.tagName)
         inserted?.takeIf { it.text.text.toString() == session.questionText }?.let { lines.remove(it) }
         session.undo(b,lines)
         page.arrange(lines)
@@ -160,6 +160,7 @@ internal class TideGuide {
 }
 
 internal class RecallPrompt(val page: JournalPage) {
+    var evidence by mutableStateOf(page.draft.active.citation ?: page.practiceSource ?: page.evidence().firstOrNull())
     val question = TextFieldState(when {
         page.guide != null -> guidePrompt
         page.book == 0 && page.chapter == 6 -> "Why did Jory stay at the gate?"
@@ -172,7 +173,8 @@ internal class RecallPrompt(val page: JournalPage) {
     })
 }
 
-internal fun Journal.related(): JournalPage = if (current === science) first else science
+internal fun Journal.related(): JournalPage =
+    matches().firstOrNull()?.page ?: current.links.firstOrNull() ?: library.first { it!==current }
 
 internal fun Journal.collect(page: JournalPage) {
     for (entry in listOf(current, page)) if (entry !in desk.collection) desk.collection.add(entry)
@@ -208,6 +210,6 @@ internal fun Journal.review(c: Conversation) {
 }
 
 
-internal fun Journal.editorLink() = if (current == first) second else related()
+internal fun Journal.editorLink() = if (current == first) second else current.links.firstOrNull() ?: first
 
 internal fun publicPrompt() = JournalPage("A promise kept", NOTE, 0, 6, moments[1].passage).prompt

@@ -49,11 +49,15 @@ internal fun Notebook(c: Conversation, place: Place) {
     val drawer = editing && wide && wantNav && !list && desk.navigator == true && !desk.pinned
     val overlay = margin != null && !dock && !stacked
     Box(Modifier.fillMaxSize().imePadding().background(canvas).onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown || n.panel != null || tv) false
+        if (event.type != KeyEventType.KeyDown || n.panel != null || tv || page.draft.continuous != null) false
         else when {
             event.key == Key.Slash && editing && !n.search && !event.isShiftPressed &&
                 page.draft.typing && page.draft.active.text.text.take(page.draft.active.text.selection.start).toString().substringAfterLast('\n').isBlank() -> { n.panel = INSERT; true }
             !event.isCtrlPressed && !event.isMetaPressed -> false
+            page.draft.typing && event.key == Key.A && event.isShiftPressed && page.writing().isNotEmpty() -> {
+                page.draft.continuous = ContinuousWriting(page).apply { field.edit { selection = androidx.compose.ui.text.TextRange(0,length) } }
+                true
+            }
             event.key == Key.Backslash && wide -> { desk.navigator = !list; desk.pinned = false; true }
             event.key == Key.F -> { desk.show(null); desk.navigator = true; n.search = true; true }
             event.key == Key.N -> { c.newNote(loose = n.book == null); true }
@@ -70,6 +74,13 @@ internal fun Notebook(c: Conversation, place: Place) {
         }
         if (wp.isTv) {
             NotebookTV(c)
+            return@Box
+        }
+        val writing = page.draft.continuous
+        if (writing != null && editing) {
+            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter) {
+                Box(Modifier.widthIn(max=804.dp)) { ContinuousEditor(page,writing) }
+            }
             return@Box
         }
         Column(Modifier.fillMaxSize().then(view.safe)
@@ -300,7 +311,8 @@ internal fun JournalSources(c: Conversation) {
     }
     val passage = n.desk.passage ?: page.practiceSource
     if (passage!=null && passage.source.isNotBlank()) {
-        if (page.draft.pin!==passage) Link(WpIcons.bookmark,"Pin above my writing",false) { page.draft.pin=passage }
+        val pins = page.draft.pins
+        if (passage !in pins && pins.size < 2) Link(WpIcons.bookmark,"Pin above my writing",false) { pins.add(passage) }
         Link(WpIcons.plus,"Insert at cursor",false) { page.insert(NoteBlock("Passage").apply { citation=passage }) }
     }
     val incoming = n.library.filter { page in it.links }

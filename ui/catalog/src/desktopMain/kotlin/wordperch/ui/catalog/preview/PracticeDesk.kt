@@ -10,6 +10,14 @@ internal val JournalPage.practiceSource: JournalPage? get() =
         block.citation?.takeIf { !it.loose && it.source.isNotBlank() }
     }
 
+internal fun JournalPage.evidence(): List<JournalPage> = buildList {
+    if (!loose && source.isNotBlank()) add(this@evidence)
+    for (block in order) {
+        block.citation?.let { add(it) }
+        block.research?.let { addAll(it.sources) }
+    }
+}.filter { !it.loose && it.source.isNotBlank() }.distinct()
+
 /** An editable copy. Closing it never changes the original card, note or quotation. */
 internal class PracticeDraft(
     val card: RecallPrompt,
@@ -18,6 +26,7 @@ internal class PracticeDraft(
 ) {
     val question = TextFieldState(front)
     val answer = TextFieldState(back)
+    var evidence by mutableStateOf(card.evidence)
     val ready get() = question.text.isNotBlank() && answer.text.isNotBlank()
 
     // A selected fragment, duplicate match or a changed paragraph never authorizes a rewrite.
@@ -37,6 +46,7 @@ internal class PracticeDraft(
     fun apply() {
         if (!ready) return
         if (updateNote && canUpdateNote) origin?.text?.setTextAndPlaceCursorAtEnd(noteText())
+        card.evidence=evidence
         card.question.setTextAndPlaceCursorAtEnd(question.text.toString().trim())
         card.answer.setTextAndPlaceCursorAtEnd(answer.text.toString().trim())
     }
@@ -47,8 +57,9 @@ internal data class PracticeAttempt(
     val again: Boolean,
     val question: String = card.question.text.toString(),
     val answer: String = card.answer.text.toString(),
+    val evidence: JournalPage? = card.evidence,
 ) {
-    fun unchanged() = question == card.question.text.toString() && answer == card.answer.text.toString()
+    fun unchanged() = evidence===card.evidence && question == card.question.text.toString() && answer == card.answer.text.toString()
 }
 
 /** Deliberately session-local. A rating describes the version reviewed, not future edits. */

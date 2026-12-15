@@ -11,9 +11,8 @@ import androidx.compose.ui.text.font.*
 internal class NoteBlock(kind: String, val linked: JournalPage? = null, text: TextFieldState = TextFieldState()) {
     var text by mutableStateOf(text)
     var kind by mutableStateOf(kind)
-    val column = TextFieldState()
-    val rows = mutableStateListOf<Pair<TextFieldState, TextFieldState>>()
-    init { if (kind == "Table") rows.add(TextFieldState() to TextFieldState()) }
+    val table = if (kind == "Table") NoteTable(text) else null
+    var cue by mutableStateOf("")
     var folded by mutableStateOf(false)
     var checked by mutableStateOf(false)
     var depth by mutableIntStateOf(0)
@@ -21,9 +20,8 @@ internal class NoteBlock(kind: String, val linked: JournalPage? = null, text: Te
     var destination by mutableStateOf<NoteBlock?>(null)
     var research by mutableStateOf<ResearchItem?>(null)
     val writable get() = kind in proseKinds
-    val label get() = linked?.name ?: research?.name ?: text.text.toString().ifBlank { kind }
-    fun words() = listOf(label, column.text.toString()) +
-        rows.flatMap { listOf(it.first.text.toString(),it.second.text.toString()) } +
+    val label get() = linked?.name ?: research?.name ?: table?.title ?: text.text.toString().ifBlank { cue.ifBlank { kind } }
+    fun words() = listOf(if (text.text.isBlank() && cue.isNotBlank()) "" else label) + table?.words().orEmpty() +
         listOfNotNull(citation?.source) + research?.words().orEmpty()
 }
 internal val proseKinds = listOf("Paragraph", "Heading", "List", "Checklist", "Callout")
@@ -38,7 +36,10 @@ internal class PageDraft(text: TextFieldState) {
     var jumpId by mutableIntStateOf(0)
     var typing by mutableStateOf(false)
     var removed by mutableStateOf<Pair<Int, NoteBlock>?>(null)
-    var pin by mutableStateOf<JournalPage?>(null)
+    val pins = mutableStateListOf<JournalPage>()
+    var continuous by mutableStateOf<ContinuousWriting?>(null)
+    var previousWriting by mutableStateOf<ContinuousWriting?>(null)
+    var notice by mutableStateOf("")
     var match by mutableStateOf("")
     val selected get() = active.text.let { it.text.substring(it.selection.min, it.selection.max) }
     fun jump(block: NoteBlock, write: Boolean = false) {
@@ -64,6 +65,18 @@ internal fun JournalPage.fold(heading: NoteBlock) {
 
 internal fun JournalPage.reveal(block: NoteBlock) {
     order.takeWhile { it !== block }.filter { it.folded && block in section(it) }.forEach { it.folded = false }
+}
+
+internal fun JournalPage.breakLine(b: NoteBlock) {
+    if (b.text.text.isEmpty() && b.kind != "Paragraph") b.kind = "Paragraph"
+    else {
+        b.text.edit {
+            val at = selection.min
+            replace(at, selection.max, "\n")
+            selection = TextRange(at + 1)
+        }
+        splitLines(b)
+    }
 }
 
 /** Enter splits immediately. For multiline paste or composition, wait for input

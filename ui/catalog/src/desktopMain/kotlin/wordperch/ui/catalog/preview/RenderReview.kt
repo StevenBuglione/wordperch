@@ -1,6 +1,8 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,6 +36,24 @@ internal fun renderReview(folder: File) {
         }
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
+            if (only==listOf("NOTEBOOK_TOOLS")) {
+                var index=0
+                for (frame in frames) for (example in Workshop.entries) {
+                    if (index++ % count != shard) continue
+                    val c=example.example()
+                    val companion=frame==Viewport.TV
+                    val display=if (companion) Viewport.PHONE else frame
+                    if (companion) {
+                        c.link=PhoneLink.CONNECTED
+                        c.journey.privateTask=Place.EDITOR
+                    }
+                    val name=frame.name.lowercase()+"-workshop-"+example.name.lowercase()
+                    capture(folder,name,display.w,display.h) {
+                        if (companion) Companion(c,true) else Review(c,display,paper=false,still=true)
+                    }
+                }
+                return
+            }
             val notebook = only == listOf("NOTEBOOK_TOUR")
             if (notebook || only == listOf("ASK_TOUR")) {
                 val stops = System.getenv(if (notebook) "WP_NOTE_STEPS" else "WP_ASK_STEPS")?.split(',')?.map(String::toInt)
@@ -383,5 +403,69 @@ private fun readingRoute(folder: File, shard: Int, count: Int, motion: Boolean) 
                     frame.w*scale, frame.h*scale, scale.toFloat()) { Review(c, frame, paper, true) }
             }
         }
+    }
+}
+
+/** Extra evaluation states, independent of the five scripted stories. */
+private enum class Workshop {
+    START, STUDY, SELECTION, TABLE, SOURCES, SYNTHESIS, CONNECTIONS, RECALL, MARKDOWN;
+    fun example(): Conversation {
+        val c=sampleAt(Place.BOOKS)
+        c.newNote(loose=true)
+        val n=c.journey.journal
+        val p=n.current
+        p.heading.setTextAndPlaceCursorAtEnd("The last crossing")
+        val first="Elin gives Mara time to make a choice."
+        val next="The rising tide sets a deadline."
+        when (this) {
+            START -> n.panel=JournalPanel.PATTERN
+            STUDY -> {
+                p.addPattern(ReadingPattern.CORNELL)
+                p.text.setTextAndPlaceCursorAtEnd("What changes when the water rises?")
+                p.order[3].text.setTextAndPlaceCursorAtEnd("The route across the flats disappears.")
+            }
+            SELECTION -> {
+                p.text.setTextAndPlaceCursorAtEnd(first)
+                p.parts.add(blockOf("Paragraph",next))
+                p.parts.add(blockOf("Paragraph","What would it cost Jory to wait?"))
+                p.draft.continuous=ContinuousWriting(p).apply {
+                    field.edit { selection=TextRange(16,first.length+16) }
+                    emphasize("Highlight")
+                }
+            }
+            TABLE -> {
+                p.text.setTextAndPlaceCursorAtEnd("The hours matter for different reasons.")
+                val b=blockOf("Table","Clue")
+                p.insert(b)
+                val grid=checkNotNull(b.table)
+                grid.controls=true
+                grid.cells[0][1].setTextAndPlaceCursorAtEnd("Meaning")
+                grid.cells[1][0].setTextAndPlaceCursorAtEnd("The watch")
+                grid.cells[1][1].setTextAndPlaceCursorAtEnd("A choice")
+                grid.addRow()
+                grid.cells[2][0].setTextAndPlaceCursorAtEnd("The tide")
+                grid.cells[2][1].setTextAndPlaceCursorAtEnd("A deadline")
+                grid.target=null
+                grid.selected=grid.cells[1][1]
+            }
+            SOURCES -> {
+                p.draft.pins.addAll(listOf(n.first,n.second))
+                p.addPattern(ReadingPattern.ARGUMENT)
+                p.text.setTextAndPlaceCursorAtEnd(first)
+            }
+            SYNTHESIS -> c.openNote(n.synthesize("What sets the deadline?",listOf(n.first,n.second,n.science)))
+            CONNECTIONS -> {
+                p.text.setTextAndPlaceCursorAtEnd(first)
+                n.panel=JournalPanel.ORGANIZE
+            }
+            RECALL,MARKDOWN -> {
+                p.text.setTextAndPlaceCursorAtEnd(next)
+                p.insert(NoteBlock("Passage").apply { citation=n.first })
+                p.insert(NoteBlock("Passage").apply { citation=n.second })
+                if (this==MARKDOWN) n.panel=JournalPanel.MARKDOWN
+                else n.prepareCard("What gives Mara a deadline?\nThe rising tide.")
+            }
+        }
+        return c
     }
 }

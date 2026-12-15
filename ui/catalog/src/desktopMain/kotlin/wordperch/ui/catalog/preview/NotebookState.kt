@@ -68,6 +68,7 @@ internal class JournalPage(
 }
 
 internal enum class JournalPanel(val label: String) {
+    MARKDOWN("Markdown preview"), PATTERN("Page templates"), EXTRACT("Create linked idea"),
     FORMAT("Format"), REFERENCE("Add a passage"), RESEARCH("Research"), FILING("Move to journal"),
     COLLECTIONS("Collections"), SAVE_SEARCH("Save search"), SOURCES("Sources & links"), FILE("File note"), OUTPUT("Export preview"), INSERT("Insert"), INDEX("Browse notebook"), MORE("Note options"),
     TOOLS("Notebook"), FILTER("Filter"), ORGANIZE("Organize notes"), LINK("Link to note"),
@@ -137,8 +138,10 @@ internal class Journal {
     var tvMode by mutableStateOf("")
     var card by mutableIntStateOf(0)
     var revealed by mutableStateOf(false)
-    var organization by mutableStateOf(false)
-    val selectedChanges = mutableStateListOf("Link the two notes", "Add the tag")
+    private var plan: ConnectionPlan? = null
+    fun connections(): ConnectionPlan = plan?.takeIf { it.applied && it.page===current }
+        ?: ConnectionPlan(current,matches()).also { plan=it }
+    fun organize() = connections().toggle()
     val first = pages[0]
     val second = pages[1]
     val science = pages[2]
@@ -193,25 +196,12 @@ internal class Journal {
         pages.add(0, page)
         select(page)
     }
-    private var addedTime = false
-    private var createdLink = false
-    fun organize() {
-        if (organization) {
-            if (createdLink) first.links.remove(science)
-            if (addedTime) first.extraTags.remove("Time")
-        } else {
-            createdLink = "Link the two notes" in selectedChanges && science !in first.links
-            if (createdLink) first.links.add(science)
-            addedTime = "Add the tag" in selectedChanges && "Time" !in first.topics
-            if (addedTime) first.extraTags.add("Time")
-        }
-        organization = !organization
-    }
     fun close(place: Place?): Boolean = when {
         place == DUE && desk.card != null -> closePracticeStep()
         panel != null -> { panel = null; true }
         tvMode.isNotEmpty() -> { tvMode = ""; true }
         place !in listOf(EDITOR, OUTLINE, BOOKS) -> false
+        current.draft.continuous != null -> { current.draft.continuous = null; true }
         focus -> { focus = false; true }
         desk.margin != null -> { desk.show(null); true }
         previousPage != null -> { select(trail.removeLast()); true }
