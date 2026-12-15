@@ -35,7 +35,7 @@ For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-han
 
 ## WordPerch UI and web ownership
 
-The [Flutter migration](docs/contributing/flutter-migration.md) begins with the isolated [comparison Playground](apps/flutter/README.md) in `apps/flutter` (#249 and #250). Keep the Kotlin visual baseline pinned at `0fc2f152`. Use `tools/dev/flutter-review check` and `tools/dev/flutter-review build` for the comparison. Use synthetic fixtures only. Wait for owner review before expanding the conversion. Keep the Kotlin server, existing reader and release pipeline intact through qualification.
+The owner approved the [Flutter migration](docs/contributing/flutter-migration.md) beyond the #250 comparison. Implement the replacement UI in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Keep the Kotlin design baseline pinned at `0fc2f152` and use main for production behavior. Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the comparison. Keep the Playground synthetic. Preserve the Kotlin service and database migrations.
 
 The only supported production web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
 

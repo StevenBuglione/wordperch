@@ -22,7 +22,9 @@ baseline() {
   cd "$k"
   export WP_CHAT_PREVIEW=journeys WP_ASK_STEPS=0,6 WP_NOTE_STEPS=0,1
   unset WP_REVIEW_FRAMES
-  for group in HOME,DETAIL,FOCUS ASK_TOUR NOTEBOOK_TOUR; do
+  local journeys
+  journeys="$(cd "$app" && dart run tool/manifest.dart | python3 -c 'import json,sys; print(",".join(v[1][:-5].upper() for v in json.load(sys.stdin)["scenes"].values() if v[1].endswith("-dark")))')"
+  for group in "$journeys" ASK_TOUR NOTEBOOK_TOUR; do
     WP_FLOWS="$group" tools/dev/gradlew :ui:catalog:renderParallel --console=plain
   done
   cd "$app"

@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import 'app/navigation.dart';
+import 'app/destination.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,12 +17,13 @@ class Reader extends StatefulWidget {
     this.back, {
     super.key,
     this.playing = false,
+    this.startPage = false,
   });
   final Display d;
   final Session data;
   final Open open;
   final VoidCallback back;
-  final bool playing;
+  final bool playing, startPage;
   @override
   State<Reader> createState() => _ReaderState();
 }
@@ -29,7 +33,7 @@ class _ReaderState extends State<Reader> {
   late final words = data.text.split(' ');
   Timer? timer;
   bool get active => timer != null;
-  bool page = false;
+  late bool page = widget.startPage;
   double zoom = 0;
   double drag = 0;
   int start = 0;
@@ -184,6 +188,15 @@ class _ReaderState extends State<Reader> {
             Icons.menu_book,
             () => setState(() => page = true),
             selected: page,
+          ),
+          option(
+            context,
+            'Listen',
+            Icons.headphones,
+            () => context.read<AppNavigation>().go(
+              Destination.listen,
+              id: data.book,
+            ),
           ),
         ],
       ),

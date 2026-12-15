@@ -1,19 +1,72 @@
 // Keep the Dart tests and comparison host on exactly the same dimensions.
-enum Display {
-  phone('iPhone', 402, 874, 54, 34),
-  small('Android phone', 360, 800, 28, 22),
-  landscape('Phone landscape', 874, 402, 0, 21, 54),
-  pad('iPad portrait', 834, 1194, 32, 20),
-  tablet('iPad landscape', 1194, 834, 32, 20),
-  android('Android tablet', 800, 1280, 26, 24),
-  slate('Android landscape', 1280, 800, 26, 24),
-  mini('Small landscape', 1024, 600, 24, 20),
-  large('Large landscape', 1366, 1024, 32, 20),
-  web('Web', 1440, 900),
-  compact('Narrow web', 600, 760),
-  tv('TV', 1920, 1080, 62, 62, 96);
+class Display {
+  static const phone = Display('phone', 'iPhone', 402, 874, 54, 34);
+  static const small = Display('small', 'Android phone', 360, 800, 28, 22);
+  static const landscape = Display(
+    'landscape',
+    'Phone landscape',
+    874,
+    402,
+    0,
+    21,
+    54,
+  );
+  static const pad = Display('pad', 'iPad portrait', 834, 1194, 32, 20);
+  static const tablet = Display('tablet', 'iPad landscape', 1194, 834, 32, 20);
+  static const android = Display(
+    'android',
+    'Android tablet',
+    800,
+    1280,
+    26,
+    24,
+  );
+  static const slate = Display('slate', 'Android landscape', 1280, 800, 26, 24);
+  static const mini = Display('mini', 'Small landscape', 1024, 600, 24, 20);
+  static const large = Display('large', 'Large landscape', 1366, 1024, 32, 20);
+  static const web = Display('web', 'Web', 1440, 900);
+  static const compact = Display('compact', 'Narrow web', 600, 760);
+  static const tv = Display('tv', 'TV', 1920, 1080, 62, 62, 96);
+
+  static const values = [
+    phone,
+    small,
+    landscape,
+    pad,
+    tablet,
+    android,
+    slate,
+    mini,
+    large,
+    web,
+    compact,
+    tv,
+  ];
+  final String name;
+  static Display fromSize(
+    double w,
+    double h, {
+    double top = 0,
+    double bottom = 0,
+    double side = 0,
+    bool tv = false,
+  }) {
+    final preset = tv
+        ? 'tv'
+        : h < 500 && w > h
+        ? 'landscape'
+        : w < 600
+        ? 'phone'
+        : w < 800
+        ? 'compact'
+        : w < h
+        ? 'pad'
+        : 'web';
+    return Display(preset, 'Window', w, h, top, bottom, side);
+  }
 
   const Display(
+    this.name,
     this.label,
     this.w,
     this.h, [
@@ -23,9 +76,10 @@ enum Display {
   ]);
   final String label;
   final double w, h, top, bottom, side;
-  bool get couch => this == tv;
-  bool get mobile => this == phone || this == small || short;
-  bool get short => this == landscape;
+  bool get couch => name == 'tv';
+  bool get mobile => name == 'phone' || name == 'small' || short;
+  bool get short => name == 'landscape';
+  bool get narrow => name == 'compact';
   bool get wide => w >= 1000;
   bool get split => w >= 800 && !short;
   double get header =>

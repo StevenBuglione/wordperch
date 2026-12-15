@@ -297,17 +297,20 @@ class Jacket extends StatelessWidget {
     super.key,
     this.height,
     this.light = false,
+    this.audio = false,
   });
   final int id;
   final double width;
   final double? height;
-  final bool light;
+  final bool light, audio;
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(light ? 0 : width / 22);
-    final slot = (id - 1) % 6;
+    final slot = audio ? id : (id - 1) % 6;
     final image = Image.asset(
-      'assets/${id == 0
+      'assets/${audio
+          ? "audio-review"
+          : id == 0
           ? "river-gate"
           : id <= 6
           ? "library-review"
@@ -338,7 +341,7 @@ class Jacket extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (id == 0)
+              if (!audio && id == 0)
                 image
               else if (id >= 13)
                 TypesetJacket(id, width, artOnly: light)
@@ -378,9 +381,10 @@ class Jacket extends StatelessWidget {
 
 // Blur a small rendering of the selected jacket. Never blur the editor or a screen capture.
 class Light extends StatelessWidget {
-  const Light(this.id, {super.key, this.dim = 0});
+  const Light(this.id, {super.key, this.audio = false, this.dim = 0});
   final int id;
   final double dim;
+  final bool audio;
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: ClipRect(
@@ -402,6 +406,7 @@ class Light extends StatelessWidget {
                     b.maxWidth * .20,
                     height: b.maxHeight * .20,
                     light: true,
+                    audio: audio,
                   ),
                 ),
               ),

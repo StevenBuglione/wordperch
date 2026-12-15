@@ -16,6 +16,7 @@ class ReadingList extends ChangeNotifier {
     _positions[15] = (chapter: 0, word: 5);
   }
   final List<Book> books;
+  int revision = 0;
   final _started = <int>[];
   final _completed = <int>{};
   final _positions = <int, Position>{};
@@ -31,6 +32,7 @@ class ReadingList extends ChangeNotifier {
     _completed.clear();
     _positions.clear();
     bookmarks.clear();
+    revision++;
     notifyListeners();
   }
 
@@ -41,19 +43,20 @@ class ReadingList extends ChangeNotifier {
     if (chapter != null && chapter != at(id).chapter) {
       _positions[id] = (chapter: chapter, word: 0);
     }
+    revision++;
     notifyListeners();
   }
 
   void record(int id, Position mark) {
     if (mark == at(id)) return;
     _positions[id] = mark;
-    notifyListeners();
   }
 
   Completion? finish(int id) {
     if (!_completed.add(id)) return null;
     final rank = _started.indexOf(id);
     _started.remove(id);
+    revision++;
     notifyListeners();
     return (book: id, rank: rank);
   }
@@ -63,6 +66,7 @@ class ReadingList extends ChangeNotifier {
     if (receipt.rank >= 0) {
       _started.insert(receipt.rank.clamp(0, _started.length), receipt.book);
     }
+    revision++;
     notifyListeners();
   }
 

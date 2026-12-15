@@ -611,7 +611,7 @@ class _NotebookState extends State<Notebook> {
     }
     final side = d.short
         ? 64.0
-        : d == Display.compact
+        : d.narrow
         ? 35.0
         : 18.0;
     return Padding(

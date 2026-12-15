@@ -17,7 +17,10 @@ def inspect(page, origin, output, devices):
     expect(page.locator("#device option")).to_have_count(12)
     expect(page.locator("#status")).to_be_hidden(timeout=18000)
     model = page.evaluate("model")
-    assert len(model["displays"]) == 12 and len(model["scenes"]) == 8
+    assert len(model["displays"]) == 12 and set(model["scenes"]) >= {
+        "home", "details", "reader", "playing", "ask", "answer", "notes", "blank",
+        "libraryPage", "author", "series", "find", "timer", "audio", "podcast", "mix",
+    }
     count = 0
     for display in devices or model["displays"]:
         page.select_option("#device", display)

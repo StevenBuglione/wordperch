@@ -398,7 +398,7 @@ class _AskState extends State<Ask> {
         ),
       ],
     );
-    final compactWeb = d == Display.compact;
+    final compactWeb = d.narrow;
     final answer = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
