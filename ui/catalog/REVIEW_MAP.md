@@ -76,7 +76,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Page | #3, #4, #5, #6, #7, #73, #74, #75, #102, #119 | Open the book, select a line or use the reading controls. Back returns Home. Pagination and edge swipes need device work. |
-| Focus | #73, #114 | Start explicitly, change the pivot and return in one step. |
+| Focus | #73, #114 | Start explicitly, adjust WPM, seek by word or sentence and switch mode in the shared bottom pill. |
 | Listen | #56, #73, #104 | Start paused and try playback controls. No speech service. |
 | Read along | #128 | Follow the active word through a sample sentence. Timing is simulated. |
 | Audiobook | #73, #127 | Explore a long listening session. Audio, routes and real playback position remain unconnected. |
@@ -95,7 +95,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Dictionary | #65, #145 | See the local definition first. Save the word with its source. |
 | Translate | #65, #74, #139 | Compare the original with a Spanish or French example and return to the selection. |
 | Illustration | #72 | Keep the visual description separate from its meaning in the book. |
-| People & objects | #65, #217 | Follow a person, map or key into cited context. The existing TV X-Ray baseline timed out. |
+| X-Ray | #65, #217 | From the reader pill, follow a person, map or key into cited context and return paused. |
 | Mentions | #65, #232 | Follow a mention back to a passage. Search uses sample strings. |
 | Chapter end | #24, #61, #62 | A chapter break offers a route into review without starting it automatically. |
 | Recap options | #61, #230 | Choose scope, depth and viewpoint. A saved example remembers the choices. Variants reuse three excerpts. |
@@ -209,7 +209,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 |---|---|---|
 | Ask about a book | #211, #215 | Start a conversation from the current book. |
 | Explain a passage | #48, #60, #74 | Expand a phone sheet or compare a passage and answer side by side. |
-| Conversation | #211, #217, #240 | On phones, try Reply, the model shortcut on the title and the sample usage ring. Wider displays center the discussion with sources and history on demand. |
+| Conversation | #211, #217, #240 | Try the composer’s model pill, the waveform and returning from voice to an unsent reply. Wider displays center the discussion with sources and history on demand. |
 | View source | #22, #66 | Read a cited passage from the same conversation. |
 | Voice | #43, #55, #56, #58, #66 | Silent voice states. No recording, live audio or tool execution. |
 | Listening | #43, #55, #58 | Listening state with simulated response and interruption controls. |

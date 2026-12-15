@@ -84,8 +84,7 @@ internal fun Link(icon: WpIcon, text: String, accent: Boolean = true, initial: B
 
 @OptIn(ExperimentalResourceApi::class)
 internal val cover by lazy {
-    checkNotNull(Conversation::class.java.getResourceAsStream("/river-gate.jpg"))
-        .use { it.readBytes() }.decodeToImageBitmap()
+    fixtureBytes("river-gate.jpg").decodeToImageBitmap()
 }
 
 @Composable

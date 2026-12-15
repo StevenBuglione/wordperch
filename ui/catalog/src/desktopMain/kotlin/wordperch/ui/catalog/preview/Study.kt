@@ -23,8 +23,7 @@ import wordperch.ui.kit.*
 
 @OptIn(ExperimentalResourceApi::class)
 private val illustrations by lazy {
-    checkNotNull(Conversation::class.java.getResourceAsStream("/river-gate-study.jpg"))
-        .use { it.readBytes() }.decodeToImageBitmap()
+    fixtureBytes("river-gate-study.jpg").decodeToImageBitmap()
 }
 
 /** Six illustrations for the fixture book, in reading order by row. Crop inside the engraving edge. */

@@ -95,11 +95,6 @@ private fun Explanation(c: Conversation, modifier: Modifier) {
             Save(c)
         }
         Composer(c)
-        if (!view.short && !view.split) {
-            Spacer(Modifier.height(6.dp))
-            ModelPill(c)
-            Spacer(Modifier.height(6.dp))
-        }
     }
 }
 

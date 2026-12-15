@@ -178,6 +178,15 @@ internal class Journey {
     var chapter by mutableIntStateOf(7)
     var playing by mutableStateOf(false)
     var beat by mutableIntStateOf(0)
+    var wordsPerMinute by mutableIntStateOf(350)
+    var choosingMode by mutableStateOf(false)
+    var adjustingSpeed by mutableStateOf(false)
+    var returnMode by mutableStateOf(Place.PAGE)
+    fun pauseReader() {
+        choosingMode = false
+        adjustingSpeed = false
+        playing = false
+    }
     val title get() = titles[book]
     val query = TextFieldState()
     val mentionQuery = TextFieldState()
@@ -231,6 +240,10 @@ internal class Journey {
     fun show(next: Place) {
         if (next.adminOnly && !isAdmin) return
         confirmation = null
+        if (current in readingPlaces && next != current) {
+            returnMode = checkNotNull(current)
+            pauseReader()
+        }
         if (next.shelf == Shelf.PERSONAL) settingsPage = next
         if (next.shelf == Shelf.OPERATIONS) adminPage = next
         if (next == Place.SETTINGS) settingsPage = Place.READING_PREFS
@@ -261,6 +274,8 @@ internal class Journey {
     }
 
     fun back() {
+        if (choosingMode) { choosingMode = false; return }
+        if (adjustingSpeed) { adjustingSpeed = false; return }
         if (confirmation != null) { confirmation = null; return }
         if (away) { away = false; return }
         if (current in listOf(Place.FOCUS, Place.LISTEN, Place.PLAYER, Place.ALONG, Place.PAGE)) {

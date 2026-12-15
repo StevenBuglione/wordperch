@@ -166,7 +166,9 @@ private fun ReaderPreferences(c: Conversation, p: Place) {
             if (p == READING_PREFS) {
                 c.to(TYPEFACE,"Page style and font library",WpIcons.type)
                 Section("Reading modes")
-                j.cycleRow("focusRate","Focus speed","300 words per minute","350 words per minute","400 words per minute")
+                Item("Focus speed", j.wordsPerMinute.toString() + " words per minute", WpIcons.wholeWord) {
+                    j.wordsPerMinute = readingSpeeds.firstOrNull { it > j.wordsPerMinute } ?: readingSpeeds.first()
+                }
                 c.to(DISPLAY,"Pivot and progress colors",WpIcons.eye)
                 c.to(SOUND,"Voice, music and speed",WpIcons.headphones)
             } else {

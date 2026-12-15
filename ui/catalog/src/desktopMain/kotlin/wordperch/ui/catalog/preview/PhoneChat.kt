@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -21,7 +20,7 @@ import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
 import wordperch.ui.tokens.Mode
 
-internal val chatPaper @Composable get() = if (wp.mode == Mode.DARK) Color(0xff191919) else canvas
+internal val chatPaper @Composable get() = canvas
 internal val chatMuted @Composable get() = ink.copy(.64f)
 
 @Composable
@@ -129,6 +128,12 @@ internal fun PhoneChatPage(c: Conversation, art: Boolean, visual: Boolean) {
     val short = view.short
     val showComposer = !visual || c.lab.tray == null || c.lab.tray == Tray.VOICE
     val j = c.journey
+    if (wp.mode == Mode.DARK) {
+        WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize().graphicsLayer {
+            alpha = if (inbox || start) .63f else .26f
+        })
+        Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, canvas))))
+    }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().height(if (short) 52.dp else 62.dp),
@@ -145,23 +150,20 @@ internal fun PhoneChatPage(c: Conversation, art: Boolean, visual: Boolean) {
                     c.question != null -> c.question!!.substringAfterLast('\n')
                     else -> c.topic.title
                 }
-                Box(Modifier.weight(1f).height(48.dp).action("Choose model") { c.panel = Panel.MODEL }
-                    .padding(horizontal = 12.dp), Alignment.CenterStart) {
+                Column(Modifier.weight(1f).heightIn(min = 44.dp).action("Reading context") { c.panel = Panel.SCOPE }
+                    .padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
                     ThreadTitle(title, 17, FontWeight.SemiBold)
+                    ThreadTitle(if (visual) c.bookContext else c.scope, 13, color = wp.colors.text2)
                 }
             }
-            if (start) ModelPill(c)
-            else Row(Modifier.phoneGlass().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (inbox) {
-                    Button(WpIcons.search, "Search conversations", flat = true) {
-                        c.focusSearch = true
-                        c.panel = Panel.HISTORY
-                    }
-                } else if (visual) {
-                    AnswerActions(c)
-                } else UsageButton(c)
-                if (!visual) Button(WpIcons.ellipsis, "Chat options", flat = true) { c.panel = Panel.CHAT_MENU }
-            }
+            if (visual) AnswerActions(c)
+            else if (inbox) Row(Modifier.glass().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(WpIcons.search, "Search conversations", flat = true) {
+                    c.focusSearch = true
+                    c.panel = Panel.HISTORY
+                }
+                Button(WpIcons.ellipsis, "Chat options", flat = true) { c.panel = Panel.CHAT_MENU }
+            } else Button(WpIcons.ellipsis, "Chat options") { c.panel = Panel.CHAT_MENU }
         }
         val still = wp.reduceMotion
         val page = remember(inbox, start) { Animatable(if (still) 1f else 0f) }
@@ -195,50 +197,17 @@ private fun PhoneCircle(icon: WpIcon, label: String, onClick: () -> Unit) {
     }
 }
 
-// A synthetic allowance, kept separate from reading progress and provider credentials.
-private const val SAMPLE_USAGE = 87
-
-@Composable
-private fun UsageButton(c: Conversation) {
-    val foreground = gold
-    val track = hairline
-    Box(Modifier.size(44.dp).semantics { stateDescription = "Sample plan, $SAMPLE_USAGE% used" }
-        .action("Usage") { c.panel = Panel.USAGE }, Alignment.Center) {
-        Canvas(Modifier.size(28.dp)) {
-            val stroke = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(track, style = stroke)
-            drawArc(foreground, -90f, SAMPLE_USAGE * 3.6f, false, style = stroke)
-        }
-        WpText(SAMPLE_USAGE.toString(), 11f, ink, weight = FontWeight.Medium)
-    }
-}
-
-@Composable
-internal fun PhoneUsage(c: Conversation) {
-    Group {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("Weekly allowance", 20f, ink, weight = FontWeight.Medium)
-            WpText("$SAMPLE_USAGE% used  ·  Sample plan", 17f, wp.colors.text2)
-            Box(Modifier.fillMaxWidth().height(7.dp).background(hairline, pill)) {
-                Spacer(Modifier.fillMaxHeight().fillMaxWidth(SAMPLE_USAGE / 100f).background(gold, pill))
-            }
-        }
-        Option("Answer details", models[c.model].first, WpIcons.info) { c.visit(RECEIPT) }
-    }
-}
-
 @Composable
 internal fun PhoneChatOptions(c: Conversation) {
     Group {
-        Option("Model", icon = WpIcons.sparkles, value = models[c.model].first) { c.panel = Panel.MODEL }
-        Option("Reading context", c.scope, WpIcons.bookOpen) { c.panel = Panel.SCOPE }
+
+        if (!c.inbox && c.surface == Surface.ASK) Option("Reading context", c.scope, WpIcons.bookOpen) { c.panel = Panel.SCOPE }
         if (c.inbox) {
             Option("Sort and filter", icon = WpIcons.list) { c.panel = Panel.FILTERS }
             Option("Temporary chat", "Stay out of recent chats", WpIcons.lock) {
                 c.startTemporary()
             }
         } else {
-            Option("Start voice", icon = WpIcons.audioLines) { c.talk() }
             Option("Show the connections", icon = WpIcons.users) {
                 c.panel = null
                 c.visualQuestion("How are they connected on the map?")
@@ -270,17 +239,6 @@ internal fun PhoneChatFilters(c: Conversation) {
         j.cycleRow("chatSort", "Sort", "Last updated", "Title", "Oldest first")
         j.cycleRow("accountFilter", "Account", "All", "ChatGPT", "Claude")
         j.switch("With study cards")
-    }
-}
-
-@Composable
-internal fun ChatKey(icon: WpIcon, label: String, action: (() -> Unit)?) {
-    val target = if (action == null) Modifier.semantics { contentDescription = label; disabled() }
-        else Modifier.action(label, click = action)
-    Box(Modifier.size(44.dp).then(target), Alignment.Center) {
-        Box(Modifier.size(36.dp).background(ink.copy(.078f), pill), Alignment.Center) {
-            WpIconView(icon, 20f, if (action == null) ink.copy(.32f) else ink)
-        }
     }
 }
 

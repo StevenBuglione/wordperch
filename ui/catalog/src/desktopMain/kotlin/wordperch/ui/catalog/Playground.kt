@@ -339,7 +339,7 @@ private fun IntelligencePlayground() {
     var frame by remember { mutableStateOf(Viewport.PHONE) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf("Chat & voice") }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.CHATS)) }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.FOCUS)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
@@ -389,6 +389,8 @@ private fun IntelligencePlayground() {
                 }
             }
             Label("Review shortcuts")
+            Pick("Focus reader", conversation.journey.current == ReviewPlace.FOCUS) { conversation = sampleAt(ReviewPlace.FOCUS) }
+            Pick("X-Ray", conversation.journey.current == ReviewPlace.XRAY) { conversation = sampleAt(ReviewPlace.FOCUS).also { it.journey.show(ReviewPlace.XRAY) } }
             Pick("Chats", conversation.journey.current == ReviewPlace.CHATS && conversation.panel == null) {
                 conversation = sampleAt(ReviewPlace.CHATS)
             }

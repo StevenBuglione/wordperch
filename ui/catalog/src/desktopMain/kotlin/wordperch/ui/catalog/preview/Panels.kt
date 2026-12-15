@@ -127,7 +127,6 @@ internal fun PanelContent(c: Conversation, panel: Panel) {
                 }
                 Panel.CHAT_MENU -> PhoneChatOptions(c)
                 Panel.FILTERS -> PhoneChatFilters(c)
-                Panel.USAGE -> PhoneUsage(c)
                 Panel.ADD -> AddContext(c)
                 Panel.NOTE -> {
                     WpText(BOOK, 26f, ink, book = true)

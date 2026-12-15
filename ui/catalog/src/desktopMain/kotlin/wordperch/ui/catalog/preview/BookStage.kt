@@ -20,8 +20,7 @@ import wordperch.ui.tokens.Mode
 
 @OptIn(ExperimentalResourceApi::class)
 internal val panorama by lazy {
-    checkNotNull(Conversation::class.java.getResourceAsStream("/river-gate-wide.jpg"))
-        .use { it.readBytes() }.decodeToImageBitmap()
+    fixtureBytes("river-gate-wide.jpg").decodeToImageBitmap()
 }
 
 /** One book, two levels of contrast. Keep the artwork mounted as a question becomes an answer. */

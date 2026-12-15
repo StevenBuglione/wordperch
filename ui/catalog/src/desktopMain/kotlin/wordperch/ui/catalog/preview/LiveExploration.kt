@@ -188,7 +188,6 @@ private fun DiscussionHeader(c: Conversation, private: Boolean, docked: Boolean)
                 meta - 2, wp.colors.text2)
         }
         if (!private && !overlay) {
-            if (!tv && docked) Button(adjust, "Choose model", flat = true) { c.panel = Panel.MODEL }
             if (tv) Button(WpIcons.smartphone, if (b.paired) "Disconnect" else "Use phone", size = size, glyph = 30) {
                 b.paired = !b.paired
             }

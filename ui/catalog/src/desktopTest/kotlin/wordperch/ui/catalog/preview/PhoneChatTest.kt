@@ -54,8 +54,7 @@ class PhoneChatTest {
         val c = sampleAt(CHATS)
         setContent { Review(c, Viewport.PHONE, paper = false, still = true) }
         fun tap(label: String) = onNodeWithContentDescription(label).performClick()
-        tap("Chat options")
-        tap("Model")
+        tap("Choose model")
         tap("Opus 5.5")
         runOnIdle { assertEquals(1, c.model); assertTrue(c.inbox) }
         tap("Options for Mara and the key")
@@ -65,8 +64,9 @@ class PhoneChatTest {
         onNodeWithText("Mara and the key").assertDoesNotExist()
         tap("Archived")
         tap("Mara and the key")
-        tap("Usage")
-        onNodeWithText("Weekly allowance").assertIsDisplayed()
+        onNodeWithContentDescription("Usage").assertDoesNotExist()
+        tap("Choose model")
+        onNodeWithText("Model").assertIsDisplayed()
         onRoot().performKeyInput { pressKey(Key.Escape) }
         onNodeWithText(Topic.KEY.answer).assertIsDisplayed()
     }

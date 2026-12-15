@@ -1,6 +1,6 @@
 # WordPerch design review
 
-This optional Playground mode uses Kotlin and Compose Desktop with the WordPerch kit, fonts and gestures.
+This optional Playground mode uses Kotlin and Compose Multiplatform with the WordPerch kit, fonts and gestures.
 It starts before the usual Playground loads its fixture, sessions or local cover directory. There is no
 service connection, microphone, speech output or account access. The models, plans, dictation and replies
 are examples. The fictional book uses a generated cover, an optional panorama, six study illustrations and six additional fictional jackets in `src/desktopMain/resources`.
@@ -17,16 +17,38 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Design review** opens on **Chats** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens on **Focus** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set come from the design catalog.
+
+## Try the reader
+
+Open **Focus**. The mode button at the left of the bottom pill opens Page, Focus and Listen. That pill also contains X-Ray, Display and Chat. The chapter control at the top opens Contents. Try switching modes halfway through the sample, looking up a character, or asking about the passage. The position stays put and playback waits for you to start it again.
+
+- Tap the word or Play to start. Use the curved arrows to step by sentence, swipe horizontally on the word to step by word or drag the progress line to seek.
+- Tap minus or plus to change speed by 25 words per minute. Tap the WPM number to choose a preset or drag the slider between 150 and 900 WPM. A vertical swipe on the word also adjusts speed.
+- In Focus on desktop, use Space to play or pause, Left and Right to step by sentence, and Up and Down to adjust speed. Escape dismisses the open menu first.
+
+## Review on a phone over Tailscale
+
+On the NixOS workstation with user services and Tailscale available, run these commands from the checkout root as needed.
+
+```sh
+tools/dev/design-review start
+tools/dev/design-review status
+tools/dev/design-review stop
+```
+
+**Start** builds the isolated Kotlin/Wasm review, verifies the distribution, copies a snapshot outside the build directory and prints its private Tailscale address. Run it again to refresh the snapshot or after reboot. **Status** checks the response. **Stop** stops the review user service. The preview binds only to the Tailscale IPv4 address on port 19036 and checks that each peer belongs to the host’s Tailscale user. It uses HTTP inside Tailscale’s encrypted connection. It does not configure Serve or Funnel. The normal web build and the household reader have separate origins and assets.
+
+Open the printed link in Safari with Tailscale connected to the same account. The first menu changes the display while keeping your place. The second starts an example. Under **…** try **Book to chat demo** or **Ideas demo**, then pause and step through the sequence. In a paired TV example switch between **Show phone** and **Show TV**. **Copy review link** includes the starting example, frame and appearance choices. Include the last action you took when reporting a problem. Drafts and taps stay in memory and reload resets the example.
 
 ## Review phone navigation and chat
 
 The four phone tabs stay in the same order on Home, Library, Chats and Notebook. Only the selected icon has a background. In landscape the composer shares the bottom row with the tabs.
 
 1. In **Chats**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
-2. Open **Mara and the key**. Tap the title to choose a model, the ring for sample usage, or the ellipsis for options. Try the citation, Copy, read aloud, save and quiz actions. Copy writes the selected response to the desktop clipboard. Voice and usage are simulated.
+2. Open **Mara and the key**. Tap the model pill in the composer. Try the waveform to start a voice session, then return to your draft. The ellipsis opens conversation options. Try the citation, Copy, read aloud, save and quiz actions. Voice and dictation are simulated.
 3. Type a reply and switch to Library, then Chats. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
 4. Send “Why the key?” to open the illustrated relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
 5. Switch to the smaller Android phone and phone landscape. Check the composer, clipped long titles, hit areas and the last row of the scrolled list in both appearances.
@@ -136,5 +158,4 @@ The journeys pass writes 4,098 captures under `ui/catalog/build/catalog/journeys
 The original conversation and study pass writes 879 stills in `ui/catalog/build/catalog/intelligence`. These include
 twelve device frames, nine controller views and 56 artwork fallbacks. The motion, paired,
 study-motion, explorer-motion and brainstorm-motion passes write silent PNG sequences at 30 fps (240, 360, 600, 492 and 975 frames respectively).
-All are Compose Desktop captures. Native keyboards, physical remotes, Wasm, audio, private
-account boundaries and real pairing require separate checks.
+All are Compose Desktop captures. The separate browser review uses Kotlin/Wasm. Native keyboards, physical remotes, Safari on hardware, audio, private account boundaries and real pairing require separate checks.

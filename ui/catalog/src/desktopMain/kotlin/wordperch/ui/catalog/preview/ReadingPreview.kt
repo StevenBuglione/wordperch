@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -36,60 +37,54 @@ private val rates = listOf("1×", "1.25×", "1.5×", "2×")
 private val styles = listOf("Original", "Amber", "Sea glass", "Lilac", "Rose")
 
 @Composable
-private fun PlayerBar(c: Conversation, p: Place) {
+private fun PlayerBar(c: Conversation) {
     val j = c.journey
     val playing = j.playing
     val size = if (wp.isTv) 80 else if (view.short) 48 else 56
     val accent = if (j.pick("line") == 0) gold else hues[j.pick("line") - 1]
-    val words = j.sampleText.split(" ")
-    val progress = .36f + .46f * j.beat / words.size
-    val chapter = p == PAGE
+    val words = j.readerText.split(" ")
     val scale = if (wp.isTv) 1.5f else 1f
     Column(Modifier.widthIn(max = if (wp.isTv) 990.dp else 626.dp).fillMaxWidth().padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!chapter) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WpText("4:" + (18 + j.beat).toString(), meta - 1, dim)
-            Box(Modifier.weight(1f).height((4 * scale).dp).background(ink.copy(.21f), pill)) {
-                Spacer(Modifier.fillMaxHeight().fillMaxWidth(progress).background(accent, pill))
-            }
-            WpText("12:08", meta - 1, dim)
-        }
+        WordScrubber(j, words.size, accent)
         Spacer(Modifier.height(if (view.short) 4.dp else 12.dp))
-        Row(Modifier.glass().padding(horizontal = if (small) 6.dp else 14.dp, vertical = 5.dp),
+        Row(Modifier.padding(horizontal = if (small) 6.dp else 14.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(
                 if (wp.isTv) 28.dp else if (small) 6.dp else 18.dp)) {
             @Composable fun control(icon: WpIcon, label: String, action: () -> Unit) {
                 Button(icon, label, flat = true, size = (44 * scale).toInt(), glyph = (21 * scale).toInt(), click = action)
             }
-            if (chapter) {
-                control(WpIcons.list, "Chapters") { c.visit(QUEUE) }
-                control(WpIcons.type, "Display") { c.visit(DISPLAY) }
-                Button(WpIcons.headphones, "Listen", solid = true, size = size, glyph = size/2, initial = !j.selecting) { c.visit(LISTEN) }
-                control(WpIcons.wholeWord, "Focus") { c.visit(FOCUS) }
-                control(WpIcons.messageCircle, if (c.canResumeBookChat) "Resume chat" else "Chat") { c.askFromPage() }
-            } else {
-                control(WpIcons.list, "Chapters") { c.visit(QUEUE) }
-                control(WpIcons.rotateCcw, "Back a phrase") { j.beat = (j.beat - 4).coerceAtLeast(0) }
-                Button(if (playing) WpIcons.pause else WpIcons.play, if (playing) "Pause" else "Play",
-                    solid = true, size = size, glyph = size / 2, initial = true) {
-                    if (j.beat == words.lastIndex) j.beat = 0
-                    j.playing = !playing
-                    c.lab.pausedSuggestion = playing && j.book==0 && j.chapter==7 &&
-                        c.lab.suggestionMode==2 && !c.lab.dismissed
-                }
-                control(WpIcons.rotateCw, "Next phrase") { j.beat = (j.beat + 4).coerceAtMost(words.lastIndex) }
-                control(WpIcons.ellipsis, "Playback settings") { c.visit(if (p == FOCUS) DISPLAY else SOUND) }
+            Box(Modifier.size((44 * scale).dp).action("Narration speed") { j.cycle("rate", 4) }, Alignment.Center) {
+                WpText(rates[j.pick("rate")], 15f * scale, ink, weight = FontWeight.Medium)
             }
+            control(WpIcons.rotateCcw, "Back a phrase") { j.beat = (j.beat - 4).coerceAtLeast(0) }
+            Button(if (playing) WpIcons.pause else WpIcons.play, if (playing) "Pause" else "Play",
+                solid = true, size = size, glyph = size / 2, initial = true) {
+                if (!playing && j.beat == words.lastIndex) j.beat = 0
+                j.playing = !playing
+                c.lab.pausedSuggestion = playing && j.book==0 && j.chapter==7 &&
+                    c.lab.suggestionMode==2 && !c.lab.dismissed
+            }
+            control(WpIcons.rotateCw, "Next phrase") { j.beat = (j.beat + 4).coerceAtMost(words.lastIndex) }
+            control(WpIcons.ellipsis, "Playback settings") { c.visit(SOUND) }
         }
     }
 }
 
 @Composable
 internal fun ReadingPage(c: Conversation, p: Place) {
+    val menu = c.journey.choosingMode && p in readingPlaces
+    Box(Modifier.fillMaxSize().then(if (menu) Modifier.clearAndSetSemantics {} else Modifier)) {
+        ReadingContent(c, p)
+    }
+    if (menu) ModeMenu(c, p)
+}
+
+@Composable
+private fun ReadingContent(c: Conversation, p: Place) {
     val j = c.journey
-    val text = j.sampleText
-    val words = text.split(' ')
+    val text = j.readerText
+    val words = remember(text) { text.split(' ') }
     val index = j.beat.coerceIn(words.indices)
     val active = words[index]
     val isPlayer = p == PLAYER || p == LISTEN
@@ -97,22 +92,24 @@ internal fun ReadingPage(c: Conversation, p: Place) {
     val chatting = c.lab.visible && c.lab.reader
     val marked = chatting || j.selecting
     val accent = if (j.pick("pivot") == 0) gold else hues[j.pick("pivot") - 1]
-    LaunchedEffect(j.playing, p) {
+    LaunchedEffect(j.playing, p, j.wordsPerMinute, text) {
         while (j.playing && p != PAGE) {
-            delay(if (p == FOCUS) listOf(200L,171L,150L)[j.pick("focusRate")] else 470L - j.pick("rate") * 70)
+            val delayMs = if (p == FOCUS) 60_000L / j.wordsPerMinute else 470L - j.pick("rate") * 70
+            delay(delayMs)
             if (j.beat >= words.lastIndex) { j.playing = false; break }
             j.beat++
         }
     }
     if (isPlayer) CoverLight(j.book,false)
     when (p) {
+        FOCUS -> FocusReader(c, words, index, accent, chatting)
         WRIST, DRIVE -> RemotePlayer(c, p == WRIST, words.lastIndex)
         QUEUE -> Shell(c, "Contents", j.title, "Chapter " + j.chapter + " of " + chapters.size, WpIcons.list) {
             chapters.forEachIndexed { i, chapter ->
                 Item((i + 1).toString() + "   " + chapter, checked = j.chapter == i + 1, first = i == 0) {
                     j.chapter = i + 1
                     j.beat = 0
-                    c.visit(PAGE)
+                    c.visit(j.returnMode)
                 }
             }
             c.to(BOOKMARKS,icon=WpIcons.bookmark)
@@ -146,23 +143,18 @@ internal fun ReadingPage(c: Conversation, p: Place) {
         }
         else -> Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Top(c, if (p == PAGE) j.title else p.label) {
-                if (p != PAGE) Button(WpIcons.messageCircle,
-                    if (c.lab.parked) "Resume chat" else "Chat", size = if (tv) 62 else 44) { c.askFromPage() }
-                Button(if (j.enabled("Bookmark")) WpIcons.check else WpIcons.bookmark, "Bookmark", flat = true,
-                    size = if (tv) 62 else 44) { j.toggle("Bookmark") }
-            }
+            if (!chatting) ReaderHeader(c)
             Box(Modifier.weight(1f).fillMaxWidth(), if (chatting && !ideaSplit) Alignment.TopCenter else Alignment.Center) {
-                if (p == FOCUS) {
-                    WpText(active, if (tv) 114f else if (small) 42f else 75f, ink,
-                        spans = listOf(active.length/2..active.length/2 to SpanStyle(color = accent)), book = true)
-                } else if (isPlayer) {
+                if (isPlayer) {
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=6.dp),
                         horizontalAlignment=Alignment.CenterHorizontally) {
-                        Jacket(j.book,when { tv -> 292;view.short -> 63;view.wide -> 201;view.split -> 253;else -> 170 })
-                        WpText(j.title, titleSize, ink, Modifier.padding(top=gap*.64f),book = true,
-                            align=androidx.compose.ui.text.style.TextAlign.Center)
-                        WpText("Chapter " + j.chapter + " · " + chapters[j.chapter-1], meta + 2, wp.colors.text2, Modifier.padding(vertical = 8.dp))
+                        val compact = view.h <= 640
+                        Jacket(j.book, when { tv -> 292; view.short -> 40; compact -> 125; view.wide -> 201; view.split -> 253; else -> 170 })
+                        if (!compact) {
+                            WpText(j.title, titleSize, ink, Modifier.padding(top = gap * .64f), book = true,
+                                align = androidx.compose.ui.text.style.TextAlign.Center)
+                            Spacer(Modifier.height(gap))
+                        }
                         if (tv) TvButton(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
                         else Link(WpIcons.bookOpen, "Read along") { c.visit(ALONG) }
                     }
@@ -177,11 +169,9 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     if (j.selecting) SelectionMenu(c)
                     val start = words.take(index).sumOf { it.length + 1 }
                     WpText(text, size, ink, Modifier.action("Select passage", shape) { j.playing = false; j.selecting = !j.selecting }.padding(vertical = gap),
-                        book = j.pick("face")==0, lineHeight = height, marks = if (marked) listOf(text.indices) else emptyList(),
-                        mark = gold.copy(.23f), spans = if (p == ALONG) listOf(
+                        book = j.pick("face")==0, lineHeight = height, marks = if (marked) listOf(j.sampleText.indices) else emptyList(),
+                        mark = gold.copy(.23f), spans = if (p == ALONG || p == PAGE && index > 0 && !marked) listOf(
                             (start until start + active.length) to SpanStyle(background = gold.copy(.32f), fontWeight = FontWeight.Bold)) else emptyList())
-                    if (j.book == 0 && j.chapter == 7) WpText("The ferry bell sounded twice. She folded the paper along its old crease and pressed it into his hand.",
-                        size, ink, book = j.pick("face")==0, lineHeight = height)
                 }
             }
             if (!j.playing && p!=PAGE && c.lab.pausedSuggestion) {
@@ -193,7 +183,8 @@ internal fun ReadingPage(c: Conversation, p: Place) {
                     }
                 }
             }
-            if (!chatting) PlayerBar(c, p)
+            if (!chatting && p != PAGE) PlayerBar(c)
+            if (!chatting) ReaderDock(c, p)
         }
     }
 }

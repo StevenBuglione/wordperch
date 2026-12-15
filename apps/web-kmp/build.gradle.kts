@@ -14,7 +14,10 @@ plugins {
 // A separate local executable keeps experimental voice out of the distributed reader.
 val voiceLab = providers.gradleProperty("wordperchVoiceLab").orNull == "true"
 val approval = providers.gradleProperty("wordperchApproval").orNull == "true"
-require(!voiceLab || !approval)
+// A separate, synthetic-only build of the catalog. Never overlay the shipping reader or its cache.
+val designReview = providers.gradleProperty("wordperchDesignReview").orNull == "true"
+require(listOf(voiceLab, approval, designReview).count { it } <= 1)
+if (designReview) layout.buildDirectory.set(layout.projectDirectory.dir("build/designReview"))
 if (voiceLab) layout.buildDirectory.set(layout.projectDirectory.dir("build/voiceLab"))
 if (approval) layout.buildDirectory.set(layout.projectDirectory.dir("build/approval"))
 
@@ -45,6 +48,19 @@ kotlin {
     sourceSets {
         if (voiceLab) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/voiceLab/kotlin"))
         if (approval) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/approval/kotlin"))
+        if (designReview) {
+            val catalog = rootProject.file("ui/catalog/src/desktopMain")
+            wasmJsMain.get().apply {
+                kotlin.setSrcDirs(listOf("src/designReview/kotlin", catalog.resolve("kotlin/wordperch/ui/catalog/preview")))
+                kotlin.exclude("**/DesktopFixtures.kt", "**/RenderReview.kt")
+                resources.srcDirs("src/designReview/resources", catalog.resolve("resources"))
+                val shippingHost = project.file("src/wasmJsMain/resources")
+                resources.exclude { it.file.startsWith(shippingHost) }
+                resources.include("composeResources/**", "index.html", "review.js", "river-gate.jpg", "river-gate-wide.jpg",
+                    "river-gate-study.jpg", "harbour.jpg", "audio-review.jpg", "library-review.jpg")
+                dependencies { implementation(libs.compose.components.resources) }
+            }
+        }
         wasmJsMain.dependencies {
             implementation(project(":ui:screens"))
             implementation(libs.compose.runtime)
@@ -95,15 +111,24 @@ tasks.register("verifyWebDistribution") {
         val root = distribution.get().asFile
         val index = root.resolve("index.html").readText()
         val loader = root.resolve("wordperch.js")
-        val worker = root.resolve("sw.js")
-        for (script in listOf(loader, worker)) {
-            check(script.length() > 0 && script.name in index) { "Missing or unreferenced script: ${script.name}" }
-        }
-        val manifest = root.resolve("manifest.webmanifest")
-        check(manifest.name in index && manifest.isFile)
-        for (asset in listOf("tab-16", "tab-32", "apple-touch-icon", "app-192", "app-512", "maskable-512")) {
-            val path = "brand/$asset.png"
-            check(root.resolve(path).length() > 0 && (path in index || path in manifest.readText())) { "Missing web icon: $path" }
+        if (designReview) {
+            check(root.resolve("review.js").length() > 0 && "review.js" in index && loader.length() > 0)
+            check(!root.resolve("sw.js").exists() && !root.resolve("manifest.webmanifest").exists())
+            check(root.listFiles().orEmpty().count { it.extension == "jpg" } == 6)
+            for (face in listOf("inter", "newsreader")) {
+                check(root.resolve("composeResources/wordperch.ui.kit.resources/font/$face.ttf").length() > 0)
+            }
+        } else {
+            val worker = root.resolve("sw.js")
+            for (script in listOf(loader, worker)) {
+                check(script.length() > 0 && script.name in index) { "Missing or unreferenced script: ${script.name}" }
+            }
+            val manifest = root.resolve("manifest.webmanifest")
+            check(manifest.name in index && manifest.isFile)
+            for (asset in listOf("tab-16", "tab-32", "apple-touch-icon", "app-192", "app-512", "maskable-512")) {
+                val path = "brand/$asset.png"
+                check(root.resolve(path).length() > 0 && (path in index || path in manifest.readText())) { "Missing web icon: $path" }
+            }
         }
         val wasm = root.listFiles().orEmpty().filter { it.extension == "wasm" }
         check(wasm.isNotEmpty()) { "No WebAssembly modules in $root" }

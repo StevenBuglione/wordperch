@@ -17,11 +17,13 @@ class JourneyTest {
         setContent { Review(c, Viewport.PHONE, false, true) }
         fun press(label: String) = onNodeWithContentDescription(label).performClick()
         press("Resume")
+        press("Reading mode")
         press("Focus")
         runOnIdle { assertEquals(FOCUS, c.journey.current); assertFalse(c.journey.playing) }
         press("Back")
         onNodeWithContentDescription("Resume").assertIsDisplayed()
         press("Resume")
+        press("Reading mode")
         press("Listen")
         runOnIdle { assertFalse(c.journey.playing) }
         press("Play")
@@ -35,7 +37,11 @@ class JourneyTest {
         setContent { Review(c, Viewport.TV, false, true) }
         onNodeWithContentDescription("Resume").assertIsFocused()
         onRoot().performKeyInput { pressKey(Key.Enter) }
-        onNodeWithContentDescription("Listen").assertIsFocused()
+        onNodeWithContentDescription("Reading mode").assertIsFocused()
+        onRoot().performKeyInput { pressKey(Key.Enter) }
+        onNodeWithContentDescription("Page").assertIsFocused()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        onNodeWithContentDescription("Reading mode").assertIsFocused()
         onRoot().performKeyInput { pressKey(Key.Escape) }
         onNodeWithContentDescription("Resume").assertIsFocused()
         runOnIdle { assertEquals(PhoneLink.OFF,c.link) }

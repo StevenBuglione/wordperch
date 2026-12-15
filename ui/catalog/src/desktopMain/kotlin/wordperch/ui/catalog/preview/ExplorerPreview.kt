@@ -171,7 +171,7 @@ private fun Index(s: StudySession, art: Boolean) {
 }
 
 @Composable
-private fun PersonLink(s: StudySession,id: Int,art: Boolean,first: Boolean=false) {
+internal fun PersonLink(s: StudySession,id: Int,art: Boolean,first: Boolean=false) {
     val p = people[id]
     Row(Modifier.fillMaxWidth().action(p.name,shape,first) { s.show(BIO,id) }.padding(vertical=gap*.52f),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)) {

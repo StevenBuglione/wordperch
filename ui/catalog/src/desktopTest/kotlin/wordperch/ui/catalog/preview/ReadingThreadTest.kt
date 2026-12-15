@@ -48,7 +48,7 @@ class ReadingThreadTest {
         tap("Expand chat")
         tap("Timeline")
         tap("Back")
-        onNodeWithText(PASSAGE).assertIsDisplayed()
+        onNodeWithText(c.journey.readerText).assertIsDisplayed()
         tap("Resume chat")
         onNodeWithText(moments[2].title).assertIsDisplayed()
         runOnIdle { assertFalse(c.journey.playing) }

@@ -14,7 +14,7 @@ internal fun Conversation.askFromPage(fresh: Boolean = false) {
         j.back()
         if (j.current !in readingPlaces) visit(PAGE)
     }
-    j.playing = false
+    j.pauseReader()
     j.listening = false
     j.selecting = false
     val resume = !fresh && canResumeBookChat

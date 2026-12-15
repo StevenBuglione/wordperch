@@ -20,8 +20,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.tokens.Mode
 
 @OptIn(ExperimentalResourceApi::class)
-private fun fixtureImage(file: String) = checkNotNull(Conversation::class.java.getResourceAsStream("/" + file))
-    .use { it.readBytes() }.decodeToImageBitmap()
+private fun fixtureImage(file: String) = fixtureBytes(file).decodeToImageBitmap()
 
 private val homeMargin @Composable get() = gutter + view.side.dp
 internal val harbour by lazy { fixtureImage("harbour.jpg") }

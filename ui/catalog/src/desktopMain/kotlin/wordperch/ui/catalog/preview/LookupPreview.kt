@@ -67,15 +67,30 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
             Cite(c.study, 0, true)
             c.to(EVIDENCE, "Check the limits of this explanation", WpIcons.info)
         }
-        XRAY -> Shell(c, "Through Chapter 7", "In this passage", "People, places and the things that connect them.", WpIcons.users) {
-            Section("People")
-            people.forEachIndexed { i, person ->
-                Item(person.name, person.role, WpIcons.userRound, i == 0) { c.study.show(StudyPage.BIO,i) }
+        XRAY -> Shell(c, "X-Ray", if (j.book == 0) chapters[j.chapter - 1] else j.title,
+            if (j.book == 0) "Through Chapter " + j.chapter else "Sample passage", lead = {
+                val words = j.readerText.split(' ')
+                val at = j.beat.coerceIn(words.indices)
+                val from = (at - 5).coerceAtLeast(0)
+                val to = (at + 7).coerceAtMost(words.size)
+                Quote("Your place", words.subList(from, to).joinToString(" ")) { c.back() }
+            }) {
+            if (j.book == 0 && j.chapter == 7) {
+                Section("People")
+                people.forEachIndexed { i, _ -> PersonLink(c.study, i, illustrated, first = i == 0) }
+                Item("How they’re connected", icon = WpIcons.users) { c.study.show(StudyPage.BOND, 0) }
+                Section("Places & objects")
+                c.to(FIGURE, "A map that tells time", WpIcons.mapPin, label = "The harbour map")
+                c.to(MENTIONS, "A promise kept", WpIcons.lock, label = "The gate key")
+            } else {
+                // Never present a later chapter's relationship or another book's characters.
+                Section("In this passage")
+                if (j.book == 0 && j.chapter >= 2) {
+                    Quote("Mara", "She learned to read the lines on the harbour map from her mother.")
+                    Quote("The harbour map", "The lines mark the passing hours.")
+                } else Prose("No character entries in this sample yet.")
+                Action(WpIcons.bookOpen, "Return to reading", true) { c.back() }
             }
-            Section("Places & objects")
-            c.to(FIGURE, "A map that tells time", WpIcons.mapPin, label = "The harbour map")
-            c.to(MENTIONS, "A promise kept", WpIcons.lock, label = "The gate key")
-            Item("How they’re connected", icon = WpIcons.users) { c.study.show(StudyPage.BOND,0) }
         }
         MENTIONS -> Shell(c, "Search the book", "The gate key", "Related passages through your place", WpIcons.search) {
             Field(j.mentionQuery, "Find a phrase or an idea")

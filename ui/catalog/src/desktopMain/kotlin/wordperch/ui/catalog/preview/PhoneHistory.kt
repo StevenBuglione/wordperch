@@ -19,7 +19,6 @@ import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
 
 private val folder = WpIcon("section", listOf("M3 5q0-1 1-1h5l3 3h8q1 0 1 1v11q0 1-1 1H4q-1 0-1-1Z"))
-private val changeBook = WpIcon("change-book", listOf("M7 9l5-5 5 5M7 15l5 5 5-5"))
 private val writeChat = WpIcon("write-chat", listOf("M12 4H5Q3 4 3 6V19Q3 21 5 21H18Q20 21 20 19V12","M9 15l1-4L19 2l3 3-9 9Z"))
 
 /** User-written titles may be any length. Preserve the complete accessible name on a single-line row. */
@@ -37,20 +36,19 @@ internal fun PhoneChatList(c: Conversation, modifier: Modifier) {
     val filter = j.pick("chatFilter")
     val heading = listOf("Recent chats", "In this book", "Study", "Archived")[filter]
     val inner = if (view.short) 2.dp else 8.dp
-    val label = if (view.short) 18f else 20f
+    val label = if (view.short) 16f else 17f
     Column(modifier.fadeEnd(chatPaper).verticalScroll(rememberScrollState()).padding(horizontal = inner)
         .padding(top = if (view.short) 2.dp else 10.dp, bottom = 12.dp)) {
-        WpText("Chats", 27f, ink, weight = FontWeight.SemiBold)
+        WpText("Chats", 33f, ink, weight = FontWeight.Medium, book = true)
         Spacer(Modifier.height(if (view.short) 13.dp else 31.dp))
-        WpText("Reading", label, chatMuted)
-        Row(Modifier.fillMaxWidth().height(58.dp).action("Reading context", shape) { c.panel = Panel.SCOPE },
+        Row(Modifier.fillMaxWidth().action("Reading context", shape) { c.panel = Panel.SCOPE }.padding(vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.size(28.dp), Alignment.Center) {
-                WpIconView(WpIcons.bookOpen, 24f, chatMuted)
-                Spacer(Modifier.align(Alignment.TopEnd).size(10.dp).background(gold, pill).border(2.dp, chatPaper, pill))
+            Cover(if (view.short) 32 else 50)
+            Column(Modifier.weight(1f)) {
+                ThreadTitle(BOOK, 21, FontWeight.SemiBold)
+                ThreadTitle(c.scope, 15, modifier = Modifier.padding(top = 5.dp), color = gold)
             }
-            ThreadTitle(BOOK, 21, modifier = Modifier.weight(1f))
-            WpIconView(changeBook, 22f, ink)
+            WpIconView(WpIcons.chevronDown, 19f, ink)
         }
         Spacer(Modifier.height(if (view.short) 10.dp else 23.dp))
         WpText(heading, label, chatMuted, Modifier.padding(bottom = 12.dp))
@@ -74,8 +72,8 @@ internal fun PhoneChatList(c: Conversation, modifier: Modifier) {
             val unread = j.enabled("unread$i")
             Row(Modifier.fillMaxWidth().heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).action(title, shape) { c.openSession(i) }.padding(vertical = 10.dp)) {
-                    ThreadTitle(title, 21, if (unread) FontWeight.SemiBold else FontWeight.Normal)
-                    ThreadTitle("$BOOK  ·  $detail", 18, modifier = Modifier.padding(top = 4.dp), color = chatMuted)
+                    ThreadTitle(title, 18, if (unread) FontWeight.SemiBold else FontWeight.Normal)
+                    ThreadTitle("$BOOK  ·  $detail", 15, modifier = Modifier.padding(top = 4.dp), color = chatMuted)
                 }
                 Box(Modifier.size(44.dp).action("Options for $title") {
                     j.thread = i

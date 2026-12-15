@@ -28,7 +28,7 @@ internal enum class PhoneLink { OFF, INVITED, CONNECTED }
 
 internal enum class Surface { ASK, CHAT, READING, EXPLAIN, VOICE }
 internal enum class Panel(val title: String) {
-    HISTORY("Chats"), CHAT_MENU("Chat options"), FILTERS("Sort and filter"), USAGE("Usage"), SOURCE("Source"), MODEL("Model"), ALL("All models"), EFFORT("Effort"),
+    HISTORY("Chats"), CHAT_MENU("Chat options"), FILTERS("Sort and filter"), SOURCE("Source"), MODEL("Model"), ALL("All models"), EFFORT("Effort"),
     SCOPE("Reading context"), ADD("Add to chat"), VOICE("Voice settings"), NOTE("Notebook"),
     LIBRARY("Library"), HOME("Home"),
 }
