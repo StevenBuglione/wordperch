@@ -61,7 +61,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Inside a collection | #99, #135 | Browse a group of jackets, open a book or mark the selection as saved for this session. |
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
 | Library | #44, #77, #99, #103, #189, #199 | Sort thirteen covers. Open Library options to change format, enter Book explorer or manage sources. |
-| Book detail | #38, #65, #77, #127 | On TV, move from Resume to the chapter row. Open the full list or pick a chapter. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
+| Book detail | #38, #65, #77, #127 | On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
 | Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
 | Author | #158, #164 | Open a related book. Open Author & source review to inspect a proposed biography. |

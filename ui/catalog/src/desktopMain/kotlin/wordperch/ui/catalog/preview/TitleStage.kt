@@ -8,6 +8,8 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,64 +79,45 @@ private fun EditionPage(c: Conversation, data: TitleContent) {
     val scroll = rememberScrollState()
     val tv = wp.isTv
     val section = j.detailSection
-    val dark = wp.mode == Mode.DARK
     val base = canvas
     val still = wp.reduceMotion
     val intro = remember(data.id) { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(intro) { if (!still) intro.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
-    val collapsed by remember { derivedStateOf { scroll.value > 150 } }
-    val raised by animateFloatAsState(if (section != 0 || collapsed) 1f else 0f, tween(if (still) 0 else 180))
+    val density = LocalDensity.current
+    val height = with(density) { view.h.dp.toPx() }
+    val heroHeight = remember { mutableIntStateOf(0) }
+    val depth by remember(scroll, height) {
+        derivedStateOf { ((scroll.value / height - .115f) / .205f).coerceIn(0f, 1f) }
+    }
+    // Let the full-size title clear the toolbar before its compact counterpart appears.
+    val compact by remember(scroll, height) {
+        derivedStateOf { ((scroll.value / height - .42f) / .07f).coerceIn(0f, 1f) }
+    }
+    val panel by animateFloatAsState(if (section == 0) 0f else 1f, tween(if (still) 0 else 180))
+    val raised = maxOf(depth, panel)
     val focus = remember { FocusRequester() }
     val lower = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val top = view.top.dp + if (tv) 96.dp else if (view.short) 48.dp else 60.dp
     Box(Modifier.fillMaxSize().background(base)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(if (view.short) 1f else .86f).graphicsLayer {
-            alpha = (1f - raised * .84f) * (.68f + intro.value * .32f)
-        }) {
-            CoverLight(data.id, data.audio)
-            Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                0f to base.copy(if (dark) .24f else .06f),
-                .30f to Color.Transparent, .69f to base.copy(.53f), 1f to base
-            )))
-        }
+        TitleBackdrop(data, scroll, raised) { intro.value }
         if (section == 0) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)
                 .padding(bottom = view.bottom.dp + titleGap * 2)) {
-                StageCover(data, intro)
-                val wide = view.wide || view.short
-                val text = Modifier.padding(horizontal = titleInset)
-                val actions = Modifier.focusRequester(focus).onFocusChanged {
-                    if (it.hasFocus && tv && scroll.value > 0) scope.launch {
-                        if (still) scroll.scrollTo(0) else scroll.animateScrollTo(0, tween(280))
-                    }
-                }.then(if (tv) Modifier.focusProperties { down = lower } else Modifier)
-                if (wide) {
-                    Row(Modifier.fillMaxWidth().then(text), horizontalArrangement = Arrangement.spacedBy(titleGap)) {
-                        Column(Modifier.weight(1f)) {
-                            TitleLockup(data, false)
-                            Synopsis(data)
-                        }
-                        Column(actions.width(when {
-                            tv -> 660.dp
-                            view.short -> 304.dp
-                            else -> (view.w * .365f).dp.coerceIn(368.dp, 502.dp)
-                        }).padding(top = if (tv) 18.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ReadingPosition(data)
-                            TitleActions(c, data)
-                        }
-                    }
-                } else {
-                    Column(Modifier.fillMaxWidth().then(text), horizontalAlignment = Alignment.CenterHorizontally) {
-                        TitleLockup(data, true)
-                        Column(actions.widthIn(max = 486.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            TitleActions(c, data)
-                            ReadingPosition(data)
-                        }
-                        Synopsis(data)
+                fun settle(offset: Int) {
+                    if (tv && scroll.value != offset) scope.launch {
+                        if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, tween(340))
                     }
                 }
-                TitleShelves(c, data, lower, focus)
+                val actions = Modifier.focusRequester(focus).onFocusChanged { if (it.hasFocus) settle(0) }
+                    .then(if (tv) Modifier.focusProperties { down = lower } else Modifier)
+                Box(Modifier.onSizeChanged { heroHeight.intValue = it.height }) {
+                    TitleHero(c, data, actions) { intro.value }
+                }
+                val anchor = Modifier.focusRequester(lower).onFocusChanged {
+                    if (it.isFocused) settle((heroHeight.intValue - with(density) { top.roundToPx() }).coerceAtLeast(0))
+                }.then(if (tv) Modifier.focusProperties { up = focus } else Modifier)
+                TitleShelves(c, data, anchor, lower)
             }
         } else key(section) {
             val entry = remember { Animatable(if (still) 1f else 0f) }
@@ -144,63 +127,113 @@ private fun EditionPage(c: Conversation, data: TitleContent) {
                 translationY = (1f - entry.value) * 28.dp.toPx()
             }) { TitlePanel(c, data) }
         }
-        TitleToolbar(c, data, raised, top)
+        TitleToolbar(c, data, raised, maxOf(panel, compact), top)
     }
 }
 
 @Composable
-private fun TitleToolbar(c: Conversation, data: TitleContent, raised: Float, top: Dp) {
+private fun TitleToolbar(c: Conversation, data: TitleContent, raised: Float, caption: Float, top: Dp) {
     val j = c.journey
     val size = if (wp.isTv) 72 else 44
-    val glyph = if (wp.isTv) 34 else 22
     val saved = if (data.audio) "saved" + data.id else "savedBook" + data.id
     val bg = canvas
     val safe = view.top.dp
     Box(Modifier.fillMaxWidth().height(top + 16.dp)) {
         Spacer(Modifier.fillMaxSize().alpha(raised).background(Brush.verticalGradient(
-            0f to bg, .78f to bg.copy(.97f), 1f to Color.Transparent)))
+            0f to bg, (top / (top + 16.dp)) to bg, 1f to Color.Transparent)))
         Row(Modifier.fillMaxWidth().padding(top = safe).height(top - safe).padding(horizontal = titleInset),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wp.isTv) 16.dp else 9.dp)) {
-            Button(WpIcons.chevronLeft, "Back", size = size, glyph = glyph) { c.back() }
-            if (raised > 0f) WpText(data.title, if (wp.isTv) 34f else 18f, ink, Modifier.weight(1f).alpha(raised),
-                weight = FontWeight.SemiBold, maxLines = 1)
-            else Spacer(Modifier.weight(1f))
-            Button(if (j.enabled(saved)) WpIcons.check else WpIcons.plus,
+            GlassControl(WpIcons.chevronLeft, "Back", size) { c.back() }
+            if (caption > 0f) {
+                val balance = if (data.audio || view.w < 500) 0.dp else size.dp + (if (wp.isTv) 16.dp else 9.dp)
+                WpText(data.title, if (wp.isTv) 51f else 18f, ink,
+                    Modifier.weight(1f).padding(start = balance).alpha(caption), weight = FontWeight.SemiBold,
+                    book = wp.isTv, align = TextAlign.Center, maxLines = 1)
+            } else Spacer(Modifier.weight(1f))
+            GlassControl(if (j.enabled(saved)) WpIcons.check else WpIcons.plus,
                 if (j.enabled(saved)) "Remove saved title" else if (data.podcast) "Follow" else "Save",
-                size = size, glyph = glyph) { j.toggle(saved) }
-            if (!data.audio) Button(WpIcons.ellipsis, "Book options", size = size, glyph = glyph) { c.visit(BOOK_MENU) }
+                size) { j.toggle(saved) }
+            if (!data.audio) GlassControl(WpIcons.ellipsis, "Book options", size) { c.visit(BOOK_MENU) }
         }
     }
 }
 
 @Composable
-private fun StageCover(data: TitleContent, intro: Animatable<Float, AnimationVector1D>) {
-    val height = when {
-        wp.isTv -> 378
-        view.short -> 123
-        view.wide -> (view.h * .40f).toInt()
-        view.split -> (view.h * .37f).toInt()
-        else -> (view.h * .308f).toInt().coerceAtMost(305)
+private fun Modifier.frost(): Modifier {
+    val dark = wp.mode == Mode.DARK
+    val tint = if (dark) Color(0xff29292b) else Color.White
+    return background(Brush.verticalGradient(listOf(tint.copy(.82f), tint.copy(.61f))), pill)
+        .border(1.dp, Brush.linearGradient(listOf(ink.copy(.27f), ink.copy(.04f), ink.copy(.16f))), pill)
+}
+
+@Composable
+private fun GlassControl(icon: WpIcon, label: String, size: Int, click: () -> Unit) {
+    Box(Modifier.size(size.dp).action(label, click = click).frost(), Alignment.Center) {
+        WpIconView(icon, size * .49f, ink)
     }
-    val width = if (data.audio) height else (height * if (data.id == 0) .71f else .68f).toInt()
+}
+
+@Composable
+private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, intro: () -> Float) {
+    val wide = view.wide || view.short
+    val tv = wp.isTv
     val pad = when {
-        wp.isTv -> 21.dp
-        view.short -> 9.dp
-        view.split -> 34.dp
-        view.w < 500 -> 63.dp
-        else -> 40.dp
+        tv -> 34.dp
+        view.short -> 18.dp
+        wide -> 47.dp
+        else -> 64.dp
     }
-    Box(Modifier.fillMaxWidth().padding(top = view.top.dp + pad, bottom = if (view.short) 10.dp else minOf(pad * .56f, 21.dp)),
-        Alignment.Center) {
-        Box(Modifier.semantics { contentDescription = "Selected cover" }.graphicsLayer {
-            val t = intro.value
-            scaleX = .88f + .12f * t
-            scaleY = scaleX
-            translationY = (1f - t) * 24.dp.toPx()
-            rotationY = (1f - t) * -10f
-            cameraDistance = density * 14f
-        }.shadow((width * .13f).dp, androidx.compose.foundation.shape.RoundedCornerShape((width * .045f).dp), clip = false)) {
+    val height = view.h * when {
+        view.short -> .40f
+        wide -> .415f
+        view.split -> .375f
+        else -> .322f
+    }
+    val width = (height * when { data.audio -> 1f; data.id == 0 -> .71f; else -> .68f }).toInt()
+    val entry = Modifier.graphicsLayer {
+        val t = ((intro() - .16f) / .84f).coerceIn(0f, 1f)
+        alpha = t
+        translationY = (1f - t) * 18.dp.toPx()
+    }
+    val posterTop = view.top.dp + pad
+    Box(Modifier.fillMaxWidth().padding(horizontal = titleInset)) {
+        Box(Modifier.align(Alignment.TopCenter).padding(top = posterTop)
+            .semantics { contentDescription = "Selected cover" }.graphicsLayer {
+                val t = intro()
+                scaleX = .84f + .16f * t
+                scaleY = scaleX
+                translationY = (1f - t) * 28.dp.toPx()
+                rotationY = (1f - t) * -10f
+                cameraDistance = density * 14f
+            }.shadow((width * .15f).dp, androidx.compose.foundation.shape.RoundedCornerShape((width * .045f).dp), clip = false)) {
             if (data.audio) Album(data.id, width) else Jacket(data.id, width)
+        }
+        if (wide) {
+            val captionWidth = (view.w.dp - width.dp) / 2 - titleInset - 19.dp
+            val start = (view.h * when { tv -> .415f; view.short -> .33f; view.h <= 650 -> .32f; else -> .41f }).dp
+            Column(entry.padding(top = start).width((view.w * .47f).dp)) {
+                Box(Modifier.width(captionWidth).heightIn(min = (posterTop + height.dp - start).coerceAtLeast(0.dp)),
+                    contentAlignment = Alignment.BottomStart) { TitleLockup(data, false) }
+                Synopsis(data)
+                TitleActions(c, data, actions)
+            }
+            Column(entry.align(Alignment.BottomEnd).padding(bottom = 4.dp).widthIn(max = captionWidth),
+                verticalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 5.dp)) {
+                val subtitle = data.subtitle
+                if (subtitle != null) {
+                    val prefix = when { !data.audio -> "Written by   "; data.podcast -> "Genre   "; else -> "" }
+                    WpText(prefix + subtitle, if (tv) 28f else if (view.short) 14f else 17f, ink)
+                }
+                PositionCaption(data)
+            }
+        } else {
+            Column(entry.fillMaxWidth().padding(top = posterTop + height.dp + 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                TitleLockup(data, true)
+                PositionCaption(data)
+                TitleActions(c, data, actions)
+                Column(Modifier.widthIn(max = 635.dp)) { Synopsis(data) }
+            }
         }
     }
 }
@@ -208,75 +241,48 @@ private fun StageCover(data: TitleContent, intro: Animatable<Float, AnimationVec
 @Composable
 private fun TitleLockup(data: TitleContent, center: Boolean) {
     val tv = wp.isTv
-    val type = when { tv -> 96f; view.short -> 32f; view.wide -> view.w * .05f; view.split -> 58f; else -> 39f }
+    val type = when { tv -> 89f; view.short -> 33f; view.wide -> view.w * .046f; view.split -> 61f; else -> 40f }
     val align = if (center) TextAlign.Center else TextAlign.Start
     val series = data.series
-    if (series != null && !view.short) {
-        WpText(series.name.uppercase() + "   ·   BOOK " + series.number?.toInt(), if (tv) 24f else if (view.split) 16f else 12f,
-            gold, Modifier.fillMaxWidth().padding(bottom = if (tv) 8.dp else 5.dp), FontWeight.SemiBold,
-            align = align, letterSpacing = if (tv) 3.2f else 1.6f)
+    Column(Modifier.fillMaxWidth()) {
+        if (series != null && !view.short) {
+            WpText(series.name.uppercase() + "   ·   BOOK " + series.number?.toInt(), if (tv) 23f else if (view.split) 15f else 12f,
+                ink, Modifier.fillMaxWidth().padding(bottom = if (tv) 6.dp else 4.dp), FontWeight.SemiBold,
+                align = align, letterSpacing = if (tv) 3.2f else 1.6f)
+        }
+        WpText(data.title, type, ink, Modifier.fillMaxWidth().semantics { heading() },
+            weight = FontWeight.Medium, book = true, align = align, lineHeight = 1.07f, letterSpacing = -type * .025f)
+        val facts = if (center) listOfNotNull(data.subtitle) + data.facts else data.facts
+        WpText(facts.joinToString(if (small) "  ·  " else "   ·   "), when {
+            tv -> 30f; small -> 14f; view.split -> 18f; else -> 16f
+        }, ink, Modifier.fillMaxWidth().padding(top = if (tv) 11.dp else 6.dp), align = align, lineHeight = 1.32f)
     }
-    WpText(data.title, type, ink, Modifier.fillMaxWidth().semantics { heading() },
-        weight = FontWeight.Medium, book = true, align = align, lineHeight = 1.07f, letterSpacing = -type * .025f)
-    val line = listOfNotNull(data.subtitle) + data.facts
-    Row(Modifier.fillMaxWidth().padding(top = if (tv) 12.dp else 6.dp),
-        horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start) {
-        WpText(line.joinToString(if (small) "  ·  " else "   ·   "), when {
-            tv -> 30f; small -> 14f; view.split -> 19f; else -> 16f
-        }, wp.colors.text2, align = align, lineHeight = 1.32f)
-    }
+}
+
+@Composable
+private fun PositionCaption(data: TitleContent) {
+    val current = data.current ?: return
+    val part = data.active ?: return
+    WpText(data.partName + " " + (current + 1) + "   ·   " + part.name,
+        if (wp.isTv) 27f else if (small) 14f else 17f, wp.colors.text2,
+        Modifier.padding(top = if (view.wide || view.short) 0.dp else 5.dp))
 }
 
 @Composable
 private fun Synopsis(data: TitleContent) {
     val text = data.summary ?: return
     WpText(text, when { wp.isTv -> 31f; view.short -> 15f; view.split -> 20f; else -> 17f },
-        ink, Modifier.fillMaxWidth().padding(top = if (wp.isTv) 22.dp else if (view.short) 10.dp else 17.dp),
-        lineHeight = 1.42f)
+        ink, Modifier.fillMaxWidth().padding(top = if (wp.isTv) 19.dp else if (view.short) 9.dp else 16.dp),
+        lineHeight = 1.38f)
 }
 
 @Composable
-private fun ReadingPosition(data: TitleContent) {
-    val tv = wp.isTv
-    val wide = view.wide || view.short
-    val b = data.edition?.book
-    val current = data.current
-    val part = data.active
-    val caption = when {
-        part != null && current != null -> data.partName + " " + (current + 1) + "   ·   " + part.name
-        data.started -> "Chapter " + b?.chapter
-        else -> null
-    } ?: return
-    val time = when {
-        data.audio && part != null -> durationText(part.minutes)
-        b?.minutesLeft != null -> durationText(checkNotNull(b.minutesLeft)) + " left"
-        else -> null
-    }
-    val inset = if (tv) 30.dp else if (view.short) 11.dp else 16.dp
-    Column(Modifier.fillMaxWidth().padding(top = if (!wide) inset else 0.dp, bottom = if (wide) inset else 0.dp),
-        verticalArrangement = Arrangement.spacedBy(if (tv) 17.dp else 9.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            WpText(caption, if (tv) 29f else if (small) 14f else 17f, ink,
-                Modifier.weight(1f), FontWeight.Medium, maxLines = 1)
-            if (time != null) WpText(time, if (tv) 27f else if (small) 14f else 16f, wp.colors.text2)
-        }
-        if (b != null && b.progressPercent > 0) {
-            val portion = b.progressPercent.coerceIn(0,100) / 100f
-            Box(Modifier.fillMaxWidth().height(if (tv) 7.dp else 4.dp).background(ink.copy(.19f), pill)
-                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(portion, 0f..1f) }) {
-                Spacer(Modifier.fillMaxWidth(portion).fillMaxHeight().background(gold, pill))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TitleActions(c: Conversation, data: TitleContent) {
+private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier) {
     val tv = wp.isTv
     val j = c.journey
-    val height = if (tv) 86 else if (view.split) 58 else 50
-    val type = if (tv) 31f else if (view.split) 19f else 17f
+    val compact = small || (view.wide && view.w < 1100)
+    val height = when { tv -> 86; view.split -> 56; else -> 48 }
+    val type = when { tv -> 30f; view.split -> 18f; else -> 16f }
     val label = when {
         data.audio -> if (j.listening) "Pause" else "Play"
         data.started -> "Resume"
@@ -287,22 +293,35 @@ private fun TitleActions(c: Conversation, data: TitleContent) {
         j.listening -> WpIcons.pause
         else -> WpIcons.play
     }
-    Row(Modifier.fillMaxWidth().padding(top = if (view.wide || view.short) 0.dp else 19.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 10.dp)) {
-        Row(Modifier.weight(1f).height(height.dp).action(label, initial = true) {
+    val book = data.edition?.book
+    val remaining = book?.minutesLeft
+    val duration = if (data.audio) data.active?.minutes else remaining
+    val space = when { tv -> 22.dp; compact -> 8.dp; else -> 12.dp }
+    Row(modifier.padding(top = if (tv) 32.dp else if (view.short) 14.dp else 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space)) {
+        Row(Modifier.height(height.dp).action(label, initial = true) {
             if (data.audio) j.listening = !j.listening else c.visit(PAGE)
-        }.background(ink, pill), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (tv) 15.dp else 9.dp, Alignment.CenterHorizontally)) {
+        }.background(ink, pill).padding(horizontal = when { tv -> 38.dp; view.w < 380 -> 11.dp; compact -> 15.dp; else -> 22.dp }),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space * .75f)) {
             WpIconView(symbol, type + 4, canvas)
-            WpText(label, type, canvas, weight = FontWeight.SemiBold)
+            if (duration == null || !compact || data.audio) WpText(label, type, canvas, weight = FontWeight.SemiBold)
+            if (remaining != null) {
+                val progress = book.progressPercent.coerceIn(0, 100) / 100f
+                Box(Modifier.width(if (tv) 102.dp else if (view.w < 380) 29.dp else if (compact) 35.dp else 55.dp).height(if (tv) 9.dp else 5.dp)
+                    .background(canvas.copy(.22f), pill).semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }) {
+                    Spacer(Modifier.fillMaxWidth(progress).fillMaxHeight().background(canvas, pill))
+                }
+            }
+            if (duration != null) WpText(durationText(duration) + if (data.audio || view.w < 380) "" else " left",
+                if (tv) 27f else if (compact) 14f else 16f, canvas, weight = FontWeight.Medium, maxLines = 1)
         }
         if (data.audio) {
             ShelfLink(listOf("1×","1.25×","1.5×","2×")[j.pick("audioRate")], WpIcons.audioLines) { j.cycle("audioRate", 4) }
         } else {
-            Button(WpIcons.headphones, "Listen", size = height, glyph = height / 2) { c.visit(PLAYER) }
-            Row(Modifier.height(height.dp).action("Discover") { j.detailSection = 2 }.glass()
-                .padding(horizontal = if (tv) 32.dp else 15.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (tv) 13.dp else 7.dp)) {
+            GlassControl(WpIcons.headphones, "Listen", height) { c.visit(PLAYER) }
+            Row(Modifier.height(height.dp).action("Discover") { j.detailSection = 2 }.frost()
+                .padding(horizontal = if (tv) 28.dp else if (compact) 10.dp else 16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 6.dp)) {
                 WpIconView(WpIcons.sparkles, type + 3, gold)
                 WpText("Discover", type - 1, ink, weight = FontWeight.Medium)
             }

@@ -35,7 +35,9 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - **Home before first read** starts with book covers. Open a book and return without reading. Home stays on the grid. Read the first page and go back to see that book alone at the top.
 - **Home** starts on chapter seven of *The River Gate*. Use **Resume** to read immediately or **Details** to inspect the title. **Continue Reading** contains other books in progress and disappears when there are none. Starting another book moves the previous one into that row. Positions last for the current example.
 - **Library** opens on a sortable grid. Its options menu holds formats, book exploration and library management. Each title uses the cover for its own background color.
-- **Book detail** opens on the synopsis, series, edition facts and reading position. Try **Chapters** for the full list, **Discover** for a simulated interpretation and its sources, or scroll down for related books, notes and edition information.
+- **Book detail** keeps the jacket centered. On a wide display, look for the synopsis and reading controls on the left and the author and chapter on the right. The main button shows time left in the book. The current chapter preview shows time left in that chapter.
+- On TV, press Down from **Resume** to reveal the chapter row. Press Enter to see the index or Down again to focus the current chapter. **Discover** opens a simulated interpretation with citations and character links. On phones, swipe up past the synopsis to reach chapters, notes, related titles and edition information.
+- The backdrop, chapter previews and character initials use crops of the sample covers. The crops are hand-framed for these fixtures. They do not represent individual scenes, generated imagery or automatic processing of library covers.
 
 ## Try the reader
 

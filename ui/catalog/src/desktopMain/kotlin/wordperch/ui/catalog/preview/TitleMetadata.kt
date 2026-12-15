@@ -62,6 +62,13 @@ internal data class TitleContent(
     val started get() = edition?.book?.chapter != null
     val series get() = edition?.series
     val canRecap get() = !audio && id == 0 && current == chapters.lastIndex
+    // The primary action shows time left in the book. A chapter shows only its own remaining time.
+    fun partMinutesLeft(index: Int): Int? {
+        if (index != current) return null
+        val left = edition?.book?.minutesLeft ?: return null
+        return (left - parts.drop(index + 1).sumOf { it.minutes }).coerceIn(0, parts[index].minutes)
+    }
+
     val active get() = current?.let { parts.getOrNull(it) }
 }
 
