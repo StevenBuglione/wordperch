@@ -10,11 +10,23 @@ typedef Completion = ({int book, int rank});
 class ReadingList extends ChangeNotifier {
   ReadingList(this.books);
   ReadingList.sample(this.books) {
+    _seed();
+  }
+
+  void resetSample() {
+    _empty();
+    _seed();
+    revision++;
+    notifyListeners();
+  }
+
+  void _seed() {
     _started.addAll([0, 1, 3, 15]);
     _completed.addAll([13, 14]);
     _positions[0] = (chapter: 6, word: 0);
     _positions[15] = (chapter: 0, word: 5);
   }
+
   final List<Book> books;
   int revision = 0;
   final _started = <int>[];
@@ -27,11 +39,15 @@ class ReadingList extends ChangeNotifier {
   bool finished(int id) => _completed.contains(id);
   Position at(int id) => _positions[id] ?? (chapter: 0, word: 0);
 
-  void clear() {
+  void _empty() {
     _started.clear();
     _completed.clear();
     _positions.clear();
     bookmarks.clear();
+  }
+
+  void clear() {
+    _empty();
     revision++;
     notifyListeners();
   }

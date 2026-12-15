@@ -81,8 +81,7 @@ class AppNavigation extends ChangeNotifier {
   void _restore() {
     final v = current;
     if (v.target == Destination.detail ||
-        v.target == Destination.focus ||
-        v.target == Destination.page) {
+        readingRoutes.contains(v.target) && v.key == null) {
       data.choose(v.id);
     }
   }
@@ -120,6 +119,37 @@ class AppNavigation extends ChangeNotifier {
     }
   }
 
+  static const readingRoutes = {
+    Destination.focus,
+    Destination.page,
+    Destination.along,
+    Destination.listen,
+    Destination.player,
+  };
+  // Selecting a different mode replaces the current reader. One Back still returns to the book.
+  void readerMode(Destination mode, {int? chapter, int? word}) {
+    assert(readingRoutes.contains(mode));
+    final path = _path(active);
+    final index = path.lastIndexWhere(
+      (v) => readingRoutes.contains(v.target) && v.key == null,
+    );
+    final id = index < 0 ? data.book : path[index].id;
+    data.choose(id, chapter);
+    data.begin();
+    if (word != null) data.word = word;
+    if (index >= 0) path.removeRange(index, path.length);
+    path.add(Visit(mode, id));
+    _changed();
+  }
+
+  void jump(int chapter, {int? word}) {
+    final page = _path(active).lastWhere(
+      (v) => readingRoutes.contains(v.target),
+      orElse: () => Visit(Destination.page, data.book),
+    );
+    readerMode(page.target, chapter: chapter, word: word ?? 0);
+  }
+
   void go(Destination target, {int? id, String? key, bool playing = false}) {
     if (target == Destination.libraryPage) {
       select(Branch.library);
@@ -129,7 +159,9 @@ class AppNavigation extends ChangeNotifier {
       select(Branch.home);
       return;
     }
-    if (target == Destination.listen) {
+    if (target == Destination.listen ||
+        target == Destination.along ||
+        target == Destination.player && key == null) {
       if (id != null) data.choose(id);
       data.begin();
     }
@@ -157,6 +189,11 @@ class AppNavigation extends ChangeNotifier {
     if (target == Destination.series && id == 0) id = 15;
     if (target == Destination.podcast && id == 0) id = 3;
     _stacks.clear();
+    if (target == Destination.fresh) {
+      data.reading.clear();
+    } else {
+      data.reading.resetSample();
+    }
     _active = switch (scene) {
       Scene.ask || Scene.answer => Branch.ask,
       Scene.notes || Scene.blank => Branch.notes,

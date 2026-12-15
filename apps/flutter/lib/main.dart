@@ -1,3 +1,4 @@
+import 'features/reader/reading_controller.dart';
 import 'features/reader/narration.dart';
 import 'features/library/home.dart';
 import 'package:flutter/material.dart';
@@ -100,6 +101,7 @@ class _PlaygroundState extends State<Playground> {
       Provider.value(value: data),
       ChangeNotifierProvider.value(value: audio),
       ChangeNotifierProvider(create: (_) => ShelfPreferences()),
+      ChangeNotifierProvider(create: (_) => ReaderPreferences()),
       ChangeNotifierProvider.value(value: data.reading),
       ChangeNotifierProvider.value(value: nav),
     ],

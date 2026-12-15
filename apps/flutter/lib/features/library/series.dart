@@ -288,7 +288,7 @@ class _Volume extends StatelessWidget {
     final r = nav.data.reading;
     final b = books[id];
     final state = r.finished(id)
-        ? '✓ Read'
+        ? 'Read'
         : r.started(id)
         ? 'Reading · ${r.progress(id)}%'
         : id == next

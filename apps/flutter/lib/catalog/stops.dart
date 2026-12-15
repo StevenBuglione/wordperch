@@ -82,4 +82,66 @@ const stops = <Destination, (String, String, String)>{
     'timer',
     'Set the timer or stop at the end of the chapter.',
   ),
+
+  Destination.along: (
+    'Read along',
+    'along',
+    'Play the silent narration to follow the words.',
+  ),
+  Destination.display: (
+    'Display',
+    'display',
+    'Adjust the text, pivot and progress line.',
+  ),
+  Destination.queue: (
+    'Contents',
+    'queue',
+    'Jump to a chapter or revisit a bookmark.',
+  ),
+  Destination.searchBook: (
+    'Find in book',
+    'search_book',
+    'Search for map or key and open the passage.',
+  ),
+  Destination.bookmarks: (
+    'Bookmarks',
+    'bookmarks',
+    'Bookmark a position or reopen a note.',
+  ),
+  Destination.xray: (
+    'X-Ray',
+    'xray',
+    'Choose a character and follow the evidence.',
+  ),
+  Destination.mark: (
+    'Select a passage',
+    'mark',
+    'Highlight a line, translate it or add a note.',
+  ),
+  Destination.word: ('Dictionary', 'word', 'Save a word and follow mentions.'),
+  Destination.translate: (
+    'Translate',
+    'translate',
+    'Change the sample language or keep the translation.',
+  ),
+  Destination.figure: (
+    'Figure',
+    'figure',
+    'Read the map description and verify its source.',
+  ),
+  Destination.mentions: (
+    'Search by meaning',
+    'mentions',
+    'Filter the passages through the current chapter.',
+  ),
+  Destination.evidence: (
+    'Evidence',
+    'evidence',
+    'Check what the source establishes.',
+  ),
+  Destination.endPage: (
+    'Chapter end',
+    'end',
+    'Return to your place or explore the chapter.',
+  ),
 };

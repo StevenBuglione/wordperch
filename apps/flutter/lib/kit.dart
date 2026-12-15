@@ -448,3 +448,35 @@ class Light extends StatelessWidget {
 }
 
 typedef Open = void Function(Scene);
+
+class DisclosureLabel extends StatelessWidget {
+  const DisclosureLabel(
+    this.name,
+    this.size, {
+    super.key,
+    this.color = white,
+    this.leading = false,
+  });
+  final String name;
+  final double size;
+  final Color color;
+  final bool leading;
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(
+      Icons.expand_more_rounded,
+      color: color,
+      size: size * 1.14,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (leading) ...[icon, gap(6)],
+        Flexible(
+          child: text(name, size, book: leading, color: color, lines: 1),
+        ),
+        if (!leading) ...[gap(5), icon],
+      ],
+    );
+  }
+}

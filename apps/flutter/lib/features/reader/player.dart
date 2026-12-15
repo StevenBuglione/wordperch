@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
 import '../../app/destination.dart';
-import '../../books.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
@@ -13,16 +12,9 @@ import '../library/edition.dart';
 import 'narration.dart';
 
 class ListenPage extends StatefulWidget {
-  const ListenPage(
-    this.d,
-    this.id, {
-    super.key,
-    this.recording = false,
-    this.part = 0,
-  });
+  const ListenPage(this.d, this.id, {super.key, this.part = 0});
   final Display d;
   final int id, part;
-  final bool recording;
   @override
   State<ListenPage> createState() => _ListenPageState();
 }
@@ -31,23 +23,11 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
   late final audio = context.read<Narration>();
   late final nav = context.read<AppNavigation>();
   late int part = widget.part;
-  List<int> get times => widget.recording
-      ? recordings[widget.id].minutes
-      : widget.id == 0
-      ? durations
-      : const [12];
-  List<String> get contents => widget.recording
-      ? tracks[widget.id]
-      : widget.id == 0
-      ? chapters
-      : const ['Opening passage'];
+  List<int> get times => recordings[widget.id].minutes;
+  List<String> get contents => tracks[widget.id];
   void load(int i) {
     part = i.clamp(0, times.length - 1);
-    audio.load(
-      widget.recording ? -widget.id - 1 : widget.id,
-      part,
-      times[part] * 60,
-    );
+    audio.load(widget.id, part, times[part] * 60);
   }
 
   @override
@@ -74,7 +54,7 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
     audio.pause();
     sheet(
       context,
-      widget.recording && widget.id >= 3 ? 'Episodes' : 'Chapters',
+      widget.id >= 3 ? 'Episodes' : 'Chapters',
       Column(
         children: [
           for (final (i, title) in contents.indexed)
@@ -100,14 +80,14 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
     final d = widget.d;
     final n = context.watch<Narration>();
     final id = widget.id;
-    final title = widget.recording ? recordings[id].title : books[id].title;
-    final kind = widget.recording && id >= 3 ? 'Episode' : 'Chapter';
+    final title = recordings[id].title;
+    final kind = id >= 3 ? 'Episode' : 'Chapter';
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.space): audio.toggle},
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Light(id, audio: widget.recording, dim: .28),
+          Light(id, audio: true, dim: .28),
           Padding(
             padding: EdgeInsets.fromLTRB(
               d.gutter,
@@ -128,10 +108,9 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
                         'Contents',
                         choose,
                         Center(
-                          child: text(
-                            '$kind ${part + 1}  ·  ${contents[part]}  ⌄',
+                          child: DisclosureLabel(
+                            '$kind ${part + 1}  ·  ${contents[part]}',
                             d.meta,
-                            lines: 1,
                           ),
                         ),
                       ),
@@ -148,7 +127,7 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
-                      child: _ListeningTitle(d, id, title, widget.recording),
+                      child: _ListeningTitle(d, id, title),
                     ),
                   ),
                 ),
@@ -163,11 +142,10 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
 }
 
 class _ListeningTitle extends StatelessWidget {
-  const _ListeningTitle(this.d, this.id, this.title, this.recording);
+  const _ListeningTitle(this.d, this.id, this.title);
   final Display d;
   final int id;
   final String title;
-  final bool recording;
   @override
   Widget build(BuildContext context) {
     final size = d.couch
@@ -184,26 +162,11 @@ class _ListeningTitle extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (recording) Album(id, size) else Jacket(id, size),
+        Album(id, size),
         if (!d.short) ...[
           gap(15),
           text(title, d.titleSize, book: true, align: TextAlign.center),
         ],
-        if (!recording)
-          action(
-            'Read along',
-            Icons.menu_book,
-            () {
-              final nav = context.read<AppNavigation>();
-              final n = context.read<Narration>();
-              n.pause();
-              nav.data.choose(id, n.part);
-              nav.go(Destination.page);
-            },
-            flat: true,
-            tint: gold,
-            tv: d.couch,
-          ),
       ],
     );
   }

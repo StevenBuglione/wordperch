@@ -1,3 +1,4 @@
+import '../features/reader/reading_tools.dart';
 import '../features/library/browse_tools.dart';
 import '../features/reader/player.dart';
 import '../features/study/explorer.dart';
@@ -7,7 +8,7 @@ import 'package:provider/provider.dart';
 import '../kit.dart';
 import '../presets.dart';
 import '../ask.dart';
-import '../reader.dart';
+import '../features/reader/reader.dart';
 import '../notebook.dart';
 import '../features/library/home.dart';
 import '../features/library/details.dart';
@@ -22,9 +23,11 @@ import 'chrome.dart';
 final reviewLinks = {
   for (final d in [
     ...explorerRoutes,
+    ...readingTools,
     Destination.genre,
     Destination.scan,
     Destination.collection,
+    Destination.along,
     Destination.listen,
     Destination.player,
     Destination.sound,
@@ -213,26 +216,17 @@ class _VisitBody extends StatelessWidget {
       Destination.player when v.key != null => ListenPage(
         d,
         v.id.clamp(0, 5),
-        recording: true,
         part: (int.tryParse(v.key ?? '') ?? 0).clamp(0, 2),
-      ),
-      Destination.listen || Destination.player => ListenPage(
-        d,
-        v.id,
-        part: data.reading.at(v.id).chapter,
       ),
       Destination.sound || Destination.timer => SoundOptions(
         d,
         timer: v.target == Destination.timer,
       ),
-      Destination.focus || Destination.page => Reader(
-        d,
-        data,
-        nav.open,
-        nav.back,
-        playing: v.playing,
-        startPage: v.target == Destination.page,
-      ),
+      Destination.focus ||
+      Destination.listen ||
+      Destination.player ||
+      Destination.along ||
+      Destination.page => Reader(d, v),
       Destination.sceneAsk || Destination.sceneChat => Ask(
         d,
         data,
@@ -248,6 +242,7 @@ class _VisitBody extends StatelessWidget {
         blank: v.scene == Scene.blank,
       ),
       final page when explorerRoutes.contains(page) => Explorer(d, page, v.id),
+      final item when readingTools.contains(item) => ReadingTools(d, item),
       _ => throw StateError('Unregistered destination ${v.target.name}'),
     };
     return AppChrome(v, d, child);

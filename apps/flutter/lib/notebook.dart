@@ -231,10 +231,9 @@ class _NotebookState extends State<Notebook> {
             child: Press(
               'All notes',
               booksMenu,
-              text(
-                book == null ? 'All notes  ⌄' : books[book!].title,
+              DisclosureLabel(
+                book == null ? 'All notes' : books[book!].title,
                 18,
-                lines: 1,
                 color: gold,
               ),
             ),
@@ -508,7 +507,11 @@ class _NotebookState extends State<Notebook> {
               ),
               if (sample) ...[
                 gap(8),
-                text('⌄   An hour after the bell', 25, book: true),
+                const DisclosureLabel(
+                  'An hour after the bell',
+                  25,
+                  leading: true,
+                ),
                 gap(12),
                 text(
                   'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
