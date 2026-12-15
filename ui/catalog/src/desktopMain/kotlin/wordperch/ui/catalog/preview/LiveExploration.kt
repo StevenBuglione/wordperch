@@ -108,7 +108,9 @@ internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
 private fun Discussion(c: Conversation, art: Boolean, docked: Boolean) {
     if (!docked && !wp.isTv) {
         if (view.split) WideChat(c, landing = false, art = art, visual = true)
-        else Chat(c, Modifier.fillMaxSize().then(view.safe), art, visual = true)
+        else if (view.device == wordperch.ui.tokens.Device.PHONE) {
+            Box(Modifier.fillMaxSize().background(chatPaper)) { PhoneChatPage(c, art, visual = true) }
+        } else Chat(c, Modifier.fillMaxSize().then(view.safe), art, visual = true)
         return
     }
     val b = c.lab

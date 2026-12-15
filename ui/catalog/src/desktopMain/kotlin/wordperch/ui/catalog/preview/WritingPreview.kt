@@ -137,7 +137,7 @@ internal fun Writing(c: Conversation, p: Place) {
             c.to(TRAIN, icon = WpIcons.star)
         } else Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
             AppHeader(c, BOOKS)
-            Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+            Column(Modifier.widthIn(max = 840.dp).fillMaxWidth().weight(1f).fadeEnd(canvas).verticalScroll(rememberScrollState())
                 .padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap * .7f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
                     Cover(if (small) 62 else 94)
@@ -160,7 +160,7 @@ internal fun Writing(c: Conversation, p: Place) {
                 c.to(HIGHLIGHTS, "Search across books", WpIcons.highlighter)
                 Item(c.study.quizLabel, icon = WpIcons.lightbulb) { c.open(Topic.QUIZ) }
             }
-            Dock(c,p)
+            if (!topTabs) PhoneTabs(c, p)
         }
         BLOCK -> Shell(c, "Notebook", "Add to this page", "Choose a block to insert at the end of the document.", WpIcons.plus) {
             tools.forEachIndexed { index, name -> Item(name, first = index == 0) { j.blocks.add(NoteBlock(name)); c.back() } }

@@ -191,7 +191,7 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
     val spec = remember(top,density) { ShelfInsets(top,if (tv) 80f*density else 12f*density) }
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
-            Column(Modifier.fillMaxSize().padding(bottom = if (topTabs || view.short) 0.dp else view.bottom.dp+70.dp)
+            Column(Modifier.fillMaxSize().padding(bottom = if (topTabs) 0.dp else view.bottom.dp+56.dp)
                 .verticalScroll(scroll)) {
                 if (!shelves) {
                     ContinueHero(c,header,primary,art)
@@ -262,8 +262,9 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
         Box(Modifier.padding(horizontal=homeMargin).padding(top=inset)) {
             AppHeader(c, if (shelves) MIX else HOME,header, if (tv && !shelves) primary else null)
         }
-        if (!topTabs && !view.short) Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = homeMargin)
-            .padding(bottom=view.bottom.dp+6.dp)) { Dock(c,HOME) }
+        if (!topTabs) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent, .3f to canvas))
+            .padding(top = 18.dp, bottom = view.bottom.dp)) { PhoneTabs(c, HOME) }
     }
 }
 
@@ -277,7 +278,7 @@ internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
     Column(Modifier.fillMaxSize().then(view.safe)) {
         Box(Modifier.padding(horizontal=gutter)) { AppHeader(c, LIBRARY) }
         val shelf = j.pick("library")
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap),
+        Column(Modifier.fillMaxWidth().weight(1f).fadeEnd(canvas).verticalScroll(rememberScrollState()).padding(vertical=gap),
             verticalArrangement=Arrangement.spacedBy(gap*.7f)) {
             WpText("Library",titleSize,ink,Modifier.padding(horizontal=gutter),book=true)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=gutter,vertical=8.dp),
@@ -310,7 +311,7 @@ internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
                 c.to(INBOX,"Review an import",WpIcons.download)
             }
         }
-        if (!topTabs && !view.short) Box(Modifier.align(Alignment.CenterHorizontally).padding(horizontal=gutter,vertical=6.dp)) { Dock(c,LIBRARY) }
+        if (!topTabs) PhoneTabs(c, LIBRARY)
     }
 }
 

@@ -160,8 +160,8 @@ internal class Journey {
             homeDepth = 0
             choose("homeReset",pick("homeReset")+1)
         }
-        val active = path.firstOrNull()
-        if (active != null && active in roots && active != next) tabPaths[active] = path.toList()
+        val active = path.lastOrNull { it in roots }
+        if (active != null && active != next) tabPaths[active] = path.dropWhile { it != active }
         path.clear()
         away = false
         path.addAll(if (active == next) listOf(next) else tabPaths[next] ?: listOf(next))
@@ -210,7 +210,14 @@ internal class Journey {
     var provider by mutableIntStateOf(0)
     var previousNote by mutableStateOf<String?>(null)
     val linked = mutableStateListOf(0)
-    val history = mutableStateListOf("Mara and the key", "The harbour map", "Before chapter seven", "The lesson by the river")
+    val history = mutableStateListOf("Mara and the key", "The harbour map", "Before chapter seven",
+        "The lesson by the river", "Jory’s promise", "Time and the tide lines")
+    val sessions = mutableStateMapOf(
+        4 to ChatSnapshot(Topic.KEY, "What did Jory do to earn Mara’s trust?"),
+        5 to ChatSnapshot(Topic.MAP, "How does Mara know how much time is left?")
+    )
+    fun session(index: Int) = sessions[index] ?: ChatSnapshot(Topic.entries.getOrElse(index) { Topic.KEY })
+    var recentThread by mutableIntStateOf(-1)
     var thread by mutableIntStateOf(0)
 
     fun selectSection(page: Place) {

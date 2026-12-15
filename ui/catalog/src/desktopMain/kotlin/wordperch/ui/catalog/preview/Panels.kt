@@ -125,6 +125,9 @@ internal fun PanelContent(c: Conversation, panel: Panel) {
                     Option("Model", value = models[c.model].first) { c.panel = Panel.MODEL }
                     Option("Reading context", value = c.scope) { c.panel = Panel.SCOPE }
                 }
+                Panel.CHAT_MENU -> PhoneChatOptions(c)
+                Panel.FILTERS -> PhoneChatFilters(c)
+                Panel.USAGE -> PhoneUsage(c)
                 Panel.ADD -> AddContext(c)
                 Panel.NOTE -> {
                     WpText(BOOK, 26f, ink, book = true)
@@ -182,14 +185,14 @@ private fun Models(c: Conversation, all: Boolean) {
 }
 
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(tile), content = content)
 }
 
 @Composable
-private fun Option(label: String, detail: String? = null, icon: WpIcon? = null,
+internal fun Option(label: String, detail: String? = null, icon: WpIcon? = null,
                    value: String? = null, selected: Boolean = false, click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().action(label, RoundedCornerShape(15.dp), click = click)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).action(label, RoundedCornerShape(15.dp), click = click)
         .padding(horizontal = 18.dp, vertical = if (view.short) 6.dp else 15.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) WpIconView(icon, 22f, ink)
@@ -262,6 +265,7 @@ private fun AddContext(c: Conversation) {
         Option("Book", BOOK, WpIcons.bookOpen) { c.context = BOOK; c.panel = null }
         Option("Explore", "Questions about this book", WpIcons.sparkles) {
             c.panel = null
+            c.beginMessage()
             if (c.lab.visible) c.lab.tray = Tray.PROMPTS else c.visualQuestion("Show the relationships")
         }
         if (!c.lab.visible) Option("More context", icon = WpIcons.plus) { c.visit(Place.COMPOSE) }

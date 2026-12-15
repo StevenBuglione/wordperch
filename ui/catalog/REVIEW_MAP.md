@@ -165,7 +165,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| All chats | #211, #216, #240, #244 | Search or filter conversations on personal displays. On TV use a remote or phone for a book question. Private history opens only on the phone. |
+| All chats | #211, #216, #240, #244 | On a phone, open Search or swipe in from the left. Start a message above the tabs. The ellipsis contains filters. On TV use a remote or phone for a book question. Private history opens only on the phone. |
 | Chat options | #243, #244 | Pin, duplicate, archive or confirm removal. Rename, export and unread state remain partial. |
 | Context & commands | #60, #215, #227, #242 | Pick several sources. Remove one in chat without losing the draft. Try Book explorer from the shortcuts. Uploads and slash commands remain open. |
 | Message versions | #240, #243 | Switch versions, rerun, fork or edit. Copy and feedback controls remain incomplete. |
@@ -209,13 +209,13 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 |---|---|---|
 | Ask about a book | #211, #215 | Start a conversation from the current book. |
 | Explain a passage | #48, #60, #74 | Expand a phone sheet or compare a passage and answer side by side. |
-| Conversation | #211, #217, #240 | A centered reading measure with sources and history on demand. |
+| Conversation | #211, #217, #240 | On phones, try Reply, the model shortcut on the title and the sample usage ring. Wider displays center the discussion with sources and history on demand. |
 | View source | #22, #66 | Read a cited passage from the same conversation. |
 | Voice | #43, #55, #56, #58, #66 | Silent voice states. No recording, live audio or tool execution. |
 | Listening | #43, #55, #58 | Listening state with simulated response and interruption controls. |
 | Model picker | #53, #241, #246 | Use the short model picker or choose more models. |
 | All models | #53, #241 | Search the sample model list. Availability is illustrative. |
-| Recent chats | #211, #244 | Open a previous example from the chat drawer. |
+| Recent chats | #211, #244 | Open a previous conversation. On phones, try the sections, search field, Settings and new chat shortcuts. |
 | Add context | #242 | Choose one source or open More context. |
 | Draft with a note | #60, #242 | Edit the prompt and remove a selected note before sending. |
 | Saved note | #22, #63 | See saved material, then open the editor. |

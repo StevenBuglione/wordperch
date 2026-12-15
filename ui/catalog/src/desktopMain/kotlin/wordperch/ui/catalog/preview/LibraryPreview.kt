@@ -36,25 +36,6 @@ internal fun Jacket(id: Int, w: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun Dock(c: Conversation, p: Place) {
-    if (topTabs) return
-    val tabs = listOf(HOME to WpIcons.house, LIBRARY to WpIcons.library, CHATS to WpIcons.messageCircle, BOOKS to WpIcons.notebookPen)
-    Row(Modifier.widthIn(max = if (wp.isTv) 980.dp else if (roomy) 590.dp else 420.dp).fillMaxWidth()
-        .glass().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
-        tabs.forEach { (to, icon) ->
-            val label = if (to == CHATS) "Chats" else to.label
-            val color = if (p == to) canvas else ink
-            Row(Modifier.weight(if (to == p && small) 1.95f else 1f).height(if (wp.isTv) 68.dp else 46.dp)
-                .action(label) { c.journey.tab(to) }.background(if (p == to) ink else Color.Transparent, pill),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                WpIconView(icon, meta + 6, color)
-                if (!small || p == to) WpText(label, if (small) 14f else meta, color, Modifier.padding(start = 7.dp), FontWeight.Medium)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun BookRow(c: Conversation, ids: List<Int>, first: Boolean = false) {
     val width = when { wp.isTv -> 182; view.wide -> 158; view.split -> 136; view.short -> 96; else -> 108 }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 12.dp, horizontal = 6.dp),

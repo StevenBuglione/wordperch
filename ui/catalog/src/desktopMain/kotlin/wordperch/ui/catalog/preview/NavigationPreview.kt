@@ -1,6 +1,7 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.animation.core.*
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,7 +17,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.tokens.Device
 import wordperch.ui.catalog.preview.Place.*
 
-internal val topTabs @Composable get() = view.device != Device.PHONE || view.short
+internal val topTabs @Composable get() = view.device != Device.PHONE
 internal val headerSpace @Composable get() = when { wp.isTv -> 100.dp; view.short -> 60.dp; topTabs -> 76.dp; else -> 60.dp }
 private val primaryTabs = listOf(HOME to "Home", LIBRARY to "Library", CHATS to "Chats", BOOKS to "Notebook")
 
@@ -47,7 +48,7 @@ private fun Avatar(c: Conversation) {
     }
 }
 
-/** The header sits outside the vertical scroll region. The portrait phone keeps a thumb-reachable dock. */
+/** The header sits outside the vertical scroll region. Phone tabs sit directly on the page, below the content. */
 @Composable
 internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequester? = null,
                        below: FocusRequester? = null) {
@@ -146,5 +147,40 @@ internal fun ProfileMenu(c: Conversation) {
                 }
             }
         }
+    }
+}
+
+/** The active icon has its own small highlight. All four hit regions stay the same size. */
+@Composable
+internal fun PhoneTabs(c: Conversation, current: Place) {
+    val icons = listOf(WpIcons.house, WpIcons.library, WpIcons.messageCircle, WpIcons.notebookPen)
+    val duration = if (wp.reduceMotion) 0 else 175
+    Box(Modifier.fillMaxWidth().height(50.dp), Alignment.Center) {
+        Row(Modifier.widthIn(max = 328.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            primaryTabs.forEachIndexed { index, (page, label) ->
+                val active = current == page
+                val tint by animateColorAsState(if (active) ink else dim, tween(duration))
+                val highlight by animateFloatAsState(if (active) .083f else 0f, tween(duration))
+                Box(Modifier.weight(1f).height(48.dp).semantics {
+                    selected = active
+                    role = Role.Tab
+                }.action(label) { c.phoneTab(page) }, Alignment.Center) {
+                    Box(Modifier.width(68.dp).height(42.dp).background(ink.copy(highlight), pill), Alignment.Center) {
+                        WpIconView(icons[index], 22f, tint)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Fade the last few pixels of scrolling content into the stationary phone controls. */
+@Composable
+internal fun Modifier.fadeEnd(color: Color): Modifier {
+    if (view.device != Device.PHONE) return this
+    return drawWithContent {
+        drawContent()
+        val start = (size.height - 22.dp.toPx()).coerceAtLeast(0f)
+        drawRect(Brush.verticalGradient(listOf(color.copy(0f), color), startY = start))
     }
 }

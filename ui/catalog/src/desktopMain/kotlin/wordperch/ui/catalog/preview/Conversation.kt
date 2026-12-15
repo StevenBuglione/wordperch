@@ -28,7 +28,7 @@ internal enum class PhoneLink { OFF, INVITED, CONNECTED }
 
 internal enum class Surface { ASK, CHAT, READING, EXPLAIN, VOICE }
 internal enum class Panel(val title: String) {
-    HISTORY("Chats"), SOURCE("Source"), MODEL("Model"), ALL("All models"), EFFORT("Effort"),
+    HISTORY("Chats"), CHAT_MENU("Chat options"), FILTERS("Sort and filter"), USAGE("Usage"), SOURCE("Source"), MODEL("Model"), ALL("All models"), EFFORT("Effort"),
     SCOPE("Reading context"), ADD("Add to chat"), VOICE("Voice settings"), NOTE("Notebook"),
     LIBRARY("Library"), HOME("Home"),
 }
@@ -52,6 +52,11 @@ internal val models = listOf(
     "GPT-4.1" to "ChatGPT · Quick questions",
     "Haiku 5.5" to "Claude · Short summaries",
     "GPT-5" to "ChatGPT · Complex questions",
+)
+
+internal data class ChatSnapshot(
+    val topic: Topic, val question: String? = null, val turns: List<String> = emptyList(),
+    val draft: String = "", val context: String = ""
 )
 
 internal class Conversation(scene: Scene) {
@@ -97,20 +102,65 @@ internal class Conversation(scene: Scene) {
     var muted by mutableStateOf(false)
     var speaking by mutableStateOf(scene != Scene.LISTEN)
     var showText by mutableStateOf(true)
-    val input get() = if (lab.visible) lab.input else chatInput
+    val inbox get() = journey.current == Place.CHATS && !lab.visible
+    var returnToThread by mutableStateOf(false)
+    var activeThread by mutableIntStateOf(if (scene == Scene.CHAT) 0 else -1)
+    private var temporary by mutableStateOf(false)
+    var readPreview by mutableStateOf<String?>(null)
+    fun rememberThread() {
+        if (activeThread < 0 || temporary || lab.visible) return
+        journey.sessions[activeThread] = ChatSnapshot(topic, question, turns.toList(),
+            chatInput.text.toString(), threadContext)
+    }
+
+    fun openSession(index: Int) {
+        val j = journey
+        rememberThread()
+        val entry = j.session(index)
+        j.thread = index
+        if (j.enabled("unread$index")) j.toggle("unread$index")
+        if (j.visible) discuss(entry.topic) else open(entry.topic)
+        if (study.active) return
+        activeThread = index
+        question = entry.question
+        turns.addAll(entry.turns)
+        draft = entry.draft
+        context = entry.context
+    }
+
+    fun startTemporary() {
+        discuss()
+        temporary = true
+    }
+
+    var focusSearch by mutableStateOf(false)
+    private val newMessage = TextFieldState()
+    private var newContext by mutableStateOf("")
+    private var threadContext by mutableStateOf(if (scene == Scene.DRAFT) NOTE else "")
+    val input get() = when {
+        lab.visible -> lab.input
+        inbox -> newMessage
+        else -> chatInput
+    }
     private val chatInput = TextFieldState(if (scene == Scene.DRAFT) "How does this change the way Mara sees Jory?" else "")
     var draft: String
         get() = input.text.toString()
         set(value) = input.setTextAndPlaceCursorAtEnd(value)
     var question by mutableStateOf<String?>(null)
     var sourceReturn by mutableStateOf(Surface.CHAT)
-    var context by mutableStateOf(if (scene == Scene.DRAFT) NOTE else "")
+    var context: String
+        get() = if (inbox) newContext else threadContext
+        set(value) { if (inbox) newContext = value else threadContext = value }
     val saved = mutableStateListOf<Topic>().apply { if (scene == Scene.NOTE) add(Topic.KEY) }
     val turns = mutableStateListOf<String>()
     var fromReader by mutableStateOf(scene == Scene.EXPLAIN)
     var readingSource by mutableStateOf(false)
 
     fun open(next: Topic? = null) {
+        rememberThread()
+        returnToThread = false
+        temporary = false
+        activeThread = -1
         if (lab.visible) leaveThread()
         lab.inChat = false
         panel = null
@@ -133,6 +183,9 @@ internal class Conversation(scene: Scene) {
     }
 
     fun startScene(frame: Viewport, scene: Scene) = apply {
+        if (scene == Scene.HISTORY && frame.device == wordperch.ui.tokens.Device.PHONE) {
+            journey.tab(Place.CHATS)
+        }
         if (frame == Viewport.TV) {
             forDisplay()
             if (scene == Scene.DRAFT) {
@@ -156,7 +209,21 @@ internal class Conversation(scene: Scene) {
         open()
     }
 
-    fun talk() {
+    /** Start from the chat list without reusing a previous thread's draft or turns. */
+    fun beginMessage() {
+        if (!inbox) return
+        val text = draft
+        val attached = context
+        draft = ""
+        context = ""
+        discuss()
+        draft = text
+        context = attached
+    }
+
+    fun talk(preview: String? = null) {
+        beginMessage()
+        readPreview = preview
         muted = false
         speaking = false
         panel = null
@@ -166,6 +233,7 @@ internal class Conversation(scene: Scene) {
     fun send() {
         val text = draft.trim()
         if (text.isEmpty()) return
+        beginMessage()
         val message = if (context.isEmpty()) text else "$context\n$text"
         if (lab.visible) {
             lab.ask(text, message)
@@ -177,16 +245,24 @@ internal class Conversation(scene: Scene) {
             context = ""
             return
         }
-        if (surface == Surface.ASK) question = message else turns.add(message)
+        if (surface == Surface.ASK) {
+            question = message
+            if (!temporary) {
+                activeThread = journey.history.size
+                journey.history.add(text.lineSequence().first().take(80))
+            }
+        } else turns.add(message)
         draft = ""
         context = ""
         surface = Surface.CHAT
         panel = null
+        rememberThread()
+        if (activeThread >= 0) journey.recentThread = activeThread
     }
 
     fun back() {
         when {
-            lab.visible && panel != null -> panel = when (panel) {
+            (lab.visible || inbox) && panel != null -> panel = when (panel) {
                 Panel.ALL, Panel.EFFORT -> Panel.MODEL
                 else -> null
             }
@@ -211,7 +287,7 @@ internal class Conversation(scene: Scene) {
             }
             journey.away && fromReader -> { fromReader = false; journey.back() }
             surface == Surface.EXPLAIN || (surface == Surface.CHAT && fromReader) -> surface = Surface.READING
-            journey.away -> journey.back()
+            journey.away -> { rememberThread(); journey.back() }
             else -> open()
         }
     }

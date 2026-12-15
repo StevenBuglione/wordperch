@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
+import wordperch.ui.tokens.Device
 
 @Composable
 internal fun Chat(c: Conversation, modifier: Modifier, art: Boolean = true, visual: Boolean = false) {
@@ -42,13 +43,12 @@ internal fun Chat(c: Conversation, modifier: Modifier, art: Boolean = true, visu
             }
         }
         ChatInput(c, visual)
-        if (start && !view.short) Dock(c, Place.CHATS)
-        else if (!view.short) Spacer(Modifier.height(10.dp))
+        if (!view.short) Spacer(Modifier.height(10.dp))
     }
 }
 
 @Composable
-private fun Welcome(c: Conversation, modifier: Modifier) {
+internal fun Welcome(c: Conversation, modifier: Modifier) {
     val short = view.short
     val width = when { c.context.isNotEmpty() -> 92; short -> 112; view == Viewport.SMALL -> 116; else -> 130 }
     val cover = @Composable {
@@ -92,10 +92,17 @@ internal fun ModelPill(c: Conversation) {
 
 @Composable
 internal fun Composer(c: Conversation) {
-    val hint = if (!c.lab.visible && c.surface == Surface.ASK) "Ask about this book" else "Ask a follow-up"
+    val phone = view.device == Device.PHONE
+    val hint = when {
+        phone && (c.inbox || c.surface == Surface.ASK && !c.lab.visible) -> "New chat"
+        phone -> "Reply"
+        !c.lab.visible && c.surface == Surface.ASK -> "Ask about this book"
+        else -> "Ask a follow-up"
+    }
     val shape = RoundedCornerShape(28.dp)
     Column(Modifier.widthIn(max = if (view.split) 716.dp else 680.dp).fillMaxWidth().onGloballyPositioned { c.composer = it.positionInRoot() }
-        .glass(shape).padding(5.dp)) {
+        .then(if (phone) Modifier.background(chatPaper, shape).phoneGlass(shape, .018f) else Modifier.glass(shape))
+        .padding(if (phone) 6.dp else 5.dp)) {
         val sources = c.context.split("  ·  ")
         if (c.context.isNotEmpty() && (sources.size > 1 || c.context in c.journey.attached)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(5.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -116,17 +123,20 @@ internal fun Composer(c: Conversation) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val stacked = view.split && !(c.lab.visible && c.lab.reader && !c.lab.expanded)
-            if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
-            BasicTextField(c.input, Modifier.weight(1f).padding(if (stacked) 15.dp else 6.dp)
+            if (phone) ChatKey(WpIcons.plus, "Add context") { c.panel = Panel.ADD }
+            else if (!stacked) Button(WpIcons.plus, "Add context", flat = true, glyph = 24) { c.panel = Panel.ADD }
+            BasicTextField(c.input, Modifier.weight(1f).heightIn(min = if (phone) 44.dp else 0.dp)
+                .padding(horizontal = if (stacked) 15.dp else 6.dp, vertical = if (phone) 0.dp else if (stacked) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
                     if (it.key == Key.Enter && it.isShiftPressed == c.journey.enabled("newline") && it.type == KeyEventType.KeyDown) {
                         c.send()
                         true
                     } else false
                 }, lineLimits = if (view.short) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
-                textStyle = TextStyle(ink, 16.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
+                textStyle = TextStyle(ink, if (phone) 19.sp else 16.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
                 decorator = { field ->
-                    Box { if (c.draft.isEmpty()) WpText(hint, if (view.w <= 360) 14f else 16f, dim)
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (c.draft.isEmpty()) WpText(hint, if (phone) 20f else 16f, dim)
                         field() }
                 })
             if (!stacked) SendControls(c)
@@ -146,7 +156,15 @@ internal fun Composer(c: Conversation) {
 
 @Composable
 private fun SendControls(c: Conversation) {
-    if (c.draft.isBlank()) {
+    if (view.device == Device.PHONE) {
+        if (c.draft.isBlank()) ChatKey(WpIcons.mic, "Sample dictation") { c.draft = Topic.KEY.prompt }
+        when {
+            c.draft.isNotBlank() -> Button(WpIcons.arrowUp, "Send", solid = true, size = 37) { c.send() }
+            c.lab.visible -> Button(WpIcons.audioLines, "Voice preview", solid = true, size = 37) { c.lab.tray = Tray.VOICE }
+            c.inbox || c.surface == Surface.ASK -> Button(WpIcons.audioLines, "Start voice", solid = true, size = 37) { c.talk() }
+            else -> ChatKey(WpIcons.arrowUp, "Send", null)
+        }
+    } else if (c.draft.isBlank()) {
         Button(WpIcons.mic, "Sample dictation", flat = true) { c.draft = Topic.KEY.prompt }
         Button(WpIcons.audioLines, if (c.lab.visible) "Voice preview" else "Start voice", solid = true, size = 38) {
             if (c.lab.visible) c.lab.tray = Tray.VOICE else c.talk()
@@ -190,8 +208,9 @@ internal fun Transcript(c: Conversation, modifier: Modifier, art: Boolean = true
     LaunchedEffect(c.turns.size, c.topic) {
         if (c.turns.isNotEmpty()) scroll.animateScrollTo(scroll.maxValue) else scroll.scrollTo(0)
     }
-    val size = if (view.split) 19f else 17f
-    Column(modifier.verticalScroll(scroll).padding(top = if (view.short) 12.dp else 34.dp, bottom = 20.dp)) {
+    val phone = view.device == Device.PHONE
+    val size = if (phone) 21f else if (view.split) 19f else 17f
+    Column(modifier.fadeEnd(chatPaper).verticalScroll(scroll).padding(top = if (phone || view.short) 12.dp else 34.dp, bottom = 20.dp)) {
         val turns = c.turns.toList()
         if (c.fromReader) {
             WpText(PASSAGE, 20f, wp.colors.reading, Modifier.background(gold.copy(.10f), RoundedCornerShape(14.dp))
@@ -200,7 +219,7 @@ internal fun Transcript(c: Conversation, modifier: Modifier, art: Boolean = true
         }
         Question(c.question ?: c.topic.prompt)
         Spacer(Modifier.height(24.dp))
-        WpText(c.topic.answer, size, ink, lineHeight = 1.5f)
+        WpText(c.topic.answer, size, ink, lineHeight = if (phone) 1.34f else 1.5f)
         Spacer(Modifier.height(12.dp))
         SourceLink(c, initial = true)
         if (c.topic == Topic.KEY && c.scope != "This passage only") {
@@ -215,18 +234,22 @@ internal fun Transcript(c: Conversation, modifier: Modifier, art: Boolean = true
                 WpText(NOTE, size + 3f, ink, Modifier.padding(start = 14.dp), book = true, italic = true)
             }
         }
-        Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Save(c)
-            Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
+        if (phone) ReplyTools(c, c.topic.answer, primary = true)
+        else {
+            Spacer(Modifier.height(22.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Save(c)
+                Link(WpIcons.lightbulb, "Quiz me", false) { c.open(Topic.QUIZ) }
+            }
+            Link(WpIcons.users, "Show the connections", false) { c.visualQuestion("How are they connected on the map?") }
+            Link(WpIcons.ellipsis, "Answer options", false) { c.visit(Place.TURNS) }
         }
-        Link(WpIcons.users, "Show the connections", false) { c.visualQuestion("How are they connected on the map?") }
-        Link(WpIcons.ellipsis, "Answer options", false) { c.visit(Place.TURNS) }
         turns.forEach { turn ->
             Spacer(Modifier.height(26.dp))
             Question(turn)
             WpText(bellAnswer,
-                size, ink, Modifier.padding(top = 20.dp), lineHeight = 1.5f)
+                size, ink, Modifier.padding(top = 20.dp), lineHeight = if (phone) 1.34f else 1.5f)
+            if (phone) ReplyTools(c, bellAnswer, primary = false)
         }
     }
 }

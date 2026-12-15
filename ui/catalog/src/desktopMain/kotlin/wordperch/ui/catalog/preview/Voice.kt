@@ -86,11 +86,11 @@ internal fun Voice(c: Conversation) {
         }
         val transcript = @Composable { modifier: Modifier ->
             Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
-                Question(c.topic.prompt, big)
+                Question(if (c.readPreview == null) c.topic.prompt else c.question ?: c.topic.prompt, big)
                 Spacer(Modifier.height(if (short) 14.dp else 28.dp))
-                val text = c.spoken
+                val text = c.readPreview ?: c.spoken
                 WpText(text, when { short -> 18f; big -> 26f; else -> 21f }, ink, lineHeight = 1.36f,
-                    spans = if (c.topic != Topic.KEY) emptyList() else listOf(
+                    spans = if (c.readPreview != null || c.topic != Topic.KEY) emptyList() else listOf(
                         (text.indexOf("keep") until text.length) to SpanStyle(gold, fontWeight = FontWeight.SemiBold)))
                 Spacer(Modifier.height(8.dp))
                 SourceLink(c)

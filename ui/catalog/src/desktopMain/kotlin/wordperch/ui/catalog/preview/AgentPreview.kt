@@ -16,8 +16,30 @@ private val variants = listOf(Topic.KEY.answer,
 private val contextOptions = listOf("Chapter 7 · Selection","Chapter 6 · The gate","Highlight · A promise","Note · Trust",
     "Book · A World of Tides","Image · Harbour map")
 
+internal fun Journey.matchingChats(query: CharSequence): List<Int> {
+    val result = history.indices.filter { i ->
+        val item = session(i)
+        val searchable = listOf(history[i], item.question.orEmpty(), item.topic.answer).plus(item.turns).joinToString(" ")
+        searchable.contains(query, true) &&
+            (pick("chatFilter") == 3) == enabled("Archived " + i) &&
+            (pick("accountFilter")==0 || pick("accountFilter")==i%2 + 1) &&
+            (!enabled("With study cards") || i>=2) &&
+            (pick("chatFilter") != 2 || i >= 2) && !enabled("Deleted " + i)
+    }
+    val ordered = when(pick("chatSort")) {
+        1 -> result.sortedBy { history[it] }
+        2 -> result.reversed()
+        else -> result.sortedByDescending { it == recentThread }
+    }
+    return ordered.sortedByDescending { enabled("Pin " + it) }
+}
+
 @Composable
 private fun Conversations(c: Conversation) {
+    if (!topTabs) {
+        PhoneChat(c, art = true, visual = false)
+        return
+    }
     val j = c.journey
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter), horizontalAlignment = Alignment.CenterHorizontally) {
         AppHeader(c, CHATS)
@@ -40,28 +62,15 @@ private fun Conversations(c: Conversation) {
             }
             if (j.enabled("Private")) {
                 Prose("A temporary conversation stays out of history.")
-                Link(WpIcons.messageCircle, "Start temporary chat") { c.discuss() }
+                Link(WpIcons.messageCircle, "Start temporary chat") { c.startTemporary() }
             }
-            val result = j.history.indices.filter { i ->
-                val searchable = j.history[i] + " " + Topic.entries[i % Topic.entries.size].answer
-                searchable.contains(j.chatQuery.text, true) &&
-                    (j.pick("chatFilter") == 3) == j.enabled("Archived " + i) &&
-                    (j.pick("accountFilter")==0 || j.pick("accountFilter")==i%2 + 1) &&
-                    (!j.enabled("With study cards") || i>=2) &&
-                    (j.pick("chatFilter") != 2 || i >= 2) && !j.enabled("Deleted " + i)
-            }
-            if (result.isEmpty()) Prose("No conversations match this view.")
-            val ordered = when(j.pick("chatSort")) {
-                1 -> result.sortedBy { j.history[it] }
-                2 -> result.reversed()
-                else -> result
-            }
-            ordered.sortedByDescending { j.enabled("Pin " + it) }.forEach { i ->
+            val results = j.matchingChats(j.chatQuery.text)
+            if (results.isEmpty()) Prose("No conversations match this view.")
+            results.forEach { i ->
                 val pinned = j.enabled("Pin " + i)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).action(j.history[i], shape) {
-                        if (j.enabled("unread$i")) j.toggle("unread$i")
-                        c.discuss(Topic.entries[i % Topic.entries.size])
+                        c.openSession(i)
                     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(gap)) {
                         if (pinned) WpIconView(WpIcons.star, 22f, gold) else Cover(32)
@@ -79,7 +88,6 @@ private fun Conversations(c: Conversation) {
             c.to(COMPOSE, "Choose what to include", WpIcons.plus)
             c.to(MODELS, models[c.model].first, WpIcons.sparkles)
         }
-        Dock(c,CHATS)
     }
 }
 
@@ -105,7 +113,11 @@ internal fun AgentTools(c: Conversation, p: Place) {
             }
             Item(if(j.enabled("unread$i")) "Mark read" else "Mark unread",icon=WpIcons.bell) { j.toggle("unread$i") }
             j.confirm("Export this chat","Markdown with source links. Private account details stay out.","Markdown ready")
-            Item("Duplicate", icon = WpIcons.copy) { j.history.add(j.history[i] + " · Copy"); c.visit(CHATS) }
+            Item("Duplicate", icon = WpIcons.copy) {
+                j.sessions[j.history.size] = j.session(i)
+                j.history.add(j.history[i] + " · Copy")
+                c.visit(CHATS)
+            }
             c.to(TURNS, "See earlier answers", WpIcons.messageCircle)
             if (j.enabled("Remove")) {
                 Prose("Remove this sample chat from your history?")

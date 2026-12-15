@@ -336,10 +336,10 @@ private fun Pick(text: String, on: Boolean, onClick: () -> Unit) =
 @Composable
 private fun IntelligencePlayground() {
     var previewReady by remember { mutableStateOf(false) }
-    var frame by remember { mutableStateOf(Viewport.TABLET) }
+    var frame by remember { mutableStateOf(Viewport.PHONE) }
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
-    var group by remember { mutableStateOf(ReviewShelf.PERSONAL.label) }
-    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.SETTINGS)) }
+    var group by remember { mutableStateOf("Chat & voice") }
+    var conversation by remember { mutableStateOf(sampleAt(ReviewPlace.CHATS)) }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
     var illustrated by remember { mutableStateOf(true) }
@@ -389,6 +389,18 @@ private fun IntelligencePlayground() {
                 }
             }
             Label("Review shortcuts")
+            Pick("Chats", conversation.journey.current == ReviewPlace.CHATS && conversation.panel == null) {
+                conversation = sampleAt(ReviewPlace.CHATS)
+            }
+            Pick("Chat drawer", conversation.panel == wordperch.ui.catalog.preview.Panel.HISTORY) {
+                scene = Scene.HISTORY
+                conversation = Conversation(scene).startScene(frame, scene)
+            }
+            Pick("Open conversation", conversation.surface == wordperch.ui.catalog.preview.Surface.CHAT &&
+                !conversation.journey.visible && !conversation.study.active && conversation.panel == null) {
+                scene = Scene.CHAT
+                conversation = Conversation(scene).startScene(frame, scene)
+            }
             Pick("Settings", conversation.journey.current == ReviewPlace.SETTINGS) { conversation = sampleAt(ReviewPlace.SETTINGS) }
             Pick("Administration", conversation.journey.current == ReviewPlace.ADMIN) { conversation = sampleAt(ReviewPlace.ADMIN) }
             Pick("Relationships", conversation.study.current?.page == wordperch.ui.catalog.preview.StudyPage.BOND) {

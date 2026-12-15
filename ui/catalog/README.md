@@ -17,9 +17,19 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Design review** opens in Settings on iPad landscape. Use the review shortcuts to jump to **Settings**, **Administration**, **Relationships** or **Start at Home**. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens on **Chats** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
 See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set live only in the desktop catalog.
+
+## Review phone navigation and chat
+
+The four phone tabs stay in the same order on Home, Library, Chats and Notebook. Only the selected icon has a background. In landscape the composer shares the bottom row with the tabs.
+
+1. In **Chats**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
+2. Open **Mara and the key**. Tap the title to choose a model, the ring for sample usage, or the ellipsis for options. Try the citation, Copy, read aloud, save and quiz actions. Copy writes the selected response to the desktop clipboard. Voice and usage are simulated.
+3. Type a reply and switch to Library, then Chats. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
+4. Send “Why the key?” to open the illustrated relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
+5. Switch to the smaller Android phone and phone landscape. Check the composer, clipped long titles, hit areas and the last row of the scrolled list in both appearances.
 
 ## Check tablet layout and privacy
 
@@ -61,7 +71,7 @@ Does the visual answer make the idea easier to follow from across a room? Can th
 
 Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Scroll for the description, chapters or episodes and related actions. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
 
-- **Home** keeps navigation above the shelves on TV, tablet and web. Phones have a bottom dock in portrait and compact tabs in landscape. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
+- **Home** keeps navigation above the shelves on TV, tablet and web. Phones use an unboxed row of icons at the bottom in both orientations. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
 - **Library → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
 - **Profile** opens at the avatar. Compare Alex → Settings → Admin with Switch profile → Robin → Settings. TV redirects the Admin example to a private companion. These sample roles demonstrate layout and visibility only. They share the same in-memory fixtures. They cannot grant permission, change a real profile or modify a server.
 - **Settings → Personalize → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.

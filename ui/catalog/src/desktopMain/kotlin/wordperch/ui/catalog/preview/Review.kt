@@ -95,6 +95,11 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     return@Box
                 }
                 val place = c.journey.current
+                if (frame.device == Device.PHONE && (place == Place.CHATS ||
+                        (place == null && c.surface in listOf(Surface.ASK, Surface.CHAT)))) {
+                    PhoneChat(c, illustrated, inline)
+                    return@Box
+                }
                 if (place != null) {
                     JourneyView(c, place, illustrated)
                     return@Box
