@@ -61,7 +61,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                     if (frame != Viewport.TV && c.journey.current in listOf(Place.HOME, Place.LIBRARY, Place.MIX)
                         && !c.journey.profileOpen && !c.study.active && !c.lab.visible
                         && (it.key == Key.Slash || it.key == Key.K && (it.isCtrlPressed || it.isMetaPressed))) {
-                        c.journey.search(focus = true)
+                        c.journey.search(focus = true, quick = frame == Viewport.WEB)
                         return@onPreviewKeyEvent true
                     }
                     if (it.key == Key.Escape) {

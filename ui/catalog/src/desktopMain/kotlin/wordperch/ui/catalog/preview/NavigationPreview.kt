@@ -54,6 +54,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
                        below: FocusRequester? = null) {
     val tv = wp.isTv
     val compact = view.w < 760 || view.short
+    val viewForWeb = view == Viewport.WEB
     val sz = if (tv) 64 else 44
     val root = if (selected == MIX) HOME else selected
     Box(Modifier.fillMaxWidth().height(headerSpace),
@@ -80,7 +81,13 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
             when(root) {
                 BOOKS -> Button(WpIcons.penLine,"Write", size=sz, glyph=sz/2) { c.visit(EDITOR) }
                 CHATS -> Button(WpIcons.penLine,"New chat", size=sz, glyph=sz/2) { c.discuss() }
-                else -> Button(WpIcons.search,"Search",flat=true,size=sz,glyph=sz/2) { c.journey.search() }
+                else -> {
+                    val restore = remember { c.journey.returnToSearchButton }
+                    LaunchedEffect(Unit) { c.journey.returnToSearchButton = false }
+                    Button(WpIcons.search, "Search", flat = true, size = sz, glyph = sz / 2, initial = restore) {
+                        c.journey.search(quick = viewForWeb)
+                    }
+                }
             }
             Avatar(c)
         }

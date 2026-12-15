@@ -24,7 +24,7 @@ See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issue
 
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about seven minutes at normal speed. The 119 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, searches for a series, finishes a book and starts the next, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about eight and a half minutes at normal speed. The 152 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, searches for a series, finishes a book and starts the next, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
@@ -42,6 +42,17 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - The selected cover supplies the frosted color on Home, Details and the book’s study surfaces. Chapters use type, progress and time. The quill identifies the author. Characters use a compass, a gate or a map based on their role. The review bundles no scene images or portraits.
 - Jump to **Meet the cast** in the guided tour. Compare a new book with the same book after chapters two and six. Follow Mara twice to see her profile grow with the evidence.
 - In **Browse an author**, open Mae Linden’s biography with **More**. Browse **Books**, **Series**, **Standalone novels** and **Short stories**. Choose **See all 58** and search for “North Line”. Use the reading order link, open *Northbound*, then go back to the series, search results and author overview. On the overview, the **Series** shelf also opens reading order directly. Compare with the single title by Ada Wren from *Orchard* in Library.
+
+## Search & return
+
+Choose a display, then **Search & return** in the desktop sidebar or the browser’s **…** menu. A link ending in `#display=PHONE&example=HOME&tour=SEARCH&at=0` opens the 28-step tour paused. Press Play, pause to interact, or jump to any step. The tour uses the selected display throughout, including a brief phone companion view on TV.
+
+- **Find a book from memory.** Preview voice input, check the reading evidence on *The Last Light*, open the book and return. Try “nroth line”, accept the spelling suggestion, narrow to Books, inspect *Signal Fire*, then return to the same filter and cover.
+- **Quick lookup.** On wide web, try **/** or **Ctrl/Cmd + K** from Home or Library. Type “north”, use the arrow keys and Enter to open a result, or choose **See all results**. Escape returns one step. Inspect the audiobook, look up “Jory” and open a chapter reference. Phone and tablet suggestions collapse into the full results when you submit.
+- **Personal searches.** Open Search options and turn on **Include my notes**. Try “trust” and open the original note. Submitted searches and opened matches can appear in Recent. Clear one or all. The review keeps history only in memory and skips it while notes are enabled. Changing profiles clears it. The TV omits notes and recent queries.
+- **Search from the couch.** Choose **Type on phone** and switch to the companion. Edit the sample or try “What comes after Signal Fire?” and choose **Show on TV**. Cancel to discard the draft. Only submission updates the TV query.
+
+The lookup uses local title and description matching, three sample chapter references, name introductions, reading progress, one example winter visit and a few reading-order phrases. Voice uses a fixed sentence. The phone and TV share one in-memory preview. No request goes to a microphone, paired device, provider, server or search index.
 
 ## Find your next book
 
@@ -186,6 +197,8 @@ Run the desktop tests and render passes from the same checkout.
 tools/dev/gradlew :ui:catalog:desktopTest :ui:kit:desktopTest :ui:screens:desktopTest
 WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=journeys tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=journeys WP_FLOWS=FIND tools/dev/gradlew :ui:catalog:renderParallel
+WP_CHAT_PREVIEW=journeys WP_FLOWS=SEARCH_MOTION tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=reading tools/dev/gradlew :ui:catalog:renderParallel
 WP_CHAT_PREVIEW=reading-motion tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3
 WP_CHAT_PREVIEW=motion tools/dev/gradlew :ui:catalog:render
@@ -197,7 +210,7 @@ WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -
 
 The reading pass writes 336 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across twelve displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
 
-The journeys pass writes 4,122 captures under `ui/catalog/build/catalog/journeys`. The 169 examples cover twelve frames in both appearance modes and 66 companion captures. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes captures under `ui/catalog/build/catalog/journeys`. It covers all twelve frames in both appearance modes with additional states and companion screens. Use `SEARCH_MOTION` for 108 frames per display at 30 fps, from the selected search result to its centered title and back. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
 The conversation and study pass writes 823 stills in `ui/catalog/build/catalog/intelligence`. These include
 twelve device frames and nine controller views. The motion, paired,

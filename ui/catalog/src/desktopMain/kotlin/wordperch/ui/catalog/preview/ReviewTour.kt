@@ -8,7 +8,7 @@ import androidx.compose.ui.input.pointer.*
 import kotlinx.coroutines.delay
 import wordperch.ui.catalog.preview.Place.*
 
-internal enum class TourMode { SHOWCASE, SINGLE, CATALOG }
+internal enum class TourMode { SHOWCASE, SINGLE, SEARCH, CATALOG }
 
 /** Each chapter starts with a reproducible sample. Within a chapter we use the same state
  * changes as a reader. Seeking replays only that chapter and never needs a live account. */
@@ -31,6 +31,70 @@ private class Script(val fixed: Viewport?) {
 
     fun step(caption: String, phone: Boolean = false, duration: Int = 3400, action: Conversation.() -> Unit) {
         steps += TourStep(chapter, frame, caption, null, phone, duration, action = action)
+    }
+
+    fun searchStory() {
+        begin("Find a book from memory", Viewport.PHONE, "Start on Home") { sampleAt(HOME) }
+        val quick = frame == Viewport.WEB
+        step("Open Search") { journey.search(quick = quick) }
+        step("Describe it by voice") { journey.catalogSearch.voice = true }
+        step("See why The Last Light matches") {
+            journey.catalogSearch.apply { voice = false; type(voiceSample); submit() }
+        }
+        step("Open The Last Light") { journey.catalogSearch.open(this, lookup(journey, voiceSample).first()) }
+        step("Return to the same match") { back() }
+        if (frame != Viewport.TV) {
+            step("Repeat or remove a recent search") { journey.catalogSearch.type("") }
+        }
+        step("Try a misspelling") { journey.catalogSearch.type("nroth line") }
+        step("Accept the correction") { journey.catalogSearch.type("north line") }
+        step("Narrow to books") { journey.catalogSearch.scope = ResultKind.BOOK }
+        step("Inspect Signal Fire") {
+            journey.catalogSearch.open(this, lookup(journey, "north line").first { it.name == "Signal Fire" })
+        }
+        step("Keep the filter and your place") { back() }
+        step("Return to Home") { back() }
+
+        begin("Quick lookup", Viewport.WEB, "Find something from Library") { sampleAt(LIBRARY) }
+        val desktop = frame == Viewport.WEB
+        step("See matches as you type") {
+            journey.search(quick = desktop)
+            journey.catalogSearch.apply { editing = true; type("nor") }
+        }
+        step("Browse every match") { journey.catalogSearch.apply { type("north"); submit() } }
+        step("Choose the audiobook") {
+            journey.catalogSearch.open(this, lookup(journey, "north").first { it.kind == ResultKind.AUDIOBOOK })
+        }
+        step("Return to all formats") { back() }
+        step("Find a character you have met") { journey.catalogSearch.type("Jory") }
+        step("Meet Jory") {
+            journey.catalogSearch.open(this, lookup(journey, "Jory").first { it.kind == ResultKind.PERSON })
+        }
+        step("Back to the character and passage") { back() }
+        step("Look up the passage") {
+            journey.catalogSearch.open(this, lookup(journey, "Jory").first { it.kind == ResultKind.PASSAGE })
+        }
+        step("Return without losing your spot") { back() }
+        if (frame != Viewport.TV) {
+            step("Include notes on this device") { journey.catalogSearch.options = true }
+            step("Find your note about trust") {
+                journey.catalogSearch.apply { options = false; includeNotes = true; type("trust") }
+            }
+            step("Open the original note") {
+                journey.catalogSearch.open(this, lookup(journey, "trust", notes = true).first { it.kind == ResultKind.NOTE })
+            }
+            step("Back to search") { back() }
+        }
+        step("Return to Library") { back() }
+        if (fixed == null || fixed == Viewport.TV) {
+            begin("Search from the couch", Viewport.TV, "Start with the remote") { sampleAt(FIND) }
+            step("One letter is enough") { journey.catalogSearch.type("n") }
+            step("Type from a phone") { journey.catalogSearch.type(""); phoneSearch() }
+            step("Review before sharing", phone = true) {
+                journey.catalogSearch.phoneInput.setTextAndPlaceCursorAtEnd("What comes after Signal Fire?")
+            }
+            step("See the next book on TV") { sendPhoneSearch() }
+        }
     }
 
     fun story() {
@@ -99,6 +163,8 @@ private class Script(val fixed: Viewport?) {
         step("Return to book three") { back() }
         step("Finish Signal Fire") { journey.seriesVisit!!.complete(journey, northLine[2]) }
         step("Start Cold Iron") { journey.book = northLine[3]; visit(PAGE) }
+
+        searchStory()
 
         begin("Explore the story", Viewport.SMALL, "Return to the page") { sampleAt(PAGE).apply { journey.beat = 24 } }
         step("Open X-Ray") { visit(XRAY) }
@@ -201,6 +267,7 @@ private class Script(val fixed: Viewport?) {
 
 
 internal fun tourSteps(mode: TourMode, display: Viewport): List<TourStep> {
+    if (mode == TourMode.SEARCH) return Script(display).apply { searchStory() }.steps
     if (mode != TourMode.CATALOG) return Script(display.takeIf { mode == TourMode.SINGLE }).apply { story() }.steps
     return buildList {
         Place.entries.forEach { place ->

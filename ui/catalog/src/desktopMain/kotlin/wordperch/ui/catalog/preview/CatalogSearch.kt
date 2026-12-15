@@ -9,6 +9,7 @@ import wordperch.ui.catalog.preview.Place.*
 internal enum class ResultKind(val scope: String, val label: String) {
     BOOK("Books", "Book"), SERIES("Series", "Series"), AUTHOR("Authors", "Author"),
     AUDIOBOOK("Audio", "Audiobook"), SHOW("Podcasts", "Podcast"),
+    PERSON("Characters", "Character"), PASSAGE("Passages", "Passage"), NOTE("Notes", "Note"),
 }
 
 internal data class LibraryMatch(val kind: ResultKind, val id: Int, val name: String, val subtitle: String) {
@@ -104,8 +105,69 @@ internal class CatalogSearch(val seriesOnly: Boolean = false) {
     var selected: String? = null
     var grid = LazyGridState()
     var digits by mutableStateOf(false)
-    fun type(text: String) = query.setTextAndPlaceCursorAtEnd(text)
+    var quick by mutableStateOf(false)
+    var origin = HOME
+    var voice by mutableStateOf(false)
+    var phone by mutableStateOf(false)
+    var phoneInput = TextFieldState()
+    var includeNotes by mutableStateOf(false)
+    var editing by mutableStateOf(false)
+    var highlighted by mutableIntStateOf(-1)
+    var sharedDisplay = false
+    val recent = mutableStateListOf<String>()
+
+    fun type(text: String) {
+        query.setTextAndPlaceCursorAtEnd(text)
+        resetResults()
+    }
+    fun resetResults() {
+        selected = null
+        scope = null
+        highlighted = -1
+        grid.requestScrollToItem(0)
+    }
+    fun sorted(matches: List<LibraryMatch>): List<LibraryMatch> {
+        val items = matches.filter { scope == null || it.kind == scope }
+        return when (sort) {
+            1 -> items.sortedBy { it.name }
+            2 -> items.sortedBy {
+                when (it.kind) {
+                    ResultKind.AUDIOBOOK, ResultKind.SHOW -> bylines[it.id]
+                    ResultKind.PERSON, ResultKind.PASSAGE, ResultKind.NOTE -> authors.first()
+                    else -> authors[it.id]
+                }
+            }
+            else -> items
+        }
+    }
+    fun submit() {
+        quick = false
+        editing = false
+        highlighted = -1
+        record()
+    }
+    private fun record() {
+        val text = query.text.toString().trim()
+        if (sharedDisplay || seriesOnly || includeNotes || text.length !in 2..96) return
+        recent.removeAll { it.equals(text, true) }
+        recent.add(0, text)
+        while (recent.size > 4) recent.removeLast()
+    }
+    fun resetPrivate() {
+        recent.clear()
+        includeNotes = false
+        phoneInput = TextFieldState()
+        voice = false
+        phone = false
+        type("")
+    }
     fun back(): Boolean {
+        if (voice || phone) {
+            voice = false
+            phone = false
+            phoneInput = TextFieldState()
+            return true
+        }
         if (!options) return false
         options = false
         return true
@@ -113,9 +175,17 @@ internal class CatalogSearch(val seriesOnly: Boolean = false) {
     fun open(c: Conversation, item: LibraryMatch) {
         val j = c.journey
         selected = item.key
+        highlighted = -1
+        if (item.kind != ResultKind.NOTE) record()
+        if (item.kind in listOf(ResultKind.BOOK, ResultKind.AUDIOBOOK, ResultKind.SHOW)) {
+            j.motion.open("match/" + item.key, FIND, item.id, item.kind != ResultKind.BOOK)
+        }
         when (item.kind) {
             ResultKind.SERIES -> c.openSeries(item.name)
             ResultKind.AUTHOR -> { j.book = item.id; j.returnCredit = null; c.visit(AUTHOR) }
+            ResultKind.PERSON -> { j.book = 0; c.study.show(StudyPage.BIO, item.id) }
+            ResultKind.PASSAGE -> { j.book = 0; c.study.show(StudyPage.PASSAGE, item.id) }
+            ResultKind.NOTE -> if (includeNotes && !sharedDisplay && j.pick("reader") == 0) c.visit(EDITOR)
             ResultKind.BOOK -> { j.book = item.id; c.visit(DETAIL) }
             ResultKind.AUDIOBOOK, ResultKind.SHOW -> {
                 j.volume = item.id

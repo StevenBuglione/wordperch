@@ -35,6 +35,19 @@
       }
       groups.get(group).append(new Option(title, key))
     },
+    keys(handle) {
+      // Leave text composition, review controls and open dialogs with the browser.
+      window.addEventListener('keydown', e => {
+        if (e.isComposing || options.open || e.altKey || e.repeat || e.defaultPrevented) return
+        if (e.target !== document.body && !$('app').contains(e.target)) return
+        const find = e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')
+        if (!find && e.key !== 'Escape') return
+        if (!handle(find ? 'search' : 'back')) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (find) $('app').querySelector('[tabindex="0"]')?.focus({preventScroll: true})
+      }, true)
+    },
     install(change) {
       const path = new URLSearchParams(location.hash.slice(1))
       device.value = path.get('display') || 'PHONE'

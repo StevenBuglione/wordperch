@@ -225,9 +225,10 @@ private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, be
     }
     val posterTop = view.top.dp + pad
     Box(Modifier.fillMaxWidth().padding(horizontal = titleInset)) {
-        Box(Modifier.align(Alignment.TopCenter).padding(top = posterTop)
+        val moving = remember(data.id) { c.journey.motion.active != null }
+        Box(Modifier.align(Alignment.TopCenter).padding(top = posterTop).coverStop()
             .semantics { contentDescription = "Selected cover" }.graphicsLayer {
-                val t = intro()
+                val t = if (moving) 1f else intro()
                 scaleX = .84f + .16f * t
                 scaleY = scaleX
                 translationY = (1f - t) * 28.dp.toPx()

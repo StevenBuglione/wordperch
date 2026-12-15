@@ -197,10 +197,16 @@ internal class Conversation(scene: Scene) {
 
     fun forDisplay() = apply {
         typing = false
+        if (journey.catalogSearch.includeNotes) journey.catalogSearch.resetPrivate()
         if (surface == Surface.VOICE) link = PhoneLink.CONNECTED
     }
 
     fun disconnect() {
+        if (journey.catalogSearch.phone) {
+            journey.catalogSearch.back()
+            link = PhoneLink.OFF
+            return
+        }
         link = PhoneLink.OFF
         tvInput.setTextAndPlaceCursorAtEnd("")
         phoneDraft.setTextAndPlaceCursorAtEnd("")
@@ -274,6 +280,7 @@ internal class Conversation(scene: Scene) {
             study.active -> study.back()
             journey.visible -> {
                 if (journey.privateTask == null && journey.current?.privateOnTv() == true) link = PhoneLink.OFF
+                if (journey.current == Place.FIND && journey.catalogSearch.phone) link = PhoneLink.OFF
                 journey.back()
             }
             typing -> typing = false

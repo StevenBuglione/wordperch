@@ -99,7 +99,13 @@ private fun Printed(c: Conversation, title: String, ids: List<Int>, up: FocusReq
             val controls = Modifier
                 .then(if (up == null) Modifier else Modifier.focusProperties { this.up = up })
                 .then(if (first != null && id == ids.first()) Modifier.focusRequester(first) else Modifier)
-            Jacket(id, w, controls.action(titles[id], RoundedCornerShape(10.dp)) { c.journey.book = id; c.visit(DETAIL) })
+            val key = "$title/$id"
+            val restore = c.journey.motion.restore == key
+            Jacket(id, w, controls.action(titles[id], RoundedCornerShape(10.dp), initial = restore) {
+                c.journey.motion.open(key, c.journey.current ?: HOME, id)
+                c.journey.book = id
+                c.visit(DETAIL)
+            }.coverStop(key))
         }
     }
 }
@@ -133,12 +139,15 @@ private fun AudioShelf(c: Conversation, podcast: Boolean, first: Boolean = false
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal=homeMargin,vertical=gap*.52f),
         horizontalArrangement=Arrangement.spacedBy(gap)) {
         pick.forEach { id ->
-            Column(Modifier.width(width.dp).action(names[id],RoundedCornerShape(16.dp),initial=first && id==pick.first) {
+            val key = "listen/$id"
+            Column(Modifier.width(width.dp).action(names[id],RoundedCornerShape(16.dp),
+                initial = c.journey.motion.restore == key || first && id == pick.first && c.journey.motion.restore == null) {
+                c.journey.motion.open(key, c.journey.current ?: HOME, id, true)
                 c.journey.volume = id
                 c.journey.episode = 0
                 c.visit(if (podcast) PODCAST else AUDIO)
             }) {
-                Album(id,width)
+                Box(Modifier.coverStop(key)) { Album(id,width) }
                 WpText(names[id], bodySize,ink,Modifier.padding(top=gap*.5f),FontWeight.Medium)
                 WpText(if (wp.isTv) bylines[id].removePrefix("Read by ").substringAfter("·   ") else bylines[id],meta-1,dim)
             }

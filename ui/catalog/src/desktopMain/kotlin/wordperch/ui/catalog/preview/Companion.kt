@@ -47,6 +47,10 @@ internal fun Companion(c: Conversation, still: Boolean) {
                     }
                     Button(WpIcons.x, "Disconnect") { c.disconnect() }
                 }
+                if (linked && place == Place.FIND && c.journey.catalogSearch.phone) {
+                    SearchCompanion(c)
+                    return@Column
+                }
                 if (linked && c.study.active) {
                     StudyController(c.study)
                     return@Column

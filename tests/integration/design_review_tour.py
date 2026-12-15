@@ -70,10 +70,29 @@ def check(page, origin):
         page.locator("#forward").click()
         expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
 
+    # The lookup, return and simulated handoff share the active review session.
+    for caption in ["Start on Home", "Open Search", "Describe it by voice", "See why The Last Light matches",
+                    "Open The Last Light", "Return to the same match", "Repeat or remove a recent search",
+                    "Try a misspelling", "Accept the correction", "Narrow to books", "Inspect Signal Fire",
+                    "Keep the filter and your place", "Return to Home"]:
+        page.locator("#forward").click()
+        expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
+    for caption in ["See matches as you type", "Open the original note", "Review before sharing"]:
+        position.select_option(label=next(text for text in position.locator("option").all_text_contents()
+                                          if text.endswith(caption)))
+        expect(page.locator("#caption")).to_have_text(caption)
+    expect(page.locator("#paired")).to_have_text("Show TV")
+    page.locator("#forward").click()
+    expect(page.locator("#caption")).to_have_text("See the next book on TV")
+    expect(page.locator("#paired")).to_be_hidden()
+
     # Stepping through unrelated parts of the tour reconstructs the scripted workspace.
     position.select_option(label=next(text for text in position.locator("option").all_text_contents()
                                       if text.endswith("Read privately on the phone")))
     expect(page.locator("#paired")).to_have_text("Show TV")
+    page.locator("#settings").click()
+    page.locator('[data-tour="SEARCH"]').click()
+    expect(page.locator("#caption")).to_have_text("Start on Home")
     page.locator("#settings").click()
     page.locator('[data-tour="CATALOG"]').click()
     count = page.locator("#example option").count()

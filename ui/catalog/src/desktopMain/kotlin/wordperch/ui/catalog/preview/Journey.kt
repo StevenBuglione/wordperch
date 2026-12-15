@@ -150,12 +150,18 @@ internal class Journey {
     var catalogSearch = globalSearch
         private set
     var focusQuery by mutableStateOf(false)
-    fun search(seriesOnly: Boolean = false, focus: Boolean = false) {
+    var returnToSearchButton = false
+    fun search(seriesOnly: Boolean = false, focus: Boolean = false, quick: Boolean = false) {
         catalogSearch = if (seriesOnly) seriesSearch else globalSearch
-        focusQuery = focus
+        catalogSearch.origin = current ?: Place.HOME
+        catalogSearch.quick = quick && !seriesOnly
+        catalogSearch.editing = focus || quick
+        catalogSearch.selected = null
+        focusQuery = focus || quick
         show(Place.FIND)
     }
     var detailSection by mutableIntStateOf(0)
+    val motion = CoverMotion()
     var homeDepth by mutableIntStateOf(0)
     private val shelfPositions = mutableMapOf<String, androidx.compose.foundation.ScrollState>()
     fun shelfScroll(title: String) = shelfPositions.getOrPut(title) { androidx.compose.foundation.ScrollState(0) }
@@ -175,6 +181,8 @@ internal class Journey {
     private val roots = setOf(Place.HOME, Place.LIBRARY, Place.BOOKS, Place.CHATS)
     private val tabPaths = mutableMapOf<Place, List<Place>>()
     fun tab(next: Place) {
+        motion.restore = null
+        returnToSearchButton = false
         if (next == Place.HOME && current == Place.HOME) {
             homeDepth = 0
             choose("homeReset",pick("homeReset")+1)
@@ -190,7 +198,13 @@ internal class Journey {
     fun enabled(key: String) = flags[key] == true
     fun toggle(key: String) { flags[key] = !enabled(key) }
     fun pick(key: String) = picks[key] ?: 0
-    fun choose(key: String, value: Int) { picks[key] = value }
+    fun choose(key: String, value: Int) {
+        if (key == "reader" && value != pick(key)) {
+            globalSearch.resetPrivate()
+            seriesSearch.resetPrivate()
+        }
+        picks[key] = value
+    }
     fun cycle(key: String, count: Int) = choose(key, (pick(key) + 1) % count)
 
     var book by mutableIntStateOf(0)
@@ -316,6 +330,8 @@ internal class Journey {
         listening = false
         away = false
         if (current == next) return
+        motion.restore = null
+        returnToSearchButton = false
         if (next in readingPlaces && book != lastRead) {
             if (completed.remove(book)) {
                 positions.remove(book)
@@ -377,6 +393,8 @@ internal class Journey {
         }
         if (path.isNotEmpty()) {
             val left = path.removeLast()
+            motion.returnFrom(left, current, book, volume)
+            returnToSearchButton = left == Place.FIND && !catalogSearch.seriesOnly
             if (current == Place.SERIES || left == Place.SERIES && current == Place.DETAIL) {
                 seriesVisit?.let { book = it.origin }
             } else if (current == Place.AUTHOR || left == Place.AUTHOR) authorVisit?.let {

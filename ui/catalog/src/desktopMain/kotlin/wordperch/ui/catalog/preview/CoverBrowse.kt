@@ -30,7 +30,11 @@ internal fun CoverHero(c: Conversation, id: Int, up: FocusRequester, primary: Fo
     }
     val top = view.top.dp + headerSpace
     val space = when { tv -> 14.dp; compact -> 4.dp; view.wide -> 10.dp; else -> 13.dp }
-    fun open(target: Place) { j.book = id; c.visit(target) }
+    fun open(target: Place) {
+        if (target == DETAIL) j.motion.open("home/hero", HOME, id)
+        j.book = id
+        c.visit(target)
+    }
     val tiny = compact || view.h <= 640
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.matchParentSize()) { CoverLight(id, false) }
@@ -38,7 +42,7 @@ internal fun CoverHero(c: Conversation, id: Int, up: FocusRequester, primary: Fo
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.focusProperties { canFocus = false }
                 .action("Open " + titles[id], RoundedCornerShape(10.dp)) { open(DETAIL) }) {
-                Jacket(id, size)
+                Jacket(id, size, Modifier.coverStop("home/hero"))
             }
             Spacer(Modifier.height(space))
             val type = when { tv -> 64f; tiny -> 29f; view.split -> 45f; else -> 34f }
@@ -54,9 +58,9 @@ internal fun CoverHero(c: Conversation, id: Int, up: FocusRequester, primary: Fo
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 26.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.focusRequester(primary)) {
-                    ChoicePill("Resume", true, true, WpIcons.bookOpen) { open(PAGE) }
+                    ChoicePill("Resume", j.motion.restore == null && !j.returnToSearchButton, true, WpIcons.bookOpen) { open(PAGE) }
                 }
-                ChoicePill("Details", icon = WpIcons.info) { open(DETAIL) }
+                ChoicePill("Details", first = j.motion.restore == "home/hero", icon = WpIcons.info) { open(DETAIL) }
             }
         }
     }
@@ -133,18 +137,24 @@ internal fun LibraryPage(c: Conversation, firstVisit: Boolean = false) {
             key(shelf, sort) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = gutter)) {
                     val width = ((maxWidth - spacing * (columns - 1)) / columns).value.toInt().coerceAtLeast(1)
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = spacing * .65f),
+                    Column(Modifier.fillMaxSize().verticalScroll(j.shelfScroll("library/$shelf/$sort")).padding(vertical = spacing * .65f),
                         verticalArrangement = Arrangement.spacedBy(spacing * 1.3f)) {
                         ids.chunked(columns).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
                                 row.forEach { id ->
                                     val label = if (shelf == 0) titles[id] else names[id]
+                                    val key = "library/$shelf/$sort/$id"
+                                    val restore = j.motion.restore?.takeIf { it.startsWith("library/$shelf/$sort/") }
                                     Box(Modifier.width(width.dp).action(label, RoundedCornerShape(9.dp),
-                                        initial = id == ids.first() && !options) {
+                                        initial = (if (restore == null) id == ids.first() else key == restore) &&
+                                            !options && !j.returnToSearchButton) {
+                                        j.motion.open(key, tab, id, audio = shelf != 0)
                                         if (shelf == 0) { j.book = id; c.visit(DETAIL) }
                                         else { j.volume = id; j.episode = 0; c.visit(if (shelf == 1) AUDIO else PODCAST) }
                                     }) {
-                                        if (shelf == 0) Jacket(id, width) else Album(id, width)
+                                        Box(Modifier.coverStop(key)) {
+                                            if (shelf == 0) Jacket(id, width) else Album(id, width)
+                                        }
                                     }
                                 }
                             }

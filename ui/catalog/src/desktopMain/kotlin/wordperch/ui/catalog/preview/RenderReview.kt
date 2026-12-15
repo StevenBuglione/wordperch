@@ -34,6 +34,25 @@ internal fun renderReview(folder: File) {
         }
         "journeys" -> {
             val only = System.getenv("WP_FLOWS")?.split(',')
+            if (only == listOf("SEARCH_MOTION")) {
+                for ((i, frame) in frames.withIndex()) {
+                    if (i % count != shard) continue
+                    val c = sampleAt(Place.FIND)
+                    val search = c.journey.catalogSearch
+                    search.type("north")
+                    val match = lookup(c.journey, "north").first { it.name == "Northbound" }
+                    val scale = if (frame.device == Device.PHONE && !frame.short) 2 else 1
+                    val label = frame.name.lowercase() + "-lookup"
+                    capture(folder, label, frame.w * scale, frame.h * scale, scale.toFloat(),
+                        frames = 108, advance = { tick ->
+                            when (tick) {
+                                20 -> search.open(c, match)
+                                75 -> c.back()
+                            }
+                        }) { Review(c, frame, paper = false, still = false) }
+                }
+                return
+            }
             var index = 0
             for (frame in frames) for (p in Place.entries) {
                 if (only != null && p.name !in only && p.shelf.name !in only) continue
@@ -65,6 +84,25 @@ internal fun renderReview(folder: File) {
                     if (p == Place.FIND) {
                         for ((label, query) in listOf("results" to "north", "author" to "mae", "typo" to "nroth line", "empty" to "winter sun"))
                             extra(label, sampleAt(p).apply { journey.catalogSearch.type(query) })
+                        fun find(label: String, query: String, set: CatalogSearch.() -> Unit = {}) {
+                            extra(label, sampleAt(p).apply { journey.catalogSearch.apply { type(query); set() } })
+                        }
+                        find("typing", "nor") { editing = true }
+                        find("recall", voiceSample)
+                        find("next", "What comes after Signal Fire?")
+                        find("person", "Jory")
+                        find("passage", "one hour for each line")
+                        find("voice", "") { voice = true }
+                        find("returned", "lighthouse") { selected = "Book · The Last Light" }
+                        if (frame == Viewport.TV) {
+                            val shared = sampleAt(p).apply { phoneSearch() }
+                            extra("pair", shared)
+                            capture(folder, "personal-find-pair", 804, 1748, 2f) { Companion(shared, true) }
+                        } else {
+                            find("recent", "") { recent.addAll(listOf("The North Line", "Lighthouse")) }
+                            find("notes", "trust") { includeNotes = true }
+                        }
+                        if (frame == Viewport.WEB) find("quick", "north") { quick = true }
                     } else {
                         extra("new", sampleAt(p).apply { journey.startFresh() })
                         extra("next", sampleAt(p).apply { journey.seriesVisit!!.complete(journey, northLine[2]) })

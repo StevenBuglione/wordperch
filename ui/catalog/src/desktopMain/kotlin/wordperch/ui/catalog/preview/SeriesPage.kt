@@ -53,6 +53,7 @@ internal fun Conversation.openSeries(name: String) {
 }
 
 internal fun Conversation.inspectVolume(id: Int) {
+    journey.motion.open("volume/$id", SERIES, id)
     journey.seriesVisit?.selected = id
     journey.book = id
     visit(DETAIL)
@@ -234,7 +235,7 @@ private fun SeriesRow(c: Conversation, series: SeriesVisit, face: Int, target: F
                 .action(titles[id], radius, initial = returning == id) { c.inspectVolume(id) }
                 .padding(bottom = 6.dp)) {
                 Box(if (emphasis) Modifier.border(2.dp, gold, radius) else Modifier) {
-                    ShelfJacket(id, width)
+                    Box(Modifier.coverStop("volume/$id")) { ShelfJacket(id, width) }
                     if (current) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (tv) 7.dp else 4.dp)
                         .background(ink.copy(.23f))) {
                         Spacer(Modifier.fillMaxHeight().fillMaxWidth(j.progress(id) / 100f).background(gold))

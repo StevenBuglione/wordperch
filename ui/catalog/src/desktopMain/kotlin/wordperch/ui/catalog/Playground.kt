@@ -402,6 +402,7 @@ private fun IntelligencePlayground() {
                 }
                 Pick("Stop and explore", false) { takeOver() }
             }
+            Pick("Search & return", tour.active && tour.mode == TourMode.SEARCH) { tour.start(TourMode.SEARCH, frame) }
             Pick("Play this display", false) { tour.start(TourMode.SINGLE, frame) }
             Pick("Play every example", false) { tour.start(TourMode.CATALOG, frame) }
             Label("Change device")

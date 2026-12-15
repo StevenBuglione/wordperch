@@ -18,6 +18,7 @@ internal fun fixtureBytes(name: String): ByteArray = kotlin.io.encoding.Base64.d
 
 private fun add(group: String, id: String, label: String): Unit = js("window.design.add(group,id,label)")
 private fun install(change: (String, String) -> Unit): Unit = js("window.design.install(change)")
+private fun installKeys(handle: (String) -> Boolean): Unit = js("window.design.keys(handle)")
 private fun ready(): Unit = js("window.design.ready()")
 private fun setChapters(labels: String): Unit = js("window.design.chapters(labels)")
 private fun tourStatus(mode: String, base: String, frame: String, position: Int, count: Int,
@@ -51,6 +52,24 @@ private class BrowserReview {
         route = id
         phone = false
         sample = if (scene != null) Conversation(scene).startScene(frame, scene) else sampleAt(checkNotNull(place))
+    }
+
+    // The canvas can lose its key target when a matched title replaces the input.
+    fun shortcut(key: String): Boolean {
+        val c = tour.current ?: sample
+        val display = tour.step?.frame ?: frame
+        val j = c.journey
+        if (c.study.active || c.lab.visible || j.profileOpen || j.privateTask != null || phone) return false
+        if (key == "back") {
+            if (j.current !in listOf(Place.FIND, Place.DETAIL, Place.AUTHOR, Place.SERIES, Place.AUDIO, Place.PODCAST)) return false
+            tour.pause(interacting = true)
+            c.back()
+        } else {
+            if (display == Viewport.TV || j.current !in listOf(Place.HOME, Place.LIBRARY, Place.MIX)) return false
+            tour.pause(interacting = true)
+            j.search(focus = true, quick = display == Viewport.WEB)
+        }
+        return true
     }
 
     fun command(action: String, value: String) {
@@ -118,6 +137,7 @@ fun main() {
     Place.entries.forEach { add(it.shelf.label, it.name, it.label) }
     Scene.entries.forEach { add(if (it.ordinal < Scene.ASK.ordinal) "Story & characters" else "Chat & voice", "scene-" + it.name, it.title) }
     install(session::command)
+    installKeys(session::shortcut)
     ComposeViewport("app") {
         if (!rememberKitFontsLoaded()) return@ComposeViewport
         val tour = session.tour

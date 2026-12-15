@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.input.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.*
@@ -41,8 +42,15 @@ internal fun JourneyView(c: Conversation, place: Place) {
     }
     val entering = remember(group) { Animatable(if (ms == 0) 1f else 0f) }
     LaunchedEffect(group) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
-    Box(Modifier.fillMaxSize().background(canvas)) {
+    Box(Modifier.fillMaxSize().background(canvas).onGloballyPositioned { c.journey.motion.root = it }) {
         val j = c.journey
+        val trip = j.motion.active
+        if (trip != null && ms > 0) {
+            // Keep the jacket's light behind the transition while the destination settles.
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = (1f - entering.value) * .72f }) {
+                CoverLight(trip.id, trip.audio)
+            }
+        }
         val full = place == AUTHOR
         val ownLight = place in listOf(HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS, SERIES, FIND)
         if (!ownLight) {
@@ -50,7 +58,7 @@ internal fun JourneyView(c: Conversation, place: Place) {
                 CoverLight(j.book, false)
             }
         }
-        CompositionLocalProvider(LocalTarget provides tv) {
+        CompositionLocalProvider(LocalTarget provides tv, LocalCovers provides j.motion) {
             key(group) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
                     alpha = entering.value
@@ -77,6 +85,7 @@ internal fun JourneyView(c: Conversation, place: Place) {
                     }
                 }
             }
+            MovingCover(j, place)
             if (c.journey.profileOpen) ProfileMenu(c)
         }
     }
