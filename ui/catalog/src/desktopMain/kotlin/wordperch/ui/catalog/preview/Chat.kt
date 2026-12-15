@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -94,6 +95,8 @@ internal fun ModelSelector(c: Conversation, modifier: Modifier = Modifier) {
 internal fun Composer(c: Conversation) {
     val phone = view.device == Device.PHONE
     val slim = c.journey.inAsk && !c.lab.visible
+    val focus = LocalFocusManager.current
+    val touch = phone || view.device == Device.TABLET
     val hint = when {
         slim && c.askLanding -> "Ask anything"
         c.scope == "No book" && c.askLanding -> "Ask anything"
@@ -131,11 +134,18 @@ internal fun Composer(c: Conversation) {
             BasicTextField(c.input, Modifier.weight(1f).heightIn(min = if (phone || slim) 44.dp else 0.dp)
                 .padding(horizontal = if (stacked) 15.dp else 6.dp, vertical = if (phone) 0.dp else if (stacked) 15.dp else 6.dp)
                 .onPreviewKeyEvent {
-                    if (it.key == Key.Enter && it.isShiftPressed == c.journey.enabled("newline") && it.type == KeyEventType.KeyDown) {
-                        c.send()
-                        true
-                    } else false
-                }, lineLimits = if (view.short) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
+                    when {
+                        it.type != KeyEventType.KeyDown -> false
+                        it.key == Key.Escape && slim -> { focus.clearFocus(); true }
+                        it.key != Key.Enter -> false
+                        it.isCtrlPressed || it.isMetaPressed ||
+                            ((!slim || !touch) && it.isShiftPressed == c.journey.enabled("newline")) -> {
+                            c.send()
+                            true
+                        }
+                        else -> false
+                    }
+                }, lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (view.short) 2 else 3),
                 textStyle = TextStyle(ink, if (phone) 17.sp else 16.sp, fontFamily = wp.ui), cursorBrush = SolidColor(gold),
                 decorator = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {

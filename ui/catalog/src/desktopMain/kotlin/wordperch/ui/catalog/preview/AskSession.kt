@@ -29,6 +29,8 @@ internal enum class AskTurn(val prompt: String, val title: String, val answer: S
 internal data class AskExchange(
     val turn: AskTurn, val question: String, val books: AskBooks, val clips: String, val model: Int
 ) {
+    val scroll = androidx.compose.foundation.ScrollState(0)
+    var selection = 0
     val answer get() = if (turn == AskTurn.DISCOVER) books.answer else turn.answer
     val heading get() = if (turn == AskTurn.DISCOVER) books.heading else turn.title
 }
@@ -49,9 +51,12 @@ internal class AskThread {
     val prompt get() = messages.lastOrNull()?.question.orEmpty()
     val turn get() = messages.lastOrNull()?.turn
     fun show(next: AskTurn, text: String, attached: String, model: Int) {
+        messages.lastOrNull()?.selection = event
         if (turn == AskTurn.WAIT || turn == AskTurn.OFFLINE) messages.removeLast()
         if (next == AskTurn.DISCOVER || next == AskTurn.COMPARE) event = 0
         else if (next == AskTurn.BOND) event = 1
+        else if (next == AskTurn.WHAT_IF) event = 2
+        else if (next == AskTurn.TIME) event = event.coerceIn(0, 2)
         messages.add(AskExchange(next, text, books, attached, model))
         expanded = false
         figureHidden = false
@@ -66,7 +71,7 @@ internal class AskThread {
         messages.size > 1 -> {
             messages.removeLast()
             books = latest.books
-            event = 0
+            event = latest.selection
             figureHidden = false
             true
         }
@@ -87,6 +92,7 @@ internal class AskSession {
     var picker by mutableStateOf(BookPicker.BOOKS)
     var onTv by mutableStateOf(false)
     var focus by mutableStateOf("")
+    var sharePreview by mutableStateOf<String?>(null)
     var pairedSource by mutableStateOf(false)
     var reviewSave by mutableStateOf(false)
     val guide = TextFieldState()
@@ -95,6 +101,7 @@ internal class AskSession {
     var stopped by mutableStateOf(false)
     fun select(index: Int = -1) {
         thread = threads[index] ?: AskThread()
+        sharePreview = null
         focus = ""
         retrySample = false
         stopped = false
@@ -128,7 +135,10 @@ internal fun Conversation.newAsk(clear: Boolean = true) {
 }
 
 internal fun Conversation.advanceAsk(next: AskTurn, text: String = next.prompt) {
-    val books = if (next == AskTurn.COMPARE) AskBooks.tides else askBooks
+    val pending = askThread.messages.lastOrNull()?.takeIf {
+        it.turn in listOf(AskTurn.WAIT, AskTurn.OFFLINE) && next in listOf(AskTurn.OFFLINE, AskTurn.RESULT)
+    }
+    val books = pending?.books ?: if (next == AskTurn.COMPARE) AskBooks.tides else askBooks
     val first = askLanding
     if (first) {
         beginMessage()
@@ -146,8 +156,8 @@ internal fun Conversation.advanceAsk(next: AskTurn, text: String = next.prompt) 
     }
     if (activeThread >= 0 && !temporary) ask.threads[activeThread] = askThread
     askThread.books = books
-    askThread.show(next, text, context, model)
-    if (next != AskTurn.WAIT && next != AskTurn.OFFLINE) context = ""
+    askThread.show(next, pending?.question ?: text, pending?.clips ?: context, pending?.model ?: model)
+    if (next != AskTurn.WAIT && next != AskTurn.OFFLINE && (pending == null || pending.clips == context)) context = ""
     if (next != AskTurn.WAIT) ask.retrySample = false
     if (next != AskTurn.OFFLINE) ask.stopped = false
     surface = Surface.CHAT
@@ -193,6 +203,12 @@ internal fun Conversation.askSave() {
 
 internal fun Conversation.keepAsk() {
     ask.notes.add(AskNote(askThread.title, ask.guide.text.toString(), activeThread))
+    val saved = JournalPage(askThread.title, ask.guide.text.toString(), 0, if (askTurn == AskTurn.GUIDE) 2 else 6,
+        if (askTurn == AskTurn.GUIDE) moments[0].passage else moments[1].passage,
+        "Agent", activeThread, if (askTurn == AskTurn.GUIDE) "Study guide" else "Note",
+        tag = if (askTurn == AskTurn.GUIDE) "Time" else "Trust")
+    if (askTurn == AskTurn.GUIDE) saved.links.add(journey.journal.science)
+    journey.journal.add(saved)
     askThread.saved = true
     ask.reviewSave = false
 }
@@ -201,6 +217,7 @@ internal fun Conversation.askBack(): Boolean {
     if (readingSource || surface == Surface.READING || surface == Surface.EXPLAIN) return false
     if (!journey.inAsk || lab.visible || study.active || journey.profileOpen || journey.privateTask != null) return false
     when {
+        ask.sharePreview != null -> ask.sharePreview = null
         ask.privateView -> ask.privateView = false
         panel != null -> { panel = when (panel) {
             Panel.ALL, Panel.EFFORT -> Panel.MODEL
@@ -219,7 +236,26 @@ internal fun Conversation.askBack(): Boolean {
     return true
 }
 
+internal fun Conversation.previewTvQuestion() {
+    if (link == PhoneLink.CONNECTED) ask.sharePreview = phoneDraft.text.toString().trim().ifBlank { null }
+}
+
+internal fun Conversation.sendToTv() {
+    val prompt = ask.sharePreview ?: return
+    if (link != PhoneLink.CONNECTED || phoneDraft.text.toString().trim() != prompt) return
+    ask.sharePreview = null
+    // A private composer draft or note is never part of a phone remote submission.
+    val privateText = draft
+    val attached = context
+    context = ""
+    if (!askFromInput(prompt)) advanceAsk(sampleTurn, prompt)
+    phoneDraft.setTextAndPlaceCursorAtEnd("")
+    draft = privateText
+    context = attached
+}
+
 internal fun Conversation.askVoice() {
+    ask.sharePreview = null
     ask.voiceOrigin = if (inbox) Surface.ASK else Surface.CHAT
     ask.showVoiceEnd = false
     ask.pairedSource = false

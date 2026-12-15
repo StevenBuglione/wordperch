@@ -95,7 +95,7 @@ private class BrowserReview {
                 phone = false
                 if (frame == Viewport.TV) c.forDisplay() else c.typing = false
             }
-            "askFrame" -> tour.start(TourMode.ASK, Viewport.valueOf(value), tour.index, play = false)
+            "askFrame" -> tour.start(tour.mode, Viewport.valueOf(value), tour.index, play = false)
             "scene" -> start(value)
             "reset" -> start(route)
             "paper" -> paper = value == "true"

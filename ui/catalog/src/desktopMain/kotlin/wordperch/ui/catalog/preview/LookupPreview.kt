@@ -31,8 +31,7 @@ internal fun ReadingTools(c: Conversation, p: Place) {
                 c.askFromPage(true)
             }
             Item("Add note", "Keep the quote with your thought", WpIcons.notebookPen) {
-                j.selectedPassage = true
-                c.visit(EDITOR)
+                c.newNote(fromReader = true)
             }
             c.to(WORD, "Tide", WpIcons.wholeWord)
             c.to(TRANSLATE, icon = WpIcons.type)

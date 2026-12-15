@@ -25,7 +25,7 @@ internal val gutter @Composable get() = when { wp.isTv -> 20.dp; view.wide -> if
 internal val titleSize @Composable get() = when { wp.isTv -> 68f; view.split -> 41f; view.short -> 29f; else -> 33f }
 internal val bodySize @Composable get() = when { wp.isTv -> 30f; view.split -> 18f; else -> 17f }
 internal val shape = RoundedCornerShape(20.dp)
-private val privateViews = setOf(ADMIN, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
+private val privateViews = setOf(HIGHLIGHTS, WORDS, ADMIN, COMPOSE, MODELS, PREFERENCES, EDITOR, OUTLINE, BLOCK, PROPOSE, CONFLICT, EXPORT, ANCHOR, CONNECT, REVOKE, APPROVAL,
     REWRITE, RECEIPT, MANAGE_CHAT, SOURCES, INBOX, CORRECT, SEND, SYNC, FAMILY, FIX)
 internal val Place.adminOnly get() = this == ADMIN || shelf == Shelf.OPERATIONS || this in listOf(INVITE, CLAIM)
 internal fun Place.privateOnTv() = this in privateViews || adminOnly ||
@@ -41,6 +41,7 @@ internal fun JourneyView(c: Conversation, route: Place) {
     val tv = wp.isTv
     val ms = if (wp.reduceMotion) 0 else 225
     val group = when {
+        !tv && place in listOf(BOOKS, EDITOR, OUTLINE) -> BOOKS
         place.adminOnly && place != INVITE && place != CLAIM -> ADMIN
         place.shelf == Shelf.PERSONAL -> SETTINGS
         else -> place
@@ -65,7 +66,7 @@ internal fun JourneyView(c: Conversation, route: Place) {
             }
         }
         val full = place == AUTHOR
-        val ownLight = place in listOf(HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS, SERIES, FIND)
+        val ownLight = place in listOf(BOOKS, HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS, SERIES, FIND)
         if (!ownLight) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (full) .87f else .36f }) {
                 CoverLight(j.book, false)

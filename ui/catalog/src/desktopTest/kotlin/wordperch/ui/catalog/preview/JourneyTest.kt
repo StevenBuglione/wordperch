@@ -89,7 +89,7 @@ class JourneyTest {
             if (wide.value) Review(c,Viewport.TABLET,false,true)
             else Box(Modifier.size(360.dp,800.dp)) { Review(c,Viewport.SMALL,false,true) }
         }
-        onAllNodes(hasSetTextAction()).onLast().performTextReplacement("My own words")
+        onNode(hasSetTextAction() and hasText(NOTE)).performTextReplacement("My own words")
         onNodeWithContentDescription("Suggest").performClick()
         runOnIdle { wide.value = true }
         onNodeWithText("My own words").assertIsDisplayed()

@@ -72,8 +72,11 @@ internal fun lookup(j: Journey, text: String, seriesOnly: Boolean = false, notes
             if (moment.chapter <= through && containsWords(moment.title + " " + moment.passage, terms))
                 output += LibraryMatch(ResultKind.PASSAGE, index, moment.title, "$BOOK · Ch. ${moment.chapter}")
         }
-        if (notes && j.pick("reader") == 0 && containsWords("${j.noteTitle.text} ${j.note.text}", terms)) {
-            output += LibraryMatch(ResultKind.NOTE, 0, j.noteTitle.text.toString().ifBlank { "Untitled" }, "My notes · $BOOK")
+        if (notes && j.pick("reader") == 0) {
+            j.journal.pages.forEachIndexed { i, page ->
+                if (containsWords(listOf(page.name, page.text.text, page.tag, page.folder).joinToString(" "), terms))
+                    output += LibraryMatch(ResultKind.NOTE, i, page.name, "My notes · " + titles[page.book])
+            }
         }
     }
     // Explanations are actual matching fields or fixture events. Never fabricate an answer on a miss.

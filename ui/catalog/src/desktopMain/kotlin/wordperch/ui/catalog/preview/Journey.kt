@@ -182,6 +182,9 @@ internal class Journey {
     private val roots = setOf(Place.HOME, Place.LIBRARY, Place.BOOKS, Place.CHATS)
     private val tabPaths = mutableMapOf<Place, List<Place>>()
     fun tab(next: Place) {
+        journal.panel = null
+        journal.tvMode = ""
+        if (next == Place.BOOKS && current == next) { journal.clearTrail(); journal.reset(); journal.focus = false; journal.sources = false }
         motion.restore = null
         returnToSearchButton = false
         if (next == Place.HOME && current == Place.HOME) {
@@ -262,8 +265,9 @@ internal class Journey {
     val mentionQuery = TextFieldState()
     val contextQuery = TextFieldState()
     var selecting by mutableStateOf(false)
-    var selectedPassage by mutableStateOf(false)
-    var previousTitle by mutableStateOf<String?>(null)
+    val journal = Journal()
+    val fromOutsideNotebook get() = current == Place.EDITOR &&
+        path.getOrNull(path.lastIndex - 1) in readingPlaces + listOf(Place.FIND, Place.MARK, Place.HIGHLIGHTS, Place.EXPORT)
     var pendingProvider by mutableIntStateOf(-1)
     var savedScope by mutableIntStateOf(0)
     var savedDepth by mutableIntStateOf(0)
@@ -276,9 +280,7 @@ internal class Journey {
     val libraryQuery = TextFieldState()
     val chatQuery = TextFieldState()
     val excerpt = TextFieldState("Why did Mara trust Jory?")
-    val note = TextFieldState(NOTE)
-    val noteTitle = TextFieldState("A promise kept")
-    val blocks = mutableStateListOf<NoteBlock>()
+    val blocks get() = journal.current.parts
     var organizing by mutableStateOf(false)
     val attached = mutableStateListOf("Chapter 7 · Selection")
     val selected = mutableStateListOf<Int>()
@@ -287,7 +289,6 @@ internal class Journey {
     var hint by mutableStateOf(false)
     var savedRecap by mutableStateOf(false)
     var provider by mutableIntStateOf(0)
-    var previousNote by mutableStateOf<String?>(null)
     val linked = mutableStateListOf(0)
     val history = mutableStateListOf("Mara and the key", "The harbour map", "Before chapter seven",
         "The lesson by the river", "Jory’s promise", "Time and the tide lines")
@@ -436,6 +437,7 @@ internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     if (place == Place.SERIES) journey.book = northLine[2]
     if (place == Place.AUTHOR) journey.book = 0
     if (place == Place.OUTLINE) {
+        journey.blocks.clear()
         journey.blocks.addAll(listOf("Heading","Checklist","Link to character","Table").map(::NoteBlock))
         journey.organizing = true
     }

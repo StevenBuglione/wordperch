@@ -1,6 +1,7 @@
 package wordperch.ui.catalog.preview
 
 import wordperch.ui.catalog.preview.AskTurn.*
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 
 /** The fixed display is the reader's destination. The fourth chapter follows one shared thread. */
 internal fun askTour(display: Viewport): List<TourStep> = buildList {
@@ -54,7 +55,10 @@ internal fun askTour(display: Viewport): List<TourStep> = buildList {
     begin("Living room", "Take a question to the TV")
     step("Choose Use phone", Viewport.TV) { link=PhoneLink.INVITED }
     step("Review what gets shared", Viewport.TV, private=true) { link=PhoneLink.INVITED }
-    step("Connect the remote", Viewport.TV, private=true) { link=PhoneLink.CONNECTED }
+    step("Preview the question privately", Viewport.TV, private=true) {
+        phoneDraft.setTextAndPlaceCursorAtEnd(WHY.prompt)
+        previewTvQuestion()
+    }
     step("Start voice explicitly", Viewport.TV) { askVoice() }
     step("Hear an answer", Viewport.TV) { speaking=true }
     step("Check the passage privately", Viewport.TV, private=true) { ask.pairedSource=true }

@@ -185,7 +185,9 @@ internal class CatalogSearch(val seriesOnly: Boolean = false) {
             ResultKind.AUTHOR -> { j.book = item.id; j.returnCredit = null; c.visit(AUTHOR) }
             ResultKind.PERSON -> { j.book = 0; c.study.show(StudyPage.BIO, item.id) }
             ResultKind.PASSAGE -> { j.book = 0; c.study.show(StudyPage.PASSAGE, item.id) }
-            ResultKind.NOTE -> if (includeNotes && !sharedDisplay && j.pick("reader") == 0) c.visit(EDITOR)
+            ResultKind.NOTE -> if (includeNotes && !sharedDisplay && j.pick("reader") == 0) {
+                j.journal.pages.getOrNull(item.id)?.let { c.openNote(it) }
+            }
             ResultKind.BOOK -> { j.book = item.id; c.visit(DETAIL) }
             ResultKind.AUDIOBOOK, ResultKind.SHOW -> {
                 j.volume = item.id

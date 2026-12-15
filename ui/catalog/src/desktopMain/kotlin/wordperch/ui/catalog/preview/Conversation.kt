@@ -207,6 +207,8 @@ internal class Conversation(scene: Scene) {
     }
 
     fun disconnect() {
+        ask.sharePreview = null
+        ask.pairedSource = false
         if (journey.catalogSearch.phone) {
             journey.catalogSearch.back()
             link = PhoneLink.OFF
@@ -276,6 +278,7 @@ internal class Conversation(scene: Scene) {
     }
 
     fun back() {
+        if (journey.current?.shelf == Shelf.WRITE && !study.active && !journey.profileOpen && journey.journal.close(journey.current)) return
         if (askBack()) return
         when {
             (lab.visible || inbox) && panel != null -> panel = when (panel) {

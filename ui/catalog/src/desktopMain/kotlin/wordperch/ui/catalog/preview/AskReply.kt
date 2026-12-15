@@ -25,8 +25,9 @@ internal fun AskBody(c: Conversation, modifier: Modifier, companion: Boolean = f
     val tv = wp.isTv
     val short = view.short
     val ms = if (wp.reduceMotion) 0 else 285
+    val dock = !tv && !short && (!companion || view.h <= 650) && turn.hasFigure
     val room = (tv || short) && turn.hasFigure
-    val story = turn.recap && view.split && view.h >= 755
+    if (turn.recap) return AskRecap(c, turn, modifier)
     val show = remember(turn) { Animatable(if (ms == 0) 1f else 0f) }
     LaunchedEffect(turn) { show.animateTo(1f, tween(ms)) }
     val entry = Modifier.graphicsLayer {
@@ -34,57 +35,58 @@ internal fun AskBody(c: Conversation, modifier: Modifier, companion: Boolean = f
         alpha = show.value
     }
     @Composable fun words(compact: Boolean) {
-        val heading = when { tv -> 66f; story -> 46f; short -> 24f; view.split -> 37f; else -> 27f }
-        val body = when { tv -> if (room) 36f else 45f; story -> 24f; short -> 16f; view.split -> 20f; else -> 17f }
+        val heading = when { tv -> 66f; short -> 24f; view.split -> 37f; else -> 27f }
+        val body = when { tv -> if (room) 36f else 45f; short -> 16f; view.split -> 20f; else -> 17f }
         val space = if (tv) 28.dp else if (short) 6.dp else 15.dp
-        if (turn.recap) {
-            if (story) {
-                Box(Modifier.fillMaxWidth().padding(bottom = if (tv) 36.dp else 18.dp), Alignment.Center) {
-                    Jacket(thread.latest.books.ids.firstOrNull() ?: 0, when {
-                        tv -> 154
-                        view.portraitTablet -> 162
-                        view.h >= 885 -> 112
-                        else -> 82
-                    })
+        val text = thread.prompt
+        if (!tv && thread.latest.clips.isNotEmpty() && turn !in listOf(WAIT, OFFLINE)) {
+            WpText(thread.latest.clips, 15f, gold, Modifier.padding(bottom = 8.dp))
+        }
+        if (tv || short) WpText(text, if (tv) 32f else 15f, wp.colors.text2)
+        else {
+            if (thread.messages.size > 1) {
+                Link(if (thread.expanded) WpIcons.chevronDown else WpIcons.chevronRight,
+                    if (thread.expanded) "Hide earlier messages" else "Earlier messages", false) {
+                    thread.expanded = !thread.expanded
+                }
+                if (thread.expanded) for (i in 0 until thread.messages.lastIndex) {
+                    Question(thread.messages[i].question, view.wide)
+                    WpText(thread.messages[i].answer, body, wp.colors.text2, Modifier.padding(vertical = 16.dp), lineHeight = 1.45f)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                for (i in 0..2) Spacer(Modifier.weight(1f).height(if (tv) 6.dp else 3.dp)
-                    .background(if (i <= turn.ordinal) gold else ink.copy(.16f), pill))
-            }
-            Spacer(Modifier.height(space))
-            WpText(listOf("Chapter 2", "Chapter 6", "Chapter 7")[turn.ordinal] + "    ·    " + (turn.ordinal + 1) + " of 3",
-                if (tv) 29f else 15f, gold)
-        } else {
-            val text = thread.prompt
-            if (!tv && thread.latest.clips.isNotEmpty() && turn !in listOf(WAIT, OFFLINE)) {
-                WpText(thread.latest.clips, 15f, gold, Modifier.padding(bottom = 8.dp))
-            }
-            if (tv || short) WpText(text, if (tv) 32f else 15f, wp.colors.text2)
-            else {
-                if (thread.messages.size > 1) {
-                    Link(if (thread.expanded) WpIcons.chevronDown else WpIcons.chevronRight,
-                        if (thread.expanded) "Hide earlier messages" else "Earlier messages", false) {
-                        thread.expanded = !thread.expanded
-                    }
-                    if (thread.expanded) for (i in 0 until thread.messages.lastIndex) {
-                        Question(thread.messages[i].question, view.wide)
-                        WpText(thread.messages[i].answer, body, wp.colors.text2, Modifier.padding(vertical = 16.dp), lineHeight = 1.45f)
-                    }
-                }
-                Question(text, view.wide)
-            }
+            Question(text, view.wide)
         }
         Spacer(Modifier.height(space))
         val stopped = turn == OFFLINE && c.ask.stopped
         if (turn != WHY && turn != WAIT) WpText(if (stopped) "Stopped" else thread.latest.heading, heading, ink,
             Modifier.padding(bottom=space), book = true, lineHeight = 1.14f)
         if (turn == WHAT_IF) WpText("Hypothetical", if (tv) 28f else 15f, gold, Modifier.padding(bottom=space))
-        WpText(if (stopped) "Your question and attachment are still here." else thread.latest.answer,body,ink,book=tv || turn.recap,lineHeight = if (tv) 1.28f else 1.45f)
-        if (!tv && turn !in listOf(CLIPS, DISCOVER, WAIT, OFFLINE, FREE, RESULT, QUIZ, WHAT_IF, HAND)) {
+        if (turn == DISCOVER && thread.latest.books.library && (tv || companion || short)) {
+            val active = thread.event
+            Column(verticalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 10.dp)) {
+                val reasons = if (short) listOf("Mara has until high tide.", "A missing light calls a keeper home.",
+                    "The Moon pulls on the ocean.") else listOf("The tide gives Mara a deadline at the river gate.",
+                    "In The Last Light, the missing beacon draws a daughter home.",
+                    "A World of Tides explains how the Moon sets the water in motion.")
+                reasons.forEachIndexed { i, reason ->
+                    Row(Modifier.fillMaxWidth().action("Inspect " + titles[thread.latest.books.matches[i]], shape) {
+                        thread.event = i
+                    }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        WpText((i + 1).toString(), if (tv) 27f else 15f, if (i == active) gold else dim,
+                            Modifier.width(if (tv) 46.dp else 25.dp))
+                        WpText(reason, body, if (i == active) gold else wp.colors.text2, Modifier.weight(1f), book = tv, lineHeight = 1.34f)
+                    }
+                }
+            }
+        } else WpText(when {
+            stopped -> "Your question and attachment are still here."
+            turn == DISCOVER && thread.latest.books.library -> "The sea sets a deadline, calls a keeper home and follows the pull of the Moon."
+            else -> thread.latest.answer
+        }, body, ink, book = tv, lineHeight = if (tv) 1.28f else 1.45f)
+        if (!tv && turn !in listOf(CLIPS, DISCOVER, WAIT, OFFLINE, FREE, RESULT, QUIZ, WHAT_IF, BOND, TIME)) {
             Spacer(Modifier.height(5.dp))
-            Link(WpIcons.bookOpen, if (turn == RETURN || turn == COMPARE || turn == GUIDE) "Chapter 2 · The map" else "Chapter 6 · The river gate") {
-                c.topic = if (turn == RETURN || turn == COMPARE || turn == GUIDE) Topic.MAP else Topic.KEY
+            Link(WpIcons.bookOpen, if (turn == COMPARE || turn == GUIDE) "Chapter 2 · The map" else "Chapter 6 · The river gate") {
+                c.topic = if (turn == COMPARE || turn == GUIDE) Topic.MAP else Topic.KEY
                 c.panel = Panel.SOURCE
             }
         }
@@ -106,8 +108,8 @@ internal fun AskBody(c: Conversation, modifier: Modifier, companion: Boolean = f
         }
         if (!tv) {
             Spacer(Modifier.height(space))
-            AskActions(c)
-            if (turn !in listOf(WAIT, OFFLINE) && !turn.recap) {
+            if (!dock) AskActions(c)
+            if (turn !in listOf(WAIT, OFFLINE)) {
                 Link(if (thread.activity) WpIcons.chevronDown else WpIcons.chevronRight,
                     models[thread.latest.model].first + "  ·  " + if (turn == FREE) "Answer details" else "Sources & steps", false) {
                     thread.activity = !thread.activity
@@ -126,25 +128,30 @@ internal fun AskBody(c: Conversation, modifier: Modifier, companion: Boolean = f
         }
     }
     key(turn, thread.messages.size) {
-        AnswerLayout(modifier.then(entry), room, tv, turn, c, companion) { words(it) }
+        if (dock) {
+            Column(modifier.then(entry)) {
+                AnswerLayout(Modifier.weight(1f).fillMaxWidth(), room, tv, c, companion) { words(it) }
+                Box(Modifier.fillMaxWidth().padding(vertical = 9.dp)) { AskActions(c) }
+            }
+        } else AnswerLayout(modifier.then(entry), room, tv, c, companion) { words(it) }
     }
 }
 
 @Composable
-private fun AnswerLayout(modifier: Modifier, room: Boolean, tv: Boolean, turn: AskTurn, c: Conversation,
+private fun AnswerLayout(modifier: Modifier, room: Boolean, tv: Boolean, c: Conversation,
                          companion: Boolean, words: @Composable (Boolean) -> Unit) {
     Box(modifier, contentAlignment=Alignment.Center) {
         if (room) {
             Row(Modifier.fillMaxSize(), horizontalArrangement=Arrangement.spacedBy(if (tv) 94.dp else 22.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(.91f).verticalScroll(rememberScrollState())) { words(true) }
+                Column(Modifier.weight(.91f).verticalScroll(c.askThread.latest.scroll)) { words(true) }
                 AskFigure(c, Modifier.weight(1.09f).fillMaxHeight())
             }
         } else {
             val measure = when { tv -> 1210.dp; view.portraitTablet -> 650.dp; else -> 716.dp }
-            Column(Modifier.widthIn(max=measure).fillMaxSize().verticalScroll(rememberScrollState())
+            Column(Modifier.widthIn(max=measure).fillMaxSize().verticalScroll(c.askThread.latest.scroll)
                 .padding(vertical=when {tv -> 8.dp; view.short -> 4.dp; else -> 16.dp}),
-                verticalArrangement=if (tv || turn.recap || view.portraitTablet && !c.askThread.expanded) Arrangement.Center else Arrangement.Top) {
+                verticalArrangement=if (tv || view.portraitTablet && !c.askThread.expanded) Arrangement.Center else Arrangement.Top) {
                 words(companion)
             }
         }
@@ -194,7 +201,7 @@ internal fun AskActions(c: Conversation) {
             }
             WHAT_IF -> option("Back to the story", WpIcons.rotateCcw) { c.back() }
             DISCOVER -> {
-                if (thread.latest.books.library) option("Compare the tides", WpIcons.bookOpen) { c.advanceAsk(COMPARE) }
+                if (thread.latest.books.library || thread.latest.books == AskBooks.tides) option("Compare the tides", WpIcons.bookOpen) { c.advanceAsk(COMPARE) }
                 else option("Change books", WpIcons.bookOpen) { c.pickBooks() }
             }
             COMPARE -> option("Quiz me", WpIcons.lightbulb) { c.advanceAsk(QUIZ) }
@@ -217,6 +224,7 @@ internal fun AskActions(c: Conversation) {
 
 internal fun Conversation.resumeFromAsk() {
     rememberThread()
+    if (askTurn?.recap == true) journey.book = 0
     journey.playing = false
     visit(PAGE)
 }
@@ -224,7 +232,6 @@ internal fun Conversation.resumeFromAsk() {
 internal fun Conversation.retryAsk() {
     ask.retrySample = false
     advanceAsk(RESULT)
-    context = ""
 }
 
 @Composable

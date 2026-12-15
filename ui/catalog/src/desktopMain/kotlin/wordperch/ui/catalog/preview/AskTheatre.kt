@@ -8,7 +8,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.AskTurn.*
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 
 @Composable
 internal fun AskTheatre(c: Conversation) {
@@ -31,7 +30,7 @@ internal fun AskTheatre(c: Conversation) {
                 TvButton(WpIcons.penLine, "New chat") { c.newAsk() }
             }
             Spacer(Modifier.weight(1f))
-            if (linked) WpText("Phone connected",25f,gold,Modifier.padding(end=32.dp))
+            if (linked) WpText(if (desk.sharePreview != null) "Reviewing on phone" else "Phone connected",25f,gold,Modifier.padding(end=32.dp))
             TvButton(WpIcons.chevronLeft,"Back") { c.back() }
         }
         val center = Modifier.weight(1f).fillMaxWidth()
@@ -63,7 +62,7 @@ internal fun AskTheatre(c: Conversation) {
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         TvButton(WpIcons.audioLines, if (books.ids.size == 1) "Ask about this book" else "Start voice", desk.focus == "") { c.askVoice() }
                         TvButton(keyboard, "Type", desk.focus == "type") { desk.focus = "type"; c.typing=true }
-                        TvButton(WpIcons.smartphone, if(linked) "Phone connected" else "Use phone",desk.focus=="phone") {
+                        TvButton(WpIcons.smartphone, if (desk.sharePreview != null) "Reviewing on phone" else if (linked) "Phone connected" else "Use phone",desk.focus=="phone") {
                             desk.focus="phone"
                             if(linked) c.disconnect() else c.link=PhoneLink.INVITED
                         }
@@ -186,6 +185,12 @@ internal fun AskRemote(c: Conversation) {
                     wp.colors.text2,align=TextAlign.Center,lineHeight=1.4f)
                 Spacer(Modifier.height(24.dp))
                 ChoicePill("Connect to TV", solid=true, icon=WpIcons.tv) { c.link=PhoneLink.CONNECTED }
+            } else if (desk.sharePreview != null) {
+                Quote("Ready to show on TV", desk.sharePreview.orEmpty())
+                Spacer(Modifier.height(18.dp))
+                ChoicePill("Send to TV", solid = true, icon = WpIcons.arrowUp) { c.sendToTv() }
+                Link(WpIcons.penLine, "Edit question") { desk.sharePreview = null }
+                Link(WpIcons.audioLines, "Talk instead") { c.askVoice() }
             } else if (voice && desk.showVoiceEnd) {
                 WpText("Keep this conversation?", 25f, ink, book = true)
                 Spacer(Modifier.height(24.dp))
@@ -212,13 +217,7 @@ internal fun AskRemote(c: Conversation) {
                 ChoicePill("Talk",solid=true,icon=WpIcons.audioLines) { c.askVoice() }
                 Spacer(Modifier.height(24.dp))
                 Field(c.phoneDraft,"Ask on TV",2,WpIcons.messageCircle)
-                Link(WpIcons.arrowUp,"Send to TV") {
-                    val question=c.phoneDraft.text.toString().trim()
-                    if(question.isNotBlank()) {
-                        if(!c.askFromInput(question)) c.advanceAsk(WHY,question)
-                        c.phoneDraft.setTextAndPlaceCursorAtEnd("")
-                    }
-                }
+                if (c.phoneDraft.text.isNotBlank()) Link(WpIcons.arrowUp, "Preview on phone") { c.previewTvQuestion() }
             }
         }
     }

@@ -135,8 +135,8 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| Notebook | #22, #24, #111, #143 | Return to a draft, due card or saved response. TV offers private continuation. |
-| Highlights | #143, #213 | Find a highlight or preview an export. Sample entries come from one book. |
+| [Notebook](README.md#review-notebook) | #22, #24, #57, #63, #111, #143, #203 | Play five stories. Browse book, series, folder and topic collections. Follow a linked page back to its source. On TV review cards or use the companion for private writing. |
+| Highlights | #143, #213 | Filter by book, kind, color or device and preview the matching passages as Markdown, CSV or JSON. |
 | Document | #111, #203 | Write beside a linked source. Try Insert and Arrange blocks, then a suggested revision. No durable saves. |
 | Structured document | #111, #203 | Edit the heading, table and checklist, change the block order, then follow the character link. Drafts live only during this example. |
 | Insert a block | #111 | Insert a heading, source, checklist, note or character link, callout, table or divider. Arrange blocks to move one up or remove it. |

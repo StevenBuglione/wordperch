@@ -73,6 +73,14 @@ internal enum class BookPicker(val title: String) {
     BOOKS("Choose books"), PASSAGES("Passages"), NOTES("Notes & highlights")
 }
 
+internal fun Conversation.excludeSource(id: Int) {
+    val old = askThread.latest
+    val remaining = old.books.matches.filterNot { it == id }
+    if (remaining.isEmpty() || remaining == old.books.matches) return
+    chooseBooks(AskBooks(remaining))
+    advanceAsk(AskTurn.DISCOVER, "Leave out " + titles[id] + ".")
+}
+
 internal fun Conversation.chooseBooks(books: AskBooks) {
     if (inbox) ask.initialBooks = books else askThread.books = books
     panel = null
@@ -166,9 +174,10 @@ internal fun AskBookPicker(c: Conversation) {
                     }
                 }
             } else {
-                val clips = if (kind == BookPicker.NOTES) listOf(
-                    "A promise · Note" to NOTE, "The map · Highlight" to PASSAGE
-                ) + c.ask.notes.map { it.title to it.text }
+                val clips = if (kind == BookPicker.NOTES) j.journal.pages.map { page ->
+                    val name = if (page == j.journal.first && page.name == "A promise kept") "A promise" else page.name
+                    name + " · " + page.kind to page.text.text.toString().ifBlank { page.source }
+                }
                 else (c.askBooks.ids + reading).distinct().filter { j.started(it) || j.finished(it) }.map {
                     titles[it] + " · Ch. " + j.chapterOf(it) to sampleBooks[it].excerpt
                 }

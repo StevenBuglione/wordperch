@@ -1,6 +1,7 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import kotlin.test.*
@@ -32,7 +33,7 @@ class AskTourTest {
                 when (i) {
                     4, 15 -> assertEquals(PAGE, c.journey.current)
                     7 -> assertEquals(Panel.SOURCE, c.panel)
-                    14 -> assertEquals(TIME, c.askTurn)
+                    14 -> { assertEquals(TIME, c.askTurn); assertEquals(1, c.askThread.event) }
                     16, 42 -> assertTrue(c.askBooks.free)
                     19 -> assertEquals(AskBooks.all, c.askBooks)
                     21 -> assertEquals(AskBooks.tides, c.askBooks)
@@ -44,6 +45,7 @@ class AskTourTest {
                         assertEquals(GUIDE, c.askTurn)
                         assertEquals(c.activeThread, c.ask.notes.single().thread)
                     }
+                    34 -> assertEquals(WHY.prompt, c.ask.sharePreview)
                     37 -> assertTrue(c.ask.pairedSource && c.speaking && step.phone)
                     40 -> assertEquals(Viewport.TABLET, step.frame)
                     41 -> assertEquals(listOf(WHY, BOND, TIME), c.askThread.path.toList())
@@ -210,5 +212,66 @@ class AskTourTest {
         runOnIdle { assertEquals(title, c.askBooks.label); c.pickBooks(BookPicker.NOTES) }
         onNodeWithText("Continue on your phone").assertIsDisplayed()
         onNodeWithText(NOTE).assertDoesNotExist()
+    }
+
+    @Test fun removingABookAndGoingBackRestoresTheSource() {
+        val c = sampleAt(CHATS)
+        c.chooseBooks(AskBooks.all)
+        c.advanceAsk(DISCOVER)
+        c.askThread.event = 1
+        c.excludeSource(1)
+        assertEquals(AskBooks.tides, c.askBooks)
+        c.back()
+        assertEquals(AskBooks.all, c.askBooks)
+        assertEquals(1, c.askThread.event)
+    }
+
+    @Test fun retryUsesTheOriginalTurnAndPreservesTheNextDraft() {
+        val c = sampleAt(CHATS)
+        c.context = "Original source"
+        c.advanceAsk(WAIT, "How did she know?")
+        c.advanceAsk(AskTurn.OFFLINE)
+        c.draft = "Next question"
+        c.context = "New source"
+        c.retryAsk()
+        assertEquals("How did she know?", c.askThread.messages.single().question)
+        assertEquals("Original source", c.askThread.latest.clips)
+        assertEquals("Next question", c.draft)
+        assertEquals("New source", c.context)
+    }
+
+    @Test fun phoneRequiresExplicitApprovalForTheExactText() {
+        val c = sampleAt(CHATS)
+        c.link = PhoneLink.CONNECTED
+        c.context = "Private note"
+        c.phoneDraft.setTextAndPlaceCursorAtEnd("Share this")
+        c.previewTvQuestion()
+        c.phoneDraft.setTextAndPlaceCursorAtEnd("Actually, share that")
+        c.sendToTv()
+        assertTrue(c.askThread.messages.isEmpty())
+        c.previewTvQuestion()
+        c.sendToTv()
+        assertEquals("Actually, share that", c.askThread.prompt)
+        assertEquals("", c.askThread.latest.clips)
+        assertTrue(c.phoneDraft.text.isEmpty())
+        assertNull(c.ask.sharePreview)
+    }
+
+    @Test fun longMobileDraftAndAttachmentSurviveATabChange() = runDesktopComposeUiTest(360, 800) {
+        val c = sampleAt(CHATS)
+        val title = "The long way back to the gate and the promise made to Mara"
+        val text = "First thought\nSecond thought\nThird thought\nWhat happened at the gate?"
+        setContent { Review(c, Viewport.SMALL, false, true) }
+        runOnIdle { c.attachClip(title) }
+        onNode(hasSetTextAction()).performTextInput(text)
+        onNodeWithContentDescription("Send").assertIsDisplayed()
+        onNodeWithContentDescription("Notebook").performClick()
+        onNodeWithContentDescription("Ask").performClick()
+        runOnIdle {
+            assertEquals(text, c.draft)
+            assertEquals(title, c.context)
+        }
+        onNodeWithContentDescription("Remove " + title).assertIsDisplayed().performClick()
+        runOnIdle { assertEquals(text, c.draft); assertTrue(c.context.isEmpty()) }
     }
 }

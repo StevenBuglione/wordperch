@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 
 @Composable
 internal fun MoreTools(c: Conversation, p: Place) {
@@ -80,31 +79,7 @@ internal fun MoreTools(c: Conversation, p: Place) {
             Item("Discuss the ending",icon=WpIcons.messageCircle) { c.discuss(Topic.KEY) }
             c.to(HOME,label="Skip for now")
         }
-        REVISIONS -> Shell(c,"Notebook","Earlier drafts",j.noteTitle.text.toString(),WpIcons.history) {
-            Quote("Today",j.note.text.toString())
-            val old = j.previousNote ?: "Jory waited, even after his watch ended."
-            Quote("Yesterday",old)
-            Action(WpIcons.rotateCcw,"Restore earlier draft",true) {
-                j.previousNote=j.note.text.toString()
-                j.note.setTextAndPlaceCursorAtEnd(old)
-            }
-            c.to(CONFLICT,"Compare changes",WpIcons.penLine)
-            c.to(EDITOR,"Continue writing",WpIcons.notebookPen)
-        }
-        SUGGESTIONS -> Shell(c,"Notebook","Review suggestions","Only changes you accept enter your note.",WpIcons.sparkles) {
-            if(j.enabled("dismissEdits")) Action(WpIcons.rotateCcw,"Undo dismissal",true) { j.toggle("dismissEdits") }
-            else {
-                Quote("Agent draft   ·   Chapter 6","Waited beyond the end of his watch. A reason to trust him?")
-                c.to(PROPOSE,"See the change in context",WpIcons.penLine,true)
-                Action(WpIcons.x,"Dismiss") { j.toggle("dismissEdits") }
-            }
-            c.to(REVISIONS,icon=WpIcons.history)
-        }
-        OUTBOX -> Shell(c,"Notebook","Sync status","Local drafts remain available if a connection drops.",WpIcons.cloudOff) {
-            Item(j.noteTitle.text.toString(),if(j.enabled("sent")) "In sync" else "Waiting for a connection",WpIcons.penLine,true) { c.visit(EDITOR) }
-            if (!j.enabled("sent")) Action(WpIcons.refreshCw,"Retry sync") { j.toggle("sent") }
-            c.to(CONFLICT,"Two versions need review",WpIcons.history)
-        }
+        REVISIONS, SUGGESTIONS, OUTBOX -> JournalActivity(c, p)
         QUOTE_CARD -> Shell(c,"Highlights","Share a passage","Only this quote and its attribution are included.",WpIcons.share) {
             Column(Modifier.glass(shape).padding(gap)) {
                 if (!j.enabled("Text only")) Jacket(0, if (small) 70 else 105)

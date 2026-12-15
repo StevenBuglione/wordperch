@@ -57,7 +57,7 @@
       function open() {
         if (['scene-HANDOFF','scene-PAIR','scene-REMOTE'].includes(example.value)) device.value = 'TV'
         if (device.value === 'TV' && ['scene-MODELS','scene-CATALOG','scene-ADD','scene-NOTE'].includes(example.value)) device.value = 'PHONE'
-        const label = example.value === 'CHATS' ? 'Play five Ask stories' : 'Play all displays'
+        const label = example.value === 'CHATS' ? 'Play five Ask stories' : example.value === 'BOOKS' ? 'Play five Notebook stories' : 'Play all displays'
         $('play').setAttribute('aria-label', label)
         $('play').title = label
         change('frame', device.value)
@@ -79,7 +79,7 @@
       device.onchange = () => { change('frame', device.value); link() }
       example.onchange = open
       $('back').onclick = () => change('back', '')
-      $('play').onclick = () => change('tour', example.value === 'CHATS' ? 'ASK' : 'SHOWCASE')
+      $('play').onclick = () => change('tour', example.value === 'CHATS' ? 'ASK' : example.value === 'BOOKS' ? 'NOTEBOOK' : 'SHOWCASE')
       $('run').onclick = () => change('play', '')
       // Touching empty space on the Compose canvas may never hit a Compose control.
       // Pause at the viewport boundary and still deliver the original tap to the reader.
@@ -93,7 +93,7 @@
       $('speed').onchange = () => change('speed', $('speed').value)
       $('more').onclick = $('settings').onclick = () => {
         change('pause', '')
-        $('switchAsk').hidden = tour?.mode !== 'ASK'
+        $('switchAsk').hidden = !['ASK', 'NOTEBOOK'].includes(tour?.mode)
         $('askDisplay').value = tour?.base || device.value
         $('single').textContent = 'Only ' + device.selectedOptions[0].text
         $('link').hidden = true

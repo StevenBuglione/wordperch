@@ -84,7 +84,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
         Row(Modifier.align(Alignment.CenterEnd),verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (tv) 22.dp else 12.dp)) {
             when(root) {
-                BOOKS -> Button(WpIcons.penLine,"Write", size=sz, glyph=sz/2) { c.visit(EDITOR) }
+                BOOKS -> if (!tv) Button(WpIcons.penLine,"Write", flat=true, size=sz, glyph=sz/2) { c.newNote() }
                 CHATS -> if (!tv) Button(WpIcons.penLine,"New chat", flat=true, size=sz, glyph=sz/2) { c.newAsk() }
                 else -> if (expansion != null) Spacer(Modifier.size(sz.dp)) else {
                     val restore = remember { c.journey.returnToSearchButton }

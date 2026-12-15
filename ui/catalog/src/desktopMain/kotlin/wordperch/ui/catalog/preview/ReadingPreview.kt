@@ -277,7 +277,7 @@ private fun SelectionMenu(c: Conversation) {
                 .padding(horizontal=12.dp, vertical=14.dp), weight=FontWeight.Medium)
             WpText("Translate", 16f, ink, Modifier.action("Translate") { more(TRANSLATE) }
                 .padding(horizontal=10.dp, vertical=14.dp))
-            Button(WpIcons.penLine, "Add note", flat = true) { j.selectedPassage = true; more(EDITOR) }
+            Button(WpIcons.penLine, "Add note", flat = true) { c.newNote(fromReader = true) }
             Button(WpIcons.ellipsis, "More", flat = true) { more() }
         }
     }

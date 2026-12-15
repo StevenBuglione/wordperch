@@ -344,7 +344,7 @@ private fun IntelligencePlayground() {
     var scene by remember { mutableStateOf(Scene.HANDOFF) }
     var group by remember { mutableStateOf("Chat & voice") }
     var manual by remember { mutableStateOf(sampleAt(ReviewPlace.HOME)) }
-    val tour = remember { ReviewTour().apply { start(TourMode.ASK, Viewport.WEB, play = false) } }
+    val tour = remember { ReviewTour().apply { start(TourMode.NOTEBOOK, Viewport.WEB, play = false) } }
     TourClock(tour)
     val conversation = tour.current ?: manual
     val frame = tour.step?.frame ?: manualFrame
@@ -403,6 +403,7 @@ private fun IntelligencePlayground() {
                 }
                 Pick("Stop and explore", false) { takeOver() }
             }
+            Pick("Play Notebook · 5 stories", tour.active && tour.mode == TourMode.NOTEBOOK) { tour.start(TourMode.NOTEBOOK, frame) }
             Pick("Play Ask · 5 stories", tour.active && tour.mode == TourMode.ASK) { tour.start(TourMode.ASK, frame) }
             Pick("Search & return", tour.active && tour.mode == TourMode.SEARCH) { tour.start(TourMode.SEARCH, frame) }
             Pick("Play this display", false) { tour.start(TourMode.SINGLE, frame) }
@@ -425,8 +426,8 @@ private fun IntelligencePlayground() {
                                 else -> v.label
                             }
                             Pick(label, frame == v) {
-                                if (tour.active && tour.mode == TourMode.ASK) {
-                                    tour.start(TourMode.ASK, v, tour.index, play = false)
+                                if (tour.active && tour.mode in listOf(TourMode.ASK, TourMode.NOTEBOOK)) {
+                                    tour.start(tour.mode, v, tour.index, play = false)
                                 } else {
                                     takeOver()
                                     manualFrame = v

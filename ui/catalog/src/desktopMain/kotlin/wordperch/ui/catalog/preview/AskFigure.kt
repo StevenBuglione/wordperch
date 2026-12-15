@@ -43,22 +43,45 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
         when(type) {
             DISCOVER -> {
                 val ids = thread.latest.books.matches
-                for ((i, id) in ids.withIndex()) {
-                    val active = thread.event == i
-                    val read = c.journey.started(id) || c.journey.finished(id)
-                    Row(Modifier.fillMaxWidth().action("Source " + titles[id], shape) { thread.event = i }
-                        .padding(vertical = if (tv) 15.dp else 8.dp, horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        Jacket(id, if (tv) 64 else 40)
-                        Column(Modifier.weight(1f)) {
-                            WpText(titles[id], body, if (active) gold else ink)
-                            WpText(c.journey.limit(id), if (tv) 24f else 14f, wp.colors.text2)
+                val shelf = inline && !view.portraitTablet || view.short
+                if (shelf) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for ((i, id) in ids.withIndex()) {
+                            val selected = thread.event == i
+                            Box(Modifier.action("Source " + titles[id], shape) { thread.event = i }
+                                .border(2.dp, if (selected) gold else Color.Transparent, shape).padding(8.dp)) {
+                                Jacket(id, if (view.short) 33 else 44)
+                            }
                         }
-                        WpIconView(if (active) WpIcons.chevronDown else WpIcons.chevronRight, if (tv) 28f else 16f, dim)
                     }
-                    if (active) WpText(if (read) "“" + sampleBooks[id].excerpt + "”" else sampleBooks[id].summary,
-                        if (tv) 32f else 19f, ink, Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                        book = true, lineHeight = 1.35f)
+                } else {
+                    for ((i, id) in ids.withIndex()) {
+                        val active = thread.event == i
+                        Row(Modifier.fillMaxWidth().action("Source " + titles[id], shape) { thread.event = i }
+                            .padding(vertical = if (tv) 15.dp else 8.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            Jacket(id, if (tv) 64 else 40)
+                            Column(Modifier.weight(1f)) {
+                                WpText(titles[id], body, if (active) gold else ink)
+                                WpText(c.journey.limit(id), if (tv) 24f else 14f, wp.colors.text2)
+                            }
+                            WpIconView(if (active) WpIcons.check else WpIcons.chevronRight, if (tv) 28f else 16f, dim)
+                        }
+                    }
+                }
+                ids.getOrNull(thread.event)?.let { id ->
+                    val read = c.journey.started(id) || c.journey.finished(id)
+                    WpText(if (shelf) titles[id] + "  ·  " + c.journey.limit(id)
+                        else if (read) "From the text" else "From the description",
+                        if (tv) 22f else 14f, gold, Modifier.padding(start = 6.dp, top = 9.dp))
+                    WpText(if (read) "“" + sampleBooks[id].excerpt + "”" else sampleBooks[id].summary,
+                        if (tv) 32f else if (shelf) 17f else 20f, ink,
+                        Modifier.padding(horizontal = 6.dp, vertical = 8.dp), book = true, lineHeight = 1.32f)
+                    if (ids.size > 1) {
+                        if (tv) TvButton(WpIcons.minus, "Exclude this book") { c.excludeSource(id) }
+                        else Link(WpIcons.minus, "Exclude this book", false) { c.excludeSource(id) }
+                    }
                 }
             }
             BOND -> {
@@ -97,13 +120,13 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
                 Spacer(Modifier.height(gap))
                 WpText(listOf("Elin teaches Mara to read the tide lines.", "Mara gives Jory the key after the bell.",
                     "Jory stays when his watch is over.")[place],body,ink,Modifier.fillMaxWidth(),align=TextAlign.Center)
-                if ((!inline || view.portraitTablet) && !view.short) {
+                if (!view.short) {
                     Spacer(Modifier.height(gap))
                     Spacer(Modifier.fillMaxWidth().height(1.dp).background(hairline))
                     Spacer(Modifier.height(gap))
                     val quotation = listOf("One hour for each line.", "She drew the key from her pocket and held it out to him.",
                         "He had stayed long past his watch, though no one had asked him to.")[place]
-                    WpText("“$quotation”", if (tv) 38f else 24f, ink, Modifier.fillMaxWidth(), book = true,
+                    WpText("“$quotation”", if (tv) 38f else if (inline) 19f else 24f, ink, Modifier.fillMaxWidth(), book = true,
                         italic = true, align = TextAlign.Center, lineHeight = 1.33f)
                 }
                 if ((!inline || view.portraitTablet) && !tv && !view.short) {
@@ -130,8 +153,9 @@ internal fun AskFigure(c: Conversation, modifier: Modifier, inline: Boolean = fa
                             WpText(if (branch) "Hypothetical" else listOf("Chapter 2","Chapter 6","Chapter 7")[i],
                                 if(tv) 25f else 14f, if(selected) gold else dim)
                             WpText(title,if(tv) 39f else 22f,ink,book=true)
-                            if(selected) WpText(if(branch) WHAT_IF.answer else beat.answer,body,wp.colors.text2,
-                                Modifier.padding(top=8.dp),lineHeight=1.42f)
+                            if (selected) WpText(if (branch) "Mara misses the crossing. What might she do next?"
+                                else "“" + moments[i].passage + "”", body, if (branch) gold else wp.colors.text2,
+                                Modifier.padding(top = 8.dp), book = !branch, lineHeight = 1.34f)
                         }
                         WpIconView(if(selected) WpIcons.chevronDown else WpIcons.chevronRight,body,dim)
                     }

@@ -56,12 +56,12 @@ dialog::backdrop{background:#000a}h1{font:25px Georgia,serif;margin:4px 0 12px}l
 <dialog id="options">
 <h1>Review options</h1>
 <small>Sample data only. Voice and AI are simulated.</small>
-<label id="switchAsk" hidden>Review Ask on<select aria-label="Ask display" id="askDisplay"></select></label>
+<label id="switchAsk" hidden>Review on<select aria-label="Review display" id="askDisplay"></select></label>
 <h2>Guided tour</h2>
 <small>Play across all displays or follow the story on one. Tap the caption to jump to a step. Touch the app to pause.</small>
 <div class="grid">
 <button class="primary" data-tour="SHOWCASE">All displays</button><button data-tour="SINGLE" id="single">This display</button>
-<button data-tour="ASK">Ask · 5 stories</button><button data-tour="SEARCH">Search &amp; return</button><button data-tour="CATALOG">Every example</button><button id="copy">Copy review link</button>
+<button data-tour="ASK">Ask · 5 stories</button><button data-tour="NOTEBOOK">Notebook · 5 stories</button><button data-tour="SEARCH">Search &amp; return</button><button data-tour="CATALOG">Every example</button><button id="copy">Copy review link</button>
 </div>
 <input hidden id="link" readonly aria-label="Review link">
 <label>Playback speed<select id="speed"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>

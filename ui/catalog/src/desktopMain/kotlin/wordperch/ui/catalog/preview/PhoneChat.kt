@@ -132,7 +132,7 @@ internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (ask && c.askBooks.free) .24f else if (inbox || start) .63f else .26f }) {
         CoverLight(if (ask) c.askBooks.ids.firstOrNull() ?: j.lastRead ?: 0 else j.book, false)
     }
-    Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 16.dp),
+    Column(Modifier.fillMaxSize().imePadding().then(view.safe).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (ask) {
             Row(Modifier.fillMaxWidth().height(if (short) 50.dp else 60.dp),

@@ -18,31 +18,55 @@ WP_CHAT_PREVIEW=1 tools/dev/playground.sh
 For a single run without hot reload, use `WP_CHAT_PREVIEW=1 ./gradlew :ui:catalog:playground`
 with the desktop toolchain. Omit the environment variable to use the regular Playground.
 
-The window **Playground · Design review** opens paused at the start of the **Ask** walkthrough in the Web frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace during manual review. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
+The window **Playground · Design review** opens paused at the start of the **Notebook** walkthrough in the Web frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace during manual review. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
 See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. All sample covers come from the design catalog.
+
+## Review Notebook
+
+In the desktop review choose **Play Notebook · 5 stories**. On the web choose **Notebook** and press **Play tour**, or open **… → Notebook · 5 stories**. The link ending in `#display=WEB&example=BOOKS&tour=NOTEBOOK&at=0` opens paused. The caption jumps to a particular step. Use **Review on** in the tour options to see that step on another display.
+
+| Steps | Story | Try it |
+| --- | --- | --- |
+| 1–7 | Write beside the book | Follow a source, open a related page, insert a checklist and enter focus mode. |
+| 8–14 | Review an edit | Compare versions, accept a change, undo it, then approve a link without changing the topic. |
+| 15–20 | Find a passage | Search notes, filter highlights and preview an export with or without personal text. |
+| 21–28 | A guide from Ask | Review the guide, save it in Notebook, edit it, inspect both books and return to the conversation. |
+| 29–36 | A quick review | Confirm or undo a sample voice draft, then review two cards. |
+
+Phones and narrow windows show one page at a time. Tablets keep the document open as the collection gives way to sources. Wide windows can show all three panes. Each note retains its text, cursor, scroll position and blocks for the life of the example. The TV has a separate review surface. Use **Open privately** to move writing to the simulated companion.
+
+During manual exploration, use **All notes** to browse by book, series, topic or folder. The bookmark beside a document files it. The star pins it. The editor toolbar inserts blocks, links notes, prepares a question in Ask and compares a sample edit. Keyboard shortcuts use Ctrl or Command with N for a new page, K for links and S to leave the draft. A slash at the start of an empty line opens Insert.
+
+These are editable fixtures. Changing the tour step can rebuild the sample. Voice, suggested wording, sync, review scheduling and exports are previews. No file, live microphone, account or personal library is involved.
+
+Render 432 frames with the following command. `WP_NOTE_STEPS=0,2,8` limits the run to selected zero-based positions.
+
+```sh
+WP_CHAT_PREVIEW=journeys WP_FLOWS=NOTEBOOK_TOUR tools/dev/gradlew :ui:catalog:renderParallel -Pshards=6
+```
 
 ## Review Ask
 
 **Ask** is the conversation tab immediately before Notebook. The underlying capability is still called Agent.
-On desktop, press **Play tour** or restart with **Play Ask · 5 stories**. In the private web preview, choose **Ask** and press **Play tour**, or use **… → Ask · 5 stories**. A link ending in `#display=WEB&example=CHATS&tour=ASK&at=0` opens paused on the first step. The route keeps its original CHATS identifier for older links.
+On desktop, choose **Play Ask · 5 stories**. In the private web preview, choose **Ask** and press **Play tour**, or use **… → Ask · 5 stories**. A link ending in `#display=WEB&example=CHATS&tour=ASK&at=0` opens paused on the first step. The route keeps its original CHATS identifier for older links.
 
 | Steps | Story | Try it |
 | --- | --- | --- |
 | 1–5 | Returning reader | Catch up through three moments and resume at the crossing with playback paused. |
 | 6–16 | Curious reader | Ask why Mara trusts Jory, check the passage, select Elin, open a timeline and explore a hypothetical ending. |
 | 17–31 | Study session | Start empty, ask across My library, check a second source, compare two books, try both quiz answers, review the editable guide, save it in Notebook and reopen the thread. |
-| 32–42 | Living room | Pair the simulated phone, start voice, read the source privately, decide whether to save and continue on iPad. |
+| 32–42 | Living room | Pair the simulated phone, preview the question privately, start voice, read the source privately, decide whether to save and continue on iPad. |
 | 43–55 | Everyday questions | Start without a book, choose a model, attach a passage, recover from an interruption and reopen the answer from history. |
 
 The Ask tab opens a blank composer on phone, tablet and web. Opening a story from its book keeps that book in view. TV starts with the last book. Press Up from voice, then select the chapter label to open the cover grid. Choose **No book** for a general question or **My library** to include the collection. **New chat** clears the selection and attachments. The tour deliberately opens with a returning reader. Jump to step 17 to see the blank state.
 
-- Tap **My library** and **Find a theme across books** to see a scripted connection between three titles. Inspect a cover to read its source, then choose **Compare the tides** to narrow the conversation to two books.
+- Tap **My library** and **Find a theme across books** to see a scripted connection between three titles. Inspect a cover to read its source. Try **Exclude this book** and Back to restore the earlier selection, or choose **Compare the tides** to narrow the conversation to two books.
 - Tap **Choose books** or the current selection to replace it. Search by title or author on touch or web. **Select multiple** lets you change the list before applying it. The adjacent × removes the selection. The next prompt can use different books without moving the reader or relabeling previous answers.
 - **+** opens book selection, library scope, passages and notes or highlights. Attachments appear above the text and can be removed before sending. Choosing a model applies to the next question. Selecting a new scope leaves explicit attachments visible.
 - This previews the interaction with example metadata, excerpts and per-book reading limits. The library example uses three authored matches. It does not run retrieval or enforce spoiler boundaries on real books.
 
-On the web tap the caption to jump, then **… → Review Ask on** to compare the same step across 12 layouts. On desktop use **Change device**. Changing the base display during the tour replays the current chapter up to the selected step. The living room story intentionally visits TV, the companion and iPad before returning to the selected display. TV review uses the phone for personal information. In the browser use **Show phone** or **Show TV** for the other side of a handoff. For free exploration end the tour first.
+On the web tap the caption to jump, then **… → Review on** to compare the same step across 12 layouts. On desktop use **Change device**. Changing the base display during the tour replays the current chapter up to the selected step. The living room story intentionally visits TV, the companion and iPad before returning to the selected display. TV review uses the phone for personal information. In the browser use **Show phone** or **Show TV** for the other side of a handoff. For free exploration end the tour first.
 
 The review runs on local example state. Voice, pairing, account access, model replies, synchronization and failures are simulated. Only the sample questions have authored answers. No real inference, microphone capture or cross-device data transfer occurs. Reloading clears manual changes.
 
