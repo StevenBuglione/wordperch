@@ -18,10 +18,7 @@ import kotlinx.coroutines.delay
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
-internal val excerpts = listOf(PASSAGE, "At first light, the lighthouse was a thin white mark against a sea of blue.",
-    "The last pomegranate hung above the wall, just out of reach.", "As the Moon pulls on the ocean, the level of the water changes.",
-    "Inside the glasshouse, a single orchid opened.", "From the tram, the towers dissolved into violet rain.",
-    "The brass dial turned to midnight, but the minute hand stayed still.")
+internal val excerpts = sampleBooks.map { it.excerpt }
 internal val chapters = listOf("First light", "The harbour map", "Low water", "The promise", "Night watch", "At the gate", "The crossing")
 private val chapterLines = listOf(
     "The harbour woke before the first bell.",
@@ -101,11 +98,12 @@ private fun ReadingContent(c: Conversation, p: Place) {
         }
     }
     if (isPlayer) CoverLight(j.book,false)
+    val contents = if (j.book == 0) chapters else listOf("Opening passage")
     when (p) {
         FOCUS -> FocusReader(c, words, index, accent, chatting)
         WRIST, DRIVE -> RemotePlayer(c, p == WRIST, words.lastIndex)
-        QUEUE -> Shell(c, "Contents", j.title, "Chapter " + j.chapter + " of " + chapters.size, WpIcons.list) {
-            chapters.forEachIndexed { i, chapter ->
+        QUEUE -> Shell(c, "Contents", j.title, "Chapter " + j.chapter + " of " + contents.size, WpIcons.list) {
+            contents.forEachIndexed { i, chapter ->
                 Item((i + 1).toString() + "   " + chapter, checked = j.chapter == i + 1, first = i == 0) {
                     j.chapter = i + 1
                     j.beat = 0

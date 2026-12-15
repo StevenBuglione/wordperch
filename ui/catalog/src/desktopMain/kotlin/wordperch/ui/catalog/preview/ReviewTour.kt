@@ -35,7 +35,9 @@ private class Script(val fixed: Viewport?) {
     fun story() {
         begin("Start a book", Viewport.PHONE, "Choose The River Gate") { sampleAt(HOME) }
         step("Look inside the book") { visit(DETAIL) }
-        step("Find The crossing") { visit(QUEUE) }
+        step("Discover the story so far") { journey.detailSection = 2 }
+        step("Check the source") { study.show(StudyPage.PASSAGE, 0) }
+        step("Find The crossing") { study.close(); journey.detailSection = 1 }
         step("Open chapter seven") { visit(PAGE) }
         step("Open the mode menu") { journey.choosingMode = true }
         step("Switch to Focus") { visit(FOCUS) }
@@ -126,10 +128,17 @@ private class Script(val fixed: Viewport?) {
         step("Insert a block", phone = companion) { visit(BLOCK) }
         step("Add a checklist", phone = companion) { journey.blocks.add(NoteBlock("Checklist")); visit(EDITOR) }
 
+        begin("First read", Viewport.WEB, "Start with covers alone") { sampleAt(FRESH) }
+        step("Look inside The Last Light") { journey.book = 1; visit(DETAIL) }
+        step("Read the opening passage") { visit(PAGE) }
+        step("Return to the last book you read") { back() }
+
         begin("Library and audio", Viewport.WEB, "Browse the library") { sampleAt(LIBRARY) }
-        step("Find another title") { visit(FIND) }
+        step("Open Library options") { journey.libraryTools = true }
+        step("Choose audiobooks") { journey.choose("library", 1); journey.libraryTools = false }
         step("Open the audiobook") { visit(AUDIO) }
-        step("Preview the player") { visit(PLAYER) }
+        step("Browse the chapters") { journey.detailSection = 1 }
+        step("Preview playback") { journey.listening = true }
         step("Check narration settings") { visit(SOUND) }
         step("Set a sleep timer") { visit(TIMER) }
 

@@ -17,6 +17,10 @@ class DesignReviewTest {
             when {
                 p.shelf == Shelf.LIVE -> assertEquals(p,c.lab.page)
                 p == PROFILE -> assertTrue(c.journey.profileOpen)
+                p == FRESH -> {
+                    assertEquals(HOME, c.journey.current)
+                    assertNull(c.journey.lastRead)
+                }
                 else -> assertEquals(p,c.journey.current)
             }
             if (p.adminOnly) {

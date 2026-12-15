@@ -20,9 +20,17 @@ internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
     when(p) {
         GENRE -> Shell(c,"Library","Browse by subject","Choose a genre or a tag from your shelves.",WpIcons.library) {
             j.cycleRow("genre","Genre","Fiction","Nature","History")
-            j.switch("Favorites only")
-            val ids = listOf(listOf(0,1,2,4,5,6),listOf(2,3),listOf(0,3,6))[j.pick("genre")]
-            BookRow(c,if(j.enabled("Favorites only")) ids.take(1) else ids,true)
+            j.switch("Saved only")
+            val ids = recentBooks.filter { id ->
+                val genre = sampleBooks[id].genre
+                val matches = when (j.pick("genre")) {
+                    1 -> genre in listOf("Natural history", "Travel")
+                    2 -> genre == "Historical fiction"
+                    else -> genre !in listOf("Natural history", "Travel", "Memoir")
+                }
+                matches && (!j.enabled("Saved only") || j.enabled("savedBook$id"))
+            }
+            if (ids.isNotEmpty()) BookRow(c, ids, true) else Prose("No saved books in this genre.")
             c.to(FIND,icon=WpIcons.search)
             c.to(REQUEST,"Can’t find a title?",WpIcons.plus)
         }
@@ -32,8 +40,12 @@ internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
             Action(WpIcons.x,"Cancel") { c.back() }
         }
         BOOK_MENU -> Shell(c,"Library",j.title,icon=WpIcons.bookOpen) {
-            j.switch("Favorite","Show on my favorites shelf",true)
+            val saved = "savedBook" + j.book
+            Item("Saved", "Keep in your library", WpIcons.bookmark, true, j.enabled(saved)) { j.toggle(saved) }
             c.to(BOOKMARKS,icon=WpIcons.bookmark)
+            c.to(COPIES, "Formats and reading position", WpIcons.bookOpen)
+            c.to(LOAN, "Household", WpIcons.share)
+            c.to(SEND, icon=WpIcons.smartphone)
             c.to(SEARCH_BOOK,icon=WpIcons.search)
             c.to(PAGES,icon=WpIcons.bookOpen)
             c.to(COMIC,icon=WpIcons.eye)

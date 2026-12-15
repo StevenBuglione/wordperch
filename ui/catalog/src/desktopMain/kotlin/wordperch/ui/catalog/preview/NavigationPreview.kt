@@ -58,7 +58,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
     val root = if (selected == MIX) HOME else selected
     Box(Modifier.fillMaxWidth().height(headerSpace),
         if (compact && topTabs) Alignment.CenterStart else Alignment.Center) {
-        if (topTabs) Row(Modifier.glass().padding(if (tv) 7.dp else 5.dp)
+        if (topTabs) Row(Modifier.padding(if (tv) 7.dp else 5.dp)
             .then(if (below != null) Modifier.focusProperties { down = below } else Modifier),
             horizontalArrangement = Arrangement.spacedBy(if (tv) 4.dp else 1.dp),verticalAlignment = Alignment.CenterVertically) {
             primaryTabs.forEach { (page,label) ->
@@ -67,8 +67,10 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
                 val tab = if (chosen && tabFocus != null) Modifier.focusRequester(tabFocus) else Modifier
                 Box(tab.height(if (tv) 60.dp else 46.dp).semantics { this.selected = chosen }.action(label) {
                     c.journey.tab(page)
-                }.background(if (chosen) ink else Color.Transparent,pill).padding(horizontal = edge), Alignment.Center) {
-                    WpText(label, if (tv) 26f else if (compact) 15f else 17f, if (chosen) canvas else ink,
+                }.padding(horizontal = edge), Alignment.Center) {
+                    if (chosen) Spacer(Modifier.align(Alignment.BottomCenter).width(if (tv) 36.dp else 24.dp)
+                        .height(if (tv) 4.dp else 2.dp).background(gold, pill))
+                    WpText(label, if (tv) 26f else if (compact) 15f else 17f, if (chosen) ink else wp.colors.text2,
                         weight = if (chosen) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
@@ -78,7 +80,7 @@ internal fun AppHeader(c: Conversation, selected: Place, tabFocus: FocusRequeste
             when(root) {
                 BOOKS -> Button(WpIcons.penLine,"Write", size=sz, glyph=sz/2) { c.visit(EDITOR) }
                 CHATS -> Button(WpIcons.penLine,"New chat", size=sz, glyph=sz/2) { c.discuss() }
-                else -> Button(WpIcons.search,"Search",size=sz,glyph=sz/2) { c.visit(FIND) }
+                else -> Button(WpIcons.search,"Search",flat=true,size=sz,glyph=sz/2) { c.visit(FIND) }
             }
             Avatar(c)
         }

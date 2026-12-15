@@ -20,14 +20,21 @@ internal val jackets by lazy {
     fixtureBytes("library-review.jpg").decodeToImageBitmap()
 }
 
+@OptIn(ExperimentalResourceApi::class)
+private val extraJackets by lazy { fixtureBytes("more-jackets.jpg").decodeToImageBitmap() }
+
+internal fun bookAtlas(id: Int) = if (id > 6) extraJackets else jackets
+
 @Composable
 internal fun Jacket(id: Int, w: Int, modifier: Modifier = Modifier) {
     if (id == 0) return Cover(w, modifier)
+    val jackets = bookAtlas(id)
+    val slot = (id - 1) % 6
     val corners = RoundedCornerShape((w / 24f).dp)
     Canvas(modifier.width(w.dp).aspectRatio(.68f).shadow(8.dp, corners).clip(corners)) {
         val cw = jackets.width / 3
         val ch = jackets.height / 2
-        drawImage(jackets, IntOffset((id - 1) % 3 * cw + 2, (id - 1) / 3 * ch + 2),
+        drawImage(jackets, IntOffset(slot % 3 * cw + 2, slot / 3 * ch + 2),
             IntSize(cw - 4, ch - 4), dstSize = IntSize(size.width.toInt(), size.height.toInt()),
             filterQuality = FilterQuality.Medium)
         drawRect(Brush.horizontalGradient(0f to Color.Black.copy(.42f), .03f to Color.White.copy(.15f),
@@ -38,7 +45,11 @@ internal fun Jacket(id: Int, w: Int, modifier: Modifier = Modifier) {
 @Composable
 internal fun BookRow(c: Conversation, ids: List<Int>, first: Boolean = false) {
     val width = when { wp.isTv -> 182; view.wide -> 158; view.split -> 136; view.short -> 96; else -> 108 }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 12.dp, horizontal = 6.dp),
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) {
+        ShelfArrows("books", scroll, width.dp + gap * .8f, 6.dp)
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(gap * .8f)) {
         ids.forEachIndexed { i, id ->
             Jacket(id, width, Modifier.action(titles[id], RoundedCornerShape(8.dp), initial = first && i == 0) {

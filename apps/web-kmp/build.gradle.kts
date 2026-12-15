@@ -57,7 +57,7 @@ kotlin {
                 val shippingHost = project.file("src/wasmJsMain/resources")
                 resources.exclude { it.file.startsWith(shippingHost) }
                 resources.include("composeResources/**", "index.html", "review.js", "river-gate.jpg", "river-gate-wide.jpg",
-                    "river-gate-study.jpg", "harbour.jpg", "audio-review.jpg", "library-review.jpg")
+                    "river-gate-study.jpg", "more-jackets.jpg", "audio-review.jpg", "library-review.jpg")
                 dependencies { implementation(libs.compose.components.resources) }
             }
         }

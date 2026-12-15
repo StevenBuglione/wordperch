@@ -2,7 +2,7 @@
 
 Use the [launch instructions](README.md), then choose a group and a named example. The group opens only in the review sidebar. Readers would reach each feature from the book, a passage, a chat, Notebook or their profile. Changing the device keeps local state. Restarting an example clears it.
 
-This design inventory covers 168 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
+This design inventory covers 169 navigation and task examples plus 38 study and conversation examples. The issue numbers refer to the [WordPerch board](https://github.com/users/StevenBuglione/projects/1). A scene is a proposal for part of a workflow. It conveys no issue status, qualification, integration, publication or device verification. All content and accounts are fictional. The study, playback, sync and agent examples use local state and canned material. The original [UI audit](STUDY_REVIEW.md) describes the problems behind the proposals.
 
 ## Start with the reading flow
 
@@ -17,7 +17,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 5. **Check a response.** Conversation → Answer options → compare versions → Compare answers → Ask a different model. The last step is only an approval example.
 6. **Keep the TV private.** TV → Document → Use phone. Open the source from the draft. The TV stays on the handoff screen. Select Back to the book to end the private view.
 
-7. **Follow a relationship.** Library → Book explorer → Mara → Relationships → Family → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
+7. **Follow a relationship.** Library → Library options → Book explorer → Mara → Relationships → Family → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
 8. **Change the shelves.** Profile → Settings → Personalize → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
 9. **Verify navigation by role.** Profile → Settings → Admin. Back out and choose Profile → Switch profile → Robin → Settings. Admin is hidden. Switching the example role does not isolate simulated data.
 10. **Organize a thought.** Structured document → check an item → move it above the heading → open Mara’s biography → close the explorer. The checklist and arrangement survive the detour.
@@ -53,14 +53,15 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| Home | #38, #75, #99, #103, #119, #120, #216 | Resume the book or scroll past the seasonal row. On TV move up through the book to the tabs. Artwork and progress are fictional. |
-| Curated shelves | #99, #127, #135 | Compare square audio covers with themed collections and people. Podcasts are a design proposal. Rows use fixed examples. |
+| Home | #38, #75, #99, #103, #119, #120, #216 | Resume the most recently read book. Inspect another book, then return. Only entering the reader changes the featured cover. Other unfinished books appear in Continue Reading above Recently added. Try both circular arrows on an overflowing web row. |
+| Home before first read | #38, #99 | Start on a grid with no progress. Read a page and return. The first book gets the hero and the second creates Continue Reading. |
+| Curated shelves | #99, #127, #135 | Compare square audio covers with curated book shelves. Podcasts are a design proposal. Rows use fixed examples. |
 | Audiobook detail | #73, #127, #128 | Choose a chapter, preview the playback state and change speed. No audio plays. |
 | Podcast detail | #99, #127 | Follow the sample show and select an episode. A new design extension with no podcast service or dedicated issue implied. |
-| Inside a collection | #99, #135 | Browse an illustrated theme, open a book or mark the selection as saved for this session. |
+| Inside a collection | #99, #135 | Browse a group of jackets, open a book or mark the selection as saved for this session. |
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
-| Library | #44, #77, #99, #103, #189, #199 | Switch formats or enter Book explorer without opening a conversation. Seven books and two audio shelves use local artwork. |
-| Book detail | #38, #65, #77, #127 | Open the sample novel’s guide directly, resume reading or inspect formats. Only The River Gate has story material. |
+| Library | #44, #77, #99, #103, #189, #199 | Sort thirteen covers. Open Library options to change format, enter Book explorer or manage sources. |
+| Book detail | #38, #65, #77, #127 | Review the synopsis and file details. In The River Gate, choose a chapter or open Discover for a simulated interpretation, citations and character relationships. |
 | Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
 | Author | #158, #164 | Open a related book. Open Author & source review to inspect a proposed biography. |
@@ -124,7 +125,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Find the clue | #198 | Identify which detail supports the conclusion. |
 | Quiz result | #62 | Separate first attempts from eventual completion. |
 | Review a miss | #24, #62 | Revisit the questions that took more than one try. |
-| Book explorer | #65, #217 | Enter from Home, Library or book details. Search or browse people, places and objects through Chapter 7. TV uses categories without typing. |
+| Book explorer | #65, #217 | Enter from Library options or Discover in book details. Search or browse people, places and objects through Chapter 7. TV uses categories without typing. |
 | Character biography | #65, #217 | Read a sample AI biography, open the timeline sources and ask a question. Turn off illustrations to check the fallback. |
 | Family & relationships | #65, #217 | Select Family or Trust and change the chapter to compare evidence. Open a portrait to follow the person. This is a three-person example. |
 | Character question | #65, #215, #217 | Review an interpretation separately from the text. Follow the citation, return and try a second question. Six fixed answers demonstrate reuse. |
@@ -284,7 +285,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| Genres & tags | #77, #194, #199 | Filter a genre by favorites. Choose a jacket to open it. |
+| Genres & tags | #77, #194, #199 | Filter a genre by saved books. Choose a jacket to open it. |
 | Request a book | #151 | Explore an optional suggestion for a librarian. Acquisition is undecided. |
 | Book options | #38, #73, #77, #189 | Find original pages, marks, downloads or a finish from details. |
 | Original pages | #3, #72, #126, #210 | Zoom, change illustrated pages and reach the last page. No file parser. |

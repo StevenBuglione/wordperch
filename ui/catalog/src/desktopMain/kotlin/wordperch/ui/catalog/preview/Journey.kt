@@ -21,7 +21,8 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     MANUSCRIPT(Shelf.LIVE, "Working draft"), SLIDES(Shelf.LIVE, "Presentation"), LESSON(Shelf.LIVE, "Teach it back"),
     DISCOVERIES(Shelf.LIVE, "Saved discoveries"), NUDGE(Shelf.LIVE, "Suggestion controls"), LIVEVOICE(Shelf.LIVE, "Voice interruption"),
     HANDSET(Shelf.LIVE, "TV and phone"), PROOF(Shelf.LIVE, "Source in context"), UNAVAILABLE(Shelf.LIVE, "Text fallback"),
-    ANCHOR_IDEA(Shelf.LIVE, "From the current book"), HOME(Shelf.BROWSE, "Home"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
+    ANCHOR_IDEA(Shelf.LIVE, "From the current book"), HOME(Shelf.BROWSE, "Home"),
+    FRESH(Shelf.BROWSE, "Home before first read"), MIX(Shelf.BROWSE, "Curated shelves"), AUDIO(Shelf.BROWSE, "Audiobook detail"),
     PODCAST(Shelf.BROWSE, "Podcast detail"), COLLECTION(Shelf.BROWSE, "Inside a collection"),
     PERSONALIZE(Shelf.BROWSE, "Edit Home"), LIBRARY(Shelf.BROWSE, "Library"), DETAIL(Shelf.BROWSE, "Book detail"),
     FIND(Shelf.BROWSE, "Search & sort"), SCAN(Shelf.BROWSE, "Scan a passage"), AUTHOR(Shelf.BROWSE, "Author"),
@@ -116,8 +117,8 @@ internal enum class Place(val shelf: Shelf, val label: String) {
     EMPTY(Shelf.CATALOG, "Empty library"),
 }
 
-internal val titles = listOf(BOOK, "The Last Light", "Orchard", "A World of Tides", "The Orchid House", "After Rain", "The Watchmaker")
-internal val authors = listOf("Mae Linden", "Mae Linden", "Ada Wren", "Cal West", "Inez Hart", "Jo Park", "R. L. Meyers")
+internal val titles = sampleBooks.map { it.title }
+internal val authors = sampleBooks.map { it.author }
 internal val hues = listOf(Color(0xffffca7c), Color(0xff8edacf), Color(0xffcbacff), Color(0xffffa7b2))
 
 /** One in-memory workspace across preview frames. No device, storage, account or network capabilities. */
@@ -139,7 +140,11 @@ internal class Journey {
     val searchBook = TextFieldState("river")
     val serverName = TextFieldState("Home library")
     val reflection = TextFieldState()
+    var libraryTools by mutableStateOf(false)
+    var detailSection by mutableIntStateOf(0)
     var homeDepth by mutableIntStateOf(0)
+    private val shelfPositions = mutableMapOf<String, androidx.compose.foundation.ScrollState>()
+    fun shelfScroll(title: String) = shelfPositions.getOrPut(title) { androidx.compose.foundation.ScrollState(0) }
     var volume by mutableIntStateOf(0)
     var episode by mutableIntStateOf(0)
     var collection by mutableIntStateOf(0)
@@ -175,9 +180,26 @@ internal class Journey {
     fun cycle(key: String, count: Int) = choose(key, (pick(key) + 1) % count)
 
     var book by mutableIntStateOf(0)
-    var chapter by mutableIntStateOf(7)
+    // Looking up a book is independent of reading it. Every book keeps its own place.
+    private val inProgress = mutableStateListOf(0, 1, 3)
+    private val positions = mutableStateMapOf(0 to 7)
+    private val beats = mutableStateMapOf<Int, Int>()
+    val lastRead get() = inProgress.firstOrNull()
+    val alsoReading get() = inProgress.drop(1)
+    fun started(id: Int) = id in inProgress
+    fun chapterOf(id: Int) = positions[id] ?: 1
+    fun startFresh() {
+        inProgress.clear()
+        positions.clear()
+        beats.clear()
+    }
+    var chapter: Int
+        get() = chapterOf(book)
+        set(value) { positions[book] = value }
     var playing by mutableStateOf(false)
-    var beat by mutableIntStateOf(0)
+    var beat: Int
+        get() = beats[book] ?: 0
+        set(value) { beats[book] = value }
     var wordsPerMinute by mutableIntStateOf(350)
     var choosingMode by mutableStateOf(false)
     var adjustingSpeed by mutableStateOf(false)
@@ -238,6 +260,8 @@ internal class Journey {
     }
 
     fun show(next: Place) {
+        libraryTools = false
+        if (next in listOf(Place.DETAIL, Place.AUDIO, Place.PODCAST) && current != next) detailSection = 0
         if (next.adminOnly && !isAdmin) return
         confirmation = null
         if (current in readingPlaces && next != current) {
@@ -256,7 +280,12 @@ internal class Journey {
         listening = false
         away = false
         if (current == next) return
+        if (next in readingPlaces && book != lastRead) {
+            inProgress.remove(book)
+            inProgress.add(0, book)
+        }
         if (next == Place.HOME) {
+            if (current in readingPlaces) homeDepth = 0
             playing = false
             path.clear()
         }
@@ -274,6 +303,7 @@ internal class Journey {
     }
 
     fun back() {
+        if (libraryTools) { libraryTools = false; return }
         if (choosingMode) { choosingMode = false; return }
         if (adjustingSpeed) { adjustingSpeed = false; return }
         if (confirmation != null) { confirmation = null; return }
@@ -305,6 +335,10 @@ internal fun Conversation.discuss(next: Topic? = null) {
 
 internal fun sampleAt(place: Place) = Conversation(Scene.ASK).apply {
     visit(Place.HOME)
+    if (place == Place.FRESH) {
+        journey.startFresh()
+        return@apply
+    }
     if (place == Place.MARK) visit(Place.PAGE)
     if (place == Place.PODCAST) journey.volume = 3
     if (place.shelf == Shelf.PERSONAL) visit(Place.SETTINGS)

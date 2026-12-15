@@ -11,19 +11,22 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
+import wordperch.ui.tokens.Device
 import androidx.compose.ui.unit.*
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
-import wordperch.ui.tokens.Mode
+
 
 @OptIn(ExperimentalResourceApi::class)
 private fun fixtureImage(file: String) = fixtureBytes(file).decodeToImageBitmap()
 
 private val homeMargin @Composable get() = gutter + view.side.dp
-internal val harbour by lazy { fixtureImage("harbour.jpg") }
 internal val albums by lazy { fixtureImage("audio-review.jpg") }
 internal val names = listOf("Salt & Stars","Flight Path","A Quiet North","Deep Cuts","After Hours","Orbit")
 internal val bylines = listOf("Read by Etta Bell","Read by Lena Moss","Read by James Holt","Culture   ·   32 min","Stories   ·   46 min","Science   ·   24 min")
@@ -51,32 +54,95 @@ internal fun Banner(image: ImageBitmap, modifier: Modifier, align: Alignment = A
     }
 }
 
+/** Move by whole covers. The same scroll state also handles touch, trackpad and keyboard. */
 @Composable
-private fun ShelfTitle(text: String, action: String? = null, more: () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = homeMargin, vertical = if (wp.isTv) 12.dp else 5.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        WpText(text, if (wp.isTv) 37f else if (topTabs) 26f else 21f, ink, Modifier.weight(1f), FontWeight.SemiBold)
-        if (action != null) WpText(action,meta,gold,Modifier.action(action,click=more).padding(10.dp))
+internal fun ShelfArrows(title: String, scroll: ScrollState, stride: Dp, inset: Dp) {
+    if (view.device != Device.WEB || scroll.maxValue == Int.MAX_VALUE || scroll.maxValue == 0) return
+    val scope = rememberCoroutineScope()
+    val still = wp.reduceMotion
+    val density = LocalDensity.current
+    val step = with(density) { stride.roundToPx() }
+    val available = scroll.viewportSize - with(density) { (inset * 2).roundToPx() }
+    val page = (available / step).coerceAtLeast(1) * step
+    @Composable fun arrow(right: Boolean) {
+        val enabled = if (right) scroll.canScrollForward else scroll.canScrollBackward
+        val label = if (right) "Scroll $title right" else "Scroll $title left"
+        val control = if (enabled) Modifier.action(label) {
+            val target = (scroll.value + if (right) page else -page).coerceIn(0, scroll.maxValue)
+            scope.launch {
+                if (still) scroll.scrollTo(target)
+                else scroll.animateScrollTo(target, androidx.compose.animation.core.tween(330))
+            }
+        } else Modifier.semantics { contentDescription = label; role = Role.Button; disabled() }.alpha(.36f)
+        Box(Modifier.size(44.dp).then(control), Alignment.Center) {
+            Box(Modifier.size(36.dp).glass(), Alignment.Center) {
+                WpIconView(if (right) WpIcons.chevronRight else WpIcons.chevronLeft, 19f, ink)
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        arrow(false)
+        arrow(true)
     }
 }
 
 @Composable
-private fun Printed(c: Conversation, ids: List<Int>, up: FocusRequester? = null) {
-    val w = when { wp.isTv -> 202; view.wide -> 165; view.split -> 144; else -> 112 }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=homeMargin,vertical=gap*.54f),
-        horizontalArrangement=Arrangement.spacedBy(gap*.83f)) {
+private fun ShelfTitle(text: String, action: String? = null, more: () -> Unit = {}, controls: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = homeMargin, vertical = 5.dp).heightIn(min = if (wp.isTv) 68.dp else 44.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        WpText(text, if (wp.isTv) 37f else if (topTabs) 26f else 21f, ink, Modifier.weight(1f), FontWeight.SemiBold)
+        if (action != null) Box(Modifier.heightIn(min = if (wp.isTv) 68.dp else 44.dp)
+            .action(action, click = more).padding(horizontal = 8.dp), Alignment.Center) { WpText(action, meta, gold) }
+        controls()
+    }
+}
+
+@Composable
+private fun Printed(c: Conversation, title: String, ids: List<Int>, up: FocusRequester? = null,
+                    first: FocusRequester? = null, action: String? = null, more: () -> Unit = {}) {
+    if (ids.isEmpty()) return
+    val w = when { wp.isTv -> 178; view.wide -> if (view.h > 850) 161 else 137; view.split -> 144; else -> 112 }
+    val spacing = gap * .83f
+    val scroll = c.journey.shelfScroll(title)
+    ShelfTitle(title, action, more) { ShelfArrows(title, scroll, w.dp + spacing, homeMargin) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = homeMargin, vertical = gap * .54f),
+        horizontalArrangement = Arrangement.spacedBy(spacing)) {
         ids.forEach { id ->
-            val controls = if (up == null) Modifier else Modifier.focusProperties { this.up = up }
-            Jacket(id,w,controls.action(titles[id],RoundedCornerShape(10.dp)) { c.journey.book=id; c.visit(DETAIL) })
+            val controls = Modifier
+                .then(if (up == null) Modifier else Modifier.focusProperties { this.up = up })
+                .then(if (first != null && id == ids.first()) Modifier.focusRequester(first) else Modifier)
+            Jacket(id, w, controls.action(titles[id], RoundedCornerShape(10.dp)) { c.journey.book = id; c.visit(DETAIL) })
         }
     }
+}
+
+@Composable
+private fun OtherBooks(c: Conversation, variant: Boolean, primary: FocusRequester, first: FocusRequester) {
+    val j = c.journey
+    val others = j.alsoReading
+    val unread = recentBooks.filterNot(j::started)
+    val available = unread.filterNot { j.enabled("savedBook$it") }
+    val themed = if (variant) listOf(5, 6, 4, 2, 0, 1, 3).filter { it in available } else emptyList()
+    val saved = unread.filter { j.enabled("savedBook$it") }
+    val recent = if (themed.isNotEmpty()) "Worlds after dark" else "Recently added"
+    // The first nonempty shelf owns the D-pad path back to Resume. Each shelf gets its own row.
+    val top = when { others.isNotEmpty() -> "Continue Reading"; available.isNotEmpty() -> recent; else -> "Saved" }
+    @Composable fun books(title: String, ids: List<Int>, action: String? = null, more: () -> Unit = {}) {
+        Printed(c, title, ids, primary.takeIf { top == title }, first.takeIf { top == title }, action, more)
+    }
+    books("Continue Reading", others)
+    books(recent, themed.ifEmpty { available }, "See all") { j.tab(LIBRARY) }
+    books("Saved", saved)
 }
 
 @Composable
 private fun AudioShelf(c: Conversation, podcast: Boolean, first: Boolean = false) {
     val width = when { wp.isTv -> 222; view.wide -> ((view.w-342)/6).coerceAtMost(218); topTabs -> 166; else -> 142 }
     val pick = if (podcast) 3..5 else 0..2
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=homeMargin,vertical=gap*.52f),
+    val title = if (podcast) "New podcast episodes" else "Audiobooks"
+    val scroll = c.journey.shelfScroll(title)
+    ShelfTitle(title) { ShelfArrows(title, scroll, width.dp + gap, homeMargin) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal=homeMargin,vertical=gap*.52f),
         horizontalArrangement=Arrangement.spacedBy(gap)) {
         pick.forEach { id ->
             Column(Modifier.width(width.dp).action(names[id],RoundedCornerShape(16.dp),initial=first && id==pick.first) {
@@ -87,67 +153,6 @@ private fun AudioShelf(c: Conversation, podcast: Boolean, first: Boolean = false
                 Album(id,width)
                 WpText(names[id], bodySize,ink,Modifier.padding(top=gap*.5f),FontWeight.Medium)
                 WpText(if (wp.isTv) bylines[id].removePrefix("Read by ").substringAfter("·   ") else bylines[id],meta-1,dim)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Collections(c: Conversation, illustrated: Boolean) {
-    val width = when { wp.isTv -> 538; view.wide -> (view.w-176)/3; topTabs -> 298; else -> 248 }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=homeMargin,vertical=gap*.56f),
-        horizontalArrangement=Arrangement.spacedBy(gap)) {
-        sets.forEachIndexed { i,title ->
-            Box(Modifier.width(width.dp).aspectRatio(1.85f).action(title,shape) {
-                c.journey.collection = i; c.visit(COLLECTION)
-            }.clip(shape),Alignment.BottomStart) {
-                if (!illustrated) Spacer(Modifier.fillMaxSize().background(tile))
-                else if (i == 0) Image(panorama,null, Modifier.fillMaxSize(),contentScale = ContentScale.Crop)
-                else Art(if (i==1) 4 else 3,Modifier.fillMaxSize())
-                Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent,1f to Color.Black.copy(.85f))))
-                WpText(title,bodySize*1.23f,Color.White,Modifier.padding(gap),book=true)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ContinueHero(c: Conversation, up: FocusRequester, primary: FocusRequester, art: Boolean) {
-    val j = c.journey
-    val tv = wp.isTv
-    val height = when { tv -> 589; view.short -> 300; view.wide -> (view.h * .59f).toInt(); view.split -> 576; else -> 469 }
-    val start = when { tv -> 98; view.short -> 20; view.wide -> 64; else -> 35 }
-    Box(Modifier.fillMaxWidth().height(height.dp)) {
-        if (art) {
-            Banner(harbour,Modifier.fillMaxWidth().height(height.dp), when {
-                view.wide || view.short -> BiasAlignment(0f,-.78f)
-                view.split -> BiasAlignment(.36f,0f)
-                else -> BiasAlignment(.71f,0f)
-            })
-            if (!view.wide && !view.short) Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                .33f to Color.Transparent, .72f to Color.Black.copy(.56f),1f to canvas)))
-        } else Box(Modifier.align(Alignment.CenterEnd).padding(end=homeMargin,top=headerSpace)) {
-            Jacket(0, when { tv -> 285; view.wide -> 202; view.short -> 118; else -> 94 })
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = homeMargin, end = homeMargin, bottom = start.dp)) {
-            WpText("Continue reading",meta,gold,weight=FontWeight.SemiBold)
-            WpText(BOOK, when { tv -> 104f; view.wide -> 78f; view.split -> 64f; view.short -> 42f; else -> 44f },
-                ink,Modifier.padding(top=gap*.28f,bottom=gap*.4f),book=true,lineHeight=1.08f,letterSpacing=-1.4f)
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap*.63f)) {
-                Box(Modifier.width(if (tv) 114.dp else 65.dp).height(if (tv) 6.dp else 4.dp).background(Color.Gray.copy(.55f),pill)) {
-                    Spacer(Modifier.fillMaxHeight().fillMaxWidth(.56f).background(gold,pill))
-                }
-                WpText("Chapter " + j.chapter + "   ·   12 min left",meta,ink)
-            }
-            Spacer(Modifier.height(gap*1.14f))
-            Row(Modifier.focusProperties { this.up=up },horizontalArrangement=Arrangement.spacedBy(gap*.60f),
-                verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.focusRequester(primary)) {
-                    Action(WpIcons.bookOpen,"Resume", true) { j.book=0;c.visit(PAGE) }
-                }
-                Action(WpIcons.history, "Catch me up") { j.book=0;c.open(Topic.RECAP) }
-                if (view.split) Action(WpIcons.headphones,"Listen") { j.book=0;c.visit(PLAYER) }
-                if (view.wide) Action(WpIcons.users,"Explore") { c.study.show(StudyPage.ENCYCLOPEDIA) }
             }
         }
     }
@@ -165,14 +170,16 @@ private class ShelfInsets(val top: Float, val bottom: Float) : BringIntoViewSpec
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
+internal fun Discover(c: Conversation, shelves: Boolean) {
     val j = c.journey
     val tv = wp.isTv
+    val last = j.lastRead
+    if (!shelves && last == null) return LibraryPage(c, firstVisit = true)
+    val below = remember { FocusRequester() }
     val header = remember { FocusRequester() }
     val primary = remember { FocusRequester() }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val scroll = remember { ScrollState(if (shelves) 0 else (j.homeDepth*density).toInt()) }
-    val art = illustrated && wp.mode == Mode.DARK
     val reset = j.pick("homeReset")
     val first = remember { reset }
     val still = wp.reduceMotion
@@ -193,62 +200,32 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
             Column(Modifier.fillMaxSize().padding(bottom = if (topTabs) 0.dp else view.bottom.dp+56.dp)
                 .verticalScroll(scroll)) {
                 if (!shelves) {
-                    ContinueHero(c,header,primary,art)
-                    ShelfTitle(if (variant) "Worlds after dark" else "Winter reading")
-                    Printed(c,if (variant) listOf(5,6,4,2,0,1,3) else listOf(1,2,3,4,5,6,0),if (tv) primary else null)
-                    Spacer(Modifier.height(gap))
-                } else Spacer(Modifier.height(inset+headerSpace+gap))
-                val paired = group == 0 && view.wide
-                if (paired) Row(Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        ShelfTitle("Audiobooks")
-                        AudioShelf(c,false,shelves)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        ShelfTitle("New podcast episodes")
-                        AudioShelf(c,true)
-                    }
-                } else if (group != 2) {
-                    ShelfTitle("Audiobooks")
-                    AudioShelf(c,false,shelves)
+                    CoverHero(c, checkNotNull(last), header, primary, below)
+                    OtherBooks(c, variant, primary, below)
+                } else {
+                    Spacer(Modifier.height(inset+headerSpace+gap))
+                    Printed(c, "Your books", recentBooks)
                 }
-                if (group != 2) Spacer(Modifier.height(gap))
-                if (!j.enabled("Hide collections")) {
-                    ShelfTitle("Curated collections")
-                    Collections(c,illustrated)
-                    Spacer(Modifier.height(gap))
-                }
-                ShelfTitle("Inside " + BOOK,"See all") { c.study.show(StudyPage.ENCYCLOPEDIA) }
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=homeMargin,vertical=gap*.5f),
-                    horizontalArrangement=Arrangement.spacedBy(gap)) {
-                    people.forEachIndexed { i, person ->
-                        Column(Modifier.action(person.name,shape) { c.study.show(StudyPage.BIO,i) },
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(if (tv) 175.dp else if (view.split) 124.dp else 82.dp).clip(pill).background(tile),Alignment.Center) {
-                                if (illustrated) Art(i,Modifier.fillMaxSize()) else WpText(person.name.take(1),titleSize,ink,book=true)
-                            }
-                            WpText(person.name,bodySize,ink,Modifier.padding(top=gap*.4f))
-                        }
+                if (shelves || j.enabled("Show audio")) {
+                    if (group != 2) {
+                        AudioShelf(c, false, shelves)
+                    }
+                    if (group != 1) {
+                        AudioShelf(c, true, shelves && group == 2)
                     }
                 }
-                if (!paired && group != 1) {
-                    Spacer(Modifier.height(gap))
-                    ShelfTitle("New podcast episodes")
-                    AudioShelf(c,true)
+                if (shelves || j.enabled("Show collections")) {
+                    sets.forEachIndexed { id, set ->
+                        Printed(c, set, series[id], action = "Open collection") { j.collection = id; c.visit(COLLECTION) }
+                    }
                 }
-                Spacer(Modifier.height(gap))
-                ShelfTitle("Because you read " + BOOK)
-                Printed(c,listOf(3,1,6,2,5,4))
-                Column(Modifier.widthIn(max=pageWidth).padding(horizontal=homeMargin,vertical=gap),
-                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Section("Pick up where you left off")
-                    Item("Brainstorm together","Explore "+BOOK,WpIcons.sparkles) { c.brainstorm(IDEAS) }
-                    if (c.lab.saved.isNotEmpty()) Item("Discoveries","Reopen a saved idea",WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
-                    if (j.savedRecap) Item("Saved recap","Through Chapter 7",WpIcons.history) { c.previewRecap(saved=true) }
-                    Item(c.study.quizLabel,BOOK,WpIcons.lightbulb) { c.open(Topic.QUIZ) }
-                    c.to(DUE,"From your notebook",WpIcons.notebookPen)
-                    c.to(TRAIN,"Flashcards, matching and more",WpIcons.star)
-                    c.to(PERSONALIZE,"Choose what appears here",WpIcons.settings)
+                if (c.lab.saved.isNotEmpty() || j.savedRecap) {
+                    ShelfTitle("From your notebook")
+                    if (c.lab.saved.isNotEmpty()) ShelfLink("Discoveries", WpIcons.bookmark) { c.brainstorm(DISCOVERIES) }
+                    if (j.savedRecap) ShelfLink("Saved recap", WpIcons.history) { c.previewRecap(saved = true) }
+                }
+                Box(Modifier.fillMaxWidth().padding(vertical=gap), Alignment.Center) {
+                    ShelfLink("Edit Home", WpIcons.settings) { c.visit(PERSONALIZE) }
                 }
                 Spacer(Modifier.height(view.bottom.dp+gap))
             }
@@ -267,56 +244,6 @@ internal fun Discover(c: Conversation, illustrated: Boolean, shelves: Boolean) {
     }
 }
 
-@Composable
-internal fun LibraryPage(c: Conversation, place: Place, illustrated: Boolean) {
-    val j = c.journey
-    if (place == DETAIL) {
-        TitleStage(c,audio=false)
-        return
-    }
-    Column(Modifier.fillMaxSize().then(view.safe)) {
-        Box(Modifier.padding(horizontal=gutter)) { AppHeader(c, LIBRARY) }
-        val shelf = j.pick("library")
-        Column(Modifier.fillMaxWidth().weight(1f).fadeEnd(canvas).verticalScroll(rememberScrollState()).padding(vertical=gap),
-            verticalArrangement=Arrangement.spacedBy(gap*.7f)) {
-            WpText("Library",titleSize,ink,Modifier.padding(horizontal=gutter),book=true)
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=gutter,vertical=8.dp),
-                horizontalArrangement=Arrangement.spacedBy(gap*.6f)) {
-                listOf("Books","Audiobooks","Podcasts").forEachIndexed { i,kind ->
-                    WpText(kind,meta,if (shelf==i) canvas else ink,Modifier.action(kind,initial=i==0) {
-                        j.choose("library",i)
-                    }.background(if (shelf==i) ink else tile,pill).padding(horizontal=gap*.76f,vertical=gap*.72f))
-                }
-            }
-            key(shelf) {
-                if (shelf==0) BookRowInset(c) else AudioShelf(c,shelf==2)
-            }
-            Column(Modifier.widthIn(max=pageWidth).padding(horizontal=gutter),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                if (shelf==0) {
-                    Row(Modifier.fillMaxWidth().action("Book explorer",shape) { c.study.show(StudyPage.ENCYCLOPEDIA) }
-                        .background(tile,shape).clip(shape),verticalAlignment=Alignment.CenterVertically) {
-                        if (illustrated) Art(0,Modifier.size(if (wp.isTv) 136.dp else 88.dp))
-                        Column(Modifier.weight(1f).padding(gap*.7f)) {
-                            WpText("Book explorer",meta,gold)
-                            WpText(BOOK,bodySize*1.24f,ink,book=true)
-                        }
-                        WpIconView(WpIcons.chevronRight,meta+2,ink,Modifier.padding(end=gap))
-                    }
-                    c.to(SERIES,"2 books by Mae Linden",WpIcons.library,label="The Harbour novels")
-                    c.to(GENRE,icon=WpIcons.library)
-                    c.to(SCAN,"Look up a book",WpIcons.scanText)
-                }
-                c.to(SOURCES,"Manage libraries",WpIcons.server)
-                c.to(INBOX,"Review an import",WpIcons.download)
-            }
-        }
-        if (!topTabs) PhoneTabs(c, LIBRARY)
-    }
-}
-
-@Composable
-private fun BookRowInset(c: Conversation) = Box(Modifier.padding(horizontal=gutter)) { BookRow(c,titles.indices.toList()) }
-
 internal val tracks = listOf(
     listOf("The lighthouse","Open water","Night crossing"),listOf("Departure","Into the wind","Touchdown"),
     listOf("Fresh snow","Tree line","The last thaw"),listOf("Hidden tracks","B sides","Second listen"),
@@ -328,23 +255,19 @@ internal fun CollectionView(c: Conversation, place: Place) {
     val j = c.journey
     if (place == PERSONALIZE) {
         Shell(c,"Home","Your shelves","Keep reading progress in place as your recommendations change.",WpIcons.library) {
-            Item("Next selection",if (j.enabled("New edition")) "Worlds after dark" else "Winter reading",WpIcons.sparkles,true) {
+            Item("Next selection",if (j.enabled("New edition")) "Worlds after dark" else "Recently added",WpIcons.sparkles,true) {
                 j.toggle("New edition")
             }
-            Item("Audio rows",listOf("Both","Audiobooks","Podcasts")[j.pick("mix")],WpIcons.headphones) { j.cycle("mix",3) }
-            Item("Curated collections",checked=!j.enabled("Hide collections")) { j.toggle("Hide collections") }
+            j.switch("Show audio", "Include sample audiobooks and podcasts")
+            if (j.enabled("Show audio")) Item("Audio rows",listOf("Both","Audiobooks","Podcasts")[j.pick("mix")],WpIcons.headphones) { j.cycle("mix",3) }
+            Item("Curated collections",checked=j.enabled("Show collections")) { j.toggle("Show collections") }
             Action(WpIcons.house,"See Home") { j.homeDepth=0;c.visit(HOME) }
         }
     } else {
         val id=j.collection
         Shell(c,"Curated collection",sets[id],listOf("Stories for the hours after the last light goes out.",
             "Harbours, crossings and the people who wait on shore.","Three journeys into unfamiliar territory.")[id],
-            lead={ Box(Modifier.fillMaxWidth().aspectRatio(2.2f).clip(shape)) {
-                if (id==0) Image(panorama,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
-                else Art(if (id==1) 4 else 3,Modifier.fillMaxSize())
-            } }) {
-            Section("In this collection")
-            BookRow(c,series[id],true)
+            lead = { BookRow(c,series[id],true) }) {
             j.switch("Save “"+sets[id]+"”")
             c.to(PERSONALIZE,"Change the rows on Home",WpIcons.settings)
         }

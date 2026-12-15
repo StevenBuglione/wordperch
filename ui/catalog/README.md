@@ -3,7 +3,7 @@
 This optional Playground mode uses Kotlin and Compose Multiplatform with the WordPerch kit, fonts and gestures.
 It starts before the usual Playground loads its fixture, sessions or local cover directory. There is no
 service connection, microphone, speech output or account access. The models, plans, dictation and replies
-are examples. The fictional book uses a generated cover, an optional panorama, six study illustrations and six additional fictional jackets in `src/desktopMain/resources`.
+are examples. The review includes thirteen fictional book covers, audio covers and separate study and conversation artwork in `src/desktopMain/resources`.
 Nothing in this module is bundled with a shipping reader.
 
 ## Open the preview
@@ -19,16 +19,23 @@ with the desktop toolchain. Omit the environment variable to use the regular Pla
 
 The window **Playground · Design review** opens on **Home** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 206 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set come from the design catalog.
+See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set come from the design catalog.
 
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five minutes at normal speed. The 89 steps cover all 12 frames in one pass. The tour opens a book, changes reading modes, explores a character, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five and a half minutes at normal speed. The 97 steps cover all 12 frames in one pass. The tour opens a book, changes reading modes, explores a character, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
 - **Copy review link** includes the tour mode and step. The link reopens paused so a reviewer can see the same scripted action. Private edits, playback timing and any interaction after pausing are excluded.
 - On desktop, use **Play this display** for a full walkthrough on one device, **Next chapter** to skip ahead, or **Stop and explore** to keep using the current workspace.
+
+## Review Home and Library
+
+- **Home before first read** starts with book covers. Open a book and return without reading. Home stays on the grid. Read the first page and go back to see that book alone at the top.
+- **Home** starts on chapter seven of *The River Gate*. Use **Resume** to read immediately or **Details** to inspect the title. **Continue Reading** contains other books in progress and disappears when there are none. Starting another book moves the previous one into that row. Positions last for the current example.
+- **Library** opens on a sortable grid. Its options menu holds formats, book exploration and library management. Each title uses the cover for its own background color.
+- **Book detail** opens on the synopsis and library metadata. On *The River Gate*, try **Chapters** or **Discover**. The latter shows a simulated interpretation and links to the source passages and cast. Other books have a short sample each.
 
 ## Try the reader
 
@@ -100,10 +107,10 @@ Does the visual answer make the idea easier to follow from across a room? Can th
 
 ## Home and character review
 
-Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Scroll for the description, chapters or episodes and related actions. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
+Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Use Overview, Chapters or Episodes, and Discover to browse the title. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
 
-- **Home** keeps navigation above the shelves on TV, tablet and web. Phones use an unboxed row of icons at the bottom in both orientations. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. The **Curated shelves** example starts at the audio rows. The panoramic harbour scene and six square covers are generated fixture artwork.
-- **Library → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
+- **Home** keeps navigation above the shelves on TV, tablet and web. Phones use an unboxed row of icons at the bottom in both orientations. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. Continue Reading and Recently added always have separate rows. On wide and narrow web, circular arrows page through any overflowing shelf. The **Curated shelves** example adds audio and collections below the books.
+- **Library → Library options → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
 - **Profile** opens at the avatar. Compare Alex → Settings → Admin with Switch profile → Robin → Settings. TV redirects the Admin example to a private companion. These sample roles demonstrate layout and visibility only. They share the same in-memory fixtures. They cannot grant permission, change a real profile or modify a server.
 - **Settings → Personalize → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.
 - **Structured document** shows editable blocks and links to characters. Try moving a checklist item and opening its source. **Context & commands** lets you select multiple sources and remove them individually from the composer.
@@ -172,7 +179,7 @@ WP_CHAT_PREVIEW=brainstorm-motion tools/dev/gradlew :ui:catalog:renderParallel -
 
 The reading pass writes 336 stills to `ui/catalog/build/catalog/intelligence`. It covers ten reader steps and four regular chat steps across twelve displays and two themes. The reading-motion pass produces silent phone, web and TV sequences of 681 frames each at 30 fps. The first and last frames show the reader at the same passage.
 
-The journeys pass writes 4,098 captures under `ui/catalog/build/catalog/journeys`. The 168 examples cover twelve frames in both appearance modes and 66 companion captures. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
+The journeys pass writes 4,122 captures under `ui/catalog/build/catalog/journeys`. The 169 examples cover twelve frames in both appearance modes and 66 companion captures. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
 The original conversation and study pass writes 879 stills in `ui/catalog/build/catalog/intelligence`. These include
 twelve device frames, nine controller views and 56 artwork fallbacks. The motion, paired,

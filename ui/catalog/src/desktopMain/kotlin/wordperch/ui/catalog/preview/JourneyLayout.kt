@@ -52,10 +52,11 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                     when {
                         place.adminOnly && !c.journey.isAdmin -> Preferences(c, SETTINGS)
                         tv && place.privateOnTv() -> Handoff(c, place)
-                        place == HOME || place == MIX -> Discover(c, illustrated, place == MIX)
+                        place == HOME || place == MIX -> Discover(c, place == MIX)
                         place == AUDIO || place == PODCAST -> TitleStage(c,audio=true)
                         place == COLLECTION || place == PERSONALIZE -> CollectionView(c, place)
-                        place == LIBRARY || place == DETAIL -> LibraryPage(c, place, illustrated)
+                        place == LIBRARY -> LibraryPage(c)
+                        place == DETAIL -> TitleStage(c, audio = false)
                         place.shelf == Shelf.READ -> ReadingPage(c, place)
                         place.shelf == Shelf.LEARN -> ReadingTools(c, place, illustrated)
                         place.shelf == Shelf.WRITE -> Writing(c, place)

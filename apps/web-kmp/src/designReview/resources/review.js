@@ -158,7 +158,7 @@
     },
     ready() { clearTimeout(timeout); $('splash').hidden = true }
   }
-  const files = ['river-gate.jpg','river-gate-wide.jpg','river-gate-study.jpg','harbour.jpg','audio-review.jpg','library-review.jpg']
+  const files = ['river-gate.jpg','river-gate-wide.jpg','river-gate-study.jpg','more-jackets.jpg','audio-review.jpg','library-review.jpg']
   window.designImages = Object.create(null)
   Promise.all(files.map(async name => {
     const response = await fetch(name)
