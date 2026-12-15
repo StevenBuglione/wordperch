@@ -10,7 +10,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -40,17 +39,6 @@ internal fun Album(id: Int, size: Int) {
         val cell = albums.width / 3
         drawImage(albums, IntOffset((id % 3) * cell+2,(id/3)*cell+2),IntSize(cell-4,cell-4),
             dstSize = IntSize(this.size.width.toInt(),this.size.height.toInt()),filterQuality=FilterQuality.Medium)
-    }
-}
-
-@Composable
-internal fun Banner(image: ImageBitmap, modifier: Modifier, align: Alignment = Alignment.Center) {
-    Box(modifier) {
-        Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = align)
-        val bg = canvas
-        Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg.copy(.72f), .42f to bg.copy(.25f), .7f to Color.Transparent)))
-        Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(.5f),
-            .27f to Color.Transparent, .50f to Color.Transparent, .8f to bg.copy(.4f), 1f to bg)))
     }
 }
 

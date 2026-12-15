@@ -35,6 +35,10 @@ private class Script(val fixed: Viewport?) {
     fun story() {
         begin("Start a book", Viewport.PHONE, "Choose The River Gate") { sampleAt(HOME) }
         step("Look inside the book") { visit(DETAIL) }
+        step("Meet the author") { visit(AUTHOR) }
+        step("Return to The River Gate") { back() }
+        step("Meet Mara") { study.show(StudyPage.BIO, 0) }
+        step("Back to the book details") { back() }
         step("Discover the story so far") { journey.detailSection = 2 }
         step("Check the source") { study.show(StudyPage.PASSAGE, 0) }
         step("Find The crossing") { study.close(); journey.detailSection = 1 }

@@ -1,6 +1,7 @@
 """Exercise the isolated Kotlin/Wasm review. Requires Python Playwright and a local browser."""
 import argparse
 import os
+import re
 import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,9 @@ class Assets(SimpleHTTPRequestHandler):
 def check(page, origin):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    images = set()
+    page.on("request", lambda request: images.add(request.url.rsplit("/", 1)[-1])
+            if request.url.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) else None)
     page.goto(origin)
     page.locator("#splash").wait_for(state="hidden", timeout=30000)
     run, position = page.locator("#run"), page.locator("#position")
@@ -32,6 +36,7 @@ def check(page, origin):
     expect(run).to_have_text("Play")
     page.locator("#forward").click()
     expect(position).to_have_value("2")
+    expect(position.locator("option:checked")).to_have_text(re.compile("Meet the author$"))
     page.locator("#prev").click()
     expect(position).to_have_value("1")
     page.reload()
@@ -61,6 +66,7 @@ def check(page, origin):
     page.locator("#settings").click()
     page.locator("#explore").click()
     expect(page.locator("#play")).to_be_visible()
+    assert images == {"river-gate.jpg", "more-jackets.jpg", "audio-review.jpg", "library-review.jpg"}, images
     assert not errors, errors
 
 

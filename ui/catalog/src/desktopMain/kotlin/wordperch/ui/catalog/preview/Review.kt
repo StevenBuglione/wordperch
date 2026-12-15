@@ -45,7 +45,7 @@ internal val LocalView = staticCompositionLocalOf { Viewport.PHONE }
 internal val view @Composable get() = LocalView.current
 
 @Composable
-internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boolean, illustrated: Boolean = true) {
+internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boolean) {
     val voice = c.surface == Surface.VOICE
     val mode = if (paper && !voice) Mode.PAPER else Mode.DARK
     val sideSource = frame.split && c.panel == Panel.SOURCE && c.surface == Surface.CHAT
@@ -79,7 +79,7 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                 val inline = c.lab.visible && c.lab.inChat && c.surface == Surface.CHAT &&
                     frame != Viewport.TV && !c.journey.visible && !c.study.active
                 if ((c.lab.visible && !inline) || (reading != null && !c.study.active)) {
-                    BookConversation(c, reading, illustrated)
+                    BookConversation(c, reading)
                     if (!wp.isTv && c.lab.visible && overlay != null) Overlay(c, overlay)
                     return@Box
                 }
@@ -90,22 +90,22 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                 }
                 if (c.study.active) {
                     CompositionLocalProvider(LocalPhonePassage provides c.study.privatePassage.takeIf { frame == Viewport.TV }) {
-                        Study(c, illustrated)
+                        Study(c)
                     }
                     return@Box
                 }
                 val place = c.journey.current
                 if (frame.device == Device.PHONE && (place == Place.CHATS ||
                         (place == null && c.surface in listOf(Surface.ASK, Surface.CHAT)))) {
-                    PhoneChat(c, illustrated, inline)
+                    PhoneChat(c, inline)
                     return@Box
                 }
                 if (place != null) {
-                    JourneyView(c, place, illustrated)
+                    JourneyView(c, place)
                     return@Box
                 }
                 if (frame == Viewport.TV) {
-                    BookStage(c, illustrated) { Television(c) }
+                    BookStage(c) { Television(c) }
                     return@Box
                 }
                 val screens = @Composable {
@@ -116,12 +116,12 @@ internal fun Review(c: Conversation, frame: Viewport, paper: Boolean, still: Boo
                         when (surface) {
                             Surface.VOICE -> Voice(c)
                             Surface.READING, Surface.EXPLAIN -> Reader(c)
-                            else -> if (frame.split) WideChat(c, surface == Surface.ASK, illustrated, inline)
-                                else Chat(c, Modifier.fillMaxSize().then(frame.safe), illustrated, inline)
+                            else -> if (frame.split) WideChat(c, surface == Surface.ASK, inline)
+                                else Chat(c, Modifier.fillMaxSize().then(frame.safe), inline)
                         }
                     }
                 }
-                if (frame.split) BookStage(c, illustrated, screens) else screens()
+                if (frame.split) BookStage(c, screens) else screens()
                 AnimatedContent(overlay, transitionSpec = {
                     val ms = if (still) 0 else 210
                     (fadeIn(tween(ms)) + slideInVertically(tween(ms)) { it / 16 }) togetherWith fadeOut(tween(ms / 2))

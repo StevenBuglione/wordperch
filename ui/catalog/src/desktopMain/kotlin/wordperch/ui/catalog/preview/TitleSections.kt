@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +51,7 @@ private fun BookDiscoveries(c: Conversation, data: TitleContent) {
                 Column(Modifier.weight(1f).action(person.name, shape) { c.study.show(StudyPage.BIO, i) }
                     .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val size = if (tv) 174.dp else if (view.split) 115.dp else 82.dp
-                    Box(Modifier.size(size).clip(pill).border(1.dp, hairline, pill), Alignment.Center) {
-                        JacketDetail(data, i + 3)
-                        Spacer(Modifier.matchParentSize().background(Color.Black.copy(.62f)))
-                        WpText(person.name.take(1), size.value * .53f, Color.White, book = true)
-                    }
+                    Monogram(person.name, size)
                     WpText(person.name, bodySize, ink, Modifier.padding(top = if (tv) 22.dp else 12.dp),
                         weight = FontWeight.SemiBold)
                     WpText(person.role, meta, wp.colors.text2, Modifier.padding(top = 4.dp), align = TextAlign.Center)
@@ -134,9 +129,9 @@ private fun ChapterIndex(c: Conversation, data: TitleContent) {
                     } else {
                         Row(tap.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(if (small) 104.dp else 146.dp)) { PartStill(data, i, simple = true) }
+                            PartNumber(i, current)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                WpText(data.partName + " " + (i + 1) + if (current) "   ·   Your place" else "",
+                                WpText(if (current) "Your place" else data.partName + " " + (i + 1),
                                     14f, if (current) gold else wp.colors.text2)
                                 WpText(part.name, 18f, ink, weight = FontWeight.SemiBold)
                                 WpText(durationText(part.minutes) + notesCaption(part.notes), 14f, wp.colors.text2)
@@ -153,15 +148,42 @@ private fun ChapterIndex(c: Conversation, data: TitleContent) {
 private fun notesCaption(count: Int) = when (count) { 0 -> ""; 1 -> "  ·  1 note"; else -> "  ·  $count notes" }
 
 @Composable
+private fun PartNumber(index: Int, current: Boolean) {
+    val tv = wp.isTv
+    WpText((index + 1).toString().padStart(2, '0'), if (tv) 53f else 30f, if (current) gold else wp.colors.text2,
+        Modifier.width(if (tv) 88.dp else 49.dp), align = TextAlign.Center, book = true)
+}
+
+@Composable
 private fun ChapterTile(data: TitleContent, i: Int) {
     val tv = wp.isTv
     val part = data.parts[i]
-    PartStill(data, i)
-    Column(Modifier.padding(start = 4.dp, top = if (tv) 18.dp else 10.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(if (tv) 7.dp else 4.dp)) {
-        WpText(data.partName + " " + (i + 1) + notesCaption(part.notes), if (tv) 25f else 14f,
-            if (data.current == i) gold else wp.colors.text2, weight = FontWeight.Medium)
-        WpText(part.name, if (tv) 34f else if (view.split) 21f else 18f, ink, weight = FontWeight.SemiBold)
+    val current = i == data.current
+    val left = data.partMinutesLeft(i)
+    val tint = if (current) gold else ink
+    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(tint.copy(if (current) .15f else .085f),
+        ink.copy(.028f)))).padding(if (tv) 24.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 15.dp else 9.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            WpText(data.partName + " " + (i + 1), if (tv) 25f else 14f,
+                if (current) gold else wp.colors.text2, Modifier.weight(1f), FontWeight.Medium)
+            val icon = when {
+                current && data.audio -> WpIcons.audioLines
+                current -> WpIcons.bookmark
+                part.completed -> WpIcons.circleCheck
+                else -> null
+            }
+            if (icon != null) WpIconView(icon, if (tv) 28f else 17f, if (current) gold else dim)
+        }
+        WpText(part.name, if (tv) 35f else if (view.split) 22f else 19f, ink, weight = FontWeight.Medium, book = true)
+        WpText(durationText(left ?: part.minutes) + (if (left != null) " remaining" else "") + notesCaption(part.notes),
+            if (tv) 24f else 14f, wp.colors.text2)
+        if (left != null) {
+            val portion = 1f - left.toFloat() / part.minutes
+            Box(Modifier.fillMaxWidth().height(if (tv) 5.dp else 3.dp).background(ink.copy(.14f), pill)
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(portion, 0f..1f) }) {
+                Spacer(Modifier.fillMaxWidth(portion).fillMaxHeight().background(gold, pill))
+            }
+        }
     }
 }
 
@@ -175,40 +197,6 @@ private fun SectionName(label: String, modifier: Modifier = Modifier, open: (() 
         WpText(label, if (tv) 41f else if (view.split) 28f else 23f,
             ink, Modifier.semantics { heading() }, weight = FontWeight.SemiBold)
         if (open != null) WpIconView(WpIcons.chevronRight, if (tv) 29f else 20f, wp.colors.text2)
-    }
-}
-
-@Composable
-private fun PartStill(data: TitleContent, index: Int, simple: Boolean = false) {
-    val tv = wp.isTv
-    val part = data.parts[index]
-    val current = index == data.current
-    val corners = RoundedCornerShape(if (tv) 18.dp else 12.dp)
-    val left = data.partMinutesLeft(index)
-    val tint = Color.White
-    val icon = when {
-        part.completed -> WpIcons.circleCheck
-        data.audio -> WpIcons.play
-        current -> WpIcons.bookmark
-        else -> WpIcons.bookOpen
-    }
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(corners)
-        .border(1.dp, tint.copy(.16f), corners), Alignment.BottomStart) {
-        JacketDetail(data, index)
-        Spacer(Modifier.matchParentSize().background(Brush.verticalGradient(
-            .30f to Color.Transparent, 1f to Color.Black.copy(.87f))))
-        Row(Modifier.padding(if (tv) 21.dp else 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (tv) 11.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            WpIconView(icon, if (tv) 26f else 17f, tint)
-            if (left != null && !simple) {
-                val portion = 1f - left.toFloat() / part.minutes
-                Box(Modifier.width(if (tv) 82.dp else 41.dp).height(if (tv) 7.dp else 4.dp)
-                    .background(tint.copy(.4f), pill).semantics { progressBarRangeInfo = ProgressBarRangeInfo(portion, 0f..1f) }) {
-                    Spacer(Modifier.fillMaxWidth(portion).fillMaxHeight().background(tint, pill))
-                }
-            }
-            if (!simple) WpText(durationText(left ?: part.minutes), if (tv) 25f else 14f, tint, weight = FontWeight.Medium)
-        }
     }
 }
 
@@ -230,6 +218,10 @@ private fun PartsShelf(c: Conversation, data: TitleContent, target: Modifier, he
     Column(Modifier.padding(bottom = if (tv) 38.dp else 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = titleInset), verticalAlignment = Alignment.CenterVertically) {
             SectionName(data.contents, anchor) { c.journey.detailSection = 1 }
+            if (view.wide || view.short) {
+                Spacer(Modifier.width(gap))
+                PositionCaption(data)
+            }
             Spacer(Modifier.weight(1f))
             ShelfArrows(data.contents, scroll, width + gap, overscan)
         }
@@ -308,11 +300,9 @@ internal fun TitleShelves(c: Conversation, data: TitleContent, target: Modifier,
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(gap)) {
-            val author = data.subtitle
-            if (author != null) Box(if (series == null && data.parts.isEmpty()) target else Modifier) {
-                ShelfLink("About " + author, WpIcons.userRound) { c.visit(AUTHOR) }
+            Box(if (series == null && data.parts.isEmpty()) target else Modifier) {
+                ShelfLink("Editions", WpIcons.library) { c.visit(COPIES) }
             }
-            ShelfLink("Editions", WpIcons.library) { c.visit(COPIES) }
         }
     }
 }

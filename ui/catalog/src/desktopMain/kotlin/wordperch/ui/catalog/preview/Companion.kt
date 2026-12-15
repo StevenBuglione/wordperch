@@ -33,7 +33,7 @@ internal fun Companion(c: Conversation, still: Boolean) {
             val linked = c.link == PhoneLink.CONNECTED
             val place = c.journey.current
             if (linked && place != null && place.privateOnTv()) {
-                JourneyView(c, place, true)
+                JourneyView(c, place)
                 return@WpTheme
             }
             Column(Modifier.fillMaxSize().background(canvas).then(view.safe).padding(horizontal = 22.dp),

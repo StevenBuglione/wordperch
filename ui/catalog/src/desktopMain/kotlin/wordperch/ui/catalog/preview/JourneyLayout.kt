@@ -8,7 +8,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -30,7 +29,7 @@ internal fun Place.privateOnTv() = this in privateViews || adminOnly ||
     this in listOf(PRIVACY, IDENTITY, LINKS, NOTE_PREFS, DEBRIEF, REVISIONS, SUGGESTIONS, OUTBOX, QUOTE_CARD, SAVED_VIEW, REQUEST)
 
 @Composable
-internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
+internal fun JourneyView(c: Conversation, place: Place) {
     val tv = wp.isTv
     val ms = if (wp.reduceMotion) 0 else 225
     val group = when {
@@ -41,8 +40,14 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
     val entering = remember(group) { Animatable(if (ms == 0) 1f else 0f) }
     LaunchedEffect(group) { if (ms != 0) entering.animateTo(1f, tween(ms)) }
     Box(Modifier.fillMaxSize().background(canvas)) {
-        if (wp.mode == wordperch.ui.tokens.Mode.DARK)
-            WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize().graphicsLayer { alpha = .31f })
+        val j = c.journey
+        val full = place == AUTHOR || place == SERIES
+        val ownLight = place in listOf(HOME, MIX, DETAIL, AUDIO, PODCAST, PLAYER, CHATS)
+        if (!ownLight) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (full) .87f else .36f }) {
+                CoverLight(j.book, false)
+            }
+        }
         CompositionLocalProvider(LocalTarget provides tv) {
             key(group) {
                 Box(Modifier.fillMaxSize().graphicsLayer {
@@ -58,13 +63,13 @@ internal fun JourneyView(c: Conversation, place: Place, illustrated: Boolean) {
                         place == LIBRARY -> LibraryPage(c)
                         place == DETAIL -> TitleStage(c, audio = false)
                         place.shelf == Shelf.READ -> ReadingPage(c, place)
-                        place.shelf == Shelf.LEARN -> ReadingTools(c, place, illustrated)
+                        place.shelf == Shelf.LEARN -> ReadingTools(c, place)
                         place.shelf == Shelf.WRITE -> Writing(c, place)
-                        place.shelf == Shelf.PRACTISE -> Training(c, place, illustrated)
+                        place.shelf == Shelf.PRACTISE -> Training(c, place)
                         place.shelf == Shelf.AGENT -> AgentTools(c, place)
                         place == SETTINGS || place == ADMIN || place.shelf in listOf(Shelf.PERSONAL,Shelf.OPERATIONS) -> Preferences(c, place)
                         place.shelf == Shelf.ACCOUNT -> SetupFlow(c, place)
-                        place.shelf == Shelf.CATALOG -> MoreTools(c, place, illustrated)
+                        place.shelf == Shelf.CATALOG -> MoreTools(c, place)
                         place.shelf == Shelf.MANAGE -> AccountTools(c, place)
                         else -> LibraryTools(c, place)
                     }
@@ -80,7 +85,7 @@ internal fun Handoff(c: Conversation, place: Place) {
     val ready = c.link == PhoneLink.CONNECTED
     val approved = place == APPROVAL && c.journey.enabled("Approved")
     if (place == CHATS && !ready) {
-        if (wp.mode == wordperch.ui.tokens.Mode.DARK) Banner(panorama, Modifier.fillMaxSize())
+        CoverLight(c.journey.book, false)
         Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=gutter)) {
             AppHeader(c, CHATS)
             Column(Modifier.weight(1f).padding(start=32.dp),verticalArrangement=Arrangement.Center) {
@@ -139,7 +144,7 @@ internal fun Top(c: Conversation, label: String, root: Boolean = false, extra: @
 internal fun Shell(c: Conversation, label: String, title: String, subtitle: String? = null,
                    icon: WpIcon? = null, lead: (@Composable ColumnScope.() -> Unit)? = null,
                    body: @Composable ColumnScope.() -> Unit) {
-    val coverPage = c.journey.current in listOf(AUTHOR,SERIES,COPIES,LOAN,CORRECT,SEND)
+    val coverPage = c.journey.current in listOf(SERIES,COPIES,LOAN,CORRECT,SEND)
     val split = !coverPage && (view.wide || view.short)
     val heading = @Composable {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap * .65f),
@@ -153,7 +158,7 @@ internal fun Shell(c: Conversation, label: String, title: String, subtitle: Stri
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = gutter),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (topTabs && c.journey.current == BOOKS) AppHeader(c, BOOKS)
-        else if (topTabs && c.journey.current in listOf(AUTHOR,SERIES)) AppHeader(c, LIBRARY)
+        else if (topTabs && c.journey.current == SERIES) AppHeader(c, LIBRARY)
         else Top(c, label) {
             Button(WpIcons.house, "Home", size = if (wp.isTv) 62 else 44, glyph = if (wp.isTv) 28 else 20) { c.visit(HOME) }
         }

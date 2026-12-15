@@ -33,7 +33,6 @@ private class BrowserReview {
     var sample by mutableStateOf(sampleAt(Place.HOME))
     var paper by mutableStateOf(false)
     var still by mutableStateOf(false)
-    var illustrated by mutableStateOf(true)
     var phone by mutableStateOf(false)
     var route = "HOME"
 
@@ -81,7 +80,6 @@ private class BrowserReview {
             "reset" -> start(route)
             "paper" -> paper = value == "true"
             "still" -> still = value == "true"
-            "illustrated" -> illustrated = value == "true"
             "phone" -> { tour.pause(); phone = !phone }
             "back" -> {
                 c.walk.playing = false
@@ -175,7 +173,7 @@ fun main() {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale), LocalFocusVisible provides true) {
                     key(c) {
                         if (phone) Companion(c, session.still)
-                        else Review(c, display, session.paper, session.still, session.illustrated)
+                        else Review(c, display, session.paper, session.still)
                     }
                 }
                 LaunchedEffect(Unit) { withFrameNanos { }; ready() }

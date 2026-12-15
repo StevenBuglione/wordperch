@@ -359,7 +359,6 @@ private fun IntelligencePlayground() {
     }
     var paper by remember { mutableStateOf(false) }
     var still by remember { mutableStateOf(false) }
-    var illustrated by remember { mutableStateOf(true) }
     val walk = conversation.walk
     val lab = conversation.lab
     androidx.compose.runtime.LaunchedEffect(walk, walk.step, walk.playing) {
@@ -515,7 +514,6 @@ private fun IntelligencePlayground() {
                 }
             }
             Label("Appearance")
-            Pick("Cover artwork only", !illustrated) { illustrated = !illustrated }
             Pick("Paper", paper) { paper = !paper }
             Pick("Reduce motion", still) { still = !still }
         }
@@ -526,7 +524,7 @@ private fun IntelligencePlayground() {
                         previewReady = true
                         println("Design review ready (synthetic data only) " + it.size)
                     }
-                }) { Review(conversation, frame, paper, still, illustrated) }
+                }) { Review(conversation, frame, paper, still) }
             }
             if (phone) {
                 ReviewFrame(Viewport.PHONE, Modifier.fillMaxWidth(.245f).pauseTour(tour), true) { Companion(conversation, still) }

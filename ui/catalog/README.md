@@ -3,7 +3,7 @@
 This optional Playground mode uses Kotlin and Compose Multiplatform with the WordPerch kit, fonts and gestures.
 It starts before the usual Playground loads its fixture, sessions or local cover directory. There is no
 service connection, microphone, speech output or account access. The models, plans, dictation and replies
-are examples. The review includes thirteen fictional book covers, audio covers and separate study and conversation artwork in `src/desktopMain/resources`.
+are examples. The review includes thirteen fictional book covers and six audio covers in `src/desktopMain/resources`.
 Nothing in this module is bundled with a shipping reader.
 
 ## Open the preview
@@ -19,11 +19,11 @@ with the desktop toolchain. Omit the environment variable to use the regular Pla
 
 The window **Playground · Design review** opens on **Home** in the iPhone frame. Use **Chat drawer** and **Open conversation** for the other phone views. Settings, Administration, Relationships and Home are also available from the review shortcuts. **Change device** keeps the same workspace. The sidebar groups direct entries under **Restart an example**. Scroll to the other groups and Appearance. Choosing a different example replaces the local workspace. Back uses Escape on desktop.
 
-See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. Sample book covers and the illustrated character set come from the design catalog.
+See the [complete review map](REVIEW_MAP.md) for 207 examples, the related issues and the limits of each preview. The [screen audit](SCREEN_AUDIT.md) compares the backlog and current app with the proposals and lists the gaps before sign-off. The [study walkthrough and audit](STUDY_REVIEW.md) explains the proposed sequence. All sample covers come from the design catalog.
 
 ## Play the guided tour
 
-The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five and a half minutes at normal speed. The 97 steps cover all 12 frames in one pass. The tour opens a book, changes reading modes, explores a character, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
+The browser’s gold **Play tour** button and the desktop sidebar’s **Play all displays** run the same Kotlin script. It takes about five and a half minutes at normal speed. The 101 steps cover all 12 frames in one pass. The tour opens a book, introduces its author and characters, changes reading modes, asks about a passage, switches to voice, pairs a phone for a private citation on TV, takes a quiz, saves a discovery, edits a note, previews audio and visits personal and administrator settings.
 
 - Pause to inspect a step or touch the preview to try an interaction. Resume reconstructs the scripted step after manual changes. Use the arrows for the previous or next step. The last screen waits for Replay.
 - On the web, tap the caption to jump to any chapter or step. Use **…** to change speed, replay on the selected display, or choose **Every example** for a separate pass through the entire catalog. A TV-only companion example uses the TV frame. Model and note views that need a private display use the phone. Rotate the phone to see wide layouts at a larger scale.
@@ -35,9 +35,10 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - **Home before first read** starts with book covers. Open a book and return without reading. Home stays on the grid. Read the first page and go back to see that book alone at the top.
 - **Home** starts on chapter seven of *The River Gate*. Use **Resume** to read immediately or **Details** to inspect the title. **Continue Reading** contains other books in progress and disappears when there are none. Starting another book moves the previous one into that row. Positions last for the current example.
 - **Library** opens on a sortable grid. Its options menu holds formats, book exploration and library management. Each title uses the cover for its own background color.
-- **Book detail** keeps the jacket centered. On a wide display, look for the synopsis and reading controls on the left and the author and chapter on the right. The main button shows time left in the book. The current chapter preview shows time left in that chapter.
+- **Book detail** keeps the jacket centered. On a wide display, look for the synopsis and reading controls on the left and people on the right. On a phone, people sit below the synopsis. The main button shows time left in the book. The current chapter preview shows time left in that chapter.
 - On TV, press Down from **Resume** to reveal the chapter row. Press Enter to see the index or Down again to focus the current chapter. **Discover** opens a simulated interpretation with citations and character links. On phones, swipe up past the synopsis to reach chapters, notes, related titles and edition information.
-- The backdrop, chapter previews and character initials use crops of the sample covers. The crops are hand-framed for these fixtures. They do not represent individual scenes, generated imagery or automatic processing of library covers.
+- Open **Mae Linden** directly for the author’s books or **Mara** for her biography. The fictional chapter-two passage introduces Mara and Elin. Their links appear after that chapter is complete. Jory joins after chapter six. Early profiles show the passage already read. The full example opens the chapter-seven explorer.
+- The selected cover supplies the frosted color on Home, Details and the book’s study surfaces. Chapters use type, progress and time. Author and character links use initials. The review bundles no scene images or portraits.
 
 ## Try the reader
 
@@ -68,7 +69,7 @@ The four phone tabs stay in the same order on Home, Library, Chats and Notebook.
 1. In **Chats**, tap the menu or swipe right from the left edge. Try the sections, then search for “harbour map” at the bottom. Swipe left or tap the exposed page to dismiss. Search in the top right opens the same drawer with the field focused.
 2. Open **Mara and the key**. Tap the model pill in the composer. Try the waveform to start a voice session, then return to your draft. The ellipsis opens conversation options. Try the citation, Copy, read aloud, save and quiz actions. Voice and dictation are simulated.
 3. Type a reply and switch to Library, then Chats. Go back to the list and start another message. The list draft and thread draft are separate. Text conversations, archive choices and unread flags stay in this example until restart. Temporary chats stay out of the list.
-4. Send “Why the key?” to open the illustrated relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
+4. Send “Why the key?” to open the relationship example. Back and **Continue book chat** demonstrate parking and resuming the single interactive discussion. Other example replies are scripted.
 5. Switch to the smaller Android phone and phone landscape. Check the composer, clipped long titles, hit areas and the last row of the scrolled list in both appearances.
 
 ## Check tablet layout and privacy
@@ -77,17 +78,17 @@ Switch between iPad portrait (834 × 1194) and landscape (1194 × 834), then And
 
 - In **Settings**, change the reading preview and switch frames. Compare the compact list with the wide layout.
 - In **Administration**, open the readers section, start a change, cancel with Back, confirm it on a second attempt and undo. On TV, use the simulated companion for personal details.
-- In **Relationships**, compare Family and Trust, move between chapters and open the cited passage. Follow another portrait to see the relationship from the other person's perspective.
+- In **Relationships**, compare Family and Trust, move between chapters and open the cited passage. Follow another character to see the relationship from the other person's perspective.
 
 ## Book → Chat → Book
 
 Choose **Play reading demo** to watch ten steps, or **Start from the page** to try them yourself. The sidebar belongs to the review tool. Readers enter from the text or the chat control.
 
 1. Select the sentence about tide lines and choose **Explain**. The book stays open and the source is the map lesson from Chapter 2. Phones use a sheet. Wide displays keep the answer beside the page.
-2. Choose **Who taught her?** or ask “Who taught Mara to read the map?” Read the answer and tap the illustration to check the earlier passage. Use **Return** to continue. The TV remote can select suggestions without a phone.
+2. Choose **Who taught her?** or ask “Who taught Mara to read the map?” Read the answer and tap the citation to check the earlier passage. Use **Return** to continue. The TV remote can select suggestions without a phone.
 3. Expand chat. On a portrait phone the handle also accepts a swipe up. The full conversation uses the normal chat layout, composer, model picker and context. Try **Timeline** and choose a chapter. The earlier text stays above the current answer on upright phones, tablets and web. TV and landscape phone focus on the current turn.
 4. Close the sheet, swipe down on the phone, or use Back from the expanded discussion to get straight back to the book. Playback stays paused. Tap the chat bubble to resume with a draft. **Continue book chat** also appears under Chats when the discussion has been put away.
-5. For the other entry point, choose **Start from regular chat** and send “Show me a timeline”. The same illustrated answer can follow an ordinary text reply. For a hypothetical branch, try “What if Jory had left?”
+5. For the other entry point, choose **Start from regular chat** and send “Show me a timeline”. The same interactive answer can follow an ordinary text reply. For a hypothetical branch, try “What if Jory had left?”
 
 The synthetic preview holds one active book discussion in memory. Reopening the same book and passage can recall it. Selecting a new passage and choosing Explain starts over. The saved discovery samples are separate snapshots. Restarting an example clears the session. The passage, chat replies, voice samples and chapter references all come from local fixtures.
 
@@ -97,7 +98,7 @@ The synthetic preview holds one active book discussion in memory. Reopening the 
 
 Choose **Play walkthrough** to follow 13 steps. Use **Pause walkthrough** or interact with the workspace. **Next step** advances once. Changing only the display keeps the same discussion. The walkthrough includes a permission example and a fictional result. No outside request occurs. Restarting an example creates a clean workspace.
 
-- **Follow the story.** From Live brainstorm, select Her mother → Timeline. Open a chapter, use Return, then try What if? and Compare books. Open a portrait or chapter to check a sample passage. Gold marks citations and the current selection.
+- **Follow the story.** From Live brainstorm, select Her mother → Timeline. Open a chapter, use Return, then try What if? and Compare books. Open a character or chapter to check a sample passage. Gold marks citations and the current selection.
 - **Try a different question.** The plus menu has sample prompts. A typed phrase such as “Show me a subscription model” or “What if churn drops to 5%?” selects a scripted turn. A question outside the demo offers suggestions and preserves the draft. The waveform offers a cancellable silent voice sample. No audio is recorded.
 - **Make something.** Start from Interactive model. Adjust price or monthly loss, challenge it, then make a draft. Try applying an edit and undoing it, creating slides or testing recall. The numbers describe a fictional cohort of 100 members. After six months the remaining group is rounded to a whole person before revenue is calculated.
 - **Keep a version.** Use the bookmark or choose **Save discovery** under the ellipsis, review its name and confirm Save. Reopen through the ellipsis → Discoveries. The saved example contains an independent snapshot of the conversation, assumptions and draft. With a TV and its simulated phone, editing, history, saved ideas and consent appear on the personal display. Both views share one local session.
@@ -109,7 +110,7 @@ Does the visual answer make the idea easier to follow from across a room? Can th
 
 ## Home and character review
 
-Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. On wide screens the description and reading controls share a row. On narrow screens they stack below the cover.
+Choose any jacket or square audio cover. Details centers the cover against the same frosted background as Home. On wide screens the description and reading controls sit together beside the cast. On narrow screens they stack below the cover.
 
 1. Open **Book detail** on TV. Press Down from **Resume**, then Select on **Chapters**. The full list focuses the current chapter. Back returns to the title. Selecting a chapter opens the passage paused.
 2. Return to **Resume** and move right through **Listen** to **Discover**. Compare the interpretation with the cited passages. Open the cast and relationship guide. Repeat on a phone to see the same sources and characters in one column.
@@ -119,7 +120,7 @@ Choose any jacket or square audio cover. The detail view centers the selected ar
 The fictional *River Gate* edition uses the reader’s `DisplayBookDetail`, `BookAbout`, `BookSeries` and `SectionInfo` types. Its seven chapters each contain one short passage. Length, time, progress, notes and completion states are examples. The other books have one excerpt each. The preview has no connection to a personal library.
 
 - **Home** keeps navigation above the shelves on TV, tablet and web. Phones use an unboxed row of icons at the bottom in both orientations. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. Continue Reading and Recently added always have separate rows. On wide and narrow web, circular arrows page through any overflowing shelf. The **Curated shelves** example adds audio and collections below the books.
-- **Library → Library options → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
+- **Library → Library options → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s name. The guide separates the evidence from a possible interpretation. The three profiles, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
 - **Profile** opens at the avatar. Compare Alex → Settings → Admin with Switch profile → Robin → Settings. TV redirects the Admin example to a private companion. These sample roles demonstrate layout and visibility only. They share the same in-memory fixtures. They cannot grant permission, change a real profile or modify a server.
 - **Settings → Personalize → Edit Home** changes the sample season, audio rows and collection visibility. Podcasts extend the proposed design. The example does not fetch feeds or rank real recommendations.
 - **Structured document** shows editable blocks and links to characters. Try moving a checklist item and opening its source. **Context & commands** lets you select multiple sources and remove them individually from the composer.
@@ -142,9 +143,7 @@ return to the book. Use **Ask with remote** to type independently of the phone. 
 focus, Enter selects and Escape returns. The remote can also start a recap or quiz without a phone.
 
 On tablet and wide web, chat stays centered until the reader opens a source or history.
-The opening uses a supplied landscape image when available. **Cover artwork only** shows the
-fallback using the kit’s ambient backdrop and initials. Paper suppresses the panoramic background. No artwork is
-generated at runtime.
+The opening uses the selected cover’s colors. The backdrop fades as the conversation begins. Paper uses a lighter wash.
 
 **Device** changes the frame while keeping the in-memory conversation, draft and choices.
 Selecting a study or conversation scene starts a new example and resets the conversation. Scroll down for Paper and
@@ -190,7 +189,7 @@ The reading pass writes 336 stills to `ui/catalog/build/catalog/intelligence`. I
 
 The journeys pass writes 4,122 captures under `ui/catalog/build/catalog/journeys`. The 169 examples cover twelve frames in both appearance modes and 66 companion captures. To check only landscape tablets, add `WP_REVIEW_FRAMES=mini,tablet,slate,large` to the journeys or reading command. For a smaller pass add `WP_FLOWS=LIVE,DETAIL,AUDIO` to the journeys command. It accepts the exact names from `Place` and `Shelf` in `preview/Journey.kt`. Run Gradle invocations sequentially within a checkout. The runner parallelizes rendering internally.
 
-The original conversation and study pass writes 879 stills in `ui/catalog/build/catalog/intelligence`. These include
-twelve device frames, nine controller views and 56 artwork fallbacks. The motion, paired,
+The conversation and study pass writes 823 stills in `ui/catalog/build/catalog/intelligence`. These include
+twelve device frames and nine controller views. The motion, paired,
 study-motion, explorer-motion and brainstorm-motion passes write silent PNG sequences at 30 fps (240, 360, 600, 492 and 975 frames respectively).
 All are Compose Desktop captures. The separate browser review uses Kotlin/Wasm. Native keyboards, physical remotes, Safari on hardware, audio, private account boundaries and real pairing require separate checks.

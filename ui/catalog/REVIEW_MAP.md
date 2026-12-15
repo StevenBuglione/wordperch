@@ -17,7 +17,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 5. **Check a response.** Conversation → Answer options → compare versions → Compare answers → Ask a different model. The last step is only an approval example.
 6. **Keep the TV private.** TV → Document → Use phone. Open the source from the draft. The TV stays on the handoff screen. Select Back to the book to end the private view.
 
-7. **Follow a relationship.** Library → Library options → Book explorer → Mara → Relationships → Family → Read Chapter 2 passage → Return. Select Elin’s portrait, then Ask. The answer is marked as an interpretation.
+7. **Follow a relationship.** Library → Library options → Book explorer → Mara → Relationships → Family → Read Chapter 2 passage → Return. Select Elin’s name, then Ask. The answer is marked as an interpretation.
 8. **Change the shelves.** Profile → Settings → Personalize → Edit Home → Next selection → See Home. Check the same Home on a phone, tablet and TV.
 9. **Verify navigation by role.** Profile → Settings → Admin. Back out and choose Profile → Switch profile → Robin → Settings. Admin is hidden. Switching the example role does not isolate simulated data.
 10. **Organize a thought.** Structured document → check an item → move it above the heading → open Mara’s biography → close the explorer. The checklist and arrangement survive the detour.
@@ -29,7 +29,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
-| Live brainstorm | #247, #211, #215, #217 | Choose Her mother or select a portrait. Continue through Timeline and What if? The question bar recognizes scripted topics only. |
+| Live brainstorm | #247, #211, #215, #217 | Choose Her mother or select a character. Continue through Timeline and What if? The question bar recognizes scripted topics only. |
 | Focus on a bond | #247, #65 | Open Trace this relationship and compare the two cited moments. Try His choice to compare the second bond. |
 | Evolving timeline | #247, #61, #66 | Choose a chapter, inspect the exact local passage and return to the same point in the discussion. |
 | What if? | #247, #217 | Compare an event with a hypothetical alternative. The fictional branch never changes the book. |
@@ -61,10 +61,10 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Inside a collection | #99, #135 | Browse a group of jackets, open a book or mark the selection as saved for this session. |
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
 | Library | #44, #77, #99, #103, #189, #199 | Sort thirteen covers. Open Library options to change format, enter Book explorer or manage sources. |
-| Book detail | #38, #65, #77, #127 | On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
+| Book detail | #38, #65, #77, #127 | Choose the author or a known character on the overview. On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
 | Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
-| Author | #158, #164 | Open a related book. Open Author & source review to inspect a proposed biography. |
+| Author | #158, #164 | Select a book, or choose Author options → Author & source review to inspect the sample biography. |
 | Series | #164 | Browse reading order and return to the selected book. |
 | Editions | #44, #78, #186, #187, #188, #189 | Choose an edition, check unavailable copies and inspect a suggested match. |
 | Match copies | #137, #187 | Inspect matching passages before grouping copies. After grouping, review the option to separate copies. |
@@ -107,7 +107,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | TV + phone study | #5, #20, #51, #66, #84 | Start a recap on TV. Open the source privately on the companion and keep your place. |
-| Catch me up | #61, #217 | Swipe or press Play. Start each session paused. Try the same page without illustrations. |
+| Catch me up | #61, #217 | Swipe or press Play. Start each session paused. |
 | Story · second beat | #61, #217 | One turning point per page. Open its citation and come back to the same moment. |
 | Short recap | #61, #64 | Switch to a short text recap or open the cast. |
 | Who’s who | #61, #65 | Choose someone by name or role. Initials work when artwork is missing. |
@@ -121,13 +121,13 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Answer | #62, #112 | Check the evidence and continue when ready. |
 | Side chat | #62, #83, #211 | See the original question beside the explanation on a wide screen. |
 | Voice coach | #55, #62, #66 | Try a silent voice explanation and return to the same answer. |
-| Who said it? | #198 | Identify a speaker by portrait or name. |
+| Who said it? | #198 | Identify a speaker by initial and name. |
 | Find the clue | #198 | Identify which detail supports the conclusion. |
 | Quiz result | #62 | Separate first attempts from eventual completion. |
 | Review a miss | #24, #62 | Revisit the questions that took more than one try. |
 | Book explorer | #65, #217 | Enter from Library options or Discover in book details. Search or browse people, places and objects through Chapter 7. TV uses categories without typing. |
-| Character biography | #65, #217 | Read a sample AI biography, open the timeline sources and ask a question. Turn off illustrations to check the fallback. |
-| Family & relationships | #65, #217 | Select Family or Trust and change the chapter to compare evidence. Open a portrait to follow the person. This is a three-person example. |
+| Character biography | #65, #217 | Read a sample AI biography, open the timeline sources and ask a question. |
+| Family & relationships | #65, #217 | Select Family or Trust and change the chapter to compare evidence. Open a name to follow the person. This is a three-person example. |
 | Character question | #65, #215, #217 | Review an interpretation separately from the text. Follow the citation, return and try a second question. Six fixed answers demonstrate reuse. |
 | Lore entry | #65, #217 | Review a place or object, inspect what is still unknown and follow the citation or linked character. |
 
@@ -228,7 +228,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Reading | #3, #7, #73, #114 | Change size, typeface or spacing and compare the passage before opening the book. |
-| Personalize | #99, #103, #114 | Open Edit Home or compare a plain page with the illustrated treatment. |
+| Personalize | #99, #103, #114 | Open Edit Home or compare a plain page with the cover tint. |
 | Fonts & layout | #7, #74 | Compare serif and sans text. Font installation is a sample state. |
 | Intelligence | #13, #53, #201, #211 | Open accounts, model defaults, activity and limits in one place. |
 | Voice & Ask | #43, #55, #56, #57, #58, #153 | Choose how to start a voice interaction and preview a confirmed action. No audio. |
@@ -288,7 +288,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Genres & tags | #77, #194, #199 | Filter a genre by saved books. Choose a jacket to open it. |
 | Request a book | #151 | Explore an optional suggestion for a librarian. Acquisition is undecided. |
 | Book options | #38, #73, #77, #189 | Find original pages, marks, downloads or a finish from details. |
-| Original pages | #3, #72, #126, #210 | Zoom, change illustrated pages and reach the last page. No file parser. |
+| Original pages | #3, #72, #126, #210 | Zoom, change sample pages and reach the last page. No file parser. |
 | Illustrated reader | #3, #72, #126 | Step through three sample panels with zoom and a written description. |
 | Search in book | #65, #232 | Search within three known passages, visit a result and return. |
 | Bookmarks & notes | #22, #57, #73, #213 | Toggle a bookmark and review notes and highlights in the book. |
@@ -297,7 +297,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Note history | #22, #63, #111, #200 | Restore an earlier draft and compare competing changes. |
 | Note suggestions | #63, #203, #231 | Review a named agent draft, dismiss it or open a comparison. |
 | Pending notes | #22, #92, #93, #200 | Try sync again while the local draft stays readable. |
-| Share a quote | #22, #143 | Preview a share with attribution and optional illustration. |
+| Share a quote | #22, #143 | Preview a share with attribution and optional cover. |
 | Saved study | #22, #24, #61, #62, #82, #83, #84, #85 | Open a saved recap, character bond, quiz or review card. |
 | Loading library | #44, #77, #199 | Leave indexing to open available books or simulate an interruption. |
 | Empty library | #44, #152 | Link a collection or try the fictional library. |

@@ -41,7 +41,7 @@ internal fun ChoicePill(text: String, first: Boolean = false, solid: Boolean = f
 
 /** The book stays mounted. Changing the size of a reply never creates another session. */
 @Composable
-internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
+internal fun BookConversation(c: Conversation, reading: Place?) {
     val b = c.lab
     val open = b.visible
     val beside = ideaSplit
@@ -67,7 +67,7 @@ internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
             val locked = if (open) Modifier.clearAndSetSemantics { }.focusProperties { canFocus = false }
                 else Modifier
             Box(Modifier.fillMaxWidth(1f - portion).fillMaxHeight().then(locked)) {
-                JourneyView(c, reading, art)
+                JourneyView(c, reading)
             }
             if (open) Box(Modifier.fillMaxSize().background(Color.Black.copy(if (beside) .11f else .18f))
                 .clickable(interactionSource = null, indication = null) { c.leaveThread() })
@@ -96,8 +96,8 @@ internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
                     .clip(card).background(if (docked) sheet else canvas)
                     .then(if (docked) Modifier.border(1.dp, hairline, card) else Modifier)) {
                     if (!docked && b.origin == BOOK && !b.privatePage) {
-                        BookStage(c, art) { Discussion(c, art, false) }
-                    } else Discussion(c, art, docked)
+                        BookStage(c) { Discussion(c, false) }
+                    } else Discussion(c, docked)
                 }
             }
         }
@@ -105,12 +105,12 @@ internal fun BookConversation(c: Conversation, reading: Place?, art: Boolean) {
 }
 
 @Composable
-private fun Discussion(c: Conversation, art: Boolean, docked: Boolean) {
+private fun Discussion(c: Conversation, docked: Boolean) {
     if (!docked && !wp.isTv) {
-        if (view.split) WideChat(c, landing = false, art = art, visual = true)
+        if (view.split) WideChat(c, landing = false, visual = true)
         else if (view.device == wordperch.ui.tokens.Device.PHONE) {
-            Box(Modifier.fillMaxSize().background(chatPaper)) { PhoneChatPage(c, art, visual = true) }
-        } else Chat(c, Modifier.fillMaxSize().then(view.safe), art, visual = true)
+            Box(Modifier.fillMaxSize().background(chatPaper)) { PhoneChatPage(c, visual = true) }
+        } else Chat(c, Modifier.fillMaxSize().then(view.safe), visual = true)
         return
     }
     val b = c.lab
@@ -149,7 +149,7 @@ private fun Discussion(c: Conversation, art: Boolean, docked: Boolean) {
                 Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { BrainTray(c, tray) }
             } else {
                 val column = Modifier.weight(1f).widthIn(max = if (tv) 1560.dp else 716.dp).fillMaxWidth()
-                Transcript(c, column, art, visual = true)
+                Transcript(c, column, visual = true)
                 if (tv && tray == null) {
                     if (b.notice.isNotEmpty()) WpText(b.notice, meta, gold, Modifier.padding(6.dp))
                     TvComposer(c)

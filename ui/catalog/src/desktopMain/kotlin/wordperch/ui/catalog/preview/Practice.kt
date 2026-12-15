@@ -23,7 +23,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.tokens.Mode
 
 @Composable
-internal fun Quiz(s: StudySession, illustrated: Boolean, paused: Boolean = false) {
+internal fun Quiz(s: StudySession, paused: Boolean = false) {
     val index = s.step
     val q = questions[index]
     val good = if (wp.mode == Mode.PAPER) Color(0xff226440) else Color(0xff86dfad)
@@ -38,7 +38,7 @@ internal fun Quiz(s: StudySession, illustrated: Boolean, paused: Boolean = false
             " of " + questions.size, meta, gold)
         WpText(q.prompt, when { wp.isTv -> 62f; roomy -> 42f; else -> 28f }, ink,
             Modifier.padding(top = gap * .6f, bottom = gap), book = true, lineHeight = 1.18f)
-        val portraits = index == 1 && illustrated
+        val characterChoices = index == 1
         val options = @Composable { i: Int, m: Modifier ->
             val label = q.options[i]
             val selected = s.choice == i
@@ -51,16 +51,16 @@ internal fun Quiz(s: StudySession, illustrated: Boolean, paused: Boolean = false
                 if (selected) WpIconView(if (s.correct) WpIcons.circleCheck else WpIcons.rotateCcw, meta + 5, accent)
                 else WpText(('A' + i).toString(), meta, dim, weight = FontWeight.SemiBold)
             }
-            if (portraits && view.short) {
+            if (characterChoices && view.short) {
                 Row(deco.padding(6.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Art(i, Modifier.size(46.dp).clip(pill))
+                    Monogram(label, 46.dp)
                     WpText(label, 17f, if (selected) accent else ink)
                     if (selected) mark()
                 }
-            } else if (portraits) {
+            } else if (characterChoices) {
                 Column(deco.padding(if (wp.isTv) 18.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Art(i, Modifier.fillMaxWidth().aspectRatio(if (wp.isTv) 1.78f else 1f).clip(RoundedCornerShape(12.dp)))
+                    Monogram(label, if (wp.isTv) 126.dp else 58.dp)
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (selected) mark()
@@ -76,7 +76,7 @@ internal fun Quiz(s: StudySession, illustrated: Boolean, paused: Boolean = false
             }
         }
         CompositionLocalProvider(LocalTarget provides wp.isTv) {
-            if (wp.isTv || portraits || view.short) Row(horizontalArrangement = Arrangement.spacedBy(gap * .58f)) {
+            if (wp.isTv || characterChoices || view.short) Row(horizontalArrangement = Arrangement.spacedBy(gap * .58f)) {
                 q.options.indices.forEach { options(it, Modifier.weight(1f)) }
             } else Column(verticalArrangement = Arrangement.spacedBy(gap * .6f)) {
                 q.options.indices.forEach { options(it, Modifier.fillMaxWidth()) }
@@ -237,11 +237,11 @@ internal fun ColumnScope.StudyController(s: StudySession) {
 }
 
 @Composable
-internal fun ColumnScope.SideBySide(c: Conversation, illustrated: Boolean) {
+internal fun ColumnScope.SideBySide(c: Conversation) {
     Row(Modifier.fillMaxWidth().weight(1f).padding(vertical = 28.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Quiz(c.study, illustrated, paused = true)
+            Quiz(c.study, paused = true)
         }
         val shape = RoundedCornerShape(32.dp)
         Column(Modifier.weight(.94f).clip(shape).background(sheet).border(1.dp, hairline, shape)

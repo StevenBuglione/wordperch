@@ -14,7 +14,7 @@ import wordperch.ui.kit.*
 
 /** A single reading measure. Only the requested passage takes space away from the conversation. */
 @Composable
-internal fun WideChat(c: Conversation, landing: Boolean, art: Boolean = true, visual: Boolean = false) {
+internal fun WideChat(c: Conversation, landing: Boolean, visual: Boolean = false) {
     val ms = if (wp.reduceMotion) 0 else 240
     val source = c.panel == Panel.SOURCE
     val margin = if (view.wide) 38.dp else 22.dp
@@ -60,7 +60,7 @@ internal fun WideChat(c: Conversation, landing: Boolean, art: Boolean = true, vi
                 val column = Modifier.widthIn(max = 716.dp).fillMaxWidth()
                 if (!narrow && (!visual || c.lab.previousAnswer != null)) WpText(c.topic.title, 32f, ink, column.padding(top = 34.dp),
                     weight = FontWeight.Medium, book = true)
-                Transcript(c, column.weight(1f), art, visual)
+                Transcript(c, column.weight(1f), visual)
             }
             Box(Modifier.widthIn(max = 716.dp).fillMaxWidth().padding(bottom = 16.dp), Alignment.Center) {
                 ChatInput(c, visual)

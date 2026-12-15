@@ -2,7 +2,6 @@ package wordperch.ui.catalog.preview
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -142,8 +141,7 @@ internal fun ReadingSample(j: Journey) {
     val art = !j.enabled("Plain page")
     Box(Modifier.fillMaxWidth().clip(shape).background(tile)) {
         if (art) {
-            Art(3,Modifier.matchParentSize())
-            Spacer(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(canvas.copy(.98f), canvas.copy(.89f), canvas.copy(.56f)))))
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = .55f }) { CoverLight(j.book, false) }
         }
         Column(Modifier.fillMaxWidth(if(small) 1f else .8f).padding(gap)) {
             WpText("Chapter 7   ·   The crossing",meta,gold)
@@ -178,7 +176,7 @@ private fun ReaderPreferences(c: Conversation, p: Place) {
         }
         APPEARANCE -> {
             c.to(PERSONALIZE,"Collections, seasons and audio",WpIcons.house)
-            j.switch("Plain page","Remove artwork behind text samples")
+            j.switch("Plain page","Remove the cover tint behind text samples")
             j.switch("Hide suggestions","Keep Home focused on my library")
             j.switch("Reduce motion")
             c.to(ACCESS,icon=WpIcons.accessibility)

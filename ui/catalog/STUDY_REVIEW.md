@@ -4,10 +4,10 @@
 
 ## Walk through one reading session
 
-1. Start **TV + phone study**. The TV opens on one illustrated moment. Select **Next moment**, then **Read on my phone** on the companion. The passage opens privately and the remote still works. Select **Return** on the phone.
+1. Start **TV + phone study**. The TV opens on one story moment. Select **Next moment**, then **Read on my phone** on the companion. The passage opens privately and the remote still works. Select **Return** on the phone.
 2. Choose **Quiz me** on the phone, try **The ferry bell**, then select **Tablet landscape** under Device. The same hint and answer should still be there. Choose **Explain**, follow the citation and come back. Try **Voice**. No speaking or typing is required.
 3. Choose **The tide lines**, then **Next**. Recognize a speaker, pick the telling detail, then review what took more than one try. A mistake is an opportunity to reread.
-4. Start **Who’s who**. Choose Mara, open **Connections**, follow Jory and select **What does the key mean?** Compare the interpretation with the passage. Return to his profile and explore the timeline. Try **Cover artwork only** and Paper.
+4. Start **Who’s who**. Choose Mara, open **Connections**, follow Jory and select **What does the key mean?** Compare the interpretation with the passage. Return to his profile and explore the timeline. Compare dark and Paper.
 
 Changing Device preserves the in-memory example. Choosing a scene resets it. The phone, remote, speakers, text replies, quiz grading, generated interpretations and handoff are simulations. Sample art is packaged with the desktop catalog. No microphone, provider, reader account, synchronization or actual OpenUI parsing is involved.
 

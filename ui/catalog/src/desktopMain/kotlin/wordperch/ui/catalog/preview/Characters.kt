@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 
 @Composable
-internal fun Connections(s: StudySession, selected: Int, illustrated: Boolean) {
+internal fun Connections(s: StudySession, selected: Int) {
     val color = gold
     val portrait = when { wp.isTv -> 136; roomy -> 110; else -> 76 }
     val line = if (wp.isTv) 66.dp else 44.dp
@@ -19,7 +19,7 @@ internal fun Connections(s: StudySession, selected: Int, illustrated: Boolean) {
     Heading("Who’s who", "Connections")
     if (view.split) {
         Spacer(Modifier.height(gap * 2))
-        RelationshipDiagram(s, selected, illustrated)
+        RelationshipDiagram(s, selected)
         return
     }
     Spacer(Modifier.height(gap))
@@ -35,8 +35,7 @@ internal fun Connections(s: StudySession, selected: Int, illustrated: Boolean) {
                 horizontalArrangement = Arrangement.spacedBy(gap)) {
                 Box(Modifier.size(portrait.dp).clip(pill).background(tile)
                     .then(if (index == selected) Modifier.border(3.dp, gold, pill) else Modifier), Alignment.Center) {
-                    if (illustrated) Art(index, Modifier.fillMaxSize())
-                    else WpText(person.name.take(1), copy, gold, book = true)
+                    WpText(person.name.take(1), copy, gold, book = true)
                 }
                 Column(Modifier.weight(1f)) {
                     WpText(person.name, copy + 3, ink, weight = FontWeight.Medium)
@@ -107,7 +106,7 @@ internal fun Lore(s: StudySession, index: Int) {
 }
 
 @Composable
-private fun RelationshipDiagram(s: StudySession, selected: Int, illustrated: Boolean) {
+private fun RelationshipDiagram(s: StudySession, selected: Int) {
     val goldLine = gold
     val size = if (wp.isTv) 184.dp else 140.dp
     val names = listOf(2, 0, 1)
@@ -132,8 +131,7 @@ private fun RelationshipDiagram(s: StudySession, selected: Int, illustrated: Boo
                     s.show(StudyPage.PERSON, index)
                 }.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(size).clip(pill).background(tile), Alignment.Center) {
-                        if (illustrated) Art(index, Modifier.fillMaxSize())
-                        else WpText(name.take(1), copy * 1.45f, gold, book = true)
+                        WpText(name.take(1), copy * 1.45f, gold, book = true)
                     }
                     WpText(name, copy + 3, ink, Modifier.padding(top = gap * .5f), book = true)
                 }

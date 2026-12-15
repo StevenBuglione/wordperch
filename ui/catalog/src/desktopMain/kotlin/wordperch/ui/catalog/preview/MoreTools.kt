@@ -2,12 +2,9 @@ package wordperch.ui.catalog.preview
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
@@ -15,7 +12,7 @@ import wordperch.ui.catalog.preview.Place.*
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 
 @Composable
-internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
+internal fun MoreTools(c: Conversation, p: Place) {
     val j = c.journey
     when(p) {
         GENRE -> Shell(c,"Library","Browse by subject","Choose a genre or a tag from your shelves.",WpIcons.library) {
@@ -53,7 +50,7 @@ internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
             c.to(SPOILERS,icon=WpIcons.shieldCheck)
             c.to(FINISHED,icon=WpIcons.check)
         }
-        PAGES, COMIC -> IllustratedPages(c,p == COMIC,art)
+        PAGES, COMIC -> IllustratedPages(c,p == COMIC)
         SEARCH_BOOK -> Shell(c,"Find in book",BOOK,"Only chapters you’ve read are searched.",WpIcons.search) {
             Field(j.searchBook,"Find a word or phrase")
             val hits = moments.withIndex().filter { it.value.passage.contains(j.searchBook.text,true) }
@@ -110,7 +107,7 @@ internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
         }
         QUOTE_CARD -> Shell(c,"Highlights","Share a passage","Only this quote and its attribution are included.",WpIcons.share) {
             Column(Modifier.glass(shape).padding(gap)) {
-                if(art && !j.enabled("Text only")) Art(4,Modifier.fillMaxWidth().height(if(small) 118.dp else 180.dp).clip(shape))
+                if (!j.enabled("Text only")) Jacket(0, if (small) 70 else 105)
                 Prose(moments[1].passage,true)
                 WpText("Mae Linden   ·   The River Gate",meta,gold)
             }
@@ -139,7 +136,7 @@ internal fun MoreTools(c: Conversation, p: Place, art: Boolean) {
 private fun Journey.toggleOnce(key: String) { if (!enabled(key)) toggle(key) }
 
 @Composable
-private fun IllustratedPages(c: Conversation, comic: Boolean, art: Boolean) {
+private fun IllustratedPages(c: Conversation, comic: Boolean) {
     val j = c.journey
     val i = j.pick("panel")
     val m = moments[i]
@@ -150,7 +147,6 @@ private fun IllustratedPages(c: Conversation, comic: Boolean, art: Boolean) {
         }
         Column(Modifier.weight(1f).widthIn(max=if(wp.isTv) 1100.dp else 700.dp)
             .verticalScroll(rememberScrollState()).padding(vertical=gap),verticalArrangement=Arrangement.spacedBy(gap)) {
-            if(art) Art(i+3,Modifier.fillMaxWidth().aspectRatio(if(zoom) .94f else 1.94f).clip(shape))
             WpText(m.title,titleSize,ink,book=true)
             WpText(if(comic) m.detail else m.passage,bodySize*if(zoom) 1.38f else 1f,ink,book=!comic,lineHeight=1.45f)
         }

@@ -28,37 +28,28 @@ private val questionsForCast = listOf(
     Finding("What changes for Jory?", "The watch was his job. Keeping the key is a responsibility Mara gives him personally. We haven’t seen what he does with it yet.",2),
     Finding("Why teach with a map?", "Elin turns something abstract into something Mara can count. One line for one hour is a rule a child can remember under pressure.",0)
 )
-private data class Entry(val label: String,val detail: String,val art: Int,val source: Int,val person: Int)
+private data class Entry(val label: String,val detail: String,val source: Int,val person: Int)
 private val lore = listOf(
-    Entry("River gate","The last crossing before high tide. Jory keeps watch here long after his shift has ended.",4,1,1),
-    Entry("Harbour map","A map and a clock. Each line marks an hour until the gate closes. Elin taught Mara how to use it.",3,0,2),
-    Entry("Gate key","Mara leaves it in Jory’s hand as the water rises. Who gave it to Mara hasn’t been revealed yet.",5,2,0)
+    Entry("River gate","The last crossing before high tide. Jory keeps watch here long after his shift has ended.",1,1),
+    Entry("Harbour map","A map and a clock. Each line marks an hour until the gate closes. Elin taught Mara how to use it.",0,2),
+    Entry("Gate key","Mara leaves it in Jory’s hand as the water rises. Who gave it to Mara hasn’t been revealed yet.",2,0)
 )
 
 @Composable
-internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
+internal fun BookExplorer(c: Conversation, stop: Stop) {
     val s = c.study
     val split = view.wide || view.short
     val id = stop.index
     val page = stop.page
-    val wideArt = art && page in listOf(BIO,ENTRY,INQUIRY)
     val tint = canvas
     val motion = !wp.reduceMotion
     val inset = if (wp.isTv) 54.dp else gutter
-    val picture = if (page == ENTRY) lore[id].art else id%3
     CompositionLocalProvider(LocalTarget provides wp.isTv) {
         key(stop) {
             val reveal = remember { Animatable(if (motion) 0f else 1f) }
             LaunchedEffect(Unit) { if (motion) reveal.animateTo(1f,tween(285)) }
             Box(Modifier.fillMaxSize().background(tint).graphicsLayer { alpha=reveal.value }) {
-                if (wideArt && split) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.51f)
-                    .graphicsLayer { scaleX=1f+.025f*(1f-reveal.value);scaleY=scaleX }) {
-                    Art(picture,Modifier.fillMaxSize())
-                    Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                        0f to tint,.27f to tint.copy(.19f),.65f to Color.Transparent)))
-                    Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        0f to tint.copy(.58f),.28f to Color.Transparent,.7f to Color.Transparent,1f to tint)))
-                }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = .65f }) { CoverLight(c.journey.book, false) }
                 Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal=inset)) {
                     Top(c,if (page == ENCYCLOPEDIA) "Library" else "Book explorer") {
                         if (page != ENCYCLOPEDIA) Button(WpIcons.users,"Browse all",size=if (wp.isTv) 64 else 44) {
@@ -66,26 +57,18 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
                         }
                         Button(WpIcons.x,"Close explorer",size=if (wp.isTv) 64 else 44) { s.close() }
                     }
-                    Box(Modifier.fillMaxWidth().weight(1f),if (wideArt && split) Alignment.CenterStart else Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().weight(1f),Alignment.Center) {
                         if (page == BOND && split) {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap*2),verticalAlignment=Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap*.6f)) { Relations(s,id,art) }
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap*.6f)) { Relations(s,id) }
                                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=gap)) {
                                     Evidence(c,id)
                                 }
                             }
-                        } else Column(Modifier.widthIn(max=if (page==ENCYCLOPEDIA) pageWidth else if (split && wideArt)
-                            (view.w * (if (wp.isTv) .405f else .43f)).dp else 700.dp).fillMaxWidth()
+                        } else Column(Modifier.widthIn(max=if (page==ENCYCLOPEDIA) pageWidth else if (wp.isTv) 1140.dp else 700.dp).fillMaxWidth()
                             .verticalScroll(rememberScrollState()).padding(vertical=gap*.5f)) {
-                            if (wideArt && !split) {
-                                Box(Modifier.fillMaxWidth().height(when { view.split -> 424.dp; view.w>=600 -> 268.dp; else -> 222.dp }).clip(shape)) {
-                                    Art(picture,Modifier.fillMaxSize())
-                                    Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(.58f to Color.Transparent,1f to tint.copy(.58f))))
-                                }
-                                Spacer(Modifier.height(gap))
-                            }
                             when(page) {
-                                ENCYCLOPEDIA -> Index(s,art)
+                                ENCYCLOPEDIA -> Index(s)
                                 BIO -> {
                                     Biography(s,id)
                                     Link(WpIcons.sparkles,"Brainstorm together") {
@@ -93,13 +76,13 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
                                         if (id!=0) c.lab.go(Place.KINSHIP,family=id==2)
                                     }
                                 }
-                                BOND -> { Relations(s,id,art); Evidence(c,id) }
+                                BOND -> { Relations(s,id); Evidence(c,id) }
                                 ENTRY -> {
                                     val entry=lore[id]
                                     Heading("Story guide   ·   Through Chapter 7",entry.label,entry.detail)
                                     Cite(s,entry.source,true)
                                     Spacer(Modifier.height(gap))
-                                    PersonLink(s,entry.person,art)
+                                    PersonLink(s,entry.person)
                                 }
                                 INQUIRY -> {
                                     val item=questionsForCast[id]
@@ -125,7 +108,7 @@ internal fun BookExplorer(c: Conversation, stop: Stop, art: Boolean) {
 }
 
 @Composable
-private fun Index(s: StudySession, art: Boolean) {
+private fun Index(s: StudySession) {
     val tv = wp.isTv
     val query = s.lookup.text.toString().trim()
     WpText(BOOK+"    ·    Through Chapter 7",meta,gold)
@@ -143,27 +126,11 @@ private fun Index(s: StudySession, art: Boolean) {
     val items = lore.indices.filter { if (query.isEmpty()) s.category==(if (it==0) 1 else 2)
         else lore[it].label.contains(query,true) }
     if (cast.isEmpty() && items.isEmpty()) Prose("No matches through Chapter 7.")
-    if (view.split && art && cast.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(gap*.82f)) {
-            cast.forEachIndexed { i,id ->
-                val person=people[id]
-                Box(Modifier.weight(1f).height(when { tv -> 478.dp; view.wide -> 339.dp; else -> 286.dp })
-                    .action(person.name,shape,i==0) { s.show(BIO,id) }.clip(shape),Alignment.BottomStart) {
-                    Art(id,Modifier.fillMaxSize())
-                    Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(.33f to Color.Transparent,1f to Color.Black.copy(.91f))))
-                    Column(Modifier.padding(gap)) {
-                        WpText(person.name,titleSize*.78f,Color.White,book=true)
-                        WpText(person.role,meta,Color.White.copy(.88f))
-                    }
-                }
-            }
-        }
-    } else cast.forEachIndexed { i,id -> PersonLink(s,id,art,i==0) }
+    cast.forEachIndexed { i,id -> PersonLink(s,id,i==0) }
     items.forEachIndexed { i,id ->
         val entry=lore[id]
         Row(Modifier.fillMaxWidth().action(entry.label,shape,i==0 && cast.isEmpty()) { s.show(ENTRY,id) }.padding(vertical=gap*.52f),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)) {
-            if (art) Art(entry.art,Modifier.size(if (tv) 167.dp else 86.dp).clip(shape))
             WpText(entry.label,bodySize*1.15f,ink,Modifier.weight(1f),book=true)
             WpIconView(WpIcons.chevronRight,meta,dim)
         }
@@ -171,11 +138,11 @@ private fun Index(s: StudySession, art: Boolean) {
 }
 
 @Composable
-internal fun PersonLink(s: StudySession,id: Int,art: Boolean,first: Boolean=false) {
+internal fun PersonLink(s: StudySession,id: Int,first: Boolean=false) {
     val p = people[id]
     Row(Modifier.fillMaxWidth().action(p.name,shape,first) { s.show(BIO,id) }.padding(vertical=gap*.52f),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(gap)) {
-        if (art) Art(id,Modifier.size(if (wp.isTv) 114.dp else 82.dp).clip(pill))
+        Monogram(p.name, if (wp.isTv) 114.dp else 70.dp)
         Column(Modifier.weight(1f)) {
             WpText(p.name,bodySize*1.32f,ink,book=true)
             WpText(p.role,meta,dim)

@@ -11,62 +11,32 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import org.jetbrains.compose.resources.ExperimentalResourceApi
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import wordperch.ui.kit.*
 
-@OptIn(ExperimentalResourceApi::class)
-private val illustrations by lazy {
-    fixtureBytes("river-gate-study.jpg").decodeToImageBitmap()
-}
-
-/** Six illustrations for the fixture book, in reading order by row. Crop inside the engraving edge. */
-@Composable
-internal fun Art(index: Int, modifier: Modifier) {
-    Canvas(modifier) {
-        val bitmap = illustrations
-        val cell = bitmap.width / 3
-        val scale = maxOf(size.width, size.height) / (cell - 10)
-        val w = (size.width / scale).toInt()
-        val h = (size.height / scale).toInt()
-        val left = cell * (index % 3) + (cell - w) / 2
-        val top = cell * (index / 3) + ((cell - h) * (if (index < 3) .20f else .49f)).toInt()
-        drawImage(bitmap, IntOffset(left, top), IntSize(w, h), dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-            filterQuality = FilterQuality.Medium)
-    }
-}
-
-private val broad @Composable get() = view.wide || view.short
 internal val roomy @Composable get() = view.split
 internal val small @Composable get() = view.w <= 402 || view.short
 internal val gap @Composable get() = when { wp.isTv -> 30.dp; roomy -> 24.dp; else -> 16.dp }
 internal val copy @Composable get() = when { wp.isTv -> 36f; roomy -> 23f; view.short -> 17f; else -> 18f }
 internal val meta @Composable get() = when { wp.isTv -> 26f; roomy -> 17f; else -> 15f }
 
-private val Stop.art get() = when (page) {
-    StudyPage.RECAP -> 5
-    StudyPage.MOMENTS -> 3 + index
-    StudyPage.PERSON -> index
-    StudyPage.PEOPLE -> 0
-    else -> null
-}
-
 @Composable
-internal fun Study(c: Conversation, illustrated: Boolean) {
+internal fun Study(c: Conversation) {
     val session = c.study
     val stop = session.current ?: return
-    if (stop.page in explorerPages) { BookExplorer(c,stop,illustrated); return }
+    if (stop.page == StudyPage.BIO && c.journey.current == Place.DETAIL) {
+        val data = c.journey.titleContent(false)
+        if (!data.canRecap && stop.index in data.knownCharacters) {
+            EarlyProfile(c, data, stop.index)
+            return
+        }
+    }
+    if (stop.page in explorerPages) { BookExplorer(c,stop); return }
     val ms = if (wp.reduceMotion) 0 else 230
-    val paper = wp.mode == wordperch.ui.tokens.Mode.PAPER
     val pad = when { wp.isTv -> 22; view.wide -> 56; view.portraitTablet -> 60; view.short -> 10; else -> 20 }
-    val art = stop.art.takeIf { illustrated && (broad || stop.page != StudyPage.PEOPLE) }
-    val tint = canvas
     val swipe = if (stop.page == StudyPage.MOMENTS) Modifier.pointerInput(stop) {
         var distance = 0f
         detectHorizontalDragGestures(
@@ -78,20 +48,7 @@ internal fun Study(c: Conversation, illustrated: Boolean) {
         ) { _, amount -> distance += amount }
     } else Modifier
     Box(Modifier.fillMaxSize().then(swipe)) {
-        val ambientAlpha = if (broad && art != null) .34f else .56f
-        if (!paper) WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize()
-            .graphicsLayer { alpha = ambientAlpha })
-        if (broad && art != null) {
-            Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                0f to Color.Transparent, .49f to tint, 1f to tint)))
-            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(if (view.short) .44f else .51f)) {
-                StoryArt(art)
-                Spacer(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                    0f to tint, .22f to tint.copy(.60f), .57f to Color.Transparent)))
-                Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to tint.copy(.65f),
-                    .22f to Color.Transparent, .70f to Color.Transparent, 1f to tint)))
-            }
-        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = .55f }) { CoverLight(c.journey.book, false) }
         Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = pad.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = if (view.device == wordperch.ui.tokens.Device.WEB) 30.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -113,30 +70,14 @@ internal fun Study(c: Conversation, illustrated: Boolean) {
                 }
             }
             if (stop.page == StudyPage.HELP && view.wide && !wp.isTv) {
-                SideBySide(c, illustrated)
+                SideBySide(c)
                 return@Column
             }
-            Box(Modifier.fillMaxWidth().weight(1f), if (broad && art != null) Alignment.CenterStart else Alignment.Center) {
-                val width = when {
-                    view.short -> if (art != null) 435 else 726
-                    wp.isTv -> if (art != null) 890 else 1240
-                    view.wide && art != null -> (view.w * .47f).toInt()
-                    roomy -> 692
-                    else -> 524
-                }
-                // Keep the image, title and controls in a single scroll region at compact heights.
+            Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
+                val width = when { view.short -> 726; wp.isTv -> 1240; roomy -> 692; else -> 524 }
                 val position = remember(stop, session.step) { ScrollState(0) }
                 Column(Modifier.widthIn(max = width.dp).fillMaxWidth().verticalScroll(position)
                     .padding(vertical = if (view.short) 8.dp else gap)) {
-                    if (art != null && !broad) {
-                        val height = when { roomy -> 364; view.h < 840 -> 174; else -> 228 }
-                        Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(22.dp))) {
-                            StoryArt(art)
-                            Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                                0f to Color.Transparent, .55f to Color.Transparent, 1f to tint.copy(.4f))))
-                        }
-                        Spacer(Modifier.height(gap))
-                    }
                     key(stop) {
                         val motion = remember(stop) { androidx.compose.animation.core.Animatable(if (ms == 0) 1f else 0f) }
                         LaunchedEffect(stop) { if (ms != 0) motion.animateTo(1f, tween(ms)) }
@@ -147,12 +88,12 @@ internal fun Study(c: Conversation, illustrated: Boolean) {
                             when (stop.page) {
                                 StudyPage.RECAP -> Recap(session)
                                 StudyPage.MOMENTS -> MomentDetail(session, stop.index)
-                                StudyPage.PEOPLE -> Cast(session, illustrated)
-                                StudyPage.PERSON -> Character(session, stop.index, illustrated)
+                                StudyPage.PEOPLE -> Cast(session)
+                                StudyPage.PERSON -> Character(session, stop.index)
                                 StudyPage.PASSAGE -> Passage(stop.index, c::back)
-                                StudyPage.QUIZ -> Quiz(session, illustrated)
+                                StudyPage.QUIZ -> Quiz(session)
                                 StudyPage.HELP -> Coach(c)
-                                StudyPage.CONNECTIONS -> Connections(session, stop.index, illustrated)
+                                StudyPage.CONNECTIONS -> Connections(session, stop.index)
                                 StudyPage.LIFE -> Timeline(session, stop.index)
                                 StudyPage.LORE -> Lore(session, stop.index)
                                 StudyPage.RESULT -> Result(session)
@@ -269,7 +210,7 @@ private fun MomentDetail(s: StudySession, id: Int) {
 }
 
 @Composable
-private fun Profile(index: Int, caption: String, illustrated: Boolean, first: Boolean, action: () -> Unit) {
+private fun Profile(index: Int, caption: String, first: Boolean, action: () -> Unit) {
     val character = people[index]
     val edge = when { wp.isTv -> 100; roomy -> 78; view.short -> 48; else -> 64 }
     val shape = RoundedCornerShape(18.dp)
@@ -277,10 +218,7 @@ private fun Profile(index: Int, caption: String, illustrated: Boolean, first: Bo
         Row(Modifier.fillMaxWidth().action(character.name, shape, initial = first, click = action)
             .padding(vertical = gap * .5f, horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * .8f)) {
-            Box(Modifier.size(edge.dp).clip(pill).background(tile), Alignment.Center) {
-                if (illustrated) Art(index, Modifier.fillMaxSize())
-                else WpText(character.name.take(1), copy + 6, gold, book = true)
-            }
+            Monogram(character.name, edge.dp)
             Column(Modifier.weight(1f)) {
                 WpText(character.name, copy + 2, ink, weight = FontWeight.Medium)
                 WpText(caption, meta, wp.colors.text2)
@@ -291,16 +229,16 @@ private fun Profile(index: Int, caption: String, illustrated: Boolean, first: Bo
 }
 
 @Composable
-private fun Cast(s: StudySession, illustrated: Boolean) {
+private fun Cast(s: StudySession) {
     Heading("In this book", "Who’s who")
     Spacer(Modifier.height(gap))
     people.forEachIndexed { index, person ->
-        Profile(index, person.role, illustrated, index == 0) { s.show(StudyPage.PERSON, index) }
+        Profile(index, person.role, index == 0) { s.show(StudyPage.PERSON, index) }
     }
 }
 
 @Composable
-private fun Character(s: StudySession, index: Int, illustrated: Boolean) {
+private fun Character(s: StudySession, index: Int) {
     val person = people[index]
     Heading(person.role, person.name, person.detail)
     Link(WpIcons.bookOpen,"Full biography") { s.show(StudyPage.BIO,index) }
@@ -316,7 +254,7 @@ private fun Character(s: StudySession, index: Int, illustrated: Boolean) {
     val icon = if (read) WpIcons.history else WpIcons.sparkles
     if (wp.isTv) TvButton(icon, curiosities[index]) { s.unlock(index) }
     else Link(icon, curiosities[index]) { s.unlock(index) }
-    Profile(person.relation, person.connection, illustrated, false) { s.show(StudyPage.PERSON, person.relation) }
+    Profile(person.relation, person.connection, false) { s.show(StudyPage.PERSON, person.relation) }
 }
 
 @Composable
@@ -328,17 +266,4 @@ internal fun Passage(index: Int, back: () -> Unit) {
         WpText(moment.passage, copy * 1.22f, ink, Modifier.padding(start = gap), book = true, lineHeight = 1.47f)
     }
     Action(WpIcons.chevronLeft, "Return", true, back)
-}
-
-@Composable
-private fun StoryArt(index: Int) {
-    // The page can be left open indefinitely. The drift settles even without advancing the slide.
-    val still = wp.reduceMotion
-    Crossfade(index, animationSpec = tween(if (still) 0 else 480), modifier = Modifier.clipToBounds()) { id ->
-        val zoom = remember(id, still) { Animatable(1f) }
-        LaunchedEffect(id, still) {
-            if (id >= 3 && !still) zoom.animateTo(1.055f, tween(8500))
-        }
-        Art(id, Modifier.fillMaxSize().graphicsLayer { scaleX = zoom.value; scaleY = zoom.value })
-    }
 }

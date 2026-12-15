@@ -95,16 +95,6 @@ internal fun renderReview(folder: File) {
                 sample.study.privatePassage = 0
                 capture(folder, "controller-passage", 804, 1748, 2f) { Companion(sample, true) }
             }
-            if (scene == Scene.PERSON || scene == Scene.RECAP || scene == Scene.BIO || scene == Scene.EXPLORE) {
-                capture(folder, tag + "-plain", frame.w * scale, frame.h * scale, scale.toFloat()) {
-                    Review(sample, frame, paper = false, still = true, illustrated = false)
-                }
-            }
-            if (frame.split && scene == Scene.ASK) {
-                capture(folder, frame.name.lowercase() + "-cover", frame.w, frame.h) {
-                    Review(sample, frame, paper = false, still = true, illustrated = false)
-                }
-            }
             if (frame == Viewport.TV && scene in listOf(Scene.PAIR, Scene.REMOTE, Scene.VOICE,
                     Scene.LISTEN, Scene.CHAT, Scene.QUIZ, Scene.SOURCE)) {
                 val paired = Conversation(scene).startScene(frame, scene)

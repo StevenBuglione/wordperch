@@ -62,6 +62,13 @@ internal data class TitleContent(
     val started get() = edition?.book?.chapter != null
     val series get() = edition?.series
     val canRecap get() = !audio && id == 0 && current == chapters.lastIndex
+    // These names are introduced together in chapter two. Jory first appears in chapter six.
+    val knownCharacters get() = if (id != 0 || audio) emptyList() else buildList {
+        if (parts.getOrNull(1)?.completed == true) add(0)
+        if (parts.getOrNull(5)?.completed == true) add(1)
+        if (parts.getOrNull(1)?.completed == true) add(2)
+    }
+
     // The primary action shows time left in the book. A chapter shows only its own remaining time.
     fun partMinutesLeft(index: Int): Int? {
         if (index != current) return null

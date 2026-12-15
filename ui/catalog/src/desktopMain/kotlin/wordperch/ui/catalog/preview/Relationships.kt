@@ -28,7 +28,7 @@ else Bond("Mara & Jory",
     1,"With the river rising, Mara leaves Jory in charge of the key.",2)
 
 @Composable
-internal fun Relations(s: StudySession, bond: Int, art: Boolean) {
+internal fun Relations(s: StudySession, bond: Int) {
     val tv = wp.isTv
     val family = bond == 1
     val height = when {
@@ -39,22 +39,15 @@ internal fun Relations(s: StudySession, bond: Int, art: Boolean) {
         small -> 166.dp
         else -> 232.dp
     }
-    val matte = Color(0xff081b1f)
+    val matte = tile
     val selected = if (family) 2 else 1
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(gap*.7f)) {
         Row(Modifier.fillMaxWidth().height(height).clip(shape).background(matte)) {
             listOf(0,selected).forEachIndexed { n,id ->
                 val name = people[id].name
                 Box(Modifier.weight(1f).fillMaxHeight().action("Open "+name, RoundedCornerShape(8.dp)) { s.show(StudyPage.BIO,id) }) {
-                    if (art) {
-                        Art(id,Modifier.fillMaxSize())
-                        Spacer(Modifier.matchParentSize().background(Brush.horizontalGradient(
-                            if(n==0) listOf(Color.Transparent,Color.Transparent,matte)
-                            else listOf(matte,Color.Transparent,Color.Transparent))))
-                        Spacer(Modifier.matchParentSize().background(Brush.verticalGradient(
-                            .46f to Color.Transparent,1f to matte.copy(.94f))))
-                    } else WpText(name.take(1),titleSize*1.45f,gold,Modifier.align(Alignment.Center),book=true)
-                    WpText(name,if(tv) 49f else if(small) 24f else 35f, Color.White,
+                    WpText(name.take(1),titleSize*1.45f,gold,Modifier.align(Alignment.Center),book=true)
+                    WpText(name,if(tv) 49f else if(small) 24f else 35f, ink,
                         Modifier.align(Alignment.BottomStart).padding(gap*.72f),book=true)
                 }
             }

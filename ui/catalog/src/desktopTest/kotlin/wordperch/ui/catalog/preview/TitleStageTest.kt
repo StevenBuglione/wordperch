@@ -1,7 +1,6 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -34,19 +33,59 @@ class TitleStageTest {
         assertFalse(sample.started)
     }
 
-    @Test fun coverCropsKeepTheirAspectAndNeverCrossIntoANeighbouringCover() {
-        for (audio in listOf(false, true)) {
-            val cell = if (audio) IntSize(512, 512) else IntSize(512, 768)
-            val titles = if (audio) names.indices else sampleBooks.indices
-            for (id in titles) for (display in Viewport.entries) {
-                val aspect = display.w / (display.h * if (display.wide || display.short) 1f else .76f)
-                val rect = jacketFrame(id, audio, cell, aspect)
-                assertTrue(rect.left > 0 && rect.top > 0 && rect.right < cell.width && rect.bottom < cell.height)
-                assertEquals(aspect, rect.width.toFloat() / rect.height, .03f)
-            }
-        }
-        val frames = chapters.indices.map { jacketFrame(0, false, IntSize(512, 768), 16f / 9, it) }
-        assertEquals(chapters.size, frames.distinct().size)
+    @Test fun charactersFollowTheFinishedChaptersOfThisBookOnly() {
+        val j = sampleAt(DETAIL).journey
+        j.startFresh()
+        assertTrue(j.titleContent(false).knownCharacters.isEmpty())
+        j.show(PAGE)
+        j.chapter = 2
+        assertTrue(j.titleContent(false).knownCharacters.isEmpty())
+        j.chapter = 3
+        assertEquals(listOf(0, 2), j.titleContent(false).knownCharacters)
+        j.chapter = 7
+        assertEquals(people.indices.toList(), j.titleContent(false).knownCharacters)
+        assertTrue(j.titleContent(true).knownCharacters.isEmpty())
+        j.book = 1
+        assertTrue(j.titleContent(false).knownCharacters.isEmpty())
+    }
+
+    @Test fun earlyProfilesStopAtTheFirstKnownPassage() = runDesktopComposeUiTest(402,874) {
+        val c = sampleAt(DETAIL)
+        c.journey.chapter = 3
+        setContent { Review(c, Viewport.PHONE, false, true) }
+        onNodeWithContentDescription("Jory").assertDoesNotExist()
+        onNodeWithContentDescription("Elin").assertIsDisplayed().performClick()
+        onNodeWithText(moments.first().passage).assertExists()
+        onNodeWithText("AI biography   ·   Through Chapter 7").assertDoesNotExist()
+        onNodeWithContentDescription("Relationships").assertDoesNotExist()
+        onNodeWithContentDescription("Back").performClick()
+        onNodeWithContentDescription("Resume").assertIsDisplayed()
+        runOnIdle { assertEquals(3, c.journey.chapter) }
+    }
+
+    @Test fun authorAndCharacterAreReachableFromTheHeroWithARemote() = runDesktopComposeUiTest(1920,1080) {
+        val c = sampleAt(DETAIL)
+        setContent { Review(c, Viewport.TV, false, true) }
+        fun key(k: Key) = onRoot().performKeyInput { pressKey(k) }
+        fun focus(label: String) = onNodeWithContentDescription(label).assertIsDisplayed().assertIsFocused()
+        repeat(3) { key(Key.DirectionRight) }
+        focus("About Mae Linden")
+        key(Key.Enter)
+        focus(BOOK)
+        onNodeWithContentDescription(titles[1]).assertIsDisplayed()
+        key(Key.Escape)
+        focus("About Mae Linden")
+        key(Key.DirectionRight)
+        focus("Mara")
+        key(Key.Enter)
+        onNodeWithText("AI biography   ·   Through Chapter 7").assertIsDisplayed()
+        key(Key.Escape)
+        focus("Mara")
+        key(Key.DirectionDown)
+        focus("Chapters")
+        key(Key.DirectionUp)
+        focus("Resume")
+        runOnIdle { assertEquals(0, c.journey.detailSection); assertEquals(7, c.journey.chapter) }
     }
 
     @Test fun compactControlsKeepSingleLineLabels() = runDesktopComposeUiTest(360,800) {

@@ -18,7 +18,7 @@ import wordperch.ui.kit.*
 import wordperch.ui.tokens.Device
 
 @Composable
-internal fun Chat(c: Conversation, modifier: Modifier, art: Boolean = true, visual: Boolean = false) {
+internal fun Chat(c: Conversation, modifier: Modifier, visual: Boolean = false) {
     val start = !visual && c.surface == Surface.ASK
     Column(modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -31,7 +31,7 @@ internal fun Chat(c: Conversation, modifier: Modifier, art: Boolean = true, visu
             if (visual) AnswerActions(c)
         }
         val body = Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth()
-        if (start) Welcome(c, body) else Transcript(c, body, art, visual)
+        if (start) Welcome(c, body) else Transcript(c, body, visual)
         if (!start && !view.short && (!visual || c.lab.tray == null)) {
             Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().action("Reading context") { c.panel = Panel.SCOPE }
                 .padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -189,12 +189,12 @@ internal fun Save(c: Conversation) {
 }
 
 @Composable
-internal fun Transcript(c: Conversation, modifier: Modifier, art: Boolean = true, visual: Boolean = false) {
+internal fun Transcript(c: Conversation, modifier: Modifier, visual: Boolean = false) {
     if (visual) {
         val tray = c.lab.tray
         if (tray != null && tray != Tray.VOICE) {
             Box(modifier, Alignment.Center) { BrainTray(c,tray) }
-        } else VisualTranscript(c, modifier, art)
+        } else VisualTranscript(c, modifier)
         return
     }
     val scroll = rememberScrollState()

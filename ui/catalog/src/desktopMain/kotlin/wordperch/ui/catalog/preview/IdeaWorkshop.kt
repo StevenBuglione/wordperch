@@ -3,11 +3,9 @@ package wordperch.ui.catalog.preview
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -122,7 +120,7 @@ internal fun Proposal(lab: Brainstorm) {
 }
 
 @Composable
-internal fun Presentation(lab: Brainstorm,f: IdeaFrame,art: Boolean) {
+internal fun Presentation(lab: Brainstorm,f: IdeaFrame) {
     val i=f.slide
     val model=lab.modelContext
     val title=if (model) listOf("The first 100","Month six","The next step")[i]
@@ -131,7 +129,6 @@ internal fun Presentation(lab: Brainstorm,f: IdeaFrame,art: Boolean) {
         "At "+f.loss+"% monthly loss, about "+f.subscribers(6)+" remain.",
         "Interview departing members and test one change.")[i] else moments[i].detail
     Column(Modifier.fillMaxWidth().frost(shape).padding(gap),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        if (art && !model) Art(3+i,Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(12.dp)))
         WpText(title,bodySize*1.61f,ink,book=true)
         WpText(if (i==2 && lab.draft.text.isNotBlank()) lab.draft.text.toString() else body,bodySize,wp.colors.text2)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {

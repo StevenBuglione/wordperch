@@ -4,14 +4,13 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
 import wordperch.ui.catalog.preview.Place.*
 
 @Composable
-internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
+internal fun ReadingTools(c: Conversation, p: Place) {
     val j = c.journey
     val saved = j.enabled("Save word")
     val tv = wp.isTv
@@ -58,7 +57,6 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
             j.switch("Keep translation")
         }
         FIGURE -> Shell(c, "Figure 1 · Chapter 2", "The harbour map", lead = {
-            if (illustrated) Art(3, Modifier.fillMaxWidth().aspectRatio(1.68f).clip(shape))
         }) {
             Section("Image description")
             Prose("A finger follows a series of fine curves across a map. A candle lights the channel near the river mouth.")
@@ -77,7 +75,7 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
             }) {
             if (j.book == 0 && j.chapter == 7) {
                 Section("People")
-                people.forEachIndexed { i, _ -> PersonLink(c.study, i, illustrated, first = i == 0) }
+                people.forEachIndexed { i, _ -> PersonLink(c.study, i, first = i == 0) }
                 Item("How they’re connected", icon = WpIcons.users) { c.study.show(StudyPage.BOND, 0) }
                 Section("Places & objects")
                 c.to(FIGURE, "A map that tells time", WpIcons.mapPin, label = "The harbour map")
@@ -101,7 +99,6 @@ internal fun ReadingTools(c: Conversation, p: Place, illustrated: Boolean) {
             } }
         }
         END -> Shell(c, "Chapter 7 complete", "The crossing", "Take a moment or keep reading.", lead = {
-            if (illustrated) Art(4, Modifier.fillMaxWidth().aspectRatio(2.1f).clip(shape))
         }) {
             Item("Back to the book", "Your place is saved", WpIcons.bookOpen, true) { c.visit(PAGE) }
             Section("Before you go")

@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.kit.*
@@ -30,7 +29,7 @@ private val exercises = linkedMapOf(
 )
 
 @Composable
-internal fun Training(c: Conversation, p: Place, illustrated: Boolean) {
+internal fun Training(c: Conversation, p: Place) {
     val j = c.journey
     when (p) {
         TRAIN -> Shell(c, "Practice", "A few minutes with the book", "Pick a challenge or start with three questions.", lead = {
@@ -52,7 +51,7 @@ internal fun Training(c: Conversation, p: Place, illustrated: Boolean) {
             j.switch("Haptics")
             c.to(TRAIN, icon = WpIcons.lightbulb)
         }
-        else -> Challenge(c, p, illustrated)
+        else -> Challenge(c, p)
     }
 }
 
@@ -83,7 +82,7 @@ internal fun Journey.answerDrill(place: Place, i: Int) {
 }
 
 @Composable
-private fun Challenge(c: Conversation, p: Place, illustrated: Boolean) {
+private fun Challenge(c: Conversation, p: Place) {
     val j = c.journey
     val drill = exercises.getValue(p)
     val pairs = p == PAIRS
@@ -114,8 +113,6 @@ private fun Challenge(c: Conversation, p: Place, illustrated: Boolean) {
                 Column(mod.action(label, shape, initial = id == 0) { j.answerDrill(p, id) }
                     .background(fill, shape).border(if (chosen) 2.dp else 1.dp, if (chosen) gold else hairline, shape)
                     .padding(gap * .85f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (p == VISUAL && illustrated) Art(listOf(5,3,4)[id], Modifier.fillMaxWidth()
-                        .aspectRatio(if (wp.isTv || view.short) 1.8f else 1f).clip(shape))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (chosen && (p == ORDER || p == BANK))
                             WpText((j.selected.indexOf(id)+1).toString(), meta, gold, weight = FontWeight.Bold)

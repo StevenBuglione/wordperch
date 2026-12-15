@@ -15,6 +15,7 @@ plugins {
 val voiceLab = providers.gradleProperty("wordperchVoiceLab").orNull == "true"
 val approval = providers.gradleProperty("wordperchApproval").orNull == "true"
 // A separate, synthetic-only build of the catalog. Never overlay the shipping reader or its cache.
+val reviewCovers = setOf("river-gate.jpg", "more-jackets.jpg", "audio-review.jpg", "library-review.jpg")
 val designReview = providers.gradleProperty("wordperchDesignReview").orNull == "true"
 require(listOf(voiceLab, approval, designReview).count { it } <= 1)
 if (designReview) layout.buildDirectory.set(layout.projectDirectory.dir("build/designReview"))
@@ -56,8 +57,8 @@ kotlin {
                 resources.srcDirs("src/designReview/resources", catalog.resolve("resources"))
                 val shippingHost = project.file("src/wasmJsMain/resources")
                 resources.exclude { it.file.startsWith(shippingHost) }
-                resources.include("composeResources/**", "index.html", "review.js", "river-gate.jpg", "river-gate-wide.jpg",
-                    "river-gate-study.jpg", "more-jackets.jpg", "audio-review.jpg", "library-review.jpg")
+                resources.include("composeResources/**", "index.html", "review.js")
+                resources.include(reviewCovers)
                 dependencies { implementation(libs.compose.components.resources) }
             }
         }
@@ -114,7 +115,8 @@ tasks.register("verifyWebDistribution") {
         if (designReview) {
             check(root.resolve("review.js").length() > 0 && "review.js" in index && loader.length() > 0)
             check(!root.resolve("sw.js").exists() && !root.resolve("manifest.webmanifest").exists())
-            check(root.listFiles().orEmpty().count { it.extension == "jpg" } == 6)
+            val images = root.listFiles().orEmpty().filter { it.extension in setOf("jpg", "jpeg", "webp", "png") }
+            check(images.map { it.name }.toSet() == reviewCovers) { "The review must contain only sample covers" }
             for (face in listOf("inter", "newsreader")) {
                 check(root.resolve("composeResources/wordperch.ui.kit.resources/font/$face.ttf").length() > 0)
             }

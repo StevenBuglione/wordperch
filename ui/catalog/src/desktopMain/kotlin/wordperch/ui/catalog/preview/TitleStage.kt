@@ -100,7 +100,9 @@ private fun EditionPage(c: Conversation, data: TitleContent) {
     val scope = rememberCoroutineScope()
     val top = view.top.dp + if (tv) 96.dp else if (view.short) 48.dp else 60.dp
     Box(Modifier.fillMaxSize().background(base)) {
-        TitleBackdrop(data, scroll, raised) { intro.value }
+        Box(Modifier.fillMaxWidth().fillMaxHeight(if (view.short) 1f else .88f).graphicsLayer {
+            alpha = (.68f + intro.value * .32f) * (1f - raised * .58f)
+        }) { CoverLight(data.id, data.audio) }
         if (section == 0) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll)
                 .padding(bottom = view.bottom.dp + titleGap * 2)) {
@@ -112,7 +114,7 @@ private fun EditionPage(c: Conversation, data: TitleContent) {
                 val actions = Modifier.focusRequester(focus).onFocusChanged { if (it.hasFocus) settle(0) }
                     .then(if (tv) Modifier.focusProperties { down = lower } else Modifier)
                 Box(Modifier.onSizeChanged { heroHeight.intValue = it.height }) {
-                    TitleHero(c, data, actions) { intro.value }
+                    TitleHero(c, data, actions, lower) { intro.value }
                 }
                 val anchor = Modifier.focusRequester(lower).onFocusChanged {
                     if (it.isFocused) settle((heroHeight.intValue - with(density) { top.roundToPx() }).coerceAtLeast(0))
@@ -174,9 +176,10 @@ private fun GlassControl(icon: WpIcon, label: String, size: Int, click: () -> Un
 }
 
 @Composable
-private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, intro: () -> Float) {
+private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, below: FocusRequester, intro: () -> Float) {
     val wide = view.wide || view.short
     val tv = wp.isTv
+    val returnTo = remember { c.journey.returnCredit.also { c.journey.returnCredit = null } }
     val pad = when {
         tv -> 34.dp
         view.short -> 18.dp
@@ -215,24 +218,27 @@ private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, in
                 Box(Modifier.width(captionWidth).heightIn(min = (posterTop + height.dp - start).coerceAtLeast(0.dp)),
                     contentAlignment = Alignment.BottomStart) { TitleLockup(data, false) }
                 Synopsis(data)
-                TitleActions(c, data, actions)
+                TitleActions(c, data, actions, returnTo == null)
             }
-            Column(entry.align(Alignment.BottomEnd).padding(bottom = 4.dp).widthIn(max = captionWidth),
-                verticalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 5.dp)) {
-                val subtitle = data.subtitle
-                if (subtitle != null) {
-                    val prefix = when { !data.audio -> "Written by   "; data.podcast -> "Genre   "; else -> "" }
-                    WpText(prefix + subtitle, if (tv) 28f else if (view.short) 14f else 17f, ink)
+            Column(entry.align(Alignment.BottomEnd).widthIn(max = (view.w * .396f).dp),
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 5.dp)) {
+                if (data.audio) {
+                    data.subtitle?.let {
+                        WpText(it, if (tv) 28f else if (view.short) 14f else 17f, ink)
+                    }
+                } else {
+                    val route = if (tv) Modifier.focusProperties { down = below } else Modifier
+                    TitlePeople(c, data, route, returnTo)
                 }
-                PositionCaption(data)
             }
         } else {
             Column(entry.fillMaxWidth().padding(top = posterTop + height.dp + 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 TitleLockup(data, true)
                 PositionCaption(data)
-                TitleActions(c, data, actions)
+                TitleActions(c, data, actions, returnTo == null)
                 Column(Modifier.widthIn(max = 635.dp)) { Synopsis(data) }
+                if (!data.audio) TitlePeople(c, data, Modifier.padding(top = 15.dp), returnTo)
             }
         }
     }
@@ -252,7 +258,7 @@ private fun TitleLockup(data: TitleContent, center: Boolean) {
         }
         WpText(data.title, type, ink, Modifier.fillMaxWidth().semantics { heading() },
             weight = FontWeight.Medium, book = true, align = align, lineHeight = 1.07f, letterSpacing = -type * .025f)
-        val facts = if (center) listOfNotNull(data.subtitle) + data.facts else data.facts
+        val facts = if (center && data.audio) listOfNotNull(data.subtitle) + data.facts else data.facts
         WpText(facts.joinToString(if (small) "  ·  " else "   ·   "), when {
             tv -> 30f; small -> 14f; view.split -> 18f; else -> 16f
         }, ink, Modifier.fillMaxWidth().padding(top = if (tv) 11.dp else 6.dp), align = align, lineHeight = 1.32f)
@@ -260,7 +266,7 @@ private fun TitleLockup(data: TitleContent, center: Boolean) {
 }
 
 @Composable
-private fun PositionCaption(data: TitleContent) {
+internal fun PositionCaption(data: TitleContent) {
     val current = data.current ?: return
     val part = data.active ?: return
     WpText(data.partName + " " + (current + 1) + "   ·   " + part.name,
@@ -277,7 +283,7 @@ private fun Synopsis(data: TitleContent) {
 }
 
 @Composable
-private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier) {
+private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier, initial: Boolean) {
     val tv = wp.isTv
     val j = c.journey
     val compact = small || (view.wide && view.w < 1100)
@@ -299,7 +305,7 @@ private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier
     val space = when { tv -> 22.dp; compact -> 8.dp; else -> 12.dp }
     Row(modifier.padding(top = if (tv) 32.dp else if (view.short) 14.dp else 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space)) {
-        Row(Modifier.height(height.dp).action(label, initial = true) {
+        Row(Modifier.height(height.dp).action(label, initial = initial) {
             if (data.audio) j.listening = !j.listening else c.visit(PAGE)
         }.background(ink, pill).padding(horizontal = when { tv -> 38.dp; view.w < 380 -> 11.dp; compact -> 15.dp; else -> 22.dp }),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space * .75f)) {

@@ -7,8 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -83,17 +81,17 @@ internal fun LibraryTools(c: Conversation, p: Place) {
             c.to(MENTIONS, "Search the chapters you’ve read", WpIcons.bookOpen, label = "Search by meaning")
         }
         SCAN -> Shell(c, "Find a book", "A line from the page", "Sample scan · Camera off",
-            lead = { Art(3, Modifier.fillMaxWidth().height(if (small) 162.dp else 264.dp).clip(shape)) }) {
+            icon = WpIcons.scanText) {
             Quote("Recognized text", "Mara traced the tide lines on the map…")
             Item(BOOK, "Chapter 7 · One close match", WpIcons.bookOpen, true) { j.book = 0; c.visit(MARK) }
         }
-        SERIES, AUTHOR -> Shell(c, p.label, if (p == AUTHOR) authors[id] else "The Harbour novels",
+        AUTHOR -> AuthorPage(c)
+        SERIES -> Shell(c, p.label, "The Harbour novels",
             if (id < 2) "Two stories of life on the water." else "In your library",
             lead = { Jacket(id, if (small) 88 else 146) }) {
             (if (id < 2) listOf(1,0) else listOf(id)).forEachIndexed { i, b ->
-                Item(titles[b], if (p == SERIES) "Book " + (i + 1) else "Novel", WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
+                Item(titles[b], "Book " + (i + 1), WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
             }
-            if(p == AUTHOR) c.to(ENRICH,icon=WpIcons.userRound)
             c.to(CORRECT, "Check sources and suggested changes", WpIcons.info)
         }
         COPIES -> Shell(c, "Editions", title, "Choose which copy opens when you read.", lead = { Jacket(id, if (small) 92 else 176) }) {

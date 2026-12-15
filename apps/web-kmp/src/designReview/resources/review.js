@@ -15,7 +15,7 @@
   addEventListener('unhandledrejection', () => fail("The preview stopped. Reload to restart the example."))
   function link() {
     const path = new URLSearchParams({ display: device.value, example: example.value })
-    for (const id of ['paper','still','illustrated']) path.set(id, $(id).checked ? '1' : '0')
+    for (const id of ['paper','still']) path.set(id, $(id).checked ? '1' : '0')
     if (tour) {
       path.set('display', tour.base)
       path.set('tour', tour.mode)
@@ -48,7 +48,7 @@
         change('scene', example.value)
         link()
       }
-      for (const id of ['paper','still','illustrated']) {
+      for (const id of ['paper','still']) {
         const box = $(id)
         if (path.has(id)) box.checked = path.get(id) === '1'
         else if (id === 'still') box.checked = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -158,7 +158,7 @@
     },
     ready() { clearTimeout(timeout); $('splash').hidden = true }
   }
-  const files = ['river-gate.jpg','river-gate-wide.jpg','river-gate-study.jpg','more-jackets.jpg','audio-review.jpg','library-review.jpg']
+  const files = ['river-gate.jpg','more-jackets.jpg','audio-review.jpg','library-review.jpg']
   window.designImages = Object.create(null)
   Promise.all(files.map(async name => {
     const response = await fetch(name)

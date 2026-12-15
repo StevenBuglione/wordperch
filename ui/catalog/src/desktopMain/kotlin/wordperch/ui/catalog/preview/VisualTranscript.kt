@@ -3,10 +3,8 @@ package wordperch.ui.catalog.preview
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.onSizeChanged
@@ -15,9 +13,9 @@ import androidx.compose.ui.unit.*
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
 
-/** Past text stays in the transcript. Only the answer being discussed has interactive artwork. */
+/** Past text stays in the transcript. Only the answer being discussed has interactive controls. */
 @Composable
-internal fun VisualTranscript(c: Conversation, modifier: Modifier, art: Boolean) {
+internal fun VisualTranscript(c: Conversation, modifier: Modifier) {
     val b = c.lab
     val f = b.frame
     val compact = b.reader && !b.expanded
@@ -43,7 +41,7 @@ internal fun VisualTranscript(c: Conversation, modifier: Modifier, art: Boolean)
                 FollowUps(b, f)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=2.dp)) {
-                ReplyFigure(b, f, art)
+                ReplyFigure(b, f)
             }
         }
         return
@@ -61,7 +59,7 @@ internal fun VisualTranscript(c: Conversation, modifier: Modifier, art: Boolean)
             ReplyText(b, f)
             if (!b.firstExplanation || !view.short) {
                 Spacer(Modifier.height(if (view.short) 8.dp else 16.dp))
-                ReplyFigure(b, f, art)
+                ReplyFigure(b, f)
             }
             if (b.tray != Tray.VOICE) FollowUps(b, f)
         }
@@ -133,8 +131,8 @@ private fun ReplyText(b: Brainstorm, f: IdeaFrame) {
 }
 
 @Composable
-private fun ReplyFigure(b: Brainstorm, f: IdeaFrame, art: Boolean) {
-    if (b.firstExplanation) MapCitation(b, art) else IdeaVisual(b,f,art)
+private fun ReplyFigure(b: Brainstorm, f: IdeaFrame) {
+    if (b.firstExplanation) MapCitation(b) else IdeaVisual(b,f)
 }
 
 @Composable
@@ -158,15 +156,14 @@ private fun FollowUps(b: Brainstorm, f: IdeaFrame) {
 }
 
 @Composable
-private fun MapCitation(b: Brainstorm, art: Boolean) {
+private fun MapCitation(b: Brainstorm) {
     val tv = wp.isTv
     val compact = small || view.portraitTablet
-    val h = if (tv) 156.dp else if (compact) 76.dp else 101.dp
     Row(Modifier.fillMaxWidth().action("Check source",shape) { b.go(PROOF,proof=0) }
         .background(ink.copy(.055f)).padding(if (tv) 16.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (tv) 24.dp else 14.dp)) {
-        if (art) Art(3, Modifier.size(h*1.06f,h).clip(RoundedCornerShape(12.dp)))
+        WpIconView(WpIcons.textQuote, if (tv) 47f else 24f, gold)
         Column(Modifier.weight(1f)) {
             WpText("“One hour for each line”",if (tv) 39f else if (compact) 19f else 23f,ink,book=true,lineHeight=1.2f)
             WpText("Chapter 2",meta,gold,Modifier.padding(top=6.dp))

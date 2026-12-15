@@ -37,7 +37,7 @@ internal fun Journey.matchingChats(query: CharSequence): List<Int> {
 @Composable
 private fun Conversations(c: Conversation) {
     if (!topTabs) {
-        PhoneChat(c, art = true, visual = false)
+        PhoneChat(c, visual = false)
         return
     }
     val j = c.journey

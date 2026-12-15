@@ -141,6 +141,7 @@ internal class Journey {
     val serverName = TextFieldState("Home library")
     val reflection = TextFieldState()
     var libraryTools by mutableStateOf(false)
+    var returnCredit: String? = null
     var detailSection by mutableIntStateOf(0)
     var homeDepth by mutableIntStateOf(0)
     private val shelfPositions = mutableMapOf<String, androidx.compose.foundation.ScrollState>()
@@ -261,7 +262,10 @@ internal class Journey {
 
     fun show(next: Place) {
         libraryTools = false
-        if (next in listOf(Place.DETAIL, Place.AUDIO, Place.PODCAST) && current != next) detailSection = 0
+        if (next in listOf(Place.DETAIL, Place.AUDIO, Place.PODCAST) && current != next) {
+            detailSection = 0
+            returnCredit = null
+        }
         if (next.adminOnly && !isAdmin) return
         confirmation = null
         if (current in readingPlaces && next != current) {

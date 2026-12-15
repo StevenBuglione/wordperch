@@ -57,7 +57,7 @@ class StudyTest {
 
     @Test fun swipingAndSwitchingToTextDoesNotLeaveABackStackOfSlides() = runDesktopComposeUiTest(402, 874) {
         val c = Conversation(Scene.RECAP)
-        setContent { Review(c, Viewport.PHONE, false, true, illustrated = false) }
+        setContent { Review(c, Viewport.PHONE, false, true) }
         onRoot().performTouchInput { swipeLeft() }
         onNodeWithText(moments[1].title).assertIsDisplayed()
         onNodeWithContentDescription("Short recap").performClick()

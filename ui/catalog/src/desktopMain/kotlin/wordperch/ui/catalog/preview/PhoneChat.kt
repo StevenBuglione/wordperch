@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
-import wordperch.ui.tokens.Mode
 
 internal val chatPaper @Composable get() = canvas
 internal val chatMuted @Composable get() = ink.copy(.64f)
@@ -62,7 +61,7 @@ private fun Conversation.backFromChat() {
 
 /** The page itself moves aside. The uncovered strip remains an immediate dismissal target. */
 @Composable
-internal fun PhoneChat(c: Conversation, art: Boolean, visual: Boolean) {
+internal fun PhoneChat(c: Conversation, visual: Boolean) {
     val drawer = c.panel == Panel.HISTORY
     val short = view.short
     val width = if (short) 380.dp else (view.w - 46).dp
@@ -105,7 +104,7 @@ internal fun PhoneChat(c: Conversation, art: Boolean, visual: Boolean) {
         Box(Modifier.fillMaxSize().offset(x = width * amount).clip(corners).background(chatPaper)
             .then(if (amount > 0f) Modifier.border(1.dp, ink.copy(.11f), corners)
                   .clearAndSetSemantics {} else Modifier)) {
-            PhoneChatPage(c, art, visual)
+            PhoneChatPage(c, visual)
             if (amount > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(.59f * amount))
                 .clickable(interactionSource = null, indication = null) { c.panel = null })
         }
@@ -122,17 +121,14 @@ internal fun PhoneChat(c: Conversation, art: Boolean, visual: Boolean) {
 }
 
 @Composable
-internal fun PhoneChatPage(c: Conversation, art: Boolean, visual: Boolean) {
+internal fun PhoneChatPage(c: Conversation, visual: Boolean) {
     val inbox = !visual && c.inbox
     val start = !inbox && !visual && c.surface == Surface.ASK
     val short = view.short
     val showComposer = !visual || c.lab.tray == null || c.lab.tray == Tray.VOICE
     val j = c.journey
-    if (wp.mode == Mode.DARK) {
-        WpAmbientBackdrop(rememberAmbient(cover), Modifier.fillMaxSize().graphicsLayer {
-            alpha = if (inbox || start) .63f else .26f
-        })
-        Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, canvas))))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (inbox || start) .63f else .26f }) {
+        CoverLight(j.book, false)
     }
     Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
@@ -175,7 +171,7 @@ internal fun PhoneChatPage(c: Conversation, art: Boolean, visual: Boolean) {
         when {
             inbox -> PhoneChatList(c, body)
             start -> Welcome(c, body)
-            else -> Transcript(c, body, art, visual)
+            else -> Transcript(c, body, visual)
         }
         if (showComposer) {
             if (short) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
