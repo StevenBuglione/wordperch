@@ -1,0 +1,83 @@
+package wordperch.ui.catalog.preview
+
+import wordperch.client.BookAbout
+import wordperch.client.BookSeries
+import wordperch.client.DisplayBook
+import wordperch.client.DisplayBookDetail
+import wordperch.client.SectionInfo
+import wordperch.client.ShelfBook
+
+/** Use the same metadata contract as the reader, with in-memory, fictional editions only. */
+private val crossingMinutes = listOf(24, 28, 25, 33, 22, 30, 30)
+private val recordingMinutes = listOf(
+    listOf(47, 62, 51), listOf(65, 39, 54), listOf(38, 46, 42),
+    listOf(32, 28, 34), listOf(46, 52, 39), listOf(24, 30, 27)
+)
+
+internal fun Journey.sampleEdition(): DisplayBookDetail {
+    val entry = sampleBooks[book]
+    val number = if (book == 0) 2 else 1
+    val started = started(book)
+    val sections = if (book != 0) emptyList() else crossingMinutes.mapIndexed { i, duration ->
+        SectionInfo("ch-${i + 1}", i, length = duration * 1400, chapter = i + 1, minutes = duration,
+            words = duration * 250, completed = started && i + 1 < chapter,
+            notes = if (started && i + 1 <= chapter && i in 5..6) 1 else 0)
+    }
+    val total = sections.sumOf { it.minutes }.takeIf { it > 0 }
+    val remaining = if (started && total != null) {
+        sections.drop(chapter).sumOf { it.minutes } + if (chapter == chapters.size) 12 else sections[chapter - 1].minutes
+    } else null
+    val series = if (book > 1) null else BookSeries("harbour", "The Harbour novels", number.toDouble(),
+        listOf(1, 0).mapIndexed { i, id ->
+            ShelfBook(id.toString(), titles[id], "Home library", authors[id], number = i + 1.0, year = sampleBooks[id].year)
+        })
+    return DisplayBookDetail(
+        book = DisplayBook(book.toString(), entry.title, "Home library", entry.author, coverPath = "",
+            chapter = if (started) chapter else null, chapters = sections.size.takeIf { it > 0 },
+            words = total?.times(250), wordsLeft = remaining?.times(250), minutes = total, minutesLeft = remaining,
+            progressPercent = if (remaining != null && total != null) (total - remaining) * 100 / total else 0),
+        canRead = true, sections = sections, series = series,
+        about = BookAbout(entry.summary, listOf(entry.genre), entry.year, listOf(entry.author),
+            language = "en", pages = when (book) { 0 -> 224; 1 -> 288; else -> null }, words = total?.times(250L))
+    )
+}
+
+internal fun durationText(minutes: Int): String = when {
+    minutes < 60 -> "$minutes min"
+    minutes % 60 == 0 -> "${minutes / 60}h"
+    else -> "${minutes / 60}h ${minutes % 60}m"
+}
+
+internal data class TitlePart(
+    val name: String, val minutes: Int, val notes: Int = 0, val completed: Boolean = false,
+)
+
+internal data class TitleContent(
+    val id: Int, val audio: Boolean, val title: String, val subtitle: String?, val summary: String?,
+    val facts: List<String>, val parts: List<TitlePart>, val current: Int?, val edition: DisplayBookDetail? = null,
+) {
+    val podcast get() = audio && id >= 3
+    val partName get() = if (podcast) "Episode" else "Chapter"
+    val contents get() = partName + "s"
+    val started get() = edition?.book?.chapter != null
+    val series get() = edition?.series
+    val canRecap get() = !audio && id == 0 && current == chapters.lastIndex
+    val active get() = current?.let { parts.getOrNull(it) }
+}
+
+internal fun Journey.titleContent(audio: Boolean): TitleContent {
+    if (audio) {
+        val times = recordingMinutes[volume]
+        val parts = tracks[volume].mapIndexed { i, title -> TitlePart(title, times[i]) }
+        return TitleContent(volume, true, names[volume], bylines[volume].substringBefore("   ·"),
+            audioSummaries[volume], if (volume >= 3) listOf("Podcast", "${parts.size} episodes")
+            else listOf("Audiobook", durationText(times.sum())), parts, episode)
+    }
+    val detail = sampleEdition()
+    val b = detail.book
+    val about = detail.about
+    return TitleContent(book, false, b.title, b.author, about?.summary,
+        listOfNotNull(about?.genres?.firstOrNull(), about?.year?.toString(), b.minutes?.let(::durationText)),
+        detail.sections.mapIndexed { i, s -> TitlePart(chapters[i], s.minutes, s.notes, s.completed) },
+        b.chapter?.minus(1), detail)
+}

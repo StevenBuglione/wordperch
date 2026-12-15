@@ -303,6 +303,10 @@ internal class Journey {
     }
 
     fun back() {
+        if (detailSection != 0 && current in listOf(Place.DETAIL, Place.AUDIO, Place.PODCAST)) {
+            detailSection = 0
+            return
+        }
         if (libraryTools) { libraryTools = false; return }
         if (choosingMode) { choosingMode = false; return }
         if (adjustingSpeed) { adjustingSpeed = false; return }

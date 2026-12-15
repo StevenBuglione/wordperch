@@ -90,7 +90,7 @@ internal fun LibraryTools(c: Conversation, p: Place) {
         SERIES, AUTHOR -> Shell(c, p.label, if (p == AUTHOR) authors[id] else "The Harbour novels",
             if (id < 2) "Two stories of life on the water." else "In your library",
             lead = { Jacket(id, if (small) 88 else 146) }) {
-            (if (id < 2) listOf(0,1) else listOf(id)).forEachIndexed { i, b ->
+            (if (id < 2) listOf(1,0) else listOf(id)).forEachIndexed { i, b ->
                 Item(titles[b], if (p == SERIES) "Book " + (i + 1) else "Novel", WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
             }
             if(p == AUTHOR) c.to(ENRICH,icon=WpIcons.userRound)

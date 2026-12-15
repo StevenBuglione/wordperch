@@ -64,14 +64,14 @@ internal fun CoverHero(c: Conversation, id: Int, up: FocusRequester, primary: Fo
 
 /** Text destinations, with only the current choice underlined. */
 @Composable
-internal fun BrowseTabs(items: List<String>, selected: Int, select: (Int) -> Unit) {
+internal fun BrowseTabs(items: List<String>, selected: Int, focusSelection: Boolean = false, select: (Int) -> Unit) {
     val tv = wp.isTv
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (tv) 34.dp else if (small) 8.dp else 20.dp)) {
         items.forEachIndexed { i, label ->
             val active = selected == i
             Box(Modifier.height(if (tv) 74.dp else 50.dp).semantics { this.selected = active; role = Role.Tab }
-                .action(label) { select(i) }.padding(horizontal = if (tv) 12.dp else 7.dp), Alignment.Center) {
+                .action(label, initial = focusSelection && active) { select(i) }.padding(horizontal = if (tv) 12.dp else 7.dp), Alignment.Center) {
                 WpText(label, if (tv) 29f else if (small) 15f else 17f, if (active) ink else wp.colors.text2,
                     weight = if (active) FontWeight.SemiBold else FontWeight.Medium)
                 if (active) Spacer(Modifier.align(Alignment.BottomCenter).width(if (tv) 42.dp else 26.dp)

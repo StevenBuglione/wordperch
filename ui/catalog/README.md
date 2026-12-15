@@ -35,7 +35,7 @@ The browser’s gold **Play tour** button and the desktop sidebar’s **Play all
 - **Home before first read** starts with book covers. Open a book and return without reading. Home stays on the grid. Read the first page and go back to see that book alone at the top.
 - **Home** starts on chapter seven of *The River Gate*. Use **Resume** to read immediately or **Details** to inspect the title. **Continue Reading** contains other books in progress and disappears when there are none. Starting another book moves the previous one into that row. Positions last for the current example.
 - **Library** opens on a sortable grid. Its options menu holds formats, book exploration and library management. Each title uses the cover for its own background color.
-- **Book detail** opens on the synopsis and library metadata. On *The River Gate*, try **Chapters** or **Discover**. The latter shows a simulated interpretation and links to the source passages and cast. Other books have a short sample each.
+- **Book detail** opens on the synopsis, series, edition facts and reading position. Try **Chapters** for the full list, **Discover** for a simulated interpretation and its sources, or scroll down for related books, notes and edition information.
 
 ## Try the reader
 
@@ -107,7 +107,14 @@ Does the visual answer make the idea easier to follow from across a room? Can th
 
 ## Home and character review
 
-Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. Use Overview, Chapters or Episodes, and Discover to browse the title. The reading example includes seven sample chapter passages for The River Gate. Other titles have short excerpts.
+Choose any jacket or square audio cover. The detail view centers the selected artwork against a blurred crop of that same cover. On wide screens the description and reading controls share a row. On narrow screens they stack below the cover.
+
+1. Open **Book detail** on TV. Press Down from **Resume**, then Select on **Chapters**. The full list focuses the current chapter. Back returns to the title. Selecting a chapter opens the passage paused.
+2. Return to **Resume** and move right through **Listen** to **Discover**. Compare the interpretation with the cited passages. Open the cast and relationship guide. Repeat on a phone to see the same sources and characters in one column.
+3. Scroll past the chapter row for notes, the other book in the series and **Information**. Compare a title with only a sample. Missing reading times, page counts and chapter lists stay hidden.
+4. Choose an audiobook or podcast. Select another chapter or episode and check the duration and selection before pressing **Play**.
+
+The fictional *River Gate* edition uses the reader’s `DisplayBookDetail`, `BookAbout`, `BookSeries` and `SectionInfo` types. Its seven chapters each contain one short passage. Length, time, progress, notes and completion states are examples. The other books have one excerpt each. The preview has no connection to a personal library.
 
 - **Home** keeps navigation above the shelves on TV, tablet and web. Phones use an unboxed row of icons at the bottom in both orientations. Try Up from the first row on TV, then Up again to reach the tabs. Selecting Home again returns to the top. Continue Reading and Recently added always have separate rows. On wide and narrow web, circular arrows page through any overflowing shelf. The **Curated shelves** example adds audio and collections below the books.
 - **Library → Library options → Book explorer** works independently of chat. Try Mara → Relationships → Family → Read Chapter 2 passage. Return and select Elin’s portrait. The guide separates the evidence from a possible interpretation. The three portraits, timeline, two relationships, two questions per person and three lore entries use a fixed Chapter 7 boundary. The example simulates generated answers and remembers opened questions until restart.
