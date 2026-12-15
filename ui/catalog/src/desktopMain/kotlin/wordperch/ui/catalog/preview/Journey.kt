@@ -142,6 +142,8 @@ internal class Journey {
     val reflection = TextFieldState()
     var libraryTools by mutableStateOf(false)
     var returnCredit: String? = null
+    var revealCast by mutableStateOf(false)
+    var authorVisit: AuthorVisit? = null
     var detailSection by mutableIntStateOf(0)
     var homeDepth by mutableIntStateOf(0)
     private val shelfPositions = mutableMapOf<String, androidx.compose.foundation.ScrollState>()
@@ -294,7 +296,17 @@ internal class Journey {
             path.clear()
         }
         if (next.shelf == Shelf.PRACTISE && next != Place.GOAL) resetChallenge()
-        if (next in path) {
+        if (next == Place.AUTHOR) {
+            val previous = authorVisit
+            if (next in path && previous != null && previous.name == authors[book]) {
+                book = previous.origin
+                returnCredit = previous.credit
+            } else authorVisit = AuthorVisit(book, returnCredit)
+        }
+        if (current == Place.AUTHOR && next == Place.DETAIL) {
+            // Preserve the open catalogue, including a search or a particular series.
+            path.add(next)
+        } else if (next in path) {
             while (path.last() != next) path.removeLast()
         } else path.add(next)
     }
@@ -311,6 +323,7 @@ internal class Journey {
             detailSection = 0
             return
         }
+        if (current == Place.AUTHOR && authorVisit?.back() == true) return
         if (libraryTools) { libraryTools = false; return }
         if (choosingMode) { choosingMode = false; return }
         if (adjustingSpeed) { adjustingSpeed = false; return }
@@ -323,6 +336,10 @@ internal class Journey {
         }
         if (path.isNotEmpty()) {
             val left = path.removeLast()
+            if (current == Place.AUTHOR || left == Place.AUTHOR) authorVisit?.let {
+                book = it.origin
+                returnCredit = it.credit
+            }
             if (left.shelf == Shelf.PERSONAL && current == Place.SETTINGS) settingsPage = Place.READING_PREFS
             if (left.shelf == Shelf.OPERATIONS && current == Place.ADMIN) adminPage = Place.ADMIN
         }

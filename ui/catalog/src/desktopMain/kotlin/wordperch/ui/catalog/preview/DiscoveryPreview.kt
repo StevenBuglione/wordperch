@@ -148,7 +148,7 @@ private fun AudioShelf(c: Conversation, podcast: Boolean, first: Boolean = false
 
 /** Bring focused rows below the pinned tabs, even when travelling back up with a remote. */
 @OptIn(ExperimentalFoundationApi::class)
-private class ShelfInsets(val top: Float, val bottom: Float) : BringIntoViewSpec {
+internal class ShelfInsets(val top: Float, val bottom: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
         offset < top -> offset - top
         offset + size > containerSize - bottom -> offset + size - containerSize + bottom

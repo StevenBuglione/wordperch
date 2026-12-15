@@ -60,11 +60,11 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Podcast detail | #99, #127 | Follow the sample show and select an episode. A new design extension with no podcast service or dedicated issue implied. |
 | Inside a collection | #99, #135 | Browse a group of jackets, open a book or mark the selection as saved for this session. |
 | Edit Home | #99, #135 | Change the seasonal choice, show or hide collections and filter audio rows. Choose See Home. No recommendation engine runs. |
-| Library | #44, #77, #99, #103, #189, #199 | Sort thirteen covers. Open Library options to change format, enter Book explorer or manage sources. |
-| Book detail | #38, #65, #77, #127 | Choose the author or a known character on the overview. On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
+| Library | #44, #77, #99, #103, #189, #199 | Sort 69 covers. Open Library options to change format, enter Book explorer or manage sources. |
+| Book detail | #38, #65, #77, #127 | Tap the byline, or scroll below Chapters to choose a known character. On TV, move from Resume to the chapter row. Press Enter for the index or Down again for the current chapter. Compare time left in the chapter with time left in the book. Scroll to series and edition information. Discover opens the simulated interpretation, citations and character relationships. Compare the phone layout. |
 | Search & sort | #77, #194, #199, #232 | Search, sort or switch to a table. Browse genres or try scanning. No camera or semantic ranking. |
 | Scan a passage | #146 | Review a prefilled match. The camera stays off. |
-| Author | #158, #164 | Select a book, or choose Author options → Author & source review to inspect the sample biography. |
+| Author | #158, #164 | Expand the biography. Search and sort 58 books or browse six series in reading order. Open a volume and return to your place. Author options opens the source review. |
 | Series | #164 | Browse reading order and return to the selected book. |
 | Editions | #44, #78, #186, #187, #188, #189 | Choose an edition, check unavailable copies and inspect a suggested match. |
 | Match copies | #137, #187 | Inspect matching passages before grouping copies. After grouping, review the option to separate copies. |
@@ -77,7 +77,7 @@ Use **Play reading demo** in the Kotlin Playground. The ten stops show a selecti
 | Playground example | Related issues | What to try and limits |
 |---|---|---|
 | Page | #3, #4, #5, #6, #7, #73, #74, #75, #102, #119 | Open the book, select a line or use the reading controls. Back returns Home. Pagination and edge swipes need device work. |
-| Focus | #73, #114 | Play and pause on the word, check the chapter line on black, adjust WPM, seek by word or sentence and switch mode in the shared bottom pill. |
+| Focus | #73, #114 | Start with the centered Play button, pause on the word, check the chapter line on black, choose a chapter or adjust WPM above the timeline, seek by word or sentence and switch mode in the shared bottom pill. |
 | Listen | #56, #73, #104 | Start paused and try playback controls. No speech service. |
 | Read along | #128 | Follow the active word through a sample sentence. Timing is simulated. |
 | Audiobook | #73, #127 | Explore a long listening session. Audio, routes and real playback position remain unconnected. |

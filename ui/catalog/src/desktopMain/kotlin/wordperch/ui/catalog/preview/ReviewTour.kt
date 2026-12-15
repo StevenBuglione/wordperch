@@ -1,6 +1,7 @@
 package wordperch.ui.catalog.preview
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.*
@@ -69,13 +70,26 @@ private class Script(val fixed: Viewport?) {
             journey.show(PAGE)
             journey.chapter = 3
             journey.show(DETAIL)
+            journey.revealCast = true
         }
         step("What we know about Mara") { study.show(StudyPage.BIO, 0) }
         step("After chapter 6 · Jory joins the cast") {
             back()
             journey.chapter = 7
+            journey.revealCast = true
         }
         step("Revisit Mara’s story") { study.show(StudyPage.BIO, 0) }
+
+        begin("Browse an author", Viewport.TV, "Mae Linden · 58 books") { sampleAt(AUTHOR) }
+        step("Browse all 58 books") { journey.authorVisit?.open("Books") }
+        step("Find a series") { journey.authorVisit?.query?.setTextAndPlaceCursorAtEnd("North Line") }
+        step("Follow the reading order") { journey.authorVisit?.open("The North Line") }
+        step("Look inside Northbound") {
+            journey.book = volumesIn("The North Line").first()
+            journey.authorVisit?.selected = titles[journey.book]
+            visit(DETAIL)
+        }
+        step("Back to the same series") { back() }
 
         begin("Explore the story", Viewport.SMALL, "Return to the page") { sampleAt(PAGE).apply { journey.beat = 24 } }
         step("Open X-Ray") { visit(XRAY) }

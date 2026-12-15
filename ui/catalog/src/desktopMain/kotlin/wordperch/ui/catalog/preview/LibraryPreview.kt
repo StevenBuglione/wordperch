@@ -26,6 +26,7 @@ internal fun bookAtlas(id: Int) = if (id > 6) extraJackets else jackets
 @Composable
 internal fun Jacket(id: Int, w: Int, modifier: Modifier = Modifier) {
     if (id == 0) return Cover(w, modifier)
+    if (id >= firstTypeset) return TypesetJacket(id, w, modifier)
     val jackets = bookAtlas(id)
     val slot = (id - 1) % 6
     val corners = RoundedCornerShape((w / 24f).dp)
@@ -86,10 +87,10 @@ internal fun LibraryTools(c: Conversation, p: Place) {
             Item(BOOK, "Chapter 7 · One close match", WpIcons.bookOpen, true) { j.book = 0; c.visit(MARK) }
         }
         AUTHOR -> AuthorPage(c)
-        SERIES -> Shell(c, p.label, "The Harbour novels",
+        SERIES -> Shell(c, p.label, sampleBooks[id].series ?: "Series",
             if (id < 2) "Two stories of life on the water." else "In your library",
             lead = { Jacket(id, if (small) 88 else 146) }) {
-            (if (id < 2) listOf(1,0) else listOf(id)).forEachIndexed { i, b ->
+            (sampleBooks[id].series?.let(::volumesIn) ?: listOf(id)).forEachIndexed { i, b ->
                 Item(titles[b], "Book " + (i + 1), WpIcons.bookOpen, i == 0) { j.book = b; c.visit(DETAIL) }
             }
             c.to(CORRECT, "Check sources and suggested changes", WpIcons.info)

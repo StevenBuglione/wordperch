@@ -31,7 +31,8 @@ internal val audioSummaries = listOf(
 /** Blur a small crop of the actual selected cover before enlarging it to fill the device. */
 @Composable
 internal fun CoverLight(id: Int, audio: Boolean) {
-    val bitmap=when { audio -> albums; id==0 -> cover; else -> bookAtlas(id) }
+    val typeset = !audio && id >= firstTypeset
+    val bitmap=when { audio -> albums; id==0 || typeset -> cover; else -> bookAtlas(id) }
     val single=!audio && id==0
     val i=if (audio) id else (id-1) % 6
     val width=bitmap.width/(if (single) 1 else 3)
@@ -42,7 +43,7 @@ internal fun CoverLight(id: Int, audio: Boolean) {
     Box(Modifier.fillMaxSize().clipToBounds().background(base),Alignment.Center) {
         Canvas(Modifier.fillMaxSize(.20f).graphicsLayer { scaleX=6.6f;scaleY=6.6f;alpha=if(dark) .95f else .43f }
             .blur(12.dp)) {
-            drawImage(bitmap,src,IntSize(width,height),dstSize=IntSize(size.width.toInt(),size.height.toInt()),
+            if (typeset) drawJacketArt(id) else drawImage(bitmap,src,IntSize(width,height),dstSize=IntSize(size.width.toInt(),size.height.toInt()),
                 filterQuality=FilterQuality.Medium)
         }
         Spacer(Modifier.fillMaxSize().background(Brush.verticalGradient(
@@ -76,7 +77,15 @@ internal fun TitleStage(c: Conversation, audio: Boolean) {
 @Composable
 private fun EditionPage(c: Conversation, data: TitleContent) {
     val j = c.journey
-    val scroll = rememberScrollState()
+    val returning = remember {
+        val credit = j.returnCredit
+        j.returnCredit = null
+        if (j.revealCast) data.knownCharacters.firstOrNull()?.let { people[it].name } else credit
+    }
+    val scroll = j.shelfScroll("detail/${data.audio}/${data.id}")
+    val cast = remember { FocusRequester() }
+    val castTop = remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { if (returning == null && !j.revealCast) scroll.scrollTo(0) }
     val tv = wp.isTv
     val section = j.detailSection
     val base = canvas
@@ -111,15 +120,31 @@ private fun EditionPage(c: Conversation, data: TitleContent) {
                         if (still) scroll.scrollTo(offset) else scroll.animateScrollTo(offset, tween(340))
                     }
                 }
+                fun reveal() {
+                    if (tv) cast.requestFocus()
+                    val y = (castTop.intValue - with(density) { top.roundToPx() }).coerceAtLeast(0)
+                    scope.launch { if (still) scroll.scrollTo(y) else scroll.animateScrollTo(y, tween(330)) }
+                }
+                LaunchedEffect(j.revealCast, castTop.intValue) {
+                    if (j.revealCast && castTop.intValue > 0 && data.knownCharacters.isNotEmpty()) {
+                        reveal()
+                        j.revealCast = false
+                    }
+                }
                 val actions = Modifier.focusRequester(focus).onFocusChanged { if (it.hasFocus) settle(0) }
                     .then(if (tv) Modifier.focusProperties { down = lower } else Modifier)
-                Box(Modifier.onSizeChanged { heroHeight.intValue = it.height }) {
-                    TitleHero(c, data, actions, lower) { intro.value }
-                }
                 val anchor = Modifier.focusRequester(lower).onFocusChanged {
                     if (it.isFocused) settle((heroHeight.intValue - with(density) { top.roundToPx() }).coerceAtLeast(0))
                 }.then(if (tv) Modifier.focusProperties { up = focus } else Modifier)
-                TitleShelves(c, data, anchor, lower)
+                Column(Modifier.onSizeChanged { castTop.intValue = it.height }) {
+                    Box(Modifier.onSizeChanged { heroHeight.intValue = it.height }) {
+                        TitleHero(c, data, actions, lower, returning, ::reveal) { intro.value }
+                    }
+                    Spacer(Modifier.height(if (tv) 19.dp else titleGap))
+                    if (data.parts.isNotEmpty()) PartsShelf(c, data, anchor, lower)
+                }
+                CastShelf(c, data, Modifier.focusRequester(cast), returning)
+                TitleShelves(c, data, anchor)
             }
         } else key(section) {
             val entry = remember { Animatable(if (still) 1f else 0f) }
@@ -176,10 +201,10 @@ private fun GlassControl(icon: WpIcon, label: String, size: Int, click: () -> Un
 }
 
 @Composable
-private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, below: FocusRequester, intro: () -> Float) {
+private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, below: FocusRequester, returnTo: String?, showCast: () -> Unit, intro: () -> Float) {
     val wide = view.wide || view.short
     val tv = wp.isTv
-    val returnTo = remember { c.journey.returnCredit.also { c.journey.returnCredit = null } }
+    val byline = remember { FocusRequester() }
     val pad = when {
         tv -> 34.dp
         view.short -> 18.dp
@@ -218,7 +243,7 @@ private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, be
                 Box(Modifier.width(captionWidth).heightIn(min = (posterTop + height.dp - start).coerceAtLeast(0.dp)),
                     contentAlignment = Alignment.BottomStart) { TitleLockup(data, false) }
                 Synopsis(data)
-                TitleActions(c, data, actions, returnTo == null)
+                TitleActions(c, data, actions, returnTo == null, byline)
             }
             Column(entry.align(Alignment.BottomEnd).widthIn(max = (view.w * .396f).dp),
                 horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(if (tv) 9.dp else 5.dp)) {
@@ -227,18 +252,18 @@ private fun TitleHero(c: Conversation, data: TitleContent, actions: Modifier, be
                         WpText(it, if (tv) 28f else if (view.short) 14f else 17f, ink)
                     }
                 } else {
-                    val route = if (tv) Modifier.focusProperties { down = below } else Modifier
-                    TitlePeople(c, data, route, returnTo)
+                    val route = if (tv && data.knownCharacters.isEmpty()) Modifier.focusProperties { down = below } else Modifier
+                    TitleCredits(c, data, route.focusRequester(byline), returnTo, showCast)
                 }
             }
         } else {
             Column(entry.fillMaxWidth().padding(top = posterTop + height.dp + 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 TitleLockup(data, true)
+                if (!data.audio) TitleCredits(c, data, Modifier, returnTo, showCast)
                 PositionCaption(data)
-                TitleActions(c, data, actions, returnTo == null)
+                TitleActions(c, data, actions, returnTo == null, byline)
                 Column(Modifier.widthIn(max = 635.dp)) { Synopsis(data) }
-                if (!data.audio) TitlePeople(c, data, Modifier.padding(top = 15.dp), returnTo)
             }
         }
     }
@@ -283,7 +308,7 @@ private fun Synopsis(data: TitleContent) {
 }
 
 @Composable
-private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier, initial: Boolean) {
+private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier, initial: Boolean, byline: FocusRequester) {
     val tv = wp.isTv
     val j = c.journey
     val compact = small || (view.wide && view.w < 1100)
@@ -325,7 +350,7 @@ private fun TitleActions(c: Conversation, data: TitleContent, modifier: Modifier
             ShelfLink(listOf("1×","1.25×","1.5×","2×")[j.pick("audioRate")], WpIcons.audioLines) { j.cycle("audioRate", 4) }
         } else {
             GlassControl(WpIcons.headphones, "Listen", height) { c.visit(PLAYER) }
-            Row(Modifier.height(height.dp).action("Discover") { j.detailSection = 2 }.frost()
+            Row(Modifier.height(height.dp).then(if (tv) Modifier.focusProperties { right = byline } else Modifier).action("Discover") { j.detailSection = 2 }.frost()
                 .padding(horizontal = if (tv) 28.dp else if (compact) 10.dp else 16.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 6.dp)) {
                 WpIconView(WpIcons.sparkles, type + 3, gold)

@@ -58,6 +58,12 @@ def check(page, origin):
         expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
     expect(run).to_have_text("Play")
 
+    # The author chapter follows the cast, including the route back to a specific series.
+    for caption in ["Mae Linden · 58 books", "Browse all 58 books", "Find a series",
+                    "Follow the reading order", "Look inside Northbound", "Back to the same series"]:
+        page.locator("#forward").click()
+        expect(position.locator("option:checked")).to_have_text(re.compile(re.escape(caption) + "$"))
+
     # Stepping through unrelated parts of the tour reconstructs the scripted workspace.
     position.select_option(label=next(text for text in position.locator("option").all_text_contents()
                                       if text.endswith("Read privately on the phone")))

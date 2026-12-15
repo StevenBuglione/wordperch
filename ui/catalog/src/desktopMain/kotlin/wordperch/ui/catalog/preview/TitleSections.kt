@@ -188,7 +188,7 @@ private fun ChapterTile(data: TitleContent, i: Int) {
 }
 
 @Composable
-private fun SectionName(label: String, modifier: Modifier = Modifier, open: (() -> Unit)? = null) {
+internal fun SectionName(label: String, modifier: Modifier = Modifier, open: (() -> Unit)? = null) {
     val tv = wp.isTv
     Row(modifier.heightIn(min = if (tv) 76.dp else 46.dp)
         .then(if (open == null) Modifier else Modifier.action(label, click = open))
@@ -201,7 +201,7 @@ private fun SectionName(label: String, modifier: Modifier = Modifier, open: (() 
 }
 
 @Composable
-private fun PartsShelf(c: Conversation, data: TitleContent, target: Modifier, heading: FocusRequester) {
+internal fun PartsShelf(c: Conversation, data: TitleContent, target: Modifier, heading: FocusRequester) {
     val tv = wp.isTv
     val gap = if (tv) 24.dp else if (view.split) 18.dp else 12.dp
     val visible = when { view.wide -> 4; view.split || view.short -> 3; else -> 2 }
@@ -241,12 +241,10 @@ private fun PartsShelf(c: Conversation, data: TitleContent, target: Modifier, he
 }
 
 @Composable
-internal fun TitleShelves(c: Conversation, data: TitleContent, target: Modifier, below: FocusRequester) {
+internal fun TitleShelves(c: Conversation, data: TitleContent, target: Modifier) {
     val j = c.journey
     val tv = wp.isTv
     val edge = Modifier.padding(horizontal = titleInset)
-    Spacer(Modifier.height(if (tv) 19.dp else titleGap))
-    if (data.parts.isNotEmpty()) PartsShelf(c, data, target, below)
     val detail = data.edition ?: return
     val record = detail.about
     val series = detail.series

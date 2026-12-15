@@ -90,7 +90,9 @@ class ReaderControlsTest {
             assertEquals(screen.w / 2f, play.center.x, 1f, screen.label)
             assertTrue(bounds("Previous sentence").right <= play.left)
             assertTrue(bounds("Next sentence").left >= play.right)
-            assertTrue(bounds("Reading position").bottom <= play.top)
+            assertEquals(screen.h / 2f, play.center.y, 1f, screen.label)
+            assertTrue(bounds("Reading speed").top >= play.bottom, screen.label)
+            assertTrue(bounds("Reading position").top >= play.bottom)
             assertTrue(bounds("Reading mode").top >= play.bottom)
         }
     }

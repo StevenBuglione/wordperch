@@ -124,7 +124,7 @@ internal fun LibraryPage(c: Conversation, firstVisit: Boolean = false) {
             val ids = when (shelf) {
                 1 -> (0..2).toList()
                 2 -> (3..5).toList()
-                else -> recentBooks
+                else -> libraryBooks
             }.sortedBy { when (sort) {
                 1 -> if (shelf == 0) titles[it] else names[it]
                 2 -> if (shelf == 0) authors[it] else bylines[it]

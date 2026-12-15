@@ -16,7 +16,6 @@ private val recordingMinutes = listOf(
 
 internal fun Journey.sampleEdition(): DisplayBookDetail {
     val entry = sampleBooks[book]
-    val number = if (book == 0) 2 else 1
     val started = started(book)
     val sections = if (book != 0) emptyList() else crossingMinutes.mapIndexed { i, duration ->
         SectionInfo("ch-${i + 1}", i, length = duration * 1400, chapter = i + 1, minutes = duration,
@@ -27,10 +26,12 @@ internal fun Journey.sampleEdition(): DisplayBookDetail {
     val remaining = if (started && total != null) {
         sections.drop(chapter).sumOf { it.minutes } + if (chapter == chapters.size) 12 else sections[chapter - 1].minutes
     } else null
-    val series = if (book > 1) null else BookSeries("harbour", "The Harbour novels", number.toDouble(),
-        listOf(1, 0).mapIndexed { i, id ->
-            ShelfBook(id.toString(), titles[id], "Home library", authors[id], number = i + 1.0, year = sampleBooks[id].year)
+    val series = entry.series?.let { name ->
+        BookSeries(name, name, entry.volume?.toDouble(), volumesIn(name).map { id ->
+            ShelfBook(id.toString(), titles[id], "Home library", authors[id],
+                number = sampleBooks[id].volume?.toDouble(), year = sampleBooks[id].year)
         })
+    }
     return DisplayBookDetail(
         book = DisplayBook(book.toString(), entry.title, "Home library", entry.author, coverPath = "",
             chapter = if (started) chapter else null, chapters = sections.size.takeIf { it > 0 },

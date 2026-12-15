@@ -56,6 +56,22 @@ internal fun renderReview(folder: File) {
                     frame.w * scale, frame.h * scale, scale.toFloat()) {
                     Review(c, frame, paper, still = true)
                 }
+                if (p == Place.AUTHOR) {
+                    for (page in listOf("Books", "The North Line")) {
+                        val sample = sampleAt(p)
+                        sample.journey.authorVisit?.open(page)
+                        val suffix = if (page == "Books") "all" else "series"
+                        capture(folder, "$tag-$suffix", frame.w * scale, frame.h * scale, scale.toFloat()) {
+                            Review(sample, frame, paper = false, still = true)
+                        }
+                    }
+                }
+                if (p == Place.DETAIL) {
+                    val sample = sampleAt(p).apply { journey.revealCast = true }
+                    capture(folder, "$tag-cast", frame.w * scale, frame.h * scale, scale.toFloat()) {
+                        Review(sample, frame, paper = false, still = true)
+                    }
+                }
                 if (p == Place.FOCUS) {
                     c.journey.beat = 20
                     c.journey.playing = true

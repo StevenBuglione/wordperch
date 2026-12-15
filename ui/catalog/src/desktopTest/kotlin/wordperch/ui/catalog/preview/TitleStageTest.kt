@@ -84,16 +84,17 @@ class TitleStageTest {
         c.journey.chapter = 3
         setContent { Review(c, Viewport.PHONE, false, true) }
         onNodeWithContentDescription("Jory").assertDoesNotExist()
+        onRoot().performTouchInput { swipeUp() }
         onNodeWithContentDescription("Elin").assertIsDisplayed().performClick()
         onNodeWithText(moments.first().passage).assertExists()
         onNodeWithText("AI biography   ·   Through Chapter 7").assertDoesNotExist()
         onNodeWithContentDescription("Relationships").assertDoesNotExist()
         onNodeWithContentDescription("Back").performClick()
-        onNodeWithContentDescription("Resume").assertIsDisplayed()
+        onNodeWithContentDescription("Elin").assertIsDisplayed()
         runOnIdle { assertEquals(3, c.journey.chapter) }
     }
 
-    @Test fun authorAndCharacterAreReachableFromTheHeroWithARemote() = runDesktopComposeUiTest(1920,1080) {
+    @Test fun authorAndCastShelfAreReachableFromTheHeroWithARemote() = runDesktopComposeUiTest(1920,1080) {
         val c = sampleAt(DETAIL)
         setContent { Review(c, Viewport.TV, false, true) }
         fun key(k: Key) = onRoot().performKeyInput { pressKey(k) }
@@ -105,16 +106,16 @@ class TitleStageTest {
         onNodeWithContentDescription(titles[1]).assertIsDisplayed()
         key(Key.Escape)
         focus("About Mae Linden")
-        key(Key.DirectionRight)
+        key(Key.DirectionDown)
+        focus("Show characters")
+        key(Key.Enter)
         focus("Mara")
         key(Key.Enter)
         onNodeWithText("AI biography   ·   Through Chapter 7").assertIsDisplayed()
         key(Key.Escape)
         focus("Mara")
-        key(Key.DirectionDown)
-        focus("Chapters")
-        key(Key.DirectionUp)
-        focus("Resume")
+        key(Key.DirectionRight)
+        focus("Jory")
         runOnIdle { assertEquals(0, c.journey.detailSection); assertEquals(7, c.journey.chapter) }
     }
 

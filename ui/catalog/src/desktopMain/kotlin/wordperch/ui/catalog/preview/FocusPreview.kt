@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import kotlin.math.roundToInt
 import wordperch.ui.catalog.preview.Place.*
@@ -53,14 +52,13 @@ internal fun ReaderHeader(c: Conversation) {
     val side = if (tv) 66 else 44
     Row(Modifier.fillMaxWidth().height(if (tv) 90.dp else if (view.short) 54.dp else 68.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Button(WpIcons.chevronLeft, "Back", size = side, glyph = side / 2) { c.back() }
-        Row(Modifier.weight(1f, fill = false).padding(horizontal = 4.dp)
+        Button(if (j.current == FOCUS) WpIcons.x else WpIcons.chevronLeft, "Back", size = side, glyph = side / 2) { c.back() }
+        if (j.current != FOCUS) Row(Modifier.weight(1f, fill = false).padding(horizontal = 4.dp)
             .heightIn(min = if (tv) 84.dp else 44.dp).action("Chapters") { c.visit(QUEUE) }
             .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (tv) 18.dp else 9.dp)) {
-            if (j.current == FOCUS && !view.short) Jacket(j.book, if (tv) 46 else 28)
             Column(Modifier.weight(1f, fill = false)) {
-                if (j.current == FOCUS && !view.short || view.h <= 640 && j.current in listOf(LISTEN, PLAYER))
+                if (view.h <= 640 && j.current in listOf(LISTEN, PLAYER))
                     ThreadTitle(j.title, if (tv) 26 else 15, FontWeight.SemiBold)
                 ThreadTitle(if (j.book == 0) "Ch. " + j.chapter + "  ·  " + chapters[j.chapter - 1] else j.title,
                     if (tv) 23 else 14, color = wp.colors.text2)
@@ -212,8 +210,8 @@ private fun WpmControl(j: Journey) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Button(WpIcons.minus, "Slower", flat = true, size = size, glyph = size / 2) { pace(-25) }
         Row(Modifier.height(size.dp).action("Reading speed") { j.adjustingSpeed = true }
-            .padding(horizontal = if (tv) 16.dp else 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            .padding(horizontal = if (tv) 16.dp else if (view.w <= 380) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (view.w <= 380) 4.dp else 7.dp)) {
             WpText(j.wordsPerMinute.toString(), if (tv) 29f else 18f, ink, weight = FontWeight.SemiBold)
             WpText("WPM", if (tv) 20f else 12f, gold, weight = FontWeight.Medium)
             WpIconView(WpIcons.chevronDown, if (tv) 18f else 13f, dim)
@@ -289,37 +287,46 @@ internal val solidPlay = WpIcon("Start playback", listOf(
     "M5.5 4.65C5.5 2.9 7.26 2.1 8.74 2.97L21 10.35Q23.45 12 21 13.65L8.74 21.03C7.26 21.9 5.5 21.1 5.5 19.35Z"
 ), filled = true)
 
-/** The speed control gets its own axis. Neither changing speed nor a longer label moves Play. */
+/** Like a video player, put the chapter and pace just above the full-width timeline. */
 @Composable
-private fun PaceAndPosition(j: Journey, index: Int, count: Int, line: Color) {
+private fun PaceAndPosition(c: Conversation, index: Int, count: Int, line: Color) {
+    val j = c.journey
     val tv = wp.isTv
     val last = count - 1
     val seconds = ((last - index) * 60 + j.wordsPerMinute - 1) / j.wordsPerMinute
     val size = if (tv) 23f else 13f
-    Column(Modifier.widthIn(max = if (tv) 1000.dp else 660.dp).fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            WpText("${(chapterProgress(index, count) * 100).roundToInt()}%", size, wp.colors.text2, Modifier.weight(1f))
-            WpmControl(j)
-            WpText(if (seconds == 0) "End" else "${seconds}s left", size, wp.colors.text2,
-                Modifier.weight(1f), align = TextAlign.End)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = if (tv) 70.dp else 44.dp)
+            .action("Chapters", shape) { c.visit(QUEUE) }.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f, fill = false)) {
+                if (!view.short) ThreadTitle(j.title, if (tv) 23 else 13, color = wp.colors.text2)
+                val label = if (j.book == 0) chapters[j.chapter - 1] else "Chapter " + j.chapter
+                ThreadTitle(label, when { tv -> 39; view.split -> 25; else -> 17 }, FontWeight.SemiBold)
+            }
+            WpIconView(WpIcons.chevronDown, size, dim, Modifier.padding(start = 6.dp))
         }
-        Track("Reading position", index, 0..last, line) { j.beat = it }
+        WpmControl(j)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        WpText("${(chapterProgress(index, count) * 100).roundToInt()}%", size, wp.colors.text2)
+        Box(Modifier.weight(1f)) { Track("Reading position", index, 0..last, line) { j.beat = it } }
+        WpText(if (seconds == 0) "End" else "${seconds}s left", size, wp.colors.text2)
     }
 }
 
 @Composable
 private fun Transport(j: Journey, words: List<String>) {
     val tv = wp.isTv
-    val primary = if (tv) 90 else if (view.short) 50 else 62
-    val side = if (tv) 68 else 48
-    Row(horizontalArrangement = Arrangement.spacedBy(if (tv) 32.dp else 16.dp),
+    val primary = when { tv -> 110; view.short -> 54; view.split -> 84; else -> 70 }
+    val side = when { tv -> 78; view.short -> 44; view.split -> 58; else -> 48 }
+    Row(horizontalArrangement = Arrangement.spacedBy(when { tv -> 42.dp; view.split -> 30.dp; else -> 19.dp }),
         verticalAlignment = Alignment.CenterVertically) {
-        Button(WpIcons.rotateCcw, "Previous sentence", flat = true, size = side, glyph = side / 2) { j.step(words, -1) }
-        Button(solidPlay, "Play",
-            solid = true, size = primary, glyph = primary * 46 / 100, initial = !j.adjustingSpeed && !j.choosingMode) {
-            j.transport(words.lastIndex)
-        }
-        Button(WpIcons.rotateCw, "Next sentence", flat = true, size = side, glyph = side / 2) { j.step(words, 1) }
+        Button(WpIcons.rotateCcw, "Previous sentence", size = side, glyph = side / 2) { j.step(words, -1) }
+        Button(solidPlay, "Play", size = primary, glyph = primary * 48 / 100,
+            initial = !j.adjustingSpeed && !j.choosingMode) { j.transport(words.lastIndex) }
+        Button(WpIcons.rotateCw, "Next sentence", size = side, glyph = side / 2) { j.step(words, 1) }
     }
 }
 
@@ -347,7 +354,6 @@ internal fun FocusReader(c: Conversation, words: List<String>, index: Int, pivot
     val j = c.journey
     val tv = wp.isTv
     val short = view.short
-    val compact = view.h <= 640
     val playing = j.playing && !chatting
     val chrome by animateFloatAsState(if (playing) 0f else 1f, tween(if (wp.reduceMotion) 0 else 155))
     val darkStage = chrome < .5f
@@ -355,7 +361,7 @@ internal fun FocusReader(c: Conversation, words: List<String>, index: Int, pivot
     val line = if (j.pick("line") == 0) highlight else hues[j.pick("line") - 1]
     val accent = if (j.pick("pivot") == 0) highlight else pivot
     val inset = if (wp.isPhone) 16.dp else gutter
-    val gap = when { short -> 3.dp; compact -> 8.dp; tv -> 28.dp; else -> 16.dp }
+    val gap = when { short -> 3.dp; view.h <= 640 -> 8.dp; tv -> 28.dp; else -> 16.dp }
     // A keyboard needs a continuous target even after the invisible Pause action leaves.
     // TV instead returns to the visible transport for directional navigation.
     val stage = remember { FocusRequester() }
@@ -409,7 +415,7 @@ internal fun FocusReader(c: Conversation, words: List<String>, index: Int, pivot
                 }
             }) {
             // Like the shipping reader, the gaze point stays fixed when the controls disappear.
-            val center = when { short -> .31f; compact -> .33f; else -> .409f }
+            val center = when { short -> .26f; view.h <= 640 -> .31f; else -> .345f }
             Box(Modifier.fillMaxWidth().fillMaxHeight(center * 2).padding(horizontal = inset + view.side.dp),
                 Alignment.Center) {
                 FocusWord(words[index], accent, if (darkStage) Color.White else ink, j.pick("font"))
@@ -420,23 +426,16 @@ internal fun FocusReader(c: Conversation, words: List<String>, index: Int, pivot
                 Alignment.BottomCenter) { ChapterLine(index, words.size, line) }
         }
         if (!chatting && !playing) {
-            Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = inset).graphicsLayer { alpha = chrome },
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                ReaderHeader(c)
-                Spacer(Modifier.weight(1f))
-                if (!compact) {
-                    val start = (index - 4).coerceAtLeast(0)
-                    val fragment = words.subList(start, (index + 5).coerceAtMost(words.size))
-                    val before = fragment.take(index - start).sumOf { it.length + 1 }
-                    WpText(fragment.joinToString(" "), if (tv) 28f else 17f, wp.colors.text2,
-                        Modifier.widthIn(max = if (tv) 980.dp else 550.dp).padding(bottom = gap),
-                        book = true, align = TextAlign.Center, lineHeight = 1.36f,
-                        spans = listOf((before until before + words[index].length) to SpanStyle(color = pivot, fontWeight = FontWeight.SemiBold)))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = chrome }) {
+                Box(Modifier.align(Alignment.Center)) { Transport(j, words) }
+                Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = inset),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    ReaderHeader(c)
+                    Spacer(Modifier.weight(1f))
+                    PaceAndPosition(c, index, words.size, line)
+                    if (!short) Spacer(Modifier.height(gap * .45f))
+                    ReaderDock(c, FOCUS)
                 }
-                PaceAndPosition(j, index, words.size, line)
-                Transport(j, words)
-                Spacer(Modifier.height(gap))
-                ReaderDock(c, FOCUS)
             }
         }
     }

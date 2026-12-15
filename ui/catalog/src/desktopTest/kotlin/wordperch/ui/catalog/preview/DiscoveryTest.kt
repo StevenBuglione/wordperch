@@ -76,7 +76,7 @@ class DiscoveryTest {
         setContent { Review(c, Viewport.TABLET, false, true) }
         fun tap(label: String) = onNodeWithContentDescription(label).performClick()
         tap("Sort by Recent")
-        onNodeWithContentDescription(titles[3]).assertIsDisplayed()
+        onNodeWithContentDescription("A Silver Key").assertIsDisplayed()
         tap("Sort by Title")
         tap("Library options")
         onNodeWithContentDescription("Audiobooks").assertIsDisplayed()

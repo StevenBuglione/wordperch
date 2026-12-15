@@ -11,45 +11,64 @@ import androidx.compose.ui.unit.*
 import wordperch.ui.catalog.preview.Place.*
 import wordperch.ui.kit.*
 
-/** Author is always available. Only characters established in this edition get a link. */
+/** Keep the title free of avatar buttons. The compact credit opens the full cast on this page. */
 @Composable
-internal fun TitlePeople(c: Conversation, data: TitleContent, modifier: Modifier, returnTo: String?) {
+internal fun TitleCredits(c: Conversation, data: TitleContent, modifier: Modifier, returnTo: String?, showCast: () -> Unit) {
     val author = data.subtitle ?: return
-    val tv = wp.isTv
     val cast = data.knownCharacters
-    val diameter = when { tv -> 108.dp; view.short -> 45.dp; view.split -> 68.dp; else -> 54.dp }
-    val inset = if (tv) 10.dp else 5.dp
-    val nameSize = when { tv -> 26f; view.short || view.w <= 402 -> 13f; view.split -> 16f; else -> 14f }
+    val tv = wp.isTv
     val wide = view.wide || view.short
-    @Composable fun credit(name: String, id: Int?, slot: Modifier) {
-        val label = if (id == null) "About $name" else name
-        Column(slot.action(label, shape, initial = label == returnTo) {
+    val label = "About $author"
+    val type = when { tv -> 27f; view.short -> 14f; view.split -> 17f; else -> 15f }
+    Column(modifier, horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
+        @Composable fun line(text: String, name: String, initial: Boolean, go: () -> Unit) {
+            Row(Modifier.heightIn(min = if (tv) 62.dp else 44.dp).action(name, initial = initial, click = go)
+                .padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                WpText(text, type, wp.colors.text2, Modifier.weight(1f, false), lineHeight = 1.2f)
+                WpIconView(WpIcons.chevronRight, type * .89f, dim, Modifier.padding(start = 5.dp))
+            }
+        }
+        line("By $author", label, returnTo == label) {
             c.journey.returnCredit = label
-            if (id == null) c.visit(AUTHOR) else c.study.show(StudyPage.BIO, id)
-        }.padding(vertical = inset), horizontalAlignment = Alignment.CenterHorizontally) {
-            val mark = if (id == null) StoryMark.QUILL else people[id].mark
-            PersonBadge(mark, diameter)
-            WpText(name, nameSize, ink, Modifier.padding(top = inset * 1.45f), FontWeight.Medium, align = TextAlign.Center)
-            WpText(mark.role, nameSize * .91f, wp.colors.text2, Modifier.padding(top = 2.dp), align = TextAlign.Center)
+            c.visit(AUTHOR)
         }
+        if (wide && cast.isNotEmpty()) line("Featuring " + cast.joinToString { people[it].name },
+            "Show characters", false, showCast)
     }
-    if (cast.isEmpty()) {
-        Row(modifier.heightIn(min = if (tv) 78.dp else 48.dp)
-            .action("About $author", initial = returnTo == "About $author") {
-                c.journey.returnCredit = "About $author"
-                c.visit(AUTHOR)
-            }.padding(horizontal = inset * 2), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(inset * 1.6f)) {
-            PersonBadge(StoryMark.QUILL, if (tv) 58.dp else 34.dp)
-            WpText("By $author", nameSize + 2, ink, weight = FontWeight.Medium)
-            WpIconView(WpIcons.chevronRight, nameSize, wp.colors.text2)
-        }
-    } else {
-        val width = (diameter + if (tv) 58.dp else 38.dp) * (cast.size + 1)
-        Row(modifier.widthIn(max = width).fillMaxWidth(),
-            horizontalArrangement = if (wide) Arrangement.End else Arrangement.Center) {
-            credit(author, null, Modifier.weight(1.35f))
-            for (id in cast) credit(people[id].name, id, Modifier.weight(1f))
+}
+
+@Composable
+internal fun CastShelf(c: Conversation, data: TitleContent, first: Modifier, returning: String?) {
+    if (data.knownCharacters.isEmpty()) return
+    val tv = wp.isTv
+    val width = when { tv -> 246; view.split -> 148; view.short -> 106; else -> 100 }
+    val diameter = (width * .90f).dp
+    val spacing = if (tv) 36.dp else 14.dp
+    val scroll = c.journey.shelfScroll("cast/${data.id}")
+    Row(Modifier.fillMaxWidth().padding(horizontal = titleInset), verticalAlignment = Alignment.CenterVertically) {
+        SectionName("Characters & author")
+        Spacer(Modifier.weight(1f))
+        ShelfArrows("characters", scroll, width.dp + spacing, titleInset)
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = titleInset, vertical = spacing * .65f),
+        horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        val cast = data.knownCharacters
+        for (id in cast + listOf(null)) {
+            val character = id?.let { people[it] }
+            val name = character?.name ?: data.subtitle ?: continue
+            val mark = character?.mark ?: StoryMark.QUILL
+            val label = if (id == null) "Author profile" else name
+            Column(Modifier.width(width.dp).then(if (id == cast.first()) first else Modifier)
+                .action(label, shape, initial = returning == label) {
+                    c.journey.returnCredit = label
+                    if (id == null) c.visit(AUTHOR) else c.study.show(StudyPage.BIO, id)
+                }.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PersonBadge(mark, diameter)
+                WpText(name, when { tv -> 30f; view.split -> 18f; else -> 15f }, ink,
+                    Modifier.padding(top = spacing * .65f), FontWeight.Medium, align = TextAlign.Center)
+                WpText(mark.role, if (tv) 25f else if (view.split) 16f else 13f, wp.colors.text2,
+                    Modifier.padding(top = 3.dp), align = TextAlign.Center)
+            }
         }
     }
 }
@@ -69,84 +88,6 @@ internal fun EarlyProfile(c: Conversation, data: TitleContent, id: Int) {
                 Heading(person.role, person.name, event.detail)
                 Quote("Chapter " + event.chapter, event.passage)
                 Action(WpIcons.chevronLeft, "Back to the book", true) { c.back() }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun AuthorPage(c: Conversation) {
-    val j = c.journey
-    val id = j.book
-    val name = authors[id]
-    val books = sampleBooks.indices.filter { authors[it] == name }.sortedBy { sampleBooks[it].year }
-    val tv = wp.isTv
-    val wide = view.wide || view.short
-    val width = when {
-        tv -> 254
-        view.short -> 105
-        wide -> (view.w * .153f).toInt()
-        view.split -> 182
-        else -> 111
-    }
-    val harbour = name == authors.first()
-    val introduction = if (harbour) {
-        "Mae Linden writes mysteries set along the coast. In her Harbour novels, a lighthouse and a river gate hold the secrets of two families."
-    } else sampleBooks[id].genre
-    val shelf = if (books.size == 1) "1 book in your library" else "${books.size} books in your library"
-    val spacing = if (view.short) 12.dp else titleGap * .75f
-    var options by remember { mutableStateOf(false) }
-
-    @Composable fun profile() {
-        PersonBadge(StoryMark.QUILL, when { tv -> 158.dp; view.short -> 68.dp; else -> 90.dp })
-        WpText(name, if (tv) 82f else titleSize, ink, book = true, align = TextAlign.Center, lineHeight = 1.12f)
-        WpText(introduction, bodySize, wp.colors.text2, align = TextAlign.Center, lineHeight = 1.42f)
-    }
-    @Composable fun works() {
-        WpText(shelf, meta, ink, weight = FontWeight.Medium)
-        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-            books.forEach { book ->
-                Column(Modifier.width((width + 24).dp).action(titles[book], shape, initial = id == book) {
-                    j.book = book
-                    c.visit(DETAIL)
-                }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Jacket(book, width)
-                    WpText(titles[book], meta, ink, Modifier.padding(top = 12.dp), FontWeight.Medium, align = TextAlign.Center)
-                    WpText(sampleBooks[book].year.toString(), meta, wp.colors.text2)
-                }
-            }
-        }
-    }
-    Column(Modifier.fillMaxSize().then(view.safe).padding(horizontal = titleInset), horizontalAlignment = Alignment.CenterHorizontally) {
-        Top(c, "Author") {
-            Button(if (options) WpIcons.x else WpIcons.ellipsis, "Author options", size = if (tv) 68 else 44,
-                glyph = if (tv) 32 else 21) { options = !options }
-        }
-        if (options) {
-            Column(Modifier.widthIn(max = if (tv) 1040.dp else 680.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (harbour) c.to(ENRICH, icon = WpIcons.userRound)
-                c.to(CORRECT, "Check sources and suggested changes", WpIcons.info)
-            }
-        }
-        val rhythm = Arrangement.spacedBy(spacing, Alignment.CenterVertically)
-        val body = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = spacing)
-        if (wide) {
-            Row(body.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(titleGap * 2)) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = rhythm) {
-                    profile()
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = rhythm) {
-                    works()
-                }
-            }
-        } else {
-            Column(body.widthIn(max = 620.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = rhythm) {
-                profile()
-                Spacer(Modifier.height(spacing * .45f))
-                works()
             }
         }
     }
