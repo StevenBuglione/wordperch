@@ -6,7 +6,7 @@ import '../ask_controller.dart';
 
 String chatPrompt(AskController m) {
   if (m.messages.isNotEmpty) return 'Ask a follow-up';
-  return switch (m.thread?['mode']) {
+  return switch (m.mode) {
     'explain' => 'Ask about this passage',
     'words' => 'Ask about a word',
     'recap' => 'What should the recap cover?',
@@ -70,27 +70,33 @@ class _ChatComposerState extends State<ChatComposer> {
         }
         return KeyEventResult.ignored;
       },
-      child: TextField(
-        autofocus: tv,
-        controller: chat.draft,
-        enabled: !chat.busy,
-        minLines: 1,
-        maxLines: tv || short ? 1 : 6,
-        style: type(tv ? 26 : 17, color: Tones.of(context).ink),
-        onChanged: changed,
-        textInputAction: TextInputAction.send,
-        onSubmitted: (_) {
-          if (tv) setState(() => editing = false);
-          widget.send();
-        },
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          isDense: true,
-          hintText: hint,
-          hintMaxLines: 1,
-          contentPadding: EdgeInsets.symmetric(
-            horizontal: tv ? 28 : 4,
-            vertical: tv ? 14 : 8,
+      child: Semantics(
+        label: hint,
+        child: TextField(
+          autofocus: tv,
+          controller: chat.draft,
+          enabled: !chat.busy,
+          minLines: 1,
+          maxLines: tv || short ? 1 : 6,
+          style: type(tv ? 26 : 17, color: Tones.of(context).ink),
+          onChanged: changed,
+          textInputAction: TextInputAction.send,
+          onSubmitted: (_) {
+            if (tv) setState(() => editing = false);
+            widget.send();
+          },
+          decoration: InputDecoration(
+            filled: false,
+            border: InputBorder.none,
+            isDense: true,
+            hint: ExcludeSemantics(
+              child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            hintMaxLines: 1,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: tv ? 28 : 4,
+              vertical: tv ? 14 : 8,
+            ),
           ),
         ),
       ),

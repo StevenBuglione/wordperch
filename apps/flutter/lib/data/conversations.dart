@@ -22,10 +22,20 @@ class Conversations {
 
   Future<Json> load(String id) =>
       api.get(Operation.readReaderAiThread, path: {'id': id}, reader: reader);
-  Future<Json> create(String? book, Model selected) => api.get(
+  Future<Json> create(
+    String? book,
+    Model selected, {
+    String mode = 'ask',
+    String? title,
+  }) => api.get(
     Operation.createReaderAiThread,
     reader: reader,
-    body: {'mode': 'ask', 'book': ?book, 'choice': choice(selected.id)},
+    body: {
+      'mode': mode,
+      'book': ?book,
+      'title': ?title,
+      'choice': choice(selected.id),
+    },
   );
   Future<Json> send(
     String id,

@@ -70,6 +70,7 @@ class ChapterStyle {
       if (note.href == href &&
           note.placement != 'unplaced' &&
           note.matches(source)) {
+        _annotations.add(note);
         styles.add((
           start: note.start,
           end: note.end,
@@ -80,6 +81,9 @@ class ChapterStyle {
     }
   }
   final String source;
+  final _annotations = <Annotation>[];
+  Annotation? overlap(int start, int end) =>
+      _annotations.where((n) => n.start < end && n.end > start).firstOrNull;
   final figures = <Figure>[];
   final notes = <InlineNote>[];
   final styles = <({int start, int end, String kind, int level})>[];

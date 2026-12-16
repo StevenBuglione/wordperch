@@ -1,3 +1,4 @@
+import 'chat/reader_pane.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -11,7 +12,6 @@ import 'book_search.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
-import 'xray.dart';
 
 typedef _Choice = ({String action, String? href, int? start});
 

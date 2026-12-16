@@ -111,6 +111,14 @@ class Device:
             saved = json.loads(contents)
             assert saved["texts"] and saved["editionId"] == entry["editionId"]
             self.tap("Read" if step == "upgrade" else "Start Focus")
+            if step == "upgrade":
+                self.tap("Ask")
+                self.tap("Minimize")
+                self.tap("Open")
+                self.tap("Open full screen")
+                self.keys("BACK")
+                self.wait("Next page")
+                print("Verified in-book Ask, minimize, expand and Back", flush=True)
             self.tap("Reading mode")
             self.tap("Listen")
             self.wait("Next sentence")

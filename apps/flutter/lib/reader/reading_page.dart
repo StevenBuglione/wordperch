@@ -1,3 +1,5 @@
+import 'chat/reader_pane.dart';
+import '../domain/reading_question.dart';
 import '../domain/reader_citation.dart';
 import 'chapter_end.dart';
 import 'tv_places.dart';
@@ -41,6 +43,7 @@ class ReadingPage extends StatefulWidget {
 
 class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final Places places;
+  final askHost = GlobalKey<ReaderAskHostState>();
   ReadingSession? reader;
   late Future<ReadingSession> opened;
   TvPlaces? tvPlaces;
@@ -189,6 +192,37 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
   }
 
+  bool marking = false;
+  Future<void> highlight(ReadRange range) async {
+    final r = reader;
+    if (r == null || marking || widget.session.api.isDisplay) return;
+    if (r.markup?.overlap(range.start, range.end) != null) return note(range);
+    marking = true;
+    r.pause();
+    try {
+      var end = range.end.clamp(range.start, range.start + 4000);
+      if (!validOffsets(r.text, range.start, end)) end--;
+      if (end <= range.start || !validOffsets(r.text, range.start, end)) return;
+      await r.notes.create(
+        widget.book.id,
+        href: r.href,
+        text: r.text,
+        start: range.start,
+        end: end,
+        chapter: r.chapter(r.href),
+        body: '',
+      );
+      if (mounted) {
+        toast(context, 'Highlighted.');
+        await r.refreshMarks();
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      marking = false;
+    }
+  }
+
   Future<void> note(ReadRange range) async {
     final r = reader!..pause();
     if (widget.session.api.isDisplay) {
@@ -204,18 +238,22 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       );
       return;
     }
+    final existing = r.markup?.overlap(range.start, range.end);
     final saved = await showPage<bool>(
       context,
       AnnotationEditor(
         widget.session.notes,
-        passage: (
-          book: widget.book.id,
-          href: r.href,
-          text: r.text,
-          start: range.start,
-          end: range.end,
-          chapter: r.section + 1,
-        ),
+        original: existing,
+        passage: existing != null
+            ? null
+            : (
+                book: widget.book.id,
+                href: r.href,
+                text: r.text,
+                start: range.start,
+                end: range.end,
+                chapter: r.section + 1,
+              ),
       ),
     );
     if (mounted && saved == true) await r.refreshMarks();
@@ -229,170 +267,219 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget _body(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped) close();
+      if (!popped && !(askHost.currentState?.dismiss() ?? false)) close();
     },
     child: Scaffold(
+      resizeToAvoidBottomInset:
+          false, // Only Ask moves for the keyboard. Keep the book paginated.
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Pending(
-            opened,
-            (r) => ListenableBuilder(
-              listenable: r,
-              builder: (c, _) {
-                final d = displayOf(c);
-                if (r.listening) {
-                  return SafeArea(
-                    child: ListenView(
-                      r,
-                      widget.book.title,
-                      close,
-                      () => ReadingTools(
+      body: ReaderAskHost(
+        widget.session,
+        widget.book,
+        key: askHost,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Pending(
+              opened,
+              (r) => ListenableBuilder(
+                listenable: r,
+                builder: (c, _) {
+                  final d = displayOf(c);
+                  final canAsk =
+                      widget.session.reader.canAsk && !widget.session.offline;
+                  void ask() {
+                    r.pause();
+                    askFromReading(c, widget.session, widget.book);
+                  }
+
+                  if (r.listening) {
+                    return SafeArea(
+                      child: ListenView(
+                        r,
+                        widget.book.title,
+                        close,
+                        () => ReadingTools(
+                          widget.session,
+                          widget.book,
+                          r,
+                        ).mode(context),
+                      ),
+                    );
+                  }
+                  if (r.original) {
+                    return SafeArea(
+                      child: PrintedReader(
+                        r,
                         widget.session,
                         widget.book,
-                        r,
-                      ).mode(context),
-                    ),
-                  );
-                }
-                if (r.original) {
-                  return SafeArea(
-                    child: PrintedReader(
-                      r,
-                      widget.session,
-                      widget.book,
-                      places,
-                      close,
-                    ),
-                  );
-                }
-                return CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(LogicalKeyboardKey.escape): close,
-                    if (d.couch && r.playing) ...{
-                      const SingleActivator(LogicalKeyboardKey.select): r.pause,
-                      const SingleActivator(LogicalKeyboardKey.enter): r.pause,
+                        places,
+                        close,
+                      ),
+                    );
+                  }
+                  return CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): () {
+                        if (!(askHost.currentState?.dismiss() ?? false)) {
+                          close();
+                        }
+                      },
+                      if (d.couch && r.playing) ...{
+                        const SingleActivator(LogicalKeyboardKey.select):
+                            r.pause,
+                        const SingleActivator(LogicalKeyboardKey.enter):
+                            r.pause,
+                      },
+                      if (r.focus)
+                        const SingleActivator(
+                          LogicalKeyboardKey.mediaPlayPause,
+                        ): r.toggle,
+                      if (r.focus)
+                        const SingleActivator(LogicalKeyboardKey.space):
+                            r.toggle,
                     },
-                    if (r.focus)
-                      const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
-                          r.toggle,
-                    if (r.focus)
-                      const SingleActivator(LogicalKeyboardKey.space): r.toggle,
-                  },
-                  child: Focus(
-                    autofocus: !d.couch || r.focus,
-                    child: ColoredBox(
-                      color: pageColor(r),
-                      child: SafeArea(
-                        child: Column(
-                          children: [
-                            if (!r.playing)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  6,
-                                  12,
-                                  12,
+                    child: Focus(
+                      autofocus: !d.couch || r.focus,
+                      child: ColoredBox(
+                        color: pageColor(r),
+                        child: SafeArea(
+                          child: Column(
+                            children: [
+                              if (!r.playing)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    6,
+                                    12,
+                                    12,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      circle(
+                                        'Close book',
+                                        Icons.close,
+                                        close,
+                                        tint: pageInk(r),
+                                      ),
+                                      gap(10),
+                                      Expanded(
+                                        child: text(
+                                          widget.book.title,
+                                          d.couch ? 25 : 17,
+                                          bold: true,
+                                          color: pageInk(r),
+                                          lines: 1,
+                                          align: TextAlign.center,
+                                        ),
+                                      ),
+                                      gap(10),
+                                      if (canAsk && !r.focus && !d.couch)
+                                        circle(
+                                          'Ask',
+                                          Icons.mic_none_rounded,
+                                          ask,
+                                          tint: pageInk(r),
+                                        ),
+                                      circle(
+                                        'Find in book',
+                                        Icons.search,
+                                        () => findInBook(
+                                          context,
+                                          r,
+                                          widget.book.id,
+                                        ),
+                                        tint: pageInk(r),
+                                      ),
+                                      BookmarkButton(places, r),
+                                      circle(
+                                        'Chapters',
+                                        Icons.format_list_numbered,
+                                        () => chapters(
+                                          context,
+                                          r,
+                                          places,
+                                          load,
+                                          offline: widget.session.offline,
+                                        ),
+                                        tint: pageInk(r),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    circle(
-                                      'Close book',
-                                      Icons.close,
-                                      close,
-                                      tint: pageInk(r),
-                                    ),
-                                    gap(10),
-                                    Expanded(
-                                      child: text(
-                                        widget.book.title,
-                                        d.couch ? 25 : 17,
-                                        bold: true,
-                                        color: pageInk(r),
-                                        lines: 1,
-                                        align: TextAlign.center,
-                                      ),
-                                    ),
-                                    gap(10),
-                                    circle(
-                                      'Find in book',
-                                      Icons.search,
-                                      () => findInBook(
-                                        context,
-                                        r,
-                                        widget.book.id,
-                                      ),
-                                      tint: pageInk(r),
-                                    ),
-                                    BookmarkButton(places, r),
-                                    circle(
-                                      'Chapters',
-                                      Icons.format_list_numbered,
-                                      () => chapters(
-                                        context,
-                                        r,
-                                        places,
-                                        load,
-                                        offline: widget.session.offline,
-                                      ),
-                                      tint: pageInk(r),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (busy) const LinearProgressIndicator(),
-                            Expanded(
-                              child: PageBody(
-                                r,
-                                note,
-                                load,
-                                end: ChapterEnd(
-                                  widget.session,
-                                  widget.book,
+                              if (busy) const LinearProgressIndicator(),
+                              Expanded(
+                                child: PageBody(
                                   r,
-                                  key: ValueKey(r.href),
+                                  note,
+                                  load,
+                                  end: ChapterEnd(
+                                    widget.session,
+                                    widget.book,
+                                    r,
+                                    key: ValueKey(r.href),
+                                  ),
+                                  highlight: widget.session.api.isDisplay
+                                      ? null
+                                      : highlight,
+                                  ask:
+                                      canAsk &&
+                                          !d.couch &&
+                                          !widget.session.api.isDisplay
+                                      ? (quote, explain) {
+                                          r.pause();
+                                          askHost.currentState?.open(
+                                            ReadingQuestion(
+                                              chapter: r.chapter(r.href),
+                                              quote: quote,
+                                              explain: explain,
+                                            ),
+                                          );
+                                        }
+                                      : null,
+                                  lookup: widget.session.api.isDisplay
+                                      ? null
+                                      : (word) => showWord(
+                                          c,
+                                          r,
+                                          widget.session,
+                                          widget.book,
+                                          word,
+                                          note,
+                                        ),
                                 ),
-                                lookup: widget.session.api.isDisplay
-                                    ? null
-                                    : (word) => showWord(
-                                        context,
-                                        r,
-                                        widget.session,
-                                        widget.book,
-                                        word,
-                                        note,
-                                      ),
                               ),
-                            ),
-                            if (!r.playing)
-                              ReadingTools(widget.session, widget.book, r),
-                            LinearProgressIndicator(
-                              semanticsLabel: 'Chapter progress',
-                              value: r.fraction,
-                              color: r.prefs.lineColor,
-                              minHeight: d.couch ? 4 : 2.5,
-                              backgroundColor: glass,
-                            ),
-                          ],
+                              if (!r.playing)
+                                ReadingTools(widget.session, widget.book, r),
+                              LinearProgressIndicator(
+                                semanticsLabel: 'Chapter progress',
+                                value: r.fraction,
+                                color: r.prefs.lineColor,
+                                minHeight: d.couch ? 4 : 2.5,
+                                backgroundColor: glass,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
+              retry: () => setState(() {
+                opened = open();
+              }),
             ),
-            retry: () => setState(() {
-              opened = open();
-            }),
-          ),
-          if (reader == null)
-            Positioned(
-              top: 6,
-              left: 12,
-              child: SafeArea(child: circle('Close book', Icons.close, close)),
-            ),
-        ],
+            if (reader == null)
+              Positioned(
+                top: 6,
+                left: 12,
+                child: SafeArea(
+                  child: circle('Close book', Icons.close, close),
+                ),
+              ),
+          ],
+        ),
       ),
     ),
   );

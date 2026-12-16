@@ -1,3 +1,4 @@
+import '../domain/reading_question.dart';
 import '../data/task_feed.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -10,10 +11,24 @@ import '../data/discovery.dart';
 import 'components.dart';
 
 class AskController extends ChangeNotifier {
-  AskController(this.remote, {this.feed}) {
+  AskController(this.remote, {this.feed, this.origin}) {
     _events = feed?.conversation.listen(_event);
   }
   final TaskFeed? feed;
+  final ReadingQuestion? origin;
+  String get mode => thread?['mode'] as String? ?? origin?.mode ?? 'ask';
+
+  Json? get selection {
+    final target = book;
+    if (target == null ||
+        messages.isNotEmpty ||
+        remote.api.isDisplay ||
+        (thread?['book'] != null && thread?['book'] != target.id)) {
+      return null;
+    }
+    return origin?.selection(target.id);
+  }
+
   StreamSubscription<Json>? _events;
   String? _opening;
   int _changes = 0;
@@ -76,7 +91,7 @@ class AskController extends ChangeNotifier {
   ChatModels? _catalog;
   ModelId? _picked;
   Model? get selected => _picked == null
-      ? _catalog?.forThread(thread)
+      ? _catalog?.forThread(thread, mode: mode)
       : _catalog?.resolve(_picked, exact: true);
   int _refresh = 0;
   void catalog(ChatModels data) {
@@ -117,7 +132,9 @@ class AskController extends ChangeNotifier {
         .expand((m) => items(m, 'context'))
         .where((c) => c['kind'] == 'book' && c['book'] == id)
         .firstOrNull;
-    final chapter = book?.chapter ?? recent?['upToChapter'] as int?;
+    final chapter = origin != null
+        ? origin!.chapter
+        : book?.chapter ?? recent?['upToChapter'] as int?;
     final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
     final label = chapter == null ? title : '$title · up to $part $chapter';
     return {
@@ -132,7 +149,15 @@ class AskController extends ChangeNotifier {
   Timer? _poll;
   bool _closed = false;
   int _generation = 0;
-  ({String id, String text, Model model, String op, Json? context})? _last;
+  ({
+    String id,
+    String text,
+    Model model,
+    String op,
+    Json? context,
+    Json? selection,
+  })?
+  _last;
   void _publish() {
     if (!_closed) notifyListeners();
   }
@@ -269,22 +294,39 @@ class AskController extends ChangeNotifier {
           selected?.id != model.id) {
         return;
       }
-      thread ??= await remote.create(book?.id, model);
-      _catalog?.defaults[thread?['mode'] as String? ?? 'ask'] = model.id;
+      thread ??= await remote.create(
+        book?.id,
+        model,
+        mode: mode,
+        title: book?.title,
+      );
+      _catalog?.defaults[mode] = model.id;
       if (_closed) return;
       final id = thread!['id'] as String;
       final attachment = bookContext;
+      final passage = selection;
       final old = _last;
       final same =
           old != null &&
           old.id == id &&
           old.text == prompt &&
           old.model.id == model.id &&
-          mapEquals(old.context, attachment);
+          mapEquals(old.context, attachment) &&
+          mapEquals(old.selection, passage);
       final op = same ? old.op : const Uuid().v4();
-      _last = (id: id, text: prompt, model: model, op: op, context: attachment);
+      _last = (
+        id: id,
+        text: prompt,
+        model: model,
+        op: op,
+        context: attachment,
+        selection: passage,
+      );
       final version = _changes;
-      final sent = await remote.send(id, prompt, op, model, [?attachment]);
+      final sent = await remote.send(id, prompt, op, model, [
+        ?attachment,
+        ?passage,
+      ]);
       if (_closed) return;
       _last = null;
       if (question == null) draft.clear();

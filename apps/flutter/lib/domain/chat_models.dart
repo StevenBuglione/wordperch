@@ -107,10 +107,10 @@ class ChatModels {
         (exact && id?.model != null ? null : account.models.firstOrNull);
   }
 
-  Model? forThread(Json? thread) {
+  Model? forThread(Json? thread, {String mode = 'ask'}) {
     final selected = thread?['choice'] as Json?;
     final id = selected == null
-        ? defaults[thread?['mode'] ?? 'ask']
+        ? defaults[thread?['mode'] ?? mode]
         : modelId(selected);
     // A disconnected choice must not reroute a message to a different account.
     return resolve(id, exact: id != null);

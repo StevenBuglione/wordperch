@@ -4,7 +4,7 @@ import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
-import 'ask.dart';
+import 'chat/reader_pane.dart';
 import 'book_search.dart';
 import 'components.dart';
 import 'library_session.dart';
@@ -38,39 +38,6 @@ Future<void> openXray(
     case Question(:final prompt):
       await askFromReading(context, session, book, prompt);
   }
-}
-
-Future<void> askFromReading(
-  BuildContext context,
-  LibrarySession session,
-  CatalogBook book,
-  String prompt,
-) async {
-  if (!session.reader.canAsk) return;
-  await showPage<void>(
-    context,
-    Scaffold(
-      backgroundColor: base,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: circle(
-                'Back to reading',
-                Icons.arrow_back_ios_new,
-                () => Navigator.pop(context),
-                flat: true,
-              ),
-            ),
-            Expanded(
-              child: AskPage(session, book: book, question: prompt),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _Guide extends StatefulWidget {

@@ -124,7 +124,17 @@ void main() {
       await t.pumpAndSettle();
       await click(t, 'Ask');
       expect(find.text('What is River?'), findsOneWidget);
-      await click(t, 'Back to reading');
+      // No eligible account in this fixture. Dismissing the model picker
+      // returns to the unsent question over the same chapter.
+      expect(find.text('Model for this chat'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      if (d.couch) {
+        await click(t, 'Back to reading');
+      } else {
+        await t.tap(find.byTooltip('Close'));
+        await t.pumpAndSettle();
+      }
       expect(button('Find in book'), findsOneWidget);
       expect(calls.where((v) => v.endsWith('/reach')), hasLength(1));
       await t.pumpWidget(const SizedBox());

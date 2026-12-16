@@ -160,7 +160,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       if (mounted && book.id == widget.study.book) {
         await showPage<void>(
           context,
-          Subpage('Ask', AskPage(widget.session, book: book, question: prompt)),
+          Subpage(
+            'Ask',
+            AskPage(widget.session, book: book, question: prompt, askNow: true),
+          ),
         );
       }
     } catch (e) {

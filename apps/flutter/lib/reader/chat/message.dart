@@ -20,33 +20,7 @@ class ReaderTurn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       spacing: 8,
       children: [
-        if (quote is String)
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Row(
-              spacing: 12,
-              children: [
-                Container(
-                  width: 3,
-                  height: tv ? 64 : 44,
-                  color: Tones.of(context).secondary,
-                ),
-                Expanded(
-                  child: Text(
-                    '“$quote”',
-                    style: type(
-                      tv ? 28 : 17,
-                      book: true,
-                      color: Tones.of(context).ink,
-                      height: 1.35,
-                    ).copyWith(fontStyle: FontStyle.italic),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 4,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (quote is String) SelectionQuote(quote),
         Container(
           constraints: BoxConstraints(maxWidth: tv ? 900 : 300),
           decoration: pane(
@@ -203,6 +177,41 @@ class AssistantTurn extends StatelessWidget {
             ],
           ),
       ],
+    );
+  }
+}
+
+class SelectionQuote extends StatelessWidget {
+  const SelectionQuote(this.quote, {super.key});
+  final String quote;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Row(
+        spacing: 12,
+        children: [
+          Container(
+            width: 3,
+            height: tv ? 64 : 44,
+            color: Tones.of(context).secondary,
+          ),
+          Expanded(
+            child: Text(
+              '“$quote”',
+              style: type(
+                tv ? 28 : 17,
+                book: true,
+                color: Tones.of(context).ink,
+                height: 1.35,
+              ).copyWith(fontStyle: FontStyle.italic),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 4,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

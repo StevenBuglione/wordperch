@@ -1,3 +1,5 @@
+import '../domain/reading_question.dart';
+import 'chat/message.dart';
 import 'intelligence/accounts.dart';
 import 'package:flutter/services.dart';
 import '../data/free_models.dart';
@@ -20,6 +22,8 @@ class AskPage extends StatefulWidget {
     this.book,
     this.question,
     this.askNow = false,
+    this.origin,
+    this.paneHeader,
     this.thread,
     this.header = false,
     this.onThread,
@@ -31,6 +35,8 @@ class AskPage extends StatefulWidget {
   /// Only an explicit, in-app question action can send on entry. Browser
   /// links and restored routes always leave the question as a draft.
   final bool askNow;
+  final ReadingQuestion? origin;
+  final Widget Function(String title)? paneHeader;
   final ValueChanged<String>? onThread;
   final CatalogBook? book;
   final String? question, thread;
@@ -42,6 +48,7 @@ class _AskPage extends State<AskPage> {
   late final controller = AskController(
     Conversations(widget.session.api, widget.session.reader.id),
     feed: widget.session.activity,
+    origin: widget.origin,
   );
   @override
   void initState() {
@@ -161,9 +168,7 @@ class _AskPage extends State<AskPage> {
         builder: (c, _) {
           final m = controller;
           final tv = displayOf(context).couch;
-          final title =
-              m.thread?['title'] as String? ??
-              modeName(m.thread?['mode'] as String? ?? 'ask');
+          final title = m.thread?['title'] as String? ?? modeName(m.mode);
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
@@ -178,7 +183,9 @@ class _AskPage extends State<AskPage> {
                 padding: insets,
                 child: Column(
                   children: [
-                    if (widget.header && (!tight || unavailable))
+                    if (widget.paneHeader != null)
+                      widget.paneHeader!(title)
+                    else if (widget.header && (!tight || unavailable))
                       Padding(
                         padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
                         child: Row(
@@ -248,7 +255,11 @@ class _AskPage extends State<AskPage> {
                           maxHeight:
                               (box.maxHeight -
                                       insets.vertical -
-                                      (tight ? 26 : 100))
+                                      (widget.paneHeader != null
+                                          ? 66
+                                          : tight
+                                          ? 26
+                                          : 100))
                                   .clamp(54.0, 410.0),
                         ),
                         child: ChatComposer(m, models: models, send: send),
@@ -272,7 +283,7 @@ class _EmptyChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = chat.bookContext != null ? chat.contextTitle : null;
-    final title = chat.thread?['mode'] == 'explain'
+    final title = chat.mode == 'explain'
         ? 'Explain'
         : book == null
         ? 'Ask about your books'
@@ -280,6 +291,10 @@ class _EmptyChat extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(8, tv ? 52 : 36, 8, 12),
       children: [
+        if (chat.selection?['quote'] case final String quote) ...[
+          SelectionQuote(quote),
+          gap(10),
+        ],
         text(title, tv ? 40 : 24, bold: true, book: true),
         gap(10),
         text(

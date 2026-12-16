@@ -8,8 +8,7 @@ import 'components.dart';
 import 'library_session.dart';
 import 'ask.dart';
 
-/// Read only the server's spoiler-limited moments. Prefilling Ask never
-/// submits a prompt, opens a provider session or grants a permission.
+/// Only a reader-initiated question opens a chat with the chapter prompt.
 class Debrief extends StatefulWidget {
   const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
   final LibrarySession session;
@@ -57,7 +56,12 @@ class _Debrief extends State<Debrief> {
       context,
       Subpage(
         'Ask',
-        AskPage(widget.session, book: widget.book, question: prompt),
+        AskPage(
+          widget.session,
+          book: widget.book,
+          question: prompt,
+          askNow: true,
+        ),
       ),
       location: ReaderLocation(['ask', widget.book.id], 'Ask'),
     );

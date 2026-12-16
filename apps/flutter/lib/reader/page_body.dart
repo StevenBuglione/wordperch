@@ -1,3 +1,5 @@
+import 'passage_tools.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'chapter_surface.dart';
 import '../data/word_lookup.dart';
 import 'dart:async';
@@ -17,13 +19,17 @@ class PageBody extends StatefulWidget {
     this.note,
     this.load, {
     this.lookup,
+    this.ask,
+    this.highlight,
     required this.end,
     super.key,
   });
   final ReadingSession reader;
   final Widget end;
   final ValueChanged<PickedWord>? lookup;
+  final void Function(String quote, bool explain)? ask;
   final ValueChanged<ReadRange> note;
+  final ValueChanged<ReadRange>? highlight;
   final void Function(int chapter, int offset) load;
   @override
   State<PageBody> createState() => _PageBody();
@@ -209,6 +215,59 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
+              List<PassageAction> actions(TextSelection? value) {
+                if (value == null ||
+                    !value.isValid ||
+                    value.isCollapsed ||
+                    value.end > page.end - page.start) {
+                  return [];
+                }
+                final range = (
+                  start: page.start + value.start,
+                  end: page.start + value.end,
+                );
+                if (!validOffsets(r.text, range.start, range.end)) return [];
+                final existing = r.markup?.overlap(range.start, range.end);
+                final quote =
+                    (existing?.quote ??
+                            r.text.substring(range.start, range.end))
+                        .trim();
+                return [
+                  if (widget.highlight != null)
+                    (
+                      existing == null
+                          ? 'Highlight'
+                          : existing.body.trim().isEmpty
+                          ? 'Highlighted'
+                          : 'Your note',
+                      Icons.border_color_outlined,
+                      () => widget.highlight!(range),
+                    ),
+                  ('Add note', Icons.edit_note, () => widget.note(range)),
+                  if (widget.ask != null && quote.isNotEmpty) ...[
+                    (
+                      'Ask about selection',
+                      Icons.chat_bubble_outline,
+                      () => widget.ask!(quote, false),
+                    ),
+                    (
+                      'Explain',
+                      Icons.lightbulb_outline,
+                      () => widget.ask!(quote, true),
+                    ),
+                  ],
+                  if (picked(value) case final PickedWord word)
+                    (
+                      'Look up',
+                      Icons.menu_book_outlined,
+                      () => widget.lookup!(word),
+                    ),
+                ];
+              }
+
+              final tools = kIsWeb && !d.couch
+                  ? actions(selected)
+                  : const <PassageAction>[];
               final surface = SizedBox(
                 width: double.infinity,
                 child: ClipRect(
@@ -245,32 +304,17 @@ class _PageBody extends State<PageBody> {
                             AdaptiveTextSelectionToolbar.buttonItems(
                               anchors: state.contextMenuAnchors,
                               buttonItems: [
-                                if (picked(
-                                      relative(
-                                        state.textEditingValue.selection,
-                                      ),
-                                    )
-                                    case final PickedWord word)
-                                  ContextMenuButtonItem(
-                                    label: 'Look up',
-                                    onPressed: () {
-                                      state.hideToolbar();
-                                      widget.lookup!(word);
-                                    },
-                                  ),
-                                ContextMenuButtonItem(
-                                  label: 'Add note',
-                                  onPressed: () {
-                                    final s = state.textEditingValue.selection;
-                                    state.hideToolbar();
-                                    if (s.isValid && !s.isCollapsed) {
-                                      widget.note((
-                                        start: from + s.start,
-                                        end: from + s.end,
-                                      ));
-                                    }
-                                  },
-                                ),
+                                if (!kIsWeb)
+                                  for (final (label, _, run) in actions(
+                                    relative(state.textEditingValue.selection),
+                                  ))
+                                    ContextMenuButtonItem(
+                                      label: label,
+                                      onPressed: () {
+                                        state.hideToolbar();
+                                        run();
+                                      },
+                                    ),
                                 ...state.contextMenuButtonItems,
                               ],
                             ),
@@ -310,58 +354,64 @@ class _PageBody extends State<PageBody> {
                             )
                           : surface,
                     ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        circle(
-                          'Previous page',
-                          Icons.chevron_left,
-                          () => turn(false),
-                          flat: true,
-                          tint: ink,
-                        ),
-                        if (d.couch)
-                          action(
-                            'Finish on phone',
-                            Icons.send_to_mobile,
-                            annotate,
-                            flat: true,
-                            tint: ink,
-                            tv: true,
-                          ),
-                        if (pickedWord != null)
+                    if (tools.isNotEmpty)
+                      PassageTools(tools, ink, () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        setState(() => selection = null);
+                      })
+                    else
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
                           circle(
-                            'Look up',
-                            Icons.menu_book_outlined,
-                            () => widget.lookup!(pickedWord),
+                            'Previous page',
+                            Icons.chevron_left,
+                            () => turn(false),
                             flat: true,
                             tint: ink,
                           ),
-                        if (selected != null &&
-                            !selected.isCollapsed &&
-                            !d.couch)
-                          action(
-                            'Add note',
-                            Icons.edit_note,
-                            annotate,
+                          if (d.couch)
+                            action(
+                              'Finish on phone',
+                              Icons.send_to_mobile,
+                              annotate,
+                              flat: true,
+                              tint: ink,
+                              tv: true,
+                            ),
+                          if (pickedWord != null)
+                            circle(
+                              'Look up',
+                              Icons.menu_book_outlined,
+                              () => widget.lookup!(pickedWord),
+                              flat: true,
+                              tint: ink,
+                            ),
+                          if (selected != null &&
+                              !selected.isCollapsed &&
+                              !d.couch)
+                            action(
+                              'Add note',
+                              Icons.edit_note,
+                              annotate,
+                              flat: true,
+                              tint: ink,
+                            )
+                          else
+                            text(
+                              '${(100 * r.fraction).round()}%',
+                              15,
+                              color: ink.withValues(alpha: .7),
+                            ),
+                          circle(
+                            'Next page',
+                            Icons.chevron_right,
+                            () => turn(true),
                             flat: true,
                             tint: ink,
-                          )
-                        else
-                          text(
-                            '${(100 * r.fraction).round()}%',
-                            15,
-                            color: ink.withValues(alpha: .7),
                           ),
-                        circle(
-                          'Next page',
-                          Icons.chevron_right,
-                          () => turn(true),
-                          flat: true,
-                          tint: ink,
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               );

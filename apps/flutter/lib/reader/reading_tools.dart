@@ -1,3 +1,4 @@
+import 'chat/reader_pane.dart';
 import 'xray.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
@@ -69,6 +70,21 @@ class ReadingTools extends StatelessWidget {
               size: side,
               flat: true,
             ),
+            if (d.couch &&
+                session.reader.canAsk &&
+                !session.offline &&
+                !r.focus)
+              action(
+                'Ask about this page',
+                Icons.chat_bubble_outline,
+                () {
+                  r.pause();
+                  askFromReading(context, session, book);
+                },
+                tv: true,
+                size: side,
+                flat: true,
+              ),
             if (session.reader.canAsk)
               action(
                 'X-Ray',
