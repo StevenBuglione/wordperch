@@ -1,3 +1,4 @@
+import '../data/word_lookup.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,8 +11,9 @@ import 'page_layout.dart';
 import 'reading_session.dart';
 
 class PageBody extends StatefulWidget {
-  const PageBody(this.reader, this.note, this.load, {super.key});
+  const PageBody(this.reader, this.note, this.load, {this.lookup, super.key});
   final ReadingSession reader;
+  final ValueChanged<PickedWord>? lookup;
   final ValueChanged<ReadRange> note;
   final void Function(int chapter, int offset) load;
   @override
@@ -135,7 +137,21 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
+              PickedWord? picked(TextSelection? s) {
+                if (widget.lookup == null ||
+                    s == null ||
+                    !s.isValid ||
+                    s.isCollapsed) {
+                  return null;
+                }
+                return PickedWord.from(r.text, (
+                  start: page.start + s.start,
+                  end: page.start + s.end,
+                ));
+              }
+
               final selected = selection;
+              final pickedWord = picked(selected);
               void annotate() {
                 if (selected != null &&
                     selected.isValid &&
@@ -176,6 +192,15 @@ class _PageBody extends State<PageBody> {
                                 AdaptiveTextSelectionToolbar.buttonItems(
                                   anchors: state.contextMenuAnchors,
                                   buttonItems: [
+                                    if (picked(state.textEditingValue.selection)
+                                        case final PickedWord word)
+                                      ContextMenuButtonItem(
+                                        label: 'Look up',
+                                        onPressed: () {
+                                          state.hideToolbar();
+                                          widget.lookup!(word);
+                                        },
+                                      ),
                                     ContextMenuButtonItem(
                                       label: 'Add note',
                                       onPressed: () {
@@ -215,6 +240,14 @@ class _PageBody extends State<PageBody> {
                             flat: true,
                             tint: ink,
                             tv: true,
+                          ),
+                        if (pickedWord != null)
+                          circle(
+                            'Look up',
+                            Icons.menu_book_outlined,
+                            () => widget.lookup!(pickedWord),
+                            flat: true,
+                            tint: ink,
                           ),
                         if (selected != null &&
                             !selected.isCollapsed &&

@@ -4,7 +4,7 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 
 ## Finding a passage and X-Ray
 
-Run `python3 tests/integration/flutter_lookup.py` with the release browser build. The synthetic book repeats two names so the Kotlin index has enough mentions. The test checks that saving one person creates the original `#xray` annotation, then follows a search result and compares the new server checkpoint with the annotation anchor. No provider is needed.
+Run `python3 tests/integration/flutter_lookup.py` with the release browser build. The synthetic book repeats two names so the Kotlin index has enough mentions. The test checks that saving one person creates the original `#xray` annotation, then follows a search result and compares the new server checkpoint with the annotation anchor. The phone check also selects a word, reads a definition from the temporary dictionary and verifies the original offsets and `#word` note. The translation probe expects a missing-account response. No provider is needed.
 
 `data/reader_lookup.dart` obtains reading reach before looking for text. Both matches and snippets stop at that limit. The paired display reads sections using its own session, without reader-manifest access. A checkpoint alone never extends confirmed reach. The separate catch-up action appears only if the server offers it. Opening a person never generates a description or sends a chat message. The explicit Describe action requires the server's offer. A stopped or superseded request cannot replace the active selection.
 

@@ -1,0 +1,90 @@
+import 'package:uuid/uuid.dart';
+import '../domain/text_anchor.dart';
+import 'api.dart';
+
+const wordLanguages = {
+  'es': 'Spanish',
+  'fr': 'French',
+  'de': 'German',
+  'it': 'Italian',
+  'pt': 'Portuguese',
+  'nl': 'Dutch',
+  'sv': 'Swedish',
+  'pl': 'Polish',
+  'ru': 'Russian',
+  'ja': 'Japanese',
+  'zh': 'Chinese',
+  'ko': 'Korean',
+  'ar': 'Arabic',
+  'hi': 'Hindi',
+  'en': 'English',
+};
+
+/// Bind the selected word to the same canonical offsets sent by WordSheet.
+/// A paired display has no word-lookup endpoint.
+class PickedWord {
+  const PickedWord._(this.text, this.range);
+  final String text;
+  final ReadRange range;
+
+  static PickedWord? from(String source, ReadRange selection) {
+    if (!validOffsets(source, selection.start, selection.end) ||
+        selection.start >= selection.end) {
+      return null;
+    }
+    final match = wordAt(source, selection.start);
+    if (match == null || match.word.end - match.word.start > 48) return null;
+    if (match.word.end < selection.end &&
+        source.substring(match.word.end, selection.end).trim().isNotEmpty) {
+      return null;
+    }
+    return PickedWord._(
+      source.substring(match.word.start, match.word.end),
+      match.word,
+    );
+  }
+
+  String savedBody(Json? result) {
+    final definition = result?['definition'], part = result?['partOfSpeech'];
+    if (definition == null) return '#word';
+    return '${part == null ? '' : '($part) '}$definition #word';
+  }
+}
+
+class WordLookup {
+  WordLookup(
+    this.api,
+    this.reader,
+    this.book,
+    this.edition,
+    this.href,
+    this.word,
+  );
+  final Api api;
+  final String reader, book, edition, href;
+  final PickedWord word;
+  Future<Json> fetch([String? language]) {
+    if (api.isDisplay) {
+      throw UnsupportedError('Word lookup requires a reader session');
+    }
+    if (language != null && !wordLanguages.containsKey(language)) {
+      throw ArgumentError.value(language);
+    }
+    return api.get(
+      Operation.readerWord,
+      path: {'id': book},
+      reader: reader,
+      body: {
+        'word': word.text,
+        'location': {
+          'edition': edition,
+          'href': href,
+          'start': word.range.start,
+          'end': word.range.end,
+        },
+        'operationId': const Uuid().v4(),
+        if (language != null) ...{'translateTo': language, 'define': false},
+      },
+    );
+  }
+}

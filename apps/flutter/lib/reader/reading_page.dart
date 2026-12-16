@@ -1,3 +1,4 @@
+import 'word_sheet.dart';
 import 'book_search.dart';
 import 'printed_reader.dart';
 import 'places.dart';
@@ -276,7 +277,23 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 ),
                               ),
                             if (busy) const LinearProgressIndicator(),
-                            Expanded(child: PageBody(r, note, load)),
+                            Expanded(
+                              child: PageBody(
+                                r,
+                                note,
+                                load,
+                                lookup: widget.session.api.isDisplay
+                                    ? null
+                                    : (word) => showWord(
+                                        context,
+                                        r,
+                                        widget.session,
+                                        widget.book,
+                                        word,
+                                        note,
+                                      ),
+                              ),
+                            ),
                             if (!r.playing)
                               ReadingTools(widget.session, widget.book, r),
                             LinearProgressIndicator(

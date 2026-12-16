@@ -16,6 +16,9 @@ def reading_server(*, flutter=False, publication=None):
         def admin(task):
             return subprocess.check_output([server, "admin", task], env=env, stderr=subprocess.DEVNULL, text=True).strip()
 
+        dictionary = tmp / "dictionary.tsv"
+        dictionary.write_text("lantern\tnoun\tA lamp in a protective case.\n", encoding="utf-8")
+        env["WORDPERCH_DICTIONARY"] = str(dictionary)
         admin("init-key")
         claim = admin("claim")
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

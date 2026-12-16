@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/data/word_lookup.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/activity.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
@@ -82,6 +83,20 @@ Future<void> main(List<String> args) async {
       'multi-block chapter',
     );
     await editions.markup(copy.id, href);
+    stage = 'word lookup';
+    final at = chapter.indexOf('lantern');
+    final word = PickedWord.from(chapter, (start: at, end: at + 7))!;
+    final lookup = WordLookup(api, user.id, id, copy.id, href, word);
+    final entry = await lookup.fetch();
+    check(
+      entry['definedBy'] == 'dictionary' &&
+          word.savedBody(entry) == '(noun) A lamp in a protective case. #word',
+      'dictionary and word marker',
+    );
+    check(
+      (await lookup.fetch('es'))['needsAccount'] == true,
+      'no unconfigured translation',
+    );
     stage = 'position';
     final progress = Progress(api, copy.id, user.id);
     final prior = await progress.current();

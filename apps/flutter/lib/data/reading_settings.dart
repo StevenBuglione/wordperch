@@ -48,6 +48,7 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
+          'reader.translateTo',
           if (book != null) 'reader.pdfView.$book',
           if (series != null) ...[
             'comic.layout@$series',
@@ -66,6 +67,8 @@ class ReadingSettings {
     }
   }
 
+  String? get translateTo => _values['reader.translateTo'];
+  void setTranslateTo(String code) => _apply({'reader.translateTo': code});
   bool get original => _values['reader.pdfView.$book'] == 'original';
   void setOriginal(bool on) =>
       _apply({'reader.pdfView.$book': on ? 'original' : 'text'});
