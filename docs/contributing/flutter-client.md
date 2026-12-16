@@ -654,6 +654,19 @@ For a release-mode check use the same locked BRAVIA command with `--release-prev
 
 The isolated release preview from `5a836cf3` (0.1.0 build 201, armeabi-v7a) on BRAVIA API 31 passed launch, synthetic pairing over ADB reverse, page turn, persisted progress and Back to Home. It returned to standby and removed the temporary installation. Android reported 3,163 ms for a single cold Activity draw after installation. This does not measure time to first interaction or establish a comparison with the Kotlin reader. The installed identity was never replaced.
 
+### TV upgrade and rollback
+
+Use JDK 17, the Android 36 SDK with build tools 36.0.0, a configured Flutter SDK and the disposable reading fixture prerequisites. Both commands build two Kotlin and two Flutter TV releases from source. Fetch Git history for the pinned Kotlin commit first. Start with an empty preview slot. Run the emulator check before any separately authorized physical check.
+
+```sh
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_bravia_upgrade.py --emulator
+tools/dev/lock bravia -- python3 tests/integration/flutter_bravia_upgrade.py --verify-upgrade
+```
+
+The second command requires the TV to be idle at the launcher. Add `--wake-idle` only with permission to wake it. The four releases share a disposable signer and the preview application ID. The test checks signatures before device access, verifies version, UID and APK bytes at each replacement, refuses an occupied preview slot and removes only its own verified installation. The rollback is a newer build of the old Kotlin source. This preserves app data through normal Android package upgrades.
+
+On both an API 36 Android TV emulator and the ARMv7 BRAVIA API 31, Kotlin `db864662` (200) paired with a synthetic reader over a loopback tunnel. Flutter `f132fde1` (201) inherited the pairing, advanced a page by D-pad and retained the position through restart. Kotlin (202) required approval again. After revoking the first pairing on the disposable server and granting a new one, Flutter (203) opened the book's Continue reading action with the same position. The BRAVIA returned to standby with the preview removed and the installed reader path unchanged. This covers isolated package replacement and ADB input. The production signer, physical remote and assistive speech still need separate verification.
+
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 
 ```sh

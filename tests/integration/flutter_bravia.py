@@ -17,6 +17,8 @@ PREVIEW = APP + ".preview"
 BUILD = Path(__file__).resolve().parents[2] / "apps/flutter/build"
 APK = BUILD / "native/tv-preview/reader.apk"
 SDK = BUILD / "android-sdk/libexec/android-sdk"
+if not SDK.is_dir():
+    SDK = Path(os.environ.get("ANDROID_HOME", BUILD.parents[2] / ".android-sdk/libexec/android-sdk"))
 ADB = SDK / "platform-tools/adb"
 
 
@@ -34,24 +36,47 @@ def run(*args, timeout=25, accepted=(0,)):
     return proc.stdout.decode(errors="replace").strip()
 
 
-def release_preview(directory):
-    """Build the private release in a throwaway export under the preview ID."""
-    from flutter_android_startup import prepare
-    from flutter_retirement import export
-
-    source = directory / "src"
-    source.mkdir()
-    export(source)
-    target = source / "apps/flutter/android/app/build.gradle.kts"
+def isolate(target):
     config = target.read_text()
     original = f'applicationId = "{APP}"'
     require(config.count(original) == 1, "Unexpected application ID declaration.")
     target.write_text(config.replace(original, f'applicationId = "{PREVIEW}"'))
+
+
+def flutter_source(directory):
+    from flutter_retirement import export
+    source = directory / "src"
+    source.mkdir()
+    export(source)
+    isolate(source / "apps/flutter/android/app/build.gradle.kts")
+    return source
+
+
+def release_preview(directory):
+    """Build the private release in a throwaway export under the preview ID."""
+    from flutter_android_startup import prepare
+    source = flutter_source(directory)
     subprocess.run(["tools/dev/flutter-native", "tv-household"], check=True, cwd=source,
                    env=dict(os.environ, WORDPERCH_BUILD_NUMBER="201"))
     unsigned = source / "apps/flutter/build/native/tv-household/reader.apk"
     prepare(directory, {"preview": unsigned})
     return directory / "preview.apk"
+
+
+def connect_bravia():
+    devices = [line.split()[0] for line in run(ADB, "devices", "-l").splitlines()
+               if "bravia" in line.lower() and " device " in line]
+    require(len(devices) == 1, "Expected one connected BRAVIA.")
+    serial = devices[0]
+
+    # Reject a TV without Package Manager's explicit no-replacement option.
+    help_text = run(ADB, "-s", serial, "shell", "cmd", "package", "help", accepted=(0, 255))
+    require("-R: disallow replacement" in help_text, "TV cannot prevent replacement.")
+
+    def adb(*args, timeout=25):
+        return run(ADB, "-s", serial, *args, timeout=timeout)
+
+    return adb
 
 
 def verify(apk=APK, *, release=False, navigation=False, wake_idle=False):
@@ -63,13 +88,7 @@ def verify(apk=APK, *, release=False, navigation=False, wake_idle=False):
                 "Expected a release preview at build 201.")
         run(SDK / "build-tools/36.0.0/apksigner", "verify", apk)
     digest = sha256(apk.read_bytes()).hexdigest()
-    devices = [line.split()[0] for line in run(ADB, "devices", "-l").splitlines()
-               if "bravia" in line.lower() and " device " in line]
-    require(len(devices) == 1, "Expected one connected BRAVIA.")
-    serial = devices[0]
-
-    def adb(*args, timeout=25):
-        return run(ADB, "-s", serial, *args, timeout=timeout)
+    adb = connect_bravia()
 
     def shell(*args):
         return adb("shell", *args)
@@ -86,9 +105,6 @@ def verify(apk=APK, *, release=False, navigation=False, wake_idle=False):
     require(not preview_present(), "An existing preview must be preserved.")
     require(int(shell("df", "-k", "/data").splitlines()[-1].split()[3]) * 1024 > apk.stat().st_size * 4,
             "Insufficient TV space for temporary preview.")
-    # The Android 12 package help command prints its manual and exits 255.
-    help_text = run(ADB, "-s", serial, "shell", "cmd", "package", "help", accepted=(0, 255))
-    require("-R: disallow replacement" in help_text, "TV cannot prevent replacement.")
     result = adb("install", "--no-streaming", "-R", apk, timeout=240)
     require("Success" in result.splitlines(), "TV declined the isolated preview.")
     try:
