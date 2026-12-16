@@ -1,0 +1,296 @@
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/material.dart';
+import '../../data/conversations.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../panel_row.dart';
+import 'model_line.dart';
+
+Future<Model?> openModels(
+  BuildContext context,
+  Conversations remote,
+  ModelId? selected, {
+  required void Function(ChatModels) loaded,
+  VoidCallback? connect,
+}) {
+  final d = displayOf(context);
+  final body = ModelMenu(remote, selected, loaded: loaded, connect: connect);
+  if (d.mobile) {
+    return showModalBottomSheet<Model>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Tones.of(context).raised,
+      showDragHandle: !d.short,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: SafeArea(top: false, child: body),
+      ),
+    );
+  }
+  return showDialog<Model>(
+    context: context,
+    builder: (c) => Dialog(
+      backgroundColor: Tones.of(c).raised,
+      insetPadding: const EdgeInsets.all(20),
+      child: SizedBox(
+        width: d.couch ? 820 : 560,
+        height: d.couch ? 1080 : 720,
+        child: body,
+      ),
+    ),
+  );
+}
+
+class ModelMenu extends StatefulWidget {
+  const ModelMenu(
+    this.remote,
+    this.current, {
+    required this.loaded,
+    this.connect,
+    super.key,
+  });
+  final Conversations remote;
+  final ModelId? current;
+  final ValueChanged<ChatModels> loaded;
+  final VoidCallback? connect;
+  @override
+  State<ModelMenu> createState() => _ModelMenuState();
+}
+
+class _ModelMenuState extends State<ModelMenu> {
+  late Future<ChatModels> request = load();
+  final scroll = ScrollController();
+  final landing = GlobalKey();
+  bool positioned = false;
+  final opened = <String>{};
+  bool writing = false;
+  String query = '';
+  Future<ChatModels> load() async {
+    final result = await widget.remote.models();
+    if (mounted) widget.loaded(result);
+    return result;
+  }
+
+  Future<void> star(ChatModels data, Model item) async {
+    if (writing || widget.remote.api.isDisplay) return;
+    setState(() => writing = true);
+    try {
+      final next = await widget.remote.favorite(data.toggle(item.id));
+      data.favorites
+        ..clear()
+        ..addAll(next);
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => writing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch;
+    final compact =
+        MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom <
+        240;
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: tv ? 28 : 14,
+        vertical: d.short ? 0 : 10,
+      ),
+      child: Column(
+        children: [
+          if (!compact)
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: text(
+                      'Model for this chat',
+                      tv ? 30 : 20,
+                      bold: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          Expanded(
+            child: Pending(request, (data) {
+              if (data.accounts.isEmpty) {
+                return const Notice(
+                  'No connected model is available for this account.',
+                );
+              }
+              final current = widget.current ?? data.forThread(null)?.id;
+              final lines = data.lines(current, query, opened);
+              final chosen = lines
+                  .whereType<PickLine>()
+                  .where(
+                    (p) => p.model.enabled && !p.named && p.model.id == current,
+                  )
+                  .firstOrNull;
+              final first =
+                  chosen ??
+                  lines
+                      .whereType<PickLine>()
+                      .where((p) => p.model.enabled)
+                      .firstOrNull;
+              // The collapsed menu only includes the first few models in
+              // each group. Lay those out once to measure the current row
+              // with its actual wrapped labels before TV focus takes over.
+              final index = chosen == null ? -1 : lines.indexOf(chosen);
+              final reveal = !positioned && (index > 8 || tv && index >= 0);
+              if (!positioned) {
+                positioned = true;
+                if (reveal) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    final target = landing.currentContext;
+                    if (!mounted || target == null || query.isNotEmpty) return;
+                    Scrollable.ensureVisible(target, alignment: .32);
+                    setState(() {});
+                  });
+                }
+              }
+              void pick(Model row) {
+                if (row.enabled && !writing) Navigator.pop(context, row);
+              }
+
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          autofocus: !tv && !d.mobile,
+                          decoration: const InputDecoration(
+                            labelText: 'Search models',
+                            prefixIcon: Icon(Icons.search),
+                          ),
+                          textInputAction: TextInputAction.search,
+                          onChanged: (s) {
+                            setState(() => query = s);
+                            if (scroll.hasClients) scroll.jumpTo(0);
+                          },
+                          onSubmitted: (_) {
+                            final hit = lines
+                                .whereType<PickLine>()
+                                .where((p) => p.model.enabled)
+                                .firstOrNull;
+                            if (hit != null) pick(hit.model);
+                          },
+                        ),
+                      ),
+                      if (compact)
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close),
+                        ),
+                    ],
+                  ),
+                  Expanded(
+                    child: lines.isEmpty
+                        ? Center(
+                            child: Text('No models match “${query.trim()}”'),
+                          )
+                        : ListView.builder(
+                            controller: scroll,
+                            scrollCacheExtent: reveal
+                                ? const ScrollCacheExtent.pixels(
+                                    double.maxFinite,
+                                  )
+                                : null,
+                            itemCount: lines.length,
+                            itemBuilder: (c, index) {
+                              final row = lines[index];
+                              switch (row) {
+                                case HeadingLine():
+                                  return Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      14,
+                                      12,
+                                      5,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Semantics(
+                                          header: true,
+                                          child: text(
+                                            row.title,
+                                            tv ? 22 : 14,
+                                            bold: true,
+                                            color: muted,
+                                          ),
+                                        ),
+                                        if (row.note != null)
+                                          text(
+                                            row.note!,
+                                            tv ? 20 : 13,
+                                            color: muted,
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                case AccountLine():
+                                  return AccountHeading(row.account);
+                                case MoreLine():
+                                  return PanelRow(
+                                    ListTile(
+                                      title: Text('Show all ${row.count}'),
+                                      trailing: const Icon(Icons.expand_more),
+                                      onTap: () =>
+                                          setState(() => opened.add(row.key)),
+                                    ),
+                                  );
+                                case PickLine():
+                                  return ModelRow(
+                                    row,
+                                    key: row == chosen ? landing : null,
+                                    first: row == first,
+                                    current: current == row.model.id,
+                                    starred: data.favorites.contains(
+                                      row.model.id,
+                                    ),
+                                    pick: () => pick(row.model),
+                                    toggle: writing
+                                        ? null
+                                        : () => star(data, row.model),
+                                  );
+                              }
+                            },
+                          ),
+                  ),
+                ],
+              );
+            }, retry: () => setState(() => request = load())),
+          ),
+          if (!tv && !compact && widget.connect != null)
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Connect an account'),
+              onTap: () {
+                Navigator.pop(context);
+                widget.connect!();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}

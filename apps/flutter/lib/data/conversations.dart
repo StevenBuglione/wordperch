@@ -1,14 +1,8 @@
 import 'api.dart';
 import 'discovery.dart';
 
-typedef Model = ({
-  String account,
-  String? model,
-  String label,
-  String cost,
-  String privacy,
-});
-Json choice(Model value) => {'account': value.account, 'model': ?value.model};
+import '../domain/chat_models.dart';
+export '../domain/chat_models.dart';
 
 class Conversations {
   const Conversations(this.api, this.reader);
@@ -29,7 +23,7 @@ class Conversations {
   Future<Json> create(String? book, Model selected) => api.get(
     Operation.createReaderAiThread,
     reader: reader,
-    body: {'mode': 'ask', 'book': ?book, 'choice': choice(selected)},
+    body: {'mode': 'ask', 'book': ?book, 'choice': choice(selected.id)},
   );
   Future<Json> send(
     String id,
@@ -43,26 +37,33 @@ class Conversations {
     body: {
       'text': prompt,
       'operationId': operation,
-      'choice': choice(selected),
+      'choice': choice(selected.id),
     },
   );
   Future<Json> stop(String id) =>
       api.get(Operation.stopReaderAiThread, path: {'id': id}, reader: reader);
-  Future<List<Model>> models() async {
-    final data = await api.get(Operation.readerAiModels, reader: reader);
-    final entries = <Model>[];
-    for (final account in items(data, 'accounts')) {
-      final models = items(account, 'models');
-      for (final model in models.isEmpty ? <Json>[{}] : models) {
-        entries.add((
-          account: account['id'] as String,
-          model: model['id'] as String?,
-          label: (model['label'] ?? account['label']) as String,
-          cost: account['costLine'] as String,
-          privacy: account['privacyLine'] as String,
-        ));
-      }
-    }
-    return entries;
+  Future<ChatModels> models() async =>
+      ChatModels(await api.get(Operation.readerAiModels, reader: reader));
+  Future<List<ModelId>> favorite(List<ModelId> favorites) async {
+    final result = await api.get(
+      Operation.readerAiModelFavorites,
+      reader: reader,
+      body: {'favorites': favorites.map(choice).toList()},
+    );
+    return items(result, 'favorites').map(modelId).toList();
+  }
+
+  Future<Json> change(String id, {ModelId? model, bool? pinned}) => api.get(
+    Operation.changeReaderAiThread,
+    path: {'id': id},
+    reader: reader,
+    body: {if (model != null) 'choice': choice(model), 'pinned': ?pinned},
+  );
+  Future<void> remove(String id) async {
+    await api.call(
+      Operation.deleteReaderAiThread,
+      path: {'id': id},
+      reader: reader,
+    );
   }
 }

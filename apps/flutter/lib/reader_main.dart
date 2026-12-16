@@ -25,8 +25,12 @@ Future<void> main() async {
   );
   final result = here.queryParameters['signin'];
   final scan = here.queryParameters['pair'];
+  final terms =
+      here.queryParameters['terms'] == 'openrouter' &&
+      scan == null &&
+      invitation == null;
   final review = link.receive(invitation == null ? scan : null);
-  if (invitation != null || scan != null || result != null) {
+  if (invitation != null || scan != null || result != null || terms) {
     web.window.history.replaceState(
       web.window.history.state,
       '',
@@ -48,6 +52,8 @@ Future<void> main() async {
       takePair: review ? link.take : null,
       startPath: review
           ? const ["settings", "devices"]
+          : terms
+          ? const ["settings", "openrouter"]
           : invitation == null
           ? ReaderLocation.parse(here.fragment).parts
           : const [],

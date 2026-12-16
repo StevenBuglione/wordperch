@@ -22,6 +22,12 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
+## Model selection and free models
+
+The chat composer loads the signed-in reader’s catalog. Search matches all words across each account label, model name, identifier and description. The menu preserves the current model when a section collapses. The phone and web can edit favorites. A paired TV lands on the current model and can change the choice for that chat. A missing account or model requires an explicit new choice before sending.
+
+The phone link at `/reader/?terms=openrouter` opens the disclosure. Only explicit acceptance writes the latest reader settings with the current revision. The TV observes that decision and stops polling on dismissal. Run `tests/integration/flutter_model_menu.py` against the local release build for cancellation, acceptance and reload. The Flutter tests use a synthetic catalog across all 12 sizes. These checks send no provider requests.
+
 ## Notebook highlights
 
 The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.

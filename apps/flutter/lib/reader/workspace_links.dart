@@ -1,3 +1,5 @@
+import '../data/free_models.dart';
+import 'chat/terms.dart';
 import 'export_page.dart';
 import 'typefaces.dart';
 import 'debrief.dart';
@@ -165,7 +167,19 @@ class WorkspaceLinks {
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
-          if (id == 'fonts') {
+          if (id == 'openrouter' &&
+              session.reader.canAsk &&
+              !session.api.isDisplay) {
+            page(settings(), 'Settings');
+            await WidgetsBinding.instance.endOfFrame;
+            if (context.mounted && active()) {
+              await reviewTerms(
+                context,
+                FreeModels(session.api, session.reader.id),
+                fromSettings: true,
+              );
+            }
+          } else if (id == 'fonts') {
             page(Typefaces(session.fonts), 'Fonts');
           } else if (id == 'home' && StyleScope.of(context) != null) {
             page(const HomeSettings(), 'Home');

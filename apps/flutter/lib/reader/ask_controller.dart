@@ -11,7 +11,29 @@ class AskController extends ChangeNotifier {
   AskController(this.remote);
   final Conversations remote;
   final draft = TextEditingController();
-  Model? selected;
+  ChatModels? _catalog;
+  ModelId? _picked;
+  Model? get selected => _picked == null
+      ? _catalog?.forThread(thread)
+      : _catalog?.resolve(_picked, exact: true);
+  int _refresh = 0;
+  void catalog(ChatModels data) {
+    if (_closed) return;
+    _refresh++;
+    _catalog = data;
+    _publish();
+  }
+
+  Future<void> refreshModels() async {
+    final version = ++_refresh;
+    try {
+      final result = await remote.models();
+      if (version == _refresh) catalog(result);
+    } catch (_) {
+      // The menu offers an explicit retry. A missing catalog cannot authorize a send.
+    }
+  }
+
   Json? thread;
   String? error;
   CatalogBook? book;
@@ -40,6 +62,7 @@ class AskController extends ChangeNotifier {
     _generation++;
     _poll?.cancel();
     thread = null;
+    _picked = null;
     messages = [];
     book = target;
     draft.clear();
@@ -48,20 +71,46 @@ class AskController extends ChangeNotifier {
     _publish();
   }
 
-  void choose(Model model) {
-    selected = model;
+  Future<void> choose(Model model) async {
+    if (_closed || busy || !model.enabled) return;
+    if (thread == null) {
+      _picked = model.id;
+      _publish();
+      return;
+    }
+    ++_generation;
+    _poll?.cancel();
+    busy = true;
+    error = null;
     _publish();
+    try {
+      final next = await remote.change(
+        thread!['id'] as String,
+        model: model.id,
+      );
+      if (_closed) return;
+      thread = next;
+      _picked = null;
+      _catalog?.defaults[next['mode'] as String? ?? 'ask'] = model.id;
+    } catch (e) {
+      error = humanError(e);
+    } finally {
+      busy = false;
+      if (!_closed && responding) _schedule();
+      _publish();
+    }
+  }
+
+  void _schedule() {
+    _poll?.cancel();
+    final id = thread!['id'] as String;
+    _poll = Timer(const Duration(seconds: 2), () => load(id, update: true));
   }
 
   void _apply(Json page) {
     thread = page['thread'] as Json;
     messages = items(page, 'messages');
-    if (responding) {
-      _poll = Timer(
-        const Duration(seconds: 2),
-        () => load(thread!['id'] as String, update: true),
-      );
-    }
+    if (responding) _schedule();
   }
 
   Future<void> load(String id, {bool update = false}) async {
@@ -80,7 +129,7 @@ class AskController extends ChangeNotifier {
         draft.clear();
         book = null;
         _last = null;
-        selected = null;
+        _picked = null;
       }
       _apply(page);
     } catch (e) {
@@ -93,15 +142,26 @@ class AskController extends ChangeNotifier {
     }
   }
 
-  Future<void> send() async {
+  Future<void> send({required Future<bool> Function() consent}) async {
     final model = selected;
     final prompt = draft.text.trim();
-    if (busy || responding || prompt.isEmpty || model == null) return;
+    if (busy ||
+        responding ||
+        prompt.length < 2 ||
+        model == null ||
+        !model.enabled) {
+      return;
+    }
     busy = true;
     error = null;
     _publish();
     try {
+      if (model.free && !await consent()) return;
+      if (_closed || draft.text.trim() != prompt || selected?.id != model.id) {
+        return;
+      }
       thread ??= await remote.create(book?.id, model);
+      _catalog?.defaults[thread?['mode'] as String? ?? 'ask'] = model.id;
       if (_closed) return;
       final id = thread!['id'] as String;
       final old = _last;
@@ -109,7 +169,7 @@ class AskController extends ChangeNotifier {
           old != null &&
           old.id == id &&
           old.text == prompt &&
-          old.model == model;
+          old.model.id == model.id;
       final op = same ? old.op : const Uuid().v4();
       _last = (id: id, text: prompt, model: model, op: op);
       await remote.send(id, prompt, op, model);

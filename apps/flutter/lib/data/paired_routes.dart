@@ -73,6 +73,8 @@ Operation forDisplay(Operation operation) {
     Operation.sendReaderAiMessage => Operation.sendDisplayAiMessage,
     Operation.readReaderAiThread => Operation.readDisplayAiThread,
     Operation.stopReaderAiThread => Operation.stopDisplayAiThread,
+    Operation.readerIntelligence => Operation.displayIntelligence,
+    Operation.changeReaderAiThread => Operation.changeDisplayAiThread,
     Operation.readerAiModels => Operation.displayAiModels,
     Operation.getCheckpoint => Operation.getDisplayEditionsEditionProgress,
     Operation.startReadingWriter =>
