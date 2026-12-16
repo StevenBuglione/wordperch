@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/notes.dart';
+import '../kit.dart';
+import 'components.dart';
+
+class NoteComparison extends StatefulWidget {
+  const NoteComparison(this.notes, this.change, {super.key});
+  final Annotations notes;
+  final Json change;
+  @override
+  State<NoteComparison> createState() => _NoteComparison();
+}
+
+class _NoteComparison extends State<NoteComparison> {
+  bool saving = false;
+  late var synced = read();
+  Future<Annotation> read() async {
+    final change = widget.change;
+    final entries = await widget.notes.remote(change['bookId'] as String);
+    final n = entries.where((v) => v['id'] == change['id']).firstOrNull;
+    if (n == null) throw const ApiFailure(404, 'note_not_found');
+    return Annotation.fromJson(n);
+  }
+
+  Future<void> choose(Annotation note, bool mine) async {
+    final queue = widget.notes.queue!;
+    if (saving || !queue.active) return;
+    setState(() => saving = true);
+    try {
+      await queue.resolve(widget.change, mineAt: mine ? note.revision : null);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Subpage(
+    'Compare edits',
+    Pending(synced, (server) {
+      final wide = displayOf(context).split;
+      final mine = widget.change['body'] as String;
+      Widget version(String title, String body) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          text(title, 18, color: muted),
+          gap(10),
+          SelectionArea(
+            child: Semantics(
+              container: true,
+              child: Text(
+                body,
+                style: const TextStyle(fontSize: 19, height: 1.55),
+              ),
+            ),
+          ),
+        ],
+      );
+      final local = version('My version', mine);
+      final other = version('Synced version', server.body);
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1060),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(24),
+            children: [
+              text(
+                'This note changed elsewhere. Choose which version to keep.',
+                23,
+                book: true,
+                lines: 5,
+              ),
+              gap(25),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: local),
+                    const SizedBox(width: 32),
+                    Expanded(child: other),
+                  ],
+                )
+              else ...[
+                local,
+                gap(24),
+                other,
+              ],
+              gap(32),
+              if (saving)
+                const LinearProgressIndicator()
+              else
+                Wrap(
+                  runSpacing: 12,
+                  spacing: 12,
+                  children: [
+                    action(
+                      'Keep mine',
+                      Icons.edit_outlined,
+                      () => choose(server, true),
+                    ),
+                    action(
+                      'Keep synced',
+                      Icons.cloud_done_outlined,
+                      () => choose(server, false),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Decide later'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      );
+    }, retry: () => setState(() => synced = read())),
+  );
+}

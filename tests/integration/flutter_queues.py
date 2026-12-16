@@ -1,0 +1,99 @@
+"""Interrupted submissions on loopback with a fresh Kotlin server per engine."""
+import json
+import re
+
+from playwright.sync_api import expect, sync_playwright
+
+from flutter_contract import reading_server
+from flutter_reader import accessible, click, open_reader
+
+
+def grade(page):
+    click(page, "Close book")
+    click(page, "Back")
+    click(page, "Notebook")
+    click(page, "Notebook tools")
+    page.get_by_role("menuitem", name="Review cards").click()
+    click(page, "Show answer")
+    target = "**/api/v2/notebook/review"
+    attempts = []
+
+    def interrupt(route):
+        attempts.append(route.request.post_data_json)
+        route.abort()
+
+    page.route(target, interrupt)
+    page.get_by_role("button", name=re.compile("^Got it")).first.click()
+    expect(page.get_by_text("Saved on this device. Waiting to sync.").last).to_be_visible()
+    page.wait_for_timeout(400)
+    prefix = 'wordperch.cards.waiting.'
+    key = page.evaluate("prefix => Object.keys(localStorage).find(k => k.startsWith(prefix))", prefix)
+    assert key.startswith(prefix + page.url.split("/reader/")[0] + ".reader.")
+    saved, = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
+    assert set(saved) == {"operationId", "reviewId", "revision", "recalled"}
+    assert attempts and all(item == saved for item in attempts)
+    page.unroute(target)
+    with page.expect_response(lambda response: response.url.endswith("/notebook/review")) as replay:
+        page.reload()
+        accessible(page)
+    assert replay.value.ok and replay.value.request.post_data_json == saved
+    assert replay.value.json()["due"] is False
+    page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+
+
+def compare_edits(page, wp, book):
+    _, other = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+    click(page, "Chapter 1 The Lantern")
+    field = page.get_by_role("textbox", name="Answer")
+    field.click()
+    expect(field).to_have_value(re.compile("Jory promised"))
+    page.keyboard.press("Control+Home")
+    page.keyboard.type("On this device. ")
+    expect(field).to_have_value(re.compile("On this device"))
+    target = "**/api/v2/notes/*"
+    page.route(target, lambda route: route.abort() if route.request.method == "PATCH" else route.continue_())
+    click(page, "Save")
+    prefix = "wordperch.notes.waiting."
+    key = page.evaluate("prefix => Object.keys(localStorage).find(k => k.startsWith(prefix))", prefix)
+    assert key.startswith(prefix + wp.origin + ".reader.")
+    stored, = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
+    assert stored["kind"] == "change" and stored["bookId"] == book
+    assert "On this device." in stored["body"] and "Jory promised" in stored["body"]
+    path = "notes/" + stored["id"]
+    updated, _ = wp.request(path, method="PATCH", body={"body": "From the other device.",
+                            "expectedRevision": stored["expectedRevision"]}, session=other)
+    page.unroute(target)
+    with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith(path)) as conflict:
+        page.reload()
+        accessible(page)
+    assert conflict.value.status == 409
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
+    click(page, "Chapter 1 The Lantern")
+    expect(page.get_by_text("From the other device.").last).to_be_visible()
+    expect(page.get_by_text(re.compile("On this device")).last).to_be_visible()
+    with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith(path)) as saved:
+        click(page, "Keep mine")
+    assert saved.value.ok
+    assert saved.value.request.post_data_json["expectedRevision"] == updated["revision"]
+    assert saved.value.json()["body"] == stored["body"]
+    page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+
+
+def run():
+    with sync_playwright() as pw:
+        for engine in (pw.chromium, pw.webkit):
+            with reading_server(flutter=True) as (wp, book):
+                errors = []
+                browser = engine.launch()
+                try:
+                    page = open_reader(browser, wp.origin, 1240, 882, errors)
+                    grade(page)
+                    compare_edits(page, wp, book)
+                    assert not errors, errors
+                    print(engine.name, "verified interrupted review and note, replay and conflict resolution", flush=True)
+                finally:
+                    browser.close()
+
+
+if __name__ == "__main__":
+    run()

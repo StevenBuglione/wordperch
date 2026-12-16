@@ -6,8 +6,8 @@ import 'native_settings.dart'
 typedef SettingMap = Map<String, String>;
 typedef Changes = Map<String, String?>;
 
-/// The existing reader's storage format. No identity, server, or session data
-/// crosses this channel. A book overrides only the page settings it changes.
+/// The existing reader's display preferences. A book overrides only the
+/// page settings it changes. Session credentials are kept separately.
 enum ReadingWay {
   focus('focus', 'Focus'),
   listen('listen', 'Listen'),

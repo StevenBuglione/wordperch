@@ -1,3 +1,4 @@
+import 'offline/cards.dart';
 import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'notes.dart';
@@ -6,7 +7,8 @@ import 'discovery.dart';
 typedef PageOfNotes = ({List<Json> entries, bool more});
 
 class Notebook {
-  const Notebook(this.notes);
+  Notebook(this.notes);
+  CardQueue? reviews;
   final Annotations notes;
   Api get api => notes.api;
   Future<PageOfNotes> page([Json? last]) async {
@@ -36,13 +38,7 @@ class Notebook {
           body: {'revision': revision, 'expectedRevision': note.revision},
         ),
       );
-  Future<void> remove(Annotation note) async {
-    await api.call(
-      Operation.readerDeleteNote,
-      path: {'note': note.id},
-      reader: notes.reader,
-    );
-  }
+  Future<void> remove(Annotation note) => notes.remove(note);
 
   Future<List<Json>> drafts() async =>
       items(await api.get(Operation.getNoteDrafts), 'drafts');
@@ -50,23 +46,16 @@ class Notebook {
     await api.call(Operation.deleteNoteDraftsDraft, path: {'draft': id});
   }
 
-  Future<Annotation> finish(Annotation draft, String body) async =>
-      Annotation.fromJson(
-        await api.get(
-          Operation.readerAddNote,
-          path: {'id': draft.bookId},
-          reader: notes.reader,
-          body: {
-            'id': draft.id,
-            'quote': draft.quote,
-            'href': draft.href,
-            'start': draft.start,
-            'end': draft.end,
-            'chapter': ?draft.chapter,
-            'body': body,
-          },
-        ),
-      );
+  Future<Annotation> finish(Annotation draft, String body) =>
+      notes.add(draft.bookId, {
+        'id': draft.id,
+        'quote': draft.quote,
+        'href': draft.href,
+        'start': draft.start,
+        'end': draft.end,
+        'chapter': ?draft.chapter,
+        'body': body,
+      });
 
   Future<void> handOff(
     String book,

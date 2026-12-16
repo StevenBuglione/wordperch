@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../data/offline/storage.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../data/api.dart';
@@ -18,8 +20,54 @@ class _CardRound extends State<CardRound> {
   int at = 0;
   bool revealed = false, saving = false;
   ({bool recalled, String id})? pending;
+  StreamSubscription<void>? updates;
+  late final int conflicts;
+  @override
+  void initState() {
+    super.initState();
+    conflicts = widget.notebook.reviews?.conflicts ?? 0;
+    updates = widget.notebook.reviews?.events.listen((_) => changed());
+    _skip();
+  }
+
+  void _skip() {
+    final queue = widget.notebook.reviews;
+    if (queue == null) return;
+    while (at < widget.cards.length &&
+        !queue.available(widget.cards[at]['review'] as Json)) {
+      at++;
+      revealed = false;
+      pending = null;
+    }
+  }
+
+  void changed() => setState(_skip);
+  @override
+  void dispose() {
+    updates?.cancel();
+    super.dispose();
+  }
+
   Future<void> grade(bool recalled) async {
     if (saving || at >= widget.cards.length) return;
+    final queue = widget.notebook.reviews;
+    if (queue != null) {
+      setState(() => saving = true);
+      try {
+        final review = widget.cards[at]['review'] as Json;
+        final saved = await queue.record(review, recalled);
+        if (mounted && !saved && queue.available(review)) {
+          throw const StorageFailure();
+        }
+      } on StorageFailure {
+        if (mounted) {
+          toast(context, 'Review unsaved. Check device storage and try again.');
+        }
+      } finally {
+        if (mounted) setState(() => saving = false);
+      }
+      return;
+    }
     final request = pending ??= (recalled: recalled, id: const Uuid().v4());
     setState(() => saving = true);
     try {
@@ -52,17 +100,33 @@ class _CardRound extends State<CardRound> {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
+    final queue = widget.notebook.reviews;
     if (at >= widget.cards.length) {
+      final summary = queue?.pending == true
+          ? 'Saved on this device. Waiting to sync.'
+          : queue != null && queue.conflicts != conflicts
+          ? 'A card changed elsewhere. The latest version is in Notes.'
+          : at == 0
+          ? 'No flashcards are due right now.'
+          : at == 1
+          ? 'One card reviewed. Your next review is scheduled.'
+          : '$at cards reviewed. Your next reviews are scheduled.';
       return Subpage(
         'Review',
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              text(
-                at == 0 ? 'You’re all caught up.' : '$at reviewed',
-                tv ? 54 : 32,
-                book: true,
+              text('All caught up', tv ? 54 : 32, book: true),
+              gap(12),
+              Semantics(
+                liveRegion: true,
+                child: text(
+                  summary,
+                  tv ? 26 : 18,
+                  align: TextAlign.center,
+                  lines: 5,
+                ),
               ),
               gap(26),
               action(
@@ -80,6 +144,13 @@ class _CardRound extends State<CardRound> {
     }
     final card = widget.cards[at],
         entry = StudyEntry.parse(card['body'] as String);
+    final days = switch ((card['review'] as Json)['streak']) {
+      0 => 1,
+      1 => 3,
+      2 => 7,
+      3 => 14,
+      _ => 30,
+    };
     return Subpage(
       'Review',
       Center(
@@ -144,9 +215,14 @@ class _CardRound extends State<CardRound> {
                     spacing: 14,
                     runSpacing: 10,
                     children: [
-                      action('Again', Icons.replay, () => grade(false), tv: tv),
                       action(
-                        'Got it',
+                        'Again  ·  10 min',
+                        Icons.replay,
+                        () => grade(false),
+                        tv: tv,
+                      ),
+                      action(
+                        'Got it  ·  $days ${days == 1 ? 'day' : 'days'}',
                         Icons.check,
                         () => grade(true),
                         primary: true,

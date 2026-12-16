@@ -1,3 +1,4 @@
+import '../data/offline/storage.dart';
 import 'navigation.dart';
 export 'navigation.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,9 @@ Display displayOf(BuildContext context) {
 }
 
 String humanError(Object e) {
+  if (e is StorageFailure) {
+    return 'Couldn’t save this change. Check device storage and try again.';
+  }
   if (e is ApiFailure) {
     if (e.signedOut) return 'Sign in again to continue.';
     if (e.status == 403) return 'This account doesn’t have access.';

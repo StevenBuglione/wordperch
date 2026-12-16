@@ -1,3 +1,4 @@
+import 'pending_notes.dart';
 import 'device_style.dart';
 import 'welcome.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,8 @@ class ReaderSettings extends StatelessWidget {
               title: Text(session.reader.name),
               subtitle: const Text('Reading account'),
             ),
+            if (session.notes.queue case final queue?)
+              PendingNotes(queue, session.reader.name),
             if (StyleScope.of(context) != null)
               ListTile(
                 leading: const Icon(Icons.auto_stories_outlined),

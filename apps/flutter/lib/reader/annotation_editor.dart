@@ -1,3 +1,4 @@
+import 'note_comparison.dart';
 import '../domain/study_entry.dart';
 import '../data/notebook.dart';
 import 'note_history.dart';
@@ -79,6 +80,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
   bool saving = false;
+  bool comparing = false;
   bool get dirty => current.body != source;
   @override
   void dispose() {
@@ -121,6 +123,10 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               id: id,
             );
       if (!mounted) return;
+      if (widget.notes.queue?.conflict(saved.id) != null) {
+        setState(() => comparing = true);
+        return;
+      }
       if (saved.body != current.body && saved.body != current.body.trim()) {
         toast(
           context,
@@ -235,6 +241,13 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   @override
   Widget build(BuildContext context) {
     final p = widget.passage;
+    final original = widget.original;
+    final conflict = original == null
+        ? null
+        : widget.notes.queue?.conflict(original.id);
+    if (conflict != null && (comparing || !dirty)) {
+      return NoteComparison(widget.notes, conflict);
+    }
     final quote = p == null
         ? (widget.original ?? widget.draft)!.quote
         : p.text.substring(p.start, p.end);

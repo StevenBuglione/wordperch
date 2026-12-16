@@ -1,3 +1,8 @@
+import '../data/offline/platform_store.dart';
+import 'dart:async';
+import '../data/offline/notes.dart';
+import '../data/offline/cards.dart';
+import '../data/offline/storage.dart';
 import '../data/reading_settings.dart';
 import '../data/browse.dart';
 import '../data/reader_account.dart';
@@ -12,6 +17,27 @@ import '../data/notes.dart';
 /// Scoped to a single reader. Drop all presentation caches on account changes.
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this.reader);
+  void resumePending(void Function(String) notice) {
+    final store = platformStore();
+    if (store == null) return;
+    final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
+    unawaited(rememberOwner(store, api.isDisplay ? null : owner));
+    if (!api.isDisplay) {
+      notes.queue =
+          NoteQueue(
+              store,
+              owner,
+              () async => (await Accounts(api).me()).id == reader.id,
+              notes.submit,
+            )
+            ..notice = notice
+            ..start();
+    }
+    notebook.reviews = CardQueue(store, owner, notebook.grade)
+      ..notice = notice
+      ..start();
+  }
+
   final Access access;
   final ReaderIdentity reader;
   Api get api => access.api;
@@ -52,6 +78,8 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    notebook.reviews?.dispose();
+    notes.queue?.dispose();
     _covers.clear();
     super.dispose();
   }

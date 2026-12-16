@@ -21,7 +21,7 @@ public class MainActivity extends FlutterActivity {
     }
 
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(welcomed|mode|reader[.]way|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(welcomed|mode|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override
@@ -46,14 +46,24 @@ public class MainActivity extends FlutterActivity {
                         break;
                     case "writeDisplay":
                         SharedPreferences.Editor editor = prefs.edit();
+                        boolean queue = false;
                         for (Map.Entry<?, ?> change : ((Map<?, ?>) call.arguments).entrySet()) {
                             if (!displayKey(change.getKey())) {
                                 result.error("invalid_key", null, null);
                                 return;
                             }
-                            editor.putString((String) change.getKey(), (String) change.getValue());
+                            String key = (String) change.getKey();
+                            queue |= key.startsWith("notes.waiting") || key.startsWith("cards.waiting.");
+                            editor.putString(key, (String) change.getValue());
                         }
-                        editor.apply();
+                        if (queue) {
+                            if (!editor.commit()) {
+                                result.error("queue_write_failed", null, null);
+                                return;
+                            }
+                        } else {
+                            editor.apply();
+                        }
                         result.success(null);
                         break;
                     case "installation":

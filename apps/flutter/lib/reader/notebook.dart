@@ -216,7 +216,7 @@ class _NotebookPage extends State<NotebookPage> {
                               )
                             : NotePreview(
                                 focus,
-                                review: NotebookIndex.isDue(focus)
+                                review: index.isDue(focus)
                                     ? () => tool('review')
                                     : null,
                                 open: !display && focus['bookId'] != null

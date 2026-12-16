@@ -1,3 +1,4 @@
+import '../data/offline/note_overlay.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../data/api.dart';
@@ -16,8 +17,32 @@ enum NoteFilter {
 }
 
 class NotebookIndex extends ChangeNotifier {
-  NotebookIndex(this.repository);
+  StreamSubscription<void>? _notesEvents, _gradeEvents;
+  NotebookIndex(this.repository) {
+    _gradeEvents = repository.reviews?.events.listen((_) => notifyListeners());
+    _notesEvents = repository.notes.queue?.events.listen((_) => _project());
+  }
   final Notebook repository;
+  final _remote = <String, Json>{};
+  void _project() {
+    _notes.clear();
+    _search.clear();
+    final visible =
+        repository.notes.queue?.overNotebook(_remote.values) ?? _remote.values;
+    for (final n in visible) {
+      final id = n['id'] as String;
+      _notes[id] = n;
+      _search[id] = [
+        n['title'],
+        n['bookTitle'],
+        n['chapter'],
+        n['quote'],
+        n['body'],
+      ].whereType<String>().join(' ').toLowerCase();
+    }
+    notifyListeners();
+  }
+
   final _notes = <String, Json>{};
   final _search = <String, String>{};
   Json? _cursor;
@@ -33,15 +58,18 @@ class NotebookIndex extends ChangeNotifier {
   List<String> get books =>
       _notes.values.map((e) => e['bookTitle'] as String).toSet().toList()
         ..sort();
-  List<Json> get due => _notes.values.where(isDue).toList()
-    ..sort(
-      (a, b) => ((a['review'] as Json)['dueAt'] as int).compareTo(
-        (b['review'] as Json)['dueAt'] as int,
-      ),
-    );
-  static bool isDue(Json n) =>
+  List<Json> get due =>
+      _notes.values.where(isDue).toList()
+        ..sort((a, b) => _dueAt(a).compareTo(_dueAt(b)));
+  int _dueAt(Json n) {
+    final at = (n["review"] as Json)["dueAt"] as int? ?? 0;
+    return at > 0 ? at : 9007199254740991;
+  }
+
+  bool isDue(Json n) =>
       n['kind'] == 'note' &&
       (n['review'] as Json?)?['due'] == true &&
+      (repository.reviews?.available(n['review'] as Json) ?? true) &&
       StudyEntry.parse(n['body'] as String).format == EntryFormat.flashcard;
   List<Json> get visible {
     final words = _query.split(RegExp(r'\s+'));
@@ -83,8 +111,7 @@ class NotebookIndex extends ChangeNotifier {
   void reset() {
     _generation++;
     _exhaust = false;
-    _notes.clear();
-    _search.clear();
+    _remote.clear();
     _cursor = null;
     loading = false;
     more = true;
@@ -110,19 +137,11 @@ class NotebookIndex extends ChangeNotifier {
         final page = await repository.page(_cursor);
         if (generation != _generation) return;
         for (final n in page.entries) {
-          final id = n['id'] as String;
-          _notes[id] = n;
-          _search[id] = [
-            n['title'],
-            n['bookTitle'],
-            n['chapter'],
-            n['quote'],
-            n['body'],
-          ].whereType<String>().join(' ').toLowerCase();
+          _remote[n['id'] as String] = n;
         }
         _cursor = page.entries.lastOrNull;
         more = page.more;
-        if (more) notifyListeners();
+        if (more) _project();
       } while (more && (_exhaust || filtering) && generation == _generation);
     } catch (e) {
       if (generation == _generation) error = e;
@@ -131,7 +150,7 @@ class NotebookIndex extends ChangeNotifier {
         loading = false;
         _exhaust = false;
         _pending = null;
-        notifyListeners();
+        _project();
       }
     }
   }
@@ -140,6 +159,8 @@ class NotebookIndex extends ChangeNotifier {
   void dispose() {
     _generation++;
     _debounce?.cancel();
+    _notesEvents?.cancel();
+    _gradeEvents?.cancel();
     super.dispose();
   }
 }

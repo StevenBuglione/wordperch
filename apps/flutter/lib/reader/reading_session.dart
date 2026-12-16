@@ -22,10 +22,11 @@ class ReadingSession extends ChangeNotifier {
   ReadRange? visiblePage;
   ChapterStyle? markup;
   late final String _book;
+  late final Annotations notes;
   List<Json> _decorations = [];
   Future<void> refreshMarks() async {
     final anchor = href, generation = _load;
-    final notes = Annotations(editions.api, journal.progress.reader);
+
     List<Annotation> entries = [];
     try {
       entries = await notes.all(_book);
@@ -119,8 +120,9 @@ class ReadingSession extends ChangeNotifier {
     Api api,
     String reader,
     String id,
-    String? target,
-  ) async {
+    String? target, {
+    Annotations? annotations,
+  }) async {
     final editions = Editions(api);
     final edition = await editions.prepare(id);
     if (edition.chapters.isEmpty) throw const ApiFailure(422, 'no_text');
@@ -143,6 +145,7 @@ class ReadingSession extends ChangeNotifier {
       ),
     );
     r._book = id;
+    r.notes = annotations ?? Annotations(api, reader);
     r.print = print;
     try {
       if (edition.layout == 'pdf' && r.look.original) {

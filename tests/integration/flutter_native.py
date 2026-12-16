@@ -1,6 +1,7 @@
 """Verify Flutter installs with disposable AVDs and local synthetic data only."""
 import argparse
 import base64
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -138,6 +139,38 @@ class Device:
             if step == "upgrade":
                 self.launch(APK, rollback=True)
                 self.sign_in(returning=True)
+
+        self.review_offline()
+
+    def review_offline(self):
+        def grade():
+            data = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            root = ElementTree.fromstring(data)
+            who = root.findtext("string[@name='notes.lastReader']") or ""
+            if not who.startswith(self.wp.origin + ".reader."):
+                raise AssertionError("Wrong offline account")
+            return root.findtext("string[@name='cards.waiting." + who + "']")
+
+        self.tap("Notebook")
+        self.tap("Notebook tools")
+        self.tap("Review cards")
+        self.tap("Show answer")
+        label, _ = self.wait("Recall grade", r"Got it.*")
+        with self.wp.interrupt():
+            self.tap(label)
+            self.wait("Pending grade", r"(?s).*Saved on this device.*Waiting to sync.*")
+            saved, = json.loads(grade())
+            if set(saved) != {"reviewId", "revision", "recalled", "operationId"}:
+                raise AssertionError("Unexpected data in an offline grade")
+            self.shell("am", "force-stop", APP)
+        self.launch()
+        self.wait("The Lantern")
+        for _ in range(20):
+            if grade() is None:
+                print("Verified interrupted Android grade and replay", flush=True)
+                return
+            time.sleep(.5)
+        raise AssertionError("Review stayed queued after restart")
 
     def pair(self, book):
         self.launch()

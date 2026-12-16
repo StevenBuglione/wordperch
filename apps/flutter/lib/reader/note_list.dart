@@ -58,9 +58,12 @@ class NoteList extends StatelessWidget {
         final excerpt = entry.front.isEmpty
             ? n['quote'] as String? ?? title
             : entry.front;
-        final hint = n['placement'] == 'review'
+        final hint =
+            index.repository.notes.queue?.conflict(n['id'] as String) != null
+            ? 'Needs a choice'
+            : n['placement'] == 'review'
             ? 'Review passage'
-            : NotebookIndex.isDue(n)
+            : index.isDue(n)
             ? 'Due'
             : entry.format != EntryFormat.note
             ? entry.format.label

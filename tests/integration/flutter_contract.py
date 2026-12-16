@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import subprocess
+import signal
 
 from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
 
@@ -23,6 +24,17 @@ def reading_server(*, flutter=False, publication=None, owner=False):
         claim = admin("claim")
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
+            @contextmanager
+            def interrupt():
+                # Freeze only this synthetic process, including established keep-alive
+                # connections. Removing adb reverse would leave open sockets usable.
+                process.send_signal(signal.SIGSTOP)
+                try:
+                    yield
+                finally:
+                    process.send_signal(signal.SIGCONT)
+
+            wp.interrupt = interrupt
             wait_for_server(wp, process)
             _, owner_session = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})

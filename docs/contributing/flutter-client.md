@@ -85,15 +85,24 @@ With Playwright, Chromium and WebKit installed, run the following commands after
 ```sh
 tools/dev/flutter-reader
 python3 tests/integration/flutter_reader.py
+python3 tests/integration/flutter_queues.py
 ```
 
 The reader uses the same origin and server path prefix as its web host. The build stages a separate web shell, excludes the sample jackets and never copies the comparison controls or Kotlin renders. The server checks the reader marker and the local CanvasKit distribution before startup. Existing installations can still use the Kotlin distribution during qualification.
 
 The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. One browser marks a page and the other opens and removes the bookmark. Both reload the saved place with independent Focus speeds. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
 
+### Interrupted edits and study reviews
+
+The browser, Android and iOS use Kotlin’s existing `notes.waiting` and `cards.waiting` formats. Queue names include the server path, account type and reader or paired device ID. A card grade contains only the review ID, revision, recall result and operation ID. Failed note submissions retain the words needed to recover the edit. A TV can queue grades and uses the display header. Only reader sessions can replay pending note edits.
+
+The browser shares Kotlin’s IndexedDB coordination database, sequence marker and Web Locks. A tab rereads the queue before each mutation, releases the storage lock during HTTP, and acknowledges only the operation it sent. Unreadable queues stay intact. Unassigned changes from older clients require an explicit choice in Settings and a fresh account check. Conflicting versions stay on the device until the reader chooses one. Keeping the local version uses the revision seen during comparison.
+
+`flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
+
 ### Reading appearance and bookmarks
 
-Web storage, Android shared preferences and iOS defaults use the same names as the Kotlin clients. The native bridge accepts only reader display keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. Opening the reader always starts on the page and selecting Focus waits for Play.
+Web storage, Android shared preferences and iOS defaults use the same names as the Kotlin clients. The native preference bridge allows only known display preferences, note ownership and pending queue keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. The reader restores the selected mode for this reader and book. Links into a passage open on the page. Focus and Listen wait for Play.
 
 Bookmarks belong to the signed-in reader. The chapter sheet lists them in edition order and opens the saved UTF-16 position after pagination changes. A paired display uses only its display routes. The disposable server check verifies duplicate adds, retrieval across sessions and deletion.
 

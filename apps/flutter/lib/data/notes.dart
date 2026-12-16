@@ -1,3 +1,6 @@
+import 'package:uuid/uuid.dart';
+import 'offline/notes.dart';
+import 'offline/note_overlay.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
 
@@ -21,15 +24,86 @@ class Annotation {
 }
 
 class Annotations {
-  const Annotations(this.api, this.reader);
+  Annotations(this.api, this.reader);
+  NoteQueue? queue;
+  final _recent = <String, List<Json>>{};
   final Api api;
   final String reader;
-  Future<List<Annotation>> all(String bookId) async {
+  Future<List<Json>> remote(String bookId) async {
     final data = await api.get(Operation.readerBookNotes, path: {'id': bookId});
-    return (data['notes'] as List)
-        .cast<Json>()
+    return (data['notes'] as List).cast<Json>();
+  }
+
+  Future<List<Annotation>> all(String bookId) async {
+    final local = queue;
+    List<Json> result;
+    try {
+      result = await remote(bookId);
+      if (local != null) {
+        if (_recent.length >= 12) _recent.remove(_recent.keys.first);
+        _recent[bookId] = result;
+      }
+    } on ApiFailure catch (e) {
+      if (local == null || !e.unavailable) rethrow;
+      result = _recent[bookId] ?? [];
+      if (result.isEmpty && !local.waiting.any((v) => v['bookId'] == bookId)) {
+        rethrow;
+      }
+    }
+    return (local?.overBook(bookId, result) ?? result)
         .map(Annotation.fromJson)
         .toList();
+  }
+
+  Future<Json?> submit(Json op) async {
+    final id = op['id'] as String;
+    switch (op['kind']) {
+      case 'add':
+        return api.get(
+          Operation.readerAddNote,
+          path: {'id': op['bookId'] as String},
+          reader: reader,
+          body: op['input'] as Json,
+        );
+      case 'change':
+        return api.get(
+          Operation.readerChangeNote,
+          path: {'note': id},
+          reader: reader,
+          body: {
+            'body': op['body'],
+            'expectedRevision': ?op['expectedRevision'],
+          },
+        );
+      case 'delete':
+        await api.call(
+          Operation.readerDeleteNote,
+          path: {'note': id},
+          reader: reader,
+        );
+        return null;
+      default:
+        throw const ApiFailure(400, 'invalid_note');
+    }
+  }
+
+  Future<Annotation> add(String bookId, Json input) async {
+    final local = queue;
+    try {
+      final result = await api.get(
+        Operation.readerAddNote,
+        path: {'id': bookId},
+        reader: reader,
+        body: input,
+      );
+      local?.remember(result);
+      return Annotation.fromJson(result);
+    } on ApiFailure catch (e) {
+      if (local == null || !retryNote(e)) rethrow;
+      await local.add(bookId, input, attempted: true);
+      local.local();
+      return Annotation.fromJson({...input, 'bookId': bookId});
+    }
   }
 
   Future<Annotation> create(
@@ -46,33 +120,73 @@ class Annotations {
     if (quote == null || quote.isEmpty) {
       throw ArgumentError('Choose a complete passage');
     }
-    return Annotation.fromJson(
-      await api.get(
-        Operation.readerAddNote,
-        path: {'id': bookId},
-        reader: reader,
-        body: {
-          'href': href,
-          'start': start,
-          'end': end,
-          'quote': quote,
-          'body': body,
-          'id': ?id,
-          'chapter': ?chapter,
-        },
-      ),
-    );
+    return add(bookId, {
+      'href': href,
+      'start': start,
+      'end': end,
+      'quote': quote,
+      'body': body,
+      'chapter': ?chapter,
+      'id': ?id ?? (queue != null ? const Uuid().v4() : null),
+    });
   }
 
-  Future<Annotation> edit(Annotation original, String text) async =>
-      Annotation.fromJson(
-        await api.get(
-          Operation.readerChangeNote,
-          path: {'note': original.id},
-          reader: reader,
-          body: {'body': text, 'expectedRevision': original.revision},
-        ),
-      );
+  Future<Annotation> edit(Annotation original, String text) async {
+    final local = queue;
+    var conflict = false;
+    if (local == null || !local.contains(original.id)) {
+      try {
+        final note = await submit({
+          'kind': 'change',
+          'id': original.id,
+          'body': text,
+          'expectedRevision': original.revision,
+        });
+        local?.remember(note!);
+        return Annotation.fromJson(note!);
+      } on ApiFailure catch (e) {
+        conflict = e.code == 'note_changed';
+        if (local == null || (!conflict && !retryNote(e))) rethrow;
+      }
+    }
+    await local.change(
+      original.bookId,
+      original.id,
+      text,
+      original.revision,
+      original.body,
+      conflict: conflict,
+    );
+    if (!conflict) local.local();
+    return Annotation.fromJson({
+      'id': original.id,
+      'bookId': original.bookId,
+      'body': text,
+      'href': original.href,
+      'chapter': original.chapter,
+      'start': original.start,
+      'end': original.end,
+      'quote': original.quote,
+      'revision': original.revision,
+      'placement': original.placement,
+    });
+  }
+
+  Future<void> remove(Annotation original) async {
+    final local = queue;
+    if (local == null || !local.contains(original.id)) {
+      try {
+        await submit({'kind': 'delete', 'id': original.id});
+        local?.forget(original.id);
+        return;
+      } on ApiFailure catch (e) {
+        if (local == null || !retryNote(e)) rethrow;
+      }
+    }
+    await local.delete(original.bookId, original.id, original.body);
+    local.local();
+  }
+
   Future<List<Json>> revisions(Annotation note) async {
     final data = await api.get(
       Operation.getNotesNoteRevisions,
