@@ -29,6 +29,10 @@ def inspect(page, origin, output, devices):
             page.select_option("#scene", scene)
             page.locator("#reference").evaluate("img => img.decode()")
             page.wait_for_timeout(480)
+            assert page.locator("#scene").input_value() == scene, (display, scene, page.locator("#scene").input_value())
+            assert page.locator("#reference").get_attribute("src").endswith(
+                f"/{display}-{model['scenes'][scene][1]}.png"
+            ), (display, scene)
             _, w, h = model["displays"][model["frames"][display][scene]]
             assert page.locator("iframe").get_attribute("width") == str(int(w))
             assert page.locator("iframe").get_attribute("height") == str(int(h))

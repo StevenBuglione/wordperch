@@ -97,14 +97,21 @@ class _ActiveReaderState extends State<_ActiveReader> {
     onLeave: audio.pause,
     messages: widget.profile.chats,
     report: (name) {
+      // A tour stop may open a thread, switch tabs and open a document in
+      // one build. Report just the requested stop once the frame is visible.
+      final tick = ++reportId;
       final label = initialReport ?? name;
-      initialReport = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) report(label);
+        if (!mounted || tick != reportId) return;
+        initialReport = null;
+        report(label);
       });
     },
   );
-  late String? initialReport = widget.config.checkpoint;
+  int reportId = 0;
+  late String? initialReport = widget.switched
+      ? null
+      : widget.config.checkpoint;
   late Display? frame = widget.config.display;
   late bool still = widget.config.still;
   @override
@@ -150,6 +157,7 @@ class _ActiveReaderState extends State<_ActiveReader> {
         return;
       }
       if (base != null) frame = frameFor(base, name);
+      initialReport = name;
       final target = Scene.values.where((e) => e.name == name).firstOrNull;
       if (target == null) {
         final stop = reviewLinks[name];
