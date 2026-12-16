@@ -2,6 +2,18 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Development container
+
+The development image in `deploy/Dockerfile` now packages the production Flutter reader. Build from the repository root. The test uses a random loopback port, a temporary database and volumes, the existing unprivileged service account and a read-only root filesystem. It requires Docker and Python Playwright with Chromium, WebKit and Firefox.
+
+```sh
+image_id=$(mktemp)
+docker build -f deploy/Dockerfile --iidfile "$image_id" .
+python3 tests/integration/flutter_container.py "$(cat "$image_id")"
+```
+
+The check verifies the files in the image, opens the owner setup page under `/private/reader/`, tests offline install assets and restarts the container with a synthetic owner. It removes its container and volumes and leaves the local image for inspection. The existing `tools/verify install` scenarios also check the Flutter loader and CanvasKit renderer. The [development install](../../deploy/README.md) remains separate from the household rollout.
+
 ## Disposable stock library
 
 Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
@@ -649,7 +661,7 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 ## Rehearsing the build without Compose
 
-Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and removes those modules and Compose plugins from the exported Gradle build. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and uses the same Gradle server-only project selection as the image. The rehearsal also strips the unused Compose plugin declarations from the exported copy. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
 
 The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit startup, reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 

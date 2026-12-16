@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class RepositoryTest(unittest.TestCase):
     def test_gradle_projects_have_build_files(self):
         settings = (ROOT / "settings.gradle.kts").read_text()
-        for group in re.findall(r"^include\(([^)]*)\)", settings, re.MULTILINE):
+        for group in re.findall(r"^[ \t]*include\(([^)]*)\)", settings, re.MULTILINE):
             for project in re.findall(r'":([^"]+)"', group):
                 with self.subTest(project=project):
                     module = ROOT.joinpath(*project.split(":"))

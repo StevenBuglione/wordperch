@@ -2,6 +2,8 @@
 
 This checkout builds a development image with the browser owner-setup page. See the [implementation status](../docs/v2.0/IMPLEMENTATION_STATUS.md) before using it with a library you depend on.
 
+The [development image](Dockerfile) builds the Flutter release reader and the Kotlin server in separate stages. The web build checks out Flutter 3.47.4 at the pinned release commit, enforces `pubspec.lock` and seals the offline bundle. The server build uses `-Pwordperch.serverOnly=true`. The runtime serves the Flutter reader from `/opt/wordperch/web`. The Playground and test controls stay outside the image. The development image still omits the optional Go agent programs.
+
 For an existing private installation, see [household releases, device updates and recovery](household/README.md).
 
 ## Start and claim

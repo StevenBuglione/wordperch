@@ -25,13 +25,8 @@ def export(directory):
     if (ROOT / ".android-sdk").is_dir():
         (directory / ".android-sdk").symlink_to((ROOT / ".android-sdk").resolve(), target_is_directory=True)
 
-    settings = directory / "settings.gradle.kts"
-    content = settings.read_text()
-    hosts = 'include(":apps:android", ":apps:web-kmp", ":apps:connector", ":apps:personal")'
-    compose = 'include(":ui:tokens", ":ui:kit", ":ui:screens", ":ui:catalog")'
-    if content.count(hosts) != 1 or content.count(compose) != 1:
-        raise AssertionError("Recheck the client module list before running the rehearsal")
-    settings.write_text(content.replace(hosts, 'include(":apps:connector")').replace(compose, ""))
+    # The Docker build uses the same serverOnly graph with unmodified settings.
+    # Additionally prove that a later deletion of unused Compose plugins is safe.
     for name in ("build.gradle.kts", "build-logic/build.gradle.kts", "gradle/libs.versions.toml"):
         file = directory / name
         file.write_text("".join(line for line in file.read_text().splitlines(keepends=True)
@@ -49,7 +44,7 @@ def run(directory):
     check("node", "--test", "tests/integration/app_assets.test.mjs")
     check(sys.executable, "tools/i18n/flutter_catalog.py", "--check")
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-    check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
+    check(gradle, "-Pwordperch.serverOnly=true", "--console=plain", ":services:server:installDist", ":services:server:distZip",
           ":plugins:open-library:jar", ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
           ":shared:core:desktopTest", ":services:server:test")
     check("tools/dev/flutter-reader")
