@@ -65,6 +65,12 @@ class Installations {
   static const _last = 'last-server';
   Future<void> remember(Uri? server) =>
       vault.write(_last, server?.toString() ?? '');
+  Future<Uri?> savedServer() async {
+    final saved = await vault.read(_last);
+    if (saved == null || saved.isEmpty) return null;
+    return normalizeServer(saved, allowLoopback: allowLoopback);
+  }
+
   Future<Installation> restore() async {
     final state = await channel.invokeMapMethod<String, Object?>(
       'installation',

@@ -14,10 +14,24 @@ import java.util.Objects;
 public class MainActivity extends FlutterActivity {
     private SpeechBridge speech;
     private VoiceBridge voice;
+    private AlertBridge alerts;
+    private MethodChannel inbox;
+
+    @Override
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (inbox != null && "inbox".equals(intent.getStringExtra("wp.open"))) {
+            inbox.invokeMethod("open", null);
+        }
+    }
 
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] permissions, @NonNull int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == AlertBridge.PERMISSION && alerts != null) {
+            alerts.permission(results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED);
+        }
         if (code == VoiceBridge.PERMISSION && voice != null) {
             voice.permission(results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED);
         }
@@ -35,16 +49,29 @@ public class MainActivity extends FlutterActivity {
         speech = null;
         if (voice != null) voice.dispose();
         voice = null;
+        if (alerts != null) alerts.dispose();
+        alerts = null;
+        if (inbox != null) inbox.setMethodCallHandler(null);
+        inbox = null;
         super.cleanUpFlutterEngine(engine);
     }
 
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(welcomed|mode|ask[.]pane|home[.]rows|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|letters|words|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|welcomed|mode|ask[.]pane|home[.]rows|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|letters|words|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");
+        inbox.setMethodCallHandler((call, result) -> {
+            if (!call.method.equals("take")) { result.notImplemented(); return; }
+            Intent intent = getIntent();
+            boolean requested = intent != null && "inbox".equals(intent.getStringExtra("wp.open"));
+            if (requested) intent.removeExtra("wp.open");
+            result.success(requested);
+        });
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);

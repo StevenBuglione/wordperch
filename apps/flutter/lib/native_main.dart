@@ -1,3 +1,4 @@
+import 'native/background_inbox.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
 import 'data/access.dart';
@@ -12,6 +13,12 @@ import 'kit.dart';
 import 'native/installation.dart';
 import 'reader/application.dart';
 import 'reader/components.dart';
+
+@pragma('vm:entry-point')
+Future<void> checkInbox() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await pollInbox();
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

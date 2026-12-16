@@ -3,6 +3,38 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var alerts: AlertBridge?
+  private let inbox = InboxRefresh()
+
+  // FlutterAppDelegate advertises these two optional methods only when
+  // a plugin handles them. Our reader handles both directly.
+  override func responds(to selector: Selector!) -> Bool {
+    if selector == #selector(UIApplicationDelegate.application(_:didReceiveRemoteNotification:fetchCompletionHandler:)) ||
+       selector == #selector(UIApplicationDelegate.application(_:performFetchWithCompletionHandler:)) {
+      return true
+    }
+    return super.responds(to: selector)
+  }
+
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+    alerts?.token(token)
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: token)
+  }
+
+  override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    alerts?.token(nil)
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
+  override func application(_ application: UIApplication, performFetchWithCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+    inbox.check { done($0 ? .newData : .failed) }
+  }
+
+  override func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any],
+                            fetchCompletionHandler done: @escaping (UIBackgroundFetchResult) -> Void) {
+    inbox.check { done($0 ? .newData : .failed) }
+  }
+
   private var voice: VoiceBridge?
   private var speech: SpeechBridge?
 
@@ -10,10 +42,14 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    inbox.register()
+    NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
+        object: nil, queue: .main) { _ in InboxRefresh.schedule() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    alerts = AlertBridge(engineBridge.applicationRegistrar.messenger())
     voice = VoiceBridge(engineBridge.applicationRegistrar.messenger())
     speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
@@ -26,7 +62,7 @@ import UIKit
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
       func displayKey(_ key: String) -> Bool {
-        key.range(of: "^(welcomed|mode|ask[.]pane|home[.]rows|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|letters|words|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
+        key.range(of: "^(alerts[.](device|seen|readDay|remindedDay|book|pref[.]notify[.](newBooks|xray|admin|quiet|whileReading|reminder))|push[.](state|device|registered)|welcomed|mode|ask[.]pane|home[.]rows|fonts[.]kept[.][a-zA-Z0-9_-]{1,186}|saved[.](books|placesListed)|a11y[.](motion|solid|bold|detail|ring|follow)|notes[.]waiting|notes[.]lastReader|(cards|notes)[.]waiting[.]https?://.{1,1024}[.](reader|display)[.].{1,512}|reader[.]way|reader[.]wpm|reader[.]mode[.].{1,512}[.].{1,512}|listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|letters|words|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
       }
       switch call.method {
       case "shareText":

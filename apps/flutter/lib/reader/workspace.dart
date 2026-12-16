@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../domain/study_shortcuts.dart';
 import 'intelligence/activity_button.dart';
@@ -63,6 +64,22 @@ class Workspace extends StatefulWidget {
 class _Workspace extends State<Workspace> {
   late final session = LibrarySession(widget.access, widget.reader);
   Timer? watcher;
+  static const _inbox = MethodChannel('wordperch/inbox');
+  bool get _android =>
+      !widget.access.browser &&
+      !session.api.isDisplay &&
+      defaultTargetPlatform == TargetPlatform.android;
+  Future<void> takeInbox() async {
+    try {
+      final open = await _inbox.invokeMethod<bool>('take');
+      if (open == true && mounted) {
+        await links.visit(const ReaderLocation(['inbox'], 'Inbox'));
+      }
+    } on MissingPluginException {
+      /* No Android notification host. */
+    }
+  }
+
   ReaderNavigation? routes;
   late final links = WorkspaceLinks(
     context,
@@ -214,6 +231,12 @@ class _Workspace extends State<Workspace> {
       if (!mounted) return;
       routes = ReaderNavigation.of(context);
       routes?.visit = links.visit;
+      if (_android) {
+        _inbox.setMethodCallHandler((call) async {
+          if (call.method == 'open') await takeInbox();
+        });
+        unawaited(takeInbox());
+      }
       if (!widget.access.browser) return;
       routes?.root(ReaderLocation.home);
       final scan = widget.takePair?.call();
@@ -259,6 +282,7 @@ class _Workspace extends State<Workspace> {
     resume.dispose();
     homeTab.dispose();
     watcher?.cancel();
+    if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
     session.dispose();
     super.dispose();

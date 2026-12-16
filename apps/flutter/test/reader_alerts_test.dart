@@ -244,6 +244,17 @@ void main() {
       expect(phone.due, isEmpty);
     },
   );
+  test('returning from a background notification does not repeat it', () async {
+    create();
+    await alerts.start();
+    await alerts.enable(true);
+    local['alerts.seen'] = '${seconds + 3}';
+    await alerts.raise([item(seconds + 1), item(seconds + 3)]);
+    expect(phone.shown, isEmpty);
+    await alerts.raise([item(seconds + 3), item(seconds + 4)]);
+    expect(phone.shown, ['${seconds + 4}']);
+    expect(local['alerts.seen'], '${seconds + 4}');
+  });
   test('paired TVs never subscribe, poll or request permission', () async {
     create(tv: true);
     await alerts.start();

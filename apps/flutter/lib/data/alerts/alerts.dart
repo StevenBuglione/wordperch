@@ -238,6 +238,15 @@ class DeviceAlerts extends ChangeNotifier {
 
   Future<void> raise(List<News> items) => _queue(() async {
     if (_device == null || !enabled) return;
+    // A background engine or push receiver can advance the cutoff while
+    // this foreground session is suspended.
+    final current = await read(const ['alerts.seen']);
+    if (_closed || _leaving) return;
+    final seen = int.tryParse(current['alerts.seen'] ?? '');
+    if (seen == null) return;
+    if (seen > (int.tryParse(_local['alerts.seen'] ?? '') ?? 0)) {
+      _local['alerts.seen'] = '$seen';
+    }
     final fresh = _policy.fresh(items, reading: reading, hour: clock().hour);
     if (fresh == null) return;
     for (final item in fresh.show) {
@@ -267,7 +276,13 @@ class DeviceAlerts extends ChangeNotifier {
     }
     await _try(() => host.watch(false));
     if (host.localReminders) await _try(() => host.reminders([], '', ''));
-    await _try(() => _save({'alerts.book': null}));
+    await _try(
+      () => _save({
+        'alerts.book': null,
+        'alerts.pref.notify.reminder': null,
+        'push.state': null,
+      }),
+    );
   }
 
   @override

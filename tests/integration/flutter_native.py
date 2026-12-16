@@ -4,6 +4,7 @@ import base64
 import json
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -78,11 +79,12 @@ class Device:
         else:
             self.wait("Start reading")
 
-    def upgrade(self):
+    def upgrade(self, db, book):
         # Fresh disposable install only. The default Kotlin glass shader
         # crashes the host SwiftShader process on API 36 during rollback.
         # Exercise the existing Reduce transparency setting across both apps.
-        preset = b'<map><string name="a11y.solid">on</string></map>'
+        preset = (b'<map><string name="a11y.solid">on</string>'
+                  b'<string name="alerts.device">on</string><string name="alerts.seen">1</string></map>')
         self.shell("run-as", self.app, "mkdir", "-p", "shared_prefs")
         self.shell("run-as", self.app, "sh", "-c",
                    "'test ! -e shared_prefs/wordperch.xml && echo " + base64.b64encode(preset).decode() +
@@ -91,6 +93,11 @@ class Device:
         self.tap("books.example.com")
         self.enter(self.wp.origin)
         self.sign_in()
+        self.shell("am", "force-stop", self.app)
+        _, reader = self.wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        self.wp.request("me/preferences", session=reader, method="PUT", body={"values": {
+            "notify.newBooks": "every", "notify.reminder": "21:00", "notify.quiet": "off"
+        }})
         flutter = NATIVE / "emulator-upgrade/reader.apk"
         for step in ("upgrade", "repeat after rollback"):
             self.launch(flutter)
@@ -98,6 +105,8 @@ class Device:
                 self.tap("Start reading")
             self.wait("The Lantern")
             self.wait("Library")
+            if step == "upgrade":
+                self.alerts(db, book, reader)
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
                 raise AssertionError("Expected the old cookie jar to be empty")
@@ -157,6 +166,44 @@ class Device:
                 self.sign_in(returning=True)
 
         self.review_offline()
+
+    def alerts(self, db, book, reader):
+        # Check the old device opt-in without contacting a distributor.
+        self.shell("pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
+            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            if ElementTree.fromstring(prefs).findtext("string[@name='push.state']") == "background":
+                break
+            time.sleep(.25)
+        else:
+            raise AssertionError("Expected background delivery without a distributor")
+        assert b"com.wordperch.app.READING_REMINDER" in self.shell("dumpsys", "alarm")
+        self.keys("HOME")
+        time.sleep(2)
+        # This fixture's original added date ages out of the 30-day Inbox.
+        # Give only its synthetic book a fresh date after the fixture signs in.
+        with sqlite3.connect(db) as connection:
+            connection.execute("UPDATE catalog_book SET added_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE book_id=?", (book,))
+        items = self.wp.request("me/inbox", session=reader)[0]["items"]
+        latest = max(n["at"] for n in items if n["unread"] and n["kind"] in ("book", "books"))
+        assert int(ElementTree.fromstring(prefs).findtext("string[@name='alerts.seen']")) < latest
+        assert b"Running job" in self.shell("cmd", "jobscheduler", "run", "-f", APP, "4701")
+        deadline = time.monotonic() + 24
+        while time.monotonic() < deadline:
+            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            if int(ElementTree.fromstring(prefs).findtext("string[@name='alerts.seen']")) >= latest:
+                break
+            time.sleep(.4)
+        else:
+            raise AssertionError("The scheduled check did not consume the synthetic Inbox item")
+        assert b"channel=news" in self.shell("dumpsys", "notification")
+
+        self.shell("am", "start", "-W", "-n", APP + "/.MainActivity", "--es", "wp.open", "inbox")
+        self.wait("Inbox")
+        self.keys("BACK")
+        self.wait("The Lantern")
+        print("Verified reminder, background Inbox delivery and notification intent", flush=True)
 
     def review_offline(self):
         def grade():
@@ -272,13 +319,21 @@ def run():
     parser.add_argument("target", choices=["tv", "upgrade"])
     tv = parser.parse_args().target == "tv"
     apk = NATIVE / "emulator/reader.apk" if tv else APK
-    with tempfile.TemporaryDirectory() as tmp, reading_server(flutter=True) as (wp, book):
+    if not tv:
+        with tempfile.TemporaryDirectory() as out:
+            source = ROOT / "apps/flutter/android/app/src/main/java/com/wordperch/app/PushKeys.java"
+            vector = Path(__file__).with_name("FlutterPushKeys.java")
+            subprocess.run(["javac", "-d", out, source, vector], check=True)
+            subprocess.run(["java", "-cp", out, "com.wordperch.app.FlutterPushKeys"], check=True)
+    fixture = []
+    with tempfile.TemporaryDirectory() as tmp, reading_server(
+            flutter=True, setup_data=lambda db, _: fixture.append(db)) as (wp, book):
         with emulator_app(Path(tmp), tv=tv, apk=apk) as adb:
             device = Device(adb, wp, tv)
             if tv:
                 device.pair(book)
             else:
-                device.upgrade()
+                device.upgrade(fixture[0], book)
 
 
 if __name__ == "__main__":

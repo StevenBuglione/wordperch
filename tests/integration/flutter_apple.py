@@ -16,6 +16,7 @@ HOST = "127.0.0.1"
 COOKIE = "wordperch-reader"
 VALUE = "simulator-fixture"
 READY = Event()
+INBOX = Event()
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -42,6 +43,13 @@ class Fixture(BaseHTTPRequestHandler):
         book = {"id": "example", "title": "The Lantern", "library": "Stories"}
         if path == "/api/v2/me":
             body = {"name": "Synthetic", "id": "demo", "role": "reader"}
+        elif path == "/api/v2/me/preferences":
+            body = {"values": {"notify.newBooks": "every", "notify.reminder": "21:00"}}
+        elif path == "/api/v2/me/push/config":
+            body = {"webPushKey": "", "relay": False}
+        elif path == "/api/v2/me/inbox":
+            body = {"unread": 0, "items": []}
+            INBOX.set()
         elif path == "/api/v2/editions/example-ed/progress":
             # The other device is further along. No position should be submitted.
             body = {"href": "one", "offset": 8, "revision": 2}
@@ -92,6 +100,8 @@ def exercise(port, runtime, kind, name):
             "wordperch.server": f"http://{HOST}:{port}",
             "wordperch.session.cookies": json.dumps([old]),
             "wordperch.welcomed": "1",
+            "wordperch.alerts.device": "on",
+            "wordperch.alerts.seen": "1",
         }))
         for stage in ("import", "restore"):
             READY.clear()
@@ -112,6 +122,18 @@ def exercise(port, runtime, kind, name):
                     time.sleep(.25)
                 updated = json.loads(saved.read_text())
                 assert updated["place"]["offset"] == 8 and updated["texts"] == {"first": text}
+                while plistlib.loads(prefs.read_bytes()).get("wordperch.push.state") != "background":
+                    if time.monotonic() >= deadline:
+                        raise AssertionError("The installed alert preference was not restored")
+                    time.sleep(.25)
+                if stage == "restore":
+                    INBOX.clear()
+                    # The simulator injects this silent wake-up locally. No APNs service or production token.
+                    subprocess.run(["xcrun", "simctl", "push", identifier, BUNDLE, "-"],
+                                   input='{"aps":{"content-available":1}}', text=True, check=True, timeout=20)
+                    if not INBOX.wait(25):
+                        raise AssertionError("Background wake did not reach the authenticated Inbox")
+                    print(name, "background Inbox check passed", flush=True)
                 time.sleep(2)
             finally:
                 sim("io", identifier, "screenshot", BUILD / f"device-check/{name}-{stage}.png")

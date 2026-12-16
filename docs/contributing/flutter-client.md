@@ -102,6 +102,10 @@ Alerts on this device is separate from the account’s choices for new books, X-
 
 The browser keeps the earlier worker’s Inbox target. Sign-out removes the server registration and browser subscription before clearing the session. A browser that never received permission skips subscription lookup. The local worker and offline shell stay under the existing reader origin.
 
+Android restores the existing alarm identities, UnifiedPush keys and registration. The periodic job remains available without a distributor. iOS uses local reminders, background fetch and the existing conditional relay. The OS decides when to wake the client. Neither host requests notification permission during a wake. The background engine reads the protected session and checks the Inbox through the same Kotlin API. A pending legacy sign-out or re-import prevents that check. The foreground reader rereads the delivery cutoff before showing news. Sign-out cancels the local schedule and background work.
+
+The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
+
 Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable Kotlin server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
 
 ## Connected accounts
@@ -271,7 +275,7 @@ Author pages filter large catalogs locally. The series page uses the server’s 
 
 The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
 
-Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. OS delivery and local scheduling are still pending. Only a reader session offers linking additional libraries, clearing Ask history and editing goals or finish dates. TV uses the paired display endpoints.
+Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing Ask history and editing goals or finish dates. TV uses the paired display endpoints.
 
 ## Code map
 
