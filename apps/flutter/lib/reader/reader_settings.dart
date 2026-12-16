@@ -1,3 +1,5 @@
+import '../data/release.dart';
+import 'settings/version.dart';
 import 'settings/summary.dart';
 import 'activity_page.dart';
 import 'settings/frame.dart';
@@ -304,10 +306,15 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                     applicationName: 'WordPerch',
                   ),
                 ),
-              ]),
+                VersionDetails(session.api),
+              ], summary: appLabel),
             ],
             widget.header,
             name,
+            tvFooter: w.settingsTvVersion(
+              appLabel,
+              style?.settings.serverName ?? session.api.server.authority,
+            ),
           ),
         );
       },

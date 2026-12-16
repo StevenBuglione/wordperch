@@ -266,6 +266,7 @@ Api fixture({
           ],
         },
 
+        'release' => {'version': '0.1.0', 'build': 202},
         'notebook' => {'notes': entries},
         'books/test/bookmarks' => {'bookmarks': <Json>[]},
         'books/test/study' => {'mode': 'progress'},

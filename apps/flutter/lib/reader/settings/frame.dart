@@ -7,10 +7,16 @@ import '../i18n/language.dart';
 import 'menu.dart';
 
 class SettingsFrame extends StatefulWidget {
-  const SettingsFrame(this.sections, this.header, this.name, {super.key});
+  const SettingsFrame(
+    this.sections,
+    this.header,
+    this.name, {
+    required this.tvFooter,
+    super.key,
+  });
   final List<SettingsSection> sections;
   final Widget header;
-  final String name;
+  final String name, tvFooter;
 
   @override
   State<SettingsFrame> createState() => _SettingsFrameState();
@@ -115,7 +121,21 @@ class _SettingsFrameState extends State<SettingsFrame> {
                           }
                           return KeyEventResult.ignored;
                         },
-                        child: menu,
+                        child: tv
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: menu),
+                                  gap(12),
+                                  text(
+                                    widget.tvFooter,
+                                    24,
+                                    color: muted,
+                                    lines: 2,
+                                  ),
+                                ],
+                              )
+                            : menu,
                       ),
                     ),
                     SizedBox(
