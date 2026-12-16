@@ -183,8 +183,12 @@ class Device:
     def pair(self, book):
         self.launch()
         self.wait("Connect to your library")
-        self.keys("DPAD_DOWN", "DPAD_CENTER")
-        self.enter(self.wp.origin)
+        # Down focuses the field and opens the TV keyboard. Center at
+        # that point can type the highlighted key before the address.
+        self.keys("DPAD_DOWN")
+        self.shell("input", "text", self.wp.origin)
+        self.wait(self.wp.origin)
+        self.keys("ENTER")
         code, _ = self.wait("pairing code", "[A-Z0-9]{8}")
         wp = self.wp
         _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
