@@ -155,13 +155,14 @@ def verify():
                 click(page, "Home")
             click(page, "Account")
             click(page, "Settings")
-            click(page, "Preferences Library, updates and quiet hours")
+            page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             if page == first:
                 click(page, "Quiet hours 10 PM to 7 AM")
                 click(page, "9 PM to 7 AM")
             expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
-            click(page, "Back")
-            click(page, "Back")
+            if page.viewport_size["width"] < 600:
+                click(page, "Back")
+            click(page, "Home")
             click(page, "Account")
             click(page, "Sign out")
             expect(button(page, "Sign in")).to_be_visible()

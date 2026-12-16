@@ -4,11 +4,19 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 
 ## Interface language
 
-Settings → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
+Settings → Personalize → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
 
 Run `python3 tools/i18n/flutter_catalog.py` after changing the shared interface catalogs or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Keep the shared catalogs available when retiring Compose. Some dynamic messages and status labels still need translation.
 
 `tests/integration/flutter_language.py` exercises the release reader in Chromium and WebKit with a disposable server. The Android and Apple simulator checks also exercise native preference restoration.
+
+## Settings
+
+On phones, open the account card or choose a category from the grouped list. Tablets and web keep primary navigation above the category list and the active panel. On TV, move down the category list to preview a section, press Right or Select to enter and Left to return. The signed-in reader and paired display use their existing account permissions. Administration opens separately after the owner check.
+
+Reading speed changes time estimates. The Focus pace, Listen speed and player progress switch keep their own device keys. Voice and Ask has the speech sample and Ask history preference. Notifications has quiet hours and alerts. Notes and export leads to Notebook and personal backups. Account contains sign-out and profile deletion. The library label follows the public showcase name and uses the existing `serverName` preference.
+
+Run `flutter test test/reader_settings_test.dart` in `apps/flutter` for the twelve layout presets, speed isolation and TV focus. Use the release browser tests in `tests/integration` for sign-out, language, notifications, archives and credential boundaries.
 
 ## First use and reading modes
 
@@ -30,7 +38,7 @@ Run `tests/integration/flutter_home.py --library --screens <new-directory>` to c
 
 Library’s filters open Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
 
-Settings → Home reads and writes the existing device key `home.rows`. A leading themed row follows the reading rows. A reader’s own rows follow Up next, or precede Recently added when Up next is hidden. Settings → Reading uses `reader.wpm` for times and smart shelf filtering. Focus speed and speech rate remain independent.
+Settings → Personalize → Home reads and writes the existing device key `home.rows`. A leading themed row follows the reading rows. A reader’s own rows follow Up next, or precede Recently added when Up next is hidden. Settings → Reading uses `reader.wpm` for times and smart shelf filtering. Focus speed and speech rate remain independent.
 
 Run `python3 tests/integration/flutter_shelves.py` with the release browser build and packaged server for a round trip through smart shelf creation, filtering, editing and deletion. Flutter tests cover all display presets, ordering, paired restrictions and list request formats. The synthetic library does not establish write compatibility with a live Kavita account.
 
@@ -233,7 +241,7 @@ Run `tests/integration/flutter_loans.py` with the browser test environment. It u
 
 ## Reader fonts
 
-Settings → Fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.
+Settings → Reading → Your fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.
 
 Run `tests/integration/flutter_fonts.py` against the browser build with the same environment as `flutter_reader.py`. It uses the bundled Inter test input on an isolated server to exercise upload, selection, rename, reload and removal. The native file choosers still require hands-on checks.
 

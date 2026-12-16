@@ -175,29 +175,76 @@ void toast(BuildContext context, String label) {
     ..showSnackBar(SnackBar(content: Text(label)));
 }
 
+/// Reuse full pages in the Settings detail column. Routes pushed by the
+/// embedded panel are siblings of this scope and retain their own app bars.
+class DetailHeading extends InheritedWidget {
+  const DetailHeading(this.title, {required super.child, super.key});
+  final String title;
+  @override
+  bool updateShouldNotify(DetailHeading oldWidget) => title != oldWidget.title;
+}
+
 class Subpage extends StatelessWidget {
   const Subpage(this.title, this.child, {super.key, this.actions = const []});
   final String title;
   final Widget child;
   final List<Widget> actions;
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: Tones.of(context).canvas,
-      scrolledUnderElevation: 0,
-      leading: Navigator.canPop(context)
-          ? Center(
-              child: circle(
-                context.words.commonBack,
-                Icons.arrow_back_ios_new,
-                () => Navigator.maybePop(context),
-                flat: true,
+  Widget build(BuildContext context) {
+    final heading = context.dependOnInheritedWidgetOfExactType<DetailHeading>();
+    if (heading != null) {
+      final tv = displayOf(context).couch;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    heading.title,
+                    tv ? 40 : 30,
+                    bold: true,
+                    lines: 2,
+                  ),
+                ),
               ),
-            )
-          : null,
-      title: Text(title),
-      actions: actions,
-    ),
-    body: SafeArea(child: child),
-  );
+              if (actions.isNotEmpty)
+                Flexible(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          gap(tv ? 24 : 12),
+          Expanded(child: child),
+        ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Tones.of(context).canvas,
+        scrolledUnderElevation: 0,
+        leading: Navigator.canPop(context)
+            ? Center(
+                child: circle(
+                  context.words.commonBack,
+                  Icons.arrow_back_ios_new,
+                  () => Navigator.maybePop(context),
+                  flat: true,
+                ),
+              )
+            : null,
+        title: Text(title),
+        actions: actions,
+      ),
+      body: SafeArea(child: child),
+    );
+  }
 }

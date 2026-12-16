@@ -36,10 +36,7 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(wp.origin + "/reader/#/settings")
             accessible(page)
-            expect(button(page, "Back")).to_be_visible()
-            page.mouse.move(width / 2, height * .8)
-            page.mouse.wheel(0, 1160)
-            page.wait_for_timeout(410)
+            choose("Privacy")
             choose("Export your data")
             original = download()
             with ZipFile(BytesIO(original)) as archive:

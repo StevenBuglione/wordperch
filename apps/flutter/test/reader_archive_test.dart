@@ -1,3 +1,4 @@
+import 'support/settings.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -108,7 +109,7 @@ void main() {
           await t.scrollUntilVisible(
             find.text(name),
             145,
-            scrollable: find.byType(Scrollable).first,
+            scrollable: settingsScroll(),
             maxScrolls: 18,
           );
         }
@@ -121,7 +122,7 @@ void main() {
 
       await click(t, 'Account');
       await tap('Settings');
-      await tap('Your data');
+      await tap('Privacy');
       if (d.couch) {
         expect(find.byType(ArchiveActions), findsNothing);
         expect(find.text('Forget a book'), findsNothing);
@@ -140,7 +141,7 @@ void main() {
           await t.scrollUntilVisible(
             option,
             -145,
-            scrollable: find.byType(Scrollable).first,
+            scrollable: settingsScroll(),
           );
         }
         await tap('Markdown files');

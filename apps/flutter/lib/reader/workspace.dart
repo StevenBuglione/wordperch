@@ -87,7 +87,7 @@ class _Workspace extends State<Workspace> {
     read,
     selectLink,
     askLink,
-    () => ReaderSettings(session),
+    settings,
   );
   String? query;
   bool highlights = false;
@@ -411,6 +411,65 @@ class _Workspace extends State<Workspace> {
     });
   }
 
+  Widget settings() => ReaderSettings(
+    session,
+    open: open,
+    notebook: () {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      tab(Destination.notebook, reopen: true);
+    },
+    header: Builder(
+      builder: (context) {
+        final prefs =
+            StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
+        final chats = widget.reader.canAsk;
+        void leave() =>
+            Navigator.of(context).popUntil((route) => route.isFirst);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Row(
+            children: [
+              if (MediaQuery.sizeOf(context).width >= 860)
+                const SizedBox(width: 96),
+              Expanded(
+                child: Center(
+                  child: PrimaryBar(
+                    prefs: prefs,
+                    selected: null,
+                    select: (next) {
+                      leave();
+                      tab(next, reopen: true);
+                    },
+                    homeTab: homeTab,
+                    notebookTab: notebookTab,
+                    chats: chats,
+                    ask: chats && prefs.enabled('ask')
+                        ? NavigationAsk((book, spoken) {
+                            leave();
+                            askFromBar(book, spoken);
+                          })
+                        : null,
+                  ),
+                ),
+              ),
+              circle(
+                context.words.appTabInbox,
+                Icons.notifications_none_rounded,
+                () => showPage<void>(
+                  context,
+                  Inbox(session, open),
+                  location: const ReaderLocation(['inbox'], 'Inbox'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AccountBadge(widget.reader.name, profile),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+
   Future<void> profile() async {
     final item = await showPanel<String>(
       context,
@@ -464,7 +523,7 @@ class _Workspace extends State<Workspace> {
     } else if (item == 'settings') {
       await showPage<void>(
         context,
-        ReaderSettings(session),
+        settings(),
         location: const ReaderLocation(['settings'], 'Settings'),
       );
     }

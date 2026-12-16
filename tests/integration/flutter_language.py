@@ -22,11 +22,14 @@ def verify(engine, width, height):
         try:
             for label in ("Close book", "Back", "Account", "Settings"):
                 click(page, label)
+            choose("^Personalize")
             choose("^Language")
             select("Español", "es")
-            expect(page.get_by_role("heading", name="Ajustes")).to_be_visible()
+            expect(page.get_by_role("heading", name="Personalizar")).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") == "es"
-            click(page, "Atrás")
+            if width < 600:
+                click(page, "Atrás")
+            click(page, "Inicio")
             expect(button(page, "Inicio")).to_be_visible()
             expect(button(page, "Cuaderno")).to_be_visible()
             click(page, "Biblioteca")
@@ -41,9 +44,10 @@ def verify(engine, width, height):
                 click(page, "Inicio")
             click(page, "Cuenta")
             click(page, "Ajustes")
+            choose("^Personalizar")
             choose("^Idioma")
             select("Idioma del dispositivo", "device")
-            expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+            expect(page.get_by_role("heading", name="Personalize")).to_be_visible()
             assert page.evaluate("localStorage.getItem('wordperch.ui.language')") is None
             assert not errors, errors
             print(engine.name, "Spanish, unchanged title, server preference, device default passed", flush=True)

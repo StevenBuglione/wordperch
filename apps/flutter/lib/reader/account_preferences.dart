@@ -31,13 +31,16 @@ const _retention = {
 };
 
 class SyncedPreferences extends StatelessWidget {
-  const SyncedPreferences(this.session, {super.key});
+  const SyncedPreferences(this.session, {this.voice, super.key});
+  final Widget? voice;
   final LibrarySession session;
   @override
   Widget build(BuildContext context) {
     final account = session.account;
     return AccountPanel<Values>(
-      context.words.clientPreferences,
+      voice == null
+          ? context.words.settingsSectionNotifications
+          : context.words.settingsSectionVoiceAsk,
       account.preferences,
       (context, values, update) {
         Widget setting(String key, String title, Values choices) {
@@ -98,39 +101,47 @@ class SyncedPreferences extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            AccountGroup(context.words.appTabLibrary, [
-              setting(
-                'library.missingVolumes',
-                'Missing volumes in a series',
-                const {'show': 'Show', 'hide': 'Hide'},
-              ),
+            if (voice != null) ...[
+              voice!,
               if (session.reader.canAsk && !session.api.isDisplay)
-                setting('ask.keepDays', 'Keep Ask history for', _retention),
-            ]),
-            AccountGroup(context.words.adminUpdates, [
-              setting('notify.newBooks', 'New books', _routes),
-              setting('notify.xray', 'X-Ray guides', _routes),
-              setting(
-                'notify.admin',
-                'Replies from the administrator',
-                _routes,
-              ),
-            ]),
-            AccountGroup(context.words.clientInterruptions, [
-              setting('notify.quiet', 'Quiet hours', _hours),
-              setting('notify.whileReading', 'While reading', const {
-                'hold': 'Hold alerts',
-                'alert': 'Allow alerts',
-              }),
-              setting('notify.reminder', 'Daily reading reminder', const {
-                'off': 'Off',
-                '19:00': '7 PM',
-                '20:00': '8 PM',
-                '21:00': '9 PM',
-                '22:00': '10 PM',
-              }),
-            ]),
-            AlertControls(session.alerts),
+                setting(
+                  'ask.keepDays',
+                  context.words.settingsKeepAskHistory,
+                  _retention,
+                ),
+            ] else ...[
+              AccountGroup(context.words.appTabLibrary, [
+                setting(
+                  'library.missingVolumes',
+                  'Missing volumes in a series',
+                  const {'show': 'Show', 'hide': 'Hide'},
+                ),
+              ]),
+              AccountGroup(context.words.adminUpdates, [
+                setting('notify.newBooks', 'New books', _routes),
+                setting('notify.xray', 'X-Ray guides', _routes),
+                setting(
+                  'notify.admin',
+                  'Replies from the administrator',
+                  _routes,
+                ),
+              ]),
+              AccountGroup(context.words.clientInterruptions, [
+                setting('notify.quiet', 'Quiet hours', _hours),
+                setting('notify.whileReading', 'While reading', const {
+                  'hold': 'Hold alerts',
+                  'alert': 'Allow alerts',
+                }),
+                setting('notify.reminder', 'Daily reading reminder', const {
+                  'off': 'Off',
+                  '19:00': '7 PM',
+                  '20:00': '8 PM',
+                  '21:00': '9 PM',
+                  '22:00': '10 PM',
+                }),
+              ]),
+              AlertControls(session.alerts),
+            ],
           ],
         );
       },
@@ -179,7 +190,7 @@ class YourData extends StatelessWidget {
               leading: const Icon(Icons.visibility_outlined),
               title: Text(context.words.clientWhatAIHasRead),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => showPage<void>(context, _ReadingLog(account)),
+              onTap: () => showPage<void>(context, ReadingLog(account)),
             ),
             if (!account.api.isDisplay && data['asks'] != 0)
               ListTile(
@@ -206,8 +217,8 @@ class YourData extends StatelessWidget {
   );
 }
 
-class _ReadingLog extends StatelessWidget {
-  const _ReadingLog(this.account);
+class ReadingLog extends StatelessWidget {
+  const ReadingLog(this.account, {super.key});
   final ReaderAccount account;
   @override
   Widget build(BuildContext context) => AccountPanel<List<Json>>(

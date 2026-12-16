@@ -1,7 +1,4 @@
-import 'speech_prompt.dart';
 import 'i18n/language.dart';
-import '../domain/reading_pace.dart';
-import 'components.dart';
 import 'package:flutter/material.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
@@ -76,30 +73,6 @@ class Welcome extends StatelessWidget {
       ),
     );
   }
-}
-
-class ReadingSettingsPage extends StatelessWidget {
-  const ReadingSettingsPage({super.key});
-  @override
-  Widget build(BuildContext context) => Subpage(
-    context.words.settingsSectionReading,
-    SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 22),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: const Column(
-            children: [
-              ReadingChoices(),
-              SizedBox(height: 24),
-              _PaceChoice(),
-              SpeechAvailability(),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 class ReadingChoices extends StatelessWidget {
@@ -234,21 +207,6 @@ class ReadingChoice<T> extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _PaceChoice extends StatelessWidget {
-  const _PaceChoice();
-  @override
-  Widget build(BuildContext context) {
-    final style = StyleScope.of(context)!;
-    return ReadingChoice(
-      context.words.settingsReadingSpeed,
-      context.words.settingsReadingSpeedNote,
-      {for (final speed in ReadingPace.choices) speed: '$speed words a minute'},
-      style.settings.pace.wpm,
-      (v) => style.change((s) => s.setPace(v)),
     );
   }
 }

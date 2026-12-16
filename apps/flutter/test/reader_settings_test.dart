@@ -1,0 +1,142 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/components.dart';
+import 'package:wordperch_playground/reader/primary_bar.dart';
+import 'package:wordperch_playground/reader/settings/menu.dart';
+import 'package:wordperch_playground/reader/settings/reading.dart';
+
+import 'library_test.dart' show click;
+import 'reader_language_test.dart' show stored;
+import 'reader_ui_test.dart' show fixture;
+
+Future<Map<String, String>> settings(WidgetTester t, Display d) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(d.w, d.h);
+  addTearDown(t.view.reset);
+  final entries = {
+    'welcomed': '1',
+    'appearance.v1': '{"labels":true,"unknown":123}',
+  };
+  final style = await stored(entries);
+  await t.pumpWidget(
+    ReaderApplication(
+      fixture(
+        tv: d.couch,
+        intercept: (request) async {
+          if (request.url.path.endsWith('/fonts')) {
+            return http.Response('{}', 503);
+          }
+          if (request.url.path.endsWith('/showcase')) {
+            return http.Response('{"name":"Study library"}', 200);
+          }
+          return null;
+        },
+      ),
+      style: style,
+    ),
+  );
+  await t.pumpAndSettle();
+  await click(t, 'Account');
+  await tap(t, 'Settings');
+  return entries;
+}
+
+Future<void> tap(WidgetTester t, String label) async {
+  final item = find.text(label).first;
+  await t.ensureVisible(item);
+  await t.pumpAndSettle();
+  await t.tap(item);
+  await t.pumpAndSettle();
+}
+
+Future<void> back(WidgetTester t) async {
+  await t.binding.handlePopRoute();
+  await t.pumpAndSettle();
+}
+
+void main() {
+  for (final d in Display.values) {
+    testWidgets(
+      'Settings layout, reading pace and listening rate on ${d.name}',
+      (t) async {
+        final entries = await settings(t, d);
+        final both = !d.mobile;
+        expect(
+          find.byType(PrimaryBar),
+          both && !d.couch ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(DetailHeading),
+          both ? findsOneWidget : findsNothing,
+        );
+        expect(entries['serverName'], 'Study library');
+        if (d.mobile) {
+          expect(find.text('5-day streak'), findsOneWidget);
+          expect(find.text('5'), findsOneWidget);
+          expect(find.text('Study library'), findsOneWidget);
+          await tap(t, 'Reading');
+          expect(find.byType(SettingsMenu), findsNothing);
+        }
+        expect(find.byType(ReadingSettingsPage), findsOneWidget);
+        expect(t.widget<Switch>(find.byType(Switch).first).value, isFalse);
+        await tap(t, 'Reading speed');
+        await tap(t, '300 words a minute');
+        expect(entries['reader.wpm'], '300');
+        expect(entries['reader.focusWpm'], isNull);
+        expect(entries['listen.rate'], isNull);
+        await t.ensureVisible(find.byType(Switch).first);
+        await t.pumpAndSettle();
+        await t.tap(find.byType(Switch).first);
+        await t.pumpAndSettle();
+        final prefs = jsonDecode(entries['appearance.v1']!) as Map;
+        expect(prefs['playerProgress'], true);
+        expect(prefs['unknown'], 123);
+        if (d.mobile) await back(t);
+        await tap(t, 'Voice and Ask');
+        await tap(t, 'Speed');
+        await tap(t, '1.2×');
+        expect(entries['listen.rate'], '1.2');
+        expect(entries['reader.wpm'], '300');
+        expect(entries['reader.focusWpm'], isNull);
+        if (d.mobile) await back(t);
+        await tap(t, 'Notes and export');
+        if (d.couch) expect(find.text('Export your data'), findsNothing);
+        await tap(t, 'Open your Notebook');
+        expect(find.byType(SettingsMenu), findsNothing);
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pumpAndSettle();
+      },
+    );
+  }
+  testWidgets(
+    'TV moves between categories and options without activating a setting',
+    (t) async {
+      final entries = await settings(t, Display.tv);
+      Future<void> key(LogicalKeyboardKey key) async {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+      }
+
+      bool focused(String label) =>
+          Focus.of(t.element(find.text(label).first)).hasFocus;
+      expect(focused('Reading'), isTrue);
+      await key(LogicalKeyboardKey.arrowDown);
+      expect(focused('Personalize'), isTrue);
+      expect(find.text('Show labels'), findsOneWidget);
+      await key(LogicalKeyboardKey.arrowUp);
+      expect(focused('Reading'), isTrue);
+      await key(LogicalKeyboardKey.arrowRight);
+      expect(focused('Dark'), isTrue);
+      await key(LogicalKeyboardKey.arrowLeft);
+      expect(focused('Reading'), isTrue);
+      expect(entries['mode'], isNull);
+    },
+  );
+}

@@ -1,3 +1,4 @@
+import 'support/settings.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,7 +109,7 @@ void main() {
             await t.scrollUntilVisible(
               find.text(name),
               145,
-              scrollable: find.byType(Scrollable).first,
+              scrollable: settingsScroll(),
               maxScrolls: 20,
             );
           }

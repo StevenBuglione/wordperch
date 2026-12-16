@@ -16,9 +16,16 @@ import 'library_session.dart';
 import 'session_host.dart';
 
 class ArchiveActions extends StatefulWidget {
-  const ArchiveActions(this.session, {this.onChange, super.key});
+  const ArchiveActions(
+    this.session, {
+    this.onChange,
+    this.includeFiles = true,
+    this.includeDelete = true,
+    super.key,
+  });
   final Future<void> Function()? onChange;
   final LibrarySession session;
+  final bool includeFiles, includeDelete;
   @override
   State<ArchiveActions> createState() => _ArchiveActions();
 }
@@ -86,19 +93,21 @@ class _ArchiveActions extends State<ArchiveActions> {
     }
     return Column(
       children: [
-        ListTile(
-          leading: const Icon(Icons.file_download_outlined),
-          title: Text(context.words.settingsExportData),
-          subtitle: Text(context.words.settingsExportDataNote),
-          onTap: busy
-              ? null
-              : () => showPage<void>(
-                  context,
-                  ExportPage(widget.session.api),
-                  location: const ReaderLocation(['export'], 'Export'),
-                ),
-        ),
-        if (widget.session.reader.permissions['upload'] != false)
+        if (widget.includeFiles)
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: Text(context.words.settingsExportData),
+            subtitle: Text(context.words.settingsExportDataNote),
+            onTap: busy
+                ? null
+                : () => showPage<void>(
+                    context,
+                    ExportPage(widget.session.api),
+                    location: const ReaderLocation(['export'], 'Export'),
+                  ),
+          ),
+        if (widget.includeFiles &&
+            widget.session.reader.permissions['upload'] != false)
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
             title: Text(context.words.settingsImportExport),
@@ -114,12 +123,13 @@ class _ArchiveActions extends State<ArchiveActions> {
               child: Text(message!),
             ),
           ),
-        ListTile(
-          leading: const Icon(Icons.person_remove_outlined),
-          title: Text(context.words.settingsDeleteProfile),
-          subtitle: Text(context.words.settingsDeleteProfileNote),
-          onTap: busy ? null : remove,
-        ),
+        if (widget.includeDelete)
+          ListTile(
+            leading: const Icon(Icons.person_remove_outlined),
+            title: Text(context.words.settingsDeleteProfile),
+            subtitle: Text(context.words.settingsDeleteProfileNote),
+            onTap: busy ? null : remove,
+          ),
       ],
     );
   }

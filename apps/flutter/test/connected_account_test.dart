@@ -1,3 +1,4 @@
+import 'support/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -18,7 +19,7 @@ void main() {
           await t.scrollUntilVisible(
             find.text(name),
             160,
-            scrollable: find.byType(Scrollable).first,
+            scrollable: settingsScroll(),
             maxScrolls: 8,
           );
         }
@@ -60,16 +61,16 @@ void main() {
       await click(t, 'Account');
       await tap('Settings');
       expect(find.text('Administration'), findsNothing);
-      await tap('Preferences');
+      await tap('Notifications');
       await tap('Quiet hours');
       await tap('9 PM to 7 AM');
       expect(find.text('9 PM to 7 AM'), findsOneWidget);
-      await back();
-      await tap('Your data');
+      if (d.mobile) await back();
+      await tap('Privacy');
       await tap('What AI has read');
       expect(find.text('No reading activity from AI.'), findsOneWidget);
       await back();
-      await back();
+      if (d.mobile) await back();
       await tap('Library and server');
       expect(
         find.text('Your libraries'),

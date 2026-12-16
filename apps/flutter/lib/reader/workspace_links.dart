@@ -11,7 +11,7 @@ import 'collections/arrange.dart';
 import 'collections/shelf_page.dart';
 import 'remote_screen.dart';
 import 'accessibility.dart';
-import 'welcome.dart';
+import 'settings/reading.dart';
 import 'device_style.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -193,7 +193,13 @@ class WorkspaceLinks {
           } else if (id == 'home' && StyleScope.of(context) != null) {
             page(const HomeSettings(), 'Home');
           } else if (id == 'reading' && StyleScope.of(context) != null) {
-            page(const ReadingSettingsPage(), 'Reading');
+            page(
+              ReadingSettingsPage(
+                fonts: session.fonts,
+                downloads: session.downloads,
+              ),
+              'Reading',
+            );
           } else if (id == 'accessibility' && StyleScope.of(context) != null) {
             page(const AccessibilityPage(), 'Accessibility');
           } else if (id == 'devices' && !session.api.isDisplay) {

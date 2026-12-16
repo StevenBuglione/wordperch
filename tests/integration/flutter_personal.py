@@ -18,7 +18,10 @@ def verify(engine, width, height):
             page.goto("about:blank")
             page.goto(settings + suffix)
             accessible(page)
-            assert offer not in page.url
+            # The semantics placeholder can be ready before the Dart entry
+            # point. Require the exact cleaned route before the first screen.
+            page.locator("#opening").wait_for(state="detached")
+            assert page.evaluate("location.href") == settings
 
         def desktop(route):
             r = route.request
@@ -27,6 +30,7 @@ def verify(engine, width, height):
             assert not headers.get("cookie") and not headers.get("referer")
             body = r.post_data_json
             if r.url.endswith("/attach"):
+                assert page.evaluate("location.href") == settings
                 assert headers["x-wordperch-tab"] == offer and body == {}
                 calls.append("attach")
                 return route.fulfill(body=tab)
@@ -80,7 +84,7 @@ def verify(engine, width, height):
             assert all(r[2] == "STATUS" for r in calls[1:])
             click(page, "Account")
             click(page, "Settings")
-            named("Intelligence.*AI accounts and permissions").click()
+            named("Intelligence( Models and privacy)?").click()
             named("ChatGPT On this device · Plan connected").click()
             page.wait_for_timeout(450)
             click(page, "Model capabilities")

@@ -56,7 +56,7 @@ def verify(engine, width, height):
         page.goto(wp.origin + "/reader/#/settings")
         accessible(page)
         try:
-            click(page, "Preferences Library, updates and quiet hours")
+            page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
             click(page, "New books Inbox only")
             click(page, "All devices")
             toggle = page.get_by_role("switch", name=re.compile("^Alerts on this")).first
@@ -77,8 +77,9 @@ def verify(engine, width, height):
             page.get_by_role("button", name=re.compile("^Send a test alert")).first.click()
             page.wait_for_timeout(450)
             assert [c[0] for c in calls] == ["PUT", "POST"]
-            click(page, "Back")
-            click(page, "Back")
+            if page.viewport_size["width"] < 600:
+                click(page, "Back")
+            click(page, "Home")
             click(page, "Account")
             click(page, "Sign out")
             expect(button(page, "Sign in")).to_be_visible()

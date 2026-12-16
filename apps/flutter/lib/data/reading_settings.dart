@@ -85,7 +85,7 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
-          if (book == null) ...['welcomed', 'ui.language'],
+          if (book == null) ...['welcomed', 'ui.language', 'serverName'],
           for (final name in accessibility) 'a11y.$name',
           'mode',
           if (book == null) ...['home.rows', Personalization.key],
@@ -138,6 +138,8 @@ class ReadingSettings {
     _apply({'a11y.$name': choice});
   }
 
+  String get serverName => _values['serverName'] ?? 'Home Library';
+  void rememberServerName(String name) => _apply({'serverName': name});
   String get language => _values['ui.language'] ?? 'device';
   void setLanguage(String value) =>
       _apply({'ui.language': value == 'device' ? null : value});

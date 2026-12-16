@@ -20,7 +20,7 @@ class PrimaryBar extends StatelessWidget {
     this.resume,
   });
   final Personalization prefs;
-  final Destination selected;
+  final Destination? selected;
   final ValueChanged<Destination> select;
   final FocusNode homeTab, notebookTab;
   final bool chats;
@@ -30,7 +30,11 @@ class PrimaryBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tabs = Destination.visible(prefs, phone: d.mobile, chats: chats);
-    final current = tabs.contains(selected) ? selected : Destination.library;
+    final current = selected == null
+        ? null
+        : tabs.contains(selected)
+        ? selected
+        : Destination.library;
     final labels = prefs.enabled('labels');
     final tones = Tones.of(context);
     Widget item(Destination dest, {bool tight = false}) {

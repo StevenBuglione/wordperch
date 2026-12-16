@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import '../domain/personalization.dart';
 import 'components.dart';
+import 'home_settings.dart';
+import 'i18n/language_picker.dart';
+import '../data/reader_account.dart';
 import 'destinations.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 
 class TabSettings extends StatelessWidget {
-  const TabSettings({required this.chats, super.key});
+  const TabSettings({required this.chats, this.account, super.key});
   final bool chats;
+  final ReaderAccount? account;
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
@@ -27,6 +31,17 @@ class TabSettings extends StatelessWidget {
       ListView(
         padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
         children: [
+          if (account case final account?) LanguagePicker(account),
+          ListTile(
+            title: Text(words.settingsHome),
+            subtitle: Text(words.settingsRowOrder),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showPage<void>(
+              context,
+              const HomeSettings(),
+              location: const ReaderLocation(['settings', 'home'], 'Home'),
+            ),
+          ),
           ListTile(
             title: Text(
               words.settingsNavigation,
@@ -81,6 +96,7 @@ class TabSettings extends StatelessWidget {
 class _ArrangeTabs extends StatelessWidget {
   const _ArrangeTabs(this.chats);
   final bool chats;
+
   @override
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;

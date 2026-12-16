@@ -1,0 +1,235 @@
+import 'package:flutter/material.dart';
+import '../../data/offline/downloads.dart';
+import '../../data/reader_fonts.dart';
+import '../../data/reading_settings.dart';
+import '../../domain/reading_pace.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../device_style.dart';
+import '../display_options.dart';
+import '../download_controls.dart';
+import '../home_settings.dart';
+import '../i18n/language.dart';
+import '../spacing_options.dart';
+import '../typefaces.dart';
+import 'options.dart';
+
+class ReadingSettingsPage extends StatelessWidget {
+  const ReadingSettingsPage({this.fonts, this.downloads, super.key});
+  final ReaderFonts? fonts;
+  final Downloads? downloads;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final w = context.words;
+    final style = StyleScope.of(context)!;
+    final look = style.settings;
+    final sizes = {
+      .92: w.settingsSizeSmall,
+      1.0: w.settingsSizeMedium,
+      1.2: w.settingsSizeLarge,
+      1.35: w.settingsSizeLarger,
+    };
+    final scale =
+        sizes.keys
+            .where((size) => (size - look.scale).abs() < .01)
+            .firstOrNull ??
+        1.0;
+    void adjust(String k, String v) => style.change((s) => s.set(k, v));
+    final progress = look.chrome.enabled('playerProgress', fallback: false);
+    return Subpage(
+      w.settingsSectionReading,
+      ListView(
+        padding: EdgeInsets.symmetric(
+          horizontal: d.mobile ? 16 : 0,
+          vertical: d.mobile ? 12 : 0,
+        ),
+        children: [
+          OptionGroup([
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  text(w.settingsPreview, d.couch ? 21 : 12, color: muted),
+                  gap(5),
+                  text(
+                    w.settingsPreviewText,
+                    (d.couch ? 27 : 17) * look.scale,
+                    book: look.serif,
+                    height: 1.32,
+                  ),
+                ],
+              ),
+            ),
+          ]),
+          OptionGroup(title: w.settingsDisplay, note: w.settingsDisplayNote, [
+            Option(
+              w.settingsAppTheme,
+              child: Options(
+                {
+                  Appearance.dark: w.settingsModeDark,
+                  Appearance.paper: w.settingsModePaper,
+                  Appearance.contrast: w.settingsHighContrast,
+                },
+                look.appearance,
+                (v) => style.change((s) => s.chooseAppearance(v)),
+              ),
+            ),
+            Option(
+              w.settingsTextSize,
+              hint: w.settingsTextSizeNote,
+              child: Options(
+                sizes,
+                scale,
+                (v) => adjust('textScale', v.toString()),
+              ),
+            ),
+            OptionPicker(
+              w.settingsReadingSpeed,
+              {
+                for (final n in ReadingPace.choices)
+                  n: w.settingsWordsAMinute(n),
+              },
+              look.pace.wpm,
+              (v) => style.change((s) => s.setPace(v)),
+              hint: w.settingsReadingSpeedNote,
+            ),
+            Option(
+              w.settingsPlayerProgress,
+              hint: d.couch
+                  ? w.settingsPlayerProgressNoteTv
+                  : w.settingsPlayerProgressNote,
+              trailing: Switch(
+                value: progress,
+                onChanged: (v) => style.change(
+                  (s) => s.setChrome(s.chrome.change('playerProgress', v)),
+                ),
+              ),
+            ),
+            if (!d.couch)
+              Option(
+                w.settingsReadingWay,
+                hint: w.settingsReadingWayNote,
+                child: Options(
+                  {
+                    ReadingWay.focus: w.readerChromeModeFocus,
+                    ReadingWay.listen: w.readerChromeModeListen,
+                    ReadingWay.page: w.readerChromeModePage,
+                  },
+                  look.way,
+                  (v) => style.change((s) => s.chooseWay(v)),
+                ),
+              ),
+          ]),
+          OptionGroup(title: w.settingsThePage, [
+            Option(
+              w.settingsPage,
+              hint: w.settingsPageNote,
+              child: Options(
+                {
+                  for (final t in PageTone.values)
+                    t.name: t.name[0].toUpperCase() + t.name.substring(1),
+                },
+                look.get('theme') ?? 'night',
+                (v) => adjust('theme', v),
+              ),
+            ),
+            // The lower half of this list is lazy. Do not start a font
+            // request until its FutureBuilder is mounted to handle errors.
+            Builder(
+              builder: (context) => FutureBuilder(
+                future: fonts?.ensure(),
+                builder: (context, data) {
+                  final entries = {
+                    'newsreader': 'Newsreader',
+                    'inter': 'Inter',
+                    if (data.hasData)
+                      for (final name in data.data!.families.keys)
+                        'font:$name': name,
+                  };
+                  return OptionPicker(
+                    w.settingsTypeface,
+                    entries,
+                    look.get('font') ?? 'newsreader',
+                    (v) => adjust('font', v),
+                  );
+                },
+              ),
+            ),
+            for (final e in spacingChoices(look, w).entries)
+              Option(
+                e.value.$1,
+                child: Options(e.value.$3, e.value.$2, (v) => adjust(e.key, v)),
+              ),
+            Option(
+              w.settingsAlignment,
+              child: Options(
+                {false: w.settingsAlignLeft, true: w.settingsAlignJustified},
+                look.justify,
+                (v) => adjust('justify', v ? 'on' : 'off'),
+              ),
+            ),
+          ]),
+          if (fonts case final readerFonts?)
+            OptionGroup(title: w.settingsFonts, note: w.settingsFontsNote, [
+              Option(
+                w.settingsYourFonts,
+                onTap: () => showPage<void>(
+                  context,
+                  Typefaces(readerFonts),
+                  location: const ReaderLocation([
+                    'settings',
+                    'fonts',
+                  ], 'Fonts'),
+                ),
+              ),
+            ]),
+          OptionGroup(title: w.settingsHome, [
+            Option(
+              w.settingsRowOrder,
+              hint: d.couch
+                  ? w.settingsHomeRowsNoteTv
+                  : w.settingsHomeRowsNoteDevice,
+              onTap: () => showPage<void>(
+                context,
+                const HomeSettings(),
+                location: const ReaderLocation(['settings', 'home'], 'Home'),
+              ),
+            ),
+          ]),
+          OptionGroup(title: w.settingsFocus, note: w.settingsFocusNote, [
+            OptionPicker(
+              w.settingsPace,
+              {for (final n in look.speeds) n: w.settingsWordsAMinute(n)},
+              look.speed,
+              (v) => adjust('focusWpm', v.toString()),
+            ),
+            Option(
+              w.settingsWordsAtATime,
+              child: Options(
+                const {1: '1', 2: '2', 3: '3'},
+                look.words,
+                (v) => adjust('focusWords', v.toString()),
+              ),
+            ),
+            SwitchListTile(
+              title: Text(w.settingsFocusPause),
+              subtitle: Text(w.settingsFocusPauseNote),
+              value: look.linger,
+              onChanged: (v) => adjust('focusPause', v ? 'on' : 'off'),
+            ),
+          ]),
+          if (downloads case final saved?)
+            OptionGroup([
+              Option(
+                w.settingsSavedBooks,
+                onTap: () => showPage<void>(context, SavedSettings(saved)),
+              ),
+            ]),
+        ],
+      ),
+    );
+  }
+}
