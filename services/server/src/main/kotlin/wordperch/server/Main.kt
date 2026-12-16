@@ -115,7 +115,10 @@ internal data class WebConfig(val origins: Set<String>, val base: String, val we
         // Keep the release bundle valid for rollback throughout the migration.
         // Only the reader build carries this marker. The Playground cannot serve live users.
         if ("flutter_bootstrap.js" in page) {
-            require("wordperch-flutter-reader" in page && "wordperch.js" !in page &&
+            // The loopback trial and reader must never accept each other's Flutter bundle.
+            val reader = "wordperch-flutter-reader" in page
+            val lab = "wordperch-flutter-voice-lab" in page
+            require(lab == voiceTrial && reader != lab && "wordperch.js" !in page &&
                 listOf("flutter_bootstrap.js", "main.dart.js", "canvaskit/canvaskit.js",
                     "assets/AssetManifest.bin.json", "assets/FontManifest.json").all(::present) &&
                 module(web.resolve("canvaskit/canvaskit.wasm"))) {

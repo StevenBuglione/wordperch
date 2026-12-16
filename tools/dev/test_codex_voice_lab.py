@@ -227,6 +227,19 @@ class VoiceAccounts(unittest.TestCase):
 
 
 class VoiceBoundaries(unittest.TestCase):
+    def test_explicit_cli_cannot_bypass_pin_or_store_location(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "codex"
+            path.write_bytes(b"not a binary")
+            with patch.dict(os.environ, {"WORDPERCH_VOICE_CLI": str(path)}), self.assertRaisesRegex(
+                    RuntimeError, "Review the installed Codex version"):
+                lab["sandbox"]()
+        candidate = Path(sys.executable).resolve()
+        with patch.dict(os.environ, {"WORDPERCH_VOICE_CLI": str(candidate)}), self.assertRaisesRegex(
+                RuntimeError, "Review the installed Codex version"):
+            lab["sandbox"]()
+
+
     def test_voice_session_cannot_preannounce_a_write(self):
         options = lab["realtime_start"]("thread", "offer")
         self.assertEqual(options["transport"], {"type":"webrtc", "sdp":"offer"})

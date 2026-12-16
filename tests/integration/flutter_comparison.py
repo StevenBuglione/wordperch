@@ -6,8 +6,18 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
-def inspect(page, origin, output, devices):
+def inspect(page, origin, output, devices, scenes=None):
     errors = []
+    marks = set()
+
+    def provider_asset(response):
+        path = urlsplit(response.url).path
+        if "/mark-" in path and path.endswith(".svg"):
+            if response.headers.get("content-type", "").split(";")[0] != "image/svg+xml":
+                errors.append(f"Wrong provider image type for {path}")
+            marks.add(path.split("/")[-1])
+
+    page.on("response", provider_asset)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda r: errors.append("Unexpected network request")
             if r.url.startswith(("https:", "http:")) and not r.url.startswith(origin) else None)
@@ -25,7 +35,7 @@ def inspect(page, origin, output, devices):
     for display in devices or model["displays"]:
         page.select_option("#device", display)
         expect(page.locator("#status")).to_be_hidden(timeout=18000)
-        for scene in model["scenes"]:
+        for scene in scenes or model["scenes"]:
             page.select_option("#scene", scene)
             page.locator("#reference").evaluate("img => img.decode()")
             page.wait_for_timeout(480)
@@ -44,8 +54,11 @@ def inspect(page, origin, output, devices):
             assert page.frames[1].locator("flt-glass-pane").count()
             if output:
                 page.locator("main").screenshot(path=output / f"{display}-{scene}.png")
+            assert not errors, (display, scene, errors)
             count += 1
         print(display, count, flush=True)
+    if not scenes or "accounts" in scenes:
+        assert marks == {f"mark-{mark}.svg" for mark in ("openai", "claude", "antigravity", "openrouter")}, marks
     page.set_viewport_size({"width": 390, "height": 844})
     page.select_option("#device", "phone")
     expect(page.locator("#status")).to_be_hidden(timeout=18000)
@@ -72,10 +85,11 @@ if __name__ == "__main__":
     parser.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--devices", nargs="+")
+    parser.add_argument("--scenes", nargs="+", help="Check only these scenes in order, plus the mobile walkthrough")
     args = parser.parse_args()
     with sync_playwright() as p:
         browser = getattr(p, args.engine).launch(headless=True, args=["--enable-unsafe-swiftshader"]
                                                 if args.engine == "chromium" else [])
         inspect(browser.new_page(viewport={"width": 1640, "height": 1000}),
-                args.url.rstrip("/") + "/", args.output, args.devices)
+                args.url.rstrip("/") + "/", args.output, args.devices, args.scenes)
         browser.close()

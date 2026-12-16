@@ -55,6 +55,8 @@ python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --output
 python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --engine webkit --output /tmp/review-webkit
 ```
 
+Add `--scenes accounts connect approval` to either browser command for a focused check of provider artwork and TV focus as the display changes. Run `python3 tests/integration/test_flutter_review_host.py` to check the staged assets and MIME types without a browser.
+
 - `lib/presets.dart` supplies all twelve frame sizes and `lib/catalog/stops.dart` adds the current review mappings to the app, tests and comparison host via `tool/manifest.dart`. The TV new-note step deliberately switches to the private phone frame. The other TV steps use 1920 × 1080.
 - `lib/kit.dart` renders the cover, lighting, typography and controls. The `features/` subdirectories contain the individual feature models and views. Reader, Ask, settings, sample accounts, administration, study and the Notebook review tools live in separate modules. The Notebook uses AppFlowy Editor with local plugins for citations, note links, characters, evidence tables, questions and research views. The review host sends only named scene and motion commands. Sample writing stays in the Flutter session.
 - `check` runs formatting, analysis and Flutter tests. These include the frame layouts, speed and play controls, multiline insertion, directional navigation, a source-to-note flow, simulated voice and private editing. Browser checks validate frame dimensions, reference decoding, app startup, request boundaries, a manual book transition and tour controls. Inspect the captures visually. A successful smoke test alone cannot establish parity.

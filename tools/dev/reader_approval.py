@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Private Linux preview of the Kotlin reader and its independent approval window.
+"""Private Linux preview of the reader and its independent approval window.
 
 The account handler is the normal desktop bridge. The local host alone can answer
 a single review over the launcher's private pipe. No terminal input, callback
@@ -270,14 +270,14 @@ def pending(wp, reader, device, review):
     return task.get("status") == "pending" and task.get("model") == review["model"]
 
 
-def prompt(browser, page, host, wp, reader, device, review):
+def prompt(browser, page, host, wp, reader, device, review, *, flutter=False):
     from playwright.sync_api import Error
     approved = False
     try:
         expected = wp.origin + ("/reader/#/notebook" if host.highlight or host.notes else "/reader/#/settings/intelligence")
         if "requester" in review:
             require(not host.notes and pending(wp, reader, device, review), "Request ended or changed")
-        with review_window(browser, review, host.live, host.highlight) as dialog:
+        with review_window(browser, review, host.live, host.highlight, flutter=flutter) as dialog:
             next_check = 0
             try:
                 while not page.is_closed() and not dialog.is_closed() and time.time() < review["expires"]:
@@ -330,7 +330,7 @@ def companion_reader(browser, host, wp, reader, device):
         phone.wait_for_selector("canvas")
         phone.bring_to_front()
         def end_session(*_):
-            # Closing a browser window need not run Compose disposal. Revoke only
+            # Closing a browser window need not run widget disposal. Revoke only
             # this synthetic session, even while the independent review is open.
             try:
                 wp.request("auth/logout", method="POST", session=second, status=204, timeout=2)
@@ -343,14 +343,16 @@ def companion_reader(browser, host, wp, reader, device):
         raise
 
 
-def run(live, highlight=False, notes=False, companion=False):
+def run(live, highlight=False, notes=False, companion=False, *, flutter=False):
     from playwright.sync_api import Error, sync_playwright
-    require((ASSETS/"wordperch.js").is_file(), "Build the confirmation window first")
+    require(not (live and flutter), "Flutter comparison uses practice only")
+    approval = FLUTTER_REVIEW/"main.dart.js" if flutter else ASSETS/"wordperch.js"
+    require(approval.is_file(), "Build the confirmation window first")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=False, executable_path=shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
         try:
-            with preview(browser, live, highlight, notes=notes, companion=companion) as fixture:
+            with preview(browser, live, highlight, notes=notes, companion=companion, flutter=flutter) as fixture:
                 page, host, wp, reader, device, bridge = fixture
                 ready = False
                 phone = None
@@ -376,7 +378,7 @@ def run(live, highlight=False, notes=False, companion=False):
                         if line.startswith("REVIEW "):
                             require(not asked, "No follow-up permitted")
                             asked = True
-                            prompt(browser, page, host, wp, reader, device, json.loads(line[7:]))
+                            prompt(browser, page, host, wp, reader, device, json.loads(line[7:]), flutter=flutter)
                         else:
                             require(line in ("FINISHED", "STOPPED"), "Unexpected host reply")
         finally:
@@ -387,9 +389,12 @@ if __name__ == "__main__":
     lab_state.start()
     os.umask(0o077)
     resource.setrlimit(resource.RLIMIT_CORE, (0,0))
+    flutter = "--flutter" in sys.argv[1:]
+    if flutter:
+        sys.argv.remove("--flutter")
     require(sys.argv[1:] in (["--practice"], ["--companion"], ["--chatgpt"], ["--highlight"], ["--notes-practice"], ["--notes-chatgpt"]), "Choose a preview")
     try:
         run(sys.argv[1] in ("--chatgpt", "--notes-chatgpt"), sys.argv[1] == "--highlight", sys.argv[1].startswith("--notes-"),
-            companion=sys.argv[1] == "--companion")
+            companion=sys.argv[1] == "--companion", flutter=flutter)
     except Exception:
         sys.exit("WordPerch Personal ended early. Check connected apps if access was granted.")

@@ -59,6 +59,7 @@ def verify(root):
     pattern = rb'<meta name="wordperch-shell" content="([0-9a-f]{64})">'
     releases = re.findall(pattern, html)
     if (len(releases) != 1 or b'<meta name="wordperch-flutter-reader" content="1">' not in html
+            or b"wordperch-flutter-voice-lab" in html
             or b'flutter_bootstrap.js' not in html or b'wordperch.js' in html
             or (root / "wordperch.js").exists()):
         raise ValueError("Unexpected Flutter reader host")

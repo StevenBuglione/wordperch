@@ -9,14 +9,14 @@ enum ProviderMark {
   claude,
   antigravity;
 
-  Widget glyph(double size) => Builder(
+  Widget glyph(double size, {bool tinted = false}) => Builder(
     builder: (context) => SvgPicture.asset(
       'assets/mark-$name.svg',
       width: size,
       height: size,
       excludeFromSemantics: true,
       colorFilter: ColorFilter.mode(
-        this == claude
+        tinted && this == claude
             ? const Color(0xffd97757)
             : DefaultTextStyle.of(context).style.color ?? Colors.white,
         BlendMode.srcIn,
@@ -32,6 +32,6 @@ enum ProviderMark {
       color: const Color(0x20ffffff),
       borderRadius: BorderRadius.circular(12),
     ),
-    child: glyph(24),
+    child: glyph(24, tinted: true),
   );
 }

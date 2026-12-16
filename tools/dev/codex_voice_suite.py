@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the frozen synthetic voice suite and tally redacted turn records.
 
-  codex_voice_suite.py --offline            every offline fault, no account or network
+  codex_voice_suite.py --offline [--flutter] every offline fault, no account or network
   codex_voice_suite.py --live A|B [--keep-signin]
                                             one approved live batch (uses plan allowance)
   codex_voice_suite.py --tally LOG...       recount saved lab output
@@ -44,12 +44,12 @@ def lab(*args):
     return process.wait(), lines
 
 
-def offline():
+def offline(*, flutter=False):
     cases = {case["id"]: case for case in SUITE["cases"]}
     failed = []
     for case in SUITE["cases"]:
         print("\n== %s (%s)" % (case["id"], case["offline"]), flush=True)
-        code, lines = lab(case["offline"])
+        code, lines = lab(case["offline"], *(["--flutter"] if flutter else []))
         turns, _ = records(lines)
         seen = turns[-1] if turns else {}
         ok = (code == 0 and seen.get("outcome") == "successful" and
@@ -117,8 +117,8 @@ if __name__ == "__main__":
         # Reuse the developer's kept lab sign-in. See provider-lab.md.
         sys.argv.remove("--keep-signin")
         os.environ["WORDPERCH_LAB_KEEP_SIGNIN"] = "1"
-    if sys.argv[1:] == ["--offline"]:
-        sys.exit(0 if offline() else 1)
+    if sys.argv[1:] in (["--offline"], ["--offline", "--flutter"]):
+        sys.exit(0 if offline(flutter="--flutter" in sys.argv) else 1)
     if len(sys.argv) == 3 and sys.argv[1] == "--live" and sys.argv[2] in SUITE["live"]["batches"]:
         code, lines = lab("--live-suite", sys.argv[2])
         print()

@@ -88,7 +88,8 @@ def exercise(browser, mode, folder):
         host.send("ALLOW " + "B"*43)
         assert pending(wp, reader, device, review)
         @contextmanager
-        def interact(browser, request, live, highlight=False):
+        def interact(browser, request, live, highlight=False, *, flutter=False):
+            assert not flutter
             assert not highlight and not live and request == review
             with review_window(browser, request, live) as prompt:
                 assert not prompt.context.cookies() and prompt.evaluate("!localStorage.length && !sessionStorage.length")
@@ -418,7 +419,8 @@ def exercise_notes(browser, mode, folder, *, models=False):
         assert not wp.request("me/intelligence/usage", session=reader)[0]
 
         @contextmanager
-        def interact(browser, request, live, highlight=False):
+        def interact(browser, request, live, highlight=False, *, flutter=False):
+            assert not flutter
             assert highlight != models and not live and request == review
             with review_window(browser, request, live, highlight) as prompt:
                 assert not prompt.context.cookies() and prompt.evaluate("!localStorage.length && !sessionStorage.length")
@@ -633,7 +635,8 @@ def exercise_companion(browser, mode, folder):
         assert pending(wp, reader, device, review)
 
         @contextmanager
-        def interact(browser, request, live, highlight=False):
+        def interact(browser, request, live, highlight=False, *, flutter=False):
+            assert not flutter
             assert not live and not highlight
             with review_window(browser, request, live) as prompt:
                 capture(prompt, folder, screen + "-confirm")

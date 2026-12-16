@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:wordperch_playground/features/library/library_tools.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,46 @@ import 'library_test.dart' show visit, click;
 import 'review_test.dart' show button, start;
 
 void main() {
+  testWidgets('landscape account list scrolls independently of its heading', (
+    t,
+  ) async {
+    await visit(t, Display.landscape, Destination.accounts);
+    final header = find.text('Your AI accounts');
+    final origin = t.getTopLeft(header);
+    final first = button('ChatGPT');
+    expect(first.hitTestable(), findsOneWidget);
+    expect(button('Approve once').hitTestable(), findsNothing);
+    await t.drag(first, const Offset(0, -490));
+    await t.pumpAndSettle();
+    expect(button('Approve once').hitTestable(), findsOneWidget);
+    expect(t.getTopLeft(header), origin);
+    expect(button('Back').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('TV autofocus and D-pad scrolling reach the private handoff', (
+    t,
+  ) async {
+    await visit(t, Display.tv, Destination.accounts);
+    final heading = find.text('Your AI accounts');
+    final before = t.getTopLeft(heading);
+    final first = button('ChatGPT');
+    final scale = find
+        .descendant(of: first, matching: find.byType(AnimatedScale))
+        .first;
+    expect(t.widget<AnimatedScale>(scale).scale, 1);
+    for (var i = 0; i < 7; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+    }
+    expect(t.getTopLeft(heading), before);
+    expect(button('Approve once').hitTestable(), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.byType(PrivateHandoff), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   for (final d in Display.values) {
     for (final area in {...accountAreas, Area.catalog, Area.browse}) {
       testWidgets('${d.name} ${area.name} routes and privacy', (t) async {

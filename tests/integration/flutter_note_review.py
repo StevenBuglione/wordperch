@@ -52,7 +52,8 @@ def verify(browser, models):
             assert lab.pending(wp, reader, device, review)
 
             @contextmanager
-            def interact(browser, request, live, highlight):
+            def interact(browser, request, live, highlight, *, flutter):
+                assert flutter
                 assert not live and highlight != models and review == request
                 with review_window(browser, request, False, highlight, flutter=True) as dialog:
                     accessible(dialog)
@@ -61,7 +62,7 @@ def verify(browser, models):
                     yield dialog
 
             with patch.object(lab, "review_window", interact):
-                lab.prompt(browser, page, host, wp, reader, device, review)
+                lab.prompt(browser, page, host, wp, reader, device, review, flutter=True)
             expect(page.get_by_role("heading", name="Your explanation")).to_be_visible()
             with page.expect_response("**/books/*/intelligence/save") as saved:
                 click(page, "Save to Notes")

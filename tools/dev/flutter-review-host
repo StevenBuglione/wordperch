@@ -22,7 +22,7 @@ UNIT = "wordperch-flutter-review-web"
 PORT = 19037
 TYPES = {".html": "text/html; charset=utf-8", ".js": "application/javascript", ".wasm": "application/wasm",
          ".ttf": "font/ttf", ".jpg": "image/jpeg", ".json": "application/json",
-         ".otf": "font/otf", ".png": "image/png", ".css": "text/css",
+         ".otf": "font/otf", ".png": "image/png", ".svg": "image/svg+xml", ".css": "text/css",
          ".frag": "application/octet-stream", ".bin": "application/octet-stream"}
 
 
@@ -103,6 +103,10 @@ def complete_bundle(root):
             for _, image, _ in model["scenes"].values()
         }
         actual = {f.name for f in (root / "reference").glob("*.png") if f.is_file() and f.stat().st_size}
+        marks = root / "flutter/assets/assets"
+        if not all((marks / f"mark-{name}.svg").is_file() and (marks / f"mark-{name}.svg").stat().st_size
+                   for name in ("openai", "claude", "antigravity", "openrouter")):
+            return False
         return actual == expected and all(
             (root / path).is_file() and (root / path).stat().st_size
             for path in ("index.html", "review.js", "review.css", "flutter/index.html", "flutter/main.dart.js")

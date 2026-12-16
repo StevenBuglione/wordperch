@@ -11,7 +11,9 @@ import 'package:web/web.dart' as web;
 import 'data/api.dart';
 import 'reader/application.dart';
 
-Future<void> main() async {
+Future<void> main() => startReader();
+
+Future<void> startReader({Widget Function(Widget)? wrap}) async {
   final personal = takePersonal();
   final here = Uri.base;
   final history = WebHistory();
@@ -64,25 +66,24 @@ Future<void> main() async {
   }
   WidgetsFlutterBinding.ensureInitialized();
   final style = DeviceStyle(await ReadingSettings.open(null));
-  runApp(
-    ReaderApplication(
-      Api(server, client: http.Client(), personal: personal),
-      style: style,
-      history: history,
-      signInCode: result,
-      takePair: review ? link.take : null,
-      takeHandoff: takeHandoff,
-      startPath: review
-          ? const ["settings", "devices"]
-          : pendingSignIn != null
-          ? const ["settings", "intelligence"]
-          : terms
-          ? const ["settings", "openrouter"]
-          : invitation == null
-          ? ReaderLocation.parse(here.fragment).parts
-          : const [],
-      invitation: invitation,
-      navigate: (target) => web.window.location.assign(target.toString()),
-    ),
+  final reader = ReaderApplication(
+    Api(server, client: http.Client(), personal: personal),
+    style: style,
+    history: history,
+    signInCode: result,
+    takePair: review ? link.take : null,
+    takeHandoff: takeHandoff,
+    startPath: review
+        ? const ["settings", "devices"]
+        : pendingSignIn != null
+        ? const ["settings", "intelligence"]
+        : terms
+        ? const ["settings", "openrouter"]
+        : invitation == null
+        ? ReaderLocation.parse(here.fragment).parts
+        : const [],
+    invitation: invitation,
+    navigate: (target) => web.window.location.assign(target.toString()),
   );
+  runApp(wrap?.call(reader) ?? reader);
 }

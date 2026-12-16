@@ -77,12 +77,14 @@ class Press extends StatefulWidget {
     this.radius = 100,
     this.focusNode,
     this.solidFocus = false,
+    this.grow = true,
   });
   final String name;
   final Widget child;
   final VoidCallback run;
   final FocusNode? focusNode;
   final bool solidFocus;
+  final bool grow;
   final double radius;
   final bool first;
   @override
@@ -91,6 +93,7 @@ class Press extends StatefulWidget {
 
 class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
+  bool _focused = false;
   @override
   Widget build(BuildContext context) {
     final tv = MediaQuery.sizeOf(context).width >= 1800;
@@ -108,12 +111,22 @@ class _PressState extends State<Press> {
         },
         onFocusChange: (v) {
           if (tv && mounted) setState(() => focus = v);
+          _focused = v;
           if (v) {
-            Scrollable.ensureVisible(
-              context,
-              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              duration: motion(context, 170),
-            );
+            // TV autofocus can arrive before the incoming route has a size.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !_focused) return;
+              final target = context.findRenderObject();
+              if (target is! RenderBox || !target.attached || !target.hasSize) {
+                return;
+              }
+              Scrollable.ensureVisible(
+                context,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                duration: motion(context, 170),
+              );
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
           }
         },
         onShowHoverHighlight: (v) => setState(() => over = v),
@@ -134,9 +147,9 @@ class _PressState extends State<Press> {
           child: AnimatedScale(
             scale: down
                 ? 0.96
-                : focus && tv
+                : focus && tv && widget.grow
                 ? 1.055
-                : over
+                : over && widget.grow
                 ? 1.025
                 : 1,
             curve: curve,
@@ -154,7 +167,7 @@ class _PressState extends State<Press> {
                         color: Tones.of(context).accent,
                         width: AccessScope.of(context)?.boldRing == true
                             ? (tv ? 5 : 4)
-                            : tv
+                            : tv && widget.grow
                             ? 4
                             : 2,
                       )

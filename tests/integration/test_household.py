@@ -1368,7 +1368,7 @@ esac
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
-    def flutter_candidate(self):
+    def flutter_candidate(self, *, mixed=False):
         web = self.root / "flutter"
         web.mkdir()
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
@@ -1377,8 +1377,15 @@ esac
             path = web / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(source.read_bytes() if source.is_file() else name.encode())
+        if mixed:
+            with (web / "index.html").open("ab") as html:
+                html.write(b'<meta name="wordperch-flutter-voice-lab" content="1">')
         tool["seal"](web)
         return web
+
+    def test_cannot_seal_a_reader_with_the_lab_marker(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected Flutter reader host"):
+            self.flutter_candidate(mixed=True)
 
     def test_flutter_patch_preserves_legacy_rollback_and_nested_assets(self):
         web = self.flutter_candidate()

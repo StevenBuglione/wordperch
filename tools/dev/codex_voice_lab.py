@@ -434,8 +434,10 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, companio
             WORDPERCH_ALLOW_READER_ADMISSION="true", WORDPERCH_ALLOW_PRIVATE_HTTP="true",
             WORDPERCH_KAVITA_URL="http://127.0.0.1:%d"%books.server_port)
         if flutter:
-            require(not voice, "Keep the voice lab separate")
-            env["WORDPERCH_WEB_DIR"] = str(ROOT / "apps/flutter/build/reader")
+            web = ROOT / "apps/flutter/build" / ("voice-lab" if voice else "reader")
+            marker = "wordperch-flutter-voice-lab" if voice else "wordperch-flutter-reader"
+            require(marker in (web / "index.html").read_text(), "Unexpected Flutter build")
+            env["WORDPERCH_WEB_DIR"] = str(web)
         if voice:
             env.update(WORDPERCH_VOICE_TRIAL="1")
         if highlight:
@@ -469,7 +471,8 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, companio
                 demo.stop(process)
                 if voice:
                     del env["WORDPERCH_VOICE_TRIAL"]
-                    env["WORDPERCH_WEB_DIR"] = str(ROOT/"apps/web-kmp/build/dist/wasmJs/productionExecutable")
+                    env["WORDPERCH_WEB_DIR"] = str(ROOT / ("apps/flutter/build/reader" if flutter else
+                                                          "apps/web-kmp/build/dist/wasmJs/productionExecutable"))
                 else:
                     del env["WORDPERCH_NOTES_TRIAL" if notes else "WORDPERCH_HIGHLIGHT_PRACTICE"]
                 process = subprocess.Popen([server],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -490,7 +493,7 @@ def verify(wp, reader, book):
     require(len(rows) == 1 and rows[0]["href"] == "a.xhtml" and rows[0]["offset"] == 0 and
             rows[0]["bookId"] == book and rows[0]["excerpt"] == demo.STORY.split(". ", 1)[0] + ".",
             "Bookmark readback failed")
-    report("Verified one KMP bookmark in WordPerch at the expected location.")
+    report("Verified one reader bookmark in WordPerch at the expected location.")
 
 
 def verify_rollback(wp, reader, book):
@@ -511,7 +514,7 @@ def wait(page, expression, seconds=12):
 
 
 def press(page, label):
-    # The KMP host presents controls through its accessibility tree. Follow the
+    # The reader host presents controls through its accessibility tree. Follow the
     # current button label through layout changes and send a real pointer click.
     page.get_by_role("button", name=label, exact=True).click(force=True, timeout=4500)
 
@@ -542,7 +545,7 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
                                timeout=5000, polling=100)
         require(page.evaluate("wpVoice.phase === 'starting'"), "Audio sender unavailable")
     page.evaluate("wpVoice.event('listening')")
-    report("KMP listening in " + mode + " mode.")
+    report("Reader listening in " + mode + " mode.")
     capture("listening")
     overlap = offline and not withdraw and say == SAY and not heard and (not ambiguous or ambiguous == "incomplete")
     if mode != "mic":
@@ -773,20 +776,22 @@ def exercise(page, fixture, client, mode, capture, interactive, *, ambiguous=Fal
     capture("saved")
 
 
-def check_recovery(page, fixture, endpoint, actions, capture, lost_undo):
+def check_recovery(page, fixture, endpoint, actions, capture, lost_undo, *, flutter=False):
     """The sample has ended. Neither checking nor undoing can authorize a media turn."""
     wp, reader, book = fixture
+    # Match visible reader text, excluding the separate screen-reader announcement.
+    content = page.locator("flt-semantics") if flutter else page
     page.get_by_role("button", name="Check bookmark").wait_for(timeout=4500)
     require(not page.get_by_role("button", name="Undo bookmark").count(), "Undo offered before verification")
     capture("check")
     page.route(endpoint + "receipt", lambda r: r.abort(), times=1)
     press(page, "Check bookmark")
-    page.get_by_text("Couldn’t reach the server.", exact=False).wait_for(timeout=4500)
+    content.get_by_text("Couldn’t reach the server.", exact=False).wait_for(timeout=4500)
     capture("check-offline")
     # A second tap at the same position must not become an unintended Undo.
     check = page.get_by_role("button", name="Check bookmark", exact=True).bounding_box(timeout=2500)
     press(page, "Check bookmark")
-    page.get_by_text("Bookmark verified in The Lantern", exact=True).wait_for(timeout=4500)
+    content.get_by_text("Bookmark verified in The Lantern", exact=True).wait_for(timeout=4500)
     page.wait_for_timeout(110)
     page.mouse.click(check["x"] + check["width"] / 2, check["y"] + check["height"] / 2)
     page.wait_for_timeout(450)
@@ -818,7 +823,7 @@ def check_recovery(page, fixture, endpoint, actions, capture, lost_undo):
         page.route(endpoint + "undo", drop_removal, times=1)
     press(page, "Undo bookmark")
     label = "Removal unconfirmed" if lost_undo else "Bookmark removed"
-    page.get_by_text(label, exact=True).wait_for(timeout=4500)
+    content.get_by_text(label, exact=True).wait_for(timeout=4500)
     capture("removal")
     require(not page.get_by_role("button", name="Undo bookmark").count(), "Removal offered twice")
     page.evaluate("wpVoice.event('bookmark'); wpVoice.event('complete')")
@@ -894,7 +899,7 @@ def run(mode, output, interactive=False, *, case=None, **options):
 
 
 def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, silent=False, recovery=False,
-         lost_undo=False, case, shared=None):
+         lost_undo=False, case, shared=None, flutter=False):
     say, heard = case["say"], case.get("heard")
     withdraw = case["expect"]["recognition"] == "withdrawal"
     no_write = case["expect"]["action"] == "none"
@@ -919,7 +924,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
     if output:
         output.mkdir(mode=0o700, parents=True, exist_ok=True)
     rollback = verify_rollback if offline and not ambiguous and not recovery and not no_write else None
-    with tempfile.TemporaryDirectory() as work, library(voice=True, after_disable=rollback) as fixture, sync_playwright() as pw:
+    with tempfile.TemporaryDirectory() as work, library(voice=True, after_disable=rollback, flutter=flutter) as fixture, sync_playwright() as pw:
         wp, reader, book = fixture
         samples = None
         if mode != "mic":
@@ -972,7 +977,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
             page.bring_to_front()
             page.wait_for_function("window.wpVoice?.mounted", timeout=15000)
             page.wait_for_timeout(650)
-            require(not errors and not mutations, "KMP startup failed")
+            require(not errors and not mutations, "Reader startup failed")
             require(page.evaluate("wpVoice.account==='available' && wpVoice.phase==='ready' && !wpVoice.offer"),
                     "Unexpected automatic connection")
 
@@ -1044,7 +1049,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
         check_after_shutdown = False
 
         def no_write_check():
-            # Close the turn if still open. Kotlin then revokes the one-use grant.
+            # Close the turn if still open. The reader then revokes the one-use grant.
             if not page.is_closed():
                 page.evaluate("window.wpVoice?.event('failed')")
             for _ in range(40):
@@ -1101,10 +1106,10 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                 press(page, "Try sample")
                 wait(page, "wpVoice.phase === 'starting'")
                 page.wait_for_timeout(700)
-                # The actual Compose canvas must follow a system change in the
+                # The actual reader canvas must follow a system change in the
                 # middle of the turn without a reload or another audio request.
                 def moving():
-                    region = dict(x=56, y=198, width=282, height=46)
+                    region = dict(x=56, y=158 if flutter else 198, width=282, height=46)
                     first = page.screenshot(clip=region)
                     page.wait_for_timeout(310)
                     return first != page.screenshot(clip=region)
@@ -1191,7 +1196,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                     report("A confirmation completed after the reply window and stayed muted.")
                 page.evaluate("wpVoice.event('failed')")
                 require(page.evaluate("wpVoice.phase === 'closed'"), "Media teardown failed")
-                require(mutations == ["POST"] and not errors, "Unexpected KMP mutation or error")
+                require(mutations == ["POST"] and not errors, "Unexpected reader mutation or error")
                 verify(*fixture)
                 capture("unconfirmed")
                 report("Ambiguous reply rejected after a verified bookmark.")
@@ -1199,14 +1204,14 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                     raise
             else:
                 require(not ambiguous, "Unexpected voice confirmation")
-            require(mutations == ["POST"] and not errors, "Unexpected KMP mutation or error")
+            require(mutations == ["POST"] and not errors, "Unexpected reader mutation or error")
             if silent:
                 require(not page.evaluate("wpVoice.spoken || wpVoice.played"), "Unexpected spoken confirmation")
             expected_actions = ["prepare", "commit", "receipt"] + (["cancel"] if recovery else [])
             require(actions == expected_actions, "Unexpected bookmark action requests")
             check_after_shutdown = recovery
             report("Verified one grant, one commit and one read-only receipt request.")
-            report("Verified KMP voice flow and teardown on Chromium " + browser.version)
+            report("Verified reader voice flow and teardown on Chromium " + browser.version)
         except VoiceStopped:
             if not interactive:
                 raise
@@ -1257,7 +1262,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                                     "Missing session receipt or verified save")
                         capture("signed-out" if confirmed else "signout-failed")
                         if check_after_shutdown:
-                            check_recovery(page, fixture, endpoint, actions, capture, lost_undo)
+                            check_recovery(page, fixture, endpoint, actions, capture, lost_undo, flutter=flutter)
                             require(not errors and mutations == ["POST"], "Recovery changed another bookmark")
                         if interactive:
                             # Let the reader check the receipt at their own pace.
@@ -1274,7 +1279,7 @@ def _run(mode, output, interactive=False, *, ambiguous=False, interrupt=False, s
                     browser.close()
 
 
-def live_suite(batch, output=None):
+def live_suite(batch, output=None, *, flutter=False):
     """One approved live batch: one managed sign-in, one ephemeral thread per turn, one logout.
     Stops on the conditions frozen in tests/fixtures/voice-suite.json before any live run."""
     plan = SUITE["live"]["batches"][batch]
@@ -1289,7 +1294,7 @@ def live_suite(batch, output=None):
             report("Turn %d of %d • %s" % (number, len(plan), name))
             failure = ""
             try:
-                run("sample", output, case=CASES[name], shared=client, interrupt=name == "interruption")
+                run("sample", output, case=CASES[name], shared=client, flutter=flutter, interrupt=name == "interruption")
             except Exception as exc:
                 failure = str(exc) if type(exc) is RuntimeError else type(exc).__name__
             result = TRACE.get("result") or dict(case=name, outcome="unknown", stopped=client.stopped)
@@ -1326,6 +1331,9 @@ def live_suite(batch, output=None):
 
 if __name__ == "__main__":
     lab_state.start()
+    flutter = "--flutter" in sys.argv[1:]
+    if flutter:
+        sys.argv.remove("--flutter")
     options = {"--offline":"offline", "--offline-screen":"offline", "--offline-interrupt":"offline", "--offline-unconfirmed":"offline", "--offline-incomplete":"offline",
                "--offline-recovery":"offline", "--offline-undo-loss":"offline", "--offline-cancel":"offline",
                "--offline-conflict":"offline", "--offline-negation":"offline", "--offline-silence":"offline",
@@ -1340,13 +1348,13 @@ if __name__ == "__main__":
             sys.exit(0)
         if len(sys.argv) in (3, 4) and sys.argv[1] == "--live-suite":
             require(sys.argv[2] in SUITE["live"]["batches"], "Choose a frozen live batch")
-            results = live_suite(sys.argv[2], Path(sys.argv[3]) if len(sys.argv) == 4 else None)
+            results = live_suite(sys.argv[2], Path(sys.argv[3]) if len(sys.argv) == 4 else None, flutter=flutter)
             sys.exit(0 if len(results) == len(SUITE["live"]["batches"][sys.argv[2]]) else 1)
         require(len(sys.argv) in (2, 3) and sys.argv[1] in options, "Choose a supported voice check")
         flag = sys.argv[1]
         case = next((c for c in SUITE["cases"] if c["offline"] == flag), CASES["save"])
         run(options[flag], Path(sys.argv[2]) if len(sys.argv)==3 else None,
-            flag.startswith("--try-"), case=case, silent=flag == "--offline-screen", interrupt=flag == "--offline-interrupt",
+            flag.startswith("--try-"), case=case, flutter=flutter, silent=flag == "--offline-screen", interrupt=flag == "--offline-interrupt",
             recovery=flag in ("--offline-recovery", "--offline-undo-loss"), lost_undo=flag == "--offline-undo-loss",
             ambiguous={"--offline-unconfirmed": "question", "--offline-late": "late",
                 "--offline-conflict": "conflict", "--offline-incomplete": "incomplete"}.get(flag))
