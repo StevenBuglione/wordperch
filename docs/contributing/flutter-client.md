@@ -384,11 +384,16 @@ Settings opens the server-backed preferences, data counts, AI reading log, admin
 
 The app loads the reader’s own cursor pages and projects pending edits over them. Search accepts ordinary words and exact tags. Filtering by book uses its ID when available. The reader can pin entries, change the sort order, follow a saved passage, inspect history or open the editor. On a paired display, focus previews the note and Select opens its passage. Only a personal reader can start a new note. The selected book’s checkpoint identifies the paragraph. The editor saves its absolute UTF-16 position and the original quote.
 
+Select notes is available to the individual reader. A paired display cannot run it. `domain/proposal` reproduces Kotlin’s on-device suggestions and validates each block against the selected notes. A proposal can use local tag counts but cannot link an unselected note. No provider is involved. The reader reviews the selection, its passages, the source of each change and the before/after text. All switches start off. The text view includes the same changes and reasons for rejection.
+
+`data/note_changes.dart` submits only included edits through the existing note operations. Each edit carries the revision shown. The reader resolves concurrent changes against the newer words. A retry keeps the ID of a created note and skips completed steps. Undo restores previous revisions in reverse order and leaves a subsequently edited note alone. This review and retry state lasts only while the page is open.
+
 Practice uses a temporary list. Again puts a prompt at the end. Only the separate due-card review writes grades. Opening a note or changing its pin requests no explanation.
 
 - Compare Kotlin and Flutter with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the two local browser builds.
-- Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag and a single note write in Chromium and WebKit.
+- Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag, a single note write, a local proposal, explicit acceptance and undo in Chromium and WebKit.
 - Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
+- Run `test/note_proposal_test.dart` and `test/note_proposal_ui_test.dart` for selection, rejection, interruption, conflicts, lost responses and revision-aware undo.
 
 ## Code map
 

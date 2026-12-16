@@ -78,11 +78,13 @@ class NoteBrowser extends StatelessWidget {
     required this.open,
     required this.peek,
     required this.tag,
+    this.chosen,
     super.key,
   });
   final LibrarySession session;
   final NotebookIndex index;
   final NoteSearch? search;
+  final Set<String>? chosen;
   final bool split;
   final Json? focus;
   final ValueChanged<Json> open, peek;
@@ -246,6 +248,7 @@ class NoteBrowser extends StatelessWidget {
                 index,
                 open,
                 session: session,
+                chosen: chosen,
                 selected: split ? focus : null,
                 onHover: tv ? peek : null,
               ),

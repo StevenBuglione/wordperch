@@ -13,6 +13,7 @@ class NoteList extends StatelessWidget {
     this.index,
     this.open, {
     this.selected,
+    this.chosen,
     this.session,
     this.compact = false,
     this.onHover,
@@ -23,6 +24,7 @@ class NoteList extends StatelessWidget {
   final ValueChanged<Json> open;
   final ValueChanged<Json>? onHover;
   final Json? selected;
+  final Set<String>? chosen;
   final bool compact;
   @override
   Widget build(BuildContext context) {
@@ -84,7 +86,8 @@ class NoteList extends StatelessWidget {
             if (focus) onHover?.call(n);
           },
           child: Semantics(
-            selected: active,
+            selected: chosen == null ? active : null,
+            checked: chosen?.contains(note.id),
             child: Press(
               '${note.title} ${note.book}',
               () => open(n),
@@ -94,6 +97,7 @@ class NoteList extends StatelessWidget {
                 dense: dense,
                 same: same,
                 active: active,
+                checked: chosen?.contains(note.id),
                 pinned: index.pins.ids.contains(note.id),
               ),
               radius: tv ? 24 : 18,
@@ -150,10 +154,12 @@ class _NoteRow extends StatelessWidget {
     required this.same,
     required this.active,
     required this.pinned,
+    required this.checked,
   });
   final NoteFacts n;
   final LibrarySession? session;
   final bool dense, same, active, pinned;
+  final bool? checked;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch, t = Tones.of(context);
@@ -185,6 +191,12 @@ class _NoteRow extends StatelessWidget {
       child: Row(
         spacing: tv ? 22 : 15,
         children: [
+          if (checked != null)
+            Icon(
+              checked! ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 24,
+              color: t.ink,
+            ),
           if (hasCover)
             same
                 ? SizedBox(
@@ -245,7 +257,7 @@ class _NoteRow extends StatelessWidget {
               ],
             ),
           ),
-          if (d.mobile && !dense)
+          if (d.mobile && !dense && checked == null)
             Icon(Icons.chevron_right, size: 16, color: t.secondary),
         ],
       ),

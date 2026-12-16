@@ -39,7 +39,7 @@ def verify(engine, width, height):
             click(page, "The Lantern")
             field = page.get_by_role("textbox", name="Note text")
             focus_field(page, field)
-            text = "The key was left by the river. #return"
+            text = "Who kept the lantern lit? #return"
             page.keyboard.type(text)
             expect(field).to_have_value(text)
             assert not any(path.endswith(("/notes", "/progress")) for path in writes), writes
@@ -54,8 +54,36 @@ def verify(engine, width, height):
             expect(button(page, "Edit note")).to_have_count(int(width >= 845))
             assert sum(path.endswith("/notes") for path in writes) == 1, writes
             assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
+            writes.clear()
+            click(page, "Select notes")
+            selected = page.get_by_role("checkbox", name="Chapter 1 The Lantern", exact=True)
+            expect(selected).not_to_be_checked()
+            selected.click()
+            expect(selected).to_be_checked()
+            click(page, "Suggest for 1")
+            click(page, "Suggest changes")
+            click(page, "Show as text")
+            click(page, "Show changes")
+            choice = page.get_by_role("switch").first
+            expect(choice).not_to_be_checked()
+            choice.click()
+            expect(button(page, "Apply 1 change")).to_be_visible()
+            assert not writes, writes
+            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as created:
+                click(page, "Apply 1 change")
+            card = created.value.json()
+            assert created.value.ok and card["body"].endswith("\n\n#flashcard")
+            assert card["id"] != saved.value.json()["id"]
+            assert card["body"].startswith("Who kept the lantern lit?")
+            assert card["quote"] == payload["quote"]
+            with page.expect_response(lambda r: r.request.method == "DELETE") as removed:
+                click(page, "Undo")
+            assert removed.value.ok and removed.value.url.endswith("/notes/" + card["id"])
+            assert len(writes) == 2, writes
+            click(page, "Done")
+            expect(button(page, "Select notes")).to_be_visible()
             assert not errors, errors
-            print(engine.name, "pin reload, saved paragraph, exact tag and one note write passed", flush=True)
+            print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
         except Exception:
             print(page.locator("body").aria_snapshot()[-1450:], flush=True)
             raise

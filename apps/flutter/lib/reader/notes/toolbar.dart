@@ -1,3 +1,4 @@
+import '../../domain/proposal/local.dart';
 import 'package:flutter/material.dart';
 import '../../domain/note_facts.dart';
 import '../../kit.dart';
@@ -14,6 +15,7 @@ class NotesToolbar extends StatelessWidget {
     required this.opening,
     required this.split,
     this.inline,
+    this.chosen,
     super.key,
   });
   final NotebookIndex index;
@@ -21,6 +23,7 @@ class NotesToolbar extends StatelessWidget {
   final ValueChanged<String> tool;
   final bool opening, split;
   final Widget? inline;
+  final int? chosen;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +37,60 @@ class NotesToolbar extends StatelessWidget {
       NoteOrder.chapter => w.notesOrderByChapter,
     };
     final dense = d.short || d.w < 390;
+    if (chosen case final int count) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 5,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              if (due > 0)
+                action(
+                  w.notesDueCount(due, due),
+                  null,
+                  () => tool('review'),
+                  size: 44,
+                ),
+              Expanded(
+                child: Text(
+                  count == 0
+                      ? w.notesChooseToSuggest
+                      : w.notesSelectedCount(count, count),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (count == 0)
+                Flexible(
+                  flex: 2,
+                  child: FilledButton(
+                    onPressed: null,
+                    child: Text(
+                      w.notesSuggestChanges,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  flex: 2,
+                  child: action(
+                    w.notesSuggestFor(count),
+                    Icons.auto_awesome_outlined,
+                    () => tool('suggest'),
+                    primary: true,
+                    size: 44,
+                  ),
+                ),
+              circle(w.notesStopSelecting, Icons.close, () => tool('stop')),
+            ],
+          ),
+          ?inline,
+        ],
+      );
+    }
     return Row(
       spacing: tv
           ? 18
@@ -106,6 +163,8 @@ class NotesToolbar extends StatelessWidget {
               () => tool('practice'),
             ),
         _Options(index, tool),
+        if (create != null && index.catalog.entries.any(selectable))
+          circle(w.notesSelect, Icons.check, () => tool('select')),
         if (create != null)
           if (split)
             action(w.notesNewNote, Icons.add, create!, primary: true, size: 44)
