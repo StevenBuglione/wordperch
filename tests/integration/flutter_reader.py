@@ -110,6 +110,7 @@ def verify():
             click(page, "Back")
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
+            expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
             click(page, "Chats")
             click(page, "New chat")
             expect(button(page, "Send")).to_be_visible()

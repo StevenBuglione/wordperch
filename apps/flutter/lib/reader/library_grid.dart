@@ -1,3 +1,4 @@
+import 'library_controls.dart';
 import 'speech_prompt.dart';
 import 'i18n/language.dart';
 import '../data/api.dart';
@@ -30,7 +31,7 @@ class LibraryGrid extends StatefulWidget {
   final BookAction open;
   final BookAction? read;
   final bool autofocus;
-  final ValueChanged<String>? onSearch;
+  final ValueChanged<String?>? onSearch;
   final String initialQuery;
   @override
   State<LibraryGrid> createState() => _LibraryGrid();
@@ -38,6 +39,46 @@ class LibraryGrid extends StatefulWidget {
 
 class _LibraryGrid extends State<LibraryGrid> {
   final search = TextEditingController();
+  late bool searching = widget.autofocus || widget.initialQuery.isNotEmpty;
+  int facetsVersion = 0;
+  int? shelfCount, listCount, savedCount;
+  Map<String, int> counts = {};
+  Json? syncing;
+  int? total;
+
+  // Optional collections can fail independently of the catalogue page.
+  Future<void> facets() async {
+    final run = ++facetsVersion;
+    Future<void> read(
+      Future<int> Function() query,
+      ValueChanged<int> commit,
+    ) async {
+      try {
+        final count = await query();
+        if (mounted && run == facetsVersion) setState(() => commit(count));
+      } on Exception {
+        /* Keep the last successful count. */
+      }
+    }
+
+    final local = widget.session.downloads;
+    final repo = widget.session.shelves;
+    await Future.wait([
+      read(() async => (await repo.lists()).length, (n) => listCount = n),
+      read(() async {
+        final data = await repo.shelves();
+        return (data['mine'] as List? ?? []).length +
+            (data['shared'] as List? ?? []).length;
+      }, (n) => shelfCount = n),
+      if (local != null && !widget.session.api.isDisplay)
+        read(
+          () async =>
+              (await local.books.list()).where((v) => !v.automatic).length,
+          (n) => savedCount = n,
+        ),
+    ]);
+  }
+
   final scroll = ScrollController();
   String status = 'all', sort = 'added';
   final books = <CatalogBook>[];
@@ -56,6 +97,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     super.initState();
     widget.session.addListener(refresh);
     scroll.addListener(more);
+    unawaited(facets());
     if (widget.initialQuery.isNotEmpty) {
       search.text = widget.initialQuery;
       reset(notify: false);
@@ -83,6 +125,7 @@ class _LibraryGrid extends State<LibraryGrid> {
   }
 
   void refresh() {
+    unawaited(facets());
     if (currentQuery != search.text.trim() || books.isEmpty) {
       reset();
       return;
@@ -100,7 +143,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     timer?.cancel();
     currentQuery = search.text.trim();
     if (mounted && notify) {
-      widget.onSearch?.call(currentQuery);
+      widget.onSearch?.call(searching ? currentQuery : null);
     }
     related = null;
     if (currentQuery.isNotEmpty && status == 'all') {
@@ -167,7 +210,11 @@ class _LibraryGrid extends State<LibraryGrid> {
         String label(SavedEntry e) =>
             (sort == 'title' ? e.book.title : e.book.author ?? '')
                 .toLowerCase();
-        if (sort != 'added') saved.sort((a, b) => label(a).compareTo(label(b)));
+        saved.sort(
+          (a, b) => sort == 'added'
+              ? b.date.compareTo(a.date)
+              : label(a).compareTo(label(b)),
+        );
         return;
       }
       var next = replace ? null : cursor;
@@ -180,6 +227,11 @@ class _LibraryGrid extends State<LibraryGrid> {
           sort: sort,
         );
         if (!mounted || generation != version) return;
+        if (next == null && currentQuery.isEmpty) {
+          if (status == 'all') total = page.total;
+          if (page.counts.isNotEmpty) counts = page.counts;
+          syncing = page.syncing;
+        }
         replacement.addAll(page.books);
         if (page.cursor == next || page.books.isEmpty) {
           next = null;
@@ -188,7 +240,8 @@ class _LibraryGrid extends State<LibraryGrid> {
         next = page.cursor;
       } while (replace && next != null && replacement.length < books.length);
       if (replace) books.clear();
-      books.addAll(replacement);
+      final seen = books.map((b) => b.id).toSet();
+      books.addAll(replacement.where((b) => seen.add(b.id)));
       cursor = next;
     } catch (e) {
       if (version == generation) problem = e;
@@ -197,157 +250,151 @@ class _LibraryGrid extends State<LibraryGrid> {
     }
   }
 
-  Widget menu(
-    String label,
-    IconData icon,
-    Map<String, String> entries,
-    String selected,
-    ValueChanged<String> choose,
-  ) => PopupMenuButton<String>(
-    tooltip: label,
-    icon: Icon(
-      icon,
-      color: selected == entries.keys.first
-          ? Tones.of(context).ink
-          : Tones.of(context).accent,
-    ),
-    initialValue: selected,
-    onSelected: (s) {
-      choose(s);
-      reset();
-    },
-    itemBuilder: (_) => [
-      for (final e in entries.entries)
-        CheckedPopupMenuItem(
-          value: e.key,
-          checked: e.key == selected,
-          child: Text(e.value),
-        ),
-    ],
+  void group(GroupType t) => showPage<void>(
+    context,
+    GroupIndex(widget.session, widget.open, t),
+    location: ReaderLocation([
+      t == GroupType.author ? 'authors' : 'series',
+    ], t == GroupType.author ? 'Authors' : 'Series'),
   );
+
+  void changeSearch(bool next) {
+    searching = next;
+    status = 'all';
+    if (!next) search.clear();
+    reset();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    final inset = libraryInset(context);
     return CustomScrollView(
       controller: scroll,
       slivers: [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(d.inset, 18, d.inset, 22),
+          padding: EdgeInsets.fromLTRB(
+            inset,
+            d.couch
+                ? 74
+                : d.short
+                ? 4
+                : d.mobile
+                ? 14
+                : 2,
+            inset,
+            d.couch
+                ? 58
+                : d.mobile
+                ? 18
+                : 28,
+          ),
           sliver: SliverToBoxAdapter(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (grouping)
-                  Expanded(
-                    child: Text(
-                      status == 'lists'
-                          ? context.words.settingsFeatureLists
-                          : context.words.libraryFilterShelves,
-                      style: TextStyle(fontSize: d.couch ? 32 : 24),
-                    ),
+                if (searching)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: search,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(100),
+                          ],
+                          autofocus: true,
+                          onChanged: (_) {
+                            timer?.cancel();
+                            setState(() => related = null);
+                            timer = Timer(
+                              const Duration(milliseconds: 240),
+                              reset,
+                            );
+                          },
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) {
+                            timer?.cancel();
+                            reset();
+                          },
+                          decoration: InputDecoration(
+                            suffixIcon: search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: context.words.notesClearSearch,
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => suggest(''),
+                                  ),
+                            prefixIcon: d.couch
+                                ? SpeechPrompt(
+                                    context.words.tvSearchVoice,
+                                    (line) => suggest(
+                                      line.characters.take(100).toString(),
+                                    ),
+                                    tv: true,
+                                  )
+                                : const Icon(Icons.search),
+                            hintText: context.words.librarySearchYourLibrary,
+                          ),
+                        ),
+                      ),
+
+                      gap(8),
+                      circle(
+                        context.words.commonCancel,
+                        Icons.close,
+                        () => changeSearch(false),
+                        size: d.couch ? 68 : 46,
+                      ),
+                    ],
                   )
                 else
-                  Expanded(
-                    child: TextField(
-                      controller: search,
-                      inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                      autofocus: widget.autofocus,
-                      onChanged: (_) {
-                        timer?.cancel();
-                        setState(() => related = null);
-                        timer = Timer(const Duration(milliseconds: 240), reset);
-                      },
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) {
-                        timer?.cancel();
-                        reset();
-                      },
-                      decoration: InputDecoration(
-                        suffixIcon: search.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: context.words.notesClearSearch,
-                                icon: const Icon(Icons.close),
-                                onPressed: () => suggest(''),
-                              ),
-                        prefixIcon: d.couch
-                            ? SpeechPrompt(
-                                context.words.tvSearchVoice,
-                                (line) => suggest(
-                                  line.characters.take(100).toString(),
-                                ),
-                                tv: true,
-                              )
-                            : const Icon(Icons.search),
-                        hintText: context.words.librarySearchYourLibrary,
-                      ),
-                    ),
+                  LibraryControls(
+                    counts: {
+                      'all': counts['all'] ?? total,
+                      for (final id in ['reading', 'unread', 'finished'])
+                        id: counts[id],
+                      if (!d.couch &&
+                          widget.read != null &&
+                          ((savedCount ?? 0) > 0 || status == 'saved'))
+                        'saved': savedCount,
+                      if ((listCount ?? 0) > 0 || status == 'lists')
+                        'lists': listCount,
+                      if (!d.couch ||
+                          (shelfCount ?? 0) > 0 ||
+                          status == 'shelves')
+                        'shelves': shelfCount == 0 ? null : shelfCount,
+                    },
+                    selected: status,
+                    sort: sort,
+                    select: (id) {
+                      if (status == id) return;
+                      status = id;
+                      reset();
+                    },
+                    order: (value) {
+                      if (value == sort) return;
+                      sort = value;
+                      reset();
+                    },
+                    search: () => changeSearch(true),
+                    group: group,
                   ),
-                gap(8),
-                menu(
-                  'Reading status',
-                  Icons.tune,
-                  {
-                    'all': 'All books',
-                    if (widget.read != null && widget.session.downloads != null)
-                      'saved': 'Saved',
-                    if (widget.read != null) ...{
-                      'shelves': 'Shelves',
-                      'lists': 'Lists',
-                    },
-                    'reading': 'Reading',
-                    'unread': 'Unread',
-                    'finished': 'Finished',
-                  },
-                  status,
-                  (s) {
-                    status = s;
-                    if (grouping) search.clear();
-                  },
-                ),
-                if (!grouping)
-                  menu(
-                    'Sort books',
-                    Icons.sort,
-                    {
-                      'added': 'Recently added',
-                      'title': 'Title',
-                      'author': 'Author',
-                    },
-                    sort,
-                    (s) => sort = s,
+                if (syncing case final Json progress when !searching)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: text(
+                      context.words.librarySyncing(
+                        progress['done'] ?? 0,
+                        progress['total'] ?? 0,
+                      ),
+                      d.couch ? 22 : 13,
+                      color: muted,
+                    ),
                   ),
               ],
             ),
           ),
         ),
-        if (!grouping && search.text.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: [
-                  for (final t in GroupType.values)
-                    action(
-                      t == GroupType.author
-                          ? context.words.libraryAuthors
-                          : context.words.librarySeries,
-                      null,
-                      () => showPage<void>(
-                        context,
-                        GroupIndex(widget.session, widget.open, t),
-                        location: ReaderLocation([
-                          t == GroupType.author ? 'authors' : 'series',
-                        ], t == GroupType.author ? 'Authors' : 'Series'),
-                      ),
-                      tv: d.couch,
-                      arrow: true,
-                    ),
-                ],
-              ),
-            ),
-          ),
         if (related case final Matches matches)
           SliverToBoxAdapter(
             child: RelatedMatches(

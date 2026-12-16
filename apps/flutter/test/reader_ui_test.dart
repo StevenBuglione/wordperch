@@ -110,6 +110,8 @@ Api fixture({
           'text': layout == 'pdf',
           'series': 'Sky Harbor',
         },
+        'me/lists' => {'lists': <Json>[]},
+        'me/shelves' => {'mine': <Json>[], 'shared': <Json>[]},
         'books/test/next-issue' => {'book': null, 'skipped': <int>[]},
         'me/books/test/marks' => marks,
         'search' => {

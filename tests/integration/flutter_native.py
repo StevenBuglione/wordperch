@@ -316,6 +316,24 @@ class Device:
         self.keys("BACK")
         reported(lambda n: n.get("mode") == "home")
         print("Verified phone open, TV passage, next and previous, and return home", flush=True)
+        # The filter strip is between main navigation and the first cover.
+        # Return to the grid from Details without losing the selected book.
+        self.launch()
+        self.wait("Continue reading")
+        self.keys("DPAD_RIGHT", "DPAD_CENTER")
+        self.wait("The Lantern")
+        self.keys("DPAD_DOWN", "DPAD_DOWN", "DPAD_CENTER")
+        self.wait("Book actions")
+        self.wait("Listen")
+        self.keys("BACK")
+        self.wait("The Lantern")
+        self.keys("DPAD_CENTER")
+        self.wait("Book actions")
+        self.keys("DPAD_CENTER")
+        self.wait("Close book")
+        self.keys("BACK")
+        self.wait("Book actions")
+        print("Verified TV remote Library, details, cover return and reading", flush=True)
         # A fresh launch starts on Home. Follow only the remote, never tap
         # a coordinate, to open the fixture highlight and return to Notes.
         self.launch()

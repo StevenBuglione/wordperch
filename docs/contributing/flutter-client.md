@@ -24,7 +24,11 @@ Settings → Personalize uses the existing device-local `appearance.v1` object. 
 
 Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building both browser distributions. It captures both versions using identical synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
-Library’s filter opens Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
+Library shows the server’s counts for All, Reading, Not started and Finished. Saved and Lists appear when the reader has entries. Shelves stays available to personal devices and appears on a TV with visible shelves. A book’s progress has its own accessibility node so the cover remains a button. The compact layout uses the Search icon to leave room for the scrollable filters.
+
+Run `tests/integration/flutter_home.py --library --screens <new-directory>` to compare the two production grids with the same synthetic library. `test/reader_library_test.dart` exercises all 12 layouts, duplicate IDs, unavailable lists, sorting and search.
+
+Library’s filters open Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
 
 Settings → Home reads and writes the existing device key `home.rows`. A leading themed row follows the reading rows. A reader’s own rows follow Up next, or precede Recently added when Up next is hidden. Settings → Reading uses `reader.wpm` for times and smart shelf filtering. Focus speed and speech rate remain independent.
 

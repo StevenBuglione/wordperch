@@ -171,8 +171,8 @@ class _Workspace extends State<Workspace> {
         tab(Destination.byId(link.key), reopen: true);
       case 'library':
       case 'search':
-        if (link.key == 'search') {
-          query = link.id ?? '';
+        if (link.key == 'search' || query != null) {
+          query = link.key == 'search' ? link.id ?? '' : null;
           libraryEpoch++;
         }
         tab(Destination.library, reopen: true);
@@ -524,7 +524,7 @@ class _Workspace extends State<Workspace> {
       autofocus: query == '',
       initialQuery: query ?? '',
       onSearch: (term) {
-        query = term.isEmpty ? null : term;
+        query = term;
         if (selected == Destination.library) routes?.root(address(selected));
       },
     ),
@@ -637,6 +637,10 @@ class _Workspace extends State<Workspace> {
       canPop: selected == Destination.home,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
+        if (selected == Destination.library && query != null) {
+          selectLink(const ReaderLocation(['library'], 'Library'));
+          return;
+        }
         if (selected == Destination.notebook && highlights) {
           if (highlightView.currentState?.clear() != true) setHighlights(false);
           return;

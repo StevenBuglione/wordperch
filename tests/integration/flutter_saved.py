@@ -52,8 +52,9 @@ def verify(browser, comic=False):
             assert cached and all(url.startswith(wp.origin + "/reader/") and "?" not in url for url in cached)
             click(page, "Back")
             click(page, "Library")
-            click(page, "Reading status")
-            page.get_by_role("menuitemcheckbox", name="Saved", exact=True).click()
+            if page.viewport_size["width"] < 600:
+                click(page, "More filters")
+            click(page, "Saved")
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
             expect(button(page, "Next page")).to_be_visible()
             click(page, "Close book")

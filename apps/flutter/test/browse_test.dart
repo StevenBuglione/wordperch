@@ -23,6 +23,7 @@ void main() {
       await t.pumpWidget(ReaderApplication(fixture(tv: d.couch)));
       await t.pumpAndSettle();
       await click(t, 'Library');
+      await click(t, 'Search');
       await t.enterText(find.byType(TextField).first, 'Arden');
       await t.pump(const Duration(milliseconds: 300));
       await t.pumpAndSettle();

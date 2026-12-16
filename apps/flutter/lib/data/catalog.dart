@@ -76,10 +76,14 @@ class ShelfPage {
       ],
       cursor = data['nextCursor'] as String?,
       total = data['total'] as int?,
+      counts = (data['counts'] as Json? ?? const {}).cast<String, int>(),
+      syncing = data['syncing'] as Json?,
       libraries = (data['libraries'] as List).cast<String>();
   final List<CatalogBook> books;
   final String? cursor;
   final int? total;
+  final Map<String, int> counts;
+  final Json? syncing;
   final List<String> libraries;
 }
 

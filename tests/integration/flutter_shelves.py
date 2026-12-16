@@ -8,8 +8,9 @@ def exercise(page, name):
     click(page, "Close book")
     click(page, "Back")
     click(page, "Library")
-    click(page, "Reading status")
-    page.get_by_role("menuitemcheckbox", name="Shelves", exact=True).first.click()
+    if page.viewport_size["width"] < 600:
+        click(page, "More filters")
+    click(page, "Shelves")
     click(page, "New smart shelf")
 
     def enter(field, text):

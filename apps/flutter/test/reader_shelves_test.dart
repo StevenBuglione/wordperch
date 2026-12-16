@@ -226,10 +226,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Library');
-      await t.tap(find.byTooltip('Reading status'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Shelves'));
-      await t.pumpAndSettle();
+      await click(t, 'Shelves');
       expect(
         button('New smart shelf'),
         d.couch ? findsNothing : findsOneWidget,

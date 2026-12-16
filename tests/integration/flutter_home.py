@@ -1,4 +1,4 @@
-"""Compare production Home or book details on synthetic data using both browser distributions.
+"""Compare production Home, Library or book details on synthetic data using both browser distributions.
 
 The TV app has its own display credentials and is exercised by flutter_native.
 Use an empty local directory for screenshots. Never pass a household origin.
@@ -21,7 +21,7 @@ SIZES = {
 }
 
 
-def inspect(browser, flutter, folder, *, phone, details):
+def inspect(browser, flutter, folder, *, phone, details, library):
     engine = "flutter" if flutter else "kotlin"
     errors = []
     with reading_server(flutter=flutter) as (wp, book):
@@ -40,16 +40,18 @@ def inspect(browser, flutter, folder, *, phone, details):
         for preset, (width, height) in sizes:
             page.set_viewport_size(dict(width=width, height=height))
             if preset == sizes[0][0]:
-                location = "book/" + quote(book, safe="") if details else ""
+                location = "book/" + quote(book, safe="") if details else "library" if library else ""
                 page.goto(wp.origin + "/reader/#/" + location)
                 if flutter:
                     accessible(page)
             short = details and width < 900
-            start = button(page, "Start" if short else "Start reading")
+            start = button(page, "The Lantern" if library else "Start" if short else "Start reading")
             expect(start).to_be_visible(timeout=15000)
             page.wait_for_timeout(800)
             expect(start).to_be_in_viewport()
-            if details:
+            if library:
+                expect(button(page, "Search")).to_be_in_viewport()
+            elif details:
                 expect(button(page, "Listen")).to_be_in_viewport()
                 role = "button" if flutter else "tab"
                 expect(page.get_by_role(role, name="Details", exact=True)).to_be_attached()
@@ -61,7 +63,7 @@ def inspect(browser, flutter, folder, *, phone, details):
         context.close()
 
 
-def run(folder, details=False):
+def run(folder, details=False, library=False):
     folder.mkdir(parents=True, exist_ok=False)
     with sync_playwright() as pw:
         with pw.chromium.launch(
@@ -70,12 +72,14 @@ def run(folder, details=False):
         ) as browser:
             for flutter in (False, True):
                 for phone in (True, False):
-                    inspect(browser, flutter, folder, phone=phone, details=details)
+                    inspect(browser, flutter, folder, phone=phone, details=details, library=library)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", required=True, type=Path)
-    parser.add_argument("--details", action="store_true", help="Compare the same unstarted book on both clients")
+    surface = parser.add_mutually_exclusive_group()
+    surface.add_argument("--library", action="store_true", help="Compare library filters and grid")
+    surface.add_argument("--details", action="store_true", help="Compare the same unstarted book on both clients")
     args = parser.parse_args()
-    run(args.screens, args.details)
+    run(args.screens, args.details, args.library)
