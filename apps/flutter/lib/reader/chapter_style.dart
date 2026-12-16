@@ -51,6 +51,7 @@ class ChapterStyle {
       if (mark.start > body + 2) break;
       body = mark.end + 2;
     }
+    firstBody = body;
     final stop = body < source.length ? source.indexOf('\n', body) : 0;
     if (input.isNotEmpty && (stop < 0 ? source.length : stop) - body > 120) {
       final letter = RegExp(
@@ -80,6 +81,7 @@ class ChapterStyle {
       }
     }
   }
+  late final int firstBody;
   final String source;
   final _annotations = <Annotation>[];
   Annotation? overlap(int start, int end) =>

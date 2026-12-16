@@ -118,8 +118,9 @@ class _Footnotes extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) {
+    final visual = layout.run(start, end);
     final painter = TextPainter(
-      text: layout.span(start, end),
+      text: visual.span,
       textDirection: TextDirection.ltr,
       textScaler: layout.scaler,
       textAlign: layout.alignment,
@@ -129,8 +130,10 @@ class _Footnotes extends StatelessWidget {
       for (final note in notes) {
         final boxes = painter.getBoxesForSelection(
           TextSelection(
-            baseOffset: note.start - start,
-            extentOffset: (note.end - start).clamp(0, end - start),
+            baseOffset: visual.visualIndex(note.start - start),
+            extentOffset: visual.visualIndex(
+              (note.end - start).clamp(0, end - start),
+            ),
           ),
         );
         if (boxes.isEmpty) continue;

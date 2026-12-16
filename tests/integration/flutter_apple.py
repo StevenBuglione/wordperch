@@ -102,6 +102,8 @@ def exercise(port, runtime, kind, name):
             "wordperch.server": f"http://{HOST}:{port}",
             "wordperch.session.cookies": json.dumps([old]),
             "wordperch.welcomed": "1",
+            "wordperch.reader.paragraphs": "small",
+            "wordperch.reader.indent@example": "2.25",
             "wordperch.appearance.v1": json.dumps({"order": ["library", "home", "chats", "notebook"]}),
             "wordperch.alerts.device": "on",
             "wordperch.alerts.seen": "1",
@@ -147,6 +149,10 @@ def exercise(port, runtime, kind, name):
                 sim("terminate", identifier, BUNDLE)
             if plistlib.loads(prefs.read_bytes()).get("wordperch.session.cookies") != "[]":
                 raise AssertionError("Legacy jar was not consumed")
+            restored = plistlib.loads(prefs.read_bytes())
+            if (restored.get("wordperch.reader.indent@example") != "2.25" or
+                    restored.get("wordperch.reader.paragraphs") != "small"):
+                raise AssertionError("Stored page appearance changed")
             print(name, stage, "passed", flush=True)
     finally:
         try:

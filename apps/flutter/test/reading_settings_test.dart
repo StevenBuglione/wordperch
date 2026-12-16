@@ -14,6 +14,10 @@ void main() {
         'reader.theme': 'night',
         'reader.theme@a': 'graphite',
         'reader.spacing@a': 'relaxed',
+        'reader.indent@a': 'medium',
+        'reader.paragraphs@a': '0.7',
+        'reader.indent': '2.25',
+        'reader.paragraphs': 'large',
         'reader.font@a': 'inter',
         'reader.focusFont': 'serif',
         'reader.margins@a': '24',
@@ -46,6 +50,8 @@ void main() {
       expect(a.get('theme'), 'graphite');
       expect(a.inset(30), 24);
       expect(a.spacing, 1.14);
+      expect(a.indent, 1.5);
+      expect(a.paragraphGap, .7);
       expect(a.customized, isTrue);
       a.set('focusWpm', '450');
       a.set('focusWpm', '400');
@@ -53,6 +59,8 @@ void main() {
       final b = await open('b');
       expect(b.get('theme'), 'paper');
       expect(b.scale, 1.10);
+      expect(b.paragraphGap, 1.4);
+      expect(b.indent, 2.25);
       expect(b.speed, 400);
       expect(values.containsKey('reader.focusWpm@a'), isFalse);
       expect((await open('a')).scale, 1.25);
@@ -61,6 +69,8 @@ void main() {
       expect(c.get('theme'), 'graphite');
       expect(c.scale, 1.25);
       expect(c.customized, isFalse);
+      expect(c.paragraphGap, .7);
+      expect(c.indent, 1.5);
       expect(values['reader.layout'], 'scroll');
       expect(values.containsKey('reader.layout@a'), isFalse);
       expect(c.paged, isFalse);

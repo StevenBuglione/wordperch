@@ -18,6 +18,7 @@ import 'review_test.dart' show button;
 Api fixture({
   Future<http.Response?> Function(http.Request)? intercept,
   String? layout,
+  String? chapterText,
   bool ask = true,
   bool tv = false,
   List<Json> entries = const [],
@@ -43,7 +44,7 @@ Api fixture({
     'sourceSha256': 'hash',
     'textVersion': '1',
   };
-  final text = 'A book lies open by the river. ' * 75;
+  final text = chapterText ?? 'A book lies open by the river. ' * 75;
   final block = {
     'id': 'b',
     'href': 'a',
@@ -276,7 +277,7 @@ Api fixture({
         'note-drafts' => {'drafts': <Json>[]},
         _ => throw StateError('Unexpected $path'),
       };
-      return http.Response(jsonEncode(data), 200);
+      return http.Response.bytes(utf8.encode(jsonEncode(data)), 200);
     }),
   );
 }

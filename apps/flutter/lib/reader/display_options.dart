@@ -188,11 +188,6 @@ class DisplayOptions extends StatelessWidget {
                 }, '2'),
             ],
             SpacingOptions(look, r.adjust),
-            choices(context.words.readerLayoutMargins, 'margins', const {
-              'narrow': 'Narrow',
-              'normal': 'Normal',
-              'wide': 'Wide',
-            }, 'normal'),
             SwitchListTile(
               title: Text(context.words.clientDropCaps),
               value: look.dropCaps,

@@ -1,59 +1,105 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 
-enum Spacing {
-  lines(
-    'Line spacing',
-    'spacing',
-    {
-      'compact': 'Compact',
-      'normal': 'Normal',
-      'relaxed': 'Relaxed',
-      'airy': 'Airy',
-    },
-    .8,
-    1.8,
-    .02,
-  ),
-  letters(
-    'Letter spacing',
-    'letters',
-    {
-      'tight': 'Tight',
-      'normal': 'Normal',
-      'loose': 'Loose',
-      'looser': 'Looser',
-    },
-    -.05,
-    .2,
-    .01,
-  ),
-  words(
-    'Word spacing',
-    'words',
-    {'normal': 'Normal', 'wide': 'Wide', 'wider': 'Wider'},
-    -.1,
-    .6,
-    .05,
-  );
+/// Presets shown in the Page menu are the same keys used by Display Options.
+Map<String, (String, String, Map<String, String>)> spacingChoices(
+  ReadingSettings look,
+  ReaderStrings w,
+) {
+  String stored(String key) => look.get(key) ?? 'normal';
+  return {
+    'spacing': (
+      w.readerLayoutLineSpacing,
+      stored('spacing'),
+      {
+        'compact': w.readerLayoutCompact,
+        'normal': w.readerLayoutNormal,
+        'relaxed': w.readerLayoutRelaxed,
+        'airy': w.readerLayoutAiry,
+      },
+    ),
+    'paragraphs': (
+      w.readerLayoutParagraphSpacing,
+      look.get('paragraphs') ?? 'book',
+      {
+        'book': w.readerLayoutBook,
+        'none': w.readerLayoutNone,
+        'small': w.readerLayoutSmall,
+        'large': w.readerLayoutLarge,
+      },
+    ),
+    'indent': (
+      w.readerLayoutIndent,
+      look.get('indent') ?? 'book',
+      {
+        'book': w.readerLayoutBook,
+        'small': w.readerLayoutIndentSmall,
+        'medium': w.readerLayoutIndentMedium,
+        'large': w.readerLayoutIndentLarge,
+      },
+    ),
+    'margins': (
+      w.readerLayoutMargins,
+      stored('margins'),
+      {
+        'narrow': w.readerLayoutMarginsNarrow,
+        'normal': w.readerLayoutNormal,
+        'wide': w.readerLayoutMarginsWide,
+      },
+    ),
+    'letters': (
+      w.readerLayoutLetterSpacing,
+      stored('letters'),
+      {
+        'tight': w.readerLayoutTight,
+        'normal': w.readerLayoutNormal,
+        'loose': w.readerLayoutLoose,
+        'looser': w.readerLayoutLooser,
+      },
+    ),
+    'words': (
+      w.readerLayoutWordSpacing,
+      stored('words'),
+      {
+        'normal': w.readerLayoutNormal,
+        'wide': w.readerLayoutWordsWide,
+        'wider': w.readerLayoutWordsWider,
+      },
+    ),
+  };
+}
 
-  const Spacing(
-    this.label,
-    this.key,
-    this.labels,
-    this.low,
-    this.high,
-    this.step,
-  );
-  final String label, key;
-  final Map<String, String> labels;
+enum Spacing {
+  lines('spacing', .8, 1.8, .02),
+  paragraphs('paragraphs', 0, 3, .1),
+  indent('indent', 0, 4, .25),
+  margins('margins', 8, 120, 4),
+  letters('letters', -.05, .2, .01),
+  words('words', -.1, .6, .05);
+
+  const Spacing(this.key, this.low, this.high, this.step);
+  final String key;
   final double low, high, step;
   double value(ReadingSettings settings) => switch (this) {
     lines => settings.spacing,
+    paragraphs => settings.paragraphGap ?? .8,
+    indent => settings.indent,
+    margins => double.tryParse(settings.get(key) ?? '')?.clamp(low, high) ?? 32,
     letters => settings.letters,
     words => settings.wordSpace,
   };
+  String format(ReaderStrings w, double value) {
+    final percent = (value * 100).round();
+    return switch (this) {
+      paragraphs || indent => w.readerLayoutEms(
+        value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), ''),
+      ),
+      margins => w.readerLayoutPoints(value.round()),
+      _ => '${this != Spacing.lines && percent > 0 ? '+' : ''}$percent%',
+    };
+  }
 }
 
 class SpacingOptions extends StatelessWidget {
@@ -62,19 +108,30 @@ class SpacingOptions extends StatelessWidget {
   final void Function(String, String) adjust;
   @override
   Widget build(BuildContext context) {
-    return Column(children: [for (final kind in Spacing.values) _row(kind)]);
+    final w = context.words;
+    final choices = spacingChoices(settings, w);
+    return Column(
+      children: [
+        for (final kind in Spacing.values) _row(w, kind, choices[kind.key]!),
+      ],
+    );
   }
 
-  Widget _row(Spacing kind) {
-    final raw = settings.get(kind.key) ?? 'normal';
+  Widget _row(
+    ReaderStrings w,
+    Spacing kind,
+    (String, String, Map<String, String>) choice,
+  ) {
+    final (label, raw, options) = choice;
+    final fallback = options.containsKey('book') ? 'book' : 'normal';
     final custom = double.tryParse(raw);
     final chosen = custom != null && custom >= kind.low && custom <= kind.high
         ? 'custom'
-        : kind.labels.containsKey(raw)
+        : options.containsKey(raw)
         ? raw
-        : 'normal';
+        : fallback;
     final current = kind.value(settings);
-    final percent = (current * 100).round();
+
     void set(double value) => adjust(
       kind.key,
       ((value.clamp(kind.low, kind.high) * 1000).round() / 1000).toString(),
@@ -83,13 +140,16 @@ class SpacingOptions extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         children: [
-          text(kind.label, 16, color: muted),
+          text(label, 16, color: muted),
           gap(4),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 6,
             children: [
-              for (final option in {...kind.labels, 'custom': 'Custom'}.entries)
+              for (final option in {
+                ...options,
+                'custom': w.readerCustom,
+              }.entries)
                 ChoiceChip(
                   label: Text(option.value),
                   selected: chosen == option.key,
@@ -104,7 +164,7 @@ class SpacingOptions extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  tooltip: 'Decrease ${kind.label.toLowerCase()}',
+                  tooltip: 'Decrease ${label.toLowerCase()}',
                   onPressed: current > kind.low
                       ? () => set(current - kind.step)
                       : null,
@@ -112,13 +172,10 @@ class SpacingOptions extends StatelessWidget {
                 ),
                 Semantics(
                   liveRegion: true,
-                  child: text(
-                    '${kind != Spacing.lines && percent > 0 ? '+' : ''}$percent%',
-                    16,
-                  ),
+                  child: text(kind.format(w, current), 16),
                 ),
                 IconButton(
-                  tooltip: 'Increase ${kind.label.toLowerCase()}',
+                  tooltip: 'Increase ${label.toLowerCase()}',
                   onPressed: current < kind.high
                       ? () => set(current + kind.step)
                       : null,

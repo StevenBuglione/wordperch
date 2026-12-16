@@ -112,6 +112,13 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = pageInk(r);
+    final paragraphGap =
+        look.paragraphGap ??
+        (d.couch
+            ? .8
+            : d.mobile
+            ? .9
+            : .82);
     final continuous = d.couch || !look.paged;
     final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2
         ? 2
@@ -174,6 +181,8 @@ class _PageBody extends State<PageBody> {
                   old.markup != r.markup ||
                   old.dropCaps != look.dropCaps ||
                   old.justify != look.justify ||
+                  old.gap != paragraphGap ||
+                  old.indent != look.indent ||
                   old.source != r.text) {
                 layout = PageLayout(
                   r.text,
@@ -183,6 +192,8 @@ class _PageBody extends State<PageBody> {
                   markup: r.markup,
                   dropCaps: look.dropCaps,
                   justify: look.justify,
+                  gap: paragraphGap,
+                  indent: look.indent,
                 );
               }
               final current = layout!;
@@ -315,12 +326,18 @@ class _PageBody extends State<PageBody> {
                     start: start,
                     end: end,
                     buildText: (from, to) {
+                      final visual = current.run(from, to);
                       TextSelection relative(TextSelection s) => !s.isValid
                           ? s
                           : s.copyWith(
-                              baseOffset: s.baseOffset + from - selectionBase,
+                              baseOffset:
+                                  visual.sourceIndex(s.baseOffset) +
+                                  from -
+                                  selectionBase,
                               extentOffset:
-                                  s.extentOffset + from - selectionBase,
+                                  visual.sourceIndex(s.extentOffset) +
+                                  from -
+                                  selectionBase,
                             );
                       final hint = r.markup?.highlighted(
                         from,
@@ -328,11 +345,11 @@ class _PageBody extends State<PageBody> {
                         full: r.look.enabled('detail'),
                       );
                       final passage = SelectableText.rich(
-                        current.span(from, to),
+                        visual.span,
                         key: ValueKey((r.href, from, to)),
                         // Browser assistive technology should get the text,
                         // not the framework's disabled editing field.
-                        semanticsLabel: kIsWeb
+                        semanticsLabel: kIsWeb || visual.remapped
                             ? r.text.substring(from, to)
                             : null,
                         style: style,
@@ -361,7 +378,18 @@ class _PageBody extends State<PageBody> {
                                         run();
                                       },
                                     ),
-                                ...state.contextMenuButtonItems,
+                                for (final item in state.contextMenuButtonItems)
+                                  if (visual.remapped &&
+                                      item.type == ContextMenuButtonType.copy)
+                                    ContextMenuButtonItem(
+                                      type: ContextMenuButtonType.copy,
+                                      onPressed: () {
+                                        state.hideToolbar();
+                                        copy(from, to, selectionBase);
+                                      },
+                                    )
+                                  else
+                                    item,
                               ],
                             ),
                       );
@@ -370,7 +398,7 @@ class _PageBody extends State<PageBody> {
                         hint: hint,
                         child: passage,
                       );
-                      if (!kIsWeb) return readable;
+                      if (!kIsWeb && !visual.remapped) return readable;
                       return CallbackShortcuts(
                         bindings: {
                           const SingleActivator(

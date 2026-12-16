@@ -1,3 +1,4 @@
+import 'paragraph_run.dart';
 import 'chapter_style.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -14,7 +15,11 @@ class PageLayout {
     this.markup,
     this.dropCaps = true,
     this.justify = false,
+    this.gap,
+    this.indent = 0,
   });
+  final double? gap;
+  final double indent;
   final ChapterStyle? markup;
   final bool dropCaps, justify;
   double get figureHeight => math.min(size.width * .62, size.height * .55);
@@ -23,9 +28,18 @@ class PageLayout {
       if (f.at >= start && (f.at < end || end == source.length && f.at == end))
         f,
   ];
-  TextSpan span(int start, int end) =>
-      markup?.span(start, end, style, dropCaps) ??
-      TextSpan(text: source.substring(start, end), style: style);
+  ParagraphRun run(int start, int end) => ParagraphRun(
+    source,
+    start,
+    end,
+    style,
+    markup,
+    gap: gap,
+    indent: indent,
+    dropCaps: dropCaps,
+    opening: markup?.firstBody ?? 0,
+  );
+  TextSpan span(int start, int end) => run(start, end).span;
   TextAlign get alignment => justify ? TextAlign.justify : TextAlign.start;
   final String source;
   final TextStyle style;
@@ -52,7 +66,8 @@ class PageLayout {
         }
         room -= reserve;
       }
-      final painter = measure(from, to);
+      final visual = run(from, to);
+      final painter = measure(from, to, visual);
       try {
         if (painter.height <= room) {
           room -= painter.height;
@@ -66,7 +81,9 @@ class PageLayout {
                 .offset;
             final at =
                 from +
-                painter.getLineBoundary(TextPosition(offset: offset)).start;
+                visual.sourceIndex(
+                  painter.getLineBoundary(TextPosition(offset: offset)).start,
+                );
             if (at > start && validOffsets(source, start, at)) {
               return _breakBefore(start, at);
             }
@@ -97,12 +114,13 @@ class PageLayout {
     return at;
   }
 
-  TextPainter measure(int start, int end) => TextPainter(
-    text: span(start, end),
-    textAlign: alignment,
-    textDirection: TextDirection.ltr,
-    textScaler: scaler,
-  )..layout(maxWidth: math.max(1, size.width - 1));
+  TextPainter measure(int start, int end, [ParagraphRun? visual]) =>
+      TextPainter(
+        text: visual?.span ?? span(start, end),
+        textAlign: alignment,
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout(maxWidth: math.max(1, size.width - 1));
 
   ({int start, int end, int previous}) page(int position, {int columns = 1}) {
     assert(columns == 1 || columns == 2);

@@ -1,3 +1,4 @@
+import '../spacing_options.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
@@ -119,46 +120,8 @@ Map<String, (String, String, Map<String, String>)> layoutChoices(
   ReadingSession r,
   ReaderStrings w,
 ) {
-  String stored(String key) => r.look.get(key) ?? 'normal';
   return {
-    'spacing': (
-      w.readerLayoutLineSpacing,
-      stored('spacing'),
-      {
-        'compact': w.readerLayoutCompact,
-        'normal': w.readerLayoutNormal,
-        'relaxed': w.readerLayoutRelaxed,
-        'airy': w.readerLayoutAiry,
-      },
-    ),
-    'margins': (
-      w.readerLayoutMargins,
-      stored('margins'),
-      {
-        'narrow': w.readerLayoutMarginsNarrow,
-        'normal': w.readerLayoutNormal,
-        'wide': w.readerLayoutMarginsWide,
-      },
-    ),
-    'letters': (
-      w.readerLayoutLetterSpacing,
-      stored('letters'),
-      {
-        'tight': w.readerLayoutTight,
-        'normal': w.readerLayoutNormal,
-        'loose': w.readerLayoutLoose,
-        'looser': w.readerLayoutLooser,
-      },
-    ),
-    'words': (
-      w.readerLayoutWordSpacing,
-      stored('words'),
-      {
-        'normal': w.readerLayoutNormal,
-        'wide': w.readerLayoutWordsWide,
-        'wider': w.readerLayoutWordsWider,
-      },
-    ),
+    ...spacingChoices(r.look, w),
     'justify': (
       w.readerAlignment,
       r.look.justify ? 'on' : 'off',

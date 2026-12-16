@@ -50,6 +50,9 @@ class ReadingSettings {
     'textScale',
     'font',
     'spacing',
+    'paragraphs',
+    'indent',
+    'hyphens',
     'margins',
     'layout',
     'columns',
@@ -264,6 +267,18 @@ class ReadingSettings {
   List<int> get speeds => focusSpeeds.where((v) => v <= top).toList();
   int get speedIndex =>
       speeds.indexWhere((v) => v >= speed).clamp(0, speeds.length - 1);
+  double? get paragraphGap => switch (get('paragraphs')) {
+    'none' => 0,
+    'small' => .4,
+    'large' => 1.4,
+    _ => _optionalDecimal('paragraphs', 0, 3),
+  };
+  double get indent => switch (get('indent')) {
+    'small' => 1,
+    'medium' => 1.5,
+    'large' => 2.5,
+    _ => _decimal('indent', 0, 4, 0),
+  };
   double get letters => switch (get('letters')) {
     'tight' => -.02,
     'loose' => .03,
@@ -284,9 +299,11 @@ class ReadingSettings {
   bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
   bool get justify => get('justify') == 'on';
-  double _decimal(String k, double low, double high, double fallback) {
+  double _decimal(String k, double low, double high, double fallback) =>
+      _optionalDecimal(k, low, high) ?? fallback;
+  double? _optionalDecimal(String k, double low, double high) {
     final n = double.tryParse(get(k) ?? '');
-    return n != null && n >= low && n <= high ? n : fallback;
+    return n != null && n >= low && n <= high ? n : null;
   }
 
   bool get paged => get('layout') == 'pages';

@@ -22,7 +22,8 @@ class _ChapterGeometry {
     final runs = <({int at, double top})>[];
     double height = 0;
     for (int i = 0; i < cuts.length - 1; i++) {
-      final painter = layout.measure(cuts[i], cuts[i + 1]);
+      final visual = layout.run(cuts[i], cuts[i + 1]);
+      final painter = layout.measure(cuts[i], cuts[i + 1], visual);
       try {
         for (final line in painter.computeLineMetrics()) {
           final position = painter.getPositionForOffset(
@@ -30,7 +31,7 @@ class _ChapterGeometry {
           );
           final first = painter.getLineBoundary(position).start;
           runs.add((
-            at: cuts[i] + first,
+            at: cuts[i] + visual.sourceIndex(first),
             top: height + line.baseline - line.ascent,
           ));
         }
