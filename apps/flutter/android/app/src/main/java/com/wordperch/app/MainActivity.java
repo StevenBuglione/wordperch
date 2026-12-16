@@ -13,11 +13,28 @@ import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
     private SpeechBridge speech;
+    private VoiceBridge voice;
+
+    @Override
+    public void onRequestPermissionsResult(int code, @NonNull String[] permissions, @NonNull int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == VoiceBridge.PERMISSION && voice != null) {
+            voice.permission(results.length == 1 && results[0] == PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (voice != null) voice.stop();
+        super.onStop();
+    }
 
     @Override
     public void cleanUpFlutterEngine(@NonNull FlutterEngine engine) {
         if (speech != null) speech.dispose();
         speech = null;
+        if (voice != null) voice.dispose();
+        voice = null;
         super.cleanUpFlutterEngine(engine);
     }
 
@@ -28,6 +45,7 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")

@@ -1,0 +1,114 @@
+"""Synthetic reader voice. The socket never connects to a provider or captures a device."""
+import json
+
+from playwright.sync_api import expect, sync_playwright
+from flutter_reader import button, click, focus_field, open_reader, reading_server
+
+# Override capture before opening the reader. This is a deterministic device
+# at 48 kHz. A user gesture still has to open each listening window.
+SYNTHETIC = """() => {
+  const log = window.device = { starts: 0, stops: 0, played: 0, defer: false };
+  const stream = () => ({getTracks: () => [{stop() { log.stops++; }}]});
+  Object.defineProperty(navigator, 'mediaDevices', {value: {getUserMedia: () => {
+    log.starts++;
+    if (log.defer) return new Promise(done => { log.allow = () => done(stream()); });
+    return Promise.resolve(stream());
+  }}});
+  const node = () => ({connect(){}, disconnect(){}});
+  window.AudioContext = class {
+    sampleRate = 48000;
+    currentTime = 0;
+    state = 'running';
+    resume() { return Promise.resolve(); }
+    close() { return Promise.resolve(); }
+    createMediaStreamSource() { return node(); }
+    createScriptProcessor() {
+      const processor = node();
+      processor.connect = () => processor.onaudioprocess({
+        inputBuffer: {getChannelData: () => new Float32Array([.25, .75, -.25, -.75])}
+      });
+      return processor;
+    }
+    createBuffer(c, n, hz) {
+      if (c !== 1 || hz !== 24000) throw Error('wrong reply format');
+      return {getChannelData: () => new Float32Array(n), duration: n/hz};
+    }
+    createBufferSource() {
+      return {...node(), start(){ log.played++; setTimeout(() => this.onended(), 400); }, stop(){}};
+    }
+  };
+}"""
+
+
+def verify(engine, width, height):
+    errors, wires, commands, pcm = [], [], [], []
+    with reading_server(flutter=True) as (wp, book), engine.launch() as browser:
+        def wire(socket):
+            wires.append(socket)
+
+            def receive(data):
+                if isinstance(data, bytes):
+                    pcm.append(data)
+                    return
+                command = json.loads(data)
+                commands.append(command)
+                if command["type"] == "open":
+                    socket.send('{"type":"connected"}')
+            socket.on_message(receive)
+
+        page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
+        try:
+            expect(button(page, "Talk")).to_have_count(0)
+            click(page, "Close book")
+            page.route("**/api/v2/me/voice", lambda route: route.fulfill(json={"available": True, "account": "ChatGPT"}))
+            page.route_web_socket("**/api/v2/me/voice/live", wire)
+            page.evaluate(SYNTHETIC)
+            click(page, "Read")
+            expect(button(page, "Talk")).to_be_visible()
+            assert not wires
+            click(page, "Talk")
+            expect(button(page, "Speak")).to_be_visible()
+            assert not page.evaluate("device.starts") and not pcm
+            assert commands == [dict(type="open", bookId=book, href=commands[0]["href"], offset=0, replies="spoken")]
+            assert commands[0]["href"]
+            click(page, "Speak")
+            expect(button(page, "Stop listening")).to_be_visible()
+            assert pcm == [bytes([255, 63, 0, 192])]
+            wires[-1].send('{"type":"heard","text":"Why?","final":true}')
+            wires[-1].send('{"type":"answer","text":"To see."}')
+            wires[-1].send(bytes(240))
+            wires[-1].send('{"type":"answer","text":"To see.","final":true}')
+            expect(button(page, "Speak")).to_be_visible()
+            assert page.evaluate("device.stops === 1 && device.played === 1")
+            expect(page.get_by_text("To see.", exact=True).last).to_be_visible()
+            click(page, "Text only")
+            field = page.get_by_role("textbox").last
+            focus_field(page, field)
+            page.keyboard.type("Who?")
+            click(page, "Send")
+            assert commands[-2:] == [dict(type="replies", mode="text"), dict(type="text", text="Who?")]
+            wires[-1].send(bytes(480))
+            wires[-1].send('{"type":"dropped"}')
+            expect(button(page, "Reconnect")).to_be_visible()
+            assert page.evaluate("device.played") == 1 and len(wires) == 1
+            click(page, "Reconnect")
+            expect(button(page, "Speak")).to_be_visible()
+            assert len(wires) == 2 and commands[-1]["replies"] == "text"
+            page.evaluate("device.defer = true")
+            click(page, "Speak")
+            click(page, "End conversation")
+            page.evaluate("device.allow()")
+            page.wait_for_function("device.stops === 2")
+            assert commands[-1] == dict(type="end") and len(pcm) == 1
+            expect(button(page, "Next page")).to_be_visible()
+            assert not errors, errors
+            print(engine.name, "Talk gate, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
+        except Exception:
+            print(errors, page.locator("body").aria_snapshot()[-1250:], flush=True)
+            raise
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        verify(pw.chromium, 402, 874)
+        verify(pw.webkit, 1194, 834)

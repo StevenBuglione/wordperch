@@ -36,6 +36,14 @@ The per-session activity feed follows the existing newline-delimited task endpoi
 
 Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
+## Talk about this passage
+
+The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.
+
+Only Speak requests microphone access. A listening window expires after eight seconds, and waiting for an answer expires after twenty. The reader can type if microphone access is denied. Backgrounding interrupts the turn, and a lost connection needs an explicit reconnect. Leaving the sheet stops the audio and discards the transcript. Audio is in-memory mono PCM16 at 24 kHz.
+
+Run `tests/integration/flutter_voice.py` against the isolated release build. The browser check uses an intercepted WordPerch socket and synthetic Web Audio input and output. The Flutter tests cover the state transitions, all display presets, and a loopback native WebSocket upgrade with synthetic cookies. These checks do not establish real hardware audio quality or qualify a provider.
+
 ## Activity and book privacy
 
 The signed-in reader’s activity stream drives the badge in navigation or on phone Home and Chats. Preview tasks do not light it. Opening and dismissing Activity acknowledges finished work for this session. The panel offers only actions the task supports. A shared display uses its own cancellation route and cannot change private settings.

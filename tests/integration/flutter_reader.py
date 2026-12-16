@@ -46,7 +46,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     page.goto(origin + "/reader/")
     accessible(page)
     click(page, "Use a Kavita API key")
-    page.get_by_role("textbox", name="Kavita API key").click()
+    focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
     page.keyboard.type("synthetic-reader")
     click(page, "Sign in")
     click(page, "Start reading")

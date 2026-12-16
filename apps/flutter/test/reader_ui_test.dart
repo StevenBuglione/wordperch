@@ -186,6 +186,7 @@ Api fixture({
         'me/preferences' => {'values': preferences},
         'me/data' => {'notes': 2, 'highlights': 3, 'books': 1, 'asks': 0},
         'me/ai/threads' => {'threads': <Json>[]},
+        'me/voice' => {'available': false, 'account': 'ChatGPT'},
         'me/ai/models' => {'accounts': <Json>[]},
         'me/ai-log' => {'entries': <Json>[]},
         'me/libraries' => {

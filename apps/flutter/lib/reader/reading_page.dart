@@ -1,3 +1,4 @@
+import 'voice/talk.dart';
 import 'chat/reader_pane.dart';
 import '../domain/reading_question.dart';
 import '../domain/reader_citation.dart';
@@ -46,6 +47,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   final askHost = GlobalKey<ReaderAskHostState>();
   ReadingSession? reader;
   late Future<ReadingSession> opened;
+  late final talkAccount = voiceAccount(widget.session);
   TvPlaces? tvPlaces;
   bool busy = false;
   @override
@@ -380,6 +382,29 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                           Icons.mic_none_rounded,
                                           ask,
                                           tint: pageInk(r),
+                                        ),
+                                      if (canAsk && !r.focus && !d.couch)
+                                        FutureBuilder<String?>(
+                                          future: talkAccount,
+                                          builder: (context, snapshot) {
+                                            final account = snapshot.data;
+                                            if (account == null) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return circle(
+                                              'Talk',
+                                              Icons.graphic_eq_rounded,
+                                              () => talkHere(
+                                                context,
+                                                widget.session,
+                                                r,
+                                                widget.book.id,
+                                                widget.book.title,
+                                                account,
+                                              ),
+                                              tint: pageInk(r),
+                                            );
+                                          },
                                         ),
                                       circle(
                                         'Find in book',

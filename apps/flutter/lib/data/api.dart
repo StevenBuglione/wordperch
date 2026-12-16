@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'voice_wire.dart';
+import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'operation.g.dart';
 import 'paired_routes.dart';
 export 'operation.g.dart';
@@ -305,8 +307,31 @@ class Api {
     await _cookies?.clear();
   }
 
+  final _talk = <VoiceChannel>{};
+  Future<VoiceWire> openReaderVoice() async {
+    if (isDisplay || _closed) throw const ApiFailure(403, 'reader_required');
+    final status = address(Operation.getVoiceAvailability);
+    final uri = status.replace(pathSegments: [...status.pathSegments, 'live']);
+    late final VoiceChannel channel;
+    channel = VoiceChannel(() => _talk.remove(channel));
+    _talk.add(channel);
+    try {
+      final cookie = await _cookies?.load(uri);
+      if (!channel.closed) {
+        await connectVoice(channel, uri, cookie).timeout(timeout);
+      }
+      if (!channel.closed) return channel;
+    } on Object {
+      channel.close();
+    }
+    throw const ApiFailure(0, 'voice_unavailable');
+  }
+
   void close() {
     _closed = true;
+    for (final channel in _talk.toList()) {
+      channel.close();
+    }
     for (final token in _inFlight) {
       if (!token.isCompleted) token.complete();
     }

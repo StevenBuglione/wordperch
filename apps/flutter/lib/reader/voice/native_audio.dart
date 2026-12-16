@@ -1,0 +1,81 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'audio.dart';
+
+class DeviceAudio implements VoiceAudio {
+  DeviceAudio() {
+    _owner = this;
+    _bridge.setMethodCallHandler(_incoming);
+  }
+  static const _bridge = MethodChannel('wordperch/voice');
+  static DeviceAudio? _owner;
+  static int _next = 0;
+  int? _input, _output;
+  ValueChanged<Uint8List>? _receive;
+  VoidCallback? _drained;
+
+  Future<void> _incoming(MethodCall call) async {
+    if (_owner != this) return;
+    final args = call.arguments as Map;
+    if (call.method == 'chunk' && args['id'] == _input) {
+      _receive?.call(args['pcm'] as Uint8List);
+    } else if (call.method == 'drained' && args['id'] == _output) {
+      _done();
+    }
+  }
+
+  void _done() {
+    final callback = _drained;
+    _drained = null;
+    callback?.call();
+  }
+
+  @override
+  Future<bool> hear(ValueChanged<Uint8List> chunk) async {
+    _receive = chunk;
+    _input = ++_next;
+    return await _bridge.invokeMethod<bool>('hear', {'id': _input}) == true;
+  }
+
+  void _command(String name) {
+    if (_owner == this) {
+      unawaited(_bridge.invokeMethod<void>(name).catchError((Object _) {}));
+    }
+  }
+
+  @override
+  void stopHearing() {
+    _receive = null;
+    _input = null;
+    _command('stopHearing');
+  }
+
+  @override
+  void play(Uint8List pcm, VoidCallback drained) {
+    final id = ++_next;
+    _output = id;
+    _drained = drained;
+    unawaited(
+      _bridge.invokeMethod<void>('play', {'id': id, 'pcm': pcm}).catchError((
+        Object _,
+      ) {
+        if (_output == id) _done();
+      }),
+    );
+  }
+
+  @override
+  void silence() {
+    _output = null;
+    _drained = null;
+    _command('silence');
+  }
+
+  @override
+  void release() {
+    if (_owner != this) return;
+    _command('release');
+    _bridge.setMethodCallHandler(null);
+    _owner = null;
+  }
+}
