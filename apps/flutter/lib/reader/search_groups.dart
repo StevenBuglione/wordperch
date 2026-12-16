@@ -1,10 +1,8 @@
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
-import '../kit.dart';
 import 'collection_page.dart';
 import 'components.dart';
-import 'inbox.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 
@@ -126,60 +124,6 @@ class _GroupIndex extends State<GroupIndex> {
           ? context.words.appTabAuthors
           : context.words.appTabSeries,
       body,
-    );
-  }
-}
-
-class RelatedMatches extends StatelessWidget {
-  const RelatedMatches(
-    this.session,
-    this.open,
-    this.matches,
-    this.suggest, {
-    super.key,
-  });
-  final LibrarySession session;
-  final BookAction open;
-  final Matches matches;
-  final ValueChanged<String> suggest;
-  @override
-  Widget build(BuildContext context) {
-    final result = matches;
-    final items = [
-      if (result.suggestion case final String q)
-        ListTile(
-          leading: const Icon(Icons.search),
-          title: Text('Search for “$q” instead'),
-          onTap: () => suggest(q),
-        ),
-      for (final group in result.groups) GroupRow(session, open, group),
-      for (final person in result.people)
-        ListTile(
-          leading: const Icon(Icons.auto_stories_outlined),
-          title: Text(person['name'] as String),
-          subtitle: Text(
-            '${person['bookTitle']} · Chapter ${person['firstChapter']}',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () =>
-              fromAccount(context, session, person['bookId'] as String, open),
-        ),
-    ];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final d = displayOf(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 18),
-      child: Column(
-        children: [
-          for (final item in items.take(3)) item,
-          if (items.length > 3)
-            ExpansionTile(
-              title: Text('${items.length - 3} more matches'),
-              children: items.skip(3).toList(),
-            ),
-          gap(14),
-        ],
-      ),
     );
   }
 }

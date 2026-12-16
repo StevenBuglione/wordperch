@@ -35,6 +35,15 @@ void main() {
               if (r.url.path.endsWith('/me/lists')) {
                 return http.Response('', 503);
               }
+              if (r.url.path.endsWith('/search')) {
+                pages.add(r.url);
+                return http.Response(
+                  jsonEncode({
+                    'books': [book],
+                  }),
+                  200,
+                );
+              }
               if (!r.url.path.endsWith('/books')) return null;
               pages.add(r.url);
               return http.Response(
@@ -85,10 +94,10 @@ void main() {
       expect(pages.last.queryParameters, containsPair('status', 'unread'));
       await click(t, 'Search');
       await t.enterText(find.byType(TextField), 'winter');
-      await t.pump(const Duration(milliseconds: 270));
+      await t.pump(const Duration(milliseconds: 370));
       await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('query', 'winter'));
-      await click(t, 'Cancel');
+      await click(t, 'Library');
       expect(find.byType(TextField), findsNothing);
       expect(button('A winter lantern'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());

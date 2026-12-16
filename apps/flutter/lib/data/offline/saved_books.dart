@@ -55,7 +55,7 @@ class SavedBooks {
   Future<bool> connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
-      await store.access([_reader, _index, _listed], (bucket) {
+      await store.access(['search.recent', _reader, _index, _listed], (bucket) {
         restored = bucket[_reader] == owner;
         if (restored) return;
         final entries = _decode(bucket[_index]);
@@ -63,6 +63,8 @@ class SavedBooks {
             (bucket[_listed] == null || entries.any((e) => e.waiting))) {
           return;
         }
+        // The legacy search list has no owner field. Clear before switching readers.
+        bucket['search.recent'] = null;
         bucket[_reader] = owner;
       });
     });

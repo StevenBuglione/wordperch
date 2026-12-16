@@ -364,7 +364,13 @@ Bookmarks belong to the signed-in reader. The chapter sheet lists them in editio
 
 ### Library and discovery
 
-The paginated shelf keeps the search string, sort, reading status and scroll controller as details open. A second, debounced request adds matching authors, series, spelling suggestions and the people and places returned by the server. Changing a query invalidates late responses. Search failure leaves the paginated shelf usable. Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
+The paginated Library grid retains sorting, filters and scroll when details open. Search uses the existing ranked catalogue endpoint after 250 ms of quiet input, or 350 ms on TV. Matching notes from the reader’s projected Notebook index can arrive later. A result opens its book, note passage, author, series or named X-Ray entry. Intelligence permissions gate people, places and Ask. Only tapping Ask passes the question to chat. The paired display uses the display routes and remote keyboard.
+
+The device stores up to eight successful searches in the Kotlin newline format at `search.recent`. Prefixes collapse into the completed term. The reader check and history write share a storage lock. Changing the stored owner or signing out clears the list. TV search does not record history.
+
+Use `tests/integration/flutter_home.py --search --screens <new-directory>` for the paired browser comparison. `test/reader_search_test.dart` checks ranked results and passage return across all twelve layouts, delayed responses, denied Intelligence access, history ownership and remote navigation at two TV densities.
+
+Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
 
 Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
 

@@ -1,3 +1,4 @@
+import 'xray.dart';
 import 'i18n/language.dart';
 import 'voice/talk.dart';
 import 'chat/reader_pane.dart';
@@ -32,6 +33,7 @@ class ReadingPage extends StatefulWidget {
     this.session,
     this.book,
     this.href, {
+    this.person,
     this.citation,
     this.about,
     this.notebook,
@@ -39,6 +41,7 @@ class ReadingPage extends StatefulWidget {
     super.key,
   });
   final VoidCallback? about, notebook;
+  final String? person;
   final ReaderCitation? citation;
   final bool startListening;
   final LibrarySession session;
@@ -111,6 +114,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
       }
       setState(() => reader = r);
+      if (widget.person case final String person
+          when widget.session.reader.canAsk) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (active() && reader == r) {
+            unawaited(
+              openXray(context, widget.session, widget.book, r, name: person),
+            );
+          }
+        });
+      }
     } else {
       r.dispose();
     }

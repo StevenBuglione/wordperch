@@ -1,4 +1,4 @@
-"""Compare production Home, Library, book details or Page controls on synthetic data using both browser distributions.
+"""Compare production Home, Library, Search, book details or Page controls on synthetic data using both browser distributions.
 
 The TV app has its own display credentials and is exercised by flutter_native.
 Use an empty local directory for screenshots. Never pass a household origin.
@@ -49,7 +49,7 @@ def inspect_controls(page, folder, engine, preset, width, height, phone):
     expect(button(page, "Display")).to_be_in_viewport()
 
 
-def inspect(browser, flutter, folder, *, phone, details, library, reader):
+def inspect(browser, flutter, folder, *, phone, details, library, reader, search):
     engine = "flutter" if flutter else "kotlin"
     errors = []
     with reading_server(flutter=flutter) as (wp, book):
@@ -69,11 +69,21 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader):
             page.set_viewport_size(dict(width=width, height=height))
             if preset == sizes[0][0]:
                 location = "book/" + quote(book, safe="") if details else "library" if library else ""
+                if search:
+                    location = "search/Lantern"
                 if reader:
                     location = "reader/" + quote(book, safe="")
                 page.goto(wp.origin + "/reader/#/" + location)
                 if flutter:
                     accessible(page)
+            if search:
+                expect(button(page, "The Lantern")).to_be_in_viewport(timeout=15000)
+                expect(page.get_by_text("Top result", exact=True)).to_be_attached()
+                page.wait_for_timeout(550)
+                assert not errors, errors
+                page.screenshot(path=folder / f"{engine}-{preset}.png")
+                print(engine, preset, "search passed", flush=True)
+                continue
             if reader:
                 expect(button(page, "Display")).to_be_visible(timeout=15000)
                 page.wait_for_timeout(850)
@@ -100,7 +110,7 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader):
         context.close()
 
 
-def run(folder, details=False, library=False, reader=False):
+def run(folder, details=False, library=False, reader=False, search=False):
     folder.mkdir(parents=True, exist_ok=False)
     with sync_playwright() as pw:
         with pw.chromium.launch(
@@ -109,7 +119,7 @@ def run(folder, details=False, library=False, reader=False):
         ) as browser:
             for flutter in (False, True):
                 for phone in (True, False):
-                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader)
+                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader, search=search)
 
 
 if __name__ == "__main__":
@@ -119,5 +129,6 @@ if __name__ == "__main__":
     surface.add_argument("--library", action="store_true", help="Compare library filters and grid")
     surface.add_argument("--details", action="store_true", help="Compare the same unstarted book on both clients")
     surface.add_argument("--reader", action="store_true", help="Compare quiet reading and the revealed controls")
+    surface.add_argument("--search", action="store_true", help="Compare ranked book results on a direct search link")
     args = parser.parse_args()
-    run(args.screens, args.details, args.library, args.reader)
+    run(args.screens, args.details, args.library, args.reader, args.search)

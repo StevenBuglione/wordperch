@@ -72,9 +72,12 @@ class StoredQueue {
 
 Future<void> rememberOwner(QueueStore store, String? owner) async {
   try {
-    await store.access([
-      'notes.lastReader',
-    ], (bucket) => bucket['notes.lastReader'] = owner);
+    await store.access(['search.recent', 'notes.lastReader'], (bucket) {
+      if (owner == null || bucket['notes.lastReader'] != owner) {
+        bucket['search.recent'] = null;
+      }
+      bucket['notes.lastReader'] = owner;
+    });
   } catch (_) {
     // Do not claim or move pending notes if a preference cannot be written.
   }

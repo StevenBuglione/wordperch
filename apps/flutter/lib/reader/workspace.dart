@@ -1,3 +1,4 @@
+import 'search/library_search.dart';
 import '../data/browse.dart';
 import '../domain/personalization.dart';
 import 'destinations.dart';
@@ -359,6 +360,7 @@ class _Workspace extends State<Workspace> {
     String? href,
     ReaderCitation? citation,
     bool listen = false,
+    String? person,
   ]) async {
     CatalogBook? current = book;
     while (mounted && current != null) {
@@ -374,6 +376,7 @@ class _Workspace extends State<Workspace> {
           href,
           citation: citation,
           startListening: listen,
+          person: person,
           about: () => about = true,
           notebook: () => notebook = true,
         ),
@@ -382,6 +385,7 @@ class _Workspace extends State<Workspace> {
       href = null;
       citation = null;
       listen = false;
+      person = null;
       if (!mounted) return;
       session.refresh();
       if (notebook) {
@@ -528,18 +532,43 @@ class _Workspace extends State<Workspace> {
         resume: displayOf(context).couch ? resume : null,
       ),
     ),
-    Destination.library => LibraryGrid(
-      session,
-      open,
-      read: read,
-      key: ValueKey(libraryEpoch),
-      autofocus: query == '',
-      initialQuery: query ?? '',
-      onSearch: (term) {
-        query = term;
-        if (selected == Destination.library) routes?.root(address(selected));
-      },
-    ),
+    Destination.library =>
+      query == null
+          ? LibraryGrid(
+              session,
+              open,
+              read: read,
+              search: () => selectLink(ReaderLocation(['search'])),
+            )
+          : LibrarySearch(
+              session,
+              open,
+              key: ValueKey(libraryEpoch),
+              initial: query!,
+              close: () => selectLink(ReaderLocation(['library'])),
+              change: (term) {
+                query = term;
+                if (selected == Destination.library) {
+                  routes?.root(address(selected));
+                }
+              },
+              last: lastBook,
+              ask: (book, question) => openChat(
+                null,
+                book: book,
+                question: question,
+                askNow: question != null,
+              ),
+              visit: (book, href, quote, person) => read(
+                book,
+                href,
+                session.api.isDisplay && href != null && quote != null
+                    ? ReaderCitation(book.id, href, quote)
+                    : null,
+                false,
+                person,
+              ),
+            ),
     Destination.ask => Chats(
       Conversations(session.api, session.reader.id),
       active: selected == Destination.ask,
@@ -569,12 +598,18 @@ class _Workspace extends State<Workspace> {
         !d.short &&
         !resumeHidden &&
         prefs.enabled('resume') &&
-        (selected == Destination.library ||
+        (selected == Destination.library && query == null ||
             selected == Destination.home && scrolled);
     final nav = PrimaryBar(
       prefs: prefs,
       selected: selected,
-      select: tab,
+      select: (next) {
+        if (next == Destination.library && selected == next && query != null) {
+          selectLink(const ReaderLocation(['library'], 'Library'));
+        } else {
+          tab(next);
+        }
+      },
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: chats,

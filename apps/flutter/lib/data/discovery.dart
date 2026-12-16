@@ -22,6 +22,7 @@ class Discovery {
       passageChapter = (result['passage'] as Json?)?['chapter'] as int?,
       passage = (result['passage'] as Json?)?['text'] as String? {
     final reading = booksIn(result, 'reading');
+    titles = booksIn(result, 'books');
     // An unread recommendation has no checkpoint. Only a book in progress
     // can become the implicit Ask context.
     final hero = result['featured'] as Json?;
@@ -61,7 +62,7 @@ class Discovery {
     add(
       'recent',
       'Recently added',
-      booksIn(result, 'books').where((b) => !seen.contains(b.id)).toList(),
+      titles.where((b) => !seen.contains(b.id)).toList(),
     );
     for (final shelf in shelves) {
       add(
@@ -77,7 +78,7 @@ class Discovery {
   final List<Json> notes, catchUp;
   final String? passage;
   final int? passageChapter;
-  late final List<CatalogBook> upNext;
+  late final List<CatalogBook> upNext, titles;
   late final CatalogBook? featured, askBook;
   final groups = <String, List<BookRow>>{};
 

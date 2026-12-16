@@ -1,5 +1,4 @@
 import 'library_controls.dart';
-import 'speech_prompt.dart';
 import 'i18n/language.dart';
 import '../data/api.dart';
 import 'collections/shelf_index.dart';
@@ -12,7 +11,6 @@ import 'search_groups.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
-import 'package:flutter/services.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'shelves.dart';
@@ -23,23 +21,17 @@ class LibraryGrid extends StatefulWidget {
     this.open, {
     super.key,
     this.read,
-    this.autofocus = false,
-    this.onSearch,
-    this.initialQuery = '',
+    required this.search,
   });
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
-  final bool autofocus;
-  final ValueChanged<String?>? onSearch;
-  final String initialQuery;
+  final VoidCallback search;
   @override
   State<LibraryGrid> createState() => _LibraryGrid();
 }
 
 class _LibraryGrid extends State<LibraryGrid> {
-  final search = TextEditingController();
-  late bool searching = widget.autofocus || widget.initialQuery.isNotEmpty;
   int facetsVersion = 0;
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
@@ -87,30 +79,20 @@ class _LibraryGrid extends State<LibraryGrid> {
   List<SavedEntry> saved = [];
   String? cursor;
   int generation = 0;
-  Matches? related;
-  String currentQuery = '';
   bool loading = false;
   Object? problem;
-  Timer? timer;
   @override
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
     scroll.addListener(more);
     unawaited(facets());
-    if (widget.initialQuery.isNotEmpty) {
-      search.text = widget.initialQuery;
-      reset(notify: false);
-    } else {
-      load();
-    }
+    load();
   }
 
   @override
   void dispose() {
     widget.session.removeListener(refresh);
-    timer?.cancel();
-    search.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -126,29 +108,16 @@ class _LibraryGrid extends State<LibraryGrid> {
 
   void refresh() {
     unawaited(facets());
-    if (currentQuery != search.text.trim() || books.isEmpty) {
+    if (books.isEmpty) {
       reset();
       return;
     }
     // Keep the old grid and its scroll extent until a replacement page arrives.
-    final version = ++generation;
-    timer?.cancel();
-    if (currentQuery.isNotEmpty && status == 'all') {
-      unawaited(match(currentQuery, version));
-    }
+    generation++;
     load(replace: true);
   }
 
-  void reset({bool notify = true}) {
-    timer?.cancel();
-    currentQuery = search.text.trim();
-    if (mounted && notify) {
-      widget.onSearch?.call(searching ? currentQuery : null);
-    }
-    related = null;
-    if (currentQuery.isNotEmpty && status == 'all') {
-      unawaited(match(currentQuery, generation + 1));
-    }
+  void reset() {
     generation++;
     cursor = null;
     books.clear();
@@ -157,25 +126,6 @@ class _LibraryGrid extends State<LibraryGrid> {
     problem = null;
     if (scroll.hasClients) scroll.jumpTo(0);
     load();
-  }
-
-  Future<void> match(String q, int version) async {
-    try {
-      final v = await widget.session.browse.search(q);
-      if (mounted && version == generation && q == search.text.trim()) {
-        setState(() => related = v);
-      }
-    } catch (_) {
-      /* A search index outage must not block the paged shelf. */
-    }
-  }
-
-  void suggest(String query) {
-    search.value = TextEditingValue(
-      text: query,
-      selection: TextSelection.collapsed(offset: query.length),
-    );
-    reset();
   }
 
   Future<void> load({bool replace = false}) async {
@@ -196,17 +146,7 @@ class _LibraryGrid extends State<LibraryGrid> {
       if (status == 'saved') {
         final entries = await widget.session.downloads!.books.list();
         if (!mounted || generation != version) return;
-        final query = currentQuery.toLowerCase();
-        saved = entries
-            .where(
-              (e) =>
-                  !e.automatic &&
-                  [
-                    e.book.title,
-                    ?e.book.author,
-                  ].any((value) => value.toLowerCase().contains(query)),
-            )
-            .toList();
+        saved = entries.where((e) => !e.automatic).toList();
         String label(SavedEntry e) =>
             (sort == 'title' ? e.book.title : e.book.author ?? '')
                 .toLowerCase();
@@ -222,12 +162,11 @@ class _LibraryGrid extends State<LibraryGrid> {
       do {
         final page = await widget.session.catalog.page(
           cursor: next,
-          query: currentQuery,
           status: status,
           sort: sort,
         );
         if (!mounted || generation != version) return;
-        if (next == null && currentQuery.isEmpty) {
+        if (next == null) {
           if (status == 'all') total = page.total;
           if (page.counts.isNotEmpty) counts = page.counts;
           syncing = page.syncing;
@@ -258,13 +197,6 @@ class _LibraryGrid extends State<LibraryGrid> {
     ], t == GroupType.author ? 'Authors' : 'Series'),
   );
 
-  void changeSearch(bool next) {
-    searching = next;
-    status = 'all';
-    if (!next) search.clear();
-    reset();
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -293,93 +225,38 @@ class _LibraryGrid extends State<LibraryGrid> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (searching)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: search,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(100),
-                          ],
-                          autofocus: true,
-                          onChanged: (_) {
-                            timer?.cancel();
-                            setState(() => related = null);
-                            timer = Timer(
-                              const Duration(milliseconds: 240),
-                              reset,
-                            );
-                          },
-                          textInputAction: TextInputAction.search,
-                          onSubmitted: (_) {
-                            timer?.cancel();
-                            reset();
-                          },
-                          decoration: InputDecoration(
-                            suffixIcon: search.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    tooltip: context.words.notesClearSearch,
-                                    icon: const Icon(Icons.close),
-                                    onPressed: () => suggest(''),
-                                  ),
-                            prefixIcon: d.couch
-                                ? SpeechPrompt(
-                                    context.words.tvSearchVoice,
-                                    (line) => suggest(
-                                      line.characters.take(100).toString(),
-                                    ),
-                                    tv: true,
-                                  )
-                                : const Icon(Icons.search),
-                            hintText: context.words.librarySearchYourLibrary,
-                          ),
-                        ),
-                      ),
-
-                      gap(8),
-                      circle(
-                        context.words.commonCancel,
-                        Icons.close,
-                        () => changeSearch(false),
-                        size: d.couch ? 68 : 46,
-                      ),
-                    ],
-                  )
-                else
-                  LibraryControls(
-                    counts: {
-                      'all': counts['all'] ?? total,
-                      for (final id in ['reading', 'unread', 'finished'])
-                        id: counts[id],
-                      if (!d.couch &&
-                          widget.read != null &&
-                          ((savedCount ?? 0) > 0 || status == 'saved'))
-                        'saved': savedCount,
-                      if ((listCount ?? 0) > 0 || status == 'lists')
-                        'lists': listCount,
-                      if (!d.couch ||
-                          (shelfCount ?? 0) > 0 ||
-                          status == 'shelves')
-                        'shelves': shelfCount == 0 ? null : shelfCount,
-                    },
-                    selected: status,
-                    sort: sort,
-                    select: (id) {
-                      if (status == id) return;
-                      status = id;
-                      reset();
-                    },
-                    order: (value) {
-                      if (value == sort) return;
-                      sort = value;
-                      reset();
-                    },
-                    search: () => changeSearch(true),
-                    group: group,
-                  ),
-                if (syncing case final Json progress when !searching)
+                LibraryControls(
+                  counts: {
+                    'all': counts['all'] ?? total,
+                    for (final id in ['reading', 'unread', 'finished'])
+                      id: counts[id],
+                    if (!d.couch &&
+                        widget.read != null &&
+                        ((savedCount ?? 0) > 0 || status == 'saved'))
+                      'saved': savedCount,
+                    if ((listCount ?? 0) > 0 || status == 'lists')
+                      'lists': listCount,
+                    if (!d.couch ||
+                        (shelfCount ?? 0) > 0 ||
+                        status == 'shelves')
+                      'shelves': shelfCount == 0 ? null : shelfCount,
+                  },
+                  selected: status,
+                  sort: sort,
+                  select: (id) {
+                    if (status == id) return;
+                    status = id;
+                    reset();
+                  },
+                  order: (value) {
+                    if (value == sort) return;
+                    sort = value;
+                    reset();
+                  },
+                  search: widget.search,
+                  group: group,
+                ),
+                if (syncing case final Json progress)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: text(
@@ -395,15 +272,6 @@ class _LibraryGrid extends State<LibraryGrid> {
             ),
           ),
         ),
-        if (related case final Matches matches)
-          SliverToBoxAdapter(
-            child: RelatedMatches(
-              widget.session,
-              widget.open,
-              matches,
-              suggest,
-            ),
-          ),
         if (grouping && index != null)
           ShelfIndex(
             widget.session,

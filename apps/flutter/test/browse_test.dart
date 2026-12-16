@@ -25,11 +25,10 @@ void main() {
       await click(t, 'Library');
       await click(t, 'Search');
       await t.enterText(find.byType(TextField).first, 'Arden');
-      await t.pump(const Duration(milliseconds: 300));
+      await t.pump(const Duration(milliseconds: 380));
       await t.pumpAndSettle();
       expect(find.text('Mara'), findsOneWidget);
-      await t.tap(find.text('Arden Vale').first);
-      await t.pumpAndSettle();
+      await click(t, 'Arden Vale');
       expect(find.text('0 of 65 read'), findsOneWidget);
       final filter = find.byType(TextField).last;
       if (filter.evaluate().isEmpty) {

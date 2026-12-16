@@ -1,0 +1,320 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/browse.dart';
+import '../../data/catalog.dart';
+import '../../kit.dart';
+import '../artwork.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+
+class MatchTile extends StatelessWidget {
+  const MatchTile(
+    this.title,
+    this.detail,
+    this.leading,
+    this.open, {
+    this.featured = false,
+    this.percent = 0,
+    this.book = true,
+    super.key,
+  });
+  final String title, detail;
+  final Widget leading;
+  final VoidCallback open;
+  final bool featured, book;
+  final int percent;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return Press(
+      title,
+      open,
+      Container(
+        padding: EdgeInsets.all(
+          featured
+              ? 14
+              : tv
+              ? 12
+              : 4,
+        ),
+        decoration: BoxDecoration(
+          color: featured ? Tones.of(context).ink.withValues(alpha: .06) : null,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          spacing: 14,
+          children: [
+            leading,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: featured ? 6 : 3,
+                children: [
+                  text(
+                    title,
+                    featured
+                        ? 24
+                        : tv
+                        ? 28
+                        : 17,
+                    book: book,
+                    lines: 2,
+                  ),
+                  if (detail.isNotEmpty)
+                    text(
+                      detail,
+                      featured
+                          ? 15
+                          : tv
+                          ? 22
+                          : 13,
+                      color: muted,
+                      lines: featured ? 2 : 1,
+                    ),
+                  if (featured && percent > 0)
+                    LinearProgressIndicator(
+                      value: percent / 100,
+                      minHeight: 3,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      radius: featured || tv ? 18 : 12,
+    );
+  }
+}
+
+class BookMatch extends StatelessWidget {
+  const BookMatch(
+    this.session,
+    this.book,
+    this.open, {
+    this.best = false,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final VoidCallback open;
+  final bool best;
+  @override
+  Widget build(BuildContext context) {
+    final number = book.number?.toString().replaceFirst(RegExp(r'\.0$'), '');
+    final detail = [
+      ?book.author,
+      if (book.series case final String series)
+        number == null
+            ? series
+            : context.words.librarySearchSeriesBook(series, number),
+      if (!best && book.year != null) book.year.toString(),
+    ].join(' · ');
+    return MatchTile(
+      book.title,
+      detail,
+      BookCover(session, book, best ? 96 : 60, lifted: true),
+      open,
+      featured: best,
+      percent: book.percent,
+    );
+  }
+}
+
+class GroupMatch extends StatelessWidget {
+  const GroupMatch(this.session, this.group, this.open, {super.key});
+  final LibrarySession session;
+  final CollectionRef group;
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, w = context.words;
+    final detail = [
+      ?group.author,
+      if (group.count case final int count)
+        tv
+            ? w.tvSearchBookCount(count, count)
+            : w.libraryBookCount(count, count),
+      if (group.series case final int n when n > 0 && !tv)
+        w.librarySeriesCount(n, n),
+    ].join(', ');
+    final fallback = Icon(
+      group.type == GroupType.series
+          ? Icons.collections_bookmark_outlined
+          : Icons.person_outline,
+      color: muted,
+    );
+    return MatchTile(
+      group.name,
+      detail,
+      SizedBox(
+        width: tv ? 60 : 40,
+        height: tv ? 90 : 60,
+        child: group.cover == null
+            ? fallback
+            : FutureBuilder(
+                future: session.cover(group.cover!),
+                builder: (context, s) => s.data == null
+                    ? fallback
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image(
+                          image: s.data!,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+              ),
+      ),
+      open,
+    );
+  }
+}
+
+class PersonMatch extends StatelessWidget {
+  const PersonMatch(this.item, this.open, {super.key});
+  final Json item;
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, w = context.words;
+    final book = item['bookTitle'],
+        chapter = item['firstChapter'],
+        count = item['mentions'] ?? 1;
+    return MatchTile(
+      item['name'] as String,
+      count == 1
+          ? w.librarySearchPersonOnce(book, chapter)
+          : w.librarySearchPersonTimes(book, chapter, count),
+      CircleAvatar(
+        radius: tv ? 30 : 20,
+        backgroundColor: glass,
+        child: Icon(
+          item['kind'] == 'place' ? Icons.place_outlined : Icons.person_outline,
+          size: tv ? 26 : 18,
+          color: muted,
+        ),
+      ),
+      open,
+      book: false,
+    );
+  }
+}
+
+class NoteMatch extends StatelessWidget {
+  const NoteMatch(this.note, this.open, {super.key});
+  final Json note;
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, w = context.words;
+    final quote = note['quote'] as String?,
+        body = note['body'] as String? ?? '';
+    final chapter = note['chapter']?.toString() ?? '';
+    final label = switch (note['kind']) {
+      'highlight' => w.librarySearchYourHighlight,
+      'note' => w.librarySearchYourNote,
+      _ => w.librarySearchStudyNote,
+    };
+    final details = [
+      label,
+      if (chapter.isNotEmpty &&
+          !chapter.contains('/') &&
+          !chapter.contains('.htm'))
+        chapter,
+    ].join(', ');
+    final title = body.isNotEmpty
+        ? body
+        : quote ?? note['title'] as String? ?? label;
+    final child = Container(
+      padding: EdgeInsets.all(tv ? 22 : 0).copyWith(left: tv ? 28 : 14),
+      decoration: tv
+          ? BoxDecoration(color: glass, borderRadius: BorderRadius.circular(16))
+          : BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: Tones.of(context).ink.withValues(alpha: .25),
+                  width: 2,
+                ),
+              ),
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: tv ? 10 : 4,
+        children: [
+          if (tv)
+            text(
+              w.tvSearchYourNoteIn(note['bookTitle']),
+              24,
+              bold: true,
+              lines: 1,
+            ),
+          if (quote != null)
+            Text(
+              quote,
+              maxLines: tv ? 3 : 4,
+              overflow: TextOverflow.ellipsis,
+              style: type(
+                tv ? 26 : 16,
+                book: true,
+                height: 1.45,
+                color: Tones.of(context).resolve(body.isEmpty ? white : muted),
+              ).copyWith(fontStyle: FontStyle.italic),
+            ),
+          if (body.isNotEmpty || quote == null)
+            text(title, tv ? 28 : 17, book: quote == null, lines: 4),
+          text(details, tv ? 20 : 13, color: muted, lines: 1),
+        ],
+      ),
+    );
+    return note['bookId'] == null
+        ? child
+        : Press('$title, $details', open, child, radius: tv ? 16 : 8);
+  }
+}
+
+class AskMatch extends StatelessWidget {
+  const AskMatch(this.term, this.open, {super.key});
+  final String term;
+  final VoidCallback open;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, w = context.words;
+    final title = w.librarySearchAskAbout(term);
+    return Press(
+      title,
+      open,
+      Container(
+        padding: EdgeInsets.all(tv ? 18 : 14),
+        decoration: BoxDecoration(
+          color: Tones.of(context).ink.withValues(alpha: .045),
+          borderRadius: BorderRadius.circular(tv ? 18 : 12),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            Icon(Icons.auto_awesome_outlined, size: tv ? 26 : 18),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  text(title, tv ? 26 : 16, lines: 1),
+                  text(
+                    w.librarySearchAnswersStop,
+                    tv ? 20 : 13,
+                    color: muted,
+                    lines: 2,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ],
+        ),
+      ),
+      radius: tv ? 18 : 12,
+    );
+  }
+}

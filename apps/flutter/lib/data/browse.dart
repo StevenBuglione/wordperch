@@ -18,11 +18,13 @@ class CollectionRef {
       name = json['name'] as String,
       cover = json['cover'] as String?,
       count = json['books'] as int?,
+      author = json['author'] as String?,
+      series = json['series'] as int?,
       read = json['read'] as int? ?? 0;
   final GroupType type;
   final String name, id;
-  final String? cover;
-  final int? count;
+  final String? cover, author;
+  final int? count, series;
   final int read;
 }
 
@@ -48,7 +50,11 @@ class CollectionDetail {
 
 class Matches {
   Matches.fromJson(Json data)
-    : suggestion = data['suggestion'] as String?,
+    : top = data['top'] == null
+          ? null
+          : CatalogBook.fromJson(data['top'] as Json),
+      books = booksIn(data, 'books'),
+      suggestion = data['suggestion'] as String?,
       people = items(data, 'people'),
       groups = [
         for (final author in items(data, 'authors'))
@@ -56,6 +62,8 @@ class Matches {
         for (final series in items(data, 'series'))
           CollectionRef.fromJson(series, GroupType.series),
       ];
+  final CatalogBook? top;
+  final List<CatalogBook> books;
   final String? suggestion;
   final List<CollectionRef> groups;
   final List<Json> people;
