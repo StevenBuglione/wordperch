@@ -22,6 +22,12 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
+## Chats
+
+The shipping reader and frozen Playground have different entry points. Chats in the reader groups saved conversations by pin and date. The Playground keeps its Ask design. Starting a new chat opens an empty draft. Opening a reader link never submits its question. The context chip uses the current book and chapter or the thread’s last saved book context. Removing it leaves the previous messages intact. The paired display keeps the context in a single row with the input and model picker. Use the remote to select the field, then submit from the keyboard.
+
+Run `tests/integration/flutter_chats.py` to pin, reopen, reload, unpin and remove one synthetic thread. The test only permits PATCH and DELETE on that thread. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
+
 ## Model selection and free models
 
 The chat composer loads the signed-in reader’s catalog. Search matches all words across each account label, model name, identifier and description. The menu preserves the current model when a section collapses. The phone and web can edit favorites. A paired TV lands on the current model and can change the choice for that chat. A missing account or model requires an explicit new choice before sending.

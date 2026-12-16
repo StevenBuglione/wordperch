@@ -10,7 +10,8 @@ import '../data/discovery.dart';
 import '../kit.dart';
 import 'ask_controller.dart';
 import 'components.dart';
-import 'library_grid.dart';
+import 'chat/composer.dart';
+import '../domain/chat_history.dart';
 import 'library_session.dart';
 
 class AskPage extends StatefulWidget {
@@ -19,11 +20,13 @@ class AskPage extends StatefulWidget {
     this.book,
     this.question,
     this.thread,
-    this.onContext,
+    this.header = false,
+    this.onThread,
     super.key,
   });
   final LibrarySession session;
-  final void Function(String?, CatalogBook?)? onContext;
+  final bool header;
+  final ValueChanged<String>? onThread;
   final CatalogBook? book;
   final String? question, thread;
   @override
@@ -73,62 +76,14 @@ class _AskPage extends State<AskPage> {
   }
 
   Future<void> send() async {
-    if (_dialog || controller.busy) return;
+    if (_dialog || controller.busy || controller.draft.text.trim().length < 2) {
+      return;
+    }
     if (controller.selected?.enabled != true) return models();
     FocusManager.instance.primaryFocus?.unfocus();
     await controller.send(consent: consent);
     if (mounted && controller.thread != null) {
-      widget.onContext?.call(controller.thread!['id'] as String, null);
-    }
-  }
-
-  Future<void> history() async {
-    final item = await showPanel<String>(
-      context,
-      Pending(
-        controller.remote.history(),
-        (threads) => threads.isEmpty
-            ? const Notice('Your conversations will appear here.')
-            : Column(
-                children: [
-                  for (final t in threads)
-                    ListTile(
-                      title: Text(t['title'] as String),
-                      subtitle: t['bookTitle'] == null
-                          ? null
-                          : Text(t['bookTitle'] as String),
-                      trailing: t['pinned'] == true
-                          ? const Icon(Icons.push_pin_outlined)
-                          : null,
-                      onTap: () => Navigator.pop(context, t['id'] as String),
-                    ),
-                ],
-              ),
-      ),
-    );
-    if (item != null && mounted) {
-      await controller.load(item);
-      if (mounted && controller.thread?['id'] == item) {
-        widget.onContext?.call(item, null);
-      }
-    }
-  }
-
-  Future<void> book() async {
-    final b = await showPage<CatalogBook>(
-      context,
-      Subpage(
-        'Ask about a book',
-        LibraryGrid(
-          widget.session,
-          (b) => Navigator.pop(context, b),
-          autofocus: true,
-        ),
-      ),
-    );
-    if (mounted && b != null) {
-      controller.reset(b);
-      widget.onContext?.call(null, b);
+      widget.onThread?.call(controller.thread!['id'] as String);
     }
   }
 
@@ -149,133 +104,150 @@ class _AskPage extends State<AskPage> {
         listenable: controller,
         builder: (c, _) {
           final m = controller;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-            child: Column(
-              children: [
-                Row(
+          final tv = displayOf(context).couch;
+          final title =
+              m.thread?['title'] as String? ??
+              modeName(m.thread?['mode'] as String? ?? 'ask');
+          return LayoutBuilder(
+            builder: (c, box) {
+              final tight = box.maxHeight < 240;
+              final insets = tv && widget.header
+                  ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
+                  : EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: tight ? 0 : 8,
+                    );
+              final unavailable = widget.thread != null && m.thread == null;
+              return Padding(
+                padding: insets,
+                child: Column(
                   children: [
-                    circle('Conversations', Icons.history, history),
-                    gap(12),
-                    Expanded(
-                      child: text(
-                        m.contextTitle ?? 'Ask',
-                        19,
-                        bold: true,
-                        lines: 1,
-                        align: TextAlign.center,
-                      ),
-                    ),
-                    circle('New conversation', Icons.edit_square, () {
-                      m.reset();
-                      widget.onContext?.call(null, null);
-                    }),
-                  ],
-                ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 740),
-                      child: m.messages.isEmpty
-                          ? Center(
-                              child: SingleChildScrollView(
+                    if (widget.header && (!tight || unavailable))
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
+                        child: Row(
+                          children: [
+                            if (!tv)
+                              SizedBox(
+                                width: 58,
+                                child: circle(
+                                  'Back',
+                                  Icons.arrow_back_ios_new,
+                                  () => Navigator.maybePop(context),
+                                  flat: true,
+                                ),
+                              ),
+                            Expanded(
+                              child: Semantics(
+                                header: true,
                                 child: text(
-                                  m.contextTitle == null
-                                      ? 'What are you curious about?'
-                                      : 'What would you like to explore?',
-                                  32,
-                                  book: true,
-                                  align: TextAlign.center,
+                                  title,
+                                  tv ? 30 : 16,
+                                  color: tv ? white : muted,
+                                  lines: 1,
+                                  bold: true,
+                                  align: tv ? TextAlign.left : TextAlign.center,
                                 ),
                               ),
-                            )
-                          : ListView.builder(
-                              reverse: true,
-                              padding: const EdgeInsets.symmetric(vertical: 20),
-                              itemCount: m.messages.length,
-                              itemBuilder: (_, i) =>
-                                  _Turn(m.messages[m.messages.length - 1 - i]),
                             ),
-                    ),
-                  ),
-                ),
-                if (m.error != null) text(m.error!, 15, color: gold),
-                if (m.busy || m.responding) const LinearProgressIndicator(),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: TextButton(
-                              onPressed: m.busy ? null : models,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      m.selected?.chip ?? 'Choose a model',
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const Icon(Icons.expand_more, size: 18),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                            if (!tv) const SizedBox(width: 58),
+                          ],
+                        ),
                       ),
-                      DecoratedBox(
-                        decoration: pane(
-                          radius: 28,
-                          fill: Tones.of(context).surface(context),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(5),
-                          child: Row(
-                            children: [
-                              circle('New chat about a book', Icons.add, book),
-                              gap(8),
-                              Expanded(
-                                child: TextField(
-                                  controller: m.draft,
-                                  enabled: !m.busy,
-                                  minLines: 1,
-                                  maxLines: 5,
-                                  decoration: const InputDecoration.collapsed(
-                                    hintText: 'Ask anything',
-                                  ),
-                                ),
+                    if (unavailable)
+                      Expanded(
+                        child: m.error == null
+                            ? const Center(
+                                child: CircularProgressIndicator.adaptive(),
+                              )
+                            : Notice(
+                                m.error!,
+                                retry: () => m.load(widget.thread!),
                               ),
-                              if (m.responding)
-                                circle(
-                                  'Stop',
-                                  Icons.stop_rounded,
-                                  m.stop,
-                                  primary: true,
-                                )
-                              else
-                                circle(
-                                  'Send',
-                                  Icons.arrow_upward,
-                                  send,
-                                  primary: true,
-                                ),
-                            ],
+                      )
+                    else ...[
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () =>
+                              FocusManager.instance.primaryFocus?.unfocus(),
+                          behavior: HitTestBehavior.translucent,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              child: m.messages.isEmpty
+                                  ? _EmptyChat(m, tv)
+                                  : ListView.builder(
+                                      keyboardDismissBehavior:
+                                          ScrollViewKeyboardDismissBehavior
+                                              .onDrag,
+                                      reverse: true,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      itemCount: m.messages.length,
+                                      itemBuilder: (_, i) => _Turn(
+                                        m.messages[m.messages.length - 1 - i],
+                                      ),
+                                    ),
+                            ),
                           ),
                         ),
+                      ),
+                      if (m.error != null)
+                        text(m.error!, 15, color: gold, lines: tight ? 1 : 2),
+                      if (m.busy || m.responding)
+                        const LinearProgressIndicator(),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: tv ? double.infinity : 784,
+                          maxHeight:
+                              (box.maxHeight -
+                                      insets.vertical -
+                                      (tight ? 26 : 100))
+                                  .clamp(54.0, 410.0),
+                        ),
+                        child: ChatComposer(m, models: models, send: send),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
     ),
   );
+}
+
+class _EmptyChat extends StatelessWidget {
+  const _EmptyChat(this.chat, this.tv);
+  final AskController chat;
+  final bool tv;
+  @override
+  Widget build(BuildContext context) {
+    final book = chat.bookContext != null ? chat.contextTitle : null;
+    final title = chat.thread?['mode'] == 'explain'
+        ? 'Explain'
+        : book == null
+        ? 'Ask about your books'
+        : 'Ask about $book';
+    return ListView(
+      padding: EdgeInsets.fromLTRB(8, tv ? 52 : 36, 8, 12),
+      children: [
+        text(title, tv ? 40 : 24, bold: true, book: true),
+        gap(10),
+        text(
+          book == null
+              ? 'Pick a book, or ask across what you’ve read.'
+              : 'Answers use only the pages you’ve read.',
+          tv ? 24 : 15,
+          color: muted,
+        ),
+      ],
+    );
+  }
 }
 
 class _Turn extends StatelessWidget {

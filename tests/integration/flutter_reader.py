@@ -30,7 +30,7 @@ def accessible(page):
     page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 
 
-def open_reader(browser, origin, width, height, errors):
+def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=()):
     page = browser.new_page(viewport=dict(width=width, height=height))
     page.set_default_timeout(9000)
     page.on("pageerror", lambda e: errors.append(str(e)[:120]))
@@ -39,7 +39,7 @@ def open_reader(browser, origin, width, height, errors):
         path = urlsplit(req.url).path
         if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/"):
             errors.append("Off-origin request")
-        if "/ai/" in path and req.method != "GET":
+        if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
             errors.append("Unexpected AI write")
 
     page.on("request", inspect)
@@ -110,8 +110,10 @@ def verify():
             click(page, "Back")
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
-            click(page, "Ask")
-            expect(button(page, "Conversations")).to_be_visible()
+            click(page, "Chats")
+            click(page, "New chat")
+            expect(button(page, "Send")).to_be_visible()
+            click(page, "Back")
             click(page, "Notebook")
             click(page, "Chapter 1 The Lantern")
             question = page.get_by_role("textbox", name="Question")

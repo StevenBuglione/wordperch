@@ -15,6 +15,8 @@ import '../data/access.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'ask.dart';
+import 'chat/chats.dart';
+import '../data/conversations.dart';
 import 'components.dart';
 import 'details.dart';
 import 'library_grid.dart';
@@ -26,7 +28,7 @@ import 'shelves.dart';
 enum Destination {
   home('Home', Icons.home_rounded),
   library('Library', Icons.auto_stories_outlined),
-  ask('Ask', Icons.forum_outlined),
+  ask('Chats', Icons.forum_outlined),
   notebook('Notebook', Icons.edit_note_rounded);
 
   const Destination(this.label, this.icon);
@@ -65,8 +67,7 @@ class _Workspace extends State<Workspace> {
     askLink,
     () => ReaderSettings(session),
   );
-  String? query, thread, question;
-  CatalogBook? target;
+  String? query;
   bool highlights = false;
   final highlightView = GlobalKey<HighlightViewState>();
   void setHighlights(bool value) {
@@ -97,7 +98,7 @@ class _Workspace extends State<Workspace> {
     );
   }
 
-  int libraryEpoch = 0, askEpoch = 0;
+  int libraryEpoch = 0;
   void selectLink(ReaderLocation link) {
     switch (link.key) {
       case 'library':
@@ -117,11 +118,42 @@ class _Workspace extends State<Workspace> {
   }
 
   void askLink(ReaderLocation link, CatalogBook? book) {
-    target = book;
-    question = link.key == 'ask' ? link.parts.skip(2).join(':') : null;
-    thread = link.key == 'chats' ? link.id : null;
-    askEpoch++;
     tab(Destination.ask, reopen: true);
+    if (link.key == 'chats' && link.id == null) return;
+    openChat(
+      link.key == 'chats' ? link.id : null,
+      book: book,
+      question: link.key == 'ask' && link.parts.length > 2
+          ? link.parts.skip(2).join(':')
+          : null,
+    );
+  }
+
+  Future<void> openChat(
+    String? id, {
+    CatalogBook? book,
+    String? question,
+  }) async {
+    if (!widget.reader.canAsk) return;
+    await showPage<void>(
+      context,
+      Scaffold(
+        body: SafeArea(
+          child: AskPage(
+            session,
+            thread: id,
+            book: book,
+            question: question,
+            header: true,
+            onThread: (saved) =>
+                routes?.current(ReaderLocation(['chats', saved], 'Chats')),
+          ),
+        ),
+      ),
+      location: id == null
+          ? ReaderLocation(['ask', ?book?.id], 'Ask')
+          : ReaderLocation(['chats', id], 'Chats'),
+    );
   }
 
   ReaderLocation address(Destination value) => switch (value) {
@@ -133,10 +165,7 @@ class _Workspace extends State<Workspace> {
     Destination.notebook => ReaderLocation([
       highlights ? 'highlights' : 'notebook',
     ], 'Notebook'),
-    Destination.ask =>
-      target != null
-          ? ReaderLocation(['ask', target!.id], 'Ask')
-          : ReaderLocation(['chats', ?thread], 'Chats'),
+    Destination.ask => const ReaderLocation(['chats'], 'Chats'),
   };
 
   @override
@@ -310,18 +339,10 @@ class _Workspace extends State<Workspace> {
         if (selected == Destination.library) routes?.root(address(selected));
       },
     ),
-    Destination.ask => AskPage(
-      session,
-      key: ValueKey(askEpoch),
-      book: target,
-      question: question,
-      thread: thread,
-      onContext: (id, book) {
-        thread = id;
-        target = book;
-        question = null;
-        if (selected == Destination.ask) routes?.root(address(selected));
-      },
+    Destination.ask => Chats(
+      Conversations(session.api, session.reader.id),
+      active: selected == Destination.ask,
+      open: openChat,
     ),
     Destination.notebook => NotebookViews(
       highlights: highlights,

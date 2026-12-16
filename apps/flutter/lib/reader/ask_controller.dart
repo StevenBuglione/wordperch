@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:uuid/uuid.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -40,11 +41,37 @@ class AskController extends ChangeNotifier {
   List<Json> messages = [];
   bool busy = false;
   bool get responding => thread?['liveTask'] != null;
+  bool includeBook = true;
+  void removeBook() {
+    if (busy || remote.api.isDisplay) return;
+    includeBook = false;
+    _publish();
+  }
+
+  Json? get bookContext {
+    final title = contextTitle;
+    final id = thread?['book'] as String? ?? book?.id;
+    if (!includeBook || title == null || id == null) return null;
+    final recent = messages.reversed
+        .expand((m) => items(m, 'context'))
+        .where((c) => c['kind'] == 'book' && c['book'] == id)
+        .firstOrNull;
+    final chapter = book?.chapter ?? recent?['upToChapter'] as int?;
+    final part = remote.api.isDisplay ? 'Ch.' : 'Chapter';
+    final label = chapter == null ? title : '$title · up to $part $chapter';
+    return {
+      'kind': 'book',
+      'book': id,
+      'label': label,
+      'upToChapter': ?chapter,
+    };
+  }
+
   String? get contextTitle => thread?['bookTitle'] as String? ?? book?.title;
   Timer? _poll;
   bool _closed = false;
   int _generation = 0;
-  ({String id, String text, Model model, String op})? _last;
+  ({String id, String text, Model model, String op, Json? context})? _last;
   void _publish() {
     if (!_closed) notifyListeners();
   }
@@ -65,6 +92,7 @@ class AskController extends ChangeNotifier {
     _picked = null;
     messages = [];
     book = target;
+    includeBook = true;
     draft.clear();
     _last = null;
     error = null;
@@ -128,6 +156,7 @@ class AskController extends ChangeNotifier {
       if (!update) {
         draft.clear();
         book = null;
+        includeBook = true;
         _last = null;
         _picked = null;
       }
@@ -164,15 +193,17 @@ class AskController extends ChangeNotifier {
       _catalog?.defaults[thread?['mode'] as String? ?? 'ask'] = model.id;
       if (_closed) return;
       final id = thread!['id'] as String;
+      final attachment = bookContext;
       final old = _last;
       final same =
           old != null &&
           old.id == id &&
           old.text == prompt &&
-          old.model.id == model.id;
+          old.model.id == model.id &&
+          mapEquals(old.context, attachment);
       final op = same ? old.op : const Uuid().v4();
-      _last = (id: id, text: prompt, model: model, op: op);
-      await remote.send(id, prompt, op, model);
+      _last = (id: id, text: prompt, model: model, op: op, context: attachment);
+      await remote.send(id, prompt, op, model, [?attachment]);
       if (_closed) return;
       _last = null;
       draft.clear();

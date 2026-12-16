@@ -68,6 +68,7 @@ Operation forDisplay(Operation operation) {
     Operation.readerMarkBook => Operation.displayMarkBook,
     Operation.readerPreferences => Operation.displayPreferences,
     Operation.readerChangePreferences => Operation.displayChangePreferences,
+    Operation.listReaderAiTasks => Operation.listDisplayAiTasks,
     Operation.listReaderAiThreads => Operation.listDisplayAiThreads,
     Operation.createReaderAiThread => Operation.createDisplayAiThread,
     Operation.sendReaderAiMessage => Operation.sendDisplayAiMessage,

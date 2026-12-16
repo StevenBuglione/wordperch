@@ -8,16 +8,18 @@ class Conversations {
   const Conversations(this.api, this.reader);
   final Api api;
   final String reader;
-  Future<List<Json>> history() async =>
-      items(
-        await api.get(Operation.listReaderAiThreads, reader: reader),
-        'threads',
-      ).toList()..sort((a, b) {
-        if ((a['pinned'] == true) != (b['pinned'] == true)) {
-          return a['pinned'] == true ? -1 : 1;
-        }
-        return (b['updatedAt'] as int).compareTo(a['updatedAt'] as int);
-      });
+  Future<List<Json>> history() async => items(
+    await api.get(Operation.listReaderAiThreads, reader: reader),
+    'threads',
+  );
+  Future<Map<String, Json>> tasks() async {
+    final result = await api.get(Operation.listReaderAiTasks, reader: reader);
+    return {
+      for (final t in [...items(result, 'recent'), ...items(result, 'running')])
+        t['id'] as String: t,
+    };
+  }
+
   Future<Json> load(String id) =>
       api.get(Operation.readReaderAiThread, path: {'id': id}, reader: reader);
   Future<Json> create(String? book, Model selected) => api.get(
@@ -30,6 +32,7 @@ class Conversations {
     String prompt,
     String operation,
     Model selected,
+    List<Json> context,
   ) => api.get(
     Operation.sendReaderAiMessage,
     path: {'id': id},
@@ -37,6 +40,7 @@ class Conversations {
     body: {
       'text': prompt,
       'operationId': operation,
+      'context': context,
       'choice': choice(selected.id),
     },
   );

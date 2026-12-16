@@ -184,6 +184,8 @@ Api fixture({
         'me/inbox/seen' => <String, dynamic>{},
         'me/preferences' => {'values': preferences},
         'me/data' => {'notes': 2, 'highlights': 3, 'books': 1, 'asks': 0},
+        'me/ai/threads' => {'threads': <Json>[]},
+        'me/ai/models' => {'accounts': <Json>[]},
         'me/ai-log' => {'entries': <Json>[]},
         'me/libraries' => {
           'libraries': [
@@ -348,8 +350,11 @@ void main() {
       expect(button('400 wpm'), findsOneWidget);
       await click(t, 'Close book');
       await click(t, 'Back');
-      await click(t, 'Ask');
+      await click(t, 'Chats');
+      expect(find.text('No chats yet'), findsOneWidget);
+      await click(t, 'New chat');
       expect(button('Send'), findsOneWidget);
+      await click(t, 'Back');
       await click(t, 'Notebook');
       expect(find.text('Search notes'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
@@ -357,10 +362,10 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
-  testWidgets('restricted reader has no Ask destination', (t) async {
+  testWidgets('restricted reader has no Chats destination', (t) async {
     await t.pumpWidget(ReaderApplication(fixture(ask: false)));
     await t.pumpAndSettle();
     expect(button('Home'), findsOneWidget);
-    expect(button('Ask'), findsNothing);
+    expect(button('Chats'), findsNothing);
   });
 }
