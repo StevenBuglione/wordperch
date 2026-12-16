@@ -560,3 +560,11 @@ For an authorized startup check, unlock the phone and append `--verify-launch`. 
 The native channel snapshots the old address and cookie jar. Flutter checks host, path, session type and transport, verifies a protected copy by reading it back, then asks the host to clear the old jar only if the snapshot still matches. The old app sees an empty list after rollback and asks for another sign-in. Reinstalling Flutter imports that newer session. A rollback sign-out clears the former protected session. A fresh iOS install uses a different Keychain namespace. Loopback HTTP is restricted to debug builds.
 
 Keep plugin migrations under review. The current AppFlowy dependency tree uses a keyboard plugin that still requires CocoaPods and Android plugins using the Kotlin Gradle plugin. The Android host uses Java and the Apple host uses Swift. Neither host contains a second reader UI.
+
+## Rehearsing the build without Compose
+
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and removes those modules and Compose plugins from the exported Gradle build. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
+
+The rehearsal runs the server, connector and shared tests, packages the server and connector, builds the Flutter web reader, Android release and Linux approval window, and exercises Chromium and WebKit against a disposable service. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
+
+The rehearsal passed on `b2bc3011`. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
