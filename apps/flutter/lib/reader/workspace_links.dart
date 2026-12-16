@@ -1,3 +1,5 @@
+import 'welcome.dart';
+import 'device_style.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -116,7 +118,9 @@ class WorkspaceLinks {
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
-          if (id == 'devices' && !session.api.isDisplay) {
+          if (id == 'reading' && StyleScope.of(context) != null) {
+            page(const ReadingSettingsPage(), 'Reading');
+          } else if (id == 'devices' && !session.api.isDisplay) {
             page(DevicesPage(session.api, initialCode: scan), 'Devices');
           } else {
             page(settings(), 'Settings');

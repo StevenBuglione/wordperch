@@ -1,3 +1,4 @@
+import '../data/reading_settings.dart';
 import '../data/browse.dart';
 import '../data/reader_account.dart';
 import '../data/notebook.dart';
@@ -23,6 +24,9 @@ class LibrarySession extends ChangeNotifier {
   late Future<Discovery> home = Discovery.load(api);
   late Future<bool> admin = access.owner().then((v) => v != null);
   bool _disposed = false;
+  final _ways = <String, Future<ReadingWay>>{};
+  Future<ReadingWay> openingWay(String id) => _ways[id] ??=
+      ReadingSettings.open(id, reader: reader.id).then((s) => s.way);
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
     if (_covers.length >= 36) _covers.remove(_covers.keys.first);
@@ -40,6 +44,7 @@ class LibrarySession extends ChangeNotifier {
 
   void refresh() {
     if (_disposed) return;
+    _ways.clear();
     home = Discovery.load(api);
     notifyListeners();
   }

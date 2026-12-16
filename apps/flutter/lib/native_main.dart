@@ -1,3 +1,5 @@
+import 'data/reading_settings.dart';
+import 'reader/device_style.dart';
 import 'data/access.dart';
 import 'reader/access_page.dart';
 import 'package:flutter/foundation.dart';
@@ -26,6 +28,7 @@ class _NativeReader extends State<NativeReader> {
   final installations = Installations(Vault(), allowLoopback: kDebugMode);
   final server = TextEditingController();
   Api? api, waiting;
+  DeviceStyle? style;
   bool tv = false, busy = true, locked = false;
   String? error;
   @override
@@ -37,6 +40,7 @@ class _NativeReader extends State<NativeReader> {
   @override
   void dispose() {
     waiting?.close();
+    style?.dispose();
     server.dispose();
     super.dispose();
   }
@@ -57,6 +61,8 @@ class _NativeReader extends State<NativeReader> {
     }
     try {
       final install = await installations.restore();
+      if (!mounted) return;
+      style ??= DeviceStyle(await ReadingSettings.open(null));
       if (!mounted) return;
       tv = install.tv;
       if (tv) {
@@ -141,7 +147,7 @@ class _NativeReader extends State<NativeReader> {
   @override
   Widget build(BuildContext context) {
     if (api case final client?) {
-      return ReaderApplication(client, changeServer: change);
+      return ReaderApplication(client, style: style, changeServer: change);
     }
     if (waiting case final client?) {
       return MaterialApp(

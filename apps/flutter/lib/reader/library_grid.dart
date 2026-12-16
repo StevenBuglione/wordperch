@@ -164,7 +164,12 @@ class _LibraryGrid extends State<LibraryGrid> {
     ValueChanged<String> choose,
   ) => PopupMenuButton<String>(
     tooltip: label,
-    icon: Icon(icon, color: selected == entries.keys.first ? white : gold),
+    icon: Icon(
+      icon,
+      color: selected == entries.keys.first
+          ? Tones.of(context).ink
+          : Tones.of(context).accent,
+    ),
     initialValue: selected,
     onSelected: (s) {
       choose(s);

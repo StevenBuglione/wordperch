@@ -1,5 +1,6 @@
 """Verify Flutter installs with disposable AVDs and local synthetic data only."""
 import argparse
+import base64
 from pathlib import Path
 import re
 import subprocess
@@ -66,13 +67,25 @@ class Device:
         self.shell("input", "text", value)
         self.keys("ENTER")
 
-    def sign_in(self):
+    def sign_in(self, returning=False):
         self.tap("Use an API key instead")
         self.tap("Paste your Kavita API key")
         self.enter("synthetic-reader")
-        self.wait("Start reading")
+        if returning:
+            self.wait("The Lantern")
+            self.wait("Start Focus")
+        else:
+            self.wait("Start reading")
 
     def upgrade(self):
+        # Fresh disposable install only. The default Kotlin glass shader
+        # crashes the host SwiftShader process on API 36 during rollback.
+        # Exercise the existing Reduce transparency setting across both apps.
+        preset = b'<map><string name="a11y.solid">on</string></map>'
+        self.shell("run-as", self.app, "mkdir", "-p", "shared_prefs")
+        self.shell("run-as", self.app, "sh", "-c",
+                   "'test ! -e shared_prefs/wordperch.xml && echo " + base64.b64encode(preset).decode() +
+                   " | base64 -d > shared_prefs/wordperch.xml'")
         self.launch()
         self.tap("books.example.com")
         self.enter(self.wp.origin)
@@ -80,13 +93,15 @@ class Device:
         flutter = NATIVE / "emulator-upgrade/reader.apk"
         for step in ("upgrade", "repeat after rollback"):
             self.launch(flutter)
+            if step == "upgrade":
+                self.tap("Start reading")
             self.wait("The Lantern")
             self.wait("Library")
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
                 raise AssertionError("Expected the old cookie jar to be empty")
             self.tap("The Lantern")
-            self.tap("Read")
+            self.tap("Read" if step == "upgrade" else "Start Focus")
             self.tap("Reading mode")
             self.tap("Listen")
             self.wait("Next sentence")
@@ -106,6 +121,13 @@ class Device:
             self.wait("325 wpm")
             self.tap("Close book")
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            if ElementTree.fromstring(prefs).findtext("string[@name='a11y.solid']") != "on":
+                raise AssertionError("Reduce transparency was lost during upgrade")
+            if ElementTree.fromstring(prefs).findtext("string[@name='welcomed']") != "1":
+                raise AssertionError("Onboarding completion was not stored for rollback")
+            if not any(item.get("name", "").startswith("reader.mode.") and item.text == "focus"
+                       for item in ElementTree.fromstring(prefs).iter("string")):
+                raise AssertionError("The reading mode did not survive")
             if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "325":
                 raise AssertionError("Focus speed was not stored for rollback")
             if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":
@@ -115,7 +137,7 @@ class Device:
             print("Verified " + step, flush=True)
             if step == "upgrade":
                 self.launch(APK, rollback=True)
-                self.sign_in()
+                self.sign_in(returning=True)
 
     def pair(self, book):
         self.launch()

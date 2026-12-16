@@ -92,12 +92,17 @@ class _NoteHistory extends State<NoteHistory> {
                   gap(10),
                   SelectableText(
                     '“${v["quote"]}”',
-                    style: type(20, book: true, height: 1.4, color: muted),
+                    style: type(
+                      20,
+                      book: true,
+                      height: 1.4,
+                      color: Tones.of(context).secondary,
+                    ),
                   ),
                   gap(10),
                   SelectableText(
                     v['body'] as String,
-                    style: type(18, height: 1.5),
+                    style: type(18, height: 1.5, color: Tones.of(context).ink),
                   ),
                   if (!current && number < widget.original.revision) ...[
                     gap(16),

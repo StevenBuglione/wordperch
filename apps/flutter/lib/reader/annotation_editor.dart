@@ -258,7 +258,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                 : widget.original != null
                 ? 'Edit note'
                 : 'New note',
-            style: type(17, bold: true),
+            style: type(17, bold: true, color: Tones.of(context).ink),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -325,7 +325,11 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                             minLines: 5,
                             maxLines: null,
                             textAlignVertical: TextAlignVertical.top,
-                            style: type(19, height: 1.48),
+                            style: type(
+                              19,
+                              height: 1.48,
+                              color: Tones.of(context).ink,
+                            ),
                             decoration: InputDecoration(
                               labelText: switch (format) {
                                 EntryFormat.note => 'Note text',

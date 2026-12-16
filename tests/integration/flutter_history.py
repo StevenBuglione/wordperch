@@ -39,6 +39,7 @@ def verify(browser, width, height):
             page.get_by_role("textbox", name="Kavita API key").click()
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")
+            click(page, "Start reading")
             expect(button(page, "Read")).to_be_visible()
             at(item)
             click(page, "Read")

@@ -1,3 +1,4 @@
+import '../data/reading_settings.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
@@ -145,15 +146,34 @@ class BookHero extends StatelessWidget {
             if (read != null)
               Semantics(
                 container: true,
-                child: action(
-                  (book.percent > 0 || book.chapter != null)
-                      ? 'Resume reading'
-                      : 'Read',
-                  Icons.menu_book_rounded,
-                  read!,
-                  primary: true,
-                  first: d.couch,
-                  tv: d.couch,
+                child: FutureBuilder<ReadingWay>(
+                  future: session.openingWay(book.id),
+                  builder: (c, state) {
+                    final started = book.percent > 0 || book.chapter != null;
+                    final (label, icon) = switch (state.data ??
+                        ReadingWay.page) {
+                      ReadingWay.focus => (
+                        started ? 'Resume Focus' : 'Start Focus',
+                        Icons.center_focus_strong,
+                      ),
+                      ReadingWay.listen => (
+                        started ? 'Continue listening' : 'Start listening',
+                        Icons.headphones,
+                      ),
+                      ReadingWay.page => (
+                        started ? 'Resume reading' : 'Read',
+                        Icons.menu_book_rounded,
+                      ),
+                    };
+                    return action(
+                      label,
+                      icon,
+                      read!,
+                      primary: true,
+                      first: d.couch,
+                      tv: d.couch,
+                    );
+                  },
                 ),
               ),
             if (more != null)

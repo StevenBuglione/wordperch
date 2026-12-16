@@ -107,7 +107,7 @@ class _NotebookPage extends State<NotebookPage> {
           notes,
           original: original,
           sidebar: (confirm) => Scaffold(
-            backgroundColor: const Color(0xff141415),
+            backgroundColor: Tones.of(context).raised,
             body: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -192,7 +192,10 @@ class _NotebookPage extends State<NotebookPage> {
                           : 285,
                       child: browse,
                     ),
-                    VerticalDivider(width: tv ? 52 : 26, color: glass),
+                    VerticalDivider(
+                      width: tv ? 52 : 26,
+                      color: Tones.of(context).control,
+                    ),
                   ] else
                     IconButton(
                       tooltip: 'Show notes',
@@ -204,11 +207,11 @@ class _NotebookPage extends State<NotebookPage> {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: tv ? 1040 : 820),
                         child: focus == null
-                            ? const Center(
+                            ? Center(
                                 child: Icon(
                                   Icons.edit_note,
                                   size: 52,
-                                  color: glass,
+                                  color: Tones.of(context).control,
                                 ),
                               )
                             : NotePreview(

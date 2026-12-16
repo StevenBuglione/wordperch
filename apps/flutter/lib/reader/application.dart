@@ -1,3 +1,5 @@
+import 'welcome.dart';
+import 'device_style.dart';
 import 'owner_page.dart';
 import 'setup_page.dart';
 import 'session_host.dart';
@@ -32,6 +34,7 @@ class ReaderApplication extends StatefulWidget {
     this.takePair,
     this.startPath = const [],
     this.history,
+    this.style,
     this.signInCode,
     this.changeServer,
     this.browser = kIsWeb,
@@ -41,6 +44,7 @@ class ReaderApplication extends StatefulWidget {
   final String? Function()? takePair;
   final List<String> startPath;
   final BrowserHistory? history;
+  final DeviceStyle? style;
   final ValueChanged<Uri>? navigate;
   final bool browser;
   final VoidCallback? changeServer;
@@ -65,6 +69,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   @override
   void initState() {
     super.initState();
+    widget.style?.addListener(_restyle);
     start = _restore();
   }
 
@@ -100,10 +105,13 @@ class _ReaderApplication extends State<ReaderApplication> {
   void dispose() {
     widget.api.onUnauthorized = null;
     routes.close();
+    widget.style?.removeListener(_restyle);
     widget.api.close();
     super.dispose();
   }
 
+  Tones get tones => widget.style?.tones ?? Tones.dark;
+  void _restyle() => setState(() {});
   @override
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
@@ -123,47 +131,22 @@ class _ReaderApplication extends State<ReaderApplication> {
       ];
     },
     onGenerateRoute: (_) => null,
-    builder: (c, child) => SessionHost(
-      reset,
-      child: widget.api.isDisplay ? Television(child: child!) : child!,
+    builder: (c, child) => StyleScope(
+      widget.style,
+      child: ToneScope(
+        tones,
+        child: SessionHost(
+          reset,
+          child: widget.api.isDisplay ? Television(child: child!) : child!,
+        ),
+      ),
     ),
     title: 'WordPerch',
     localizationsDelegates: const [
       AppFlowyEditorLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      fontFamily: 'Inter',
-      scaffoldBackgroundColor: base,
-      colorScheme: const ColorScheme.dark(
-        primary: gold,
-        onPrimary: base,
-        surface: base,
-        secondary: white,
-        onSecondary: base,
-        secondaryContainer: white,
-        onSecondaryContainer: base,
-        outline: Color(0xff606063),
-      ),
-      chipTheme: ChipThemeData(
-        shape: const StadiumBorder(),
-        side: BorderSide.none,
-        backgroundColor: glass,
-        selectedColor: white,
-        labelStyle: type(15),
-        secondaryLabelStyle: type(15, color: base),
-        checkmarkColor: base,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0x15ffffff),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    ),
+    theme: readerTheme(tones),
   );
 
   Widget _entry(BuildContext context) => Scaffold(
@@ -210,6 +193,12 @@ class _ReaderApplication extends State<ReaderApplication> {
               }
             }
             if (s.reader case final reader?) {
+              final style = StyleScope.of(context);
+              if (!widget.api.isDisplay &&
+                  style != null &&
+                  !style.settings.welcomed) {
+                return Welcome(reader.name);
+              }
               entered = true;
               widget.api.onUnauthorized = reset;
               return Workspace(

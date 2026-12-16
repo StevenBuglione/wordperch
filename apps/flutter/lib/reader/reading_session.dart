@@ -98,6 +98,7 @@ class ReadingSession extends ChangeNotifier {
     pause();
     focus = false;
     listening = true;
+    look.chooseWay(ReadingWay.listen);
     notifyListeners();
   }
 
@@ -137,6 +138,7 @@ class ReadingSession extends ChangeNotifier {
       ReadingJournal(progress, place),
       await ReadingSettings.open(
         id,
+        reader: reader,
         series: print?.comic == true ? print!.comicKey(id) : null,
       ),
     );
@@ -156,6 +158,10 @@ class ReadingSession extends ChangeNotifier {
       if (section < 0) throw const ApiFailure(409, 'edition_changed');
       await r.load(section, target == null ? place?.offset ?? 0 : 0);
       r.changed = target != null;
+      if (target == null && !r.original) {
+        r.focus = r.look.way == ReadingWay.focus;
+        r.listening = r.look.way == ReadingWay.listen;
+      }
       r._pulse = Timer.periodic(
         const Duration(seconds: 2),
         (_) => r.journal.step(),
@@ -251,6 +257,7 @@ class ReadingSession extends ChangeNotifier {
     listening = false;
     _selectWord(offset);
     focus = next;
+    look.chooseWay(next ? ReadingWay.focus : ReadingWay.page);
     notifyListeners();
   }
 

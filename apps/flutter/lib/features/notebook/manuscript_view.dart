@@ -29,25 +29,26 @@ class ManuscriptView extends StatelessWidget {
   final Widget? header, footer;
   @override
   Widget build(BuildContext context) {
+    final tones = Tones.of(context);
     final styles = af.TextStyleConfiguration(
-      text: type(large ? 24 : 19),
+      text: type(large ? 24 : 19, color: tones.ink),
       lineHeight: 1.48,
-      href: type(18, color: gold),
-      code: type(17, color: gold),
+      href: type(18, color: tones.accent),
+      code: type(17, color: tones.accent),
     );
     const highlight = Color(0x63c2812d);
     final style = d.mobile
         ? af.EditorStyle.mobile(
             padding: EdgeInsets.zero,
             textStyleConfiguration: styles,
-            cursorColor: gold,
+            cursorColor: tones.accent,
             selectionColor: highlight,
-            dragHandleColor: gold,
+            dragHandleColor: tones.accent,
           )
         : af.EditorStyle.desktop(
             padding: EdgeInsets.zero,
             textStyleConfiguration: styles,
-            cursorColor: gold,
+            cursorColor: tones.accent,
             selectionColor: highlight,
           );
     final paragraph = af.BlockComponentConfiguration(

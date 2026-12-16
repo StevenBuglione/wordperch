@@ -38,7 +38,10 @@ def verify(browser, width, height):
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
             click(page, "Close book")
-            expect(button(page, "Resume reading")).to_be_visible()
+            expect(button(page, "Continue listening")).to_be_visible()
+            click(page, "Continue listening")
+            expect(button(page, "Play")).to_be_visible()
+            assert page.evaluate("events") == [spoken, stopped]
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
             progress, _ = wp.request(f"editions/{copy['editionId']}/progress", session=reader)

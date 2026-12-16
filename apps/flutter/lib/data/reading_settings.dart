@@ -8,6 +8,26 @@ typedef Changes = Map<String, String?>;
 
 /// The existing reader's storage format. No identity, server, or session data
 /// crosses this channel. A book overrides only the page settings it changes.
+enum ReadingWay {
+  focus('focus', 'Focus'),
+  listen('listen', 'Listen'),
+  page('read', 'Page');
+
+  const ReadingWay(this.key, this.label);
+  final String key, label;
+  static ReadingWay? parse(String? key) =>
+      values.where((v) => v.key == key).firstOrNull;
+}
+
+enum Appearance {
+  dark('DARK', 'Dark'),
+  paper('PAPER', 'Paper'),
+  contrast('CONTRAST', 'High contrast');
+
+  const Appearance(this.key, this.label);
+  final String key, label;
+}
+
 class ReadingSettings {
   ReadingSettings._(
     this.book,
@@ -15,8 +35,9 @@ class ReadingSettings {
     this._save,
     this.available,
     this._series,
+    this._wayKey,
   );
-  final String? _series;
+  final String? _series, _wayKey;
   final String? book;
   final SettingMap _values;
   final Future<void> Function(Changes) _save;
@@ -41,14 +62,22 @@ class ReadingSettings {
   static Future<ReadingSettings> open(
     String? book, {
     String? series,
+    String? reader,
     Future<SettingMap> Function(List<String>) read = host.read,
     Future<void> Function(Changes) write = host.write,
   }) async {
+    final wayKey = reader != null && book != null
+        ? 'reader.mode.$reader.$book'
+        : null;
     await _pending;
     try {
       return ReadingSettings._(
         book,
         await read([
+          if (book == null) 'welcomed',
+          'mode',
+          'reader.way',
+          ?wayKey,
           'listen.voice',
           'listen.rate',
           'reader.translateTo',
@@ -64,10 +93,26 @@ class ReadingSettings {
         write,
         true,
         series,
+        wayKey,
       );
     } catch (_) {
-      return ReadingSettings._(book, {}, write, false, series);
+      return ReadingSettings._(book, {}, write, false, series, wayKey);
     }
+  }
+
+  bool get welcomed => _values.containsKey('welcomed');
+  void welcome() => _apply({'welcomed': '1'});
+  Appearance get appearance =>
+      Appearance.values.where((m) => m.key == _values['mode']).firstOrNull ??
+      Appearance.dark;
+  void chooseAppearance(Appearance value) => _apply({'mode': value.key});
+  ReadingWay get way =>
+      ReadingWay.parse(_values[_wayKey]) ??
+      ReadingWay.parse(_values['reader.way']) ??
+      ReadingWay.page;
+  void chooseWay(ReadingWay way) {
+    if (book != null && _wayKey == null) return;
+    _apply({_wayKey ?? 'reader.way': way.key});
   }
 
   String? get voice => _values['listen.voice'];

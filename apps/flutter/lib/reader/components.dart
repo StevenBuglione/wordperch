@@ -109,7 +109,7 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) =>
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: const Color(0xff202022),
+      backgroundColor: Tones.of(context).raised,
       constraints: const BoxConstraints(maxWidth: 604),
       builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
@@ -136,7 +136,7 @@ class Subpage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      backgroundColor: base,
+      backgroundColor: Tones.of(context).canvas,
       scrolledUnderElevation: 0,
       leading: Navigator.canPop(context)
           ? Center(

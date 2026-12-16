@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## First use and reading modes
+
+The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reader.textScale` in the original device store. Setup offers Page, Focus and Listen, three appearances and four text sizes. Paired TV sessions skip first use. The same choices are available under Settings → Reading.
+
+Opening a book normally prefers the reader’s previous mode for that book (`reader.mode.<reader>.<book>`). A passage link opens the page at the requested passage. Play remains explicit. Browser tests exercise resuming Focus and Listen, including a late speech event. The Android upgrade test checks that the original app can read the preferences after rollback.
+
 ## Browser navigation
 
 The release entry point uses the existing `#/…` addresses. `data/location.dart` parses Kotlin links, `reader/navigation.dart` keeps browser history aligned with Navigator, and `reader/workspace_links.dart` looks up books and notes as the signed-in reader. Reader links, book details, search, authors, series, Notebook, drafts, note history, chats and device settings have destinations. Some parsed addresses still need their corresponding screens, including remote control, export and chapter debrief.
@@ -129,7 +135,7 @@ tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upg
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 

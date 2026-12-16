@@ -40,6 +40,7 @@ def open_reader(browser, origin, width, height, errors):
     page.get_by_role("textbox", name="Kavita API key").click()
     page.keyboard.type("synthetic-reader")
     click(page, "Sign in")
+    click(page, "Start reading")
     click(page, "The Lantern")
     click(page, "Read")
     expect(button(page, "Next page")).to_be_visible()
@@ -71,7 +72,7 @@ def verify():
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
         click(first, "Close book")
-        expect(button(first, "Resume reading")).to_be_visible()
+        expect(button(first, "Resume Focus")).to_be_visible()
         click(second, "Chapters")
         click(second, "Bookmarks")
         second.get_by_text(re.compile(r"Chapter 1")).first.click()
@@ -85,11 +86,14 @@ def verify():
         for page in (first, second):
             page.reload()
             accessible(page)
-            expect(button(page, "Resume reading")).to_be_visible()
-            click(page, "Resume reading")
-            expect(button(page, "Next page")).to_be_visible()
-            click(page, "Reading mode")
-            click(page, "Focus")
+            resume = "Resume Focus" if page == first else "Resume reading"
+            expect(button(page, resume)).to_be_visible()
+            click(page, resume)
+            if page == second:
+                expect(button(page, "Next page")).to_be_visible()
+                click(page, "Reading mode")
+                click(page, "Focus")
+            expect(button(page, "Play")).to_be_visible()
             expect(button(page, "325 wpm" if page == first else "300 wpm")).to_be_visible()
             click(page, "Close book")
             # A reload now restores the detail page underneath the reader.

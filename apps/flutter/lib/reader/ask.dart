@@ -207,7 +207,10 @@ class _AskPage extends State<AskPage> {
                     ],
                   ),
                   DecoratedBox(
-                    decoration: pane(radius: 28),
+                    decoration: pane(
+                      radius: 28,
+                      fill: Tones.of(context).control,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(5),
                       child: Row(
@@ -263,7 +266,9 @@ class _Turn extends StatelessWidget {
       alignment: reader ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 12),
-        decoration: reader ? pane(radius: 22) : null,
+        decoration: reader
+            ? pane(radius: 22, fill: Tones.of(context).control)
+            : null,
         padding: reader ? const EdgeInsets.all(15) : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +277,7 @@ class _Turn extends StatelessWidget {
               if (p['type'] == 'text' && p['text'] is String)
                 SelectableText(
                   p['text'] as String,
-                  style: type(18, height: 1.5),
+                  style: type(18, height: 1.5, color: Tones.of(context).ink),
                 ),
           ],
         ),

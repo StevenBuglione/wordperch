@@ -195,11 +195,15 @@ class _Daily extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xff40382b), Color(0xff1a1918)],
-        ),
+        gradient: Tones.of(context) == Tones.dark
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xff40382b), Color(0xff1a1918)],
+              )
+            : LinearGradient(
+                colors: [Tones.of(context).raised, Tones.of(context).control],
+              ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(22),
@@ -236,7 +240,9 @@ class _Daily extends StatelessWidget {
                             height:
                                 4 + 44 * (n / (minutes ?? 30)).clamp(0.0, 1.0),
                             decoration: BoxDecoration(
-                              color: n == 0 ? glass : gold,
+                              color: n == 0
+                                  ? Tones.of(context).control
+                                  : Tones.of(context).accent,
                               borderRadius: BorderRadius.circular(6),
                             ),
                           ),

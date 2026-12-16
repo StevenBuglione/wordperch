@@ -1,3 +1,5 @@
+import 'data/reading_settings.dart';
+import 'reader/device_style.dart';
 import 'data/location.dart';
 import 'data/web_history.dart';
 import 'data/reader_link.dart';
@@ -7,7 +9,7 @@ import 'package:web/web.dart' as web;
 import 'data/api.dart';
 import 'reader/application.dart';
 
-void main() {
+Future<void> main() async {
   final here = Uri.base;
   final history = WebHistory();
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');
@@ -35,9 +37,12 @@ void main() {
           : '${here.path}#/',
     );
   }
+  WidgetsFlutterBinding.ensureInitialized();
+  final style = DeviceStyle(await ReadingSettings.open(null));
   runApp(
     ReaderApplication(
       Api(server, client: http.Client()),
+      style: style,
       history: history,
       signInCode: result,
       takePair: review ? link.take : null,

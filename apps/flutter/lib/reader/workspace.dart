@@ -281,6 +281,7 @@ class _Workspace extends State<Workspace> {
         .where((v) => v != Destination.ask || widget.reader.canAsk)
         .toList();
     final small = d.mobile || d.narrow;
+    final colors = Tones.of(context);
     final nav = Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -304,12 +305,15 @@ class _Workspace extends State<Workspace> {
                 decoration: pane(
                   fill: item == selected
                       ? small
-                            ? glass
-                            : white
+                            ? colors.control
+                            : colors.ink
                       : Colors.transparent,
                 ),
                 child: small
-                    ? Icon(item.icon, color: item == selected ? white : muted)
+                    ? Icon(
+                        item.icon,
+                        color: item == selected ? colors.ink : colors.secondary,
+                      )
                     : text(
                         item.label,
                         d.couch ? 25 : 17,

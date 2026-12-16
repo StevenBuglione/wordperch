@@ -60,6 +60,7 @@ def exercise(port, runtime, kind, name):
         prefs.write_bytes(plistlib.dumps({
             "wordperch.server": f"http://{HOST}:{port}",
             "wordperch.session.cookies": json.dumps([old]),
+            "wordperch.welcomed": "1",
         }))
         for stage in ("import", "restore"):
             READY.clear()

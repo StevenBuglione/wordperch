@@ -131,7 +131,7 @@ class NoteBrowser extends StatelessWidget {
         TextField(
           controller: search,
           onChanged: index.query,
-          style: type(tv ? 24 : 16),
+          style: type(tv ? 24 : 16, color: Tones.of(context).ink),
           decoration: InputDecoration(
             hintText: 'Search notes',
             prefixIcon: const Icon(Icons.search),

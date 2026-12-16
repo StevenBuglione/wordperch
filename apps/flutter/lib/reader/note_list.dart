@@ -79,7 +79,9 @@ class NoteList extends StatelessWidget {
                 padding: EdgeInsets.all(tv ? 24 : 15),
                 decoration: pane(
                   radius: 18,
-                  fill: selected?['id'] == n['id'] ? glass : Colors.transparent,
+                  fill: selected?['id'] == n['id']
+                      ? Tones.of(context).control
+                      : Colors.transparent,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,22 +152,48 @@ class NotePreview extends StatelessWidget {
           gap(12),
           SelectableText(
             entry.front,
-            style: type(tv ? 56 : 38, book: true, height: 1.16),
+            style: type(
+              tv ? 56 : 38,
+              book: true,
+              height: 1.16,
+              color: Tones.of(context).ink,
+            ),
           ),
           gap(22),
-          SelectableText(entry.back, style: type(tv ? 33 : 22, height: 1.54)),
+          SelectableText(
+            entry.back,
+            style: type(
+              tv ? 33 : 22,
+              height: 1.54,
+              color: Tones.of(context).ink,
+            ),
+          ),
         ] else if (entry.front.trim().isNotEmpty)
-          SelectableText(entry.front, style: type(tv ? 38 : 24, height: 1.48)),
+          SelectableText(
+            entry.front,
+            style: type(
+              tv ? 38 : 24,
+              height: 1.48,
+              color: Tones.of(context).ink,
+            ),
+          ),
         if (item['quote'] case final String quote) ...[
           gap(32),
           Container(
             padding: const EdgeInsets.only(left: 19),
-            decoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: gold, width: 2)),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: Tones.of(context).accent, width: 2),
+              ),
             ),
             child: SelectableText(
               '“$quote”',
-              style: type(tv ? 31 : 21, book: true, color: muted, height: 1.44),
+              style: type(
+                tv ? 31 : 21,
+                book: true,
+                color: Tones.of(context).secondary,
+                height: 1.44,
+              ),
             ),
           ),
         ],

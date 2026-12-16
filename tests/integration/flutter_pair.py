@@ -30,6 +30,7 @@ def verify(browser):
             page.get_by_role("textbox", name="Kavita API key").click()
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")
+            click(page, "Start reading")
             expect(button(page, "Approve")).to_be_visible()
             assert not pending() and not approvals
             click(page, "Cancel")

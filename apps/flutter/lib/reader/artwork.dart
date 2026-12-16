@@ -12,34 +12,37 @@ class BookCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final width = height * .675;
-    final fallback = Container(
-      padding: EdgeInsets.all(width * .09),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.lerp(
-              const Color(0xff27333e),
-              const Color(0xff744231),
-              book.title.codeUnits.fold<int>(0, (n, c) => n + c) % 37 / 36,
-            )!,
-            const Color(0xff141416),
+    final fallback = ToneScope(
+      Tones.dark,
+      child: Container(
+        padding: EdgeInsets.all(width * .09),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(
+                const Color(0xff27333e),
+                const Color(0xff744231),
+                book.title.codeUnits.fold<int>(0, (n, c) => n + c) % 37 / 36,
+              )!,
+              const Color(0xff141416),
+            ],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(height: 1, color: gold),
+            const Spacer(),
+            text(book.title, width * .144, book: true, lines: 3),
+            gap(9),
+            if (book.author != null)
+              text(book.author!, width * .083, color: muted, lines: 2),
+            const Spacer(),
+            Container(width: width * .28, height: 1, color: gold),
           ],
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(height: 1, color: gold),
-          const Spacer(),
-          text(book.title, width * .144, book: true, lines: 3),
-          gap(9),
-          if (book.author != null)
-            text(book.author!, width * .083, color: muted, lines: 2),
-          const Spacer(),
-          Container(width: width * .28, height: 1, color: gold),
-        ],
       ),
     );
     return ExcludeSemantics(
@@ -90,16 +93,19 @@ class BookLight extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -1.05),
-            radius: 1.35,
-            colors: [Color(0xff2c2a28), base],
+      if (Tones.of(context) != Tones.dark)
+        ColoredBox(color: Tones.of(context).canvas)
+      else
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0, -1.05),
+              radius: 1.35,
+              colors: [Color(0xff2c2a28), base],
+            ),
           ),
         ),
-      ),
-      if (book != null)
+      if (book != null && Tones.of(context) == Tones.dark)
         FutureBuilder(
           key: ValueKey(book!.id),
           future: session.cover(book!.id),

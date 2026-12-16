@@ -1,3 +1,4 @@
+import 'device_style.dart';
 import 'listen_view.dart';
 import 'word_sheet.dart';
 import 'book_search.dart';
@@ -184,7 +185,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) => ToneScope(
+    Tones.dark,
+    child: Theme(data: readerTheme(Tones.dark), child: _body(context)),
+  );
+  Widget _body(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
       if (!popped) close();

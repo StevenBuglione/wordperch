@@ -129,7 +129,11 @@ class _NoteSuggestions extends State<NoteSuggestions> {
                     gap(10),
                     SelectableText(
                       next as String? ?? 'No matching passage found.',
-                      style: type(20, height: 1.45),
+                      style: type(
+                        20,
+                        height: 1.45,
+                        color: Tones.of(context).ink,
+                      ),
                     ),
                     gap(22),
                     Wrap(

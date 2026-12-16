@@ -1,3 +1,5 @@
+import 'device_style.dart';
+import 'welcome.dart';
 import 'package:flutter/material.dart';
 import 'account_preferences.dart';
 import 'components.dart';
@@ -26,6 +28,20 @@ class ReaderSettings extends StatelessWidget {
               title: Text(session.reader.name),
               subtitle: const Text('Reading account'),
             ),
+            if (StyleScope.of(context) != null)
+              ListTile(
+                leading: const Icon(Icons.auto_stories_outlined),
+                title: const Text('Reading'),
+                subtitle: const Text('Open books in, theme and text size'),
+                onTap: () => showPage<void>(
+                  context,
+                  const ReadingSettingsPage(),
+                  location: const ReaderLocation([
+                    'settings',
+                    'reading',
+                  ], 'Reading'),
+                ),
+              ),
             if (session.access.browser) ProviderSignIn(session.access),
             FutureBuilder(
               future: session.admin,

@@ -5,11 +5,9 @@ import 'package:flutter/material.dart';
 import 'books.dart';
 import 'presets.dart';
 
-const base = Color(0xff0a0a0b),
-    gold = Color(0xffffc35c),
-    muted = Color(0xffc6c5c4),
-    glass = Color(0x20ffffff),
-    white = Color(0xfff8f8fa);
+import 'ui/tones.dart';
+export 'ui/tones.dart';
+
 const curve = Curves.easeOutCubic;
 Duration motion(BuildContext c, int ms) => MediaQuery.disableAnimationsOf(c)
     ? Duration.zero
@@ -42,12 +40,20 @@ Widget text(
   double height = 1.26,
   int? lines,
   TextAlign? align,
-}) => Text(
-  title,
-  style: type(size, book: book, bold: bold, color: color, height: height),
-  maxLines: lines,
-  textAlign: align,
-  overflow: lines == null ? null : TextOverflow.ellipsis,
+}) => Builder(
+  builder: (context) => Text(
+    title,
+    style: type(
+      size,
+      book: book,
+      bold: bold,
+      color: Tones.of(context).resolve(color),
+      height: height,
+    ),
+    maxLines: lines,
+    textAlign: align,
+    overflow: lines == null ? null : TextOverflow.ellipsis,
+  ),
 );
 Widget gap(double n) => SizedBox(width: n, height: n);
 BoxDecoration pane({double radius = 100, Color fill = glass, Color? line}) =>
@@ -134,7 +140,10 @@ class _PressState extends State<Press> {
                 color: over ? const Color(0x11ffffff) : null,
                 borderRadius: BorderRadius.circular(widget.radius),
                 border: focus
-                    ? Border.all(color: gold, width: tv ? 4 : 2)
+                    ? Border.all(
+                        color: Tones.of(context).accent,
+                        width: tv ? 4 : 2,
+                      )
                     : null,
               ),
               child: widget.child,
@@ -164,48 +173,60 @@ Widget action(
   return Press(
     name,
     run,
-    Container(
-      height: h,
-      width: only ? h : null,
-      padding: EdgeInsets.symmetric(
-        horizontal: only
-            ? 0
-            : flat
-            ? 7
-            : tv
-            ? 26
-            : 16,
-      ),
-      decoration: flat
-          ? null
-          : pane(fill: primary ? white : glass, line: const Color(0x18ffffff)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (icon != null)
-            Icon(
-              icon,
-              color: ink,
-              size: only
-                  ? h * .47
-                  : tv
-                  ? 28
-                  : 20,
-            ),
-          if (!only) ...[
-            if (icon != null) gap(8),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: text(name, tv ? 24 : 16, color: ink, bold: primary),
-              ),
-            ),
-            if (arrow)
-              Icon(Icons.keyboard_arrow_down_rounded, color: ink, size: 18),
-          ],
-        ],
-      ),
+    Builder(
+      builder: (c) {
+        final tones = Tones.of(c);
+        return Container(
+          height: h,
+          width: only ? h : null,
+          padding: EdgeInsets.symmetric(
+            horizontal: only
+                ? 0
+                : flat
+                ? 7
+                : tv
+                ? 26
+                : 16,
+          ),
+          decoration: flat
+              ? null
+              : pane(
+                  fill: primary ? tones.ink : tones.control,
+                  line: tones.ink.withValues(alpha: .095),
+                ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null)
+                Icon(
+                  icon,
+                  color: tones.resolve(ink),
+                  size: only
+                      ? h * .47
+                      : tv
+                      ? 28
+                      : 20,
+                ),
+              if (!only) ...[
+                if (icon != null) gap(8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: text(name, tv ? 24 : 16, color: ink, bold: primary),
+                  ),
+                ),
+                if (arrow)
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: tones.resolve(ink),
+                    size: 18,
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
     ),
     first: first,
   );
@@ -238,7 +259,7 @@ Future<void> sheet(BuildContext context, String title, Widget child) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    backgroundColor: const Color(0xff1c1c1e),
+    backgroundColor: Tones.of(context).raised,
     constraints: BoxConstraints(maxWidth: tv ? 860 : 570),
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
