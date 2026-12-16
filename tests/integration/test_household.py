@@ -1368,6 +1368,72 @@ esac
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
+    def flutter_candidate(self):
+        web = self.root / "flutter"
+        web.mkdir()
+        tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
+        for name in tool["REQUIRED"] | {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}:
+            source = ROOT / "apps/flutter/web_reader" / name
+            path = web / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(source.read_bytes() if source.is_file() else name.encode())
+        tool["seal"](web)
+        return web
+
+    def test_flutter_patch_preserves_legacy_rollback_and_nested_assets(self):
+        web = self.flutter_candidate()
+        original = self.h["release"](200)
+        revision = "c" * 40
+        staged = self.h["stage_web"](200, revision, web)
+        self.assertEqual(original, (self.root / "current").resolve())
+        self.h["select"](staged)
+        selected = self.h["browser_files"]()
+        self.assertEqual(selected["reader/"].read_bytes(), (web / "index.html").read_bytes())
+        for name in ["main.dart.js", "sw.js", "canvaskit/chromium/canvaskit.wasm", "assets/fonts/inter.ttf"]:
+            self.assertEqual(selected["reader/" + name].read_bytes(), (web / name).read_bytes())
+        self.assertNotIn("reader/wordperch.js", selected)
+        self.assertFalse(any(name.endswith(".gz") for name in selected))
+        snapshot = self.h["backup"]("manual")
+        self.assertEqual(staged, self.h["snapshot_release"](json.loads((snapshot / "manifest.json").read_text())))
+        self.h["select"](original)
+        self.assertIn("reader/wordperch.js", self.h["browser_files"]())
+        self.assertNotIn("reader/main.dart.js", self.h["browser_files"]())
+
+    def test_rejects_mixed_incomplete_or_preview_flutter_packages_before_selection(self):
+        web = self.flutter_candidate()
+        worker = (web / "sw.js").read_bytes()
+        corruptions = [
+            ("wordperch.js", b"mixed"),
+            ("index.html", b"<html>playground</html>"),
+            ("main.dart.js", b"wpSelect"),
+            ("main.dart.js", b"wpReview"),
+            ("flutter_bootstrap.js", b"wpVoice"),
+            ("canvaskit/canvaskit.wasm", None),
+            ("canvaskit/chromium/canvaskit.wasm", b"stale"),
+            ("assets/fonts/inter.ttf.gz", None),
+            ("assets/fonts/inter.ttf.gz", b"corrupt"),
+            ("sw.js", worker.replace(b'"alerts.js"', b'"../outside"')),
+            ("sw.js", worker.replace(b"sha256-", b"stale-")),
+            ("sw.js", None),
+        ]
+        for name, data in corruptions:
+            path = web / name
+            previous = path.read_bytes() if path.is_file() else None
+            with self.subTest(name=name, data=str(data)[:24]):
+                if data is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(data)
+                with self.assertRaisesRegex(RuntimeError, "Invalid Flutter distribution|Compressed reader"):
+                    self.h["stage"](202, "test", self.root / "server", web, self.root / "app.apk")
+                self.assertFalse((self.root / "releases/202").exists())
+                self.assertEqual(self.h["active_build"](), 200)
+                if previous is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(previous)
+        self.h["stage"](202, "test", self.root / "server", web, self.root / "app.apk")
+
     def test_stage_checks_compressed_reader_content_before_selecting_a_build(self):
         import gzip
         web = self.root / "web"

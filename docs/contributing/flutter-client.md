@@ -372,7 +372,18 @@ The browser test signs into the same synthetic account twice. It opens a generat
 
 Build both distributions, then run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
 
-Run `python3 tests/integration/flutter_shell_update.py` to exercise the installed worker in Chromium. The test swaps temporary copies of the distributions on one disposable server, checks warm launches and same-name script replacement, rolls back to Kotlin and opens Flutter again.
+Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
+
+```sh
+tools/dev/gradlew :services:server:installDist :services:server:distZip :apps:web-kmp:verifyWebDistribution
+tools/dev/flutter-reader
+python3 -m unittest discover -s tests/integration -p test_household.py
+python3 tests/integration/flutter_shell_update.py
+```
+
+The rehearsal uses the real staging functions and an APK placeholder. It stages the Kotlin package and two Flutter web patches, then switches the temporary `current` link on a loopback server. Chromium and WebKit each start with Kotlin and keep one signed-in profile through Flutter installation, cached launches, an update with a changed script, both rollbacks and a return to Flutter. The test checks the bytes served after each switch. The production build selector remains on Kotlin during qualification.
+
+The Flutter verifier derives allowed paths from the bundle, checks the entry page and worker against the same release digest and verifies each compressed representation. It refuses preview markers and mixed clients. The disposable household tests cover corrupt packages, unchanged server and device files, the snapshot reference and the original rollback target. These checks exercise neither private HTTPS nor a device update.
 
 ### Saved books and offline startup
 

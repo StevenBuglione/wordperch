@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shlex
 import shutil
 import sqlite3
@@ -552,14 +553,15 @@ def verify_compressed_reader(stream, asset):
 
 def verify_production_web(web):
     """Check the actual bundle even on a retry, when Gradle no longer runs."""
-    loader = web / "wordperch.js"
-    require((web / "index.html").is_file() and loader.is_file() and loader.stat().st_size
-            and any(p.is_file() and p.stat().st_size for p in web.glob("*.wasm")),
-            "Incomplete browser distribution")
-    bundle = loader.read_bytes()
-    # Keep these markers aligned with :apps:web-kmp:verifyWebDistribution.
-    require(b"wpVoice" not in bundle and b"wpReview" not in bundle,
-            "Private preview detected. Build the regular web reader before updating.")
+    if not is_flutter_web(web):
+        loader = web / "wordperch.js"
+        require((web / "index.html").is_file() and loader.is_file() and loader.stat().st_size
+                and any(p.is_file() and p.stat().st_size for p in web.glob("*.wasm")),
+                "Incomplete browser distribution")
+        bundle = loader.read_bytes()
+        # Keep these markers aligned with :apps:web-kmp:verifyWebDistribution.
+        require(b"wpVoice" not in bundle and b"wpReview" not in bundle,
+                "Private preview detected. Build the regular web reader before updating.")
     for asset in browser_files(web).values():
         compressed = asset.with_name(asset.name + ".gz")
         if compressed.is_file():
@@ -688,7 +690,23 @@ def service(action):
     run("systemctl", "--user", action, UNIT, timeout=120)
 
 
+def is_flutter_web(web):
+    index = web / "index.html"
+    return ((web / "flutter_bootstrap.js").exists() or (web / "main.dart.js").exists()
+            or (index.is_file() and b"wordperch-flutter-reader" in index.read_bytes()))
+
+
 def browser_files(web=CURRENT / "web"):
+    if is_flutter_web(web):
+        # Only load the verifier next to the trusted release tooling. The
+        # candidate contains static files, never code to execute on this host.
+        tool = Path(__file__).resolve().parents[2] / "apps/flutter/tool/offline_shell.py"
+        try:
+            assets = runpy.run_path(str(tool))["verify"](web)
+        except (OSError, ValueError) as error:
+            raise HouseholdError(f"Invalid Flutter distribution: {error}") from error
+        return {"reader/" + ("" if name == "index.html" else name): web / name
+                for name in [*assets, "sw.js"]}
     paths = {"reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
     for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
         if asset.is_file():
