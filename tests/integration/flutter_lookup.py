@@ -36,7 +36,7 @@ def verify(browser, width, height):
             page.get_by_role("button", name=re.compile("^Chapter 1 Mara left")).click()
             expect(button(page, "Close search")).to_have_count(0)
             click(page, "Close book")
-            expect(button(page, "Resume reading")).to_be_visible()
+            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
             copy, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
             progress, _ = wp.request(f"editions/{copy['editionId']}/progress", session=reader)
             assert progress["offset"] == saved[0]["start"] and progress["href"] == saved[0]["href"]

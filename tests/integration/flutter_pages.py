@@ -51,10 +51,10 @@ def verify(browser, fixture, count, width, height):
             click(page, "Add bookmark")
             expect(button(page, "Remove bookmark")).to_be_visible()
             click(page, "Close book")
-            expect(button(page, "Resume reading")).to_be_visible()
+            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
             page.reload()
             accessible(page)
-            click(page, "Resume reading")
+            click(page, "Resume" if width < 900 else "Continue reading")
             expect(button(page, "Remove bookmark")).to_be_visible()
             expect(page.get_by_role("img", name=f"Page {target} of {count}", exact=True)).to_be_visible()
             click(page, "Previous page")
@@ -65,7 +65,7 @@ def verify(browser, fixture, count, width, height):
             click(page, "Remove bookmark")
             expect(button(page, "Add bookmark")).to_be_visible()
             click(page, "Close book")
-            expect(button(page, "Resume reading")).to_be_visible()
+            expect(button(page, "Resume" if width < 900 else "Continue reading")).to_be_visible()
             assert not errors, errors
             print(browser.browser_type.name, fixture, "page, mark, resume and removal passed", flush=True)
         finally:

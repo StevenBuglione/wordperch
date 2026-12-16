@@ -112,6 +112,7 @@ class Device:
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
                 raise AssertionError("Expected the old cookie jar to be empty")
             self.tap("The Lantern")
+            self.tap("Details")
             if step == "upgrade":
                 self.tap("Keep on this device", r"Keep on this device[\s\S]*")
             self.wait("Available offline", r"[\s\S]*Available offline[\s\S]*")
@@ -120,7 +121,8 @@ class Device:
             contents = self.shell("run-as", APP, "cat", "files/saved/book-" + entry["bookId"])
             saved = json.loads(contents)
             assert saved["texts"] and saved["editionId"] == entry["editionId"]
-            self.tap("Read" if step == "upgrade" else "Start Focus")
+            self.tap("Chapters", r"Chapters(?:\s+1)?")
+            self.tap("Start")
             if step == "upgrade":
                 self.tap("Ask")
                 self.tap("Minimize")

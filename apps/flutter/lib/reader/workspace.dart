@@ -345,24 +345,38 @@ class _Workspace extends State<Workspace> {
 
   void open(CatalogBook book) => showPage<void>(
     context,
-    BookDetails(session, book, open, read),
+    BookDetails(
+      session,
+      book,
+      open,
+      read,
+      listen: (book) => read(book, null, null, true),
+    ),
     location: ReaderLocation(['book', book.id], book.title),
   );
   Future<void> read(
     CatalogBook book, [
     String? href,
     ReaderCitation? citation,
+    bool listen = false,
   ]) async {
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
       current = await showPage<CatalogBook>(
         context,
-        ReadingPage(session, current, href, citation: citation),
+        ReadingPage(
+          session,
+          current,
+          href,
+          citation: citation,
+          startListening: listen,
+        ),
         location: ReaderLocation(['reader', current.id], current.title),
       );
       href = null;
       citation = null;
+      listen = false;
       if (mounted) session.refresh();
     }
   }

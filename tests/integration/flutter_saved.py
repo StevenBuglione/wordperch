@@ -17,7 +17,8 @@ def verify(browser, comic=False):
         page = open_reader(browser, wp.origin, 402, 874, errors)
         try:
             click(page, "Close book")
-            expect(button(page, "Read")).to_be_visible()
+            expect(button(page, "Start")).to_be_visible()
+            click(page, "Details")
             page.get_by_role("switch", name=re.compile("Keep on this device")).first.click()
             page.wait_for_function(f"() => {{const e = {SAVED}; return e && !e.automatic}}")
             entry = page.evaluate(SAVED)

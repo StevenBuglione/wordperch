@@ -40,9 +40,9 @@ def verify(browser, width, height):
             page.keyboard.type("synthetic-reader")
             click(page, "Sign in")
             click(page, "Start reading")
-            expect(button(page, "Read")).to_be_visible()
+            expect(button(page, "Start" if width < 900 else "Start reading")).to_be_visible()
             at(item)
-            click(page, "Read")
+            click(page, "Start" if width < 900 else "Start reading")
             expect(button(page, "Next page")).to_be_visible()
             at(reading)
             click(page, "Reading mode")
@@ -74,7 +74,7 @@ def verify(browser, width, height):
             # Enter a fresh hash while the reader is saving its checkpoint.
             # The tab must appear even with a detail route beneath the reader.
             click(page, "The Lantern")
-            click(page, "Read")
+            click(page, "Start" if width < 900 else "Start reading")
             expect(button(page, "Next page")).to_be_visible()
             page.goto(reader + "#/notebook")
             at("#/notebook")

@@ -28,6 +28,15 @@ def verify(browser, width, height):
                     }
                 }
             }""")
+            # Listen on Details is temporary. Opening and leaving the paused
+            # player must preserve the book's chosen reading mode.
+            click(page, "Close book")
+            click(page, "Listen")
+            expect(button(page, "Play")).to_be_visible()
+            assert page.evaluate("events") == []
+            click(page, "Close book")
+            click(page, "Start" if width < 900 else "Start reading")
+            expect(button(page, "Next page")).to_be_visible()
             click(page, "Reading mode")
             click(page, "Listen")
             expect(button(page, "Play")).to_be_visible()
@@ -38,8 +47,12 @@ def verify(browser, width, height):
             assert spoken.startswith("The lantern") and stopped == "cancel"
             page.evaluate("late({charIndex: 12, charLength: 2})")
             click(page, "Close book")
-            expect(button(page, "Continue listening")).to_be_visible()
-            click(page, "Continue listening")
+            # Four characters rounds to zero percent. The full label follows
+            # the saved mode, the compact version only indicates progress.
+            label = "Start" if width < 900 else "Start listening"
+            expect(button(page, label)).to_be_visible()
+            expect(button(page, "Listen")).to_have_count(0)
+            click(page, label)
             expect(button(page, "Play")).to_be_visible()
             assert page.evaluate("events") == [spoken, stopped]
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})

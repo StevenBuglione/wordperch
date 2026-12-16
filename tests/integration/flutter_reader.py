@@ -51,7 +51,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
     click(page, "Sign in")
     click(page, "Start reading")
     click(page, "The Lantern")
-    click(page, "Read")
+    click(page, "Start" if width < 900 else "Start reading")
     expect(button(page, "Next page")).to_be_visible()
     expect(button(page, "Play")).to_have_count(0)
     return page
@@ -81,7 +81,7 @@ def verify():
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
         click(first, "Close book")
-        expect(button(first, "Resume Focus")).to_be_visible()
+        expect(button(first, "Resume")).to_be_visible()
         click(second, "Chapters")
         click(second, "Bookmarks")
         second.get_by_text(re.compile(r"Chapter 1")).first.click()
@@ -91,11 +91,11 @@ def verify():
         click(second, "Next page")
         click(second, "Close book")
         click(second, "Other device")
-        expect(button(second, "Resume reading")).to_be_visible()
+        expect(button(second, "Continue reading")).to_be_visible()
         for page in (first, second):
             page.reload()
             accessible(page)
-            resume = "Resume Focus" if page == first else "Resume reading"
+            resume = "Resume" if page == first else "Continue reading"
             expect(button(page, resume)).to_be_visible()
             click(page, resume)
             if page == second:

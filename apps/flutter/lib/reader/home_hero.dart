@@ -1,3 +1,4 @@
+import 'book_labels.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -368,25 +369,11 @@ class _HomeButtons extends StatelessWidget {
       child: FutureBuilder<ReadingWay>(
         future: session.openingWay(book.id),
         builder: (_, state) {
-          final resumeBook = book.percent > 0;
-          final (label, icon) = switch (state.data ?? ReadingWay.page) {
-            ReadingWay.listen => (
-              resumeBook
-                  ? words.libraryContinueListening
-                  : words.libraryStartListening,
-              Icons.headphones,
-            ),
-            ReadingWay.focus => (
-              resumeBook ? words.libraryResumeFocus : words.libraryStartFocus,
-              Icons.center_focus_strong,
-            ),
-            ReadingWay.page => (
-              resumeBook
-                  ? words.libraryContinueReading
-                  : words.libraryStartReading,
-              Icons.play_arrow_outlined,
-            ),
-          };
+          final (label, icon) = readingAction(
+            words,
+            state.data ?? ReadingWay.page,
+            book.percent > 0,
+          );
           return action(
             label,
             icon,

@@ -30,6 +30,12 @@ Settings → Home reads and writes the existing device key `home.rows`. A leadin
 
 Run `python3 tests/integration/flutter_shelves.py` with the release browser build and packaged server for a round trip through smart shelf creation, filtering, editing and deletion. Flutter tests cover all display presets, ordering, paired restrictions and list request formats. The synthetic library does not establish write compatibility with a live Kavita account.
 
+### Book details
+
+The phone uses a centered cover or a landscape title row. Choosing Notebook or Details collapses this into a compact heading. Larger layouts show the title and reading actions beside the cover. Chapter cards start two chapters before the current one. The current chapter’s progress includes front matter in its calculation. The separate Listen shortcut opens paused and leaves the saved mode unchanged. A paired TV shows a book guide when available. Borrowed books cannot be downloaded.
+
+Run `tests/integration/flutter_home.py --details --screens <new-directory>` with both browser distributions for paired synthetic captures. The Flutter widget checks in `test/reader_book_test.dart` exercise all twelve layouts, including opening a passage from a note and saving its offset. The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
+
 ## Finishing a chapter or book
 
 The last page exposes the existing completion and Look back controls. Only the server can credit a chapter. A seek never establishes coverage. Focus and Listen submit observed reading separately from the last saved position. Opening a chapter review requests the current reader’s moments from the server. Saving a moment retains its source and retries use the same note ID. Recap, Quiz and passage questions open a draft only when Intelligence is available.

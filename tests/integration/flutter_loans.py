@@ -13,6 +13,7 @@ def verify(engine, width, height):
         page = open_reader(browser, wp.origin, width, height, errors)
         try:
             click(page, "Close book")
+            click(page, "Details")
             with page.expect_download() as file:
                 page.get_by_role("button", name=re.compile("^Download original")).click()
             with ZipFile(file.value.path()) as epub:
@@ -35,6 +36,7 @@ def verify(engine, width, height):
             accessible(borrower)
             click(borrower, "Start reading")
             expect(borrower.get_by_text(re.compile("^Borrowed from reader until"))).to_be_attached()
+            click(borrower, "Details")
             expect(borrower.get_by_role("button", name=re.compile("^Download original"))).to_have_count(0)
             expect(borrower.get_by_role("switch",name=re.compile("^Keep on this device"))).to_have_count(0)
             click(borrower, "Book actions")

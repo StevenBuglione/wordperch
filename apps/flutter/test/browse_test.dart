@@ -54,7 +54,12 @@ void main() {
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       for (var i = 0; i < 3; i++) {
-        await click(t, 'Back');
+        if (d.couch && i == 0) {
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        } else {
+          await click(t, 'Back');
+        }
       }
       expect(find.text('Arden'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());

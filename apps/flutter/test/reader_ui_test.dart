@@ -325,7 +325,7 @@ void main() {
       await t.pumpAndSettle();
       await click(t, 'Library');
       await click(t, 'The Lantern');
-      await click(t, 'Resume reading');
+      await click(t, display.w < 900 ? 'Resume' : 'Continue reading');
       expect(button('Next page'), findsOneWidget);
       expect(button('Play'), findsNothing);
       await click(t, 'Display');

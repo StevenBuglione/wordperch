@@ -33,9 +33,11 @@ class ReadingPage extends StatefulWidget {
     this.book,
     this.href, {
     this.citation,
+    this.startListening = false,
     super.key,
   });
   final ReaderCitation? citation;
+  final bool startListening;
   final LibrarySession session;
   final CatalogBook book;
   final String? href;
@@ -73,6 +75,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       downloads: widget.session.downloads,
       offline: widget.session.offline,
     );
+    // A one-off Listen request opens paused. Only the reader's mode
+    // control changes the saved default for this book.
+    if (widget.startListening && !r.original) {
+      r.focus = false;
+      r.listening = true;
+    }
     if (mounted) {
       if (widget.session.api.isDisplay &&
           widget.citation != null &&

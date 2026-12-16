@@ -63,7 +63,7 @@ def verify(engine, width, height):
             page.route("**/api/v2/me/voice", lambda route: route.fulfill(json={"available": True, "account": "ChatGPT"}))
             page.route_web_socket("**/api/v2/me/voice/live", wire)
             page.evaluate(SYNTHETIC)
-            click(page, "Read")
+            click(page, "Start" if width < 900 else "Start reading")
             expect(button(page, "Talk")).to_be_visible()
             assert not wires
             click(page, "Talk")

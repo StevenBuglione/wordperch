@@ -7,8 +7,6 @@ import 'collections/shelf_index.dart';
 import 'collections/arrange.dart';
 import 'device_style.dart';
 import 'on_tv.dart';
-import '../data/reading_settings.dart';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/api.dart';
@@ -153,157 +151,6 @@ class DiscoveryView extends StatelessWidget {
   );
 }
 
-class BookHero extends StatelessWidget {
-  const BookHero(
-    this.session,
-    this.book,
-    this.more,
-    this.read, {
-    super.key,
-    this.passage,
-    this.resume,
-  });
-  final LibrarySession session;
-  final CatalogBook book;
-  final VoidCallback? more, read;
-  final String? passage;
-  final FocusNode? resume;
-  @override
-  Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final size = d.couch
-        ? 356.0
-        : d.short
-        ? 145.0
-        : d.mobile
-        ? math.min(262.0, d.h * .29)
-        : math.min(325.0, d.h * .34);
-    final minutes = StyleScope.pace(
-      context,
-    ).minutes(book.wordsLeft, book.minutesLeft);
-    final meta = [
-      if (book.author?.isNotEmpty == true) book.author!,
-      if (book.chapter != null) 'Chapter ${book.chapter}',
-      if (book.percent > 0) '${book.percent}%',
-      if (minutes != null) '$minutes min left',
-    ].join('  ·  ');
-    final cover = BookCover(session, book, size, lifted: true);
-    final art = more == null
-        ? cover
-        : Press(book.title, more!, cover, radius: 12);
-    final description = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        text(
-          book.title,
-          d.couch
-              ? 52
-              : d.mobile
-              ? 30
-              : 41,
-          book: true,
-          lines: 2,
-          height: 1.1,
-          align: TextAlign.center,
-        ),
-        if (meta.isNotEmpty) ...[
-          gap(8),
-          text(
-            meta,
-            d.couch ? 23 : 16,
-            color: muted,
-            lines: 2,
-            align: TextAlign.center,
-          ),
-        ],
-        if (passage != null && !d.mobile && d.h >= 760) ...[
-          gap(12),
-          text(
-            '“$passage”',
-            d.couch ? 24 : 19,
-            book: true,
-            lines: 2,
-            color: muted,
-            align: TextAlign.center,
-          ),
-        ],
-        gap(d.couch ? 24 : 18),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            if (read != null)
-              Semantics(
-                container: true,
-                child: FutureBuilder<ReadingWay>(
-                  future: session.openingWay(book.id),
-                  builder: (c, state) {
-                    final started = book.percent > 0 || book.chapter != null;
-                    final (label, icon) = switch (state.data ??
-                        ReadingWay.page) {
-                      ReadingWay.focus => (
-                        started ? 'Resume Focus' : 'Start Focus',
-                        Icons.center_focus_strong,
-                      ),
-                      ReadingWay.listen => (
-                        started ? 'Continue listening' : 'Start listening',
-                        Icons.headphones,
-                      ),
-                      ReadingWay.page => (
-                        started ? 'Resume reading' : 'Read',
-                        Icons.menu_book_rounded,
-                      ),
-                    };
-                    return action(
-                      label,
-                      icon,
-                      read!,
-                      primary: true,
-                      first: d.couch,
-                      focusNode: resume,
-                      tv: d.couch,
-                    );
-                  },
-                ),
-              ),
-            if (more != null)
-              circle(
-                context.words.clientBookDetails,
-                Icons.info_outline,
-                more!,
-                size: d.couch ? 66 : 46,
-              ),
-          ],
-        ),
-      ],
-    );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        d.inset,
-        d.couch ? 38 : 18,
-        d.inset,
-        d.couch ? 48 : 34,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 870),
-          child: d.short
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    art,
-                    gap(30),
-                    Flexible(child: description),
-                  ],
-                )
-              : Column(children: [art, gap(d.couch ? 30 : 21), description]),
-        ),
-      ),
-    );
-  }
-}
-
 class BookShelf extends StatefulWidget {
   const BookShelf(
     this.session,
@@ -312,9 +159,11 @@ class BookShelf extends StatefulWidget {
     super.key,
     this.upNext = false,
     this.seeAll,
+    this.seriesBook,
   });
   final bool upNext;
   final VoidCallback? seeAll;
+  final String? seriesBook;
   final LibrarySession session;
   final BookRow row;
   final BookAction open;
@@ -381,7 +230,11 @@ class _BookShelf extends State<BookShelf> {
               if (widget.seeAll != null)
                 TextButton(
                   onPressed: widget.seeAll,
-                  child: Text(context.words.libraryHomeSeeAll),
+                  child: Text(
+                    widget.seriesBook == null
+                        ? context.words.libraryHomeSeeAll
+                        : context.words.librarySeeSeries,
+                  ),
                 ),
               if (widget.upNext)
                 TextButton(
@@ -428,6 +281,40 @@ class _BookShelf extends State<BookShelf> {
             separatorBuilder: (_, _) => gap(d.couch ? 26 : 16),
             itemBuilder: (c, i) {
               final book = row.books[i];
+              if (widget.seriesBook != null) {
+                final selected = widget.seriesBook == book.id;
+                final child = Stack(
+                  children: [
+                    Opacity(
+                      opacity: selected ? .65 : 1,
+                      child: BookCover(widget.session, book, height),
+                    ),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: pane(fill: Colors.black87),
+                        child: Text('${i + 1}', style: type(d.couch ? 24 : 14)),
+                      ),
+                    ),
+                  ],
+                );
+                return Semantics(
+                  selected: selected,
+                  child: selected
+                      ? child
+                      : Press(
+                          book.title,
+                          () => widget.open(book),
+                          child,
+                          radius: 10,
+                        ),
+                );
+              }
               return Press(
                 book.title,
                 () => widget.open(book),

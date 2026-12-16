@@ -1,9 +1,11 @@
+import '../domain/reader_citation.dart';
+import 'book_header.dart';
+import 'book_sections.dart';
+import 'book_material.dart';
 import 'i18n/language.dart';
 import 'plugins/views.dart';
 import 'original_file.dart';
-import 'loan_actions.dart';
 import 'finished_book.dart';
-import 'device_style.dart';
 import 'remote_screen.dart';
 import '../data/remote.dart';
 import 'download_controls.dart';
@@ -21,17 +23,26 @@ import 'library_session.dart';
 import 'shelves.dart';
 
 class BookDetails extends StatefulWidget {
-  const BookDetails(this.session, this.book, this.open, this.read, {super.key});
+  const BookDetails(
+    this.session,
+    this.book,
+    this.open,
+    this.read, {
+    required this.listen,
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction open;
-  final void Function(CatalogBook, String?) read;
+  final void Function(CatalogBook, String?, [ReaderCitation?]) read;
+  final BookAction listen;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
 
 class _BookDetails extends State<BookDetails> {
-  int menuRevision = 0;
+  int menuRevision = 0, tab = 0;
+  final scroll = ScrollController();
   late var view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
@@ -47,6 +58,7 @@ class _BookDetails extends State<BookDetails> {
   @override
   void dispose() {
     widget.session.removeListener(refresh);
+    scroll.dispose();
     super.dispose();
   }
 
@@ -87,6 +99,32 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
+  Future<void> menu() async {
+    final tv = await showPanel<Object>(
+      context,
+      BookActions(widget.session, widget.book),
+    );
+    if (!mounted) return;
+    setState(() => menuRevision++);
+    if (tv == BookMenuResult.returned) {
+      // The loan just ended. Drop this listener before refreshing
+      // Home so a closing route can't request the lost book.
+      widget.session.removeListener(refresh);
+      Navigator.pop(context);
+      widget.session.refresh();
+    } else if (tv == BookMenuResult.finish) {
+      await finishBook(context, widget.session, widget.book);
+    } else if (tv is RemoteNow) {
+      showRemote(context, widget.session, tv.id, tv.name);
+    }
+  }
+
+  void select(int value) {
+    if (value == tab) return;
+    setState(() => tab = value);
+    if (displayOf(context).mobile && scroll.hasClients) scroll.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -95,255 +133,164 @@ class _BookDetails extends State<BookDetails> {
         child: BookLight(
           widget.session,
           widget.book,
-          Column(
+          Stack(
+            fit: StackFit.expand,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 7,
-                ),
-                child: between([
-                  circle(
+              Pending(view, content, retry: refresh),
+              if (!d.couch)
+                Positioned(
+                  left: 16,
+                  top: d.mobile ? 6 : 16,
+                  child: circle(
                     context.words.commonBack,
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
                   ),
-                  circle(
-                    context.words.clientBookActions,
-                    Icons.more_horiz,
-                    () async {
-                      final tv = await showPanel<Object>(
-                        context,
-                        BookActions(widget.session, widget.book),
-                      );
-                      if (!mounted) return;
-                      setState(() => menuRevision++);
-                      if (tv == BookMenuResult.returned) {
-                        // The loan just ended. Drop this listener before refreshing
-                        // Home so a closing route can't request the lost book.
-                        widget.session.removeListener(refresh);
-                        Navigator.pop(this.context);
-                        widget.session.refresh();
-                      } else if (tv == BookMenuResult.finish) {
-                        await finishBook(
-                          this.context,
-                          widget.session,
-                          widget.book,
-                        );
-                      } else if (tv is RemoteNow) {
-                        showRemote(
-                          this.context,
-                          widget.session,
-                          tv.id,
-                          tv.name,
-                        );
-                      }
-                    },
-                  ),
-                ]),
-              ),
-              Expanded(
-                child: Pending(view, (v) {
-                  final facts = [
-                    v.about['year'],
-                    v.about['language'],
-                    if (v.about['pages'] != null) '${v.about['pages']} pages',
-                    if (v.book.chapters != null)
-                      v.book.chapters == 1
-                          ? '1 chapter'
-                          : '${v.book.chapters} chapters',
-                    v.book.library,
-                  ].whereType<Object>().join('   ·   ');
-                  final series = booksIn(v.series, 'books');
-                  final writers = (v.about['writers'] as List? ?? [])
-                      .cast<String>();
-                  final people = writers.isNotEmpty
-                      ? writers
-                      : [if (v.book.author case final String writer) writer];
-                  return ListView(
-                    children: [
-                      BookHero(
-                        widget.session,
-                        v.book,
-                        null,
-                        v.canRead ? () => widget.read(v.book, null) : null,
-                      ),
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: d.couch ? 1170 : 810,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: d.mobile ? 20 : 38,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                text(
-                                  facts,
-                                  d.couch ? 24 : 16,
-                                  color: muted,
-                                  align: TextAlign.center,
-                                ),
-                                if (people.isNotEmpty ||
-                                    v.series['id'] != null) ...[
-                                  gap(16),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final writer in people.where(
-                                        (v) => v.trim().isNotEmpty,
-                                      ))
-                                        action(
-                                          writer,
-                                          Icons.person_outline,
-                                          () => author(writer),
-                                          tv: d.couch,
-                                        ),
-                                      if (v.series['id'] != null)
-                                        action(
-                                          v.series['name'] as String,
-                                          Icons.collections_bookmark_outlined,
-                                          () => showGroup(
-                                            context,
-                                            widget.session,
-                                            widget.open,
-                                            GroupType.series,
-                                            providerId(v.series['id']),
-                                          ),
-                                          tv: d.couch,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                                if (v.about['summary']
-                                    case final String summary) ...[
-                                  gap(22),
-                                  text(
-                                    summary,
-                                    d.couch ? 27 : 20,
-                                    book: true,
-                                    height: 1.45,
-                                  ),
-                                ],
-                                if (v.book.loan case final loan?)
-                                  LoanLine(loan),
-                                if (v.canRead &&
-                                    v.book.loan == null &&
-                                    widget.session.downloads != null)
-                                  KeepBook(
-                                    widget.session.downloads!,
-                                    v.book,
-                                    key: ValueKey((v.book.id, menuRevision)),
-                                  ),
-                                if (!d.couch &&
-                                    !widget.session.api.isDisplay &&
-                                    !widget.session.offline &&
-                                    v.book.loan == null &&
-                                    widget
-                                            .session
-                                            .reader
-                                            .permissions['download'] !=
-                                        false)
-                                  OriginalFile(widget.session.api, v.book),
-                                if (v.sections.isNotEmpty) ...[
-                                  gap(18),
-                                  ExpansionTile(
-                                    title: text(
-                                      context.words.libraryBookChapters,
-                                      d.couch ? 26 : 20,
-                                      bold: true,
-                                    ),
-                                    tilePadding: EdgeInsets.zero,
-                                    children: [
-                                      for (final section in v.sections)
-                                        ListTile(
-                                          title: Text(
-                                            section['chapter'] == null
-                                                ? 'Section ${(section['index'] as int) + 1}'
-                                                : 'Chapter ${section['chapter']}',
-                                          ),
-                                          subtitle: switch (StyleScope.pace(
-                                            context,
-                                          ).section(section)) {
-                                            final int n => Text('$n min'),
-                                            null => null,
-                                          },
-                                          trailing: Icon(
-                                            section['completed'] == true
-                                                ? Icons.check
-                                                : Icons.chevron_right,
-                                          ),
-                                          onTap: v.canRead
-                                              ? () => widget.read(
-                                                  v.book,
-                                                  section['href'] as String,
-                                                )
-                                              : null,
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                                for (final info in v.enrichments)
-                                  ExpansionTile(
-                                    tilePadding: EdgeInsets.zero,
-                                    title: Text(info['title'] as String),
-                                    children: [
-                                      ListTile(
-                                        title: Text(
-                                          info['valueText'] as String,
-                                        ),
-                                        subtitle: Text(info['quote'] as String),
-                                      ),
-                                    ],
-                                  ),
-                                if (v.notes.isNotEmpty)
-                                  ExpansionTile(
-                                    tilePadding: EdgeInsets.zero,
-                                    title: Text(
-                                      context.words.libraryFinishedYourNotes,
-                                    ),
-                                    children: [
-                                      for (final note in v.notes)
-                                        ListTile(
-                                          title: Text(note['body'] as String),
-                                          subtitle: Text(
-                                            note['chapter'] as String,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                if (!widget.session.offline)
-                                  PluginSurface(
-                                    PluginViews(
-                                      widget.session.api,
-                                      PluginSlot.details,
-                                      book: v.book.id,
-                                    ),
-                                  ),
-                                gap(25),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (series.isNotEmpty)
-                        BookShelf(widget.session, (
-                          builtIn: null,
-                          title: v.series['name'] as String,
-                          books: series,
-                          reason: null,
-                        ), widget.open),
-                    ],
-                  );
-                }, retry: refresh),
-              ),
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget content(Details v) {
+    final d = displayOf(context);
+    final double inset = d.mobile
+        ? 20
+        : d.couch
+        ? 90
+        : 40;
+    final session = widget.session;
+    final series = booksIn(v.series, 'books');
+    final id = v.series['id'];
+    final showSeries = id == null
+        ? null
+        : () => showGroup(
+            context,
+            session,
+            widget.open,
+            GroupType.series,
+            providerId(id),
+          );
+    final selected = d.couch && tab == 2 && v.enrichments.isEmpty ? 0 : tab;
+    Widget column(Widget child) => Padding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: child,
+        ),
+      ),
+    );
+    return SingleChildScrollView(
+      controller: scroll,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          BookHeading(
+            session,
+            v,
+            tab: selected,
+            read: () => widget.read(v.book, null),
+            listen: () => widget.listen(v.book),
+            more: menu,
+            showChapters: () => select(0),
+          ),
+          if ((selected == 0 || d.couch) && series.isNotEmpty) ...[
+            gap(d.mobile ? 24 : 28),
+            BookShelf(
+              session,
+              (
+                title: context.words.libraryBookSeriesBooks(
+                  series.length,
+                  v.series['name'],
+                  series.length,
+                ),
+                builtIn: null,
+                books: series,
+                reason: null,
+              ),
+              widget.open,
+              seeAll: showSeries,
+              seriesBook: v.book.id,
+            ),
+          ],
+          gap(
+            d.mobile
+                ? 14
+                : d.couch
+                ? 22
+                : 26,
+          ),
+          BookTabs(v, selected, select, inset),
+          gap(
+            d.mobile
+                ? 12
+                : d.couch
+                ? 20
+                : 16,
+          ),
+          if (selected == 0)
+            BookChapters(
+              v,
+              d.mobile
+                  ? inset
+                  : d.couch
+                  ? 96
+                  : 64,
+              (href) => widget.read(v.book, href),
+            )
+          else if (selected == 1)
+            column(
+              BookNotes(v, (note) {
+                final anchor = note['href'] as String;
+                final quote = note['quote'] as String?;
+                widget.read(
+                  v.book,
+                  anchor,
+                  session.api.isDisplay && quote != null
+                      ? ReaderCitation(v.book.id, anchor, quote)
+                      : null,
+                );
+              }),
+            )
+          else if (d.couch)
+            BookGuide(v)
+          else
+            column(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 28,
+                children: [
+                  if (v.canRead &&
+                      v.book.loan == null &&
+                      session.downloads != null)
+                    KeepBook(
+                      session.downloads!,
+                      v.book,
+                      key: ValueKey((v.book.id, menuRevision)),
+                    ),
+                  BookInformation(v, writer: author, series: showSeries),
+                  if (!session.api.isDisplay &&
+                      !session.offline &&
+                      v.book.loan == null &&
+                      session.reader.permissions['download'] != false)
+                    OriginalFile(session.api, v.book),
+                  if (v.enrichments.isNotEmpty) BookGuide(v),
+                ],
+              ),
+            ),
+          if (!session.offline)
+            Padding(
+              padding: EdgeInsets.all(inset),
+              child: PluginSurface(
+                PluginViews(session.api, PluginSlot.details, book: v.book.id),
+              ),
+            ),
+          gap(d.couch ? 60 : 24),
+        ],
       ),
     );
   }
