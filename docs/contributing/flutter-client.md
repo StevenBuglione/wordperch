@@ -692,6 +692,13 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. The Linux package requires Java, `secret-tool` and `xdg-open`. The NixOS packager supplies them. Install Chromium, WebKit and Firefox for the same Python environment. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and uses the same Gradle server-only project selection as the image. The rehearsal also strips the unused Compose plugin declarations from the exported copy. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
 
+The shared Wasm tests use `kotlin-js-store/server/package-lock.json` with `-Pwordperch.serverOnly=true`. The existing Compose client uses `kotlin-js-store/wasm/package-lock.json`. The export excludes the Compose lock and runs the shared reading fixtures on Node and the JVM. To check both dependency graphs without changing either lock, run the following from the repository root.
+
+```sh
+tools/dev/gradlew -Pwordperch.serverOnly=true :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest
+tools/dev/gradlew :kotlinWasmStorePackageLock
+```
+
 In the export only, the rehearsal drops the old XcodeGen target from Release Please. It checks that all remaining release targets exist, that Android and iOS use the build metadata supplied by Flutter, and that Conventional Commit checks work in a fresh repository. The working checkout retains the release target for the existing iOS app.
 
 The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab, browser approval window and Linux connector package with its native approval window. It checks the generated launcher without running it. It checks installation assets and offline queue coordination on three browser engines, then runs the Chromium and WebKit reader and stock Kavita checks.

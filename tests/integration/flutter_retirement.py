@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 REMOVED = ("ui", "apps/android", "apps/ios", "apps/web-kmp", "apps/personal",
-           "build-logic/src/main/kotlin/wordperch.compose.gradle.kts")
+           "kotlin-js-store/wasm", "build-logic/src/main/kotlin/wordperch.compose.gradle.kts")
 
 
 def export(directory):
@@ -73,7 +73,7 @@ def run(directory):
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
     check(gradle, "-Pwordperch.serverOnly=true", "--console=plain", ":services:server:installDist", ":services:server:distZip",
           ":plugins:open-library:jar", ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
-          ":shared:core:desktopTest", ":services:server:test")
+          ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
     # Build the same connector launcher as a developer, including its reader
     # and native approval window. Packaging must not start an account session.
     check("tools/dev/package-personal-desktop", "--flutter", "--explain")

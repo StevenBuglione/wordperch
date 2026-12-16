@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.targets.wasm.npm.WasmNpmExtension
+import org.jetbrains.kotlin.gradle.targets.wasm.nodejs.WasmNodeJsRootPlugin
+
 plugins {
     base
     alias(libs.plugins.kotlin.multiplatform) apply false
@@ -9,6 +12,16 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
     alias(libs.plugins.compose.hot.reload) apply false
     id("wordperch.test-isolation") apply false
+}
+
+// Shared contract tests still run on Wasm without the reader, Compose or Skiko.
+// Preserve the full client's locked workspace during the staged cutover.
+if (providers.gradleProperty("wordperch.serverOnly").orNull.toBoolean()) {
+    plugins.withType<WasmNodeJsRootPlugin> {
+        extensions.configure<WasmNpmExtension> {
+            lockFileDirectory.set(layout.projectDirectory.dir("kotlin-js-store/server"))
+        }
+    }
 }
 
 // Every project's tests run sealed from the real home, keys and keyring, whichever plugins it uses (#163).
