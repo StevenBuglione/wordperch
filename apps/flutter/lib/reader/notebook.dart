@@ -1,3 +1,4 @@
+import '../domain/study_shortcuts.dart';
 import 'study/note_tabs.dart';
 import 'export_page.dart';
 import 'note_browser.dart';
@@ -17,10 +18,10 @@ class NotebookPage extends StatefulWidget {
   const NotebookPage(this.session, {super.key});
   final LibrarySession session;
   @override
-  State<NotebookPage> createState() => _NotebookPage();
+  State<NotebookPage> createState() => NotebookPageState();
 }
 
-class _NotebookPage extends State<NotebookPage> {
+class NotebookPageState extends State<NotebookPage> {
   late final index = NotebookIndex(widget.session.notebook);
   final search = TextEditingController();
   Json? selected;
@@ -44,6 +45,43 @@ class _NotebookPage extends State<NotebookPage> {
   void refresh() {
     selected = null;
     index.reset();
+  }
+
+  Future<void> shortcut({required bool due, SavedTarget? saved}) async {
+    search.clear();
+    index.query('');
+    index.narrow(NoteFilter.all, null);
+    index.reset();
+    await index.load(all: true);
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    if (index.error != null || index.more) {
+      toast(context, 'Couldn’t load your notes. Try again in a moment.');
+      return;
+    }
+    if (due) return tool('review');
+    final found = index.visible.where((n) => n['id'] == saved?.id).singleOrNull;
+    if (saved == null || found == null || savedTarget(found) != saved) {
+      setState(() => selected = null);
+      toast(context, 'That saved note changed or is no longer available.');
+      return;
+    }
+    setState(() => selected = found);
+    if (!displayOf(context).split) {
+      await showPage<void>(
+        context,
+        Subpage(
+          'Notebook',
+          NoteTabs(
+            widget.session,
+            found,
+            NotePreview(
+              found,
+              open: display ? null : () => open(found, expected: saved),
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> tool(String choice) async {
@@ -81,7 +119,7 @@ class _NotebookPage extends State<NotebookPage> {
     if (mounted) widget.session.refresh();
   }
 
-  Future<void> open(Json item) async {
+  Future<void> open(Json item, {SavedTarget? expected}) async {
     if (opening) return;
     setState(() => selected = item);
     final book = item['bookId'] as String?;
@@ -113,6 +151,14 @@ class _NotebookPage extends State<NotebookPage> {
       final latest = await notes.all(book);
       if (!mounted) return;
       final original = latest.where((n) => n.id == item['id']).firstOrNull;
+      if (expected != null &&
+          (original == null ||
+              original.revision != expected.revision ||
+              original.bookId != expected.book)) {
+        toast(context, 'That saved note changed or is no longer available.');
+        refresh();
+        return;
+      }
       if (original == null) {
         refresh();
         return;
@@ -122,7 +168,14 @@ class _NotebookPage extends State<NotebookPage> {
         AnnotationEditor(
           notes,
           original: original,
-          wrap: (child) => NoteTabs(widget.session, item, child),
+          wrap: (child) => NoteTabs(widget.session, {
+            ...item,
+            'revision': original.revision,
+            'quote': original.quote,
+            'body': original.body,
+            'href': '${original.href}#${original.start}',
+            'placement': original.placement,
+          }, child),
           sidebar: (confirm) => Scaffold(
             backgroundColor: Tones.of(context).raised,
             body: SafeArea(

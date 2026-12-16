@@ -1,3 +1,5 @@
+import '../../domain/text_anchor.dart';
+import 'place.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
@@ -34,7 +36,7 @@ class StudyStory extends StatefulWidget {
     this.page,
     this.request,
     this.plan, {
-    required this.initial,
+    required this.place,
     required this.kept,
     required this.change,
     required this.read,
@@ -48,7 +50,7 @@ class StudyStory extends StatefulWidget {
   final Json request;
   final StudyPlan? plan;
   final KeptParagraphs kept;
-  final int initial;
+  final StudyPlace place;
   final ValueChanged<Json> change, read;
   final ValueChanged<int> move;
   @override
@@ -70,16 +72,31 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
   String line(Json block) => block['kind'] == 'Detail'
       ? sourceOf(block)['quote'] as String
       : block['text'] as String? ?? '';
-  late int cursor = widget.initial < parts.length ? widget.initial : 0;
+  late int cursor = widget.place.cursor < parts.length
+      ? widget.place.cursor
+      : 0;
   late final audio = StudyNarration(
     parts.map((e) => line(e.$2)).toList(),
     cursor,
   );
-  ReadingModel? comparison;
+  late ReadingModel? comparison = widget.place.compared?.model;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final place = widget.place;
+    if (audio.lines.isNotEmpty) {
+      final line = audio.lines[cursor], at = place.wordOffset;
+      if (at < line.length && validOffsets(line, at, at)) {
+        audio.offset = at;
+        audio.ended = place.ended;
+        final word = place.word;
+        if (word != null && validOffsets(line, word.start, word.end)) {
+          audio.word = word;
+        }
+      }
+    }
+    if (place.rate != null) audio.rate = place.rate!;
     audio.addListener(update);
     loadPreferences();
   }
@@ -92,12 +109,19 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     if (!mounted || audio.playing) return;
     audio.voice = settings.voice;
     final rate = settings.rate;
-    if (rate != null && const [.8, 1.0, 1.2, 1.5, 1.8].contains(rate)) {
+    if (widget.place.rate == null &&
+        rate != null &&
+        const [.8, 1.0, 1.2, 1.5, 1.8].contains(rate)) {
       setState(() => audio.rate = rate);
     }
   }
 
   void update() {
+    widget.place
+      ..wordOffset = audio.offset
+      ..word = audio.word
+      ..rate = audio.rate
+      ..ended = audio.ended;
     if (audio.cursor != cursor) {
       cursor = audio.cursor;
       widget.move(cursor);
@@ -157,8 +181,13 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
         page,
         selected,
         widget.kept,
+        widget.place,
         read,
         () {
+          widget.place
+            ..compared = null
+            ..first = 0
+            ..second = 0;
           setState(() => comparison = null);
           widget.move(cursor);
         },
@@ -371,7 +400,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Evidence(page, source, read),
+              Evidence(page, source, read, widget.place),
               if (prompt != null) ...[
                 gap(18),
                 text('Think about', tv ? 22 : 15, color: muted),

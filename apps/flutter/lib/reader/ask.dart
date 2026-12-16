@@ -19,6 +19,7 @@ class AskPage extends StatefulWidget {
     this.session, {
     this.book,
     this.question,
+    this.askNow = false,
     this.thread,
     this.header = false,
     this.onThread,
@@ -26,6 +27,10 @@ class AskPage extends StatefulWidget {
   });
   final LibrarySession session;
   final bool header;
+
+  /// Only an explicit, in-app question action can send on entry. Browser
+  /// links and restored routes always leave the question as a draft.
+  final bool askNow;
   final ValueChanged<String>? onThread;
   final CatalogBook? book;
   final String? question, thread;
@@ -41,10 +46,25 @@ class _AskPage extends State<AskPage> {
   @override
   void initState() {
     super.initState();
-    controller.refreshModels();
+    final ready = controller.refreshModels();
     if (widget.book != null) controller.reset(widget.book);
     controller.draft.text = widget.question ?? '';
     if (widget.thread case final id?) controller.load(id);
+    final first = widget.question;
+    if (widget.askNow && first != null && widget.thread == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await ready;
+        if (!mounted ||
+            ModalRoute.of(context)?.isCurrent != true ||
+            controller.draft.text != first ||
+            controller.thread != null ||
+            controller.busy ||
+            !controller.includeBook) {
+          return;
+        }
+        await send();
+      });
+    }
   }
 
   @override

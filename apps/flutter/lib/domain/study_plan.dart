@@ -16,7 +16,7 @@ class StudyPlan {
       billing = data['billing'] as String,
       through = data['throughChapter'] as int?,
       excerpts = data['excerpts'] as int? ?? 0,
-      includesNote = data['includesNoteBody'] == true,
+      includesNote = data['includesNoteBody'] as bool? ?? false,
       needs = data['needs'] as List? ?? const [],
       preview = data['preview'] == null
           ? null
@@ -46,6 +46,20 @@ class StudyPlan {
     'operationId': operation,
     'preparationId': preparation,
   };
+  StudyPlan forReturn() => StudyPlan({
+    ...identifiers,
+    'throughChapter': through,
+    'task': task,
+    'modelId': modelId,
+    'model': model,
+    'billing': billing,
+    'recipient': recipient,
+    'destination': destination,
+    'cachedModel': cached,
+    'supportsSaving': supportsSaving,
+    'comparisonAllowed': comparable,
+    'compareTo': compares,
+  });
   Json get approvedRun => {...identifiers, 'confirmation': ?_confirmation};
   bool _same(Json request) =>
       operation == request['operationId'] &&

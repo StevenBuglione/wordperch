@@ -13,6 +13,8 @@ def verify(engine, width, height):
         def record(req):
             path = urlsplit(req.url).path
             if req.method == "POST" and ("/intelligence/" in path or path.endswith("/study")):
+                if path.endswith("/study") and req.post_data_json == {"mode": "progress"}:
+                    return
                 posts.append((path.rsplit("/", 1)[-1], req.post_data_json))
 
         page.on("request", record)
@@ -41,12 +43,18 @@ def verify(engine, width, height):
             expect(button(page, "Close book")).to_be_visible()
             click(page, "Close book")
             expect(button(page, "Test myself")).to_be_visible()
-            assert len(posts) == 2
+            assert [op for op, _ in posts] == ["prepare", "run", "restore"]
+            assert posts[2][1] == posts[1][1]
+            expect(page.get_by_role("checkbox", name="Earlier passages", exact=True)).to_be_checked()
             click(page, "Test myself")
             page.get_by_role("button", name=re.compile(r"^[A-D] lantern$")).click()
             expect(button(page, "Next question")).to_be_visible()
-            assert [op for op, _ in posts] == ["prepare", "run", "prepare", "run", "study"]
+            assert [op for op, _ in posts] == ["prepare", "run", "restore", "prepare", "run", "study"]
             assert posts[-1][1]["mode"] == "grade"
+            click(page, "Read passage")
+            click(page, "Close book")
+            expect(button(page, "Next question")).to_be_visible()
+            assert len(posts) == 7 and posts[6] == ("restore", posts[4][1])
             assert "Draft" not in str(posts)
             click(page, "Note")
             focus_field(page, field)

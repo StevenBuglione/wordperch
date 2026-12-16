@@ -81,6 +81,15 @@ class StudyPage {
   }
 
   bool _valid() {
+    for (final key in ['complete', 'correct', 'attempts', 'pending', 'total']) {
+      if (record[key] != null && record[key] is! int) return false;
+    }
+    for (final key in ['weak', 'recent']) {
+      if (record[key] != null &&
+          !(record[key] as List).every((v) => v is String)) {
+        return false;
+      }
+    }
     if (requested != null && (requested! < 1 || requested! > 10) ||
         withheld < 0 ||
         first != null && first! < 1) {

@@ -12,6 +12,8 @@ class Discovery {
     : canRead = result['canRead'] == true,
       offline = result['libraryOffline'] == true,
       noLibrary = result['noLibrary'] == true,
+      notes = items(result, 'notes'),
+      catchUp = items(result, 'catchUp'),
       passage = (result['passage'] as Json?)?['text'] as String? {
     final reading = booksIn(result, 'reading');
     // The server removes the hero from the reading row. On a fresh account
@@ -61,6 +63,7 @@ class Discovery {
     }
   }
   final bool canRead, offline, noLibrary;
+  final List<Json> notes, catchUp;
   final String? passage;
   late final List<CatalogBook> upNext;
   late final CatalogBook? featured;

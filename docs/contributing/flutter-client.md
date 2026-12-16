@@ -64,13 +64,17 @@ Settings → Intelligence → Recent activity reads the signed-in reader’s own
 
 `tests/integration/flutter_usage.py` inserts one synthetic unconfirmed receipt in the temporary database. Both browser engines verify a read followed by just two writes for marking and undoing. `test/reader_usage_test.dart` checks the reference sizes, amount formatting, comparison links, five-second refresh for active requests and exclusion on paired displays.
 
-## Notebook study
+## Study shortcuts and Notebook
+
+Home reads the current book’s quiz progress without requesting an answer. A reader who taps a Catch up question opens a conversation with that book and the fixed question. The same account and model checks apply as in Chats. Saved recaps and explanations resolve from Notebook by book, note and revision. A changed or removed entry cannot silently open a different revision. See `test/catch_up_test.dart` for the twelve sizes.
 
 Notebook keeps the AppFlowy draft mounted when switching to Practice or Explain. Practice uses the saved entry locally. Explain sends the saved note identifier to the Kotlin server. The paired display uses the display routes. Study narration requests a device voice and never advances reading progress.
 
 `data/study.dart` prepares one operation per action. A stream can reattach to the same running or completed operation once. Only an absent prepare route can select the older protocol. Restore, resume-only and comparisons cannot take that fallback. The ordinary automatic path accepts only a verified local model or sources. The comparison path checks the first answer, exact passages, recipient, billing and any required confirmation. The server checks the edition and reading boundaries. The client checks the snapshot structure, citations, text and quiz answers before presenting results.
 
-Run `tests/integration/flutter_study.py` after building the release reader. It opens a saved synthetic flashcard, types a draft, practices, explains, reads a citation and grades a quiz question, then verifies that the draft survived. `tests/integration/flutter_contract.py` checks source-only explanation, recap and restoration, plus quiz grading through the paired API. The 12-size widget checks in `test/study_interaction_test.dart` also mount the scoped recap directly. They do not establish production entry-point parity, physical TV navigation, installed speech support or live provider behavior.
+Reading a citation leaves a one-hop return in memory. The client reloads the exact prepared operation using its identifiers before presenting the answer, evidence, paused narration or graded question again. Only a temporary upstream, reader or storage outage offers another restore. A failed restore never prepares another answer.
+
+Run `tests/integration/flutter_study.py` after building the release reader. It opens a saved synthetic flashcard, types a draft, practices, explains, returns from citations in the explanation and graded quiz, then verifies both restore payloads and the unsaved draft. `tests/integration/flutter_contract.py` checks source-only explanation, recap and restoration, plus quiz grading through the paired API. The 12-size widget checks in `test/study_interaction_test.dart` also mount the scoped recap directly. They do not establish production entry-point parity, physical TV navigation, installed speech support or live provider behavior.
 
 ## Notebook highlights
 

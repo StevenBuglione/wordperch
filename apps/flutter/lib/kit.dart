@@ -75,10 +75,12 @@ class Press extends StatefulWidget {
     super.key,
     this.first = false,
     this.radius = 100,
+    this.focusNode,
   });
   final String name;
   final Widget child;
   final VoidCallback run;
+  final FocusNode? focusNode;
   final double radius;
   final bool first;
   @override
@@ -96,6 +98,7 @@ class _PressState extends State<Press> {
       excludeSemantics: true,
       onTap: widget.run,
       child: FocusableActionDetector(
+        focusNode: widget.focusNode,
         autofocus: widget.first,
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (v) {
@@ -173,6 +176,7 @@ Widget action(
   double? size,
   Color? tint,
   bool arrow = false,
+  FocusNode? focusNode,
 }) {
   final h = size ?? (tv ? 66 : 46);
   final ink = tint ?? (primary ? base : white);
@@ -234,6 +238,7 @@ Widget action(
         );
       },
     ),
+    focusNode: focusNode,
     first: first,
   );
 }

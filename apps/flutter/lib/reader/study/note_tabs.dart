@@ -1,3 +1,4 @@
+import '../../domain/study_shortcuts.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/study_entry.dart';
@@ -29,9 +30,8 @@ class _NoteTabsState extends State<NoteTabs> {
         widget.session.reader.canAsk &&
         !widget.session.offline &&
         book != null &&
-        n['href'] != null &&
-        n['placement'] != 'review' &&
-        {'note', 'highlight'}.contains(n['kind']);
+        placedPassage(n) &&
+        n['placement'] != 'review';
     final active = !allowed && tab == 'Explain' ? 'Note' : tab;
     void choose(String name) {
       FocusManager.instance.primaryFocus?.unfocus();

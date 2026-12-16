@@ -23,6 +23,7 @@ const _item = {
   'bookId': 'book',
   'bookTitle': 'The Lamp',
   'id': 'abc',
+  'revision': 1,
   'href': 'a#10',
 };
 final _page = {
@@ -174,6 +175,12 @@ void main() {
             });
           case 'restore':
             restored++;
+            if (restored == 1 && display == Display.phone) {
+              return reply({'code': 'storage_unavailable'}, 503);
+            }
+            if (display == Display.small) {
+              return reply({'code': 'provider_grant_required'}, 403);
+            }
             return reply(_page);
           case 'study':
             grades.add(body(r));
@@ -255,9 +262,19 @@ void main() {
       expect(grades.toString(), isNot(contains('local scratch')));
       await click(t, 'See results');
       await click(t, 'Done');
-      expect(restored, 1);
+      if (display == Display.phone) {
+        expect(button('Try again'), findsNothing);
+        await click(t, 'Restore review');
+      }
+      expect(restored, display == Display.phone ? 2 : 1);
       expect(preparations.length, 3);
-      expect(button('Test myself'), findsOneWidget);
+      if (display == Display.small) {
+        expect(button('Try again'), findsNothing);
+        expect(button('Restore review'), findsNothing);
+        expect(button('Test myself'), findsNothing);
+      } else {
+        expect(button('Test myself'), findsOneWidget);
+      }
       await tap('Note');
       expect(find.text('Note draft'), findsOneWidget);
       await put(

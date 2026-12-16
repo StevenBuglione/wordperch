@@ -22,6 +22,18 @@ class Fixture(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_POST(self):
+        if self.headers.get("Cookie") != COOKIE + "=" + VALUE:
+            self.send_error(401)
+            return
+        if urlsplit(self.path).path != "/api/v2/books/example/study":
+            self.send_error(404)
+            return
+        if json.loads(self.rfile.read(int(self.headers["Content-Length"]))) != {"mode": "progress"}:
+            self.send_error(400)
+            return
+        self.reply({"mode": "progress"})
+
     def do_GET(self):
         if self.headers.get("Cookie") != COOKIE + "=" + VALUE:
             self.send_error(401)
@@ -38,14 +50,17 @@ class Fixture(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
             return
+        self.reply(body)
+        if path == "/api/v2/home":
+            READY.set()
+
+    def reply(self, body):
         data = json.dumps(body).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-        if path == "/api/v2/home":
-            READY.set()
 
 
 def sim(*args):

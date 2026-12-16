@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import '../domain/study_shortcuts.dart';
 import 'intelligence/activity_button.dart';
 import '../domain/ai_account.dart';
 import 'highlights/view.dart';
@@ -73,6 +75,33 @@ class _Workspace extends State<Workspace> {
   );
   String? query;
   bool highlights = false;
+  final resume = FocusNode(debugLabel: 'Home primary');
+  late final homeTab = FocusNode(
+    debugLabel: 'Home tab',
+    onKeyEvent: (node, event) {
+      if (event is! KeyDownEvent ||
+          event.logicalKey != LogicalKeyboardKey.arrowDown ||
+          selected != Destination.home ||
+          resume.context == null ||
+          !resume.canRequestFocus) {
+        return KeyEventResult.ignored;
+      }
+      resume.requestFocus();
+      return KeyEventResult.handled;
+    },
+  );
+  final notebookKey = GlobalKey<NotebookPageState>();
+  void openStudyNote({bool due = false, SavedTarget? saved}) {
+    setHighlights(false);
+    tab(Destination.notebook);
+    if (!due && saved == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && selected == Destination.notebook && !highlights) {
+        notebookKey.currentState?.shortcut(due: due, saved: saved);
+      }
+    });
+  }
+
   final highlightView = GlobalKey<HighlightViewState>();
   void setHighlights(bool value) {
     if (value == highlights) return;
@@ -137,6 +166,7 @@ class _Workspace extends State<Workspace> {
     String? id, {
     CatalogBook? book,
     String? question,
+    bool askNow = false,
   }) async {
     if (!widget.reader.canAsk) return;
     await showPage<void>(
@@ -148,6 +178,7 @@ class _Workspace extends State<Workspace> {
             thread: id,
             book: book,
             question: question,
+            askNow: askNow,
             header: true,
             onThread: (saved) =>
                 routes?.current(ReaderLocation(['chats', saved], 'Chats')),
@@ -224,6 +255,8 @@ class _Workspace extends State<Workspace> {
   var selected = Destination.home;
   @override
   void dispose() {
+    resume.dispose();
+    homeTab.dispose();
     watcher?.cancel();
     routes?.visit = null;
     session.dispose();
@@ -338,7 +371,20 @@ class _Workspace extends State<Workspace> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          DiscoveryView(session, open, read, () => tab(Destination.library)),
+          DiscoveryView(
+            session,
+            open,
+            read,
+            () => tab(Destination.library),
+            openStudyNote,
+            (book, action) => openChat(
+              null,
+              book: book,
+              question: action.prompt,
+              askNow: true,
+            ),
+            resume: displayOf(context).couch ? resume : null,
+          ),
           if (displayOf(context).mobile || displayOf(context).narrow)
             Positioned(
               top: 6,
@@ -374,7 +420,7 @@ class _Workspace extends State<Workspace> {
       switchTo: setHighlights,
       child: highlights
           ? HighlightView(session, openHighlight, key: highlightView)
-          : NotebookPage(session),
+          : NotebookPage(session, key: notebookKey),
     ),
   };
   @override
@@ -424,6 +470,7 @@ class _Workspace extends State<Workspace> {
                         color: item == selected ? base : muted,
                       ),
               ),
+              focusNode: d.couch && item == Destination.home ? homeTab : null,
               first: d.couch && item == selected,
             ),
           ),

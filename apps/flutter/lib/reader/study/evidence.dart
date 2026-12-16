@@ -4,6 +4,7 @@ import '../../domain/study_page.dart';
 import '../../kit.dart';
 import '../components.dart';
 import 'layout.dart';
+import 'place.dart';
 
 const _categories = {
   'Timeline': 'Timeline',
@@ -49,8 +50,9 @@ class EvidenceIndex {
 }
 
 class Evidence extends StatefulWidget {
-  const Evidence(this.page, this.source, this.read, {super.key});
+  const Evidence(this.page, this.source, this.read, this.place, {super.key});
   final StudyPage page;
+  final StudyPlace place;
   final Json source;
   final ValueChanged<Json> read;
   @override
@@ -59,16 +61,23 @@ class Evidence extends StatefulWidget {
 
 class _EvidenceState extends State<Evidence> {
   late final index = EvidenceIndex(widget.page);
-  String group = 'source';
-  late String person = index.people.keys.firstOrNull ?? '';
-  final offsets = <(String, String), int>{};
+  String get group => index.groups.containsKey(widget.place.category)
+      ? widget.place.category
+      : 'source';
+  String get person =>
+      index.people.keys.elementAtOrNull(widget.place.person) ??
+      index.people.keys.firstOrNull ??
+      '';
+  Map<(String, int), int> get offsets => widget.place.offsets;
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
     final who = group == 'Characters' ? person : '';
     final items = who.isEmpty ? index.groups[group] : index.people[who];
-    final key = (group, who);
-    final at = offsets[key] ?? 0;
+    final key = (group, who.isEmpty ? 0 : widget.place.person);
+    final at = items == null
+        ? 0
+        : (offsets[key] ?? 0).clamp(0, items.length - 1);
     final source = items == null
         ? widget.source
         : widget.page.sources[items[at]];
@@ -89,7 +98,7 @@ class _EvidenceState extends State<Evidence> {
                 for (final k in index.groups.keys) k: _categories[k]!,
               },
               group,
-              (s) => setState(() => group = s),
+              (s) => setState(() => widget.place.category = s),
               semantics: const {'Contrast': 'Earlier passages'},
             ),
             gap(14),
@@ -98,7 +107,10 @@ class _EvidenceState extends State<Evidence> {
             Options(
               {for (final n in index.people.keys) n: n},
               person,
-              (s) => setState(() => person = s),
+              (s) => setState(
+                () =>
+                    widget.place.person = index.people.keys.toList().indexOf(s),
+              ),
             ),
             gap(14),
           ],

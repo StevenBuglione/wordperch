@@ -10,6 +10,7 @@ import '../library_session.dart';
 import '../reading_page.dart';
 import 'layout.dart';
 import 'quiz.dart';
+import 'place.dart';
 import 'recap.dart';
 import 'story.dart';
 
@@ -44,9 +45,12 @@ class _StudySurfaceState extends State<StudySurface> {
   Json? scopes;
   String? error;
   bool opening = false;
-  int cursor = 0;
+  StudyPlace place = StudyPlace();
+  StudyPlan? returning;
+  String? quizSession;
+  bool canRestore = false;
   final kept = <(String, int, String)>{};
-  ({StudyPlan plan, Json input, int cursor})? parent;
+  ({StudyPlan plan, Json input, StudyPlace place})? parent;
   @override
   void initState() {
     super.initState();
@@ -91,19 +95,28 @@ class _StudySurfaceState extends State<StudySurface> {
     }
   }
 
-  Future<void> change(Json next, {StudyPlan? restore, int position = 0}) async {
+  Future<void> change(
+    Json next, {
+    StudyPlan? restore,
+    StudyPlace? position,
+    String? quiz,
+  }) async {
     unawaited(active?.cancel());
-    if (next['mode'] == 'quiz' &&
+    if (restore == null &&
+        next['mode'] == 'quiz' &&
         result?.blocks.isNotEmpty == true &&
         plan != null) {
-      parent = (plan: plan!, input: request, cursor: cursor);
+      parent = (plan: plan!.forReturn(), input: request, place: place);
     } else if (next['mode'] != 'quiz') {
       parent = null;
     }
     final run = study.start();
     setState(() {
       request = next;
-      cursor = position;
+      place = position ?? StudyPlace();
+      returning = restore;
+      quizSession = quiz;
+      canRestore = false;
       error = null;
       scopes = null;
       result = null;
@@ -125,7 +138,18 @@ class _StudySurfaceState extends State<StudySurface> {
                 }
               },
             )
-          : await study.restore(restore);
+          : await study.restore(restore, quiz: quiz);
+      if (!current()) return;
+      if (restore != null && quiz != null) {
+        final at = place.question;
+        if (at == null ||
+            at < 0 ||
+            at >= answer.results.length &&
+                !(at == answer.questions.length &&
+                    at == answer.results.length)) {
+          throw const FormatException('Invalid quiz position');
+        }
+      }
       if (current()) {
         setState(() {
           result = answer;
@@ -136,7 +160,18 @@ class _StudySurfaceState extends State<StudySurface> {
       if (!current()) return;
       setState(() {
         result = null;
-        error = restore != null
+        canRestore =
+            restore != null &&
+            e is ApiFailure &&
+            e.status == 503 &&
+            {
+              'upstream_unavailable',
+              'storage_unavailable',
+              'reader_unavailable',
+            }.contains(e.code);
+        error = canRestore
+            ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
+            : restore != null
             ? 'This answer expired or couldn’t be verified. No new request was sent to a model.'
             : next['resumeOnly'] == true
             ? 'This quiz is no longer available. No new round was started.'
@@ -158,7 +193,7 @@ class _StudySurfaceState extends State<StudySurface> {
   void finish() {
     final prior = parent;
     if (prior != null) {
-      change(prior.input, restore: prior.plan, position: prior.cursor);
+      change(prior.input, restore: prior.plan, position: prior.place);
     } else if (widget.initial['mode'] != 'quiz') {
       change({...widget.initial, 'choice': 'source'});
     } else {
@@ -169,11 +204,17 @@ class _StudySurfaceState extends State<StudySurface> {
   Future<void> read(Json source) async {
     if (opening) return;
     opening = true;
+    final current = active;
+    final ids = plan?.forReturn();
+    final quiz = result?.session;
+    final saved = place;
+    final input = request;
+    bool restore = false;
     try {
       final book = CatalogBook.fromJson(
         (await widget.session.catalog.details(widget.book))['book'] as Json,
       );
-      if (!mounted || book.id != widget.book) return;
+      if (!mounted || current != active || book.id != widget.book) return;
       final anchor = '${source['href']}#${source['start']}';
       final citation = ReaderCitation(
         book.id,
@@ -181,6 +222,15 @@ class _StudySurfaceState extends State<StudySurface> {
         source['quote'] as String,
         end: source['end'] as int,
       );
+      if (ids != null) {
+        restore = true;
+        setState(() {
+          result = null;
+          plan = null;
+          active = null;
+          returning = ids;
+        });
+      }
       await showPage<CatalogBook>(
         context,
         ReadingPage(widget.session, book, anchor, citation: citation),
@@ -189,6 +239,9 @@ class _StudySurfaceState extends State<StudySurface> {
     } catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
+      if (restore && mounted && active == null) {
+        await change(input, restore: ids, position: saved, quiz: quiz);
+      }
       opening = false;
     }
   }
@@ -212,7 +265,21 @@ class _StudySurfaceState extends State<StudySurface> {
             spacing: 12,
             runSpacing: 10,
             children: [
-              if (request['resumeOnly'] != true && error != null) ...[
+              if (canRestore)
+                action(
+                  'Restore review',
+                  Icons.refresh,
+                  () => change(
+                    request,
+                    restore: returning,
+                    position: place,
+                    quiz: quizSession,
+                  ),
+                  tv: tv,
+                ),
+              if (returning == null &&
+                  request['resumeOnly'] != true &&
+                  error != null) ...[
                 action(
                   'Try again',
                   Icons.refresh,
@@ -237,11 +304,13 @@ class _StudySurfaceState extends State<StudySurface> {
           Semantics(
             liveRegion: true,
             child: text(
-              switch (request['mode']) {
-                'quiz' => 'Preparing your questions…',
-                'recap' => 'Looking at what you’ve read…',
-                _ => 'Reading your passage…',
-              },
+              returning != null
+                  ? 'Reopening your review…'
+                  : switch (request['mode']) {
+                      'quiz' => 'Preparing your questions…',
+                      'recap' => 'Looking at what you’ve read…',
+                      _ => 'Reading your passage…',
+                    },
               size,
               color: muted,
             ),
@@ -260,7 +329,9 @@ class _StudySurfaceState extends State<StudySurface> {
             action(
               'Stop',
               Icons.stop,
-              request['choice'] == 'source' ? widget.onClose : source,
+              returning != null || request['choice'] == 'source'
+                  ? widget.onClose
+                  : source,
               tv: tv,
             ),
         ],
@@ -326,6 +397,7 @@ class _StudySurfaceState extends State<StudySurface> {
         key: ObjectKey(page),
         change: change,
         reset: reset,
+        place: place,
         read: read,
         done: finish,
       );
@@ -338,12 +410,12 @@ class _StudySurfaceState extends State<StudySurface> {
       request,
       plan,
       key: ObjectKey(page),
-      initial: cursor,
+      place: place,
       kept: kept,
       change: change,
       read: read,
       move: (index) {
-        cursor = index;
+        place.cursor = index;
         reset();
       },
     );

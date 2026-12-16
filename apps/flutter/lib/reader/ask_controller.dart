@@ -251,7 +251,8 @@ class AskController extends ChangeNotifier {
   }) async {
     final model = selected;
     final prompt = (question ?? draft.text).trim();
-    if (busy ||
+    if (_closed ||
+        busy ||
         responding ||
         prompt.length < 2 ||
         model == null ||
@@ -298,7 +299,15 @@ class AskController extends ChangeNotifier {
       final page = await remote.load(id);
       if (!_closed) _apply(page, before);
     } catch (e) {
-      error = humanError(e);
+      error = switch (e is ApiFailure ? e.code : '') {
+        'ai_model_required' =>
+          'Connect an AI account to ask. Nothing was sent.',
+        'ai_thread_busy' =>
+          'This chat is still answering. Ask again when it’s done.',
+        'ai_thread_mode_unsupported' =>
+          'This kind of chat can’t take new questions yet. Nothing was sent.',
+        _ => humanError(e),
+      };
     } finally {
       busy = false;
       if (!_closed && responding) _schedule();

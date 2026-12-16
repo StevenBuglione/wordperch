@@ -4,6 +4,7 @@ import '../../data/study.dart';
 import '../../kit.dart';
 import '../components.dart';
 import 'layout.dart';
+import 'place.dart';
 import 'round_end.dart';
 
 const _skills = {
@@ -25,8 +26,10 @@ class StudyQuiz extends StatefulWidget {
     required this.reset,
     required this.read,
     required this.done,
+    required this.place,
     super.key,
   });
+  final StudyPlace place;
   final Study study;
   final Json request;
   final StudyPage initial;
@@ -38,12 +41,13 @@ class StudyQuiz extends StatefulWidget {
 
 class _StudyQuizState extends State<StudyQuiz> {
   late StudyPage page = widget.initial;
-  late int at = page.results.length;
+  late int at = widget.place.question ?? page.results.length;
   bool sending = false, error = false, conflict = false;
   List<int> picks = [];
   void next() {
     setState(() {
       at = page.results.length;
+      widget.place.question = at;
       picks = [];
     });
     widget.reset();
@@ -63,6 +67,7 @@ class _StudyQuizState extends State<StudyQuiz> {
         conflict = true;
         return;
       }
+      widget.place.question = at;
       page = update;
       widget.reset();
     } catch (e) {

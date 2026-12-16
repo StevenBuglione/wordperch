@@ -249,6 +249,7 @@ Api fixture({
         'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},
         'notebook' => {'notes': entries},
         'books/test/bookmarks' => {'bookmarks': <Json>[]},
+        'books/test/study' => {'mode': 'progress'},
         'books/test/notes' => {'notes': entries},
         'notes/n/revisions' => {
           'revisions': [...entries],

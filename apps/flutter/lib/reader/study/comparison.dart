@@ -9,6 +9,7 @@ import '../components.dart';
 import 'evidence.dart';
 import 'layout.dart';
 import 'save.dart';
+import 'place.dart';
 
 class Comparison extends StatefulWidget {
   const Comparison(
@@ -18,10 +19,12 @@ class Comparison extends StatefulWidget {
     this.first,
     this.selected,
     this.kept,
+    this.place,
     this.read,
     this.close, {
     super.key,
   });
+  final StudyPlace place;
   final Study study;
   final Json request;
   final StudyPlan plan;
@@ -48,18 +51,29 @@ class _ComparisonState extends State<Comparison> {
 
   Future<void> load() async {
     try {
-      final result = await run.compare(
-        widget.request,
-        widget.plan,
-        widget.first,
-        widget.selected,
-        confirm: (p) {
-          if (!mounted) return Future.value(false);
-          setState(() => approval = p);
-          return response.future;
-        },
-      );
-      if (mounted) setState(() => other = result);
+      final prior = widget.place.compared;
+      final result = prior != null
+          ? await widget.study.restore(prior.plan, original: widget.first)
+          : await run.compare(
+              widget.request,
+              widget.plan,
+              widget.first,
+              widget.selected,
+              confirm: (p) {
+                if (!mounted) return Future.value(false);
+                setState(() => approval = p);
+                return response.future;
+              },
+            );
+      if (mounted) {
+        setState(() {
+          widget.place.compared ??= ComparisonPlace(
+            widget.selected,
+            run.plan!.forReturn(),
+          );
+          other = result;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -107,14 +121,18 @@ class _ComparisonState extends State<Comparison> {
             widget.plan,
             widget.kept,
             widget.read,
+            widget.place,
+            false,
           ),
           other != null
               ? _Answer(
                   widget.study,
                   other!,
-                  run.plan!,
+                  widget.place.compared!.plan,
                   widget.kept,
                   widget.read,
+                  widget.place,
+                  true,
                 )
               : problem != null
               ? Semantics(liveRegion: true, child: text(problem!, tv ? 24 : 16))
@@ -131,7 +149,17 @@ class _ComparisonState extends State<Comparison> {
 }
 
 class _Answer extends StatefulWidget {
-  const _Answer(this.study, this.page, this.plan, this.kept, this.read);
+  const _Answer(
+    this.study,
+    this.page,
+    this.plan,
+    this.kept,
+    this.read,
+    this.place,
+    this.second,
+  );
+  final StudyPlace place;
+  final bool second;
   final Study study;
   final StudyPage page;
   final StudyPlan plan;
@@ -142,7 +170,15 @@ class _Answer extends StatefulWidget {
 }
 
 class _AnswerState extends State<_Answer> {
-  int at = 0;
+  int get at => widget.second ? widget.place.second : widget.place.first;
+  set at(int index) {
+    if (widget.second) {
+      widget.place.second = index;
+    } else {
+      widget.place.first = index;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
@@ -151,7 +187,7 @@ class _AnswerState extends State<_Answer> {
         .where((e) => e.$2['ai'] == true && e.$2['kind'] != 'Question')
         .toList();
     if (lines.isEmpty) return const SizedBox.shrink();
-    final (i, b) = lines[at];
+    final (i, b) = lines[at.clamp(0, lines.length - 1)];
     final source = page.sources[(b['sources'] as List).first as int];
     final value = b['text'] as String? ?? '';
     return Column(

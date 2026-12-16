@@ -1,3 +1,4 @@
+import 'catch_up.dart';
 import 'plugins/views.dart';
 import '../domain/home_rows.dart';
 import 'collections/shelf_index.dart';
@@ -22,12 +23,18 @@ class DiscoveryView extends StatelessWidget {
     this.session,
     this.details,
     this.read,
-    this.library, {
+    this.library,
+    this.notebook,
+    this.ask, {
+    this.resume,
     super.key,
   });
   final LibrarySession session;
   final BookAction details, read;
   final VoidCallback library;
+  final OpenStudyNote notebook;
+  final AskFromBook ask;
+  final FocusNode? resume;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -73,6 +80,7 @@ class DiscoveryView extends StatelessWidget {
                   () => details(book),
                   home.canRead ? () => read(book) : null,
                   passage: home.passage,
+                  resume: resume,
                 )
               else
                 Padding(
@@ -81,7 +89,16 @@ class DiscoveryView extends StatelessWidget {
                 ),
               if (!session.api.isDisplay) OnTv(session),
               for (final group in rows.layout)
-                if (group == 'personal' && !session.offline)
+                if (group == 'catchup' && book != null && !session.offline)
+                  CatchUp(
+                    session,
+                    home,
+                    book,
+                    notebook,
+                    ask,
+                    key: ValueKey(('catchup', book.id)),
+                  )
+                else if (group == 'personal' && !session.offline)
                   FutureBuilder(
                     key: const ValueKey('personal'),
                     future: session.personal(StyleScope.pace(context).wpm),
@@ -137,11 +154,13 @@ class BookHero extends StatelessWidget {
     this.read, {
     super.key,
     this.passage,
+    this.resume,
   });
   final LibrarySession session;
   final CatalogBook book;
   final VoidCallback? more, read;
   final String? passage;
+  final FocusNode? resume;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -235,6 +254,7 @@ class BookHero extends StatelessWidget {
                       read!,
                       primary: true,
                       first: d.couch,
+                      focusNode: resume,
                       tv: d.couch,
                     );
                   },
