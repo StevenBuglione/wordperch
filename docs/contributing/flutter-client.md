@@ -42,6 +42,14 @@ The chat composer loads the signed-in reader’s catalog. Search matches all wor
 
 The phone link at `/reader/?terms=openrouter` opens the disclosure. Only explicit acceptance writes the latest reader settings with the current revision. The TV observes that decision and stops polling on dismissal. Run `tests/integration/flutter_model_menu.py` against the local release build for cancellation, acceptance and reload. The Flutter tests use a synthetic catalog across all 12 sizes. These checks send no provider requests.
 
+## Reading model preferences and spending
+
+The default and Automatic stay on eligible server models. Personal accounts apply to specific reading tasks. By feature changes one override. Use for all changes the tasks the key is permitted to serve. A setting update carries the revision the reader saw. A failed write reloads the choices for review. The Explain guide uses only the same comparable test pack, thresholds and tie rules as Kotlin.
+
+OpenRouter’s free terms and the approval for a metered key are separate. The settings sheet shows recipients, data handling and the payer before approval. Costs and limits remain integer millionths on the wire. OpenAI key accounts link to their external limits. A paired display gets no consent controls.
+
+Run `tests/integration/flutter_spending.py` with the release build. Only the synthetic account list is substituted. The temporary server receives the free-only preference and handles consent, changing a limit and withdrawing. No key or model request is involved. The test checks that the switch and consent row have disjoint accessibility bounds. `test/reader_spending_test.dart` covers the twelve reference sizes, model eligibility, conflicting writes, custom limits and unmetered providers.
+
 ## Notebook highlights
 
 The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.

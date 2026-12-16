@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import '../../data/free_models.dart';
+import '../../data/reading_models.dart';
+import '../../data/spending.dart';
+import '../components.dart';
+import '../chat/terms.dart';
+import 'sign_in.dart';
+import 'consent.dart';
+
+class FreeOptions extends StatelessWidget {
+  const FreeOptions(
+    this.store,
+    this.state, {
+    required this.connected,
+    required this.save,
+    required this.reload,
+    super.key,
+  });
+  final ReadingModels store;
+  final ModelSettings state;
+  final bool connected;
+  final Future<bool> Function(Map<String, dynamic>) save;
+  final VoidCallback reload;
+  @override
+  Widget build(BuildContext context) {
+    final spending = Spending(store.api, store.reader);
+    final free = FreeModels(store.api, store.reader);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('Free models only'),
+            value: state.freeOnly,
+            subtitle: Text(
+              state.freeOnly
+                  ? 'Never a paid model, whatever credit your key has. Free models may keep and use what you send.'
+                  : 'Zero-retention models only, billed to your own key.',
+            ),
+            onChanged: (on) async {
+              if (await save({'openRouterFreeOnly': on}) &&
+                  context.mounted &&
+                  connected) {
+                if (!on) {
+                  await promptForKey(context, spending, 'openrouter');
+                } else if (!state.accepted) {
+                  await reviewTerms(context, free);
+                }
+                reload();
+              }
+            },
+          ),
+          if (state.freeOnly) ...[
+            ListTile(
+              title: const Text('Free models’ terms'),
+              subtitle: Text(
+                state.accepted
+                    ? 'Accepted. Free models may keep what you send.'
+                    : 'Not accepted. OpenRouter can’t be used until you accept, or turn off Free models only.',
+              ),
+              trailing: TextButton(
+                onPressed: () async {
+                  if (state.accepted) {
+                    await save({'openRouterFreeAcceptedAt': null});
+                  } else {
+                    await reviewTerms(context, free);
+                    reload();
+                  }
+                },
+                child: Text(state.accepted ? 'Withdraw' : 'Review'),
+              ),
+            ),
+            ListTile(
+              title: const Text('Free model'),
+              subtitle: Text(state.freeModel ?? 'Server’s choice'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final name = await showPanel<String>(
+                  context,
+                  _FreeName(state.freeModel),
+                );
+                if (name != null && context.mounted) {
+                  await save({
+                    'openRouterFreeModel': name.isEmpty ? null : name,
+                  });
+                }
+              },
+            ),
+          ] else if (connected)
+            ConsentRow(spending, 'openrouter'),
+        ],
+      ),
+    );
+  }
+}
+
+class _FreeName extends StatefulWidget {
+  const _FreeName(this.current);
+  final String? current;
+  @override
+  State<_FreeName> createState() => _FreeNameState();
+}
+
+class _FreeNameState extends State<_FreeName> {
+  late final input = TextEditingController(text: widget.current);
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = input.text.trim();
+    final valid = freeModelId.hasMatch(name);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Text('Free model', style: Theme.of(context).textTheme.titleLarge),
+        const Text(
+          'Your server chooses a free model that works with WordPerch. To use another, copy its name from OpenRouter’s list of free models. It ends in :free.',
+        ),
+        TextField(
+          controller: input,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Such as provider/model-name:free',
+            errorText: name.isNotEmpty && !valid
+                ? 'A free model’s name ends in :free.'
+                : null,
+          ),
+        ),
+        FilledButton(
+          onPressed: valid && name != widget.current
+              ? () => Navigator.pop(context, name)
+              : null,
+          child: const Text('Use this model'),
+        ),
+        TextButton.icon(
+          icon: const Icon(Icons.open_in_new),
+          label: const Text('Find free models'),
+          onPressed: () => openProvider(
+            context,
+            Uri.parse('https://openrouter.ai/models?max_price=0'),
+          ),
+        ),
+        if (widget.current != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context, ''),
+            child: const Text('Use server’s choice'),
+          ),
+      ],
+    );
+  }
+}
