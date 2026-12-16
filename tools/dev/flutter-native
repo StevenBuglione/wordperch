@@ -4,8 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 target=${1:-}
 case "$target" in
-  android|emulator|emulator-upgrade|simulator|iphone) ;;
-  *) echo "Usage: $0 android|emulator|emulator-upgrade|simulator|iphone" >&2; exit 2 ;;
+  android|emulator|emulator-upgrade|tv-preview|simulator|iphone) ;;
+  *) echo "Usage: $0 android|emulator|emulator-upgrade|tv-preview|simulator|iphone" >&2; exit 2 ;;
 esac
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
 if ! command -v flutter >/dev/null; then
@@ -18,7 +18,7 @@ version="$(cat "$root/gradle/wordperch-version.txt")"
 build=${WORDPERCH_BUILD_NUMBER:-201}
 [[ $build =~ ^[1-9][0-9]*$ ]] || exit 2
 case "$target" in
-  android|emulator*)
+  android|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
       if [[ ! -f build/android-sdk/libexec/android-sdk/platforms/android-37.0/android.jar ]]; then
         nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
@@ -57,7 +57,12 @@ if [[ $platform == android ]]; then
     if [[ $target == emulator-upgrade ]]; then
       export ORG_GRADLE_PROJECT_readerUpgradeTest=true
     fi
-    flutter build apk --debug --target-platform=android-x64 "${args[@]}"
+    targets=android-x64
+    # Same isolated application ID as the emulator. Include 32-bit Android TV.
+    if [[ $target == tv-preview ]]; then
+      targets=android-arm,android-arm64
+    fi
+    flutter build apk --debug --target-platform="$targets" "${args[@]}"
     apk=build/app/outputs/flutter-apk/app-debug.apk
   fi
   test -s "$apk"
