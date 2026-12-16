@@ -42,6 +42,7 @@ Operation forDisplay(Operation operation) {
     Operation.postBooksIdReadToPlace => Operation.postDisplayBooksIdReadToPlace,
     Operation.getEditionsEditionReadRangesReach =>
       Operation.getDisplayEditionsEditionReadRangesReach,
+    Operation.getBooksIdDebrief => Operation.displayChapterDebrief,
     Operation.completeChapter => Operation.displayCompleteChapter,
     Operation.getCompletedChapters => Operation.getDisplayCompletedChapters,
     Operation.readerPdfLayout => Operation.displayPdfLayout,

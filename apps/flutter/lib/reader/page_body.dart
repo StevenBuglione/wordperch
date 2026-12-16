@@ -12,8 +12,16 @@ import 'page_layout.dart';
 import 'reading_session.dart';
 
 class PageBody extends StatefulWidget {
-  const PageBody(this.reader, this.note, this.load, {this.lookup, super.key});
+  const PageBody(
+    this.reader,
+    this.note,
+    this.load, {
+    this.lookup,
+    required this.end,
+    super.key,
+  });
   final ReadingSession reader;
+  final Widget end;
   final ValueChanged<PickedWord>? lookup;
   final ValueChanged<ReadRange> note;
   final void Function(int chapter, int offset) load;
@@ -23,6 +31,7 @@ class PageBody extends StatefulWidget {
 
 class _PageBody extends State<PageBody> {
   PageLayout? layout;
+  final tail = GlobalKey();
   TextSelection? selection;
   (String, int, int)? selectedPage;
   Timer? _visible;
@@ -147,6 +156,16 @@ class _PageBody extends State<PageBody> {
                   } else if (r.section + 1 < r.edition.chapters.length) {
                     widget.load(r.section + 1, 0);
                   } else {
+                    final footer = tail.currentContext;
+                    if (footer != null) {
+                      Scrollable.ensureVisible(
+                        footer,
+                        alignment: 1,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                      );
+                    }
                     r.seek(page.end);
                   }
                 } else if (page.start > 0) {
@@ -189,6 +208,79 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
+              final surface = SizedBox(
+                width: double.infinity,
+                child: ClipRect(
+                  child: ChapterSurface(
+                    reader: r,
+                    layout: layout!,
+                    start: page.start,
+                    end: page.end,
+                    buildText: (from, to) {
+                      TextSelection relative(TextSelection s) => !s.isValid
+                          ? s
+                          : s.copyWith(
+                              baseOffset: s.baseOffset + from - page.start,
+                              extentOffset: s.extentOffset + from - page.start,
+                            );
+                      final hint = r.markup?.highlighted(
+                        from,
+                        to,
+                        full: r.look.enabled('detail'),
+                      );
+                      final passage = SelectableText.rich(
+                        layout!.span(from, to),
+                        key: ValueKey((r.href, from, to)),
+                        style: style,
+                        textAlign: look.justify
+                            ? TextAlign.justify
+                            : TextAlign.start,
+                        onSelectionChanged: (s, _) {
+                          if (mounted) {
+                            setState(() => selection = relative(s));
+                          }
+                        },
+                        contextMenuBuilder: (context, state) =>
+                            AdaptiveTextSelectionToolbar.buttonItems(
+                              anchors: state.contextMenuAnchors,
+                              buttonItems: [
+                                if (picked(
+                                      relative(
+                                        state.textEditingValue.selection,
+                                      ),
+                                    )
+                                    case final PickedWord word)
+                                  ContextMenuButtonItem(
+                                    label: 'Look up',
+                                    onPressed: () {
+                                      state.hideToolbar();
+                                      widget.lookup!(word);
+                                    },
+                                  ),
+                                ContextMenuButtonItem(
+                                  label: 'Add note',
+                                  onPressed: () {
+                                    final s = state.textEditingValue.selection;
+                                    state.hideToolbar();
+                                    if (s.isValid && !s.isCollapsed) {
+                                      widget.note((
+                                        start: from + s.start,
+                                        end: from + s.end,
+                                      ));
+                                    }
+                                  },
+                                ),
+                                ...state.contextMenuButtonItems,
+                              ],
+                            ),
+                      );
+                      return hint == null
+                          ? passage
+                          : Semantics(hint: hint, child: passage);
+                    },
+                  ),
+                ),
+              );
               final content = GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: (s) {
@@ -199,86 +291,23 @@ class _PageBody extends State<PageBody> {
                 child: Column(
                   children: [
                     Expanded(
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ClipRect(
-                          child: ChapterSurface(
-                            reader: r,
-                            layout: layout!,
-                            start: page.start,
-                            end: page.end,
-                            buildText: (from, to) {
-                              TextSelection relative(TextSelection s) =>
-                                  !s.isValid
-                                  ? s
-                                  : s.copyWith(
-                                      baseOffset:
-                                          s.baseOffset + from - page.start,
-                                      extentOffset:
-                                          s.extentOffset + from - page.start,
-                                    );
-                              final hint = r.markup?.highlighted(
-                                from,
-                                to,
-                                full: r.look.enabled('detail'),
-                              );
-                              final passage = SelectableText.rich(
-                                layout!.span(from, to),
-                                key: ValueKey((r.href, from, to)),
-                                style: style,
-                                textAlign: look.justify
-                                    ? TextAlign.justify
-                                    : TextAlign.start,
-                                onSelectionChanged: (s, _) {
-                                  if (mounted) {
-                                    setState(() => selection = relative(s));
-                                  }
-                                },
-                                contextMenuBuilder: (context, state) =>
-                                    AdaptiveTextSelectionToolbar.buttonItems(
-                                      anchors: state.contextMenuAnchors,
-                                      buttonItems: [
-                                        if (picked(
-                                              relative(
-                                                state
-                                                    .textEditingValue
-                                                    .selection,
-                                              ),
-                                            )
-                                            case final PickedWord word)
-                                          ContextMenuButtonItem(
-                                            label: 'Look up',
-                                            onPressed: () {
-                                              state.hideToolbar();
-                                              widget.lookup!(word);
-                                            },
-                                          ),
-                                        ContextMenuButtonItem(
-                                          label: 'Add note',
-                                          onPressed: () {
-                                            final s = state
-                                                .textEditingValue
-                                                .selection;
-                                            state.hideToolbar();
-                                            if (s.isValid && !s.isCollapsed) {
-                                              widget.note((
-                                                start: from + s.start,
-                                                end: from + s.end,
-                                              ));
-                                            }
-                                          },
-                                        ),
-                                        ...state.contextMenuButtonItems,
-                                      ],
+                      child: page.end == r.text.length
+                          ? SingleChildScrollView(
+                              key: ValueKey((r.href, page.start)),
+                              primary: false,
+                              child: Column(
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight: b.maxHeight - 48,
                                     ),
-                              );
-                              return hint == null
-                                  ? passage
-                                  : Semantics(hint: hint, child: passage);
-                            },
-                          ),
-                        ),
-                      ),
+                                    child: surface,
+                                  ),
+                                  KeyedSubtree(key: tail, child: widget.end),
+                                ],
+                              ),
+                            )
+                          : surface,
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

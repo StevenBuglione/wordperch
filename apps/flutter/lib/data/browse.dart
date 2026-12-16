@@ -88,6 +88,11 @@ class Browse {
   Future<Matches> search(String query) async => Matches.fromJson(
     await api.get(Operation.readerSearch, query: {'query': query.trim()}),
   );
+  Future<Json> debrief(String id, int chapter) => api.get(
+    Operation.getBooksIdDebrief,
+    path: {'id': id},
+    query: {'chapter': '$chapter'},
+  );
   Future<Json> marks(String book) =>
       api.get(Operation.readerBookMarks, path: {'id': book});
   Future<Json> change(String book, String field, Object value) => api.get(

@@ -46,6 +46,7 @@ class CatalogBook {
       title = book['title'] as String,
       chapter = book['chapter'] as int?,
       chapters = book['chapters'] as int?,
+      minutes = book['minutes'] as int?,
       minutesLeft = book['minutesLeft'] as int?,
       words = book['words'] as int?,
       wordsLeft = book['wordsLeft'] as int?,
@@ -60,7 +61,7 @@ class CatalogBook {
   final String id, title, library, status;
   final String? author, series, seriesId;
   final num? number;
-  final int? year, chapter, chapters, minutesLeft, words, wordsLeft;
+  final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int percent;
 }
 

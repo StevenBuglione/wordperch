@@ -91,12 +91,16 @@ class Progress {
 
   Future<Json> reach() =>
       api.get(Operation.getEditionsEditionReadRangesReach, path: path);
-  Future<void> complete(String href, String mode) async {
-    await api.call(
+  Future<Set<String>> complete(String href, String mode) async {
+    final reply = await api.get(
       Operation.completeChapter,
       path: path,
       body: {'href': href, 'mode': mode},
     );
+    return {
+      for (final row in (reply['chapters'] as List? ?? []).cast<Json>())
+        row['href'] as String,
+    };
   }
 }
 

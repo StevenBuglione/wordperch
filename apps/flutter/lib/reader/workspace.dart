@@ -116,23 +116,19 @@ class _Workspace extends State<Workspace> {
     session.resumePending((message) {
       if (mounted) toast(context, message);
     });
-    if (widget.access.browser) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        routes = ReaderNavigation.of(context);
-        routes?.visit = links.visit;
-        routes?.root(ReaderLocation.home);
-        final scan = widget.takePair?.call();
-        if (scan != null) {
-          links.visit(
-            const ReaderLocation(['settings', 'devices']),
-            scan: scan,
-          );
-        } else if (widget.initial.key != 'home') {
-          links.visit(widget.initial);
-        }
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      routes = ReaderNavigation.of(context);
+      routes?.visit = links.visit;
+      if (!widget.access.browser) return;
+      routes?.root(ReaderLocation.home);
+      final scan = widget.takePair?.call();
+      if (scan != null) {
+        links.visit(const ReaderLocation(['settings', 'devices']), scan: scan);
+      } else if (widget.initial.key != 'home') {
+        links.visit(widget.initial);
+      }
+    });
     if (widget.access.api.isDisplay) {
       session.tv = TvLink(session.api, (id) async {
         final raw = await session.catalog.details(id);

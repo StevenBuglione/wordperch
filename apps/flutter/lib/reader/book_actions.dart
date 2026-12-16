@@ -10,6 +10,8 @@ import 'components.dart';
 import 'inbox.dart';
 import 'library_session.dart';
 
+enum BookMenuResult { finish }
+
 class BookActions extends StatefulWidget {
   const BookActions(this.session, this.book, {super.key});
   final LibrarySession session;
@@ -70,7 +72,11 @@ class _BookActions extends State<BookActions> {
         return ListTile(
           leading: Icon(icon),
           title: Text(active ? remove : add),
-          onTap: busy ? null : () => save(key, !active),
+          onTap: busy
+              ? null
+              : () => key == 'finished' && !active
+                    ? Navigator.pop(context, BookMenuResult.finish)
+                    : save(key, !active),
         );
       }
 

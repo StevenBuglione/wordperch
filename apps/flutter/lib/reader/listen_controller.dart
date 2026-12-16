@@ -193,7 +193,7 @@ class ListenController extends ChangeNotifier {
 
   Future<void> _complete() async {
     try {
-      await r.journal.progress.complete(r.href, 'listen');
+      await r.complete('listen', automatic: true);
     } catch (_) {
       /* Kotlin also treats completion as separate from progress. */
     }

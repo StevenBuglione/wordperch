@@ -24,6 +24,40 @@ class ReadingSession extends ChangeNotifier {
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
   List<Json> sections = [];
+  final completed = <String>{};
+  final _completing = <String>{};
+  int? chapter(String at) =>
+      sections.where((s) => s['href'] == at).firstOrNull?['chapter'] as int?;
+  Future<void> complete(String mode, {bool automatic = false}) async {
+    final at = href;
+    if (_closed ||
+        editions.saved != null ||
+        chapter(at) == null ||
+        completed.contains(at) ||
+        !_completing.add(at)) {
+      return;
+    }
+    try {
+      for (var attempt = 0; attempt < 10; attempt++) {
+        if (await journal.flush(at)) break;
+        if (_closed || journal.conflicted) return;
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      }
+      if (_closed || journal.conflicted) return;
+      final result = await journal.progress.complete(
+        at,
+        editions.api.isDisplay ? 'tv' : mode,
+      );
+      if (_closed) return;
+      completed.addAll(result);
+      notifyListeners();
+    } on ApiFailure {
+      if (!automatic) rethrow;
+    } finally {
+      _completing.remove(at);
+    }
+  }
+
   ChapterTime get remaining => look.pace.remaining(sections, href, offset);
   Future<void> readTimes() async {
     try {
@@ -33,6 +67,11 @@ class ReadingSession extends ChangeNotifier {
           : copy.data['detail'] as Json?;
       if (_closed || details == null) return;
       sections = (details['sections'] as List? ?? []).cast<Json>();
+      completed.addAll(
+        sections
+            .where((e) => e['completed'] == true)
+            .map((e) => e['href'] as String),
+      );
       notifyListeners();
     } on ApiFailure {
       /* Timing metadata is optional. */
@@ -219,11 +258,19 @@ class ReadingSession extends ChangeNotifier {
           if (e.signedOut) rethrow;
         }
       }
-      final section = edition.chapters.indexOf(
-        target ?? place?.href ?? edition.chapters.first,
-      );
+      var anchor = target ?? place?.href ?? edition.chapters.first;
+      var offset = target == null ? place?.offset ?? 0 : 0;
+      if (target != null && !edition.chapters.contains(target)) {
+        final split = target.lastIndexOf('#');
+        if (split > 0) {
+          anchor = target.substring(0, split);
+          offset = int.tryParse(target.substring(split + 1)) ?? -1;
+          if (offset < 0) throw const ApiFailure(409, 'invalid_anchor');
+        }
+      }
+      final section = edition.chapters.indexOf(anchor);
       if (section < 0) throw const ApiFailure(409, 'edition_changed');
-      await r.load(section, target == null ? place?.offset ?? 0 : 0);
+      await r.load(section, offset);
       r.changed = target != null;
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;
@@ -401,6 +448,7 @@ class ReadingSession extends ChangeNotifier {
           _schedule();
         } else {
           _timer = null;
+          unawaited(complete('focus', automatic: true));
         }
         notifyListeners();
       },

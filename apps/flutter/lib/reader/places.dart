@@ -163,7 +163,14 @@ class _ContentsState extends State<_Contents> {
               },
               selected: i == r.section,
               autofocus: displayOf(context).couch && i == r.section,
-              trailing: i == r.section ? const Icon(Icons.check) : null,
+              trailing: r.completed.contains(chapters[i])
+                  ? const Icon(
+                      Icons.check_circle_outline,
+                      semanticLabel: 'Completed',
+                    )
+                  : i == r.section
+                  ? const Icon(Icons.check, semanticLabel: 'Current chapter')
+                  : null,
               onTap: () => Navigator.pop(context, (i, 0)),
             )
         else

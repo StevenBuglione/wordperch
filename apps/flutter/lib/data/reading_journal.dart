@@ -51,6 +51,15 @@ class ReadingJournal {
     },
   );
 
+  /// Drain only the observations the reader actually made. A page turn
+  /// or a seek to the end does not certify the skipped text.
+  Future<bool> flush(String chapter) => _run(() async {
+    if (conflicted) return false;
+    if (_href != chapter || _accepted >= _observed) return true;
+    await _step();
+    return _href != chapter || _accepted >= _observed;
+  });
+
   Future<void> step() => _run(_step);
   Future<void> _step() async {
     final href = _href;

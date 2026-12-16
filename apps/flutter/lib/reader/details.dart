@@ -1,3 +1,4 @@
+import 'finished_book.dart';
 import 'device_style.dart';
 import 'remote_screen.dart';
 import '../data/remote.dart';
@@ -104,13 +105,19 @@ class _BookDetails extends State<BookDetails> {
                     () => Navigator.pop(context),
                   ),
                   circle('Book actions', Icons.more_horiz, () async {
-                    final tv = await showPanel<RemoteNow>(
+                    final tv = await showPanel<Object>(
                       context,
                       BookActions(widget.session, widget.book),
                     );
                     if (!mounted) return;
                     setState(() => menuRevision++);
-                    if (tv != null) {
+                    if (tv == BookMenuResult.finish) {
+                      await finishBook(
+                        this.context,
+                        widget.session,
+                        widget.book,
+                      );
+                    } else if (tv is RemoteNow) {
                       showRemote(this.context, widget.session, tv.id, tv.name);
                     }
                   }),

@@ -1,3 +1,4 @@
+import 'chapter_end.dart';
 import 'tv_places.dart';
 import 'device_style.dart';
 import 'listen_view.dart';
@@ -319,6 +320,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 r,
                                 note,
                                 load,
+                                end: ChapterEnd(
+                                  widget.session,
+                                  widget.book,
+                                  r,
+                                  key: ValueKey(r.href),
+                                ),
                                 lookup: widget.session.api.isDisplay
                                     ? null
                                     : (word) => showWord(

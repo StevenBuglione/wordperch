@@ -1,3 +1,5 @@
+import 'debrief.dart';
+import 'finished_book.dart';
 import 'home_settings.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_page.dart';
@@ -85,6 +87,22 @@ class WorkspaceLinks {
         case 'search':
         case 'highlights':
           select(route);
+        case 'debrief':
+          final chapter = int.tryParse(route.parts.elementAtOrNull(2) ?? '');
+          if (id == null || chapter == null || chapter <= 0) return;
+          final current = await session.catalog.book(id);
+          if (!active()) return;
+          page(
+            Debrief(
+              session,
+              current,
+              chapter,
+              (href, at) => read(current, '$href#$at'),
+            ),
+            'Chapter $chapter',
+          );
+        case 'finished':
+          if (id != null) page(FinishedBook(session, id), 'Finished');
         case 'book':
         case 'reader':
           if (id == null) return;
