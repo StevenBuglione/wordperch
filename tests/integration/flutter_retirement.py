@@ -1,4 +1,5 @@
 """Build an exported revision without Compose. Never modify a checkout or a running installation."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -28,6 +29,18 @@ def export(directory):
     if (ROOT / ".android-sdk").is_dir():
         (directory / ".android-sdk").symlink_to((ROOT / ".android-sdk").resolve(), target_is_directory=True)
 
+    # Release Please updates the old XcodeGen project only while it ships.
+    # In the export, drop precisely that entry and verify every remaining path.
+    path = directory / ".github/release-please-config.json"
+    config = json.loads(path.read_text())
+    package = config["packages"]["."]
+    if "extra-files" in package:
+        legacy = {"type": "generic", "path": "apps/ios/project.yml"}
+        package["extra-files"] = [item for item in package["extra-files"] if item != legacy]
+        if not package["extra-files"]:
+            del package["extra-files"]
+        path.write_text(json.dumps(config, indent=2) + "\n")
+
     # The Docker build uses the same serverOnly graph with unmodified settings.
     # Additionally prove that a later deletion of unused Compose plugins is safe.
     for name in ("build.gradle.kts", "build-logic/build.gradle.kts", "gradle/libs.versions.toml"):
@@ -51,6 +64,7 @@ def run(directory):
     def check(*command):
         subprocess.run(command, cwd=directory, check=True)
 
+    check(sys.executable, "-I", "-m", "unittest", "discover", "-s", "tests/integration", "-p", "test_release.py")
     check("node", "design/brand/export.mjs", "--check")
     check("node", "tools/design/export-app-icons.mjs", "--check")
     check("node", "--test", "tests/integration/app_assets.test.mjs")
