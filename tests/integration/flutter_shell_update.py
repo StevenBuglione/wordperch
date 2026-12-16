@@ -88,7 +88,8 @@ def verify(browser):
                     while not page.evaluate("""async () => {
                       const release = document.querySelector('meta[name="wordperch-shell"]').content;
                       const names = await caches.keys();
-                      const registration = await navigator.serviceWorker.ready;
+                      const registration = await navigator.serviceWorker.getRegistration();
+                      if (!registration) return false;
                       // Cache population finishes before skipWaiting and
                       // claim. Wait until the new worker owns the page.
                       return registration.active?.state === 'activated' &&
@@ -100,7 +101,18 @@ def verify(browser):
                           new URL('main.dart.js',location.href))) !== undefined;
                     }"""):
                         if time.monotonic() >= deadline:
-                            raise AssertionError(f"Worker did not finish activating for {label}")
+                            status = page.evaluate("""async () => {
+                              const registration = await navigator.serviceWorker.getRegistration();
+                              const id = document.querySelector('meta[name="wordperch-shell"]').content;
+                              const cachesForApp = (await caches.keys()).filter(n =>
+                                n.startsWith('wordperch-flutter-shell-'));
+                              const key = 'wordperch-flutter-shell-' + id;
+                              return {active: registration?.active?.state, waiting: registration?.waiting?.state,
+                                installing: registration?.installing?.state, cached: cachesForApp.length,
+                                assets: cachesForApp.includes(key) ? (await (await caches.open(key)).keys()).length : 0,
+                                controlled: !!navigator.serviceWorker.controller};
+                            }""")
+                            raise AssertionError(f"Worker did not finish activating for {label}: {status}")
                         page.wait_for_timeout(100)
                     expected = sorted(name for name in release["browser_files"]()
                                       if name not in ("reader/", "reader/sw.js")) + ["reader/index.html"]

@@ -31,22 +31,51 @@
   <link rel="apple-touch-icon" sizes="180x180" href="brand/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <style>
-    body{margin:0;background:#0a0a0b;color:#f7f7f7;font:16px system-ui}
-    #opening{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:22px}
-    progress{accent-color:#ffc35c;margin:auto;max-width:60vw}
-    button{border:0;border-radius:32px;padding:12px 22px;font:inherit}
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0A0A0B; }
+    html.paper, html.paper body { background: #F4F1EA; }
+    html.contrast, html.contrast body { background: #000; }
+    /* Cover the renderer until the first frame. */
+    #opening, #recovery { position: fixed; inset: 0; z-index: 1; background: #0A0A0B; color: #F5F5F7; }
+    html.paper #opening, html.paper #recovery { background: #F4F1EA; color: #1D1B18; }
+    html.contrast #opening, html.contrast #recovery { background: #000; color: #fff; }
+    #opening { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+      font: 500 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #A1A1A6; pointer-events: none; }
+    html.paper #opening { color: #5B554E; }
+    html.contrast #opening { color: #B9B9BC; }
+    #opening .mark { font: 600 28px/1 Georgia, "Times New Roman", serif; color: #F5F5F7; letter-spacing: -0.01em; }
+    html.paper #opening .mark { color: #1D1B18; }
+    #opening .bar { width: 120px; height: 3px; border-radius: 2px; background: rgba(142,142,147,.25); overflow: hidden; }
+    #opening .bar::after { content: ""; display: block; width: 40%; height: 100%; background: #A1A1A6; border-radius: 2px; animation: wp-load 1.1s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { #opening .bar::after { animation: none; width: 100%; } }
+    @keyframes wp-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    #recovery[open] { box-sizing: border-box; border: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; overflow: auto; text-align: center; font: 400 16px/1.45 system-ui, sans-serif; }
+    #recovery h1 { font-size: 22px; margin: 0; }
+    #recovery p { max-width: 26em; margin: 10px 0 20px; }
+    #recovery button { font: 600 16px system-ui, sans-serif; border-radius: 24px; border: 1px solid;
+      min-height: 48px; padding: 0 28px; cursor: pointer; background: #F5F5F7; color: #0A0A0B; }
   </style>
+  <script>
+    // Match the saved theme before anything draws.
+    try {
+      var mode = localStorage.getItem('wordperch.mode');
+      if (mode === 'PAPER') document.documentElement.className = 'paper';
+      else if (mode === 'CONTRAST') document.documentElement.className = 'contrast';
+    } catch (e) {}
+  </script>
 </head>
 <body>
-  <div id="opening" role="status">
-    <span>Opening your library…</span><progress></progress>
-    <button hidden type="button">Try again</button>
-  </div>
+  <div id="opening" role="status" aria-label="Loading WordPerch"><div class="mark">WordPerch</div><div class="bar"></div></div>
+  <dialog id="recovery" role="alertdialog" aria-labelledby="problem" aria-describedby="detail" oncancel="event.preventDefault()">
+    <h1 id="problem">WordPerch couldn’t open</h1>
+    <p id="detail">Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.</p>
+    <button id="retry" type="button" onclick="location.reload()">Try again</button>
+  </dialog>
   <script src="offline.js"></script>
   <script src="books.js"></script>
   <script src="voice.js"></script>
   <script src="alerts.js"></script>
-  <script src="startup.js"></script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="startup.js" data-bootstrap="flutter_bootstrap.js"
+    onerror="document.getElementById('recovery').showModal()"></script>
 </body>
 </html>

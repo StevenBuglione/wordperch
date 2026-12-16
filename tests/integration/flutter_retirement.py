@@ -58,6 +58,8 @@ def run(directory):
     check("tools/dev/flutter-native", "android")
     check("tools/dev/flutter-approval-linux")
     check(sys.executable, "-I", "tests/integration/test_dev_stack.py")
+    for engine in (["--chromium"], []):
+        check(sys.executable, "-I", "tests/integration/browser_startup.py", "--flutter", *engine)
     check(sys.executable, "tests/integration/flutter_install.py")
     check(sys.executable, "tests/integration/flutter_reader.py")
     check(sys.executable, "tests/integration/flutter_kavita.py")

@@ -24,6 +24,12 @@ Reading speed changes time estimates. The Focus pace, Listen speed and player pr
 
 Run `flutter test test/reader_settings_test.dart` in `apps/flutter` for the twelve layout presets, speed isolation and TV focus. Use the release browser tests in `tests/integration` for sign-out, language, notifications, archives and credential boundaries.
 
+## Mobile browser startup
+
+After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_startup.py --flutter` with Playwright WebKit and repeat with `--chromium`. Set `CHROME_BIN` to the system Chromium executable when comparing with the original reader on a host without headless WebGL 2. Omit `--flutter` for that comparison.
+
+The Flutter host uses the existing light, dark and contrast preferences while it loads. It respects reduced motion. The recovery dialog covers missing WebAssembly, a lost graphics context and failed downloads of the guard, bootstrap or main script. A slow load can complete while the reader waits. A failed load requires an explicit retry. The test checks accessible focus, saved storage and painted pixels at phone sizes. An unrelated error after startup must leave the active book alone.
+
 ## First use and reading modes
 
 The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reader.textScale` in the original device store. Setup offers Page, Focus and Listen, three appearances and four text sizes. Paired TV sessions skip first use. The same choices are available under Settings → Reading.
@@ -606,7 +612,7 @@ With Flutter, OpenSSL, Swift and Xcode on the Mac, run the following under the M
 tools/dev/lock mac -- tools/dev/remote run mac --role ios --back apps/flutter/build/safari-check -- bash -lc 'tools/dev/flutter-reader && python3 tests/integration/flutter_safari.py'
 ```
 
-Safari must reach sign-in from a fresh profile and again at `index.html?launch=2`. On the second launch the server refuses both JavaScript entry points. HTTP responses use `no-store`. Apple Vision checks the visible controls in each screenshot to catch a blank frame after a successful request. Keep the captures in ignored build output. On iOS 26.5 the iPhone 17 Pro and iPad Pro 11-inch M5 simulators both showed the sign-in form in both cases. This check leaves the synthetic API available and does not exercise the private origin or physical hardware.
+Safari must reach sign-in from a fresh profile and again at `index.html?launch=2`. On the second launch the server refuses both JavaScript entry points. HTTP responses use `no-store`. Apple Vision checks the visible controls in each screenshot to catch a blank frame after a successful request. Keep the captures in ignored build output. On iOS 26.5 the iPhone 17 Pro and iPad Pro 11-inch M5 simulators both showed the sign-in form in both cases. This passed again after the launch and recovery changes at `27158212`. This check leaves the synthetic API available and does not exercise the private origin or physical hardware.
 
 ### Physical iPhone
 
@@ -630,6 +636,6 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and removes those modules and Compose plugins from the exported Gradle build. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
 
-The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
+The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit startup, reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 
-The expanded rehearsal passed on `0d18bfc1` with the pinned stock Kavita sample and all three browser engines for install assets. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
+The expanded rehearsal passed on `0d18bfc1` with the pinned stock Kavita sample and all three browser engines for install assets. The added startup checks passed separately on the replacement bundle with Chromium and WebKit. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
