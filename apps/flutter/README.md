@@ -55,6 +55,8 @@ python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --output
 python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --engine webkit --output /tmp/review-webkit
 ```
 
+After building the release Playground, run `python3 tests/integration/flutter_editor.py` for unscripted editing checks in Chromium and WebKit. Each preset starts at a blank document. TV hands off to its private phone frame. The test taps the first paragraph, types, pastes two lines from a simulated clipboard, moves between paragraphs, undoes and redoes the paste and commits accented input. It exercises Chromium composition events and WebKit text insertion. It serves only local files through intercepted requests, uses no real clipboard data and saves no document. Physical keyboards, native input methods and assistive technology need separate testing.
+
 Add `--scenes accounts connect approval` to either browser command for a focused check of provider artwork and TV focus as the display changes. Run `python3 tests/integration/test_flutter_review_host.py` to check the staged assets and MIME types without a browser.
 
 - `lib/presets.dart` supplies all twelve frame sizes and `lib/catalog/stops.dart` adds the current review mappings to the app, tests and comparison host via `tool/manifest.dart`. The TV new-note step deliberately switches to the private phone frame. The other TV steps use 1920 × 1080.
