@@ -67,6 +67,13 @@ test('reader installs under its own path with web icons and a touch icon', () =>
     }
 });
 
+test('container source builds include the shared install assets', () => {
+    const dockerfile = source('deploy/Dockerfile');
+    const includes = source('.dockerignore').split(/\r?\n/);
+    assert.ok(includes.includes('!' + web + '**'));
+    assert.ok(dockerfile.split(/\r?\n/).includes('COPY ' + web + ' ' + web));
+});
+
 test('launcher artwork stays out of shared screens, startup and alerts', () => {
     assert.doesNotMatch(source(host + 'index.html').split('<body>')[1], /brand\//);
     assert.doesNotMatch(source(host + 'sw.js'), /brand\//);

@@ -2,6 +2,8 @@
 !apps/
 !apps/web-kmp/
 !apps/web-kmp/**
+!apps/personal/build.gradle.kts
+!design/brand/web/**
 !apps/connector/
 !apps/connector/**
 !apps/android/

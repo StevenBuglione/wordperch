@@ -13,6 +13,8 @@ COPY services/ services/
 COPY plugins/ plugins/
 COPY ui/ ui/
 COPY apps/web-kmp/ apps/web-kmp/
+COPY apps/personal/build.gradle.kts apps/personal/
+COPY design/brand/web/ design/brand/web/
 COPY apps/connector/ apps/connector/
 COPY apps/android/ apps/android/
 RUN ./gradlew --no-daemon --console=plain :services:server:installDist :apps:web-kmp:verifyWebDistribution
