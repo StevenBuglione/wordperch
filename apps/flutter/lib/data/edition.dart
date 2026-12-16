@@ -1,3 +1,4 @@
+import 'offline/saved_copy.dart';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
@@ -22,7 +23,8 @@ Block _block(Json v) => (
 
 class Edition {
   Edition.fromJson(Json copy, Json manifest)
-    : id = copy['editionId'] as String,
+    : manifest = manifest,
+      id = copy['editionId'] as String,
       title = copy['title'] as String,
       layout = copy['layout'] as String?,
       placeNotice = copy['placeNotice'] as String? {
@@ -55,7 +57,8 @@ class Edition {
     );
   }
   Edition.display(Json data)
-    : id = data['editionId'] as String,
+    : manifest = null,
+      id = data['editionId'] as String,
       title = data['title'] as String,
       layout = data['layout'] as String?,
       placeNotice = null {
@@ -69,6 +72,7 @@ class Edition {
     opening = (href: section, text: _verified(data, section));
   }
   ({String href, String text})? opening;
+  final Json? manifest;
   final String id, title;
   final String? layout, placeNotice;
   final _sections = <String, List<Block>>{};
@@ -77,10 +81,19 @@ class Edition {
 }
 
 class Editions {
-  const Editions(this.api);
+  const Editions(this.api, {this.saved});
+  final SavedCopy? saved;
   final Api api;
 
   Future<Edition> prepare(String id) async {
+    final cached = saved;
+    if (cached != null) {
+      if (id != cached.id) throw const ApiFailure(0, 'not_saved');
+      return Edition.fromJson({
+        ...cached.manifest,
+        ...cached.data,
+      }, cached.manifest);
+    }
     if (api.isDisplay) {
       return Edition.display(
         await api.get(Operation.postDisplayBooksIdOpen, path: {'id': id}),
@@ -95,13 +108,27 @@ class Editions {
   }
 
   Future<String> block(String edition, Block descriptor) async {
+    final cached = saved;
+    if (cached != null) {
+      final text = cached.text(descriptor.id);
+      if (cached.edition != edition || text == null) {
+        throw const ApiFailure(0, 'not_saved');
+      }
+      return checkedBlock(text, descriptor);
+    }
     final payload = await api.get(
       Operation.readBlock,
       path: {'edition': edition, 'id': descriptor.id},
     );
     final text = payload['text'] as String;
-    if (_block(payload['descriptor'] as Json) != descriptor ||
-        text.length != descriptor.end - descriptor.start ||
+    if (_block(payload['descriptor'] as Json) != descriptor) {
+      throw const ApiFailure(409, 'block_changed');
+    }
+    return checkedBlock(text, descriptor);
+  }
+
+  static String checkedBlock(String text, Block descriptor) {
+    if (text.length != descriptor.end - descriptor.start ||
         sha256.convert(utf8.encode(text)).toString() != descriptor.digest) {
       throw const ApiFailure(409, 'block_changed');
     }
@@ -136,6 +163,7 @@ class Editions {
       )).bytes;
 
   Future<List<Json>> markup(String edition, String href) async {
+    if (saved != null) return saved!.marks(href);
     final data = await api.get(
       Operation.readerChapterMarkup,
       path: {'edition': edition},

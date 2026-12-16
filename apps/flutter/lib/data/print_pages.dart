@@ -1,10 +1,12 @@
+import 'offline/saved_copy.dart';
 import 'dart:typed_data';
 import '../domain/print_layout.dart';
 import 'api.dart';
 import 'catalog.dart';
 
 class PrintPages {
-  PrintPages(this.api, this.edition);
+  PrintPages(this.api, this.edition, {this.saved});
+  final SavedCopy? saved;
   final Api api;
   final String edition;
   Map<String, String> path([int? index]) => {
@@ -12,7 +14,18 @@ class PrintPages {
     if (index != null) 'page': '${index + 1}',
   };
   Future<PrintLayout> layout() async {
-    final json = await api.get(Operation.readerPdfLayout, path: path());
+    final json = await layoutJson();
+    return parseLayout(json);
+  }
+
+  Future<Json> layoutJson() async {
+    if (saved != null) {
+      return saved!.layout ?? (throw const ApiFailure(0, 'not_saved'));
+    }
+    return api.get(Operation.readerPdfLayout, path: path());
+  }
+
+  static PrintLayout parseLayout(Json json) {
     return PrintLayout(
       pages: [
         for (final p in (json['pages'] as List).cast<Json>())
@@ -32,6 +45,7 @@ class PrintPages {
   }
 
   Future<Uint8List> image(int index, int width) async {
+    if (saved != null) return saved!.image(index);
     final response = await api.call(
       Operation.readerPdfPage,
       path: path(index),
@@ -72,7 +86,9 @@ class PrintPages {
   }
 
   Future<({CatalogBook? book, List<int> skipped})> next(String id) async {
-    final result = await api.get(Operation.readerNextIssue, path: {'id': id});
+    final result = saved != null
+        ? {'book': saved!.data['next']}
+        : await api.get(Operation.readerNextIssue, path: {'id': id});
     final b = result['book'] as Json?;
     return (
       book: b == null ? null : CatalogBook.fromJson(b),

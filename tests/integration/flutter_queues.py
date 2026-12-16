@@ -15,14 +15,14 @@ def grade(page):
     click(page, "Notebook tools")
     page.get_by_role("menuitem", name="Review cards").click()
     click(page, "Show answer")
-    target = "**/api/v2/notebook/review"
     attempts = []
 
-    def interrupt(route):
-        attempts.append(route.request.post_data_json)
-        route.abort()
+    def observe(request):
+        if request.url.endswith("/notebook/review"):
+            attempts.append(request.post_data_json)
 
-    page.route(target, interrupt)
+    page.on("request", observe)
+    page.context.set_offline(True)
     page.get_by_role("button", name=re.compile("^Got it")).first.click()
     expect(page.get_by_text("Saved on this device. Waiting to sync.").last).to_be_visible()
     page.wait_for_timeout(400)
@@ -32,9 +32,12 @@ def grade(page):
     saved, = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
     assert set(saved) == {"operationId", "reviewId", "revision", "recalled"}
     assert attempts and all(item == saved for item in attempts)
-    page.unroute(target)
+    # Stop the old document before the online event can race the new one.
+    destination = page.url
+    page.goto("about:blank")
+    page.context.set_offline(False)
     with page.expect_response(lambda response: response.url.endswith("/notebook/review")) as replay:
-        page.reload()
+        page.goto(destination)
         accessible(page)
     assert replay.value.ok and replay.value.request.post_data_json == saved
     assert replay.value.json()["due"] is False
@@ -50,8 +53,7 @@ def compare_edits(page, wp, book):
     page.keyboard.press("Control+Home")
     page.keyboard.type("On this device. ")
     expect(field).to_have_value(re.compile("On this device"))
-    target = "**/api/v2/notes/*"
-    page.route(target, lambda route: route.abort() if route.request.method == "PATCH" else route.continue_())
+    page.context.set_offline(True)
     click(page, "Save")
     prefix = "wordperch.notes.waiting."
     key = page.evaluate("prefix => Object.keys(localStorage).find(k => k.startsWith(prefix))", prefix)
@@ -62,9 +64,12 @@ def compare_edits(page, wp, book):
     path = "notes/" + stored["id"]
     updated, _ = wp.request(path, method="PATCH", body={"body": "From the other device.",
                             "expectedRevision": stored["expectedRevision"]}, session=other)
-    page.unroute(target)
+    # Stop the old document before the online event can race the new one.
+    destination = page.url
+    page.goto("about:blank")
+    page.context.set_offline(False)
     with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith(path)) as conflict:
-        page.reload()
+        page.goto(destination)
         accessible(page)
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)

@@ -255,6 +255,7 @@ class _Workspace extends State<Workspace> {
     Destination.library => LibraryGrid(
       session,
       open,
+      read: read,
       key: ValueKey(libraryEpoch),
       autofocus: query == '',
       initialQuery: query ?? '',

@@ -1,3 +1,4 @@
+import 'download_controls.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -92,6 +93,8 @@ class _BookActions extends State<BookActions> {
             'Mark as finished',
             'Mark as unfinished',
           ),
+          if (widget.session.downloads case final downloads?)
+            KeepBook(downloads, widget.book),
           toggle(
             'hidden',
             Icons.visibility_off_outlined,

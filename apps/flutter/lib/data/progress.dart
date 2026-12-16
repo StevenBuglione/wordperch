@@ -8,13 +8,21 @@ typedef Checkpoint = ({
   String? device,
   int? at,
 });
-Checkpoint _place(Json d) => (
+Checkpoint checkpoint(Json d) => (
   href: d['href'] as String,
   offset: d['offset'] as int,
   revision: d['revision'] as int,
   device: d['savedBy'] as String?,
   at: d['savedAt'] as int?,
 );
+
+Json encodePlace(Checkpoint value) => {
+  'href': value.href,
+  'offset': value.offset,
+  'revision': value.revision,
+  'savedBy': ?value.device,
+  'savedAt': ?value.at,
+};
 
 typedef SaveResult = ({bool moved, Checkpoint? current});
 
@@ -27,7 +35,7 @@ class Progress {
   Map<String, String> get path => {'edition': edition};
   Future<Checkpoint?> current() async {
     final response = await api.call(Operation.getCheckpoint, path: path);
-    return response.status == 204 ? null : _place(response.object);
+    return response.status == 204 ? null : checkpoint(response.object);
   }
 
   Future<SaveResult> save({
@@ -45,7 +53,7 @@ class Progress {
       );
       return (
         moved: reply['saved'] != true,
-        current: _place(reply['checkpoint'] as Json),
+        current: checkpoint(reply['checkpoint'] as Json),
       );
     }
     final result = await api.call(
@@ -59,9 +67,12 @@ class Progress {
     );
     if (result.status == 412) {
       final current = result.object['current'] as Json?;
-      return (moved: true, current: current == null ? null : _place(current));
+      return (
+        moved: true,
+        current: current == null ? null : checkpoint(current),
+      );
     }
-    return (moved: false, current: _place(result.object));
+    return (moved: false, current: checkpoint(result.object));
   }
 
   Future<Writer> start(String href, int offset, int baseRevision) async {

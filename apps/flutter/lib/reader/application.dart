@@ -1,3 +1,4 @@
+import 'offline_home.dart';
 import 'welcome.dart';
 import 'device_style.dart';
 import 'owner_page.dart';
@@ -52,7 +53,11 @@ class ReaderApplication extends StatefulWidget {
   State<ReaderApplication> createState() => _ReaderApplication();
 }
 
-typedef _Start = ({Entrance? entrance, ReaderIdentity? reader});
+typedef _Start = ({
+  Entrance? entrance,
+  ReaderIdentity? reader,
+  OfflineLibrary? offline,
+});
 
 class _ReaderApplication extends State<ReaderApplication> {
   late final access = Access(
@@ -74,9 +79,18 @@ class _ReaderApplication extends State<ReaderApplication> {
   }
 
   Future<_Start> _restore() async {
-    final identity = await access.restore();
+    ReaderIdentity? identity;
+    try {
+      identity = await access.restore();
+    } on ApiFailure catch (e) {
+      if (!e.unavailable || link.key == 'admin' || link.key == 'setup') rethrow;
+      final offline = await offlineLibrary(widget.api);
+      if (offline == null) rethrow;
+      return (reader: null, entrance: null, offline: offline);
+    }
     return (
       reader: identity,
+      offline: null,
       entrance: identity == null && !widget.api.isDisplay
           ? await access.entrance()
           : null,
@@ -97,7 +111,7 @@ class _ReaderApplication extends State<ReaderApplication> {
       routes = ReaderNavigation(widget.history);
       start = identity == null
           ? _restore()
-          : Future.value((reader: identity, entrance: null));
+          : Future.value((reader: identity, entrance: null, offline: null));
     });
   }
 
@@ -157,6 +171,9 @@ class _ReaderApplication extends State<ReaderApplication> {
         start,
         (s) => Builder(
           builder: (context) {
+            if (s.offline case final saved?) {
+              return OfflineHome(widget.api.server, saved, reset);
+            }
             if (widget.browser && !widget.api.isDisplay) {
               final route = generation == 0
                   ? widget.startPath

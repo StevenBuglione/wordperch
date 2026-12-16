@@ -49,6 +49,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       widget.book.id,
       widget.href,
       annotations: widget.session.notes,
+      book: widget.book,
+      downloads: widget.session.downloads,
+      offline: widget.session.offline,
     );
     if (mounted) {
       setState(() => reader = r);

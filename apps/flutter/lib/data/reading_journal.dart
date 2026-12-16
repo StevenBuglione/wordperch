@@ -17,6 +17,7 @@ class ReadingJournal {
   Duration _since = Duration.zero;
   final Progress progress;
   final Checkpoint? initial;
+  Checkpoint? saved;
   int revision;
   bool conflicted = false;
   Checkpoint? remote;
@@ -116,6 +117,7 @@ class ReadingJournal {
         remote = result.current;
         return false;
       }
+      saved = result.current;
       revision = result.current!.revision;
       if (attempt.place == place) return true;
     }

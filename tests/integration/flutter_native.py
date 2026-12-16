@@ -53,8 +53,8 @@ class Device:
                         return value, node
         raise AssertionError("Did not reach " + label)
 
-    def tap(self, label):
-        _, node = self.wait(label)
+    def tap(self, label, pattern=None):
+        _, node = self.wait(label, pattern)
         x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
         self.shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
 
@@ -102,6 +102,14 @@ class Device:
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
                 raise AssertionError("Expected the old cookie jar to be empty")
             self.tap("The Lantern")
+            if step == "upgrade":
+                self.tap("Keep on this device", r"Keep on this device[\s\S]*")
+            self.wait("Available offline", r"[\s\S]*Available offline[\s\S]*")
+            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            entry, = json.loads(ElementTree.fromstring(prefs).findtext("string[@name='saved.books']"))
+            contents = self.shell("run-as", APP, "cat", "files/saved/book-" + entry["bookId"])
+            saved = json.loads(contents)
+            assert saved["texts"] and saved["editionId"] == entry["editionId"]
             self.tap("Read" if step == "upgrade" else "Start Focus")
             self.tap("Reading mode")
             self.tap("Listen")

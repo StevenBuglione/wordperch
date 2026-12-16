@@ -1,3 +1,6 @@
+import '../data/catalog.dart';
+import '../data/offline/downloads.dart';
+import '../data/offline/saved_copy.dart';
 import '../data/notes.dart';
 import 'chapter_style.dart';
 import '../data/reader_lookup.dart';
@@ -39,7 +42,13 @@ class ReadingSession extends ChangeNotifier {
   }
 
   final ReadingSettings look;
-  late final images = PrintPages(editions.api, edition.id);
+  late final images = PrintPages(
+    editions.api,
+    edition.id,
+    saved: editions.saved,
+  );
+  Downloads? downloads;
+  CatalogBook? book;
   PrintLayout? print;
   bool get original => print != null && (!print!.hasText || look.original);
   bool get imageOnly => print != null && !print!.hasText;
@@ -122,18 +131,50 @@ class ReadingSession extends ChangeNotifier {
     String id,
     String? target, {
     Annotations? annotations,
+    Downloads? downloads,
+    CatalogBook? book,
+    bool offline = false,
   }) async {
-    final editions = Editions(api);
+    Future<ReadingSession> read(SavedCopy? saved) =>
+        _open(api, reader, id, target, annotations, saved, downloads, book);
+    if (!offline) {
+      try {
+        return await read(null);
+      } on ApiFailure catch (e) {
+        if (!e.unavailable || api.isDisplay || downloads == null) rethrow;
+        final copy = await downloads.cached(id);
+        if (copy == null) rethrow;
+        return read(copy);
+      }
+    }
+    final copy = await downloads?.cached(id);
+    if (copy == null || api.isDisplay) throw const ApiFailure(0, 'not_saved');
+    return read(copy);
+  }
+
+  static Future<ReadingSession> _open(
+    Api api,
+    String reader,
+    String id,
+    String? target,
+    Annotations? annotations,
+    SavedCopy? saved,
+    Downloads? downloads,
+    CatalogBook? book,
+  ) async {
+    final editions = Editions(api, saved: saved);
     final edition = await editions.prepare(id);
     if (edition.chapters.isEmpty) throw const ApiFailure(422, 'no_text');
     final fixed = edition.layout == 'comic' || edition.layout == 'pdf-scan';
-    final print = fixed ? await PrintPages(api, edition.id).layout() : null;
+    final print = fixed
+        ? await PrintPages(api, edition.id, saved: saved).layout()
+        : null;
     if (print != null &&
         print.pages.any((p) => !edition.chapters.contains(p.href))) {
       throw const ApiFailure(409, 'edition_changed');
     }
     final progress = Progress(api, edition.id, reader);
-    final place = await progress.current();
+    final place = saved == null ? await progress.current() : saved.place;
     final r = ReadingSession._(
       editions,
       edition,
@@ -145,6 +186,8 @@ class ReadingSession extends ChangeNotifier {
       ),
     );
     r._book = id;
+    r.downloads = downloads;
+    r.book = book;
     r.notes = annotations ?? Annotations(api, reader);
     r.print = print;
     try {
@@ -187,7 +230,19 @@ class ReadingSession extends ChangeNotifier {
       return;
     }
     final generation = ++_load;
-    final source = await editions.chapter(edition, edition.chapters[chapter]);
+    final anchor = edition.chapters[chapter];
+    String source;
+    try {
+      source = await editions.chapter(edition, anchor);
+    } on ApiFailure catch (e) {
+      if (!e.unavailable || editions.saved != null) rethrow;
+      final copy = await downloads?.cached(_book, edition: edition.id);
+      if (copy == null) rethrow;
+      source = await Editions(
+        editions.api,
+        saved: copy,
+      ).chapter(edition, anchor);
+    }
     if (_closed || generation != _load) return;
     if (at < 0) at = source.length;
     if (!validOffsets(source, at, at)) {
@@ -208,7 +263,18 @@ class ReadingSession extends ChangeNotifier {
 
   Future<void> _loadStyle(int generation, String anchor) async {
     try {
-      final marks = await editions.markup(edition.id, anchor);
+      List<Json> marks;
+      try {
+        marks = await editions.markup(edition.id, anchor);
+      } on ApiFailure catch (e) {
+        if (!e.unavailable) rethrow;
+        marks =
+            (await downloads?.cached(
+              _book,
+              edition: edition.id,
+            ))?.marks(anchor) ??
+            [];
+      }
       if (_closed || generation != _load || anchor != href) return;
       _decorations = marks;
     } on ApiFailure catch (e) {
@@ -323,7 +389,41 @@ class ReadingSession extends ChangeNotifier {
   Future<bool> save() async {
     if (!changed) return true;
     final place = (href: href, offset: offset);
-    final ok = await journal.save(place);
+    final storage = downloads;
+    bool ok;
+    try {
+      ok = await journal.save(place);
+    } on ApiFailure catch (e) {
+      if (storage == null || !e.unavailable) rethrow;
+      final local = (
+        href: place.href,
+        offset: place.offset,
+        revision: journal.revision,
+        device: null,
+        at: null,
+      );
+      if (!await storage.books.place(_book, edition.id, local, waiting: true)) {
+        rethrow;
+      }
+      if (place == (href: href, offset: offset)) changed = false;
+      return true;
+    }
+    if (ok && storage != null && journal.saved != null) {
+      final checkpoint = journal.saved!;
+      try {
+        await storage.books.place(
+          _book,
+          edition.id,
+          checkpoint,
+          waiting: false,
+        );
+        if (editions.saved == null && book != null) {
+          unawaited(storage.keepCurrent(book!, edition, checkpoint));
+        }
+      } catch (_) {
+        /* A confirmed server write already saved this position. */
+      }
+    }
     if (ok && place == (href: href, offset: offset)) changed = false;
     return ok;
   }

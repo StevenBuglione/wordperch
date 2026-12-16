@@ -1,6 +1,7 @@
 """Rehearse a preference-to-Keychain import on *new* simulators only."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from hashlib import sha256
 from pathlib import Path
 import plistlib
 import subprocess
@@ -29,6 +30,9 @@ class Fixture(BaseHTTPRequestHandler):
         book = {"id": "example", "title": "The Lantern", "library": "Stories"}
         if path == "/api/v2/me":
             body = {"name": "Synthetic", "id": "demo", "role": "reader"}
+        elif path == "/api/v2/editions/example-ed/progress":
+            # The other device is further along. No position should be submitted.
+            body = {"href": "one", "offset": 8, "revision": 2}
         elif path in ("/api/v2/home", "/api/v2/books"):
             body = {"books": [book], "libraries": ["Stories"], "canRead": True}
         else:
@@ -57,7 +61,19 @@ def exercise(port, runtime, kind, name):
         prefs = home / "Library/Preferences" / (BUNDLE + ".plist")
         prefs.parent.mkdir(parents=True, exist_ok=True)
         old = {"name": COOKIE, "value": VALUE, "domain": HOST, "path": "/", "secure": False, "expires": None}
+        saved = home / "Library/Application Support/saved/book-example"
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        text = "The Lantern"
+        manifest = {"editionId": "example-ed", "sourceSha256": "demo", "textVersion": "1", "blocks": [
+            {"id": "first", "href": "one", "start": 0, "end": len(text), "spineIndex": 0,
+             "sha256": sha256(text.encode()).hexdigest()}
+        ]}
+        entry = {"bookId": "example", "title": text, "editionId": "example-ed", "savedAt": 1}
+        saved.write_text(json.dumps({**entry, "manifest": manifest, "texts": {"first": text},
+                                     "placeUnsent": True, "place": {"href": "one", "offset": 1, "revision": 1}}))
         prefs.write_bytes(plistlib.dumps({
+            "wordperch.notes.lastReader": f"http://{HOST}:{port}.reader.demo",
+            "wordperch.saved.books": json.dumps([{**entry, "bytes": saved.stat().st_size}]),
             "wordperch.server": f"http://{HOST}:{port}",
             "wordperch.session.cookies": json.dumps([old]),
             "wordperch.welcomed": "1",
@@ -75,6 +91,12 @@ def exercise(port, runtime, kind, name):
                     if time.monotonic() >= deadline:
                         raise AssertionError("Timed out waiting for the legacy jar to clear")
                     time.sleep(.25)
+                while json.loads(saved.read_text())["placeUnsent"]:
+                    if time.monotonic() >= deadline:
+                        raise AssertionError("Kotlin saved place was not reconciled")
+                    time.sleep(.25)
+                updated = json.loads(saved.read_text())
+                assert updated["place"]["offset"] == 8 and updated["texts"] == {"first": text}
                 time.sleep(2)
             finally:
                 sim("io", identifier, "screenshot", BUILD / f"device-check/{name}-{stage}.png")

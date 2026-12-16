@@ -2,6 +2,7 @@ import '../data/reading_settings.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
+import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
 import 'artwork.dart';
@@ -35,7 +36,11 @@ class DiscoveryView extends StatelessWidget {
         RefreshIndicator(
           onRefresh: () async {
             session.refresh();
-            await session.home;
+            try {
+              await session.home;
+            } on ApiFailure {
+              /* Pending renders the connection error. */
+            }
           },
           child: ListView(
             key: const PageStorageKey('discovery'),

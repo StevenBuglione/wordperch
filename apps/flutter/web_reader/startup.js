@@ -9,3 +9,8 @@ window.addEventListener('flutter-first-frame', () => {
   clearTimeout(slow);
   opening.remove();
 }, { once: true });
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+    .catch(() => { /* A denied cache must not block connected reading. */ });
+}

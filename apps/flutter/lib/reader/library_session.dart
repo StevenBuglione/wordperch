@@ -1,3 +1,5 @@
+import '../data/offline/downloads.dart';
+import '../data/offline/saved_books.dart';
 import '../data/offline/platform_store.dart';
 import 'dart:async';
 import '../data/offline/notes.dart';
@@ -16,12 +18,43 @@ import '../data/notes.dart';
 
 /// Scoped to a single reader. Drop all presentation caches on account changes.
 class LibrarySession extends ChangeNotifier {
-  LibrarySession(this.access, this.reader);
+  LibrarySession(this.access, this.reader, {this.offline = false});
+  final bool offline;
+  Downloads? downloads;
+  void Function()? cancelReconnect;
+  Future<void> _connect(QueueStore store) async {
+    if (api.isDisplay) {
+      await rememberOwner(store, null);
+      return;
+    }
+    try {
+      if (offline || _disposed) return;
+      if (await downloads!.books.connect() && !_disposed) {
+        await downloads?.sendPlaces();
+      }
+    } catch (_) {
+      /* Server reading is independent of device storage. */
+    }
+  }
+
   void resumePending(void Function(String) notice) {
     final store = platformStore();
     if (store == null) return;
     final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
-    unawaited(rememberOwner(store, api.isDisplay ? null : owner));
+    if (!api.isDisplay) {
+      downloads = Downloads(
+        SavedBooks(store, platformFiles(), owner),
+        api,
+        reader.id,
+        allowed: !offline && reader.permissions['download'] != false,
+      );
+      if (!offline) {
+        cancelReconnect = store.listen((key) {
+          if (key.isEmpty) unawaited(downloads!.sendPlaces());
+        });
+      }
+    }
+    unawaited(_connect(store));
     if (!api.isDisplay) {
       notes.queue =
           NoteQueue(
@@ -47,7 +80,10 @@ class LibrarySession extends ChangeNotifier {
   late final notebook = Notebook(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
-  late Future<Discovery> home = Discovery.load(api);
+  // Delay a refresh until a mounted Home or refresh gesture can listen.
+  // A local Notebook edit can finish while the server is unreachable.
+  Future<Discovery>? _home;
+  Future<Discovery> get home => _home ??= Discovery.load(api);
   late Future<bool> admin = access.owner().then((v) => v != null);
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
@@ -71,13 +107,15 @@ class LibrarySession extends ChangeNotifier {
   void refresh() {
     if (_disposed) return;
     _ways.clear();
-    home = Discovery.load(api);
+    _home = null;
     notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
+    cancelReconnect?.call();
+    downloads?.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     _covers.clear();

@@ -1,3 +1,4 @@
+import 'download_controls.dart';
 import 'accessibility.dart';
 import 'pending_notes.dart';
 import 'device_style.dart';
@@ -30,6 +31,12 @@ class ReaderSettings extends StatelessWidget {
               title: Text(session.reader.name),
               subtitle: const Text('Reading account'),
             ),
+            if (session.downloads case final downloads?)
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: const Text('Saved books'),
+                onTap: () => showPage<void>(context, SavedSettings(downloads)),
+              ),
             if (session.notes.queue case final queue?)
               PendingNotes(queue, session.reader.name),
             if (StyleScope.of(context) != null)

@@ -1,3 +1,5 @@
+import 'download_controls.dart';
+import '../data/offline/saved_copy.dart';
 import 'dart:async';
 import '../data/browse.dart';
 import 'cover_grid.dart';
@@ -15,12 +17,14 @@ class LibraryGrid extends StatefulWidget {
     this.session,
     this.open, {
     super.key,
+    this.read,
     this.autofocus = false,
     this.onSearch,
     this.initialQuery = '',
   });
   final LibrarySession session;
   final BookAction open;
+  final BookAction? read;
   final bool autofocus;
   final ValueChanged<String>? onSearch;
   final String initialQuery;
@@ -33,6 +37,7 @@ class _LibraryGrid extends State<LibraryGrid> {
   final scroll = ScrollController();
   String status = 'all', sort = 'added';
   final books = <CatalogBook>[];
+  List<SavedEntry> saved = [];
   String? cursor;
   int generation = 0;
   Matches? related;
@@ -98,6 +103,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     generation++;
     cursor = null;
     books.clear();
+    saved = [];
     problem = null;
     if (scroll.hasClients) scroll.jumpTo(0);
     load();
@@ -129,6 +135,26 @@ class _LibraryGrid extends State<LibraryGrid> {
       problem = null;
     });
     try {
+      if (status == 'saved') {
+        final entries = await widget.session.downloads!.books.list();
+        if (!mounted || generation != version) return;
+        final query = currentQuery.toLowerCase();
+        saved = entries
+            .where(
+              (e) =>
+                  !e.automatic &&
+                  [
+                    e.book.title,
+                    ?e.book.author,
+                  ].any((value) => value.toLowerCase().contains(query)),
+            )
+            .toList();
+        String label(SavedEntry e) =>
+            (sort == 'title' ? e.book.title : e.book.author ?? '')
+                .toLowerCase();
+        if (sort != 'added') saved.sort((a, b) => label(a).compareTo(label(b)));
+        return;
+      }
       var next = replace ? null : cursor;
       final replacement = <CatalogBook>[];
       do {
@@ -229,6 +255,8 @@ class _LibraryGrid extends State<LibraryGrid> {
                   Icons.tune,
                   {
                     'all': 'All books',
+                    if (widget.read != null && widget.session.downloads != null)
+                      'saved': 'Saved',
                     'reading': 'Reading',
                     'unread': 'Unread',
                     'finished': 'Finished',
@@ -286,7 +314,24 @@ class _LibraryGrid extends State<LibraryGrid> {
               suggest,
             ),
           ),
-        CoverGrid(widget.session, books, widget.open),
+        if (status == 'saved')
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: d.inset),
+            sliver: SliverList.builder(
+              itemCount: saved.length,
+              itemBuilder: (c, i) {
+                final entry = saved[i];
+                return ListTile(
+                  title: Text(entry.book.title),
+                  subtitle: Text(entryLabel(entry)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => widget.read!(entry.book),
+                );
+              },
+            ),
+          )
+        else
+          CoverGrid(widget.session, books, widget.open),
         SliverToBoxAdapter(
           child: Center(
             child: Padding(
@@ -295,6 +340,12 @@ class _LibraryGrid extends State<LibraryGrid> {
                   ? const CircularProgressIndicator.adaptive()
                   : problem != null
                   ? Notice(humanError(problem!), retry: load)
+                  : status == 'saved'
+                  ? saved.isEmpty
+                        ? const Notice(
+                            "No saved books. Turn on Keep on this device in a book's Details to read it offline.",
+                          )
+                        : const SizedBox.shrink()
                   : books.isEmpty
                   ? const Notice('No books found.')
                   : cursor != null

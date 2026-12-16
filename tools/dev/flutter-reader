@@ -23,6 +23,7 @@ rm -f "$stage"/assets/*.jpg
   grep -Fq wordperch-flutter-reader build/web/index.html
   ! grep -Fq wpSelect build/web/flutter_bootstrap.js || exit 1
 )
+python3 tool/offline_shell.py "$stage/build/web"
 rm -rf build/reader.previous
 if test -d build/reader; then mv build/reader build/reader.previous; fi
 mv "$stage/build/web" build/reader

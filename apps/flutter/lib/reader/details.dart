@@ -1,3 +1,4 @@
+import 'download_controls.dart';
 import '../data/browse.dart';
 import 'book_actions.dart';
 import 'collection_page.dart';
@@ -22,6 +23,7 @@ class BookDetails extends StatefulWidget {
 }
 
 class _BookDetails extends State<BookDetails> {
+  int menuRevision = 0;
   late var view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
@@ -98,14 +100,13 @@ class _BookDetails extends State<BookDetails> {
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
                   ),
-                  circle(
-                    'Book actions',
-                    Icons.more_horiz,
-                    () => showPanel<void>(
+                  circle('Book actions', Icons.more_horiz, () async {
+                    await showPanel<void>(
                       context,
                       BookActions(widget.session, widget.book),
-                    ),
-                  ),
+                    );
+                    if (mounted) setState(() => menuRevision++);
+                  }),
                 ]),
               ),
               Expanded(
@@ -195,6 +196,13 @@ class _BookDetails extends State<BookDetails> {
                                     height: 1.45,
                                   ),
                                 ],
+                                if (v.canRead &&
+                                    widget.session.downloads != null)
+                                  KeepBook(
+                                    widget.session.downloads!,
+                                    v.book,
+                                    key: ValueKey((v.book.id, menuRevision)),
+                                  ),
                                 if (v.sections.isNotEmpty) ...[
                                   gap(18),
                                   ExpansionTile(
