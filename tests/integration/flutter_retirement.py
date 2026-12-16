@@ -79,6 +79,7 @@ def run(directory):
     for engine in ("chromium", "webkit", "firefox"):
         check(sys.executable, "-I", "tests/integration/queue_visibility.py", "--flutter", "--engine", engine)
     check(sys.executable, "tests/integration/flutter_reader.py")
+    check(sys.executable, "tests/integration/flutter_version.py")
     check(sys.executable, "tests/integration/flutter_kavita.py")
     check(sys.executable, "tests/integration/kavita_contract.py", "--wordperch", "--flutter", "--subpath")
     print("Server, contract tests, reader and native builds passed without Compose.", flush=True)

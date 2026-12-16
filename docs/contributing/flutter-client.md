@@ -49,6 +49,10 @@ Reading speed changes time estimates. The Focus pace, Listen speed and player pr
 
 Run `flutter test test/reader_settings_test.dart` in `apps/flutter` for the twelve layout presets, speed isolation and TV focus. Use the release browser tests in `tests/integration` for sign-out, language, notifications, archives and credential boundaries.
 
+Sign-in identifies the selected server. Settings → About compares the packaged build with the public release information for that same server. Phones, tablets and browsers can open the server’s release notes. The TV keeps its version and library name in the settings footer.
+
+Both packaging scripts take the version from `gradle/wordperch-version.txt`. Set `WORDPERCH_BUILD_NUMBER` to the build being tested for both packaging and `tests/integration/flutter_version.py`. Without an override the web reader identifies a development build and the native preview uses build 201. The browser check uses a disposable library, simulates a newer build and checks that the release notes open on the original server.
+
 ## Mobile browser startup
 
 After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_startup.py --flutter` with Playwright WebKit and repeat with `--chromium`. Set `CHROME_BIN` to the system Chromium executable when comparing with the original reader on a host without headless WebGL 2. Omit `--flutter` for that comparison.

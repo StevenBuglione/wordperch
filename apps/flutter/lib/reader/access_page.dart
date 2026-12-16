@@ -1,3 +1,4 @@
+import 'settings/version.dart';
 import 'i18n/language.dart';
 import '../data/reader_link.dart';
 import 'session_host.dart';
@@ -148,6 +149,12 @@ class _AccessPage extends State<AccessPage> {
             bold: true,
           ),
         ),
+        gap(short ? 9 : 18),
+        SignInServer(
+          widget.access.api.server.authority,
+          compact: split || width < 380,
+          change: busy ? null : widget.changeServer,
+        ),
         if (width >= 600 && !short) ...[
           gap(12),
           Text(
@@ -245,11 +252,6 @@ class _AccessPage extends State<AccessPage> {
                 if (form == AccessForm.external) form = AccessForm.password;
               }),
               child: Text(context.words.clientIHaveAnInvitation),
-            ),
-          if (widget.changeServer != null)
-            TextButton(
-              onPressed: widget.changeServer,
-              child: Text(context.words.appChangeServer),
             ),
           if (widget.access.browser)
             TextButton(

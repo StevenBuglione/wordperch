@@ -11,6 +11,8 @@ Operation forDisplay(Operation operation) {
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
     Operation.showcase ||
+    // The public server build is also shown on a paired TV.
+    Operation.release ||
     // AiSignInRoutes also authenticates these two with the display cookie.
     Operation.listAiConnections ||
     Operation.startAiHandoff ||

@@ -15,6 +15,7 @@ COPY --chown=builder:builder apps/flutter/pubspec.yaml apps/flutter/pubspec.lock
 RUN cd apps/flutter && flutter pub get --enforce-lockfile
 COPY --chown=builder:builder apps/flutter/ apps/flutter/
 COPY --chown=builder:builder tools/dev/flutter-reader tools/dev/
+COPY --chown=builder:builder gradle/wordperch-version.txt gradle/
 COPY design/brand/web/ design/brand/web/
 RUN tools/dev/flutter-reader
 

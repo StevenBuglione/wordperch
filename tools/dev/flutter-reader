@@ -12,6 +12,12 @@ case "$*" in
   --voice-lab) output=voice-lab; entry=voice_lab_main ;;
   *) echo "usage: tools/dev/flutter-reader [--voice-lab]" >&2; exit 2 ;;
 esac
+version="$(cat ../../gradle/wordperch-version.txt)"
+number=${WORDPERCH_BUILD_NUMBER:-0}
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $number =~ ^(0|[1-9][0-9]{0,8})$ ]] || {
+  echo "Invalid WordPerch release version or build number." >&2
+  exit 2
+}
 mkdir -p build
 stage=$(mktemp -d "$PWD/build/client.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
@@ -29,7 +35,8 @@ fi
 (
   cd "$stage"
   flutter pub get --enforce-lockfile
-  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target="lib/$entry.dart"
+  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target="lib/$entry.dart" \
+    --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
   for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json; do
     test -s "build/web/$file"
   done

@@ -33,7 +33,7 @@ out="$PWD/build/native/$target${abi:+/$abi}"
 mkdir -p "$out"
 version="$(cat "$root/gradle/wordperch-version.txt")"
 build=${WORDPERCH_BUILD_NUMBER:-201}
-[[ $build =~ ^[1-9][0-9]*$ ]] || exit 2
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $build =~ ^[1-9][0-9]{0,8}$ ]] || exit 2
 case "$target" in
   android|tv-household|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
@@ -61,7 +61,8 @@ rsync -a --exclude=.gradle --exclude=.cxx --exclude=local.properties \
   --exclude='*.jks' --exclude=key.properties "$platform" "$stage/"
 cd "$stage"
 flutter pub get --enforce-lockfile
-args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart)
+args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart
+      --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$build")
 if [[ $platform == android ]]; then
   export ORG_GRADLE_PROJECT_wordperchRoot="$root"
   cp "$root/gradlew" android/
