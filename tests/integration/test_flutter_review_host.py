@@ -1,4 +1,9 @@
 """Exercise the private review host's bundle checks with synthetic empty panes."""
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
+import sealed_tests  # noqa: E402,F401  Run with an isolated test home.
+
 import json
 from pathlib import Path
 import runpy
