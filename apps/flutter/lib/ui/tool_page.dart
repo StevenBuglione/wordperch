@@ -3,7 +3,49 @@ import 'package:provider/provider.dart';
 import '../app/navigation.dart';
 import '../kit.dart';
 import '../presets.dart';
-import '../features/library/covers.dart';
+import '../app/destination.dart';
+
+/// Frozen JourneyLayout.Shell dimensions, including the landscape safe area.
+extension _Journey on Display {
+  double get space => couch
+      ? 30
+      : split
+      ? 24
+      : 16;
+  double get meta => couch
+      ? 26
+      : split
+      ? 17
+      : 15;
+  double get bodySize => couch
+      ? 30
+      : split
+      ? 18
+      : 17;
+  double get headingSize => couch
+      ? 68
+      : split
+      ? 41
+      : short
+      ? 29
+      : 33;
+  double get gutter =>
+      side +
+      (couch
+          ? 20
+          : wide
+          ? (w < 1200 ? 38 : 64)
+          : split
+          ? 44
+          : short
+          ? 8
+          : 20);
+  double get pageWidth => couch
+      ? 1520
+      : wide
+      ? 1170
+      : 710;
+}
 
 class ToolPage extends StatelessWidget {
   const ToolPage(
@@ -27,98 +69,96 @@ class ToolPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
-    final wide = d.wide || d.short;
+    final cover = const {
+      Destination.copies,
+      Destination.correct,
+      Destination.send,
+      Destination.loan,
+    }.contains(nav.current.target);
+    final split = !cover && (d.wide || d.short);
+    final space = d.space;
     final head = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: cover
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
+      spacing: space * .65,
       children: [
-        lead ?? Icon(icon, color: gold, size: d.couch ? 49 : 30),
-        gap(14),
-        text(
-          title,
-          d.couch
-              ? 58
-              : d.split
-              ? 42
-              : 34,
-          book: true,
-          height: 1.1,
+        if (lead != null)
+          lead!
+        else if (split && !d.short)
+          Icon(icon, color: gold, size: d.headingSize * .88),
+        Semantics(
+          header: true,
+          child: text(title, d.headingSize, book: true, height: 1.11),
         ),
-        gap(10),
         if (description.isNotEmpty)
-          text(description, d.meta, color: muted, height: 1.43),
+          text(description, d.bodySize, color: muted, height: 1.4),
       ],
     );
     final panel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: space * .55,
       children: [
-        for (final w in controls) ...[w, gap(d.couch ? 14 : 9)],
+        if (!split) ...[head, gap(space)],
+        ...controls,
       ],
     );
+    Widget scroll(Widget content) => SingleChildScrollView(
+      primary: false,
+      padding: EdgeInsets.symmetric(vertical: space),
+      child: SizedBox(width: double.infinity, child: content),
+    );
+    final button = d.couch ? 62.0 : 44.0;
     return Stack(
       fit: StackFit.expand,
       children: [
-        Light(book, dim: .81),
+        Light(book, dim: .64),
         Padding(
           padding: EdgeInsets.fromLTRB(d.gutter, d.top, d.gutter, d.bottom),
           child: Column(
             children: [
-              Row(
-                children: [
-                  circle(
-                    'Back',
-                    Icons.chevron_left,
-                    nav.back,
-                    size: d.couch ? 70 : 44,
-                    flat: true,
-                  ),
-                  gap(6),
-                  Expanded(
-                    child: text(section, d.meta * 1.08, bold: true, lines: 1),
-                  ),
-                  ...actions,
-                  circle(
-                    'Home',
-                    Icons.home_outlined,
-                    () => nav.open(Scene.home),
-                    size: d.couch ? 70 : 44,
-                    flat: true,
-                  ),
-                ],
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (c, b) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: b.maxHeight),
-                      child: Center(
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            vertical: d.couch ? 42 : 22,
-                          ),
-                          constraints: BoxConstraints(
-                            maxWidth: wide
-                                ? d.couch
-                                      ? 1590
-                                      : 1160
-                                : 680,
-                          ),
-                          child: wide
-                              ? Row(
-                                  children: [
-                                    Expanded(flex: 42, child: head),
-                                    gap(d.couch ? 90 : 62),
-                                    Expanded(flex: 58, child: panel),
-                                  ],
-                                )
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [head, gap(22), panel],
-                                ),
-                        ),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: d.short ? 4 : 10),
+                child: Row(
+                  spacing: d.w <= 402 || d.short ? 9 : 18,
+                  children: [
+                    circle('Back', Icons.chevron_left, nav.back, size: button),
+                    Expanded(
+                      child: text(
+                        section,
+                        d.meta + 2,
+                        bold: true,
+                        lines: 1,
+                        height: 1.16,
                       ),
                     ),
+                    ...actions,
+                    circle(
+                      'Home',
+                      Icons.home_outlined,
+                      () => nav.open(Scene.home),
+                      size: button,
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: cover ? 740 : d.pageWidth,
+                    ),
+                    child: split
+                        ? Row(
+                            spacing: space * 2.35,
+                            children: [
+                              Expanded(flex: 83, child: scroll(head)),
+                              Expanded(flex: 117, child: scroll(panel)),
+                            ],
+                          )
+                        : scroll(panel),
                   ),
                 ),
               ),
@@ -158,29 +198,37 @@ class ToolRow extends StatelessWidget {
       title,
       onTap,
       Container(
+        constraints: BoxConstraints(minHeight: d.couch ? 80 : 52),
         padding: EdgeInsets.symmetric(
-          vertical: d.couch ? 21 : 14,
-          horizontal: d.couch ? 28 : 16,
+          vertical: d.space * .57,
+          horizontal: d.space,
         ),
         decoration: pane(
-          radius: d.couch ? 24 : 16,
-          fill: const Color(0x10ffffff),
+          radius: 20,
+          fill: checked == true
+              ? const Color(0x18ffffff)
+              : const Color(0x0cffffff),
         ),
         child: Row(
           children: [
             if (leading != null || icon != null) ...[
-              leading ?? Icon(icon, size: d.meta * 1.33),
-              gap(12),
+              leading ??
+                  Icon(
+                    icon,
+                    size: d.meta + 6,
+                    color: checked == true ? gold : white,
+                  ),
+              gap(d.space * .57),
             ],
             Expanded(
               flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  text(title, d.meta, bold: true),
+                  text(title, d.bodySize),
                   if (subtitle != null) ...[
                     gap(3),
-                    text(subtitle!, d.meta * .9, color: muted),
+                    text(subtitle!, d.meta, color: muted, height: 1.32),
                   ],
                 ],
               ),
@@ -206,14 +254,15 @@ class ToolRow extends StatelessWidget {
                   : value == null
                   ? Icons.chevron_right
                   : Icons.unfold_more,
-              size: d.meta * 1.2,
+              size: d.meta + (checked == null ? 1 : 6),
               color: checked == true ? gold : muted,
             ),
           ],
         ),
       ),
-      radius: 16,
-      first: first,
+      grow: false,
+      radius: 20,
+      first: d.couch && first,
     ),
   );
 }
