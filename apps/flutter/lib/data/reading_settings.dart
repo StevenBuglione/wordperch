@@ -64,6 +64,7 @@ class ReadingSettings {
     'focusWords',
     'focusPause',
     'focusFont',
+    'focusVoice',
   };
   static Future<void>? _pending;
   static Future<ReadingSettings> open(
@@ -279,6 +280,7 @@ class ReadingSettings {
   int get words => _number('focusWords', 1, 3, 1);
   bool get linger => get('focusPause') != 'off';
   bool get serif => get('font') != 'inter';
+  bool get focusVoice => get('focusVoice') == 'on';
   bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
   bool get justify => get('justify') == 'on';

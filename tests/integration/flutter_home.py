@@ -1,4 +1,4 @@
-"""Compare production Home, Library, Search, book details, Notebook or Page controls on synthetic data using both browser distributions.
+"""Compare production Home, Library, Search, book details, Notebook, Page or Focus controls on synthetic data using both browser distributions.
 
 The TV app has its own display credentials and is exercised by flutter_native.
 Use an empty local directory for screenshots. Never pass a household origin.
@@ -49,7 +49,40 @@ def inspect_controls(page, folder, engine, preset, width, height, phone):
     expect(button(page, "Display")).to_be_in_viewport()
 
 
-def inspect(browser, flutter, folder, *, phone, details, library, reader, search, notebook):
+def inspect_focus(page, folder, engine, preset, width, height, phone, *, enter, play):
+    pointer = page.touchscreen.tap if phone else page.mouse.click
+
+    def tap(control):
+        box = control.bounding_box()
+        pointer(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+    if enter:
+        expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
+        page.wait_for_timeout(650)
+        pointer(width / 2, height * .4)
+        mode = page.get_by_role("tab" if engine == "kotlin" else "button", name="Focus", exact=True)
+        expect(mode).to_be_in_viewport()
+        page.wait_for_timeout(350)
+        tap(mode)
+    expect(button(page, "Play")).to_be_in_viewport()
+    page.wait_for_timeout(650)
+    box = button(page, "Play").bounding_box()
+    assert abs(box["x"] + box["width"] / 2 - width / 2) < 3, (preset, box)
+    for name in ("More", "Back a sentence", "Ahead a sentence", "Display"):
+        expect(button(page, name)).to_be_in_viewport()
+    for name in ("Playback speed", "Reading position"):
+        expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
+    page.screenshot(path=folder / f"{engine}-{preset}.png")
+    if play:
+        tap(button(page, "Play"))
+        expect(button(page, "More")).to_have_count(0)
+        page.wait_for_timeout(220)
+        page.screenshot(path=folder / f"{engine}-{preset}-playing.png")
+        pointer(width / 2, height * .4)
+        expect(button(page, "Play")).to_be_in_viewport()
+
+
+def inspect(browser, flutter, folder, *, phone, details, library, reader, search, notebook, focus):
     engine = "flutter" if flutter else "kotlin"
     errors = []
     with reading_server(flutter=flutter) as (wp, book):
@@ -73,7 +106,7 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader, search
                     location = "notebook"
                 if search:
                     location = "search/Lantern"
-                if reader:
+                if reader or focus:
                     location = "reader/" + quote(book, safe="")
                 page.goto(wp.origin + "/reader/#/" + location)
                 if flutter:
@@ -97,6 +130,12 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader, search
                 assert not errors, errors
                 page.screenshot(path=folder / f"{engine}-{preset}.png")
                 print(engine, preset, "search passed", flush=True)
+                continue
+            if focus:
+                inspect_focus(page, folder, engine, preset, width, height, phone,
+                              enter=preset == sizes[0][0], play=preset == sizes[-1][0])
+                assert not errors, errors
+                print(engine, preset, "Focus passed", flush=True)
                 continue
             if reader:
                 expect(button(page, "Display")).to_be_visible(timeout=15000)
@@ -124,7 +163,7 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader, search
         context.close()
 
 
-def run(folder, details=False, library=False, reader=False, search=False, notebook=False):
+def run(folder, details=False, library=False, reader=False, search=False, notebook=False, focus=False):
     folder.mkdir(parents=True, exist_ok=False)
     with sync_playwright() as pw:
         with pw.chromium.launch(
@@ -133,7 +172,7 @@ def run(folder, details=False, library=False, reader=False, search=False, notebo
         ) as browser:
             for flutter in (False, True):
                 for phone in (True, False):
-                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader, search=search, notebook=notebook)
+                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader, search=search, notebook=notebook, focus=focus)
 
 
 if __name__ == "__main__":
@@ -145,5 +184,6 @@ if __name__ == "__main__":
     surface.add_argument("--reader", action="store_true", help="Compare quiet reading and the revealed controls")
     surface.add_argument("--search", action="store_true", help="Compare ranked book results on a direct search link")
     surface.add_argument("--notebook", action="store_true", help="Compare the Notebook list and split note preview")
+    surface.add_argument("--focus", action="store_true", help="Compare Focus playback, controls and rotation")
     args = parser.parse_args()
-    run(args.screens, args.details, args.library, args.reader, args.search, args.notebook)
+    run(args.screens, args.details, args.library, args.reader, args.search, args.notebook, args.focus)

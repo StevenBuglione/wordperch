@@ -13,10 +13,13 @@ class PageModes extends StatefulWidget {
 }
 
 class _PageModesState extends State<PageModes> {
-  int hover = 2;
+  int get selected => widget.r.focus ? 0 : 2;
+  late int hover = selected;
   void change(int i) {
     widget.dismiss();
+    if (i == selected) return;
     if (i == 0) widget.r.mode(true);
+    if (i == 2) widget.r.mode(false);
     if (i == 1) widget.r.listen();
   }
 
@@ -46,7 +49,7 @@ class _PageModesState extends State<PageModes> {
               onHorizontalDragUpdate: (e) => setState(
                 () => hover = (e.localPosition.dx / width).floor().clamp(0, 2),
               ),
-              onHorizontalDragCancel: () => setState(() => hover = 2),
+              onHorizontalDragCancel: () => setState(() => hover = selected),
               onHorizontalDragEnd: (_) => change(hover),
               child: Stack(
                 children: [
@@ -61,7 +64,7 @@ class _PageModesState extends State<PageModes> {
                       width: width,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .18),
+                        color: Colors.white.withValues(alpha: .065),
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
@@ -71,7 +74,7 @@ class _PageModesState extends State<PageModes> {
                       for (final (i, label) in labels.indexed)
                         Expanded(
                           child: Semantics(
-                            selected: i == 2,
+                            selected: i == selected,
                             child: Press(
                               label,
                               () => change(i),

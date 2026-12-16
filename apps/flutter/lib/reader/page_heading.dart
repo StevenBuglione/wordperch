@@ -17,12 +17,14 @@ class PageHeading extends StatelessWidget {
     this.r, {
     required this.quiet,
     this.about,
+    this.slim = false,
+    this.stacked = false,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
-  final bool quiet;
+  final bool quiet, slim, stacked;
   final VoidCallback? about;
   @override
   Widget build(BuildContext context) {
@@ -42,7 +44,7 @@ class PageHeading extends StatelessWidget {
         if (!quiet && chapter != null)
           text(
             words.readerNumberedChapter(chapter),
-            d.mobile ? 13 : 16,
+            d.mobile || slim || r.focus && d.w < 660 ? 13 : 16,
             color: color.withValues(alpha: .74),
             lines: 1,
           ),
@@ -50,16 +52,17 @@ class PageHeading extends StatelessWidget {
           book.title,
           quiet
               ? 16
-              : d.short
+              : d.short || slim
               ? 18
-              : d.mobile
+              : d.mobile || stacked
               ? 24
               : d.w < 1100
               ? 25
               : 30,
           bold: true,
           color: color,
-          lines: quiet || d.short ? 1 : 2,
+          lines: quiet || d.short || slim || r.focus && !stacked ? 1 : 2,
+          height: r.focus ? 1.1 : 1.26,
         ),
         if (quiet && chapter != null)
           text(
@@ -73,7 +76,7 @@ class PageHeading extends StatelessWidget {
     if (!quiet) {
       return Row(
         children: [
-          if (art && d.w >= 356 && !d.short) ...[
+          if (art && d.w >= 356 && !d.short && !slim) ...[
             BookCover(session, book, d.mobile ? 34 : 45),
             gap(12),
           ],

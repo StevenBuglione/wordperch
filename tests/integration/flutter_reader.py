@@ -12,6 +12,12 @@ def button(page, name):
     return page.get_by_role("button", name=name, exact=True).first
 
 
+def speed(page, wpm):
+    target = page.get_by_role("slider", name="Playback speed")
+    expect(target).to_have_attribute("aria-valuetext", f"{wpm} wpm")
+    return target
+
+
 def click(page, name):
     button(page, name).click()
     page.wait_for_timeout(350)
@@ -81,8 +87,10 @@ def verify():
         expect(button(first, "Focus")).to_be_visible()
         click(first, "Focus")
         expect(button(first, "Play")).to_be_visible()
-        click(first, "Faster")
-        expect(button(first, "400 wpm")).to_be_visible()
+        control = speed(first, 350)
+        box = control.bounding_box()
+        first.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        speed(first, 400)
         click(first, "Play")
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
@@ -110,7 +118,7 @@ def verify():
                 click(page, "Reading mode")
                 click(page, "Focus")
             expect(button(page, "Play")).to_be_visible()
-            expect(button(page, "400 wpm" if page == first else "350 wpm")).to_be_visible()
+            speed(page, 400 if page == first else 350)
             click(page, "Close book")
             # A reload now restores the detail page underneath the reader.
             expect(button(page, "Book actions")).to_be_visible()

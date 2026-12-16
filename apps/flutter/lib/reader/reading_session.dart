@@ -1,3 +1,5 @@
+import 'focus/playback.dart';
+import '../domain/focus_line.dart';
 import '../domain/reader_citation.dart';
 import '../data/reader_fonts.dart';
 import '../domain/reading_pace.dart';
@@ -212,15 +214,25 @@ class ReadingSession extends ChangeNotifier {
   bool focus = false, changed = false, _closed = false;
   String text = '';
   String get href => edition.chapters[section];
-  List<RegExpMatch> _words = [];
-  Timer? _timer, _pulse;
-  int _word = 0;
-  int get _next => (_word + look.words).clamp(0, _words.length);
-  String get word => _words.isEmpty
-      ? ''
-      : _words.sublist(_word, _next).map((m) => m[0]).join(' ');
-  bool get playing => _timer != null;
-  double get fraction => text.isEmpty ? 0 : offset / text.length;
+  Timer? _pulse;
+  late final playback = FocusPlayback(
+    look,
+    changed: notifyListeners,
+    done: () {
+      unawaited(complete('focus', automatic: true));
+    },
+    progress: (start, end) {
+      unawaited(journal.observe(href, text, start, end));
+      offset = end;
+      changed = true;
+    },
+  );
+  String get word => playback.word;
+  bool get playing => playback.playing;
+  double get fraction => text.isEmpty
+      ? 0
+      : (focus && offset < text.length ? playback.position : offset) /
+            text.length;
 
   static Future<ReadingSession> open(
     Api api,
@@ -364,7 +376,7 @@ class ReadingSession extends ChangeNotifier {
     _decorations = [];
     _citation = null;
     unawaited(_loadStyle(_load, href));
-    _words = RegExp(r'\S+').allMatches(text).toList();
+    playback.layout(FocusLine(text), at);
     seek(at);
   }
 
@@ -394,14 +406,9 @@ class ReadingSession extends ChangeNotifier {
     pause();
     if (!validOffsets(text, at, at)) return;
     offset = at;
-    _selectWord(at);
+    playback.select(at);
     changed = true;
     notifyListeners();
-  }
-
-  void _selectWord(int at) {
-    final index = _words.indexWhere((w) => w.end > at);
-    _word = index < 0 ? (_words.length - 1).clamp(0, _words.length) : index;
   }
 
   void paceStep(int index) {
@@ -413,6 +420,7 @@ class ReadingSession extends ChangeNotifier {
   void pace(int next) {
     wpm = next.clamp(150, look.top);
     look.set("focusWpm", wpm.toString());
+    playback.restart();
     notifyListeners();
   }
 
@@ -442,27 +450,23 @@ class ReadingSession extends ChangeNotifier {
     pause();
     stopVoice?.call();
     listening = false;
-    _selectWord(offset);
+    playback.select(offset);
     focus = next;
     look.chooseWay(next ? ReadingWay.focus : ReadingWay.page);
     notifyListeners();
   }
 
   void sentence(int sign) {
-    final stop = RegExp(r'''[.!?…]["’”']?$''');
-    for (var i = _word + sign; i >= 0 && i < _words.length; i += sign) {
-      if (i == 0 || stop.hasMatch(_words[i - 1][0]!)) {
-        seek(_words[i].start);
-        return;
-      }
-    }
-    seek(sign < 0 ? 0 : text.length);
+    final target = playback.sentence(sign);
+    if (target == null) return;
+    final resume = playing;
+    seek(target);
+    if (resume) toggle();
   }
 
   void pause() {
     if (!playing) return;
-    _timer!.cancel();
-    _timer = null;
+    playback.stop();
     notifyListeners();
   }
 
@@ -471,32 +475,10 @@ class ReadingSession extends ChangeNotifier {
       pause();
       return;
     }
-    if (!focus || _words.isEmpty) return;
+    if (!focus || text.isEmpty) return;
     if (offset == text.length) seek(0);
-    _schedule();
+    playback.play();
     notifyListeners();
-  }
-
-  void _schedule() {
-    final next = _next;
-    final delay = look.linger && RegExp(r'[.,;:!?…]$').hasMatch(word) ? .45 : 0;
-    _timer = Timer(
-      Duration(milliseconds: (60000 * (next - _word + delay) / wpm).round()),
-      () {
-        final end = next < _words.length ? _words[next].start : text.length;
-        unawaited(journal.observe(href, text, offset, end));
-        offset = end;
-        changed = true;
-        if (next < _words.length) {
-          _word = next;
-          _schedule();
-        } else {
-          _timer = null;
-          unawaited(complete('focus', automatic: true));
-        }
-        notifyListeners();
-      },
-    );
   }
 
   bool ahead(Checkpoint checkpoint) {
@@ -567,7 +549,7 @@ class ReadingSession extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _pulse?.cancel();
-    _timer?.cancel();
+    playback.stop();
     prefs.dispose();
     unawaited(journal.close());
     super.dispose();

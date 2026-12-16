@@ -1,0 +1,137 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import '../../domain/focus_line.dart';
+import '../../kit.dart';
+
+/// Measure both sides of the marked glyph, not just the total advance.
+/// Use the same family and text scaler for the phone split and the painted word.
+class WordMetrics {
+  const WordMetrics(this.size, this.scaler, this.serif, this.at);
+  final double size, at;
+  final TextScaler scaler;
+  final bool serif;
+
+  TextSpan span(String value, double points, bool phrase) {
+    final pivot = focusPivot(value);
+    return TextSpan(
+      style: TextStyle(
+        fontFamily: serif ? 'Newsreader' : 'Inter',
+        color: white,
+        fontWeight: FontWeight.w500,
+        fontSize: points,
+      ),
+      children: [
+        if (phrase)
+          TextSpan(text: value)
+        else ...[
+          TextSpan(text: value.substring(0, pivot.start)),
+          TextSpan(
+            text: value.substring(pivot.start, pivot.end),
+            style: const TextStyle(color: gold),
+          ),
+          TextSpan(text: value.substring(pivot.end)),
+        ],
+      ],
+    );
+  }
+
+  ({double anchor, double right, double height}) measure(
+    String value,
+    double points, {
+    bool phrase = false,
+  }) {
+    final painter = TextPainter(
+      text: span(value, points, phrase),
+      textScaler: scaler,
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final pivot = focusPivot(value);
+    final glyph = painter
+        .getBoxesForSelection(
+          TextSelection(baseOffset: pivot.start, extentOffset: pivot.end),
+        )
+        .firstOrNull;
+    final x = phrase || glyph == null
+        ? painter.width / 2
+        : glyph.toRect().center.dx;
+    final result = (
+      anchor: x,
+      right: painter.width - x,
+      height: painter.height,
+    );
+    painter.dispose();
+    return result;
+  }
+
+  bool fits(String value, double room) {
+    final m = measure(value, size * .7);
+    return m.anchor <= room * at && m.right <= room * (1 - at);
+  }
+}
+
+class FocusWord extends StatelessWidget {
+  const FocusWord(this.metrics, this.value, {required this.phrase, super.key});
+  final WordMetrics metrics;
+  final String value;
+  final bool phrase;
+  @override
+  Widget build(BuildContext context) {
+    final at = metrics.at;
+    const tick = SizedBox(
+      width: 2,
+      height: 18,
+      child: ColoredBox(color: Colors.white38),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
+          SizedBox(
+            height: metrics.size * 1.5,
+            child: LayoutBuilder(
+              builder: (c, box) {
+                if (value.isEmpty) return const SizedBox.expand();
+                final points = metrics.size * (phrase ? .75 : 1);
+                final m = metrics.measure(value, points, phrase: phrase);
+                final room = math.max(box.maxWidth - 4, 1.0);
+                final scale = [
+                  1.0,
+                  room * at / math.max(m.anchor, 1.0),
+                  room * (1 - at) / math.max(m.right, 1.0),
+                  box.maxHeight / math.max(m.height, 1.0),
+                ].reduce(math.min);
+                final font = points * scale;
+                final anchor = scale == 1
+                    ? m.anchor
+                    : metrics.measure(value, font, phrase: phrase).anchor;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: box.maxWidth * at - anchor,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: RichText(
+                          text: metrics.span(value, font, phrase),
+                          textScaler: metrics.scaler,
+                          textDirection: TextDirection.ltr,
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
+        ],
+      ),
+    );
+  }
+}

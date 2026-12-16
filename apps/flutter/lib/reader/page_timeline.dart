@@ -11,11 +11,13 @@ class PageTimeline extends StatefulWidget {
   const PageTimeline(
     this.reader, {
     this.open,
+    this.onPreview,
     required this.showLabel,
     super.key,
   });
   final ReadingSession reader;
   final VoidCallback? open;
+  final ValueChanged<double?>? onPreview;
   final bool showLabel;
   @override
   State<PageTimeline> createState() => _PageTimeline();
@@ -29,6 +31,7 @@ class _PageTimeline extends State<PageTimeline> {
     var at = (fraction * r.text.length).round().clamp(0, r.text.length);
     if (!validOffsets(r.text, at, at) && at > 0) at--;
     r.seek(at);
+    widget.onPreview?.call(null);
     setState(() {
       preview = null;
       info = false;
@@ -50,8 +53,8 @@ class _PageTimeline extends State<PageTimeline> {
       semanticsLabel: words.clientChapterProgress,
       semanticsValue: '$percent',
       value: fraction,
-      minHeight: quiet ? 3 : 5,
-      backgroundColor: ink.withValues(alpha: .16),
+      minHeight: quiet || r.focus ? 3 : 5,
+      backgroundColor: ink.withValues(alpha: r.focus ? .24 : .16),
       color: r.prefs.lineColor,
       borderRadius: BorderRadius.circular(5),
     );
@@ -90,6 +93,7 @@ class _PageTimeline extends State<PageTimeline> {
       builder: (context, box) {
         void move(double x) => setState(() {
           preview = (x / box.maxWidth).clamp(0.0, 1.0);
+          widget.onPreview?.call(preview);
           info = false;
         });
         return Column(
@@ -122,46 +126,59 @@ class _PageTimeline extends State<PageTimeline> {
               value: '$percent%',
               increasedValue: '${(percent + 5).clamp(0, 100)}%',
               decreasedValue: '${(percent - 5).clamp(0, 100)}%',
-              label: words.clientChapterProgress,
+              label: r.focus
+                  ? words.readerGesturesReadingPosition
+                  : words.clientChapterProgress,
               onIncrease: () => commit(fraction + .05),
               onDecrease: () => commit(fraction - .05),
               onTap: () => setState(() => info = !info),
               child: ExcludeSemantics(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => info = !info),
-                  onHorizontalDragStart: (s) => move(s.localPosition.dx),
-                  onHorizontalDragUpdate: (e) => move(e.localPosition.dx),
-                  onHorizontalDragEnd: (_) {
-                    if (preview != null) commit(preview!);
+                child: Listener(
+                  onPointerCancel: (_) {
+                    if (preview != null) {
+                      widget.onPreview?.call(null);
+                      setState(() => preview = null);
+                    }
                   },
-                  onHorizontalDragCancel: () => setState(() => preview = null),
-                  child: SizedBox(
-                    height: 48,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        track,
-                        if (preview != null)
-                          Positioned(
-                            left: (box.maxWidth - 12) * fraction,
-                            child: Container(
-                              width: 12,
-                              height: 12,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => info = !info),
+                    onHorizontalDragStart: (s) => move(s.localPosition.dx),
+                    onHorizontalDragUpdate: (e) => move(e.localPosition.dx),
+                    onHorizontalDragEnd: (_) {
+                      if (preview != null) commit(preview!);
+                    },
+                    onHorizontalDragCancel: () {
+                      widget.onPreview?.call(null);
+                      setState(() => preview = null);
+                    },
+                    child: SizedBox(
+                      height: 48,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        clipBehavior: Clip.none,
+                        children: [
+                          track,
+                          if (preview != null)
+                            Positioned(
+                              left: (box.maxWidth - 12) * fraction,
+                              child: Container(
+                                width: 12,
+                                height: 12,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
-                        if (preview != null || widget.showLabel)
-                          Positioned(
-                            right: 0,
-                            top: -4,
-                            child: text(label, 13, color: ink),
-                          ),
-                      ],
+                          if (preview != null || widget.showLabel)
+                            Positioned(
+                              right: 0,
+                              top: -4,
+                              child: text(label, 13, color: ink),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

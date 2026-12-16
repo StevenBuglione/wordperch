@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/focus/frame.dart';
+import 'package:wordperch_playground/reader/focus/speed.dart';
+import 'package:wordperch_playground/reader/page_timeline.dart';
+import 'library_test.dart' show click;
+import 'review_test.dart' show button;
+import 'reader_ui_test.dart' show fixture;
+
+Future<FocusFrame> startFocus(WidgetTester t) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = const Size(402, 874);
+  addTearDown(t.view.reset);
+  await t.pumpWidget(ReaderApplication(fixture()));
+  await t.pumpAndSettle();
+  for (final name in [
+    'Library',
+    'The Lantern',
+    'Resume',
+    'Reading mode',
+    'Focus',
+  ]) {
+    await click(t, name);
+  }
+  return t.widget<FocusFrame>(find.byType(FocusFrame));
+}
+
+void main() {
+  testWidgets(
+    'speed preview can commit, cancel, cycle and respect the device cap',
+    (t) async {
+      final r = (await startFocus(t)).r;
+      final pace = find.byType(FocusSpeed);
+      final gesture = await t.startGesture(t.getCenter(pace));
+      await gesture.moveBy(const Offset(0, -64));
+      await t.pump();
+      expect(find.text('500 wpm'), findsOneWidget);
+      expect(r.wpm, 350);
+      await gesture.cancel();
+      await t.pumpAndSettle();
+      expect(r.wpm, 350);
+      await t.drag(pace, const Offset(0, -64));
+      await t.pumpAndSettle();
+      expect(r.wpm, 500);
+      r.adjust('focusTop', '400');
+      await t.pumpAndSettle();
+      await t.tap(pace);
+      await t.pumpAndSettle();
+      expect(r.wpm, 250);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'menu choices persist, Back retreats a level and Page returns quietly',
+    (t) async {
+      final r = (await startFocus(t)).r;
+      await click(t, 'Display');
+      await click(t, 'Words at once, 1');
+      await click(t, 'Three');
+      expect(r.word, 'A book lies');
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(button('Words at once, 3'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await click(t, 'More');
+      await click(t, 'Pause at punctuation, On');
+      await click(t, 'Off');
+      expect(r.look.linger, isFalse);
+      await t.tapAt(const Offset(15, 405));
+      await t.pumpAndSettle();
+      await click(t, 'Page');
+      expect(r.focus, isFalse);
+      expect(button('Reading mode'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('keys, swipes and chapter preview use the same anchor', (
+    t,
+  ) async {
+    final r = (await startFocus(t)).r;
+    final initial = r.offset;
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(r.offset, greaterThan(initial));
+    await t.dragFrom(const Offset(110, 350), const Offset(110, 0));
+    await t.pumpAndSettle();
+    expect(r.offset, initial);
+    final bar = find.byType(PageTimeline);
+    final gesture = await t.startGesture(t.getCenter(bar));
+    await gesture.moveBy(const Offset(55, 0));
+    await t.pump();
+    expect(r.offset, initial);
+    await gesture.up();
+    await t.pumpAndSettle();
+    expect(r.offset, greaterThan(r.text.length ~/ 2));
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pump();
+    expect(r.playing, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.pump();
+    expect(r.playing, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
+    await t.pumpAndSettle();
+    expect(r.playing, isFalse);
+    await t.pumpWidget(const SizedBox());
+  });
+}

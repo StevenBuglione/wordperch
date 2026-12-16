@@ -5,6 +5,8 @@ import '../kit.dart';
 /// Same 24-unit Lucide source paths and strokes as the Kotlin reader.
 /// See assets/LUCIDE-LICENSE.txt. Only bundled path data is used.
 enum PageIcon {
+  backSentence('M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5'),
+  aheadSentence('M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8 M21 3v5h-5'),
   type('M12 4v16 M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2 M9 20h6'),
   list('M3 5h.01 M3 12h.01 M3 19h.01 M8 5h13 M8 12h13 M8 19h13'),
   mic(

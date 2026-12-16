@@ -1,3 +1,4 @@
+import 'focus/frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/catalog.dart';
@@ -72,14 +73,28 @@ class ReadingFrame extends StatelessWidget {
         },
         if (r.focus)
           const SingleActivator(LogicalKeyboardKey.mediaPlayPause): r.toggle,
-        if (r.focus) const SingleActivator(LogicalKeyboardKey.space): r.toggle,
+        if (r.focus) ...{
+          const SingleActivator(LogicalKeyboardKey.space): r.toggle,
+          const SingleActivator(LogicalKeyboardKey.mediaRewind): () =>
+              r.sentence(-1),
+          const SingleActivator(LogicalKeyboardKey.mediaFastForward): () =>
+              r.sentence(1),
+          if (!d.couch) ...{
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                r.sentence(-1),
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                r.sentence(1),
+          },
+        },
       },
       child: Focus(
         autofocus: !d.couch || r.focus,
         child: ColoredBox(
-          color: pageColor(r),
+          color: r.focus && !d.couch ? base : pageColor(r),
           child: SafeArea(
-            child: pageMode
+            child: r.focus && !d.couch
+                ? FocusFrame(session, book, r, close: close, busy: busy)
+                : pageMode
                 ? page!
                 : Column(
                     children: [

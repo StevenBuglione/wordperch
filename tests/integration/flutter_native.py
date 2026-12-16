@@ -84,6 +84,7 @@ class Device:
         # crashes the host SwiftShader process on API 36 during rollback.
         # Exercise the existing Reduce transparency setting across both apps.
         preset = (b'<map><string name="a11y.solid">on</string>'
+                  b'<string name="reader.focusVoice">on</string>'
                   b'<string name="alerts.device">on</string><string name="alerts.seen">1</string></map>')
         self.shell("run-as", self.app, "mkdir", "-p", "shared_prefs")
         self.shell("run-as", self.app, "sh", "-c",
@@ -146,9 +147,13 @@ class Device:
             self.tap("Reading mode")
             self.tap("Focus")
             self.wait("Play")
+            self.tap("More")
+            self.wait("Read aloud, On")
+            self.keys("BACK")
+            self.wait("Play")
             if step == "upgrade":
-                self.tap("Faster")
-            self.wait("400 wpm")
+                self.tap("350 wpm", r"(?:Playback speed,?\s+)?350 wpm(?:,?\s+Playback speed)?")
+            self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
             self.tap("Close book")
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='a11y.solid']") != "on":
@@ -160,6 +165,8 @@ class Device:
                 raise AssertionError("The reading mode did not survive")
             if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "400":
                 raise AssertionError("Focus speed was not stored for rollback")
+            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusVoice']") != "on":
+                raise AssertionError("Focus read-aloud preference was lost")
             if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":
                 raise AssertionError("Listen speed was not stored for rollback")
             self.launch()
