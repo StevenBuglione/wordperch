@@ -548,6 +548,21 @@ Flutter was slower here. The universal APK includes 77,886,864 bytes of librarie
 
 With the restored native server entry step, a second complete comparison measured 172/194 ms Kotlin and 694/736 ms Flutter (median/slowest), with median PSS 49.6/87.3 MiB. A previous run exited at the Android activity launch command with code 255 before obtaining all samples. It is excluded from the numbers. The diagnostic rerun did not reproduce that error. The captures match the original two-line heading, book and server outlines, short address hint and primary action on this profile. Minor differences in text metrics, cursor and Android system chrome remain.
 
+### Architecture-specific Android packages
+
+For a known Android processor, pass its ABI explicitly to `tools/dev/flutter-native android` or `tools/dev/flutter-native tv-household`. Supported values are `armeabi-v7a`, `arm64-v8a` and `x86_64`. With no ABI argument the output remains universal. A single-target build is written separately to `apps/flutter/build/native/<target>/<abi>/reader.apk`. The script checks the compiled engine and app and rejects a package with extra native architectures. This only produces unsigned local artifacts. Keep the established application ID, signing identity and update sequence when comparing releases.
+
+Build `tools/dev/flutter-native android x86_64` in addition to the universal APK and append `--compare-abi` to the startup test for a third measurement on the same emulator. These build 201 packages had the original application ID, Android 26 minimum and Android 36 target. Each contained only the requested architecture. ARM measurements here cover package inspection only.
+
+| Target | ABI | Unsigned APK |
+| --- | --- | ---: |
+| Android | arm64-v8a | 27,758,349 bytes |
+| Android | x86_64 | 29,373,196 bytes |
+| TV household | armeabi-v7a | 26,101,535 bytes |
+| TV household | x86_64 | 29,373,780 bytes |
+
+On the same API 36 Pixel 6 emulator with five measured cold starts per build, Kotlin 200 measured 188 ms median and 208 ms maximum with 50.2 MiB median PSS. Universal Flutter 201 measured 728 ms and 766 ms with 86.9 MiB. The x86-64 Flutter build measured 709 ms and 744 ms with 86.9 MiB. The smaller APK cuts local package size by 63%. The cold-start and memory gaps remain. Both Flutter captures showed the same server entry screen.
+
 ### Device checks
 
 For an explicitly authorized BRAVIA compatibility check, build with `tools/dev/flutter-native tv-preview` and run `tools/dev/lock bravia -- python3 tests/integration/flutter_bravia.py --verify-install`. This uses the isolated `com.wordperch.app.preview` ID. It requires a connected TV with the original app, no existing preview and support for package replacement prevention. It checks the hash, selected ARM ABI and Leanback registration and then removes its own preview. It does not launch the app or verify navigation and playback. If the connection is interrupted, inspect the preview slot before trying again.
