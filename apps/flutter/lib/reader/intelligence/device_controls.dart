@@ -8,8 +8,9 @@ import 'device_status.dart';
 import 'sign_in.dart';
 
 class DeviceControls extends StatefulWidget {
-  const DeviceControls(this.controller, {super.key});
+  const DeviceControls(this.controller, {this.sample, super.key});
   final DeviceController controller;
+  final Widget Function(DeviceAccount)? sample;
   @override
   State<DeviceControls> createState() => _DeviceControlsState();
 }
@@ -125,6 +126,14 @@ class _DeviceControlsState extends State<DeviceControls> {
     builder: (context, _) {
       final reply = c.value;
       final busy = c.busy != null;
+      if (c.accounts.sampleOnly &&
+          widget.sample != null &&
+          !busy &&
+          reply != null &&
+          reply.sample != 'NONE' &&
+          (reply.state == 'PLAN' || reply.state == 'SIGNED_OUT')) {
+        return widget.sample!(reply);
+      }
       return Semantics(
         container: true,
         explicitChildNodes: true,

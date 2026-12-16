@@ -20,7 +20,13 @@ String sampleTitle(String status) => switch (status) {
 };
 
 class ComputerTrial extends StatefulWidget {
-  const ComputerTrial(this.controller, this.device, {super.key});
+  const ComputerTrial(
+    this.controller,
+    this.device, {
+    this.managed = false,
+    super.key,
+  });
+  final bool managed;
   final ComputersController controller;
   final LinkedComputer device;
   @override
@@ -87,7 +93,7 @@ class _ComputerTrialState extends State<ComputerTrial> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TrialText(d),
+                _TrialText(d, widget.managed),
                 gap(14),
                 if (offer != null && trial == null && model != null) ...[
                   FilledButton(
@@ -101,7 +107,9 @@ class _ComputerTrialState extends State<ComputerTrial> {
                 ] else if (trial == null && model != null)
                   FilledButton(
                     onPressed: c.busy ? null : () => c.request(d, model: model),
-                    child: const Text('Request explanation'),
+                    child: Text(
+                      widget.managed ? 'Review request' : 'Request explanation',
+                    ),
                   )
                 else if (trial?.pending == true)
                   OutlinedButton(
@@ -120,14 +128,15 @@ class _ComputerTrialState extends State<ComputerTrial> {
               Uri.parse('https://chatgpt.com/settings/usage'),
             ),
           ),
-        Disconnect(c, d),
+        if (!widget.managed) Disconnect(c, d),
       ],
     );
   }
 }
 
 class _TrialText extends StatelessWidget {
-  const _TrialText(this.device);
+  const _TrialText(this.device, this.managed);
+  final bool managed;
   final LinkedComputer device;
 
   String get caption {
@@ -139,6 +148,9 @@ class _TrialText extends StatelessWidget {
       return 'Sent to the requesting screen.';
     }
     if (status == null) {
+      if (managed && !device.simulation) {
+        return 'Review this sample before sending it to OpenAI. Uses your ChatGPT plan or credits.';
+      }
       return device.simulation
           ? 'Your computer will simulate the request. No book or note is included.'
           : 'Only this fictional passage goes to OpenAI after you approve on your computer. Uses your ChatGPT plan or credits. The answer returns here through this server.';
@@ -173,6 +185,8 @@ class _TrialText extends StatelessWidget {
               device.simulation &&
               trial.answer == null
         ? 'Practice finished'
+        : managed && trial.status == 'pending'
+        ? 'Review in WordPerch Personal'
         : sampleTitle(trial.status);
     return Semantics(
       liveRegion: true,

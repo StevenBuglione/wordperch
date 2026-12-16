@@ -1,3 +1,5 @@
+import '../../data/computer_links.dart';
+import 'personal_sample.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/api.dart';
@@ -138,6 +140,19 @@ class _ModelControlsState extends State<ModelControls> {
               trailing: const Icon(Icons.refresh),
               onTap: reload,
             );
+    }
+    final personal = widget.store.api.personal;
+    if (!shared &&
+        widget.account == null &&
+        !widget.byFeature &&
+        state.pairing &&
+        personal != null &&
+        personal.sampleOnly) {
+      return PersonalSample(
+        personal,
+        ComputerLinks(widget.store.api, widget.store.reader),
+        key: ValueKey((personal, widget.store.reader)),
+      );
     }
     return Semantics(
       container: true,

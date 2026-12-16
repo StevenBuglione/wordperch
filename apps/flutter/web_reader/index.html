@@ -3,7 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="wordperch-flutter-reader" content="1">
-  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:; font-src 'self' data: blob:">
+  <script>
+    // Install the policy before loading the shell. Only the loopback Personal
+    // launch needs a second origin, limited to the offered port and operations.
+    (() => {
+      const policy = document.createElement('meta');
+      policy.httpEquiv = 'Content-Security-Policy';
+      const offer = /^#\/settings\/intelligence\?personal=([0-9]{1,5})\.[a-zA-Z0-9_-]{43}(?:\.(reader|sample))?$/.exec(location.hash);
+      const paths = [];
+      if (window === window.top && location.protocol === 'http:' &&
+          location.hostname === '127.0.0.1' && offer && +offer[1] > 0 && +offer[1] <= 65535) {
+        const host = 'http://127.0.0.1:' + Number(offer[1]);
+        paths.push(host + '/attach', host + '/account');
+        if (offer[2] === 'reader') paths.push(host + '/passage');
+      }
+      policy.content = "connect-src 'self' data: blob: " + paths.join(' ') + "; font-src 'self' data: blob:";
+      document.head.appendChild(policy);
+    })();
+  </script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0a0a0b">
   <title>WordPerch</title>

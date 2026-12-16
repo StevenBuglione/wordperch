@@ -66,6 +66,19 @@ The three ChatGPT slots keep their own model preferences. Only the current menuâ
 
 Run `tests/integration/flutter_personal.py` against the release reader. The test intercepts the one-use ticket, account commands and model list under a temporary local origin. It exercises slot switching, model selection, clearing and warning acknowledgment and checks that a normal launch cannot reuse the link. No provider is contacted. The test does not qualify a live account.
 
+The disposable desktop check also needs the connector's test classes and a separately built decision window. Start from an assembled Flutter reader and server distribution.
+
+```sh
+tools/dev/gradlew :apps:connector:testClasses :apps:connector:distZip :apps:connector:labClasses :apps:connector:installDist
+tools/dev/flutter-approval
+python3 tests/integration/flutter_personal_host.py
+python3 tests/integration/flutter_approval.py
+```
+
+The first check runs the local Kotlin HTTP bridge with the provider-free account fixture. A top-level loopback launch allows the offered port for attachment and account commands. Only the reader-specific launch allows passage commands. The test covers cancellation by button and navigation, including rotation while waiting.
+
+The second check pairs the Kotlin practice host with a fresh library. The reader can request a review but has no approval interface. The launcher verifies the fictional passage and model and shows them in a separate, network-denied browser context. That context has its own small Flutter build with no reader session, plugins or provider code. The test covers Enter, Escape, both explicit decisions, duplicate decisions, the returned answer and ending practice. These are synthetic checks. The shipped desktop launcher stays on Kotlin during comparison.
+
 ### Paired computer and practice sample
 
 Settings â†’ Intelligence offers the computer page only for a reader when the existing server enables connector pairing. The reader creates a short-lived code, checks the second code, then confirms or cancels. Linked computers report availability. Removing one requires confirmation. The optional one-time trial and the provider-free fixture have separate disclosures. The connector remains responsible for its own approval.

@@ -414,7 +414,7 @@ def sign_out():
 
 
 @contextmanager
-def library(voice=False, *, paired=False, highlight=False, notes=False, companion=False, after_disable=None):
+def library(voice=False, *, paired=False, highlight=False, notes=False, companion=False, after_disable=None, flutter=False):
     require(not companion or paired, "Companion requires a paired preview")
     require(sum((voice, paired, highlight, notes)) <= 1, "Keep voice, practice and plan trials separate")
     with tempfile.TemporaryDirectory() as folder, demo.ThreadingHTTPServer(("127.0.0.1",0),demo.Books) as books:
@@ -433,6 +433,9 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, companio
             WORDPERCH_BIND_ADDRESS="127.0.0.1", WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
             WORDPERCH_ALLOW_READER_ADMISSION="true", WORDPERCH_ALLOW_PRIVATE_HTTP="true",
             WORDPERCH_KAVITA_URL="http://127.0.0.1:%d"%books.server_port)
+        if flutter:
+            require(not voice, "Keep the voice lab separate")
+            env["WORDPERCH_WEB_DIR"] = str(ROOT / "apps/flutter/build/reader")
         if voice:
             env.update(WORDPERCH_VOICE_TRIAL="1")
         if highlight:

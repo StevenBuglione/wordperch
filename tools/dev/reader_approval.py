@@ -70,15 +70,32 @@ def validate(review, live, highlight=False):
             "Unrecognized approval")
 
 
-def asset(route):
+FLUTTER_REVIEW = ROOT / "apps/flutter/build/approval"
+FLUTTER_FILES = {
+    "index.html", "main.dart.js", "flutter_bootstrap.js",
+    "assets/FontManifest.json", "assets/AssetManifest.bin.json", "assets/AssetManifest.bin",
+    "assets/fonts/MaterialIcons-Regular.otf", "assets/fonts/fallback/Roboto-Regular.ttf",
+    "assets/assets/newsreader.ttf", "assets/assets/inter.ttf",
+    "assets/shaders/stretch_effect.frag", "assets/shaders/ink_sparkle.frag",
+    *(f"canvaskit/{variant}canvaskit.{ext}" for variant in ("", "chromium/") for ext in ("js", "wasm"))
+}
+
+
+def asset(route, *, flutter=False):
     req = route.request
     if req.method != "GET" or not req.url.startswith(WINDOW):
         return route.abort()
     relative = req.url[len(WINDOW):] or "index.html"
     types = {".html":"text/html", ".js":"application/javascript", ".ttf":"font/ttf", ".wasm":"application/wasm"}
-    path = (ASSETS / relative).resolve()
-    if (not path.is_relative_to(ASSETS.resolve()) or not path.is_file() or
-        (relative not in ("index.html", "wordperch.js") and path.suffix not in (".wasm", ".ttf"))):
+    root = FLUTTER_REVIEW if flutter else ASSETS
+    if flutter:
+        if relative not in FLUTTER_FILES:
+            return route.abort()
+        types.update({".otf": "font/otf", ".json": "application/json", ".frag": "application/octet-stream",
+                      ".bin": "application/octet-stream"})
+    path = (root / relative).resolve()
+    if (not path.is_relative_to(root.resolve()) or not path.is_file() or
+        (not flutter and relative not in ("index.html", "wordperch.js") and path.suffix not in (".wasm", ".ttf"))):
         return route.abort()
     route.fulfill(path=str(path), content_type=types[path.suffix], headers={
         "Cache-Control":"no-store", "Referrer-Policy":"no-referrer", "X-Content-Type-Options":"nosniff",
@@ -89,11 +106,12 @@ def asset(route):
 
 
 @contextmanager
-def review_window(browser, review, live, highlight=False):
+def review_window(browser, review, live, highlight=False, *, flutter=False):
+    require(not (flutter and live), "Flutter comparison uses practice only")
     validate(review, live, highlight)
     context = browser.new_context(service_workers="block", viewport={"width":500, "height":660})
     try:
-        context.route("**/*", asset)
+        context.route("**/*", lambda route: asset(route, flutter=flutter))
         dialog = context.new_page()
         params = {k:review[k] for k in ("model", "passage", "live", "expires")}
         params["requester"] = review.get("requester", "")
@@ -191,11 +209,12 @@ def enable_usage_link(page, settings, *, notebook=None):
 
 
 @contextmanager
-def preview(browser, live, highlight=False, *, notes=False, companion=False, after_disable=None):
+def preview(browser, live, highlight=False, *, notes=False, companion=False, after_disable=None, flutter=False):
+    require(not (flutter and live), "Flutter comparison uses practice only")
     require(not companion or not (live or highlight or notes), "Companion preview requires standalone practice")
     require(not (highlight and (live or notes)), "Separate practice and plan previews")
     with library(paired=not (highlight or notes), highlight=highlight, notes=notes, companion=companion,
-                 after_disable=after_disable) as (wp, reader, book):
+                 after_disable=after_disable, flutter=flutter) as (wp, reader, book):
         host = Host(wp.origin, live, highlight, notes)
         context = browser.new_context(service_workers="block", viewport={"width":1194, "height":834})
         try:

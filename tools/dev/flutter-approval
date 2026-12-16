@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# No reader, provider SDK, offline cache, plugin registrations or shared browser storage.
+set -euo pipefail
+cd "$(dirname "$0")/../../apps/flutter"
+export FLUTTER_SUPPRESS_ANALYTICS=true
+if ! command -v flutter >/dev/null; then
+  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+fi
+mkdir -p build
+stage=$(mktemp -d "$PWD/build/approval.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+cp approval/pubspec.{yaml,lock} "$stage/"
+cp -R lib/approval "$stage/lib"
+cp -R web_approval "$stage/web"
+cp web_reader/flutter_bootstrap.js "$stage/web/"
+mkdir "$stage/assets"
+cp assets/{inter,newsreader}.ttf "$stage/assets/"
+(
+  cd "$stage"
+  flutter pub get --enforce-lockfile
+  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target=lib/approval_main.dart
+  grep -Fq wpReview build/web/main.dart.js
+  for file in flutter_bootstrap.js canvaskit/canvaskit.wasm assets/FontManifest.json; do
+    test -s "build/web/$file"
+  done
+)
+rm -rf build/approval
+mv "$stage/build/web" build/approval
+echo "WordPerch approval window assembled in apps/flutter/build/approval"

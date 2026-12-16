@@ -2,3 +2,4 @@
 /build/
 /.flutter-plugins-dependencies
 /.idea/
+/approval/.dart_tool/
