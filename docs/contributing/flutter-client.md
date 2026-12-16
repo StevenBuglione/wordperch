@@ -325,6 +325,18 @@ Settings opens the server-backed preferences, data counts, AI reading log, admin
 
 The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, physical devices, downloads, offline recovery, account management, setup and administration are still in progress.
 
+## Apple account preview
+
+The Flutter target matches the existing iOS 17 minimum. The debug simulator supports the same optional ChatGPT account controls, browser callback and Keychain slots as the Swift host. Both the native module and Dart entry point require the preview flag. Ordinary debug and unsigned release builds leave it off. Use the Mac through the approved remote workflow.
+
+```sh
+tools/dev/verify-ios-accounts
+WORDPERCH_ACCOUNT_PREVIEW=1 tools/dev/flutter-native simulator
+python3 tests/integration/flutter_apple.py
+```
+
+The first check uses signed synthetic identities. The simulator rehearsal restores reader state and checks Inbox delivery. Neither check spends an allowance or qualifies real Apple sign-in.
+
 ## Android account preview
 
 Android phone and tablet debug builds reuse the existing account runtime, Android Keystore and external browser. The Flutter channel carries the server origin, reader, account command and a bounded reply. Credentials stay in the native vault. Signing out of the reader does not transfer an account to the next reader. TV hides the preview, and release and profile builds omit the runtime.

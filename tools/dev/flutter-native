@@ -64,7 +64,15 @@ if [[ $platform == android ]]; then
   cp "$apk" "$out/reader.tmp"
   mv "$out/reader.tmp" "$out/reader.apk"
 else
+  cp -R "$root/apps/ios/WordPerch/Accounts" ios/Accounts
+  for config in ios/Flutter/{Debug,Release}.xcconfig; do
+    echo 'WORDPERCH_ACCOUNTS = $(SRCROOT)/Accounts' >> "$config"
+  done
   if [[ $target == simulator ]]; then
+    if [[ ${WORDPERCH_ACCOUNT_PREVIEW:-} == 1 ]]; then
+      echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEBUG WORDPERCH_ACCOUNT_PREVIEW' >> ios/Flutter/Debug.xcconfig
+      args+=(--dart-define=WORDPERCH_ACCOUNT_PREVIEW=true)
+    fi
     flutter build ios --debug --simulator "${args[@]}"
     product=build/ios/iphonesimulator/Runner.app
   else

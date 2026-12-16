@@ -16,13 +16,21 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  test('ordinary debug builds expose accounts only on Android handhelds', () {
+  test('opt-in on iOS, always hidden on TV, enabled on Android debug', () {
     for (final platform in TargetPlatform.values) {
       debugDefaultTargetPlatformOverride = platform;
+      if (platform == TargetPlatform.iOS &&
+          const bool.fromEnvironment('WORDPERCH_ACCOUNT_PREVIEW')) {
+        expect(accountPreview(server, tv: false)!.supported, {
+          PersonalProvider.chatgpt,
+        });
+      }
       expect(accountPreview(server, tv: true), isNull);
       expect(
         accountPreview(server, tv: false) != null,
-        platform == TargetPlatform.android,
+        platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS &&
+                const bool.fromEnvironment('WORDPERCH_ACCOUNT_PREVIEW'),
       );
     }
   });
