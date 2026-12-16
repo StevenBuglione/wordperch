@@ -20,7 +20,25 @@ import UIKit
       let defaults = UserDefaults.standard
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
+      func displayKey(_ key: String) -> Bool {
+        key.range(of: "^reader[.](theme|textScale|font|spacing|margins|justify|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?$", options: .regularExpression) != nil
+      }
       switch call.method {
+      case "readDisplay":
+        guard let keys = call.arguments as? [String], keys.allSatisfy(displayKey) else {
+          result(FlutterError(code: "invalid_key", message: nil, details: nil))
+          return
+        }
+        var values: [String: String] = [:]
+        for key in keys { values[key] = defaults.string(forKey: "wordperch." + key) }
+        result(values)
+      case "writeDisplay":
+        guard let changes = call.arguments as? [String: Any], changes.keys.allSatisfy(displayKey) else {
+          result(FlutterError(code: "invalid_key", message: nil, details: nil))
+          return
+        }
+        for (key, value) in changes { defaults.set(value as? String, forKey: "wordperch." + key) }
+        result(nil)
       case "namespace":
         let key = "wordperch.keychain.namespace"
         let namespace = defaults.string(forKey: key) ?? UUID().uuidString

@@ -5,6 +5,7 @@ import '../domain/text_anchor.dart';
 import '../features/reader/word_stage.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'display_options.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
 
@@ -22,6 +23,8 @@ class _PageBody extends State<PageBody> {
   TextSelection? selection;
   (String, int)? selectedPage;
   Timer? _visible;
+  double drag = 0;
+  int origin = 0;
   @override
   void dispose() {
     _visible?.cancel();
@@ -37,32 +40,44 @@ class _PageBody extends State<PageBody> {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: r.toggle,
+        onVerticalDragStart: (_) {
+          origin = r.wpm;
+          drag = 0;
+        },
+        onVerticalDragUpdate: (e) {
+          drag += e.delta.dy;
+          r.pace(origin - (drag / 28).round() * 25);
+        },
         onHorizontalDragEnd: (s) =>
             r.sentence((s.primaryVelocity ?? 0) < 0 ? 1 : -1),
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: PivotWord(d, r.word, r.prefs),
+            child: PivotWord(d, r.word, r.prefs, serif: r.look.focusSerif),
           ),
         ),
       );
     }
+    final look = r.look, ink = pageInk(r);
     final style = type(
       (d.couch
               ? 34.0
               : d.mobile
               ? 21.0
-              : 25.0) +
-          r.prefs.font * 2,
-      book: true,
-      height: 1.47,
+              : 25.0) *
+          look.scale,
+      book: look.serif,
+      color: ink,
+      height: 1.47 * look.spacing,
     );
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: d.couch ? 1250 : 798),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 21 : 38),
+          padding: EdgeInsets.symmetric(
+            horizontal: look.inset(d.mobile ? 21 : 38).clamp(8, d.w * .22),
+          ),
           child: LayoutBuilder(
             builder: (c, b) {
               if (b.maxHeight < 50 || b.maxWidth < 30) {
@@ -149,6 +164,9 @@ class _PageBody extends State<PageBody> {
                             r.text.substring(page.start, page.end),
                             key: ValueKey((r.href, page.start)),
                             style: style,
+                            textAlign: look.justify
+                                ? TextAlign.justify
+                                : TextAlign.start,
                             onSelectionChanged: (s, _) {
                               if (mounted) setState(() => selection = s);
                             },
@@ -185,6 +203,7 @@ class _PageBody extends State<PageBody> {
                           Icons.chevron_left,
                           () => turn(false),
                           flat: true,
+                          tint: ink,
                         ),
                         if (d.couch)
                           action(
@@ -192,6 +211,7 @@ class _PageBody extends State<PageBody> {
                             Icons.send_to_mobile,
                             annotate,
                             flat: true,
+                            tint: ink,
                             tv: true,
                           ),
                         if (selected != null &&
@@ -202,18 +222,20 @@ class _PageBody extends State<PageBody> {
                             Icons.edit_note,
                             annotate,
                             flat: true,
+                            tint: ink,
                           )
                         else
                           text(
                             '${(100 * r.fraction).round()}%',
                             15,
-                            color: muted,
+                            color: ink.withValues(alpha: .7),
                           ),
                         circle(
                           'Next page',
                           Icons.chevron_right,
                           () => turn(true),
                           flat: true,
+                          tint: ink,
                         ),
                       ],
                     ),

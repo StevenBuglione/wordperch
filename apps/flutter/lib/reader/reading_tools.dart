@@ -5,35 +5,7 @@ import '../kit.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
-
-Future<void> chapters(
-  BuildContext context,
-  ReadingSession r,
-  void Function(int, int) load,
-) async {
-  r.pause();
-  final section = await showPanel<int>(
-    context,
-    Builder(
-      builder: (c) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          text('Chapters', 24, bold: true),
-          gap(12),
-          for (var i = 0; i < r.edition.chapters.length; i++)
-            ListTile(
-              title: Text('Chapter ${i + 1}'),
-              selected: i == r.section,
-              autofocus: displayOf(c).couch && i == r.section,
-              trailing: i == r.section ? const Icon(Icons.check) : null,
-              onTap: () => Navigator.pop(c, i),
-            ),
-        ],
-      ),
-    ),
-  );
-  if (section != null && context.mounted) load(section, 0);
-}
+import 'display_options.dart';
 
 class ReadingTools extends StatelessWidget {
   const ReadingTools(this.session, this.book, this.r, {super.key});
@@ -61,35 +33,8 @@ class ReadingTools extends StatelessWidget {
       ],
     ),
   );
-  void display(BuildContext context) => sheet(
-    context,
-    'Display',
-    ListenableBuilder(
-      listenable: r,
-      builder: (c, _) => Column(
-        children: [
-          text('Text size', 18),
-          Slider(
-            min: -2,
-            max: 5,
-            divisions: 7,
-            value: r.prefs.font.toDouble(),
-            onChanged: (v) => r.font(v.round()),
-          ),
-          if (r.focus) ...[
-            text('${r.wpm} words per minute', 18),
-            Slider(
-              min: 150,
-              max: 900,
-              divisions: 30,
-              value: r.wpm.toDouble(),
-              onChanged: (v) => r.pace(v.round()),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
+  void display(BuildContext context) =>
+      sheet(context, 'Display', DisplayOptions(r));
   void xray(BuildContext context) => sheet(
     context,
     'X-Ray',
@@ -119,7 +64,9 @@ class ReadingTools extends StatelessWidget {
     final d = displayOf(context);
     final side = d.couch ? 60.0 : 46.0;
     final tools = DecoratedBox(
-      decoration: pane(line: const Color(0x1Affffff)),
+      decoration: pane(
+        line: const Color(0x1Affffff),
+      ).copyWith(color: const Color(0xff232326)),
       child: Padding(
         padding: const EdgeInsets.all(5),
         child: Row(

@@ -1,3 +1,5 @@
+import 'places.dart';
+import '../data/bookmarks.dart';
 import 'note_handoff.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import '../data/catalog.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'annotation_editor.dart';
+import 'display_options.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'page_body.dart';
@@ -22,12 +25,14 @@ class ReadingPage extends StatefulWidget {
 }
 
 class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
+  late final Places places;
   ReadingSession? reader;
   late Future<ReadingSession> opened;
   bool busy = false;
   @override
   void initState() {
     super.initState();
+    places = Places(Bookmarks(widget.session.api, widget.book.id));
     WidgetsBinding.instance.addObserver(this);
     opened = open();
   }
@@ -58,6 +63,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    places.dispose();
     reader?.dispose();
     super.dispose();
   }
@@ -178,37 +184,34 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       if (!popped) close();
     },
     child: Scaffold(
-      body: SafeArea(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Pending(
-              opened,
-              (r) => ListenableBuilder(
-                listenable: r,
-                builder: (c, _) {
-                  final d = displayOf(c);
-                  return CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): close,
-                      if (d.couch && r.playing) ...{
-                        const SingleActivator(LogicalKeyboardKey.select):
-                            r.pause,
-                        const SingleActivator(LogicalKeyboardKey.enter):
-                            r.pause,
-                      },
-                      if (r.focus)
-                        const SingleActivator(
-                          LogicalKeyboardKey.mediaPlayPause,
-                        ): r.toggle,
-                      if (r.focus)
-                        const SingleActivator(LogicalKeyboardKey.space):
-                            r.toggle,
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Pending(
+            opened,
+            (r) => ListenableBuilder(
+              listenable: r,
+              builder: (c, _) {
+                final d = displayOf(c);
+                return CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): close,
+                    if (d.couch && r.playing) ...{
+                      const SingleActivator(LogicalKeyboardKey.select): r.pause,
+                      const SingleActivator(LogicalKeyboardKey.enter): r.pause,
                     },
-                    child: Focus(
-                      autofocus: !d.couch || r.focus,
-                      child: ColoredBox(
-                        color: r.playing ? Colors.black : base,
+                    if (r.focus)
+                      const SingleActivator(LogicalKeyboardKey.mediaPlayPause):
+                          r.toggle,
+                    if (r.focus)
+                      const SingleActivator(LogicalKeyboardKey.space): r.toggle,
+                  },
+                  child: Focus(
+                    autofocus: !d.couch || r.focus,
+                    child: ColoredBox(
+                      color: pageColor(r),
+                      child: SafeArea(
                         child: Column(
                           children: [
                             if (!r.playing)
@@ -221,22 +224,30 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 ),
                                 child: Row(
                                   children: [
-                                    circle('Close book', Icons.close, close),
+                                    circle(
+                                      'Close book',
+                                      Icons.close,
+                                      close,
+                                      tint: pageInk(r),
+                                    ),
                                     gap(10),
                                     Expanded(
                                       child: text(
                                         widget.book.title,
                                         d.couch ? 25 : 17,
                                         bold: true,
+                                        color: pageInk(r),
                                         lines: 1,
                                         align: TextAlign.center,
                                       ),
                                     ),
                                     gap(10),
+                                    BookmarkButton(places, r),
                                     circle(
                                       'Chapters',
                                       Icons.format_list_numbered,
-                                      () => chapters(context, r, load),
+                                      () => chapters(context, r, places, load),
+                                      tint: pageInk(r),
                                     ),
                                   ],
                                 ),
@@ -256,21 +267,21 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  );
-                },
-              ),
-              retry: () => setState(() {
-                opened = open();
-              }),
+                  ),
+                );
+              },
             ),
-            if (reader == null)
-              Positioned(
-                top: 6,
-                left: 12,
-                child: circle('Close book', Icons.close, close),
-              ),
-          ],
-        ),
+            retry: () => setState(() {
+              opened = open();
+            }),
+          ),
+          if (reader == null)
+            Positioned(
+              top: 6,
+              left: 12,
+              child: SafeArea(child: circle('Close book', Icons.close, close)),
+            ),
+        ],
       ),
     ),
   );

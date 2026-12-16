@@ -71,9 +71,16 @@ class _WordStageState extends State<WordStage> {
 }
 
 class PivotWord extends StatelessWidget {
-  const PivotWord(this.d, this.word, this.prefs, {super.key});
+  const PivotWord(
+    this.d,
+    this.word,
+    this.prefs, {
+    super.key,
+    this.serif = true,
+  });
   final String word;
   final ReaderPreferences prefs;
+  final bool serif;
   final Display d;
   @override
   Widget build(BuildContext context) {
@@ -96,7 +103,7 @@ class PivotWord extends StatelessWidget {
               ? 76.0
               : 52.0) +
           prefs.font * 5,
-      book: true,
+      book: serif,
       height: 1.1,
     );
     final span = TextSpan(

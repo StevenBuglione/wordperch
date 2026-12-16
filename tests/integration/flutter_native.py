@@ -85,6 +85,18 @@ class Device:
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
                 raise AssertionError("Expected the old cookie jar to be empty")
+            self.tap("The Lantern")
+            self.tap("Read")
+            self.tap("Reading mode")
+            self.tap("Focus")
+            self.wait("Play")
+            if step == "upgrade":
+                self.tap("Faster")
+            self.wait("325 wpm")
+            self.tap("Close book")
+            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "325":
+                raise AssertionError("Focus speed was not stored for rollback")
             self.launch()
             self.wait("The Lantern")
             print("Verified " + step, flush=True)

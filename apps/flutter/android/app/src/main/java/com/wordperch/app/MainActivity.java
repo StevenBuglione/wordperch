@@ -11,6 +11,10 @@ import java.util.Map;
 import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
+    private static boolean displayKey(Object key) {
+        return key instanceof String && ((String) key).matches("^reader[.](theme|textScale|font|spacing|margins|justify|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?$");
+    }
+
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
@@ -18,6 +22,30 @@ public class MainActivity extends FlutterActivity {
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {
                 switch (call.method) {
+                    case "readDisplay":
+                        Map<String, String> values = new HashMap<>();
+                        for (Object key : (java.util.List<?>) call.arguments) {
+                            if (!displayKey(key)) {
+                                result.error("invalid_key", null, null);
+                                return;
+                            }
+                            String value = prefs.getString((String) key, null);
+                            if (value != null) values.put((String) key, value);
+                        }
+                        result.success(values);
+                        break;
+                    case "writeDisplay":
+                        SharedPreferences.Editor editor = prefs.edit();
+                        for (Map.Entry<?, ?> change : ((Map<?, ?>) call.arguments).entrySet()) {
+                            if (!displayKey(change.getKey())) {
+                                result.error("invalid_key", null, null);
+                                return;
+                            }
+                            editor.putString((String) change.getKey(), (String) change.getValue());
+                        }
+                        editor.apply();
+                        result.success(null);
+                        break;
                     case "installation":
                         Map<String, Object> state = new HashMap<>();
                         state.put("server", prefs.getString("server", null));

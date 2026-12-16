@@ -89,6 +89,7 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
         'editions/e/blocks/b' => {'text': text, 'descriptor': block},
         'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},
         'notebook' => {'notes': entries},
+        'books/test/bookmarks' => {'bookmarks': <Json>[]},
         'books/test/notes' => {'notes': entries},
         'notes/n/revisions' => {
           'revisions': [...entries],
@@ -140,6 +141,23 @@ void main() {
       await click(t, 'Resume reading');
       expect(button('Next page'), findsOneWidget);
       expect(button('Play'), findsNothing);
+      await click(t, 'Display');
+      await t.tap(find.byTooltip('Sepia'));
+      await t.pumpAndSettle();
+      await click(t, 'Close');
+      expect(
+        t
+            .widget<SelectableText>(find.byType(SelectableText).first)
+            .style!
+            .color,
+        const Color(0xff4b3a2a),
+      );
+      await click(t, 'Chapters');
+      await t.tap(find.text('Bookmarks'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Mark a place'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
       await click(t, 'Reading mode');
       await t.tap(find.text('Focus'));
       await t.pumpAndSettle();

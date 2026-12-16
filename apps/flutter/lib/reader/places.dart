@@ -1,0 +1,192 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../data/bookmarks.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'display_options.dart';
+import 'reading_session.dart';
+
+class Places extends ChangeNotifier {
+  Places(this.store) {
+    unawaited(refresh());
+  }
+  final Bookmarks store;
+  List<Bookmark> items = [];
+  Object? error;
+  bool busy = false, _closed = false;
+  Bookmark? here(ReadingSession r) =>
+      items.where((b) => b.href == r.href && b.offset == r.offset).firstOrNull;
+  Future<void> refresh() => _run(() async {
+    items = await store.list();
+  });
+  Future<void> toggle(ReadingSession r) async {
+    if (busy) return;
+    final mark = here(r);
+    final href = r.href, at = r.offset, text = r.text;
+    await _run(() async {
+      if (mark == null) {
+        final saved = await store.add(href, at, text);
+        items = [...items, saved];
+      } else {
+        await store.remove(mark);
+        items.remove(mark);
+      }
+    });
+  }
+
+  Future<void> _run(Future<void> Function() fn) async {
+    if (busy || _closed) return;
+    error = null;
+    busy = true;
+    notifyListeners();
+    try {
+      await fn();
+    } catch (e) {
+      error = e;
+    } finally {
+      busy = false;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+}
+
+class BookmarkButton extends StatelessWidget {
+  const BookmarkButton(this.places, this.r, {super.key});
+  final Places places;
+  final ReadingSession r;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: places,
+    builder: (c, _) {
+      final saved = places.here(r) != null;
+      if (places.busy) {
+        return const SizedBox.square(
+          dimension: 44,
+          child: Center(
+            child: SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+      return circle(
+        saved ? 'Remove bookmark' : 'Add bookmark',
+        saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+        () async {
+          await places.toggle(r);
+          if (c.mounted && places.error != null) {
+            toast(c, humanError(places.error!));
+          }
+        },
+        flat: true,
+        tint: pageInk(r),
+      );
+    },
+  );
+}
+
+typedef _Target = (int, int);
+Future<void> chapters(
+  BuildContext context,
+  ReadingSession r,
+  Places places,
+  void Function(int, int) load,
+) async {
+  r.pause();
+  unawaited(places.refresh());
+  final destination = await showPanel<_Target>(context, _Contents(r, places));
+  if (destination != null && context.mounted) {
+    load(destination.$1, destination.$2);
+  }
+}
+
+class _Contents extends StatefulWidget {
+  const _Contents(this.r, this.places);
+  final ReadingSession r;
+  final Places places;
+  @override
+  State<_Contents> createState() => _ContentsState();
+}
+
+class _ContentsState extends State<_Contents> {
+  bool saved = false;
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.r, places = widget.places;
+    final chapters = r.edition.chapters;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Chapters')),
+            ButtonSegment(value: true, label: Text('Bookmarks')),
+          ],
+          selected: {saved},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => saved = v.single),
+        ),
+        gap(12),
+        if (!saved)
+          for (var i = 0; i < chapters.length; i++)
+            ListTile(
+              title: Text('Chapter ${i + 1}'),
+              selected: i == r.section,
+              autofocus: displayOf(context).couch && i == r.section,
+              trailing: i == r.section ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, (i, 0)),
+            )
+        else
+          ListenableBuilder(
+            listenable: places,
+            builder: (c, _) {
+              if (places.busy) return const LinearProgressIndicator();
+              if (places.error != null) {
+                return TextButton(
+                  onPressed: places.refresh,
+                  child: const Text('Try loading bookmarks again'),
+                );
+              }
+              if (places.items.isEmpty) {
+                return const Notice(
+                  'Mark a place with the bookmark above the page.',
+                );
+              }
+              final items = [...places.items]
+                ..sort((a, b) {
+                  final order = chapters
+                      .indexOf(a.href)
+                      .compareTo(chapters.indexOf(b.href));
+                  return order == 0 ? a.offset.compareTo(b.offset) : order;
+                });
+              return Column(
+                children: items.map((mark) {
+                  final i = chapters.indexOf(mark.href);
+                  return ListTile(
+                    leading: const Icon(Icons.bookmark),
+                    enabled: i >= 0,
+                    title: Text(i < 0 ? 'Earlier edition' : 'Chapter ${i + 1}'),
+                    subtitle: Text(
+                      mark.excerpt,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: i < 0
+                        ? null
+                        : () => Navigator.pop(c, (i, mark.offset)),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}

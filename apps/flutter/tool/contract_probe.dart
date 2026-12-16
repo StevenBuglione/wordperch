@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:uuid/uuid.dart';
 import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/pairing.dart';
@@ -87,6 +88,16 @@ Future<void> main(List<String> args) async {
     await w.confirm(60);
     await w.stop();
     await progress.reach();
+    stage = 'bookmarks';
+    final marks = Bookmarks(api, id);
+    final mark = await marks.add(href, 7, chapter);
+    check(
+      (await marks.add(href, 7, chapter)).id == mark.id &&
+          (await marks.list()).single.offset == 7,
+      'same place once',
+    );
+    await marks.remove(mark);
+    check((await marks.list()).isEmpty, 'removed');
     stage = 'notes';
     final notes = Annotations(api, user.id);
     final n = await notes.create(
@@ -189,6 +200,14 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');
+    final marks = Bookmarks(display, book);
+    final mark = await marks.add(href, 15, story);
+    check(
+      (await Bookmarks(reader, book).list()).single.id == mark.id,
+      'TV bookmark visible on phone',
+    );
+    await marks.remove(mark);
+    check((await marks.list()).isEmpty, 'TV bookmark removed');
     final journal = Progress(display, e.id, id);
     final current = await journal.current();
     final result = await journal.save(

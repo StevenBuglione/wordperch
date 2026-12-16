@@ -41,7 +41,13 @@ python3 tests/integration/flutter_reader.py
 
 The reader uses the same origin and server path prefix as its web host. The build stages a separate web shell, excludes the sample jackets and never copies the comparison controls or Kotlin renders. The server checks the reader marker and the local CanvasKit distribution before startup. Existing installations can still use the Kotlin distribution during qualification.
 
-The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. Both sessions reload the saved place. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
+The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. One browser marks a page and the other opens and removes the bookmark. Both reload the saved place with independent Focus speeds. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
+
+### Reading appearance and bookmarks
+
+Web storage, Android shared preferences and iOS defaults use the same names as the Kotlin clients. The native bridge accepts only reader display keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. Opening the reader always starts on the page and selecting Focus waits for Play.
+
+Bookmarks belong to the signed-in reader. The chapter sheet lists them in edition order and opens the saved UTF-16 position after pagination changes. A paired display uses only its display routes. The disposable server check verifies duplicate adds, retrieval across sessions and deletion.
 
 ## Code map
 

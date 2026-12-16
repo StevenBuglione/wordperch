@@ -1,0 +1,130 @@
+import 'dart:async';
+import 'native_settings.dart'
+    if (dart.library.js_interop) 'web_settings.dart'
+    as host;
+
+typedef SettingMap = Map<String, String>;
+typedef Changes = Map<String, String?>;
+
+/// The existing reader's storage format. No identity, server, or session data
+/// crosses this channel. A book overrides only the page settings it changes.
+class ReadingSettings {
+  ReadingSettings._(this.book, this._values, this._save, this.available);
+  final String? book;
+  final SettingMap _values;
+  final Future<void> Function(Changes) _save;
+  bool available;
+  static const page = {
+    'theme',
+    'textScale',
+    'font',
+    'spacing',
+    'margins',
+    'justify',
+  };
+  static const focus = {
+    'focusWpm',
+    'focusTop',
+    'focusWords',
+    'focusPause',
+    'focusFont',
+  };
+  static Future<void>? _pending;
+  static Future<ReadingSettings> open(
+    String? book, {
+    Future<SettingMap> Function(List<String>) read = host.read,
+    Future<void> Function(Changes) write = host.write,
+  }) async {
+    await _pending;
+    try {
+      return ReadingSettings._(
+        book,
+        await read([
+          for (final k in {...page, ...focus}) 'reader.$k',
+          if (book != null)
+            for (final k in page) 'reader.$k@$book',
+        ]),
+        write,
+        true,
+      );
+    } catch (_) {
+      return ReadingSettings._(book, {}, write, false);
+    }
+  }
+
+  String key(String k) {
+    if (!page.contains(k) && !focus.contains(k)) throw ArgumentError.value(k);
+    return page.contains(k) && book != null ? 'reader.$k@$book' : 'reader.$k';
+  }
+
+  String? get(String k) => _values[key(k)] ?? _values['reader.$k'];
+  bool get customized =>
+      book != null && page.any((k) => _values.containsKey(key(k)));
+  void set(String k, String v) => _apply({key(k): v});
+  void reset({bool promote = false}) {
+    if (!customized) return;
+    final changes = <String, String?>{};
+    for (final k in page) {
+      final own = _values[key(k)];
+      if (own == null) continue;
+      if (promote) changes['reader.$k'] = own;
+      changes[key(k)] = null;
+    }
+    _apply(changes);
+  }
+
+  void _apply(Changes delta) {
+    for (final entry in delta.entries) {
+      final v = entry.value;
+      if (v == null) {
+        _values.remove(entry.key);
+      } else {
+        _values[entry.key] = v;
+      }
+    }
+    if (available) {
+      final task = (_pending ?? Future<void>.value())
+          .then((_) => _save(delta))
+          .catchError((Object _) {
+            available = false;
+          });
+      _pending = task;
+      unawaited(
+        task.whenComplete(() {
+          if (identical(_pending, task)) _pending = null;
+        }),
+      );
+    }
+  }
+
+  Future<void> flush() async => await _pending;
+  int _number(String k, int low, int high, int fallback) {
+    final n = int.tryParse(get(k) ?? '');
+    return n != null && n >= low && n <= high ? n : fallback;
+  }
+
+  int get top => _number('focusTop', 250, 900, 900);
+  int get speed => _number('focusWpm', 150, 900, 300).clamp(150, top);
+  int get words => _number('focusWords', 1, 3, 1);
+  bool get linger => get('focusPause') != 'off';
+  bool get serif => get('font') != 'inter';
+  bool get focusSerif => get('focusFont') != 'inter';
+  bool get justify => get('justify') == 'on';
+  double _decimal(String k, double low, double high, double fallback) {
+    final n = double.tryParse(get(k) ?? '');
+    return n != null && n >= low && n <= high ? n : fallback;
+  }
+
+  double get scale => _decimal('textScale', .5, 2, 1);
+  double get spacing => switch (get('spacing')) {
+    'compact' => .88,
+    'relaxed' => 1.14,
+    'airy' => 1.30,
+    _ => _decimal('spacing', .8, 1.8, 1),
+  };
+  double inset(double normal) => switch (get('margins')) {
+    'narrow' => normal * .56,
+    'wide' => normal * 1.65,
+    _ => _decimal('margins', 8, 120, normal),
+  };
+}

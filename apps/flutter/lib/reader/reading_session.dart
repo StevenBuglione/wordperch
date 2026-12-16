@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/edition.dart';
 import '../data/progress.dart';
+import '../data/reading_settings.dart';
 import '../data/reading_journal.dart';
 import '../domain/text_anchor.dart';
 import '../features/reader/reading_controller.dart';
 
 class ReadingSession extends ChangeNotifier {
-  ReadingSession._(this.editions, this.edition, this.journal);
+  ReadingSession._(this.editions, this.edition, this.journal, this.look) {
+    _refreshLook();
+  }
+  final ReadingSettings look;
   final Editions editions;
   final Edition edition;
   final ReadingJournal journal;
@@ -20,7 +24,10 @@ class ReadingSession extends ChangeNotifier {
   List<RegExpMatch> _words = [];
   Timer? _timer, _pulse;
   int _word = 0;
-  String get word => _words.isEmpty ? '' : _words[_word][0]!;
+  int get _next => (_word + look.words).clamp(0, _words.length);
+  String get word => _words.isEmpty
+      ? ''
+      : _words.sublist(_word, _next).map((m) => m[0]).join(' ');
   bool get playing => _timer != null;
   double get fraction => text.isEmpty ? 0 : offset / text.length;
 
@@ -39,6 +46,7 @@ class ReadingSession extends ChangeNotifier {
       editions,
       edition,
       ReadingJournal(progress, place),
+      await ReadingSettings.open(id),
     );
     try {
       final section = edition.chapters.indexOf(
@@ -86,12 +94,25 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void pace(int next) {
-    wpm = next.clamp(150, 900);
+    wpm = next.clamp(150, look.top);
+    look.set("focusWpm", wpm.toString());
     notifyListeners();
   }
 
-  void font(int next) {
-    prefs.font = next.clamp(-2, 5);
+  void _refreshLook() {
+    wpm = look.speed;
+    prefs.font = ((look.scale - 1) * 10).round().clamp(-2, 5);
+  }
+
+  void adjust(String key, String value) {
+    look.set(key, value);
+    _refreshLook();
+    notifyListeners();
+  }
+
+  void defaults({bool promote = false}) {
+    look.reset(promote: promote);
+    _refreshLook();
     notifyListeners();
   }
 
@@ -131,21 +152,24 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void _schedule() {
-    _timer = Timer(Duration(milliseconds: (60000 / wpm).round()), () {
-      final end = _word + 1 < _words.length
-          ? _words[_word + 1].start
-          : text.length;
-      unawaited(journal.observe(href, text, offset, end));
-      offset = end;
-      changed = true;
-      if (_word + 1 < _words.length) {
-        _word++;
-        _schedule();
-      } else {
-        _timer = null;
-      }
-      notifyListeners();
-    });
+    final next = _next;
+    final delay = look.linger && RegExp(r'[.,;:!?…]$').hasMatch(word) ? .45 : 0;
+    _timer = Timer(
+      Duration(milliseconds: (60000 * (next - _word + delay) / wpm).round()),
+      () {
+        final end = next < _words.length ? _words[next].start : text.length;
+        unawaited(journal.observe(href, text, offset, end));
+        offset = end;
+        changed = true;
+        if (next < _words.length) {
+          _word = next;
+          _schedule();
+        } else {
+          _timer = null;
+        }
+        notifyListeners();
+      },
+    );
   }
 
   Future<bool> save() async {
