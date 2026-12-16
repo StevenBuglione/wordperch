@@ -102,7 +102,7 @@ void main() {
         );
         await t.pumpWidget(ReaderApplication(api));
         await t.pumpAndSettle();
-        await click(t, 'The Lantern');
+        await click(t, d.couch ? 'About the book' : 'The Lantern');
         expect(find.text('Download original'), findsNothing);
         expect(find.textContaining('Borrowed from Gale until'), findsOneWidget);
         await click(t, 'Book actions');

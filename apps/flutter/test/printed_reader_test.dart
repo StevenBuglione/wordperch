@@ -86,7 +86,7 @@ void main() {
           ReaderApplication(fixture(layout: layout, tv: d.couch)),
         );
         await t.pumpAndSettle();
-        await click(t, 'Resume reading');
+        await click(t, 'Continue reading');
         if (layout == 'pdf') {
           await click(t, 'Display');
           await t.tap(find.text('Original pages'));

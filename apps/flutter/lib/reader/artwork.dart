@@ -5,45 +5,41 @@ import '../ui/cover_light.dart';
 import 'library_session.dart';
 
 class BookCover extends StatelessWidget {
-  const BookCover(this.session, this.book, this.height, {super.key});
+  const BookCover(
+    this.session,
+    this.book,
+    this.height, {
+    this.lifted = false,
+    super.key,
+  });
+  final bool lifted;
   final LibrarySession session;
   final CatalogBook book;
   final double height;
   @override
   Widget build(BuildContext context) {
-    final width = height * .675;
-    final fallback = ToneScope(
-      Tones.dark,
-      child: Container(
-        padding: EdgeInsets.all(width * .09),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(
-                const Color(0xff27333e),
-                const Color(0xff744231),
-                book.title.codeUnits.fold<int>(0, (n, c) => n + c) % 37 / 36,
-              )!,
-              const Color(0xff141416),
-            ],
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(height: 1, color: gold),
-            const Spacer(),
-            text(book.title, width * .144, book: true, lines: 3),
-            gap(9),
-            if (book.author != null)
-              text(book.author!, width * .083, color: muted, lines: 2),
-            const Spacer(),
-            Container(width: width * .28, height: 1, color: gold),
-          ],
-        ),
+    final width = height * (lifted ? .704 : .675);
+    final longest = book.title
+        .split(' ')
+        .fold<int>(1, (n, word) => word.length > n ? word.length : n);
+    final size = (width * 1.6 / longest).clamp(0.0, width * .16);
+    final fallback = Container(
+      padding: EdgeInsets.all(width * .10),
+      alignment: Alignment.bottomLeft,
+      color: Tones.of(context) == Tones.paper
+          ? const Color(0xffe5e1db)
+          : const Color(0xff2c2c2e),
+      child: text(
+        book.title,
+        size,
+        book: true,
+        lines: 5,
+        height: 1.15,
+        color: muted,
       ),
+    );
+    final radius = BorderRadius.circular(
+      lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
     return ExcludeSemantics(
       child: Container(
@@ -52,7 +48,7 @@ class BookCover extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: glass,
-          borderRadius: BorderRadius.circular(height * .037),
+          borderRadius: radius,
           boxShadow: const [
             BoxShadow(
               color: Colors.black45,
@@ -61,6 +57,26 @@ class BookCover extends StatelessWidget {
             ),
           ],
         ),
+        foregroundDecoration:
+            lifted && width >= 90 && !AccessScope.opaque(context)
+            ? BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(color: const Color(0x1fffffff)),
+                gradient: const LinearGradient(
+                  stops: [0, .012, .028, .042, .054, .09, .985, 1],
+                  colors: [
+                    Color(0x3d000000),
+                    Color(0x2effffff),
+                    Color(0x08000000),
+                    Color(0x2e000000),
+                    Color(0x1affffff),
+                    Color(0x00ffffff),
+                    Color(0x00ffffff),
+                    Color(0x29000000),
+                  ],
+                ),
+              )
+            : null,
         child: FutureBuilder(
           future: session.cover(book.id),
           builder: (c, s) => s.data == null
@@ -93,18 +109,7 @@ class BookLight extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      if (Tones.of(context) != Tones.dark)
-        ColoredBox(color: Tones.of(context).canvas)
-      else
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -1.05),
-              radius: 1.35,
-              colors: [Color(0xff2c2a28), base],
-            ),
-          ),
-        ),
+      ColoredBox(color: Tones.of(context).canvas),
       if (book != null && Tones.of(context) == Tones.dark)
         FutureBuilder(
           key: ValueKey(book!.id),

@@ -19,19 +19,15 @@ class Discovery {
       noLibrary = result['noLibrary'] == true,
       notes = items(result, 'notes'),
       catchUp = items(result, 'catchUp'),
+      passageChapter = (result['passage'] as Json?)?['chapter'] as int?,
       passage = (result['passage'] as Json?)?['text'] as String? {
     final reading = booksIn(result, 'reading');
-    // The server removes the hero from the reading row. On a fresh account
-    // featured can also be an unread recommendation without a checkpoint.
+    // An unread recommendation has no checkpoint. Only a book in progress
+    // can become the implicit Ask context.
     final hero = result['featured'] as Json?;
-    askBook = (hero?['progressPercent'] as int? ?? 0) > 0
-        ? CatalogBook.fromJson(hero!)
-        : reading.firstOrNull;
-    featured =
-        hero?['sectionHref'] is String &&
-            (hero?['progressPercent'] as int? ?? 0) < 100
-        ? CatalogBook.fromJson(hero!)
-        : reading.firstOrNull;
+    featured = hero == null ? null : CatalogBook.fromJson(hero);
+    final percent = featured?.percent ?? 0;
+    askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
     final shelves = items(result, 'shelves');
     void add(
       String id,
@@ -80,6 +76,7 @@ class Discovery {
   final bool canRead, offline, noLibrary;
   final List<Json> notes, catchUp;
   final String? passage;
+  final int? passageChapter;
   late final List<CatalogBook> upNext;
   late final CatalogBook? featured, askBook;
   final groups = <String, List<BookRow>>{};

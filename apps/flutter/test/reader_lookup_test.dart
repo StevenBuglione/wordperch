@@ -108,7 +108,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await click(t, 'Resume reading');
+      await click(t, 'Continue reading');
       await click(t, 'X-Ray');
       expect(find.text('Places'), findsOneWidget);
       await t.tap(find.text('River'));
@@ -187,7 +187,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await click(t, 'Resume reading');
+      await click(t, 'Continue reading');
       await click(t, 'X-Ray');
       await t.tap(find.text('Mara'));
       await t.pumpAndSettle();
@@ -214,7 +214,7 @@ void main() {
   testWidgets('no X-Ray for a reader without Intelligence', (t) async {
     await t.pumpWidget(ReaderApplication(fixture(ask: false)));
     await t.pumpAndSettle();
-    await click(t, 'Resume reading');
+    await click(t, 'Continue reading');
     expect(button('X-Ray'), findsNothing);
     expect(button('Find in book'), findsOneWidget);
     await t.pumpWidget(const SizedBox());

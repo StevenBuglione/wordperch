@@ -29,7 +29,7 @@ void main() {
       );
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
-      await click(t, 'Resume reading');
+      await click(t, 'Continue reading');
       expect(asks, d.couch ? 0 : 1);
       expect(button('Talk'), d.couch ? findsNothing : findsOneWidget);
       if (d.couch) {

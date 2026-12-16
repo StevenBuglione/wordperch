@@ -25,8 +25,17 @@ void main() {
       'featured': book,
       'books': [book],
     });
-    expect(fresh.featured, isNull);
-    expect(fresh.groups['recent']!.single.title, 'Recently added');
+    expect(fresh.featured?.id, '1');
+    expect(fresh.askBook, isNull);
+    expect(fresh.groups['recent'], isNull);
+    final finished = Discovery.fromJson({
+      'featured': {...book, 'progressPercent': 100},
+      'reading': [
+        {...book, 'id': '2', 'progressPercent': 12},
+      ],
+    });
+    expect(finished.featured?.id, '1');
+    expect(finished.askBook?.id, '2');
   });
   test('server dwell counts words, long runs and blank ranges', () {
     expect(readingDwell('  \n '), isNull);

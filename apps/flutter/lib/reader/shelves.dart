@@ -1,3 +1,4 @@
+import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'catch_up.dart';
 import 'plugins/views.dart';
@@ -75,12 +76,13 @@ class DiscoveryView extends StatelessWidget {
                   title: Text(context.words.clientLibraryOffline),
                 ),
               if (book != null)
-                BookHero(
+                HomeHero(
                   session,
                   book,
                   () => details(book),
                   home.canRead ? () => read(book) : null,
                   passage: home.passage,
+                  source: home.passageChapter,
                   resume: resume,
                 )
               else
@@ -185,7 +187,7 @@ class BookHero extends StatelessWidget {
       if (book.percent > 0) '${book.percent}%',
       if (minutes != null) '$minutes min left',
     ].join('  ·  ');
-    final cover = BookCover(session, book, size);
+    final cover = BookCover(session, book, size, lifted: true);
     final art = more == null
         ? cover
         : Press(book.title, more!, cover, radius: 12);

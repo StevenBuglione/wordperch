@@ -67,7 +67,7 @@ void main() {
         );
         await t.pumpWidget(ReaderApplication(api));
         await t.pumpAndSettle();
-        await click(t, 'Resume reading');
+        await click(t, 'Continue reading');
         final page = t.state(find.byType(PageBody));
         await click(t, d.couch ? 'Ask about this page' : 'Ask');
         expect(writes, isEmpty);

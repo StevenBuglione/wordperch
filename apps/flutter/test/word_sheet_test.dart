@@ -80,7 +80,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await click(t, 'Resume reading');
+      await click(t, 'Continue reading');
       final text = t.widget<SelectableText>(find.byType(SelectableText).first);
       text.onSelectionChanged!(
         const TextSelection(baseOffset: 2, extentOffset: 6),

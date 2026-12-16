@@ -99,7 +99,7 @@ void main() {
     );
     await t.pumpWidget(ReaderApplication(api));
     await t.pumpAndSettle();
-    await click(t, 'Resume reading');
+    await click(t, 'Continue reading');
     for (var i = 0; i < 50 && button('Look back').evaluate().isEmpty; i++) {
       await click(t, 'Next page');
     }

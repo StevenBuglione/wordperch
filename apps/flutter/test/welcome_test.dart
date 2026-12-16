@@ -81,7 +81,7 @@ void main() {
       await launch();
       if (display == Display.tv) {
         expect(find.text('Start reading'), findsNothing);
-        expect(button('Resume reading'), findsOneWidget);
+        expect(button('Continue reading'), findsOneWidget);
         expect(data.saved, isEmpty);
         return;
       }

@@ -106,7 +106,7 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(ReaderApplication(fixture(tv: d.couch)));
       await t.pumpAndSettle();
-      await click(t, 'Resume reading');
+      await click(t, 'Continue reading');
       await click(t, 'Reading mode');
       await t.ensureVisible(find.text('Listen'));
       await t.tap(find.text('Listen'));

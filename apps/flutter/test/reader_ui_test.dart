@@ -275,7 +275,7 @@ void main() {
     );
     await t.pumpWidget(ReaderApplication(api));
     await t.pumpAndSettle();
-    await click(t, 'Resume reading');
+    await click(t, 'Continue reading');
     final page = t.widget<SelectableText>(find.byType(SelectableText).first);
     page.onSelectionChanged!(
       const TextSelection(baseOffset: 2, extentOffset: 6),
@@ -303,7 +303,7 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      expect(button('Resume reading'), findsOneWidget);
+      expect(button('Continue reading'), findsOneWidget);
       await press(LogicalKeyboardKey.arrowDown);
       await press(LogicalKeyboardKey.select);
       expect(button('Next page'), findsOneWidget);

@@ -113,7 +113,7 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      final resume = find.bySemanticsLabel('Resume reading');
+      final resume = find.bySemanticsLabel('Continue reading');
       await t.tap(resume.first);
       await t.pumpAndSettle();
       for (final k in [up, next, next, select]) {

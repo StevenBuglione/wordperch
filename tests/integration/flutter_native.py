@@ -274,21 +274,19 @@ class Device:
         payload = {"code": code}
         candidate, _ = wp.request("pairings/review", body=payload, session=reader)
         wp.request("pairings/" + candidate["id"] + "/approve", body=payload, session=reader, status=204)
-        self.wait("The Lantern")
+        self.wait("Start reading")
         self.keys("DPAD_DOWN", "DPAD_CENTER")
-        self.wait("Read")
-        self.keys("DPAD_CENTER")
         self.wait("Next page")
         self.keys("DPAD_RIGHT")
         time.sleep(.6)
         self.keys("BACK")
-        self.wait("Resume reading")
+        self.wait("Continue reading")
         edition, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
         location, _ = wp.request(f"editions/{edition['editionId']}/progress", session=reader)
         if location["offset"] <= 0:
             raise AssertionError("The remote did not advance the saved checkpoint")
         self.launch()
-        self.wait("Resume reading")
+        self.wait("Continue reading")
         devices, _ = wp.request("devices", session=reader)
         device, = devices
         remote = "devices/" + device["id"]
@@ -319,7 +317,7 @@ class Device:
         # A fresh launch starts on Home. Follow only the remote, never tap
         # a coordinate, to open the fixture highlight and return to Notes.
         self.launch()
-        self.wait("Resume reading")
+        self.wait("Continue reading")
         self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
         self.wait("Notebook tools")
         self.keys("DPAD_DOWN", "DPAD_CENTER")
