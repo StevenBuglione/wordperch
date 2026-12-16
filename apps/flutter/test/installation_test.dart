@@ -78,6 +78,87 @@ void main() {
       8080,
     );
   });
+  test('only the household TV can restore the legacy local forward', () async {
+    const forwarded = 'http://127.0.0.1:8080';
+    final household = Installations(
+      memory,
+      channel: channel,
+      householdTv: true,
+    );
+    legacy = {'server': forwarded, 'tv': true};
+    expect((await installations.restore()).server, isNull);
+    expect((await household.restore()).server, Uri.parse(forwarded));
+    for (final host in ['localhost', '127.0.0.1']) {
+      final address = 'http://$host:8080';
+      expect(household.entered(address, tv: true).host, host);
+      expect(
+        () => household.entered(address, tv: false),
+        throwsFormatException,
+      );
+      expect(
+        () => installations.entered(address, tv: true),
+        throwsFormatException,
+      );
+    }
+    for (final host in [
+      '[::1]',
+      'localhost.example',
+      '127.0.0.2',
+      'other.example',
+    ]) {
+      expect(
+        () => household.entered('http://$host', tv: true),
+        throwsFormatException,
+      );
+    }
+    legacy = {'tv': true};
+    await household.remember(Uri.parse(forwarded));
+    expect((await household.restore()).server, Uri.parse(forwarded));
+    legacy!['tv'] = false;
+    expect((await household.restore()).server, isNull);
+    await expectLater(household.savedServer(), throwsFormatException);
+  });
+  test('the local TV transfers only an eligible session', () async {
+    const local = 'http://localhost:8080';
+    final household = Installations(
+      memory,
+      channel: channel,
+      householdTv: true,
+    );
+    final display = {
+      ...session,
+      'name': 'wordperch-display',
+      'domain': 'localhost',
+      'path': '/',
+      'secure': false,
+    };
+    legacy = {
+      'server': local,
+      'tv': true,
+      'cookies': jsonEncode([display]),
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'installation') return legacy;
+      expect(call.method, 'finishImport');
+      expect(memory.values[local], legacy!['cookies']);
+      expect(call.arguments, {'server': local, 'cookies': legacy!['cookies']});
+      legacy = null;
+      return true;
+    });
+    final state = await household.restore();
+    expect(state.tv, isTrue);
+    expect(state.server, Uri.parse(local));
+    expect(legacy, isNull);
+    expect(
+      validatedCookies(
+        jsonEncode([
+          {...display, 'secure': true},
+        ]),
+        state.server!,
+      ),
+      isNull,
+    );
+  });
   test('restore, verify, migrate once and sign out', () async {
     final state = await installations.restore();
     expect(state.server.toString(), server);

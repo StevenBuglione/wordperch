@@ -4,8 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 target=${1:-}
 case "$target" in
-  android|emulator|emulator-upgrade|tv-preview|simulator|iphone) ;;
-  *) echo "Usage: $0 android|emulator|emulator-upgrade|tv-preview|simulator|iphone" >&2; exit 2 ;;
+  android|tv-household|emulator|emulator-upgrade|tv-preview|simulator|iphone) ;;
+  *) echo "Usage: $0 android|tv-household|emulator|emulator-upgrade|tv-preview|simulator|iphone" >&2; exit 2 ;;
 esac
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
 if ! command -v flutter >/dev/null; then
@@ -18,7 +18,7 @@ version="$(cat "$root/gradle/wordperch-version.txt")"
 build=${WORDPERCH_BUILD_NUMBER:-201}
 [[ $build =~ ^[1-9][0-9]*$ ]] || exit 2
 case "$target" in
-  android|emulator*|tv-preview)
+  android|tv-household|emulator*|tv-preview)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
       if [[ ! -f build/android-sdk/libexec/android-sdk/platforms/android-37.0/android.jar ]]; then
         nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
@@ -50,7 +50,16 @@ if [[ $platform == android ]]; then
   cp "$root/gradlew" android/
   cp "$root/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
   unset ORG_GRADLE_PROJECT_readerUpgradeTest
-  if [[ $target == android ]]; then
+  if [[ $target == tv-household ]]; then
+    # Apply the existing loopback-only network rule to this staged release only.
+    # Leave every debug source and the account preview out of the release.
+    test ! -e android/app/src/release
+    mkdir -p android/app/src/release/res/xml
+    cp android/app/src/debug/res/xml/loopback.xml android/app/src/release/res/xml/
+    cp android/household/AndroidManifest.xml android/app/src/release/
+    args+=(--dart-define=WORDPERCH_HOUSEHOLD_TV=true)
+  fi
+  if [[ $target == android || $target == tv-household ]]; then
     flutter build apk --release "${args[@]}"
     apk=build/app/outputs/flutter-apk/app-release.apk
   else
