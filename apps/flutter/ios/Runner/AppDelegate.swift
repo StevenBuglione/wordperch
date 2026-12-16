@@ -21,7 +21,7 @@ import UIKit
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
       func displayKey(_ key: String) -> Bool {
-        key.range(of: "^(reader[.](theme|textScale|font|spacing|margins|justify|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
+        key.range(of: "^(reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
       }
       switch call.method {
       case "readDisplay":

@@ -28,6 +28,7 @@ class ReadingSettings {
     'spacing',
     'margins',
     'justify',
+    'dropCaps',
   };
   static const focus = {
     'focusWpm',
@@ -147,6 +148,7 @@ class ReadingSettings {
   bool get linger => get('focusPause') != 'off';
   bool get serif => get('font') != 'inter';
   bool get focusSerif => get('focusFont') != 'inter';
+  bool get dropCaps => get('dropCaps') != 'off';
   bool get justify => get('justify') == 'on';
   double _decimal(String k, double low, double high, double fallback) {
     final n = double.tryParse(get(k) ?? '');

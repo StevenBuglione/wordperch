@@ -231,6 +231,10 @@ Api fixture({
           'text': text,
           'sha256': block['sha256'],
         },
+        'editions/e/markup' => {
+          'href': r.url.queryParameters['href'],
+          'marks': <Json>[],
+        },
         'editions/e/manifest' => {
           ...copy,
           'blocks': [block, ...extra],

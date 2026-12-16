@@ -1,3 +1,5 @@
+import '../data/notes.dart';
+import 'chapter_style.dart';
 import '../data/reader_lookup.dart';
 import '../domain/print_layout.dart';
 import '../data/print_pages.dart';
@@ -18,6 +20,23 @@ class ReadingSession extends ChangeNotifier {
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
   ReadRange? visiblePage;
+  ChapterStyle? markup;
+  late final String _book;
+  List<Json> _decorations = [];
+  Future<void> refreshMarks() async {
+    final anchor = href, generation = _load;
+    final notes = Annotations(editions.api, journal.progress.reader);
+    List<Annotation> entries = [];
+    try {
+      entries = await notes.all(_book);
+    } on ApiFailure catch (e) {
+      if (e.signedOut) return;
+    }
+    if (_closed || generation != _load || anchor != href || imageOnly) return;
+    markup = ChapterStyle(text, _decorations, annotations: entries, href: href);
+    notifyListeners();
+  }
+
   final ReadingSettings look;
   late final images = PrintPages(editions.api, edition.id);
   PrintLayout? print;
@@ -106,6 +125,7 @@ class ReadingSession extends ChangeNotifier {
         series: print?.comic == true ? print!.comicKey(id) : null,
       ),
     );
+    r._book = id;
     r.print = print;
     try {
       if (edition.layout == 'pdf' && r.look.original) {
@@ -155,8 +175,22 @@ class ReadingSession extends ChangeNotifier {
 
   void _setText(String source, int at) {
     text = source;
+    markup = null;
+    _decorations = [];
+    unawaited(_loadStyle(_load, href));
     _words = RegExp(r'\S+').allMatches(text).toList();
     seek(at);
+  }
+
+  Future<void> _loadStyle(int generation, String anchor) async {
+    try {
+      final marks = await editions.markup(edition.id, anchor);
+      if (_closed || generation != _load || anchor != href) return;
+      _decorations = marks;
+    } on ApiFailure catch (e) {
+      if (e.signedOut) return;
+    }
+    if (!_closed && generation == _load && anchor == href) await refreshMarks();
   }
 
   void seek(int at) {

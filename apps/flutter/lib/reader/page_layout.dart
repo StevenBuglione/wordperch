@@ -1,3 +1,4 @@
+import 'chapter_style.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../domain/text_anchor.dart';
@@ -5,41 +6,103 @@ import '../domain/text_anchor.dart';
 /// Page starts are always offsets in the original resource. Reflow never
 /// changes a persisted offset or a citation.
 class PageLayout {
-  PageLayout(this.source, this.style, this.scaler, this.size);
+  PageLayout(
+    this.source,
+    this.style,
+    this.scaler,
+    this.size, {
+    this.markup,
+    this.dropCaps = true,
+    this.justify = false,
+  });
+  final ChapterStyle? markup;
+  final bool dropCaps, justify;
+  double get figureHeight => math.min(size.width * .62, size.height * .55);
+  List<Figure> pictures(int start, int end) => [
+    for (final f in markup?.figures ?? const <Figure>[])
+      if (f.at >= start && (f.at < end || end == source.length && f.at == end))
+        f,
+  ];
+  TextSpan span(int start, int end) =>
+      markup?.span(start, end, style, dropCaps) ??
+      TextSpan(text: source.substring(start, end), style: style);
+  TextAlign get alignment => justify ? TextAlign.justify : TextAlign.start;
   final String source;
   final TextStyle style;
   final TextScaler scaler;
   final Size size;
   final List<int> _breaks = [0];
 
+  // Reserve picture space independently of glyph offsets. A figure followed
+  // by text shares a page with its neighbors when both fit.
   int _next(int start) {
-    final stop = math.min(source.length, start + 8192);
-    final end = validOffsets(source, start, stop) ? stop : stop - 1;
-    final p = TextPainter(
-      text: TextSpan(text: source.substring(start, end), style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-    )..layout(maxWidth: math.max(1, size.width - 1));
-    try {
-      if (p.height < size.height - 2) return end;
-      var height = 0.0;
-      for (final line in p.computeLineMetrics()) {
-        if (height + line.height > size.height - 3) {
-          final offset = p
-              .getPositionForOffset(Offset(0, line.baseline))
-              .offset;
-          final at =
-              start + p.getLineBoundary(TextPosition(offset: offset)).start;
-          if (at > start && validOffsets(source, start, at)) return at;
-          break;
+    final limit = math.min(source.length, start + 8192);
+    final end = validOffsets(source, start, limit) ? limit : limit - 1;
+    final art = pictures(start, end);
+    final cuts = <int>{start, ...art.map((f) => f.at), end}.toList()..sort();
+    double room = size.height - 3;
+    for (int j = 0; j + 1 < cuts.length; j++) {
+      final from = cuts[j], to = cuts[j + 1];
+      final before = art.any((f) => f.at == from);
+      final after = to == source.length && art.any((f) => f.at == to);
+      if (before || after) {
+        final reserve = figureHeight;
+        if (room < reserve + style.fontSize! * 1.6 && from > start) {
+          return _breakBefore(start, from);
         }
-        height += line.height;
+        room -= reserve;
       }
-      return start + source.substring(start, end).characters.first.length;
-    } finally {
-      p.dispose();
+      final painter = measure(from, to);
+      try {
+        if (painter.height <= room) {
+          room -= painter.height;
+          continue;
+        }
+        double height = 0;
+        for (final line in painter.computeLineMetrics()) {
+          if (height + line.height > room) {
+            final offset = painter
+                .getPositionForOffset(Offset(0, line.baseline))
+                .offset;
+            final at =
+                from +
+                painter.getLineBoundary(TextPosition(offset: offset)).start;
+            if (at > start && validOffsets(source, start, at)) {
+              return _breakBefore(start, at);
+            }
+            break;
+          }
+          height += line.height;
+        }
+        if (from > start) return _breakBefore(start, from);
+        return start + source.substring(start, end).characters.first.length;
+      } finally {
+        painter.dispose();
+      }
     }
+    return end;
   }
+
+  int _breakBefore(int start, int at) {
+    final decorations = markup;
+    if (decorations == null) return at;
+    for (final h in decorations.styles) {
+      if (h.kind == 'heading' &&
+          h.start > start &&
+          h.end <= at &&
+          at - h.end <= 2) {
+        return h.start;
+      }
+    }
+    return at;
+  }
+
+  TextPainter measure(int start, int end) => TextPainter(
+    text: span(start, end),
+    textAlign: alignment,
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  )..layout(maxWidth: math.max(1, size.width - 1));
 
   ({int start, int end, int previous}) page(int position) {
     if (source.isEmpty) return (start: 0, end: 0, previous: 0);

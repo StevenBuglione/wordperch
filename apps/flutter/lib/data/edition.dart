@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'api.dart';
@@ -127,12 +128,20 @@ class Editions {
     return result.toString();
   }
 
+  Future<Uint8List> illustration(String edition, String path) async =>
+      (await api.call(
+        Operation.readerBookImage,
+        path: {'edition': edition},
+        query: {'path': path},
+      )).bytes;
+
   Future<List<Json>> markup(String edition, String href) async {
     final data = await api.get(
       Operation.readerChapterMarkup,
       path: {'edition': edition},
       query: {'href': href},
     );
+    if (data['href'] != href) throw const ApiFailure(409, 'edition_changed');
     return (data['marks'] as List? ?? const []).cast<Json>();
   }
 }

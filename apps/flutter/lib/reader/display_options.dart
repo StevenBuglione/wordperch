@@ -172,6 +172,11 @@ class DisplayOptions extends StatelessWidget {
               'wide': 'Wide',
             }, 'normal'),
             SwitchListTile(
+              title: const Text('Drop caps'),
+              value: look.dropCaps,
+              onChanged: (v) => r.adjust('dropCaps', v ? 'on' : 'off'),
+            ),
+            SwitchListTile(
               title: const Text('Justify text'),
               value: look.justify,
               onChanged: (v) => r.adjust('justify', v ? 'on' : 'off'),

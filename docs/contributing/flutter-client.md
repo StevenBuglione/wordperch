@@ -2,6 +2,10 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Ebook layout
+
+`python3 tests/integration/flutter_markup.py` opens the checked-in EPUB, Kobo EPUB, FB2 and zipped FB2 fixtures. It follows footnotes and checks the illustrations served with the edition. The same source spans drive Flutter text measurement and selection. Footnote markers, emphasis, headings, chapter openings and saved highlights retain their original UTF-16 positions. Image requests stay on the reader or paired-display route for the current edition. The Kindle fixtures contain headers only and are not readable books.
+
 ## Finding a passage and X-Ray
 
 Run `python3 tests/integration/flutter_lookup.py` with the release browser build. The synthetic book repeats two names so the Kotlin index has enough mentions. The test checks that saving one person creates the original `#xray` annotation, then follows a search result and compares the new server checkpoint with the annotation anchor. The phone check also selects a word, reads a definition from the temporary dictionary and verifies the original offsets and `#word` note. The translation probe expects a missing-account response. No provider is needed.

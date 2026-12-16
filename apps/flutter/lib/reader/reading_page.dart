@@ -164,7 +164,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       );
       return;
     }
-    await showPage<bool>(
+    final saved = await showPage<bool>(
       context,
       AnnotationEditor(
         widget.session.notes,
@@ -178,6 +178,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         ),
       ),
     );
+    if (mounted && saved == true) await r.refreshMarks();
   }
 
   @override
