@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -10,7 +11,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
-Api fixture({bool ask = true}) {
+Api fixture({bool ask = true, bool tv = false}) {
   final book = {
     'title': 'The Lantern',
     'id': 'test',
@@ -37,12 +38,17 @@ Api fixture({bool ask = true}) {
   };
   return Api(
     Uri.parse('https://example.test'),
+    isDisplay: tv,
     client: MockClient((r) async {
-      final path = r.url.path.substring('/api/v2/'.length);
-      if (path.endsWith('cover')) return http.Response('', 404);
+      final path = r.url.path
+          .substring('/api/v2/'.length)
+          .replaceFirst(RegExp('^display/'), '');
+      if (path.endsWith('cover') || path.startsWith('covers/')) {
+        return http.Response('', 404);
+      }
       if (path.endsWith('progress')) return http.Response('', 204);
       final data = switch (path) {
-        'me' => {
+        'me' || 'display' => {
           'id': 'u',
           'name': 'Reader',
           'role': 'reader',
@@ -66,6 +72,16 @@ Api fixture({bool ask = true}) {
           ],
         },
         'books/test/prepare' => copy,
+        'books/test/open' => {
+          ...copy,
+          'title': 'The Lantern',
+          'href': 'a',
+          'sections': [
+            {'href': 'a'},
+          ],
+          'text': text,
+          'sha256': block['sha256'],
+        },
         'editions/e/manifest' => {
           ...copy,
           'blocks': [block],
@@ -81,6 +97,31 @@ Api fixture({bool ask = true}) {
 }
 
 void main() {
+  for (final density in [1.0, 2.0]) {
+    testWidgets('TV remote reads at density $density', (t) async {
+      t.view.devicePixelRatio = density;
+      t.view.physicalSize = const Size(1920, 1080);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture(tv: true)));
+      await t.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey key) async {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+      }
+
+      expect(button('Resume reading'), findsOneWidget);
+      await press(LogicalKeyboardKey.arrowDown);
+      await press(LogicalKeyboardKey.select);
+      expect(button('Next page'), findsOneWidget);
+      expect(find.text("0%"), findsOneWidget);
+      await press(LogicalKeyboardKey.arrowRight);
+      expect(find.text("0%"), findsNothing);
+      await press(LogicalKeyboardKey.arrowLeft);
+      expect(find.text("0%"), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   for (final display in Display.values) {
     testWidgets('connected reader ${display.name}', (t) async {
       t.view.devicePixelRatio = 1;

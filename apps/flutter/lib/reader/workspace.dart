@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'pairing.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/catalog.dart';
@@ -34,10 +36,27 @@ class Workspace extends StatefulWidget {
 
 class _Workspace extends State<Workspace> {
   late final session = LibrarySession(widget.access, widget.reader);
+  Timer? watcher;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.access.api.isDisplay) {
+      watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
+        try {
+          final current = await widget.access.restore();
+          if (mounted && current?.id != widget.reader.id) widget.exit();
+        } catch (_) {
+          /* A transient outage leaves the session intact. */
+        }
+      });
+    }
+  }
+
   final used = {Destination.home};
   var selected = Destination.home;
   @override
   void dispose() {
+    watcher?.cancel();
     session.dispose();
     super.dispose();
   }
@@ -78,7 +97,9 @@ class _Workspace extends State<Workspace> {
             ),
             ListTile(
               leading: const Icon(Icons.logout),
-              title: const Text('Sign out'),
+              title: Text(
+                widget.access.api.isDisplay ? 'Disconnect TV' : 'Sign out',
+              ),
               onTap: () => Navigator.pop(c, 'exit'),
             ),
           ],
@@ -241,6 +262,12 @@ class _Settings extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
+            if (!session.api.isDisplay)
+              ListTile(
+                leading: const Icon(Icons.tv),
+                title: const Text('Devices'),
+                onTap: () => showPage<void>(context, DevicesPage(session.api)),
+              ),
             ListTile(
               leading: const Icon(Icons.devices_outlined),
               title: const Text('Server'),

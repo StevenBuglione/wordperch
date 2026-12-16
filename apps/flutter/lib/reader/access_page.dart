@@ -13,7 +13,9 @@ class AccessPage extends StatefulWidget {
     this.open, {
     super.key,
     this.navigate,
+    this.changeServer,
   });
+  final VoidCallback? changeServer;
   final Access access;
   final Entrance entry;
   final ValueChanged<ReaderIdentity> open;
@@ -230,6 +232,11 @@ class _AccessPage extends State<AccessPage> {
                       TextButton(
                         onPressed: () => setState(() => invite = true),
                         child: const Text('I have an invitation'),
+                      ),
+                    if (widget.changeServer != null)
+                      TextButton(
+                        onPressed: widget.changeServer,
+                        child: const Text('Change server'),
                       ),
                     if (widget.access.browser)
                       TextButton(

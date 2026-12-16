@@ -1,3 +1,5 @@
+import 'television.dart';
+import 'pairing.dart';
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
 import 'package:flutter/foundation.dart';
@@ -16,11 +18,13 @@ class ReaderApplication extends StatefulWidget {
     this.api, {
     super.key,
     this.navigate,
+    this.changeServer,
     this.browser = kIsWeb,
   });
   final Api api;
   final ValueChanged<Uri>? navigate;
   final bool browser;
+  final VoidCallback? changeServer;
   @override
   State<ReaderApplication> createState() => _ReaderApplication();
 }
@@ -41,7 +45,9 @@ class _ReaderApplication extends State<ReaderApplication> {
     final identity = await access.restore();
     return (
       reader: identity,
-      entrance: identity == null ? await access.entrance() : null,
+      entrance: identity == null && !widget.api.isDisplay
+          ? await access.entrance()
+          : null,
     );
   }
 
@@ -69,6 +75,8 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
+    builder: (c, child) =>
+        widget.api.isDisplay ? Television(child: child!) : child!,
     title: 'WordPerch',
     localizationsDelegates: const [
       AppFlowyEditorLocalizations.delegate,
@@ -94,18 +102,27 @@ class _ReaderApplication extends State<ReaderApplication> {
     ),
     home: Scaffold(
       body: SafeArea(
-        child: Pending(start, (s) {
-          if (s.reader case final reader?) {
-            widget.api.onUnauthorized = reset;
-            return Workspace(access, reader, reset);
-          }
-          return AccessPage(
-            access,
-            s.entrance!,
-            reset,
-            navigate: widget.navigate,
-          );
-        }, retry: reset),
+        child: Pending(
+          start,
+          (s) {
+            if (s.reader case final reader?) {
+              widget.api.onUnauthorized = reset;
+              return Workspace(access, reader, reset);
+            }
+            if (widget.api.isDisplay) {
+              return PairScreen(widget.api, reset, widget.changeServer);
+            }
+            return AccessPage(
+              access,
+              s.entrance!,
+              reset,
+              navigate: widget.navigate,
+              changeServer: widget.changeServer,
+            );
+          },
+          retry: reset,
+          alternative: widget.changeServer,
+        ),
       ),
     ),
   );

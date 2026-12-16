@@ -24,6 +24,7 @@ Future<void> chapters(
             ListTile(
               title: Text('Chapter ${i + 1}'),
               selected: i == r.section,
+              autofocus: displayOf(c).couch && i == r.section,
               trailing: i == r.section ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(c, i),
             ),
@@ -50,6 +51,7 @@ class ReadingTools extends StatelessWidget {
               next ? Icons.center_focus_strong : Icons.menu_book_outlined,
             ),
             title: Text(next ? 'Focus' : 'Page'),
+            autofocus: displayOf(context).couch && r.focus == next,
             trailing: r.focus == next ? const Icon(Icons.check) : null,
             onTap: () {
               r.mode(next);
@@ -130,7 +132,14 @@ class ReadingTools extends StatelessWidget {
               size: side,
               flat: true,
             ),
-            action('X-Ray', null, () => xray(context), size: side, flat: true),
+            action(
+              'X-Ray',
+              null,
+              () => xray(context),
+              tv: d.couch,
+              size: side,
+              flat: true,
+            ),
             circle(
               'Display',
               Icons.text_fields,
@@ -167,6 +176,7 @@ class ReadingTools extends StatelessWidget {
           Icons.play_arrow_rounded,
           r.toggle,
           size: side + 14,
+          first: d.couch,
           primary: true,
         ),
         gap(12),

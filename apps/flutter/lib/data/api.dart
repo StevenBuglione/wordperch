@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'operation.g.dart';
+import 'paired_routes.dart';
 export 'operation.g.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -55,6 +56,7 @@ class Api {
   Api(
     this.server, {
     required http.Client client,
+    this.isDisplay = false,
     SessionCookies? cookies,
     this.timeout = const Duration(seconds: 30),
   }) : _client = client,
@@ -69,6 +71,7 @@ class Api {
     }
   }
   final Uri server;
+  final bool isDisplay;
   final http.Client _client;
   final SessionCookies? _cookies;
   final Duration timeout;
@@ -136,6 +139,7 @@ class Api {
     int limit = 32 * 1024 * 1024,
   }) async {
     if (_closed) throw const ApiFailure(0, 'cancelled');
+    if (isDisplay) op = forDisplay(op);
     final uri = address(op, path: path, query: query);
     final abort = Completer<void>();
     _inFlight.add(abort);
@@ -149,7 +153,7 @@ class Api {
       headers['content-type'] = 'application/json; charset=utf-8';
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }
-    if (reader != null) {
+    if (reader != null && !isDisplay) {
       headers[op == Operation.saveCheckpoint
               ? 'WordPerch-Reader'
               : 'X-WordPerch-Reader'] =
@@ -227,7 +231,7 @@ class Api {
   }
 
   Future<void> signOut() async {
-    await call(Operation.signOut);
+    await call(isDisplay ? Operation.disconnectDisplay : Operation.signOut);
     await _cookies?.clear();
   }
 

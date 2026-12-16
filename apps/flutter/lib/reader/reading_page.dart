@@ -177,12 +177,22 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   return CallbackShortcuts(
                     bindings: {
                       const SingleActivator(LogicalKeyboardKey.escape): close,
+                      if (d.couch && r.playing) ...{
+                        const SingleActivator(LogicalKeyboardKey.select):
+                            r.pause,
+                        const SingleActivator(LogicalKeyboardKey.enter):
+                            r.pause,
+                      },
+                      if (r.focus)
+                        const SingleActivator(
+                          LogicalKeyboardKey.mediaPlayPause,
+                        ): r.toggle,
                       if (r.focus)
                         const SingleActivator(LogicalKeyboardKey.space):
                             r.toggle,
                     },
                     child: Focus(
-                      autofocus: true,
+                      autofocus: !d.couch || r.focus,
                       child: ColoredBox(
                         color: r.playing ? Colors.black : base,
                         child: Column(

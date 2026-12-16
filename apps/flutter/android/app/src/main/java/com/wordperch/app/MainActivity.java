@@ -1,0 +1,43 @@
+package com.wordperch.app;
+
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import androidx.annotation.NonNull;
+import io.flutter.embedding.android.FlutterActivity;
+import io.flutter.embedding.engine.FlutterEngine;
+import io.flutter.plugin.common.MethodChannel;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public class MainActivity extends FlutterActivity {
+    @Override
+    public void configureFlutterEngine(@NonNull FlutterEngine engine) {
+        super.configureFlutterEngine(engine);
+        SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
+        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
+            .setMethodCallHandler((call, result) -> {
+                switch (call.method) {
+                    case "installation":
+                        Map<String, Object> state = new HashMap<>();
+                        state.put("server", prefs.getString("server", null));
+                        state.put("cookies", prefs.getString("session.cookies", null));
+                        state.put("transferred", prefs.getBoolean("wordperch.transferred", false));
+                        state.put("tv", getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK));
+                        result.success(state);
+                        break;
+                    case "finishImport":
+                        if (!Objects.equals(prefs.getString("server", null), call.argument("server"))
+                            || !Objects.equals(prefs.getString("session.cookies", null), call.argument("cookies"))) {
+                            result.success(false);
+                            return;
+                        }
+                        result.success(prefs.edit().putString("session.cookies", "[]")
+                            .putBoolean("wordperch.transferred", true).commit());
+                        break;
+                    default:
+                        result.notImplemented();
+                }
+            });
+    }
+}

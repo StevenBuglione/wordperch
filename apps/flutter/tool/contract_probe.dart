@@ -1,3 +1,5 @@
+import 'package:wordperch_playground/data/pairing.dart';
+import 'package:wordperch_playground/data/access.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
@@ -107,6 +109,8 @@ Future<void> main(List<String> args) async {
       'persisted edit',
     );
     check((await notes.revisions(edit)).length >= 2, 'history');
+    stage = 'display pairing';
+    await verifyPairing(api, server, id);
     stage = 'logout';
     await accounts.signOut();
     check(vault.data == null, 'local logout');
@@ -124,5 +128,70 @@ Future<void> main(List<String> args) async {
     rethrow;
   } finally {
     api.close();
+  }
+}
+
+Future<void> verifyPairing(Api reader, Uri server, String book) async {
+  final phone = Pairing(reader);
+  final vault = _Memory();
+  Api connect() => Api(
+    server,
+    client: http.Client(),
+    isDisplay: true,
+    cookies: NativeSession(server.origin, vault),
+  );
+  var display = connect();
+  try {
+    final tv = Pairing(display);
+    final offer = await tv.request('Sample display');
+    check(await tv.exchange(offer) == null, 'before approval');
+    final code = offer['code'] as String;
+    final candidate = await phone.review(code);
+    check(candidate['name'] == 'Sample display', 'name');
+    await phone.approve(candidate['id'] as String, code);
+    final device = await tv.exchange(offer);
+    check(device != null, 'exchange');
+    display.close();
+    display = connect();
+    final access = Access(display, browser: false);
+    final id = (await access.restore())!.id;
+    check(id == device!['id'], 'restore display');
+    check((await phone.devices()).any((d) => d['id'] == id), 'devices');
+    check(
+      (await Catalog(display).page()).books.any((b) => b.id == book),
+      'TV library',
+    );
+    final editions = Editions(display);
+    final e = await editions.prepare(book);
+    final href = e.chapters.single;
+    final story = await editions.chapter(e, href);
+    check(story.contains('lantern'), 'TV chapter');
+    final journal = Progress(display, e.id, id);
+    final current = await journal.current();
+    final result = await journal.save(
+      href: href,
+      offset: 25,
+      revision: current?.revision ?? 0,
+    );
+    check(!result.moved && result.current?.offset == 25, 'TV save');
+    final conflict = await journal.save(
+      href: href,
+      offset: 40,
+      revision: current?.revision ?? 0,
+    );
+    check(conflict.moved && conflict.current?.offset == 25, 'TV stale');
+    await phone.revoke(id);
+    check(await access.restore() == null, 'TV revoked');
+    try {
+      await Catalog(display).page();
+      throw StateError('Revoked screen could read');
+    } on ApiFailure catch (e) {
+      check(e.status == 401 || e.status == 403, 'revoke status');
+    }
+    print(
+      'Display pairing, approval, restore, catalog, reading, stale save and revocation passed.',
+    );
+  } finally {
+    display.close();
   }
 }

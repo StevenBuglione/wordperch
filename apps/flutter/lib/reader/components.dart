@@ -3,9 +3,20 @@ import '../data/api.dart';
 import '../kit.dart';
 import '../presets.dart';
 
+class DisplayScope extends InheritedWidget {
+  const DisplayScope(this.tv, {required super.child, super.key});
+  final bool tv;
+  @override
+  bool updateShouldNotify(DisplayScope old) => old.tv != tv;
+}
+
 Display displayOf(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
-  return Display.fromSize(size.width, size.height);
+  return Display.fromSize(
+    size.width,
+    size.height,
+    tv: context.dependOnInheritedWidgetOfExactType<DisplayScope>()?.tv ?? false,
+  );
 }
 
 String humanError(Object e) {
@@ -25,10 +36,16 @@ String humanError(Object e) {
 }
 
 class Pending<T> extends StatelessWidget {
-  const Pending(this.future, this.content, {super.key, this.retry});
+  const Pending(
+    this.future,
+    this.content, {
+    super.key,
+    this.retry,
+    this.alternative,
+  });
   final Future<T> future;
   final Widget Function(T) content;
-  final VoidCallback? retry;
+  final VoidCallback? retry, alternative;
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,
@@ -36,16 +53,22 @@ class Pending<T> extends StatelessWidget {
       if (s.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator.adaptive());
       }
-      if (s.hasError) return Notice(humanError(s.error!), retry: retry);
+      if (s.hasError) {
+        return Notice(
+          humanError(s.error!),
+          retry: retry,
+          alternative: alternative,
+        );
+      }
       return content(s.data as T);
     },
   );
 }
 
 class Notice extends StatelessWidget {
-  const Notice(this.message, {super.key, this.retry});
+  const Notice(this.message, {super.key, this.retry, this.alternative});
   final String message;
-  final VoidCallback? retry;
+  final VoidCallback? retry, alternative;
   @override
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
@@ -57,6 +80,10 @@ class Notice extends StatelessWidget {
           if (retry != null) ...[
             gap(20),
             action('Try again', Icons.refresh, retry!),
+          ],
+          if (alternative != null) ...[
+            gap(12),
+            action("Change server", Icons.dns_outlined, alternative!),
           ],
         ],
       ),

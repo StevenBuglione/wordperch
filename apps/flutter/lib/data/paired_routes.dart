@@ -1,0 +1,38 @@
+import 'operation.g.dart';
+
+/// A paired screen must never fall back to a reader or administrator route.
+Operation forDisplay(Operation operation) {
+  if (operation.path.startsWith('/api/v2/display/') ||
+      operation.path == '/api/v2/display') {
+    return operation;
+  }
+  return switch (operation) {
+    Operation.requestDisplayPairing ||
+    Operation.cancelDisplayPairing ||
+    Operation.exchangeDisplayPairing ||
+    Operation.capabilities => operation,
+    Operation.readerHome => Operation.displayHome,
+    Operation.readerShelf => Operation.displayShelf,
+    Operation.bookCover => Operation.getDisplayCoversId,
+    Operation.readerBookDetail => Operation.displayBookDetail,
+    Operation.readerBookNotes => Operation.displayBookNotes,
+    Operation.readerNotebook => Operation.displayNotebook,
+    Operation.readerAddNote => Operation.postDisplayBooksIdNotes,
+    Operation.readerPreferences => Operation.displayPreferences,
+    Operation.readerChangePreferences => Operation.displayChangePreferences,
+    Operation.listReaderAiThreads => Operation.listDisplayAiThreads,
+    Operation.createReaderAiThread => Operation.createDisplayAiThread,
+    Operation.sendReaderAiMessage => Operation.sendDisplayAiMessage,
+    Operation.readReaderAiThread => Operation.readDisplayAiThread,
+    Operation.stopReaderAiThread => Operation.stopDisplayAiThread,
+    Operation.readerAiModels => Operation.displayAiModels,
+    Operation.getCheckpoint => Operation.getDisplayEditionsEditionProgress,
+    Operation.startReadingWriter =>
+      Operation.postDisplayEditionsEditionReadRangesWriter,
+    Operation.releaseReadingWriter =>
+      Operation.deleteDisplayEditionsEditionReadRangesWriterEpoch,
+    Operation.acknowledgeReading =>
+      Operation.postDisplayEditionsEditionReadRanges,
+    _ => throw UnsupportedError('Unavailable on a shared display'),
+  };
+}

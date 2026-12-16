@@ -67,7 +67,7 @@ class _NotebookPage extends State<NotebookPage> {
       : {'before': '${last["createdAt"]}', 'afterId': last['id'] as String};
   Future<void> open(Json note) async {
     final book = note['bookId'] as String?;
-    if (book != null) {
+    if (book != null && !widget.session.api.isDisplay) {
       try {
         final latest = await widget.session.notes.all(book);
         final original = latest.where((n) => n.id == note['id']).firstOrNull;

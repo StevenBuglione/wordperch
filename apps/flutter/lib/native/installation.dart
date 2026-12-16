@@ -1,0 +1,149 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../data/native_session.dart';
+import '../data/api.dart';
+
+Uri normalizeServer(String input, {bool allowLoopback = false}) {
+  final server = Uri.tryParse(input.trim());
+  const error = FormatException('Enter a secure WordPerch server address.');
+  if (server == null ||
+      server.host.isEmpty ||
+      !server.hasAuthority ||
+      server.userInfo.isNotEmpty ||
+      server.hasQuery ||
+      server.hasFragment ||
+      !(server.scheme == 'https' ||
+          allowLoopback &&
+              server.scheme == 'http' &&
+              const {'127.0.0.1', 'localhost', '::1'}.contains(server.host))) {
+    throw error;
+  }
+  final path = server.pathSegments.where((v) => v.isNotEmpty).toList();
+  if (path.isNotEmpty && path.last == 'reader') path.removeLast();
+  if (path.any((part) => !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(part))) {
+    throw error;
+  }
+  return server.replace(pathSegments: path);
+}
+
+class Vault implements CookieVault {
+  Vault();
+  // iOS Keychain items can outlive an uninstall. Scope the lookup to the
+  // current installation's preferences, which are removed with the app.
+  late final Future<String> _prefix =
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? const MethodChannel(
+          'wordperch/installation',
+        ).invokeMethod<String>('namespace').then((v) => v!)
+      : Future.value('');
+  static const _storage = FlutterSecureStorage();
+  Future<String> _key(String origin) async =>
+      'wordperch.v2.${sha256.convert(utf8.encode((await _prefix) + origin))}';
+  @override
+  Future<String?> read(String origin) async =>
+      _storage.read(key: await _key(origin));
+  @override
+  Future<void> write(String origin, String? value) async => value == null
+      ? _storage.delete(key: await _key(origin))
+      : _storage.write(key: await _key(origin), value: value);
+}
+
+typedef Installation = ({Uri? server, bool tv});
+
+class Installations {
+  const Installations(
+    this.vault, {
+    this.channel = const MethodChannel('wordperch/installation'),
+    this.allowLoopback = false,
+  });
+  final MethodChannel channel;
+  final CookieVault vault;
+  final bool allowLoopback;
+  static const _last = 'last-server';
+  Future<void> remember(Uri? server) =>
+      vault.write(_last, server?.toString() ?? '');
+  Future<Installation> restore() async {
+    final state = await channel.invokeMapMethod<String, Object?>(
+      'installation',
+    );
+    final previous = state?['server'] as String?;
+    final tv = state?['tv'] == true;
+    final saved = await vault.read(_last);
+    final raw = state?['cookies'] as String?;
+    final transferred = state?['transferred'] == true;
+    if (transferred && raw == null) {
+      // A rollback cleared the old cookie jar (sign out / forget server).
+      // Consume the event only after invalidating the protected session.
+      if (saved != null && saved.isNotEmpty) {
+        await vault.write(
+          normalizeServer(saved, allowLoopback: allowLoopback).origin,
+          null,
+        );
+      }
+      await vault.write(_last, previous ?? '');
+      await _finish(previous, null);
+    }
+    final returned = transferred && raw != '[]';
+    final address = returned ? previous : saved ?? previous;
+    if (address == null || address.isEmpty) return (server: null, tv: tv);
+    final Uri server;
+    try {
+      server = normalizeServer(address, allowLoopback: allowLoopback);
+    } on FormatException {
+      return (server: null, tv: tv);
+    }
+    if (raw != null && previous != null && previous == address) {
+      final validated = validatedCookies(raw, server);
+      if (validated != null) {
+        // A newly written legacy jar after rollback supersedes the old
+        // encrypted copy. Never merge sessions from two different readers.
+        await vault.write(server.origin, validated);
+        if (await vault.read(server.origin) != validated) {
+          throw StateError('Session migration could not be verified.');
+        }
+        await vault.write(_last, address);
+        if (await vault.read(_last) != address) {
+          throw StateError('Server address could not be verified.');
+        }
+        await _finish(previous, raw);
+      }
+    }
+    return (server: server, tv: tv);
+  }
+
+  Future<void> _finish(String? previous, String? raw) async {
+    final removed = await channel.invokeMethod<bool>('finishImport', {
+      'server': previous,
+      'cookies': raw,
+    });
+    if (removed != true) throw StateError('The previous installation changed.');
+  }
+}
+
+String? validatedCookies(String value, Uri server) {
+  try {
+    final parsed = (jsonDecode(value) as List).cast<Json>();
+    if (parsed.isEmpty) return null;
+    for (final c in parsed) {
+      if (c['domain'] != server.host ||
+          !const {
+            'wordperch-reader',
+            'wordperch-display',
+          }.contains(c['name']) ||
+          c['secure'] is! bool ||
+          c['secure'] == true && server.scheme != 'https' ||
+          c['value'] is! String ||
+          !RegExp(r'^[A-Za-z0-9_=.~-]+$').hasMatch(c['value'] as String) ||
+          (c['path'] != '/' && c['path'] != server.path) ||
+          c['expires'] != null && c['expires'] is! int) {
+        return null;
+      }
+    }
+    return jsonEncode(parsed.toList());
+  } on Object {
+    return null;
+  }
+}

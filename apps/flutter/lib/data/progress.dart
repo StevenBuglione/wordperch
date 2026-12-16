@@ -37,6 +37,17 @@ class Progress {
     String? device,
     String? key,
   }) async {
+    if (api.isDisplay) {
+      final reply = await api.get(
+        Operation.putDisplayEditionsEditionProgress,
+        path: path,
+        body: {'href': href, 'offset': offset, 'expectedRevision': revision},
+      );
+      return (
+        moved: reply['saved'] != true,
+        current: _place(reply['checkpoint'] as Json),
+      );
+    }
     final result = await api.call(
       Operation.saveCheckpoint,
       path: path,

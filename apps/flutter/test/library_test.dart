@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/app/navigation.dart';
 import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/main.dart';
+import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'review_test.dart' show button, start;
 

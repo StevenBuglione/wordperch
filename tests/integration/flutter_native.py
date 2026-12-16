@@ -1,0 +1,144 @@
+"""Verify Flutter installs with disposable AVDs and local synthetic data only."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+from xml.etree import ElementTree
+
+from android_emulator import APK, ROOT, emulator_app
+from flutter_contract import reading_server
+
+NATIVE = ROOT / "apps/flutter/build/native"
+APP = "com.wordperch.app"
+
+
+class Device:
+    def __init__(self, adb, wp, tv):
+        self.adb = adb
+        self.wp = wp
+        self.app = APP + (".preview" if tv else "")
+        port = "tcp:" + wp.origin.split(":")[-1]
+        adb("reverse", "--no-rebind", port, port)
+
+    def shell(self, *args):
+        return self.adb("shell", *map(str, args))
+
+    def launch(self, apk=None, rollback=False):
+        self.shell("am", "force-stop", self.app)
+        if apk:
+            flags = ["-d"] if rollback else []
+            result = self.adb("install", "--no-streaming", "-r", *flags, apk)
+            if b"Success" not in result:
+                raise AssertionError("In-place update failed")
+        self.shell("am", "start", "-W", "-n", self.app + "/" + APP + ".MainActivity")
+
+    def wait(self, label, pattern=None):
+        # Flutter builds a semantics tree in response to the first request.
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                if b"dumped to:" not in self.shell("uiautomator", "dump", "/data/local/tmp/wp.xml"):
+                    continue
+                tree = ElementTree.fromstring(self.adb("exec-out", "cat", "/data/local/tmp/wp.xml"))
+            except (ElementTree.ParseError, subprocess.SubprocessError):
+                time.sleep(.3)
+                continue
+            for node in tree.iter("node"):
+                for value in (node.get("text"), node.get("content-desc")):
+                    if value and (value == label if not pattern else re.fullmatch(pattern, value)):
+                        return value, node
+        raise AssertionError("Did not reach " + label)
+
+    def tap(self, label):
+        _, node = self.wait(label)
+        x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+        self.shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
+
+    def keys(self, *buttons):
+        for button in buttons:
+            self.shell("input", "keyevent", button)
+            time.sleep(.4)
+
+    def enter(self, value):
+        time.sleep(.6)
+        self.shell("input", "text", value)
+        self.keys("ENTER")
+
+    def sign_in(self):
+        self.tap("Use an API key instead")
+        self.tap("Paste your Kavita API key")
+        self.enter("synthetic-reader")
+        self.wait("Start reading")
+
+    def upgrade(self):
+        self.launch()
+        self.tap("books.example.com")
+        self.enter(self.wp.origin)
+        self.sign_in()
+        flutter = NATIVE / "emulator-upgrade/reader.apk"
+        for step in ("upgrade", "repeat after rollback"):
+            self.launch(flutter)
+            self.wait("The Lantern")
+            self.wait("Library")
+            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+            if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
+                raise AssertionError("Expected the old cookie jar to be empty")
+            self.launch()
+            self.wait("The Lantern")
+            print("Verified " + step, flush=True)
+            if step == "upgrade":
+                self.launch(APK, rollback=True)
+                self.sign_in()
+
+    def pair(self, book):
+        self.launch()
+        self.wait("Connect to your library")
+        self.keys("DPAD_DOWN", "DPAD_CENTER")
+        self.enter(self.wp.origin)
+        code, _ = self.wait("pairing code", "[A-Z0-9]{8}")
+        wp = self.wp
+        _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+        payload = {"code": code}
+        candidate, _ = wp.request("pairings/review", body=payload, session=reader)
+        wp.request("pairings/" + candidate["id"] + "/approve", body=payload, session=reader, status=204)
+        self.wait("The Lantern")
+        self.keys("DPAD_DOWN", "DPAD_CENTER")
+        self.wait("Read")
+        self.keys("DPAD_CENTER")
+        self.wait("Next page")
+        self.keys("DPAD_RIGHT")
+        time.sleep(.6)
+        self.keys("BACK")
+        self.wait("Resume reading")
+        edition, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
+        location, _ = wp.request(f"editions/{edition['editionId']}/progress", session=reader)
+        if location["offset"] <= 0:
+            raise AssertionError("The remote did not advance the saved checkpoint")
+        self.launch()
+        self.wait("Resume reading")
+        devices, _ = wp.request("devices", session=reader)
+        device, = devices
+        wp.request("devices/" + device["id"], method="DELETE", session=reader, status=204)
+        self.launch()
+        self.wait("Connect this TV")
+        print("Verified pairing, remote reading, restore and revocation", flush=True)
+
+
+def run():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("target", choices=["tv", "upgrade"])
+    tv = parser.parse_args().target == "tv"
+    apk = NATIVE / "emulator/reader.apk" if tv else APK
+    with tempfile.TemporaryDirectory() as tmp, reading_server(flutter=True) as (wp, book):
+        with emulator_app(Path(tmp), tv=tv, apk=apk) as adb:
+            device = Device(adb, wp, tv)
+            if tv:
+                device.pair(book)
+            else:
+                device.upgrade()
+
+
+if __name__ == "__main__":
+    run()

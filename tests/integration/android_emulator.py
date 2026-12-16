@@ -24,13 +24,13 @@ def free_pair():
 
 
 @contextmanager
-def emulator_app(tmp, *, tv):
+def emulator_app(tmp, *, tv, apk=APK):
     image = "android-tv" if tv else "default"
     profile = "tv_1080p" if tv else "pixel_6"
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk")).resolve()
     manager = next((sdk / "cmdline-tools").glob("*/bin/avdmanager"), None)
-    if not manager or not APK.is_file():
-        raise RuntimeError("Build :apps:android:assembleDebug and install Android SDK command line tools first")
+    if not manager or not apk.is_file():
+        raise RuntimeError("Build :apps:android:assembleDebug or the supplied debug APK and install Android SDK command line tools first")
     name = "Study" + uuid4().hex[:12]
     avd, home = tmp / "avd", tmp / "android"
     avd.mkdir()
@@ -68,7 +68,7 @@ def emulator_app(tmp, *, tv):
             time.sleep(1)
         else:
             raise RuntimeError("Disposable Android emulator failed to boot")
-        if b"Success" not in adb("install", "--no-streaming", APK):
+        if b"Success" not in adb("install", "--no-streaming", apk):
             raise RuntimeError("Debug app installation failed")
         yield adb
     finally:

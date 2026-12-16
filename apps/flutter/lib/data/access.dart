@@ -7,15 +7,20 @@ class Access {
   final bool browser;
 
   Future<ReaderIdentity?> restore() async {
-    final response = await api.call(Operation.currentOwner, allow: {401, 403});
+    final response = await api.call(
+      api.isDisplay ? Operation.currentDisplay : Operation.currentOwner,
+      allow: {401, 403},
+    );
     if (response.status != 200) return null;
     final profile = response.object;
     if (profile['role'] == 'instance_administrator') return null;
-    return ReaderIdentity.fromJson(profile);
+    return ReaderIdentity.fromJson(
+      api.isDisplay ? {...profile, 'role': 'display'} : profile,
+    );
   }
 
   Future<Json?> owner() async {
-    if (!browser) return null;
+    if (!browser || api.isDisplay) return null;
     final response = await api.call(Operation.adminOverview, allow: {401, 403});
     return response.status == 200 ? response.object : null;
   }

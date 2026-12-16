@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Build-only. Installation and signing are intentionally separate.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+target=${1:-}
+case "$target" in
+  android|emulator|emulator-upgrade|simulator|iphone) ;;
+  *) echo "Usage: $0 android|emulator|emulator-upgrade|simulator|iphone" >&2; exit 2 ;;
+esac
+export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
+if ! command -v flutter >/dev/null; then
+  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+fi
+cd "$root/apps/flutter"
+out="$PWD/build/native/$target"
+mkdir -p "$out"
+version="$(cat "$root/gradle/wordperch-version.txt")"
+build=${WORDPERCH_BUILD_NUMBER:-201}
+[[ $build =~ ^[1-9][0-9]*$ ]] || exit 2
+case "$target" in
+  android|emulator*)
+    if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
+      if [[ ! -d build/android-sdk/libexec/android-sdk ]]; then
+        nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
+      fi
+      export ANDROID_HOME="$(realpath build/android-sdk/libexec/android-sdk)"
+      export ANDROID_SDK_ROOT="$ANDROID_HOME"
+      export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.project.android.aapt2FromMavenOverride=$ANDROID_HOME/build-tools/36.0.0/aapt2"
+      exec nix shell nixpkgs#jdk17 -c env WP_FLUTTER_JDK=1 "$root/tools/dev/flutter-native" "$target"
+    fi
+    if [[ -n ${WP_FLUTTER_JDK:-} ]]; then
+      export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")"
+    fi
+    platform=android ;;
+  *) platform=ios ;;
+esac
+stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+cp -R lib pubspec.yaml pubspec.lock assets "$stage/"
+rm -f "$stage"/assets/*.jpg
+rsync -a --exclude=.gradle --exclude=.cxx --exclude=local.properties \
+  --exclude=Generated.xcconfig --exclude=flutter_export_environment.sh --exclude=ephemeral \
+  --exclude=Pods --exclude=xcuserdata --exclude=build --exclude=.symlinks --exclude='*.keystore' \
+  --exclude='*.jks' --exclude=key.properties "$platform" "$stage/"
+cd "$stage"
+flutter pub get --enforce-lockfile
+args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart)
+if [[ $platform == android ]]; then
+  cp "$root/gradlew" android/
+  cp "$root/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
+  unset ORG_GRADLE_PROJECT_readerUpgradeTest
+  if [[ $target == android ]]; then
+    flutter build apk --release "${args[@]}"
+    apk=build/app/outputs/flutter-apk/app-release.apk
+  else
+    if [[ $target == emulator-upgrade ]]; then
+      export ORG_GRADLE_PROJECT_readerUpgradeTest=true
+    fi
+    flutter build apk --debug --target-platform=android-x64 "${args[@]}"
+    apk=build/app/outputs/flutter-apk/app-debug.apk
+  fi
+  test -s "$apk"
+  cp "$apk" "$out/reader.tmp"
+  mv "$out/reader.tmp" "$out/reader.apk"
+else
+  if [[ $target == simulator ]]; then
+    flutter build ios --debug --simulator "${args[@]}"
+    product=build/ios/iphonesimulator/Runner.app
+  else
+    flutter build ios --release --no-codesign "${args[@]}"
+    product=build/ios/iphoneos/Runner.app
+  fi
+  test -s "$product/Runner"
+  rm -rf "$out/Runner.previous"
+  if [[ -d "$out/Runner.app" ]]; then mv "$out/Runner.app" "$out/Runner.previous"; fi
+  mv "$product" "$out/Runner.app"
+fi
+echo "Built $version ($build) at $out"

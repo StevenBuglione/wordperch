@@ -4,7 +4,7 @@ import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/app/route_host.dart';
 import 'package:wordperch_playground/catalog/tours.dart';
 import 'package:wordperch_playground/features/ask/companion.dart';
-import 'package:wordperch_playground/main.dart';
+import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'library_test.dart' show visit, click;
 import 'review_test.dart' show button;

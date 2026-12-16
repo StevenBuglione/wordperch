@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/books.dart';
 import 'package:wordperch_playground/kit.dart';
-import 'package:wordperch_playground/main.dart';
+import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 
 Finder button(String name) =>

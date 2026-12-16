@@ -90,8 +90,11 @@ class _PressState extends State<Press> {
       child: FocusableActionDetector(
         autofocus: widget.first,
         mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: (v) => setState(() => focus = v),
+        onShowFocusHighlight: (v) {
+          if (!tv) setState(() => focus = v);
+        },
         onFocusChange: (v) {
+          if (tv && mounted) setState(() => focus = v);
           if (v) {
             Scrollable.ensureVisible(
               context,

@@ -1,6 +1,6 @@
 # Flutter clients
 
-The [server-backed reader](../../docs/contributing/flutter-client.md) builds from `lib/reader_main.dart` with `tools/dev/flutter-reader`. Run it only against disposable test data during migration. The reader and the Playground share UI components, typography and the AppFlowy editor. The Playground has its own entry point and synthetic state.
+The [server-backed reader](../../docs/contributing/flutter-client.md) builds from `lib/reader_main.dart` with `tools/dev/flutter-reader`. Run it only against disposable test data during migration. For Android, TV and Apple development, see the [native build and upgrade checks](../../docs/contributing/flutter-client.md#native-checks). The reader and the Playground share UI components, typography and the AppFlowy editor. The Playground has its own entry point and synthetic state.
 
 ## Flutter Playground
 

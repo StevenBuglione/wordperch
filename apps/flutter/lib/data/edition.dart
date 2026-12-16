@@ -53,6 +53,21 @@ class Edition {
       ),
     );
   }
+  Edition.display(Json data)
+    : id = data['editionId'] as String,
+      title = data['title'] as String,
+      layout = data['layout'] as String?,
+      placeNotice = null {
+    chapters = List.unmodifiable(
+      (data['sections'] as List).cast<Json>().map((s) => s['href'] as String),
+    );
+    final section = data['href'] as String;
+    if (!chapters.contains(section)) {
+      throw const ApiFailure(409, 'edition_changed');
+    }
+    opening = (href: section, text: _verified(data, section));
+  }
+  ({String href, String text})? opening;
   final String id, title;
   final String? layout, placeNotice;
   final _sections = <String, List<Block>>{};
@@ -65,6 +80,11 @@ class Editions {
   final Api api;
 
   Future<Edition> prepare(String id) async {
+    if (api.isDisplay) {
+      return Edition.display(
+        await api.get(Operation.postDisplayBooksIdOpen, path: {'id': id}),
+      );
+    }
     final copy = await api.get(Operation.prepareBook, path: {'id': id});
     final manifest = await api.get(
       Operation.readingManifest,
@@ -88,6 +108,18 @@ class Editions {
   }
 
   Future<String> chapter(Edition edition, String href) async {
+    if (api.isDisplay) {
+      final saved = edition.opening;
+      if (saved != null && saved.href == href) return saved.text;
+      return _verified(
+        await api.get(
+          Operation.getDisplayEditionsEditionSection,
+          path: {'edition': edition.id},
+          query: {'href': href},
+        ),
+        href,
+      );
+    }
     final result = StringBuffer();
     for (final part in edition.blocks(href)) {
       result.write(await block(edition.id, part));
@@ -103,4 +135,13 @@ class Editions {
     );
     return (data['marks'] as List? ?? const []).cast<Json>();
   }
+}
+
+String _verified(Json data, String href) {
+  final text = data['text'] as String;
+  if (data['href'] != href ||
+      data['sha256'] != sha256.convert(utf8.encode(text)).toString()) {
+    throw const ApiFailure(409, 'section_changed');
+  }
+  return text;
 }

@@ -10,7 +10,7 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 | Dart domain | UTF-16 offsets, complete-character boundaries, reattaching places on an edition change, streaks, series gaps and shelf rules, tested against shared examples |
 | Dart data | Scoped HTTP transport, conditional writes, catalog, content integrity, notes and progress. All paths and verbs derive from the checked-in v2 contract. A generated operation does not imply a complete feature. |
 | Browser | Same-origin requests and HttpOnly session storage |
-| Native | Origin-bound cookie store with an injected vault. The integration probe uses ephemeral memory. Platform vaults need separate device checks. |
+| Native | Origin-bound cookie store with an injected vault. The integration probe uses ephemeral memory. The native host uses flutter_secure_storage. Test transfer separately from a fresh sign-in. |
 | Editor | AppFlowy Editor with WordPerch block builders. An annotation’s quoted passage, offsets, revision and text remain separate from structured Notebook documents. |
 
 The client checks edition identity, contiguous block boundaries and the digest of each block before using the text. Saving a location and acknowledging what someone read are separate operations. A stale revision returns the other location to the caller. A retry of an uncertain save uses the original key. A reading writer acknowledges forward batches with an epoch, increasing sequence and operation UUID.
@@ -51,4 +51,35 @@ The browser test signs into the same synthetic account twice. It opens a generat
 - `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Rich document persistence still needs its own contract.
 - `ask_controller.dart` uses the server’s conversation service. Opening the page requests no generation. Qualification of provider sign-in, model execution, streaming, voice and rich answers remains separate.
 
-The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, native storage, downloads, offline recovery, account management, setup and administration are still in progress.
+The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, physical devices, downloads, offline recovery, account management, setup and administration are still in progress.
+
+## Native checks
+
+The default mobile entry point delegates to `lib/native_main.dart`. The Web Playground stays in `lib/playground.dart`. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.
+
+```sh
+tools/dev/flutter-native android
+tools/dev/flutter-native emulator
+tools/dev/flutter-native emulator-upgrade
+tools/dev/gradlew :apps:android:assembleDebug
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upgrade
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
+```
+
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+
+For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
+
+```sh
+tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-native iphone
+tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-native simulator
+tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_apple.py
+```
+
+The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. It removes the devices on exit. This is a Keychain and host check. The packaged server is exercised separately.
+
+### Session transfer
+
+The native channel snapshots the old address and cookie jar. Flutter checks host, path, session type and transport, verifies a protected copy by reading it back, then asks the host to clear the old jar only if the snapshot still matches. The old app sees an empty list after rollback and asks for another sign-in. Reinstalling Flutter imports that newer session. A rollback sign-out clears the former protected session. A fresh iOS install uses a different Keychain namespace. Loopback HTTP is restricted to debug builds.
+
+Keep plugin migrations under review. The current AppFlowy dependency tree uses a keyboard plugin that still requires CocoaPods and Android plugins using the Kotlin Gradle plugin. The Android host uses Java and the Apple host uses Swift. Neither host contains a second reader UI.

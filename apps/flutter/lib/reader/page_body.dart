@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../domain/text_anchor.dart';
 import '../features/reader/word_stage.dart';
 import '../kit.dart';
@@ -112,7 +113,7 @@ class _PageBody extends State<PageBody> {
                   }
                 } else if (page.start > 0) {
                   r.seek(page.previous);
-                } else {
+                } else if (r.section > 0) {
                   widget.load(r.section - 1, -1);
                 }
               }
@@ -131,7 +132,7 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
-              return GestureDetector(
+              final content = GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: (s) {
                   if ((s.primaryVelocity ?? 0).abs() > 100) {
@@ -208,6 +209,23 @@ class _PageBody extends State<PageBody> {
                     ),
                   ],
                 ),
+              );
+              if (!d.couch) return content;
+              return Focus(
+                autofocus: true,
+                onKeyEvent: (node, event) {
+                  if (!node.hasPrimaryFocus || event is KeyUpEvent) {
+                    return KeyEventResult.ignored;
+                  }
+                  final key = event.logicalKey;
+                  if (key == LogicalKeyboardKey.arrowLeft ||
+                      key == LogicalKeyboardKey.arrowRight) {
+                    turn(key == LogicalKeyboardKey.arrowRight);
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: content,
               );
             },
           ),
