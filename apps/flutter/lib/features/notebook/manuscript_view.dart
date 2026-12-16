@@ -17,6 +17,8 @@ class ManuscriptView extends StatelessWidget {
     this.focus,
     this.large = false,
     this.header,
+    this.plainHint,
+    this.autoFocus = false,
     this.footer,
     this.editable = true,
   });
@@ -27,6 +29,11 @@ class ManuscriptView extends StatelessWidget {
   final FocusNode? focus;
   final bool large, editable;
   final Widget? header, footer;
+
+  /// The shipping annotation format stores literal text. Only Playground
+  /// documents can persist rich nodes and Markdown conversions.
+  final String? plainHint;
+  final bool autoFocus;
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
@@ -53,11 +60,14 @@ class ManuscriptView extends StatelessWidget {
           );
     final paragraph = af.BlockComponentConfiguration(
       padding: (_) => const EdgeInsets.symmetric(vertical: 7),
-      placeholderText: (_) => 'Write a thought…',
+      placeholderText: (_) => plainHint ?? 'Write a thought…',
       textStyle: (node, {TextSpan? textSpan}) => styles.text,
     );
     return af.AppFlowyEditor(
       editorState: buffer.state,
+      autoFocus: autoFocus,
+      characterShortcutEvents: plainHint == null ? null : [af.insertNewLine],
+      commandShortcutEvents: plainHint == null ? null : _textCommands,
       editorStyle: style,
       focusNode: focus,
       editorScrollController: scroll,
@@ -82,3 +92,28 @@ class ManuscriptView extends StatelessWidget {
     );
   }
 }
+
+// Formatting shortcuts would silently remove literal characters when the
+// note is projected to the plain-text server format.
+final _textCommands = [
+  af.undoCommand,
+  af.redoCommand,
+  af.backspaceCommand,
+  af.deleteLeftWordCommand,
+  af.deleteLeftSentenceCommand,
+  af.deleteCommand,
+  af.deleteRightWordCommand,
+  ...af.arrowLeftKeys,
+  ...af.arrowRightKeys,
+  ...af.arrowUpKeys,
+  ...af.arrowDownKeys,
+  af.homeCommand,
+  af.endCommand,
+  af.exitEditingCommand,
+  af.pageUpCommand,
+  af.pageDownCommand,
+  af.selectAllCommand,
+  af.copyCommand,
+  ...af.pasteCommands,
+  af.cutCommand,
+];

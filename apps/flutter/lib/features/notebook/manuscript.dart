@@ -68,6 +68,28 @@ class Manuscript extends ChangeNotifier {
     );
   }
 
+  /// UTF-16 offset in the joined paragraph text used by shipping notes.
+  int get plainCursor {
+    final pos = (state.selection ?? _remembered)?.end;
+    if (pos == null || pos.path.length != 1 || pos.path.first >= nodes.length) {
+      return -1;
+    }
+    return nodes
+        .take(pos.path.first)
+        .fold(pos.offset, (at, n) => at + (n.delta?.length ?? 0) + 1);
+  }
+
+  Future<void> replacePlain(String value, int offset) {
+    final next = Paper.text(value);
+    final lines = value.substring(0, offset).split('\n');
+    final tx = state.transaction..deleteNodesAtPath([0], nodes.length);
+    tx.insertNodes([nodes.length], editorDocument(next).root.children);
+    tx.afterSelection = af.Selection.collapsed(
+      af.Position(path: [lines.length - 1], offset: lines.last.length),
+    );
+    return apply(tx, selection: true);
+  }
+
   Future<void> replace(Paper paper) {
     _remembered = null;
     final tx = state.transaction..deleteNodesAtPath([0], nodes.length);

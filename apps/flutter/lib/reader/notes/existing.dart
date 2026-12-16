@@ -50,6 +50,8 @@ Future<Json?> editExistingNote(
     context,
     AnnotationEditor(
       notes,
+      forms: index.forms,
+      topics: index.catalog.tags,
       original: original,
       wrap: (child) => NoteTabs(session, {
         ...item,

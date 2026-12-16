@@ -1,4 +1,5 @@
 """Save a note at a checkpoint and reload the original pin through the release client."""
+import re
 from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
@@ -37,10 +38,25 @@ def verify(engine, width, height):
                 click(page, "Back to notes")
             click(page, "New note")
             click(page, "The Lantern")
-            field = page.get_by_role("textbox", name="Note text")
+            # Empty Flutter fields include the localized hint in their accessible name.
+            field = page.get_by_role("textbox", name=re.compile("^Thought(?: Write a thought or add a #tag)?$"))
             focus_field(page, field)
             text = "Who kept the lantern lit? #return"
             page.keyboard.type(text)
+            expect(field).to_have_value(text)
+            # Switching the entry form must keep both inputs on the device.
+            page.get_by_role("tab", name="Flashcard", exact=True).click()
+            question = page.get_by_role("textbox", name="Question", exact=True)
+            answer = page.get_by_role("textbox", name=re.compile("^Answer(?: Write the answer)?$"))
+            # A newly displayed Answer must never expose the previous Thought.
+            # Flutter attaches the full value to each DOM input on focus.
+            expect(answer).to_have_value("")
+            focus_field(page, question)
+            expect(question).to_have_value(text)
+            focus_field(page, answer)
+            expect(answer).to_have_value("")
+            page.get_by_role("tab", name="Note", exact=True).click()
+            focus_field(page, field)
             expect(field).to_have_value(text)
             assert not any(path.endswith(("/notes", "/progress")) for path in writes), writes
             with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:

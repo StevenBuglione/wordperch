@@ -1,3 +1,4 @@
+import '../domain/study_forms.dart';
 import '../domain/note_facts.dart';
 import '../data/note_pins.dart';
 import '../data/offline/storage.dart';
@@ -39,6 +40,7 @@ class NotebookIndex extends ChangeNotifier {
       display: repository.api.isDisplay,
     ),
   );
+  StudyForms forms = StudyForms.defaults;
   var catalog = NoteCatalog([]);
   NoteOrder order = NoteOrder.recent;
   bool _closed = false;
@@ -173,6 +175,7 @@ class NotebookIndex extends ChangeNotifier {
       do {
         final page = await repository.page(_cursor);
         if (generation != _generation) return;
+        if (_cursor == null) forms = page.forms;
         for (final n in page.entries) {
           _remote[n['id'] as String] = n;
         }

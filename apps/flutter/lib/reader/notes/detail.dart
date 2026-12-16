@@ -1,3 +1,4 @@
+import '../study/entry_controls.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
@@ -50,7 +51,7 @@ class NoteDetail extends StatelessWidget {
     final pinned = index.pins.ids.contains(note.id);
     final split = back == null;
     final kind = note.entry.format != EntryFormat.note
-        ? note.entry.format.label
+        ? note.entry.format.title(w)
         : switch (note.category) {
             NoteCategory.highlight => w.notesKindHighlight,
             NoteCategory.note => w.notesKindNote,

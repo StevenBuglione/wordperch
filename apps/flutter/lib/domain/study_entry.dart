@@ -1,13 +1,6 @@
 /// Wire-compatible with StudyMarker and StudyDraft. Tags identify a layout,
 /// never the origin or trustworthiness of a passage.
-enum EntryFormat {
-  note('Note'),
-  reflection('Reflection'),
-  flashcard('Flashcard');
-
-  const EntryFormat(this.label);
-  final String label;
-}
+enum EntryFormat { note, reflection, flashcard }
 
 class StudyEntry {
   const StudyEntry(this.format, this.front, {this.back = '', this.suffix = ''});
@@ -42,6 +35,31 @@ class StudyEntry {
     );
     return parts.complete ? parts : plain;
   }
+
+  StudyEntry convert(EntryFormat next) {
+    if (next == format) return this;
+    if (next == EntryFormat.note) {
+      return StudyEntry(
+        next,
+        [front, back].where((s) => s.trim().isNotEmpty).join('\n\n'),
+        suffix: suffix,
+      );
+    }
+    if (format == EntryFormat.note) {
+      final split = front.indexOf('\n\n');
+      return StudyEntry(
+        next,
+        split < 0 ? front : front.substring(0, split),
+        back: split < 0 ? '' : front.substring(split + 2),
+        suffix: suffix,
+      );
+    }
+    return StudyEntry(next, front, back: back, suffix: suffix);
+  }
+
+  bool changedFrom(String source) =>
+      body.trim() != source.trim() &&
+      [front, back, source].any((s) => s.trim().isNotEmpty);
 
   String get body {
     if (format == EntryFormat.note) {

@@ -1,3 +1,7 @@
+import '../data/api.dart';
+import '../domain/study_forms.dart';
+import 'study/entry_controls.dart';
+import 'study/entry_hints.dart';
 import 'i18n/language.dart';
 import 'note_comparison.dart';
 import '../domain/study_entry.dart';
@@ -29,6 +33,8 @@ class AnnotationEditor extends StatefulWidget {
     this.original,
     this.passage,
     this.sectionBase = 0,
+    this.forms = StudyForms.defaults,
+    this.topics = const [],
     this.onSaved,
     this.bookTitle,
     this.changeBook,
@@ -43,6 +49,8 @@ class AnnotationEditor extends StatefulWidget {
              1,
        );
   final Annotations notes;
+  final StudyForms forms;
+  final List<String> topics;
   final Annotation? original, draft;
   final Widget Function(Future<bool> Function() allow)? sidebar;
   final Passage? passage;
@@ -64,22 +72,37 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     text: format == EntryFormat.note ? entry.front : entry.back,
   );
   bool collapsed = false;
+  bool keep = true;
+  final promptFocus = FocusNode(), fieldFocus = FocusNode();
+  List<String> people = const [];
+  @override
+  void initState() {
+    super.initState();
+    loadPeople();
+  }
+
+  Future<void> loadPeople() async {
+    final book =
+        widget.passage?.book ?? (widget.original ?? widget.draft!).bookId;
+    try {
+      final names = await widget.notes.people(book);
+      if (mounted && names.isNotEmpty) setState(() => people = names);
+    } on ApiFailure {
+      // X-Ray can be unavailable offline or for an unindexed book.
+    }
+  }
+
   StudyEntry get current => StudyEntry(
     format,
     format == EntryFormat.note ? field.text : prompt.text,
-    back: field.text,
-    suffix: entry.suffix,
+    back: format == EntryFormat.note ? '' : field.text,
+    suffix: keep ? entry.suffix : '',
   );
   void changeFormat(EntryFormat next) {
-    if (next == format) return;
-    if (next == EntryFormat.note) {
-      field.text = [
-        prompt.text,
-        field.text,
-      ].where((s) => s.isNotEmpty).join('\n\n');
-    } else if (format == EntryFormat.note) {
-      prompt.clear();
-    }
+    if (next == format || saving) return;
+    final converted = current.convert(next);
+    prompt.text = converted.front;
+    field.text = next == EntryFormat.note ? converted.front : converted.back;
     setState(() => format = next);
   }
 
@@ -92,7 +115,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   final id = const Uuid().v4();
   bool saving = false;
   bool comparing = false;
-  bool get dirty => current.body != source;
+  bool get dirty => current.changedFrom(source);
   @override
   void dispose() {
     history.dispose();
@@ -100,6 +123,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       scroll.dispose();
       manuscript.dispose();
     }
+    promptFocus.dispose();
+    fieldFocus.dispose();
     prompt.dispose();
     field.dispose();
     super.dispose();
@@ -216,56 +241,83 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           toast(context, humanError(e));
         }
       }
-    } else {
-      changeFormat(EntryFormat.values.byName(name));
     }
   }
 
   Widget _wrap(Widget child) => widget.wrap?.call(child) ?? child;
-  Widget header(String quote) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      gap(14),
-      if (widget.changeBook case final VoidCallback change)
-        TextButton.icon(
-          onPressed: saving
-              ? null
-              : () async {
-                  if (await canLeave() && mounted) change();
-                },
-          icon: const Icon(Icons.menu_book_outlined),
-          label: Text(
-            '${widget.bookTitle} · ${context.words.notesChangeBook}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+  bool get autoFocus =>
+      widget.passage == null ||
+      widget.changeBook != null ||
+      displayOf(context).name == 'web';
+  Widget get hints => EntryHints(
+    prompt: prompt,
+    field: field,
+    promptFocus: promptFocus,
+    fieldFocus: fieldFocus,
+    manuscript: accessible ? null : manuscript,
+    draft: () => current,
+    tags: widget.topics,
+    people: people,
+    offerTags: widget.forms.tags(format),
+    marker: entry.suffix.trim().replaceFirst('#', ''),
+    keep: keep,
+    onKeep: saving ? null : (v) => setState(() => keep = v),
+  );
+  // The excerpt and the tabs must not expand the question's semantic
+  // hit target. Otherwise WebKit and Chromium can tap a tab instead.
+  Widget header(String quote) => Semantics(
+    container: true,
+    explicitChildNodes: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        gap(14),
+        if (widget.changeBook case final VoidCallback change)
+          TextButton.icon(
+            onPressed: saving
+                ? null
+                : () async {
+                    if (await canLeave() && mounted) change();
+                  },
+            icon: const Icon(Icons.menu_book_outlined),
+            label: Text(
+              '${widget.bookTitle} · ${context.words.notesChangeBook}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-      text('“$quote”', 20, book: true, color: muted, lines: 3, height: 1.32),
-      gap(16),
-      if (format != EntryFormat.note) ...[
-        TextField(
-          controller: prompt,
-          enabled: !saving,
-          minLines: 1,
-          maxLines: 3,
-          decoration: InputDecoration(
-            labelText: format == EntryFormat.flashcard
-                ? context.words.studyFieldNameQuestion
-                : context.words.studyFieldNameIdea,
+        text('“$quote”', 20, book: true, color: muted, lines: 3, height: 1.32),
+        gap(16),
+        if (!displayOf(context).short ||
+            MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+          EntryControls(widget.forms, format, saving ? null : changeFormat),
+          gap(16),
+        ],
+        if (format != EntryFormat.note) ...[
+          TextField(
+            key: ValueKey(format),
+            controller: prompt,
+            focusNode: promptFocus,
+            autofocus: autoFocus,
+            enabled: !saving,
+            minLines: 1,
+            maxLines: 4,
+            decoration: InputDecoration(
+              hintText: format == EntryFormat.flashcard
+                  ? context.words.studyFieldQuestion
+                  : context.words.studyFieldIdea,
+              labelText: format == EntryFormat.flashcard
+                  ? context.words.studyFieldNameQuestion
+                  : context.words.studyFieldNameIdea,
+            ),
           ),
-        ),
-        gap(12),
-        if (!accessible)
-          text(
-            format == EntryFormat.flashcard
-                ? context.words.studyAnswer
-                : context.words.clientWhyItMatters,
-            16,
-            color: gold,
-          ),
-        gap(8),
+          gap(12),
+          if (!accessible)
+            text(format.fieldName(context.words), 16, color: gold),
+          gap(8),
+        ],
       ],
-    ],
+    ),
   );
   @override
   Widget build(BuildContext context) {
@@ -296,7 +348,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           titleSpacing: 0,
           title: Text(
             format != EntryFormat.note
-                ? format.label
+                ? format.title(context.words)
                 : widget.original != null
                 ? context.words.notesEditNote
                 : context.words.notesNewNote,
@@ -322,19 +374,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                   : manuscript.undo,
               icon: const Icon(Icons.undo),
             ),
-            PopupMenuButton<String>(
-              tooltip: context.words.notesNoteOptions,
-              enabled: !saving,
-              onSelected: option,
-              itemBuilder: (_) => [
-                for (final f in EntryFormat.values)
-                  CheckedPopupMenuItem(
-                    value: f.name,
-                    checked: f == format,
-                    child: Text(f.label),
-                  ),
-                if (widget.original != null) ...[
-                  const PopupMenuDivider(),
+            if (widget.original != null)
+              PopupMenuButton<String>(
+                tooltip: context.words.notesNoteOptions,
+                enabled: !saving,
+                onSelected: option,
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'History',
                     child: Text(context.words.clientVersionHistory),
@@ -344,8 +389,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                     child: Text(context.words.clientDeleteNote),
                   ),
                 ],
-              ],
-            ),
+              ),
             TextButton(
               onPressed: saving ? null : save,
               child: Text(
@@ -366,10 +410,16 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           children: [
                             header(quote),
                             TextField(
+                              // A thought and an answer have different semantics.
+                              // Do not hand a new field the old browser input.
+                              key: ValueKey(format),
                               undoController: history,
                               controller: field,
+                              focusNode: fieldFocus,
+                              autofocus:
+                                  autoFocus && format == EntryFormat.note,
                               enabled: !saving,
-                              minLines: 5,
+                              minLines: format == EntryFormat.note ? 7 : 4,
                               maxLines: null,
                               textAlignVertical: TextAlignVertical.top,
                               style: type(
@@ -378,14 +428,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                                 color: Tones.of(context).ink,
                               ),
                               decoration: InputDecoration(
-                                labelText: switch (format) {
-                                  EntryFormat.note => 'Note text',
-                                  EntryFormat.flashcard => 'Answer',
-                                  EntryFormat.reflection => 'Why it matters',
-                                },
+                                labelText: format.fieldName(context.words),
+                                hintText: format.hint(context.words),
                                 alignLabelWithHint: true,
                               ),
                             ),
+                            hints,
                           ],
                         )
                       : ManuscriptView(
@@ -393,6 +441,10 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           displayOf(context),
                           scroll,
                           (_) {},
+                          plainHint: format.hint(context.words),
+                          focus: fieldFocus,
+                          autoFocus: autoFocus && format == EntryFormat.note,
+                          footer: hints,
                           editable: !saving,
                           header: header(quote),
                         ),

@@ -1,3 +1,5 @@
+import '../domain/note_facts.dart';
+import '../domain/study_forms.dart';
 import 'focus/playback.dart';
 import '../domain/focus_line.dart';
 import '../domain/reader_citation.dart';
@@ -102,16 +104,21 @@ class ReadingSession extends ChangeNotifier {
     return true;
   }
 
+  StudyForms noteForms = StudyForms.defaults;
+  List<String> noteTopics = const [];
   Future<void> refreshMarks() async {
     final anchor = href, generation = _load;
 
     List<Annotation> entries = [];
+    var forms = StudyForms.defaults;
     try {
-      entries = await notes.all(_book);
+      entries = await notes.all(_book, onForms: (value) => forms = value);
     } on ApiFailure catch (e) {
       if (e.signedOut) return;
     }
     if (_closed || generation != _load || anchor != href || imageOnly) return;
+    noteForms = forms;
+    noteTopics = {for (final note in entries) ...noteTags(note.body)}.toList();
     markup = ChapterStyle(
       text,
       [..._decorations, ?_citation],

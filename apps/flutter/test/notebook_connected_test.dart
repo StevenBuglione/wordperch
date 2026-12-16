@@ -148,11 +148,7 @@ void main() {
               await click(t, 'Chapter 2 The Lantern');
               expect(find.byTooltip('Note options'), findsOneWidget);
             }
-            await t.tap(find.byTooltip('Note options'));
-            await t.pumpAndSettle();
-            await t.tap(
-              find.widgetWithText(CheckedPopupMenuItem<String>, 'Flashcard'),
-            );
+            await t.tap(find.widgetWithText(Tab, 'Flashcard'));
             await t.pumpAndSettle();
             expect(find.text('Question'), findsOneWidget);
             if (!accessible) {

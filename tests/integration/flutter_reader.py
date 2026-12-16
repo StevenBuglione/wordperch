@@ -133,10 +133,10 @@ def verify():
             click(page, "Notebook")
             click(page, "Chapter 1 The Lantern")
             click(page, "Edit note")
-            question = page.get_by_role("textbox", name="Question")
+            question = page.get_by_role("textbox", name="Question", exact=True)
             question.click()
             expect(question).to_have_value(re.compile("Who agreed"))
-            field = page.get_by_role("textbox", name="Answer")
+            field = page.get_by_role("textbox", name="Answer", exact=True)
             expect(field).to_be_visible()
             if page == first:
                 field.click()

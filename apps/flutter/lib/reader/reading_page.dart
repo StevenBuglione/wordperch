@@ -339,6 +339,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       context,
       AnnotationEditor(
         widget.session.notes,
+        forms: r.noteForms,
+        topics: r.noteTopics,
         original: existing,
         passage: existing != null
             ? null

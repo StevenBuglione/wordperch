@@ -1,10 +1,11 @@
+import '../domain/study_forms.dart';
 import 'offline/cards.dart';
 import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'notes.dart';
 import 'discovery.dart';
 
-typedef PageOfNotes = ({List<Json> entries, bool more});
+typedef PageOfNotes = ({List<Json> entries, bool more, StudyForms forms});
 
 class Notebook {
   Notebook(this.notes);
@@ -26,7 +27,11 @@ class Notebook {
                 entries.last['createdAt'] == last?['createdAt'])) {
       throw const ApiFailure(502, 'stalled_cursor');
     }
-    return (entries: entries, more: more);
+    return (
+      entries: entries,
+      more: more,
+      forms: StudyForms.parse(result['forms']),
+    );
   }
 
   Future<Annotation> restore(Annotation note, int revision) async =>

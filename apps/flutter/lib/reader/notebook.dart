@@ -270,6 +270,7 @@ class NotebookPageState extends State<NotebookPage> {
       context,
       CreateNote(
         widget.session,
+        index,
         index.exportBook,
         (v) => id = v,
         (book) => read = book,

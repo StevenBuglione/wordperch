@@ -137,7 +137,10 @@ void main() {
         } else {
           await click(t, 'New note');
           await click(t, 'The Lantern');
-          expect(find.byTooltip('Note options'), findsOneWidget);
+          expect(find.widgetWithText(Tab, 'Note'), findsOneWidget);
+          expect(find.widgetWithText(Tab, 'Reflection'), findsOneWidget);
+          expect(find.widgetWithText(Tab, 'Flashcard'), findsOneWidget);
+          expect(find.byTooltip('Note options'), findsNothing);
           await t.tap(find.text('The Lantern · Change book'));
           await t.pumpAndSettle();
           expect(button('The Lantern'), findsWidgets);

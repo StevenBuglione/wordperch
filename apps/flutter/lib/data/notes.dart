@@ -1,3 +1,4 @@
+import '../domain/study_forms.dart';
 import 'package:uuid/uuid.dart';
 import 'offline/notes.dart';
 import 'offline/note_overlay.dart';
@@ -29,16 +30,39 @@ class Annotations {
   final _recent = <String, List<Json>>{};
   final Api api;
   final String reader;
-  Future<List<Json>> remote(String bookId) async {
+  Future<List<String>> people(String bookId) async {
+    if (api.isDisplay) return const [];
+    final data = await api.get(
+      Operation.readerXray,
+      path: {'id': bookId},
+      query: {'scope': 'book'},
+    );
+    final entries = data['entries'];
+    if (entries is! List) return const [];
+    return [
+      for (final item in entries.whereType<Json>())
+        if (item['kind'] == 'person' && item['name'] is String)
+          item['name'] as String,
+    ];
+  }
+
+  Future<List<Json>> remote(
+    String bookId, {
+    void Function(StudyForms)? onForms,
+  }) async {
     final data = await api.get(Operation.readerBookNotes, path: {'id': bookId});
+    onForms?.call(StudyForms.parse(data['forms']));
     return (data['notes'] as List).cast<Json>();
   }
 
-  Future<List<Annotation>> all(String bookId) async {
+  Future<List<Annotation>> all(
+    String bookId, {
+    void Function(StudyForms)? onForms,
+  }) async {
     final local = queue;
     List<Json> result;
     try {
-      result = await remote(bookId);
+      result = await remote(bookId, onForms: onForms);
       if (local != null) {
         if (_recent.length >= 12) _recent.remove(_recent.keys.first);
         _recent[bookId] = result;

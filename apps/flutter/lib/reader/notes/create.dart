@@ -1,3 +1,4 @@
+import '../notebook_index.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
@@ -14,12 +15,14 @@ import '../search/result_tiles.dart';
 class CreateNote extends StatefulWidget {
   const CreateNote(
     this.session,
+    this.index,
     this.scope,
     this.onSaved,
     this.onOpen, {
     super.key,
   });
   final LibrarySession session;
+  final NotebookIndex index;
   final String? scope;
   final ValueChanged<String> onSaved;
   final ValueChanged<CatalogBook> onOpen;
@@ -147,6 +150,8 @@ class _CreateNote extends State<CreateNote> {
           }
           return AnnotationEditor(
             session.notes,
+            forms: widget.index.forms,
+            topics: widget.index.catalog.tags,
             sectionBase: at.offset,
             passage: (
               book: book.id,
