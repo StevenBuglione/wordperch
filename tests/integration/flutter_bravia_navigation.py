@@ -79,7 +79,10 @@ def exercise(adb, app, wp, book, allow_wake):
             time.sleep(4)
         if not focused("launcher") or not idle() or "mWakefulness=Awake" not in shell("dumpsys", "power"):
             raise SystemExit("TV is not idle on the launcher.")
-        shell("am", "start", "-W", "-n", app + "/com.wordperch.app.MainActivity")
+        launch = shell("am", "start", "-W", "-n", app + "/com.wordperch.app.MainActivity")
+        timing = re.search(r"TotalTime:\s*(\d+)", launch)
+        if timing and "LaunchState: COLD" in launch:
+            print(f"TV cold Activity draw {timing[1]} ms", flush=True)
         wait("Connect to your server")
         print("Preview launched and accessible", flush=True)
         key("DPAD_DOWN")

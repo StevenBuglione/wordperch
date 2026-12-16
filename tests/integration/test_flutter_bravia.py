@@ -12,6 +12,41 @@ from unittest.mock import patch
 exercise = runpy.run_path(str(Path(__file__).with_name("flutter_bravia_navigation.py")))["exercise"]
 
 
+class ReleasePreviewTests(unittest.TestCase):
+    def test_only_the_isolated_release_build_can_reach_adb(self):
+        verify = runpy.run_path(str(Path(__file__).with_name("flutter_bravia.py")))["verify"]
+        manifest = ("package: name='com.wordperch.app.preview' versionCode='201'\n"
+                    "launchable-activity: name='com.wordperch.app.MainActivity'\n")
+        for invalid, reason in (
+            (manifest.replace(".preview", ""), "isolated"),
+            (manifest.replace("201", "202"), "release preview"),
+            (manifest + "application-debuggable", "release preview"),
+            (manifest.replace("MainActivity", "OtherActivity"), "TV entry"),
+        ):
+            def badging(*command):
+                self.assertEqual("aapt", command[0].name)
+                return invalid
+
+            with self.subTest(reason=reason), patch.dict(verify.__globals__, run=badging):
+                with self.assertRaisesRegex(SystemExit, reason):
+                    verify(release=True)
+
+    def test_invalid_signature_stops_before_any_device_command(self):
+        verify = runpy.run_path(str(Path(__file__).with_name("flutter_bravia.py")))["verify"]
+        calls = []
+
+        def unsigned(*args):
+            calls.append(args[0].name)
+            if args[0].name == "aapt":
+                return ("package: name='com.wordperch.app.preview' versionCode='201'\n"
+                        "launchable-activity: name='com.wordperch.app.MainActivity'\n")
+            raise SystemExit("Signature invalid")
+
+        with patch.dict(verify.__globals__, run=unsigned), self.assertRaisesRegex(SystemExit, "Signature"):
+            verify(release=True)
+        self.assertEqual(calls, ["aapt", "apksigner"])
+
+
 class NavigationTests(unittest.TestCase):
     def setUp(self):
         self.keys = []

@@ -650,6 +650,10 @@ For a separately authorized navigation check, add `--verify-navigation` to the i
 
 The local 0.1.0 (201) ARM debug preview on BRAVIA, Android 12 API 31 with a 1080p logical display, passed launch, pairing, D-pad page turn, persisted progress and Back to Home. The script removed the preview and verified the unchanged original package path. These results cover ADB key events and Android UI accessibility labels. Physical keypad feel, assistive speech, media interruption and a signed in-place upgrade require separate verification.
 
+For a release-mode check use the same locked BRAVIA command with `--release-preview` and JDK 17. The default build remains the debug preview. The release check builds the TV variant in a temporary export of HEAD, changes only the Android application ID, and signs it with a disposable key. It verifies the ID, version code, non-debuggable package and signature before contacting the device. It uses the same launcher, original-installation, playback, input, removal and standby checks. Navigation and waking an idle launcher still require the corresponding flags.
+
+The isolated release preview from `5a836cf3` (0.1.0 build 201, armeabi-v7a) on BRAVIA API 31 passed launch, synthetic pairing over ADB reverse, page turn, persisted progress and Back to Home. It returned to standby and removed the temporary installation. Android reported 3,163 ms for a single cold Activity draw after installation. This does not measure time to first interaction or establish a comparison with the Kotlin reader. The installed identity was never replaced.
+
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 
 ```sh
