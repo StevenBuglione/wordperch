@@ -14,6 +14,7 @@ import 'quiz.dart';
 import 'place.dart';
 import 'recap.dart';
 import 'story.dart';
+import 'note_answer.dart';
 
 class StudySurface extends StatefulWidget {
   const StudySurface(
@@ -22,8 +23,10 @@ class StudySurface extends StatefulWidget {
     this.title,
     this.initial, {
     required this.onClose,
+    this.note,
     super.key,
   });
+  final Json? note;
   final LibrarySession session;
   final String book, title;
   final Json initial;
@@ -46,6 +49,7 @@ class _StudySurfaceState extends State<StudySurface> {
   Json? scopes;
   String? error;
   bool opening = false;
+  bool originalNote = false;
   StudyPlace place = StudyPlace();
   StudyPlan? returning;
   String? quizSession;
@@ -113,6 +117,7 @@ class _StudySurfaceState extends State<StudySurface> {
     }
     final run = study.start();
     setState(() {
+      originalNote = false;
       request = next;
       place = position ?? StudyPlace();
       returning = restore;
@@ -161,6 +166,14 @@ class _StudySurfaceState extends State<StudySurface> {
       if (!current()) return;
       setState(() {
         result = null;
+        originalNote =
+            run.unserved &&
+            restore == null &&
+            widget.note != null &&
+            next.length == 2 &&
+            next['mode'] == 'explain' &&
+            next['noteId'] == widget.note!['id'] &&
+            widget.note!['bookId'] == widget.book;
         canRestore =
             restore != null &&
             e is ApiFailure &&
@@ -252,6 +265,9 @@ class _StudySurfaceState extends State<StudySurface> {
     final scope = scopes;
     final size = tv ? 25.0 : 17.0;
     void source() => change({...request, 'choice': 'source', 'restart': false});
+    if (originalNote) {
+      return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
+    }
     if (scope != null) return RecapSetup(request, scope, change);
     if (error != null || page?.message != null) {
       return Column(

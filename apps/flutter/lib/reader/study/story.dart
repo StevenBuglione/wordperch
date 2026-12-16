@@ -1,3 +1,4 @@
+import 'explore.dart';
 import '../i18n/language.dart';
 import '../../data/highlight_routes.dart';
 import '../../data/computer_links.dart';
@@ -7,12 +8,10 @@ import '../../domain/text_anchor.dart';
 import 'place.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
-import '../../data/catalog.dart';
 import '../../data/reading_settings.dart';
 import '../../data/study.dart';
 import '../../domain/reading_models.dart';
 import '../../kit.dart';
-import '../ask.dart';
 import '../components.dart';
 import '../library_session.dart';
 import 'comparison.dart';
@@ -157,25 +156,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     widget.change(next);
   }
 
-  Future<void> explore(String prompt) async {
+  Future<void> explore(String prompt) {
     audio.pause();
-    try {
-      final book = CatalogBook.fromJson(
-        (await widget.session.catalog.details(widget.study.book))['book']
-            as Json,
-      );
-      if (mounted && book.id == widget.study.book) {
-        await showPage<void>(
-          context,
-          Subpage(
-            context.words.studyAsk,
-            AskPage(widget.session, book: book, question: prompt, askNow: true),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) toast(context, humanError(e));
-    }
+    return exploreQuestion(context, widget.session, widget.study.book, prompt);
   }
 
   List<Choice>? options;

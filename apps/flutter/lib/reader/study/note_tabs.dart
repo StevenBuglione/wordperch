@@ -74,10 +74,15 @@ class _NoteTabsState extends State<NoteTabs> {
               ),
               if (active == 'Practice') _Practice(n),
               if (active == 'Explain')
-                StudySurface(widget.session, book!, n['bookTitle'] as String, {
-                  'mode': 'explain',
-                  'noteId': n['id'],
-                }, onClose: () => choose('Note')),
+                StudySurface(
+                  widget.session,
+                  book!,
+                  n['bookTitle'] as String,
+                  {'mode': 'explain', 'noteId': n['id']},
+                  note: n,
+                  key: ValueKey((n['id'], n['revision'])),
+                  onClose: () => choose('Note'),
+                ),
             ],
           ),
         ),

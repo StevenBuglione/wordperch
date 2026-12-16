@@ -141,6 +141,14 @@ Reading a citation leaves a one-hop return in memory. The client reloads the exa
 
 Run `tests/integration/flutter_study.py` after building the release reader. It opens a saved synthetic flashcard, types a draft, practices, explains, returns from citations in the explanation and graded quiz, then verifies both restore payloads and the unsaved draft. `tests/integration/flutter_contract.py` checks source-only explanation, recap and restoration, plus quiz grading through the paired API. The 12-size widget checks in `test/study_interaction_test.dart` also mount the scoped recap directly. They do not establish production entry-point parity, physical TV navigation, installed speech support or live provider behavior.
 
+### Earlier servers
+
+An existing saved Notebook passage can still use the original book explanation when both Study routes are absent. A prepared request, partial response, denial, timeout or restore failure cannot take that path. The app sends the fixed question and note ID. The draft stays in the editor.
+
+The answer accepts only Kotlin’s closed set of component names and evidence layouts. Unknown arrangements fall back to summary and sources. TV sessions read through the display route and cannot save an answer. On a personal device, a repeated save for the same book, passage and text reuses the same annotation ID for the lifetime of the reader session.
+
+Run `tests/integration/flutter_book_answer.py` with the release reader to exercise the original answer handler and return to an unsaved draft. `tests/integration/flutter_study.py` checks the current server path.
+
 ## Notebook highlights
 
 The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.

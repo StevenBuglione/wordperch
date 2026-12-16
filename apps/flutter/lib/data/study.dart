@@ -130,6 +130,11 @@ class StudyRun {
   final id = const Uuid().v4();
   final _cancel = Completer<void>();
   bool _started = false, _finished = false;
+  // Only pre-Study servers may fall through. A request that had a plan,
+  // delivered even one preview, or was cancelled has already been served.
+  bool _unserved = false;
+  bool get unserved => _unserved && !stopped;
+
   Future<void>? _cancelling;
   StudyPlan? _plan;
   StudyPlan? get plan => _plan;
@@ -234,12 +239,21 @@ class StudyRun {
         )).object;
       } on ApiFailure catch (e) {
         if (stopped || !legacy || !missingStudyRoute(e)) rethrow;
-        return await _study._stream(
-          Operation.readerStudy,
-          body,
-          preview: preview,
-          cancel: _cancel,
-        );
+        var seen = false;
+        try {
+          return await _study._stream(
+            Operation.readerStudy,
+            body,
+            preview: (frame) {
+              seen = true;
+              preview?.call(frame);
+            },
+            cancel: _cancel,
+          );
+        } on ApiFailure catch (failure) {
+          _unserved = !seen && !stopped && missingStudyRoute(failure);
+          rethrow;
+        }
       }
       prepared = true;
       final candidate = StudyPlan(data);

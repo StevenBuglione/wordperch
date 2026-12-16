@@ -1,3 +1,4 @@
+import '../data/answer_saves.dart';
 import '../data/alerts/alerts.dart';
 import '../data/conversations.dart';
 import '../data/task_feed.dart';
@@ -106,6 +107,7 @@ class LibrarySession extends ChangeNotifier {
   late final browse = Browse(api);
   late final catalog = Catalog(api);
   late final notebook = Notebook(notes);
+  late final answerSaves = AnswerSaves(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   // Delay a refresh until a mounted Home or refresh gesture can listen.

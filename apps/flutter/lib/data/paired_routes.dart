@@ -81,6 +81,7 @@ Operation forDisplay(Operation operation) {
     Operation.readReaderAiThread => Operation.readDisplayAiThread,
     Operation.stopReaderAiThread => Operation.stopDisplayAiThread,
     Operation.readerRecapScopes => Operation.displayRecapScopes,
+    Operation.readerAsk => Operation.displayAsk,
     Operation.readerStudyPrepare => Operation.displayStudyPrepare,
     Operation.readerSaveParagraph => Operation.displaySaveParagraph,
     Operation.readerStudyRestore => Operation.displayStudyRestore,
