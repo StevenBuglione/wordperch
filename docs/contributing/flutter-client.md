@@ -552,6 +552,19 @@ Run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_
 
 On the API 36 Pixel 6 x86-64 AVD, Kotlin 0.1.0 (200) → Flutter 0.1.0 (201) → Kotlin 0.1.0 (202) retained the same UID. Each release showed the saved Spanish language and validated an empty address in Spanish. The final read checked language, reduced transparency, Focus speed, per-book mode, hyphenation and indentation. This complements the separate debug test with sign-in and offline data. A rollback package needs the installed signing identity and a suitable version code. Physical devices, production identities and actual distribution remain separate.
 
+### Android TV compatibility and rollback
+
+Build the separate release with `tools/dev/flutter-native tv-household` at the default test build 201. Use a disposable local TV emulator with the release browser, packaged server and JDK ready.
+
+```sh
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv-household
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_tv_update.py
+```
+
+The first test signs the APK under an ephemeral identity and exercises the app from an empty device. The second builds the Kotlin household variant with an isolated Android user directory. It signs both Kotlin builds and the Flutter APK under one temporary key for a different fresh Android TV emulator. No command uses a paired TV or installs an app for the owner.
+
+On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and revocation, the remote and companion controls, Focus and Listen, search and returning from a highlight. In a separate run, Kotlin 200 paired with a synthetic account. Flutter 201 reused the same display and UID without a second approval, turned a page and resumed after restart. Kotlin 202 required a fresh pairing on rollback, as expected after transfer to protected storage. The server retained the same position. The complete build, signing, upgrade and rollback sequence passed in a single run. Approval of a real TV upgrade and validation of its installed signing identity are separate from these tests.
+
 ### Android release startup
 
 Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
@@ -607,7 +620,9 @@ For an authorized startup check, unlock the phone and append `--verify-launch`. 
 
 ### Session transfer
 
-The native channel snapshots the old address and cookie jar. Flutter checks host, path, session type and transport, verifies a protected copy by reading it back, then asks the host to clear the old jar only if the snapshot still matches. The old app sees an empty list after rollback and asks for another sign-in. Reinstalling Flutter imports that newer session. A rollback sign-out clears the former protected session. A fresh iOS install uses a different Keychain namespace. Loopback HTTP is restricted to debug builds.
+The native channel snapshots the old address and cookie jar. Flutter checks host, path, session type and transport, verifies a protected copy by reading it back, then asks the host to clear the old jar only if the snapshot still matches. The old app sees an empty list after rollback and asks for another sign-in. Reinstalling Flutter imports that newer session. A rollback sign-out clears the former protected session. A fresh iOS install uses a different Keychain namespace. The standard release requires HTTPS. The `tv-household` release preserves the previous Android household port forward only on Leanback displays. It allows HTTP to `127.0.0.1` or `localhost` with no subdomains. A phone, a background refresh or a stored address cannot enable this exception. Debug builds use their own development policy.
+
+Run `tools/dev/flutter-native tv-household` for the separate unsigned compatibility build. It uses the original application ID and excludes the account preview. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
 
 Keep plugin migrations under review. The current AppFlowy dependency tree uses a keyboard plugin that still requires CocoaPods and Android plugins using the Kotlin Gradle plugin. The Android host uses Java and the Apple host uses Swift. Neither host contains a second reader UI.
 
@@ -617,4 +632,4 @@ Run `python3 tests/integration/flutter_retirement.py` from a committed checkout 
 
 The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 
-The rehearsal passed on `b2bc3011`. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
+The expanded rehearsal passed on `0d18bfc1` with the pinned stock Kavita sample and all three browser engines for install assets. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.

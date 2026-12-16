@@ -36,7 +36,14 @@ class NativeReader extends StatefulWidget {
 }
 
 class _NativeReader extends State<NativeReader> {
-  final installations = Installations(Vault(), allowLoopback: kDebugMode);
+  final installations = Installations(
+    Vault(),
+    allowLoopback: kDebugMode,
+    householdTv:
+        kReleaseMode &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
+  );
   final server = TextEditingController();
   Api? api;
   String? waiting;
@@ -101,7 +108,7 @@ class _NativeReader extends State<NativeReader> {
     });
     Uri? address;
     try {
-      address = enteredServer(server.text, allowLoopback: kDebugMode);
+      address = installations.entered(server.text, tv: tv);
       final link = await setupLink(address, http.Client());
       if (!mounted) return;
       if (link != null) {

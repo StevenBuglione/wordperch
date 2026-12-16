@@ -10,7 +10,11 @@ import '../data/api.dart';
 
 /// A person can enter the short host printed on the connect screen. Stored
 /// addresses and cookie origins still require an explicit, validated scheme.
-Uri enteredServer(String input, {bool allowLoopback = false}) {
+Uri enteredServer(
+  String input, {
+  bool allowLoopback = false,
+  bool tvForward = false,
+}) {
   final value = input.trim();
   if (value.isEmpty ||
       RegExp(r'[\s\\]').hasMatch(value) ||
@@ -21,10 +25,15 @@ Uri enteredServer(String input, {bool allowLoopback = false}) {
   return normalizeServer(
     value.contains('://') ? value : 'https://$value',
     allowLoopback: allowLoopback,
+    tvForward: tvForward,
   );
 }
 
-Uri normalizeServer(String input, {bool allowLoopback = false}) {
+Uri normalizeServer(
+  String input, {
+  bool allowLoopback = false,
+  bool tvForward = false,
+}) {
   final server = Uri.tryParse(input.trim());
   const error = FormatException('Enter a secure WordPerch server address.');
   if (server == null ||
@@ -32,12 +41,15 @@ Uri normalizeServer(String input, {bool allowLoopback = false}) {
       !server.hasAuthority ||
       server.userInfo.isNotEmpty ||
       server.hasQuery ||
-      server.hasFragment ||
-      !(server.scheme == 'https' ||
-          allowLoopback &&
-              server.scheme == 'http' &&
-              const {'127.0.0.1', 'localhost', '::1'}.contains(server.host))) {
+      server.hasFragment) {
     throw error;
+  }
+  if (server.scheme != 'https') {
+    final local = const {'127.0.0.1', 'localhost'}.contains(server.host);
+    final permitted =
+        (tvForward && local) ||
+        (allowLoopback && (local || server.host == '::1'));
+    if (server.scheme != 'http' || !permitted) throw error;
   }
   final path = server.pathSegments.where((v) => v.isNotEmpty).toList();
   if (path.isNotEmpty && path.last == 'reader') path.removeLast();
@@ -99,10 +111,24 @@ class Installations {
     this.vault, {
     this.channel = const MethodChannel('wordperch/installation'),
     this.allowLoopback = false,
+    this.householdTv = false,
   });
   final MethodChannel channel;
   final CookieVault vault;
   final bool allowLoopback;
+  // Only the separately built TV client may reuse the paired local forward.
+  // Never let a stored URL or a phone turn this on.
+  final bool householdTv;
+  Uri entered(String input, {required bool tv}) => enteredServer(
+    input,
+    allowLoopback: allowLoopback,
+    tvForward: householdTv && tv,
+  );
+  Uri _restored(String input, bool tv) => normalizeServer(
+    input,
+    allowLoopback: allowLoopback,
+    tvForward: householdTv && tv,
+  );
   static const _last = 'last-server';
   Future<void> remember(Uri? server) =>
       vault.write(_last, server?.toString() ?? '');
@@ -125,10 +151,7 @@ class Installations {
       // A rollback cleared the old cookie jar (sign out / forget server).
       // Consume the event only after invalidating the protected session.
       if (saved != null && saved.isNotEmpty) {
-        await vault.write(
-          normalizeServer(saved, allowLoopback: allowLoopback).origin,
-          null,
-        );
+        await vault.write(_restored(saved, tv).origin, null);
       }
       await vault.write(_last, previous ?? '');
       await _finish(previous, null);
@@ -138,7 +161,7 @@ class Installations {
     if (address == null || address.isEmpty) return (server: null, tv: tv);
     final Uri server;
     try {
-      server = normalizeServer(address, allowLoopback: allowLoopback);
+      server = _restored(address, tv);
     } on FormatException {
       return (server: null, tv: tv);
     }

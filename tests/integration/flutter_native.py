@@ -18,10 +18,11 @@ APP = "com.wordperch.app"
 
 
 class Device:
-    def __init__(self, adb, wp, tv):
+    def __init__(self, adb, wp, tv, *, household=False):
         self.adb = adb
         self.wp = wp
-        self.app = APP + (".preview" if tv else "")
+        self.app = APP + (".preview" if tv and not household else "")
+        self.captures = NATIVE / ("tv-household" if household else "emulator")
         port = "tcp:" + wp.origin.split(":")[-1]
         adb("reverse", "--no-rebind", port, port)
 
@@ -285,7 +286,8 @@ class Device:
         raise AssertionError("Review stayed queued after restart")
 
     def capture(self, name):
-        path = NATIVE / "emulator" / ("focus-" + name + ".png")
+        self.captures.mkdir(parents=True, exist_ok=True)
+        path = self.captures / ("focus-" + name + ".png")
         path.write_bytes(self.adb("exec-out", "screencap", "-p"))
 
     def listen(self, reported):
@@ -477,8 +479,10 @@ class Device:
 
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["tv", "upgrade"])
-    tv = parser.parse_args().target == "tv"
+    parser.add_argument("target", choices=["tv", "tv-household", "upgrade"])
+    target = parser.parse_args().target
+    tv = target != "upgrade"
+    household = target == "tv-household"
     apk = NATIVE / "emulator/reader.apk" if tv else APK
     if not tv:
         with tempfile.TemporaryDirectory() as out:
@@ -489,8 +493,17 @@ def run():
     fixture = []
     with tempfile.TemporaryDirectory() as tmp, reading_server(
             flutter=True, setup_data=lambda db, _: fixture.append(db)) as (wp, book):
+        if household:
+            from flutter_android_startup import prepare
+            # Use an ephemeral certificate on a blank TV. Never load the owner's key.
+            prepare(Path(tmp), {"household": NATIVE / "tv-household/reader.apk"})
+            apk = Path(tmp) / "household.apk"
         with emulator_app(Path(tmp), tv=tv, apk=apk) as adb:
-            device = Device(adb, wp, tv)
+            device = Device(adb, wp, tv, household=household)
+            if household:
+                package = device.shell("dumpsys", "package", APP)
+                assert b"DEBUGGABLE" not in package and b"versionCode=" in package
+                print("Verified TV release package with original ID", flush=True)
             if tv:
                 device.pair(book)
             else:
