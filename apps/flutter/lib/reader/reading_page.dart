@@ -1,3 +1,4 @@
+import '../domain/reader_citation.dart';
 import 'chapter_end.dart';
 import 'tv_places.dart';
 import 'device_style.dart';
@@ -23,7 +24,14 @@ import 'reading_session.dart';
 import 'reading_tools.dart';
 
 class ReadingPage extends StatefulWidget {
-  const ReadingPage(this.session, this.book, this.href, {super.key});
+  const ReadingPage(
+    this.session,
+    this.book,
+    this.href, {
+    this.citation,
+    super.key,
+  });
+  final ReaderCitation? citation;
   final LibrarySession session;
   final CatalogBook book;
   final String? href;
@@ -57,6 +65,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       offline: widget.session.offline,
     );
     if (mounted) {
+      if (widget.session.api.isDisplay &&
+          widget.citation != null &&
+          !r.markCitation(widget.citation!)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            toast(
+              context,
+              'This passage has changed since it was saved, so it isn’t highlighted.',
+            );
+          }
+        });
+      }
       r.connectFonts(widget.session.fonts);
       r.openAnother = (book) => close(next: book);
       bool active() =>

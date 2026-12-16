@@ -1,3 +1,6 @@
+import 'highlights/view.dart';
+import 'notebook_views.dart';
+import '../domain/reader_citation.dart';
 import '../data/api.dart';
 import 'tv_link.dart';
 import '../data/offline/platform_store.dart';
@@ -65,7 +68,36 @@ class _Workspace extends State<Workspace> {
   String? query, thread, question;
   CatalogBook? target;
   bool highlights = false;
-  int libraryEpoch = 0, askEpoch = 0, notesEpoch = 0;
+  final highlightView = GlobalKey<HighlightViewState>();
+  void setHighlights(bool value) {
+    if (value == highlights) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => highlights = value);
+    routes?.root(address(Destination.notebook));
+  }
+
+  Future<void> openHighlight(Json item) async {
+    final id = item['bookId'] as String;
+    final href = item['href'] as String;
+    final book = CatalogBook.fromJson(
+      (await session.catalog.details(id))['book'] as Json,
+    );
+    if (!mounted ||
+        !highlights ||
+        selected != Destination.notebook ||
+        book.id != id) {
+      return;
+    }
+    await read(
+      book,
+      href,
+      session.api.isDisplay
+          ? ReaderCitation(id, href, item['quote'] as String)
+          : null,
+    );
+  }
+
+  int libraryEpoch = 0, askEpoch = 0;
   void selectLink(ReaderLocation link) {
     switch (link.key) {
       case 'library':
@@ -77,10 +109,7 @@ class _Workspace extends State<Workspace> {
         tab(Destination.library, reopen: true);
       case 'notebook':
       case 'highlights':
-        if (link.key == 'highlights') {
-          highlights = true;
-          notesEpoch++;
-        }
+        highlights = link.key == 'highlights';
         tab(Destination.notebook, reopen: true);
       default:
         tab(Destination.home);
@@ -167,15 +196,20 @@ class _Workspace extends State<Workspace> {
     BookDetails(session, book, open, read),
     location: ReaderLocation(['book', book.id], book.title),
   );
-  Future<void> read(CatalogBook book, [String? href]) async {
+  Future<void> read(
+    CatalogBook book, [
+    String? href,
+    ReaderCitation? citation,
+  ]) async {
     CatalogBook? current = book;
     while (mounted && current != null) {
       current = await showPage<CatalogBook>(
         context,
-        ReadingPage(session, current, href),
+        ReadingPage(session, current, href, citation: citation),
         location: ReaderLocation(['reader', current.id], current.title),
       );
       href = null;
+      citation = null;
       if (mounted) session.refresh();
     }
   }
@@ -289,10 +323,12 @@ class _Workspace extends State<Workspace> {
         if (selected == Destination.ask) routes?.root(address(selected));
       },
     ),
-    Destination.notebook => NotebookPage(
-      session,
-      key: ValueKey(notesEpoch),
+    Destination.notebook => NotebookViews(
       highlights: highlights,
+      switchTo: setHighlights,
+      child: highlights
+          ? HighlightView(session, openHighlight, key: highlightView)
+          : NotebookPage(session),
     ),
   };
   @override
@@ -352,7 +388,12 @@ class _Workspace extends State<Workspace> {
     return PopScope(
       canPop: selected == Destination.home,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) tab(Destination.home);
+        if (popped) return;
+        if (selected == Destination.notebook && highlights) {
+          if (highlightView.currentState?.clear() != true) setHighlights(false);
+          return;
+        }
+        tab(Destination.home);
       },
       child: Column(
         children: [

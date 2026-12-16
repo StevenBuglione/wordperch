@@ -22,6 +22,12 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
+## Notebook highlights
+
+The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.
+
+Run `tests/integration/flutter_highlights.py` for both browser engines, and the disposable TV check below for D-pad selection, passage opening and Back. The native share sheets require device interaction.
+
 ## Taking your data with you
 
 The reader can export a ZIP, a Markdown folder or the existing JSON archive from Settings and Notebook. A notebook filtered to one unambiguous book can export just that book. The import picker passes the original ZIP or JSON bytes to the server, which owns duplicate detection and passage matching. The browser uses an explicit download link to keep WebKit from displaying the JSON in place of the reader. Paired screens cannot import, export, forget a book or delete an account.

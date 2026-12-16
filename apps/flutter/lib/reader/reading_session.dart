@@ -1,3 +1,4 @@
+import '../domain/reader_citation.dart';
 import '../data/reader_fonts.dart';
 import '../domain/reading_pace.dart';
 import '../data/catalog.dart';
@@ -87,6 +88,15 @@ class ReadingSession extends ChangeNotifier {
   late final String _book;
   late final Annotations notes;
   List<Json> _decorations = [];
+  Json? _citation;
+  bool markCitation(ReaderCitation quote) {
+    final span = quote.match(_book, href, offset, text);
+    if (span == null || !editions.api.isDisplay || imageOnly) return false;
+    _citation = {'kind': 'highlight', 'start': span.start, 'end': span.end};
+    markup = ChapterStyle(text, [..._decorations, ?_citation], href: href);
+    return true;
+  }
+
   Future<void> refreshMarks() async {
     final anchor = href, generation = _load;
 
@@ -97,7 +107,12 @@ class ReadingSession extends ChangeNotifier {
       if (e.signedOut) return;
     }
     if (_closed || generation != _load || anchor != href || imageOnly) return;
-    markup = ChapterStyle(text, _decorations, annotations: entries, href: href);
+    markup = ChapterStyle(
+      text,
+      [..._decorations, ?_citation],
+      annotations: entries,
+      href: href,
+    );
     notifyListeners();
   }
 
@@ -347,6 +362,7 @@ class ReadingSession extends ChangeNotifier {
     text = source;
     markup = null;
     _decorations = [];
+    _citation = null;
     unawaited(_loadStyle(_load, href));
     _words = RegExp(r'\S+').allMatches(text).toList();
     seek(at);

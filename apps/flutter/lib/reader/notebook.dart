@@ -13,8 +13,7 @@ import 'note_suggestions.dart';
 import 'notebook_index.dart';
 
 class NotebookPage extends StatefulWidget {
-  const NotebookPage(this.session, {this.highlights = false, super.key});
-  final bool highlights;
+  const NotebookPage(this.session, {super.key});
   final LibrarySession session;
   @override
   State<NotebookPage> createState() => _NotebookPage();
@@ -30,7 +29,6 @@ class _NotebookPage extends State<NotebookPage> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
-    if (widget.highlights) index.filter = NoteFilter.highlight;
     index.reset();
   }
 

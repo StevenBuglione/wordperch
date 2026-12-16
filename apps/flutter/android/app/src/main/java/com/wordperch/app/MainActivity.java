@@ -1,6 +1,7 @@
 package com.wordperch.app;
 
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import androidx.annotation.NonNull;
 import io.flutter.embedding.android.FlutterActivity;
@@ -32,6 +33,21 @@ public class MainActivity extends FlutterActivity {
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {
                 switch (call.method) {
+                    case "shareText":
+                        if (!(call.arguments instanceof String)) {
+                            result.success(false);
+                            return;
+                        }
+                        Intent share = new Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, (String) call.arguments);
+                        try {
+                            startActivity(Intent.createChooser(share, null));
+                            result.success(true);
+                        } catch (RuntimeException unavailable) {
+                            result.success(false);
+                        }
+                        return;
                     case "readDisplay":
                         Map<String, String> values = new HashMap<>();
                         for (Object key : (java.util.List<?>) call.arguments) {
