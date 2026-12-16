@@ -26,29 +26,45 @@ mkdir -p "$home"
 # One gate at a time: a second loop in the same checkout would corrupt both runs and the log.
 exec 9>"$home/main-gate.lock"
 flock -n 9 || { echo "main-gate: another gate is already running (see $home/main-gate.lock)" >&2; exit 75; }
-git -C "$repo" fetch -q origin main
-[[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main
-# The same check the household build runs, so a commit the gate passes builds for the household.
-tasks=(--continue check :apps:web-kmp:verifyWebDistribution :apps:android:assembleDebug)
+git -C "$repo" fetch -q origin main || exit 1
+[[ -d $gate ]] || git -C "$repo" worktree add -q --detach "$gate" origin/main || exit 1
+# Use the tracked source at this commit, never leftover files in a remote build directory.
+select_checks() {
+  if git -C "$gate" cat-file -e "$head:apps/web-kmp/build.gradle.kts" 2>/dev/null; then
+    checks=(tools/dev/gradlew --continue check :apps:web-kmp:verifyWebDistribution :apps:android:assembleDebug)
+    receipt='^BUILD SUCCESSFUL'
+  elif git -C "$gate" cat-file -e "$head:tools/dev/flutter-gate" &&
+       git -C "$gate" cat-file -e "$head:apps/flutter/pubspec.lock"; then
+    checks=(tools/dev/flutter-gate)
+    receipt='^WordPerch Flutter checks passed$'
+  else
+    echo "main-gate: no client checks available at $head" >&2
+    return 1
+  fi
+}
+check_commit() {
+  (cd "$gate" && tools/dev/remote run "$machine" -- "${checks[@]}" "$@")
+}
 while :; do
-  git -C "$gate" fetch -q origin main
-  head=$(git -C "$gate" rev-parse FETCH_HEAD)
+  git -C "$gate" fetch -q origin main || exit 1
+  head=$(git -C "$gate" rev-parse --verify FETCH_HEAD) || exit 1
   if [[ $head != "$(awk 'END { print $2 }' "$log" 2>/dev/null)" ]]; then
-    git -C "$gate" checkout -q --detach "$head"
+    git -C "$gate" checkout -q --detach "$head" || exit 1
+    select_checks || exit 1
     out=$home/main-gate-${head:0:8}.out
     start=$SECONDS
-    # PASS needs Gradle's own success line, not only a zero exit status.
-    if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}") >"$out" 2>&1 \
-        && grep -q "BUILD SUCCESSFUL" "$out"; then
+    if check_commit >"$out" 2>&1 && grep -q "$receipt" "$out"; then
       result=PASS
     elif grep -q "Incremental compilation failed" "$out"; then
-      # A broken Kotlin incremental cache on the builder is not the commit's fault: retry once without it.
-      if (cd "$gate" && tools/dev/remote run "$machine" -- tools/dev/gradlew "${tasks[@]}" -Pkotlin.incremental=false) >>"$out" 2>&1 \
-          && tail -n 40 "$out" | grep -q "BUILD SUCCESSFUL"; then
+      # Require fresh evidence on the retry, even when the first attempt printed success.
+      retry="$out.retry"
+      if check_commit -Pkotlin.incremental=false >"$retry" 2>&1 && grep -q "$receipt" "$retry"; then
         result=PASS
       else
         result=FAIL
       fi
+      cat "$retry" >>"$out"
+      rm -f -- "$retry"
     else
       result=FAIL
     fi
