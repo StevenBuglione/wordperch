@@ -585,6 +585,18 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integ
 
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Check the fresh start screenshot too. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
+### Safari launch on Apple simulators
+
+With Flutter, OpenSSL, Swift and Xcode on the Mac, run the following under the Mac lock. The server binds only to loopback. The test creates a one-day local certificate and trusts its issuer only on the two new simulators. It uses a synthetic setup response, a signed-out reader and the release web files.
+
+```sh
+tools/dev/lock mac -- tools/dev/remote run mac --role ios --back apps/flutter/build/safari-check -- bash -lc 'tools/dev/flutter-reader && python3 tests/integration/flutter_safari.py'
+```
+
+Safari must reach sign-in from a fresh profile and again at `index.html?launch=2`. On the second launch the server refuses both JavaScript entry points. HTTP responses use `no-store`. Apple Vision checks the visible controls in each screenshot to catch a blank frame after a successful request. Keep the captures in ignored build output. On iOS 26.5 the iPhone 17 Pro and iPad Pro 11-inch M5 simulators both showed the sign-in form in both cases. This check leaves the synthetic API available and does not exercise the private origin or physical hardware.
+
+### Physical iPhone
+
 For a physical iPhone check, use exactly one paired USB phone with the current app installed. After building the unsigned iPhone release on that Mac, run the following with the existing Mac login and local development profile. The default only signs and verifies a temporary copy. It leaves the original build intact.
 
 ```sh
