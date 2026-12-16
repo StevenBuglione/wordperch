@@ -54,6 +54,7 @@ dependencies {
 
 android.sourceSets.named("main") {
     kotlin.srcDir("../../shared/accounts/src/main/kotlin")
+    kotlin.srcDir("../../shared/accounts/src/android/kotlin")
     kotlin.srcDir("../../shared/intelligence/src/binding/kotlin")
 }
 

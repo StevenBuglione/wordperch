@@ -1,11 +1,12 @@
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
+    alias(wp.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.wordperch.app"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -20,6 +21,21 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+
+    // Only the debug preview contains the existing platform account runtime.
+    val repo = providers.gradleProperty("wordperchRoot").orNull?.let(::file)
+        ?: rootDir.resolve("../../..")
+    sourceSets.named("debug") {
+        for (source in listOf("accounts/src/main", "accounts/src/android",
+            "intelligence/src/binding", "core/src/commonMain")) {
+            java.srcDir(repo.resolve("shared/$source/kotlin"))
+        }
+    }
+    sourceSets.matching { it.name == "release" || it.name == "profile" }.configureEach {
+        java.srcDir("src/noPreview/java")
+    }
+    packaging.resources.excludes += setOf("META-INF/INDEX.LIST", "META-INF/*.kotlin_module",
+        "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
 
     buildTypes {
         debug {
@@ -39,4 +55,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    debugImplementation(wp.nimbus.oauth)
+    debugImplementation(wp.okhttp)
+    debugImplementation(wp.kotlinx.coroutines)
+    debugImplementation(wp.kotlinx.json)
 }

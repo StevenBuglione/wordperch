@@ -325,6 +325,12 @@ Settings opens the server-backed preferences, data counts, AI reading log, admin
 
 The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, physical devices, downloads, offline recovery, account management, setup and administration are still in progress.
 
+## Android account preview
+
+Android phone and tablet debug builds reuse the existing account runtime, Android Keystore and external browser. The Flutter channel carries the server origin, reader, account command and a bounded reply. Credentials stay in the native vault. Signing out of the reader does not transfer an account to the next reader. TV hides the preview, and release and profile builds omit the runtime.
+
+Run the upgrade rehearsal below to check ChatGPT slot switching, OpenRouter visibility and Back without starting authorization. It uses a disposable emulator and synthetic server. This does not qualify real sign-in or personal inference.
+
 ## Native checks
 
 The default mobile entry point delegates to `lib/native_main.dart`. The Web Playground stays in `lib/playground.dart`. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.

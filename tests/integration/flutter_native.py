@@ -106,6 +106,7 @@ class Device:
             self.wait("The Lantern")
             self.wait("Library")
             if step == "upgrade":
+                self.accounts()
                 self.alerts(db, book, reader)
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
@@ -166,6 +167,22 @@ class Device:
                 self.sign_in(returning=True)
 
         self.review_offline()
+
+    def accounts(self):
+        # Only inspect empty preview slots. Never start a real sign-in.
+        self.tap("Account")
+        self.tap("Settings")
+        self.tap("Intelligence", r"Intelligence[\s\S]*AI accounts and permissions")
+        self.tap("ChatGPT", r"ChatGPT\s+On this device · Sign in")
+        self.wait("Continue with ChatGPT")
+        self.tap("Account 1 · Switch or add")
+        self.tap("Account 2", r"Account 2\s+Sign in")
+        self.wait("Account 2 · Switch or add")
+        self.keys("BACK")
+        self.wait("OpenRouter", r"OpenRouter\s+On this device · Sign in")
+        self.keys("BACK", "BACK")
+        self.wait("The Lantern")
+        print("Verified Android debug-only account slots and return without sign-in", flush=True)
 
     def alerts(self, db, book, reader):
         # Check the old device opt-in without contacting a distributor.

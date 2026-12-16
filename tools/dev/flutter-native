@@ -20,7 +20,7 @@ build=${WORDPERCH_BUILD_NUMBER:-201}
 case "$target" in
   android|emulator*)
     if [[ -f /etc/NIXOS && -z ${WP_FLUTTER_JDK:-} ]]; then
-      if [[ ! -d build/android-sdk/libexec/android-sdk ]]; then
+      if [[ ! -f build/android-sdk/libexec/android-sdk/platforms/android-37.0/android.jar ]]; then
         nix-build "$root/tools/android/flutter-sdk.nix" -o build/android-sdk
       fi
       export ANDROID_HOME="$(realpath build/android-sdk/libexec/android-sdk)"
@@ -46,6 +46,7 @@ cd "$stage"
 flutter pub get --enforce-lockfile
 args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart)
 if [[ $platform == android ]]; then
+  export ORG_GRADLE_PROJECT_wordperchRoot="$root"
   cp "$root/gradlew" android/
   cp "$root/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
   unset ORG_GRADLE_PROJECT_readerUpgradeTest

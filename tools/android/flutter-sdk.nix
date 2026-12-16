@@ -4,7 +4,7 @@
 }:
 let
   base = (pkgs.androidenv.composeAndroidPackages {
-    platformVersions = [ "31" "35" "36" ];
+    platformVersions = [ "31" "35" "36" "37" ];
     buildToolsVersions = [ "36.0.0" ];
     toolsVersion = null;
     includeEmulator = false;

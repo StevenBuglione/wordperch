@@ -1,3 +1,4 @@
+import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
@@ -56,6 +57,7 @@ class _NativeReader extends State<NativeReader> {
     address,
     client: http.Client(),
     isDisplay: tv,
+    personal: accountPreview(address, tv: tv),
     cookies: NativeSession(address.origin, installations.vault),
   );
   Future<void> restore() async {
