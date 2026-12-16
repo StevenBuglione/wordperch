@@ -1,3 +1,5 @@
+import 'package:wordperch_playground/reader/components.dart'
+    show browserDisplay;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,27 @@ import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {
+  test('A short browser window is not always a rotated phone', () {
+    const landscape = Size(874, 402);
+    expect(browserDisplay(landscape, phoneScreen: true).short, isTrue);
+    expect(browserDisplay(landscape, phoneScreen: false).short, isFalse);
+    expect(
+      browserDisplay(const Size(1100, 500), phoneScreen: true).mobile,
+      isFalse,
+    );
+    expect(
+      browserDisplay(const Size(500, 870), phoneScreen: false).mobile,
+      isTrue,
+    );
+    expect(
+      browserDisplay(const Size(599, 350), phoneScreen: false).short,
+      isTrue,
+    );
+    expect(
+      browserDisplay(const Size(600, 400), phoneScreen: false).mobile,
+      isFalse,
+    );
+  });
   test(
     'Kotlin preference keeps hidden tab positions when reordering a phone',
     () {

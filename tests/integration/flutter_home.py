@@ -20,22 +20,25 @@ SIZES = {
 }
 
 
-def inspect(browser, flutter, folder):
+def inspect(browser, flutter, folder, *, phone):
     engine = "flutter" if flutter else "kotlin"
     errors = []
     with reading_server(flutter=flutter) as (wp, _):
         _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = session.split("=", 1)
-        context = browser.new_context(service_workers="block", reduced_motion="reduce")
+        sizes = [(name, size) for name, size in SIZES.items()
+                 if (name in {"phone", "small", "landscape"}) == phone]
+        context = browser.new_context(service_workers="block", reduced_motion="reduce",
+                                      has_touch=phone, screen=dict(width=402, height=874) if phone else None)
         context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
         context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(wp.origin + "/")
                       else route.abort())
         page = context.new_page()
         page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
         page.on("pageerror", lambda error: errors.append(str(error)[:100]))
-        for preset, (width, height) in SIZES.items():
+        for preset, (width, height) in sizes:
             page.set_viewport_size(dict(width=width, height=height))
-            if preset == "phone":
+            if preset == sizes[0][0]:
                 page.goto(wp.origin + "/reader/#/")
                 if flutter:
                     accessible(page)
@@ -58,7 +61,8 @@ def run(folder):
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
         ) as browser:
             for flutter in (False, True):
-                inspect(browser, flutter, folder)
+                for phone in (True, False):
+                    inspect(browser, flutter, folder, phone=phone)
 
 
 if __name__ == "__main__":

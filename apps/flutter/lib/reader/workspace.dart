@@ -591,7 +591,7 @@ class _Workspace extends State<Workspace> {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: d.couch ? 16 : 8,
-      children: [activity, inbox, account],
+      children: [activity, if (d.mobile || d.w >= 720) inbox, account],
     );
     final phone = Stack(
       fit: StackFit.expand,
@@ -644,12 +644,12 @@ class _Workspace extends State<Workspace> {
                     height: d.couch ? 102 : 78,
                     child: LayoutBuilder(
                       builder: (context, box) {
-                        final wide = d.w >= 1100;
+                        final wide = d.w >= 960;
                         final room = d.couch
                             ? 320.0
                             : wide
-                            ? 176.0
-                            : 138.0;
+                            ? 108.0
+                            : (d.w < 720 ? 64.0 : 108.0);
                         return Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: d.couch

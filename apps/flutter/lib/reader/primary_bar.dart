@@ -49,27 +49,21 @@ class PrimaryBar extends StatelessWidget {
             duration: motion(context, 210),
             curve: curve,
             alignment: Alignment.center,
-            constraints: BoxConstraints(
-              minWidth: small
-                  ? 0
-                  : d.couch
-                  ? 86
-                  : 48,
-            ),
+            width: small
+                ? null
+                : d.couch
+                ? (showText ? 148 : 86)
+                : !showText
+                ? 48
+                : d.w < 840
+                ? 80
+                : 102,
             height: small
                 ? (labels ? 54 : 46)
                 : d.couch
-                ? 68
-                : 44,
-            padding: EdgeInsets.symmetric(
-              horizontal: small
-                  ? 1
-                  : !showText
-                  ? 8
-                  : d.couch
-                  ? 27
-                  : 21,
-            ),
+                ? 64
+                : 46,
+            padding: EdgeInsets.symmetric(horizontal: small ? 1 : 4),
             decoration: pane(
               fill: on
                   ? tones.ink.withValues(
@@ -102,7 +96,10 @@ class PrimaryBar extends StatelessWidget {
                     ],
                   )
                 : showText
-                ? text(title, size, bold: on, color: ink, lines: 1)
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: text(title, size, bold: on, color: ink, lines: 1),
+                  )
                 : Icon(
                     dest.icon,
                     size: d.couch ? 30 : 22,
@@ -171,9 +168,7 @@ class PrimaryBar extends StatelessWidget {
       builder: (context, limits) {
         final tight =
             !d.couch &&
-            limits.maxWidth <
-                (tabs.length * 113 + (ask == null ? 0 : 48)) *
-                    MediaQuery.textScalerOf(context).scale(1);
+            (d.w < 620 || MediaQuery.textScalerOf(context).scale(1) > 1.4);
         return FittedBox(
           fit: BoxFit.scaleDown,
           child: shell(

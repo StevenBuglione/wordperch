@@ -36,7 +36,7 @@ class HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final web = !tv && kIsWeb && d.w >= 880;
+    final web = !tv && kIsWeb && d.w >= 1100;
     final narrow = !tv && d.w < 880;
     final scale = tv ? math.min(1.0, d.w / 1920) : 1.0;
     final coverHeight = tv
@@ -126,34 +126,43 @@ class HomeHero extends StatelessWidget {
         tv ? 210 * scale : margin,
         tv ? 0 : 16,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(top: math.max(12, copyTop)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  intro,
-                  gap(
-                    tv
-                        ? 32
-                        : passage != null
-                        ? 30
-                        : 24,
-                  ),
-                  controls,
-                ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: tv
+              ? 604 * scale
+              : web
+              ? 482
+              : 385,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: math.max(12, copyTop)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    intro,
+                    gap(
+                      tv
+                          ? 32
+                          : passage != null
+                          ? 30
+                          : 24,
+                    ),
+                    controls,
+                  ],
+                ),
               ),
             ),
-          ),
-          gap(tv ? 80 * scale : 32),
-          Padding(
-            padding: EdgeInsets.only(top: math.max(0, artTop)),
-            child: art,
-          ),
-        ],
+            gap(tv ? 80 * scale : 32),
+            Padding(
+              padding: EdgeInsets.only(top: math.max(0, artTop)),
+              child: art,
+            ),
+          ],
+        ),
       ),
     );
   }
