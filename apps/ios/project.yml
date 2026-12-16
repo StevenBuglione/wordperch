@@ -13,7 +13,9 @@ targets:
   WordPerch:
     type: application
     platform: iOS
-    sources: [WordPerch]
+    sources:
+      - path: WordPerch
+      - path: ../../shared/accounts/src/ios/swift
     info:
       path: WordPerch/Info.plist
       properties:

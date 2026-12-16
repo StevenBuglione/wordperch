@@ -69,7 +69,7 @@ if [[ $platform == android ]]; then
   cp "$apk" "$out/reader.tmp"
   mv "$out/reader.tmp" "$out/reader.apk"
 else
-  cp -R "$root/apps/ios/WordPerch/Accounts" ios/Accounts
+  cp -R "$root/shared/accounts/src/ios/swift" ios/Accounts
   for config in ios/Flutter/{Debug,Release}.xcconfig; do
     echo 'WORDPERCH_ACCOUNTS = $(SRCROOT)/Accounts' >> "$config"
   done

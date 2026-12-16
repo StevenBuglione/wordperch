@@ -444,6 +444,8 @@ The first connected build is an integration checkpoint. Keep the Kotlin clients 
 
 ## Apple account preview
 
+[Apple account sources](../../shared/accounts/src/ios/swift) belong to the shared account module. XcodeGen reads them directly for the original app. Flutter resolves the same folder with `WORDPERCH_ACCOUNTS`, and `tools/dev/flutter-native` stages the same sources inside the temporary build. The [synthetic Swift checks](../../shared/accounts/src/iosTest/swift/PlanChecks.swift) stay outside both targets.
+
 The Flutter target matches the existing iOS 17 minimum. The debug simulator supports the same optional ChatGPT account controls, browser callback and Keychain slots as the Swift host. Both the native module and Dart entry point require the preview flag. Ordinary debug and unsigned release builds leave it off. Use the Mac through the approved remote workflow.
 
 ```sh

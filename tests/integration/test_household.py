@@ -1227,7 +1227,7 @@ esac
             verify(app, info)
         debug.unlink()
         marker = b"com.wordperch.app.personal.chatgpt.preview.v1"
-        self.assertIn(marker, (ROOT / "apps/ios/WordPerch/Accounts/PlanDevice.swift").read_bytes())
+        self.assertIn(marker, (ROOT / "shared/accounts/src/ios/swift/PlanDevice.swift").read_bytes())
         binary.write_bytes(b"prefix" + marker + b"suffix")
         with self.assertRaisesRegex(RuntimeError, "account preview"):
             verify(app, info)
