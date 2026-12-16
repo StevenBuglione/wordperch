@@ -3,7 +3,7 @@ import '../data/reader_link.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import 'cover_wall.dart';
-import '../ui/scan_code.dart';
+import 'server_step.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/api.dart';
@@ -21,12 +21,8 @@ class AccessPage extends StatefulWidget {
     this.navigate,
     this.invitation,
     this.changeServer,
-    this.retrySetup,
-    this.setupMessage,
   });
   final VoidCallback? changeServer;
-  final VoidCallback? retrySetup;
-  final String? setupMessage;
   final Access access;
   final Entrance entry;
   final String? invitation;
@@ -98,6 +94,9 @@ class _AccessPage extends State<AccessPage> {
       if (mounted) {
         entry = result;
         choose(entry.form);
+        if (form == AccessForm.wait) {
+          problem = context.words.setupFinishWebNotYet;
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -116,37 +115,13 @@ class _AccessPage extends State<AccessPage> {
   Widget build(BuildContext context) {
     if (form == AccessForm.wait) {
       final link = readerLink(widget.access.api, fragment: '/setup').toString();
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              text(context.words.setupFinishWebTitle, 26, bold: true),
-              gap(20),
-              Text(context.words.clientOpenTheSetupAddressInABrowser),
-              gap(14),
-              ScanCode(link, 'Open server setup'),
-              gap(12),
-              SelectableText(link),
-              if (widget.setupMessage case final message?)
-                Semantics(liveRegion: true, child: Text(message)),
-              if (problem != null) Text(problem!),
-              gap(12),
-              if (!busy)
-                action(
-                  context.words.settingsCheckAgain,
-                  Icons.refresh,
-                  widget.retrySetup ?? submit,
-                  first: true,
-                ),
-              if (widget.changeServer != null)
-                TextButton(
-                  onPressed: widget.changeServer,
-                  child: Text(context.words.appChangeServer),
-                ),
-            ],
-          ),
-        ),
+      return FinishOnWeb(
+        tv: widget.access.api.isDisplay,
+        link: link,
+        busy: busy,
+        problem: problem,
+        retry: submit,
+        another: widget.changeServer,
       );
     }
     final provider = entry.oidc;

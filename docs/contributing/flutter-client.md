@@ -253,6 +253,10 @@ Run `python3 tests/integration/flutter_history.py` against the release bundle. I
 
 ## Setup and pairing
 
+Native clients start at **Connect to your server**. Type a hostname or a complete HTTPS address. Only manual entry fills in an omitted HTTPS scheme. Stored addresses still require explicit transport validation. Phones and tablets focus the field on entry. On a TV press Down to focus it, then Select to edit. A fresh, credential-free client checks the server status and capabilities before creating any reader or display connection. New or unconfigured installations show the existing browser setup address and QR code. Check again keeps the same address until setup is complete. A manual connection resets the last reader marker without moving pending work to a new account.
+
+Run `flutter test test/server_step_test.dart test/installation_test.dart` for the field and keyboard, unavailable setup, device layout, QR destination, public request boundaries and installation validation. The native step uses all twelve review dimensions for layout tests. The in-browser product keeps its own same-origin entry point.
+
 Open `/reader/#/setup` in a browser. The first-run flow uses the server’s existing five setup steps. Skipped steps remain available from administration. Reloading retains the step and drops the temporary Kavita key. A reader on a phone or TV with an unconfigured server gets the browser setup address. The sign-in wall fetches only public numbered showcase slots.
 
 A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
@@ -473,7 +477,7 @@ Complete the server and Flutter web checks above first. Use the repository emula
 
 ### Android release startup
 
-Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks.
+Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
 
 Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.1.0 (200) and Flutter 0.1.0 (201).
 
@@ -483,6 +487,8 @@ Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.
 | Flutter | 783 ms | 816 ms | 86.5 MiB | 79,881,710 bytes |
 
 Flutter was slower here. The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download.
+
+With the restored native server entry step, a second complete comparison measured 172/194 ms Kotlin and 694/736 ms Flutter (median/slowest), with median PSS 49.6/87.3 MiB. A previous run exited at the Android activity launch command with code 255 before obtaining all samples. It is excluded from the numbers. The diagnostic rerun did not reproduce that error. The captures match the original two-line heading, book and server outlines, short address hint and primary action on this profile. Minor differences in text metrics, cursor and Android system chrome remain.
 
 ### Device checks
 
@@ -500,7 +506,7 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-n
 tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_apple.py
 ```
 
-The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Check the fresh start screenshot too. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
 For a physical iPhone check, use exactly one paired USB phone with the current app installed. After building the unsigned iPhone release on that Mac, run the following with the existing Mac login and local development profile. The default only signs and verifies a temporary copy. It leaves the original build intact.
 

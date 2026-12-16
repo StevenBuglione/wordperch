@@ -80,9 +80,10 @@ def exercise(adb, app, wp, book, allow_wake):
         if not focused("launcher") or not idle() or "mWakefulness=Awake" not in shell("dumpsys", "power"):
             raise SystemExit("TV is not idle on the launcher.")
         shell("am", "start", "-W", "-n", app + "/com.wordperch.app.MainActivity")
-        wait("Connect to your library")
+        wait("Connect to your server")
         print("Preview launched and accessible", flush=True)
         key("DPAD_DOWN")
+        key("DPAD_CENTER")
         wait("server address focus", field=True)
         print("TV address field ready", flush=True)
         check()

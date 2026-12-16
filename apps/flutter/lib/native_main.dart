@@ -1,19 +1,22 @@
+import 'data/offline/platform_store.dart';
+import 'data/offline/storage.dart';
 import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
-import 'data/access.dart';
-import 'reader/access_page.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'native/server_field.dart';
+import 'reader/i18n/language.dart';
+import 'reader/server_step.dart';
+import 'reader/television.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'data/api.dart';
 import 'data/native_session.dart';
 import 'kit.dart';
 import 'native/installation.dart';
 import 'reader/application.dart';
-import 'reader/components.dart';
 
 @pragma('vm:entry-point')
 Future<void> checkInbox() async {
@@ -35,10 +38,11 @@ class NativeReader extends StatefulWidget {
 class _NativeReader extends State<NativeReader> {
   final installations = Installations(Vault(), allowLoopback: kDebugMode);
   final server = TextEditingController();
-  Api? api, waiting;
+  Api? api;
+  String? waiting;
   DeviceStyle? style;
   bool tv = false, busy = true, locked = false;
-  String? error;
+  String Function(ReaderStrings)? error;
   @override
   void initState() {
     super.initState();
@@ -47,7 +51,6 @@ class _NativeReader extends State<NativeReader> {
 
   @override
   void dispose() {
-    waiting?.close();
     style?.dispose();
     server.dispose();
     super.dispose();
@@ -82,13 +85,9 @@ class _NativeReader extends State<NativeReader> {
         server.text = install.server.toString();
         api = buildApi(install.server!);
       }
-    } catch (e) {
+    } catch (_) {
       locked = true;
-      error =
-          'Unable to restore this installation. Unlock your device and try again.';
-      if (kDebugMode) {
-        error = '$error (${e is PlatformException ? e.code : e.runtimeType})';
-      }
+      error = (w) => w.optionsStatusStorage;
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -100,33 +99,32 @@ class _NativeReader extends State<NativeReader> {
       busy = true;
       error = null;
     });
-    Api? pending;
+    Uri? address;
     try {
-      final address = normalizeServer(server.text, allowLoopback: kDebugMode);
-      pending = buildApi(address);
-      final caps = await pending.get(Operation.capabilities);
-      if (caps['apiMajor'] != 2) {
-        throw const FormatException(
-          'This server needs a compatible WordPerch version.',
-        );
-      }
-      waiting?.close();
-      waiting = null;
-      if (caps['libraryConfigured'] != true) {
-        error = 'Setup isn’t finished yet.';
-        waiting = pending;
-        pending = null;
+      address = enteredServer(server.text, allowLoopback: kDebugMode);
+      final link = await setupLink(address, http.Client());
+      if (!mounted) return;
+      if (link != null) {
+        if (waiting != null) error = (w) => w.setupFinishWebNotYet;
+        waiting = link;
         return;
       }
+      // Manual reconnection must not restore the previous reader's offline
+      // identity. Keep their book files and queued work under the original key.
+      if (platformStore() case final store?) await rememberOwner(store, null);
       await installations.remember(address);
-      api = pending;
-      pending = null;
-    } on FormatException catch (e) {
-      error = e.message;
-    } catch (e) {
-      error = humanError(e);
+      if (!mounted) return;
+      waiting = null;
+      api = buildApi(address);
+    } on FormatException {
+      error = (w) => w.appConnectEnterAddress;
+    } on ApiFailure catch (e) {
+      error = (w) => e.status == 0
+          ? w.appConnectUnreachable(address)
+          : w.appConnectNotWordperch;
+    } catch (_) {
+      error = (w) => w.optionsStatusStorage;
     } finally {
-      pending?.close();
       if (mounted) setState(() => busy = false);
     }
   }
@@ -140,7 +138,7 @@ class _NativeReader extends State<NativeReader> {
         setState(() {
           api = null;
           locked = true;
-          error = "Unlock your device and try again.";
+          error = (w) => w.optionsStatusStorage;
         });
       }
       return;
@@ -158,84 +156,64 @@ class _NativeReader extends State<NativeReader> {
     if (api case final client?) {
       return ReaderApplication(client, style: style, changeServer: change);
     }
-    if (waiting case final client?) {
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: base),
-        home: Scaffold(
-          body: SafeArea(
-            child: AccessPage(
-              Access(client, browser: false),
-              const Entrance(form: AccessForm.wait),
-              (_) {},
-              retrySetup: connect,
-              setupMessage: busy ? null : error,
-              changeServer: busy
-                  ? null
-                  : () {
-                      client.close();
-                      setState(() => waiting = null);
-                    },
-            ),
-          ),
-        ),
-      );
-    }
+    final tones = style?.tones ?? Tones.dark;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: base),
-      home: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  children: [
-                    text(
-                      'Connect to your library',
-                      35,
-                      book: true,
-                      align: TextAlign.center,
-                    ),
-                    gap(24),
-                    TextField(
-                      controller: server,
-                      autocorrect: false,
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.go,
-                      onSubmitted: (_) => connect(),
-                      enabled: !busy && !locked,
-                      decoration: const InputDecoration(
-                        labelText: 'Server address',
-                        hintText: 'https://books.example.org',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    gap(22),
-                    if (error != null) ...[
-                      text(error!, 16, color: gold),
-                      gap(14),
-                    ],
-                    if (busy)
-                      const CircularProgressIndicator.adaptive()
-                    else if (locked)
-                      action("Try again", Icons.refresh, restore, primary: true)
-                    else
-                      action(
-                        'Connect',
-                        Icons.arrow_forward,
-                        connect,
-                        primary: true,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      supportedLocales: readerLocales,
+      locale: languageLocale(style?.language ?? deviceLanguage),
+      localizationsDelegates: const [
+        ReaderStringsDelegate(),
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      theme: readerTheme(tones),
+      builder: (_, child) => StyleScope(
+        style,
+        child: AccessibleInterface(
+          ToneScope(tones, child: tv ? Television(child: child!) : child!),
         ),
       ),
+      home: Scaffold(
+        body: SafeArea(child: Builder(builder: entry)),
+      ),
+    );
+  }
+
+  Widget entry(BuildContext context) {
+    final w = context.words;
+    if (busy && style == null && !locked) {
+      return Center(
+        child: CircularProgressIndicator(semanticsLabel: w.appLoading),
+      );
+    }
+    if (waiting case final link?) {
+      return FinishOnWeb(
+        tv: tv,
+        link: link,
+        retry: connect,
+        busy: busy,
+        problem: error?.call(w),
+        another: () => setState(() {
+          waiting = null;
+          error = null;
+        }),
+      );
+    }
+    return ServerStep(
+      tv: tv,
+      title: w.setupConnectTitle,
+      body: w.setupConnectBody,
+      content: ServerField(server, tv: tv, go: busy || locked ? null : connect),
+      problem: error?.call(w),
+      button: locked
+          ? w.commonTryAgain
+          : busy
+          ? w.setupConnecting
+          : w.setupContinue,
+      submit: busy
+          ? null
+          : locked
+          ? restore
+          : connect,
     );
   }
 }

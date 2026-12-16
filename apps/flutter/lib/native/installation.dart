@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+import '../data/reader_link.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../data/native_session.dart';
 import '../data/api.dart';
+
+/// A person can enter the short host printed on the connect screen. Stored
+/// addresses and cookie origins still require an explicit, validated scheme.
+Uri enteredServer(String input, {bool allowLoopback = false}) {
+  final value = input.trim();
+  if (value.isEmpty ||
+      RegExp(r'[\s\\]').hasMatch(value) ||
+      value.startsWith('/') ||
+      value.contains('@')) {
+    throw const FormatException('Invalid server address');
+  }
+  return normalizeServer(
+    value.contains('://') ? value : 'https://$value',
+    allowLoopback: allowLoopback,
+  );
+}
 
 Uri normalizeServer(String input, {bool allowLoopback = false}) {
   final server = Uri.tryParse(input.trim());
@@ -27,6 +45,29 @@ Uri normalizeServer(String input, {bool allowLoopback = false}) {
     throw error;
   }
   return server.replace(pathSegments: path);
+}
+
+/// Before choosing a server, perform the same public checks on every device.
+/// No cookie source, account bridge or display session participates. A display
+/// must still use the restricted operation set after pairing.
+Future<String?> setupLink(Uri address, http.Client transport) async {
+  final probe = Api(address, client: transport);
+  try {
+    final state = (await probe.get(Operation.setupStatus))['state'];
+    if (state != 'owner_exists' && state != 'claim_required') {
+      throw const ApiFailure(502, 'invalid_response');
+    }
+    if (state == 'owner_exists') {
+      final caps = await probe.get(Operation.capabilities);
+      if (caps['apiMajor'] != 2 || caps['libraryConfigured'] is! bool) {
+        throw const ApiFailure(502, 'invalid_response');
+      }
+      if (caps['libraryConfigured'] == true) return null;
+    }
+    return readerLink(probe, fragment: '/setup').toString();
+  } finally {
+    probe.close();
+  }
 }
 
 class Vault implements CookieVault {

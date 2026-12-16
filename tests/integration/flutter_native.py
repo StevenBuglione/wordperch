@@ -360,10 +360,9 @@ class Device:
 
     def pair(self, book):
         self.launch()
-        self.wait("Connect to your library")
-        # Down focuses the field and opens the TV keyboard. Center at
-        # that point can type the highlighted key before the address.
-        self.keys("DPAD_DOWN")
+        self.wait("Connect to your server")
+        # The remote can traverse a field without activating the IME.
+        self.keys("DPAD_DOWN", "DPAD_CENTER")
         # The first cold boot can take a moment to attach the IME.
         for _ in range(20):
             if b"mInputShown=true" in self.shell("dumpsys", "input_method"):

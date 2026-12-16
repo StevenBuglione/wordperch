@@ -17,6 +17,7 @@ COOKIE = "wordperch-reader"
 VALUE = "simulator-fixture"
 READY = Event()
 INBOX = Event()
+CONTACT = Event()
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -24,6 +25,7 @@ class Fixture(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
+        CONTACT.set()
         if self.headers.get("Cookie") != COOKIE + "=" + VALUE:
             self.send_error(401)
             return
@@ -36,6 +38,7 @@ class Fixture(BaseHTTPRequestHandler):
         self.reply({"mode": "progress"})
 
     def do_GET(self):
+        CONTACT.set()
         if self.headers.get("Cookie") != COOKIE + "=" + VALUE:
             self.send_error(401)
             return
@@ -154,6 +157,20 @@ def exercise(port, runtime, kind, name):
                     restored.get("wordperch.reader.paragraphs") != "small"):
                 raise AssertionError("Stored page appearance changed")
             print(name, stage, "passed", flush=True)
+
+        # Keychain items may survive removal. A clean installation on the same
+        # disposable simulator must not attach to the previous server.
+        sim("uninstall", identifier, BUNDLE)
+        sim("install", identifier, BUILD / "native/simulator/Runner.app")
+        CONTACT.clear()
+        sim("launch", identifier, BUNDLE)
+        try:
+            if CONTACT.wait(6):
+                raise AssertionError("Reinstallation contacted the previous server")
+            sim("io", identifier, "screenshot", BUILD / f"device-check/{name}-fresh.png")
+        finally:
+            sim("terminate", identifier, BUNDLE)
+        print(name, "fresh install stayed offline", flush=True)
     finally:
         try:
             sim("shutdown", identifier)

@@ -1,4 +1,5 @@
 """Compare existing Android releases on an isolated API 36 emulator. No server or user state."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -33,14 +34,21 @@ def prepare(directory):
                         "--out", directory / (name + ".apk"), apk], env=env, check=True)
 
 
-def measure(adb, name):
+def measure(adb, name, screens):
     def shell(*args):
         return adb("shell", *args).decode(errors="replace")
 
     samples = []
     memory = []
     for i in range(6):
-        report = shell("am", "start", "-S", "-W", "-n", APP + "/.MainActivity")
+        try:
+            report = shell("am", "start", "-S", "-W", "-n", APP + "/.MainActivity")
+        except subprocess.CalledProcessError as failure:
+            installed = bool(shell("pm", "path", APP).strip())
+            crash = shell("logcat", "-b", "crash", "-d", "-t", "60")
+            causes = re.findall(r"([\w.]+(?:Exception|Error)):", crash)
+            raise AssertionError(f"{name} launch {i} failed. Installed={installed}, "
+                                 f"exceptions={causes}, output={failure.output[:200]!r}") from failure
         timing = re.search(r"TotalTime:\s*(\d+)", report)
         if not timing or "LaunchState: COLD" not in report or "Status: ok" not in report:
             raise AssertionError(f"{name} did not start cold")
@@ -52,6 +60,8 @@ def measure(adb, name):
         if not pss:
             raise AssertionError("Missing Android memory statistics")
         if i in (0, 5):
+            if screens and i == 5:
+                (screens / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
             shell("uiautomator", "dump", "/data/local/tmp/cold.xml")
             xml = adb("exec-out", "cat", "/data/local/tmp/cold.xml")
             if b"books.example" not in xml and b"Server address" not in xml:
@@ -65,17 +75,22 @@ def measure(adb, name):
 
 
 def run():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--screens", type=Path)
+    screens = parser.parse_args().screens
+    if screens:
+        screens.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         prepare(directory)
         with emulator_app(directory, tv=False, apk=directory / "kotlin.apk") as adb:
-            measure(adb, "kotlin")
+            measure(adb, "kotlin", screens)
             # Only remove this test's app from the AVD just created above.
             if b"Success" not in adb("uninstall", APP):
                 raise AssertionError("Could not clear the emulator fixture")
             if b"Success" not in adb("install", "--no-streaming", directory / "flutter.apk"):
                 raise AssertionError("Could not load the Flutter release")
-            measure(adb, "flutter")
+            measure(adb, "flutter", screens)
 
 
 if __name__ == "__main__":
