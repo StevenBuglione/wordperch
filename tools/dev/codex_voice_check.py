@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the installed Codex protocol offline. Never open a thread or an audio stream."""
 import hashlib
+import os
 import json
 from pathlib import Path
 import selectors
@@ -23,7 +24,9 @@ def require(ok, message):
 
 
 def sandbox(output=None):
-    binary = Path("/run/current-system/sw/bin/codex").resolve(strict=True)
+    # Keep the exact reviewed Nix store build usable after a system upgrade.
+    # An explicit path must pass the same immutable-store and digest checks.
+    binary = Path(os.environ.get("WORDPERCH_VOICE_CLI", "/run/current-system/sw/bin/codex")).resolve(strict=True)
     with binary.open("rb") as handle:
         require(binary.is_relative_to("/nix/store") and hashlib.file_digest(handle, "sha256").hexdigest() == PIN,
                 "Review the installed Codex version and protocol before updating the pin.")

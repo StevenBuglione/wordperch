@@ -13,6 +13,19 @@ import '../library_session.dart';
 import '../panel_row.dart';
 import 'sign_in.dart';
 
+/// Supplied only by an isolated launcher, never by a URL or server response.
+class AccountPreview extends InheritedWidget {
+  const AccountPreview({
+    required this.buildPanel,
+    required super.child,
+    super.key,
+  });
+  final Widget Function(LibrarySession) buildPanel;
+  @override
+  bool updateShouldNotify(AccountPreview oldWidget) =>
+      buildPanel != oldWidget.buildPanel;
+}
+
 class IntelligenceAccounts extends StatefulWidget {
   const IntelligenceAccounts(
     this.session, {
@@ -96,6 +109,11 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
   @override
   Widget build(BuildContext context) {
     final chat = widget.fromChat, tv = displayOf(context).couch;
+    if (!chat && !tv && !widget.session.api.isDisplay && widget.link == null) {
+      final preview = context
+          .dependOnInheritedWidgetOfExactType<AccountPreview>();
+      if (preview != null) return preview.buildPanel(widget.session);
+    }
     final title = chat ? 'Connect an account' : 'Intelligence';
     final body = Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;

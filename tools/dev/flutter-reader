@@ -7,24 +7,42 @@ export FLUTTER_SUPPRESS_ANALYTICS=true
 if ! command -v flutter >/dev/null; then
   export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
 fi
+case "$*" in
+  "") output=reader; entry=reader_main ;;
+  --voice-lab) output=voice-lab; entry=voice_lab_main ;;
+  *) echo "usage: tools/dev/flutter-reader [--voice-lab]" >&2; exit 2 ;;
+esac
 mkdir -p build
 stage=$(mktemp -d "$PWD/build/client.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp -R lib pubspec.yaml pubspec.lock assets "$stage"
 cp -R web_reader "$stage/web"
 rm -f "$stage"/assets/*.jpg
+if [[ $output == voice-lab ]]; then
+  # The disposable media host has no service worker or release marker.
+  sed -i -e '/wordperch-shell/d' -e 's/wordperch-flutter-reader/wordperch-flutter-voice-lab/' "$stage/web/index.html"
+  sed -i '/^if (.*serviceWorker.*in navigator)/,$d' "$stage/web/startup.js"
+  rm "$stage/web/sw.js"
+fi
 (
   cd "$stage"
   flutter pub get --enforce-lockfile
-  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target=lib/reader_main.dart
+  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target="lib/$entry.dart"
   for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json; do
     test -s "build/web/$file"
   done
-  grep -Fq wordperch-flutter-reader build/web/index.html
+  grep -Fq "wordperch-flutter-$output" build/web/index.html
   ! grep -Fq wpSelect build/web/flutter_bootstrap.js || exit 1
 )
-python3 tool/offline_shell.py "$stage/build/web"
-rm -rf build/reader.previous
-if test -d build/reader; then mv build/reader build/reader.previous; fi
-mv "$stage/build/web" build/reader
-echo "WordPerch reader assembled in apps/flutter/build/reader"
+if [[ $output == reader ]]; then
+  ! grep -Fq wpVoice "$stage/build/web/main.dart.js" || exit 1
+  python3 tool/offline_shell.py "$stage/build/web"
+else
+  grep -Fq wpVoice "$stage/build/web/main.dart.js"
+  test ! -e "$stage/build/web/sw.js"
+  ! grep -Fq serviceWorker "$stage/build/web/startup.js" || exit 1
+fi
+rm -rf "build/$output.previous"
+if test -d "build/$output"; then mv "build/$output" "build/$output.previous"; fi
+mv "$stage/build/web" "build/$output"
+echo "WordPerch $output assembled in apps/flutter/build/$output"

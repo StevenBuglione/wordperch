@@ -54,8 +54,18 @@ class WebAppServingTest {
         val module = root.resolve("canvaskit/canvaskit.wasm")
         Files.write(module, byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
         assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
-        Files.writeString(root.resolve("index.html"), "<meta name='wordperch-flutter-reader'>$script")
+        val preview = WebConfig(setOf("http://127.0.0.1:8785"), "", root, voiceTrial = true)
+        val reader = "<meta name='wordperch-flutter-reader'>"
+        val lab = "<meta name='wordperch-flutter-voice-lab'>"
+        Files.writeString(root.resolve("index.html"), "$lab$script")
+        preview.requireReaderClient()
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
+        Files.writeString(root.resolve("index.html"), "$reader$lab$script")
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
+        assertFailsWith<IllegalArgumentException> { preview.requireReaderClient() }
+        Files.writeString(root.resolve("index.html"), "$reader$script")
         config.requireReaderClient()
+        assertFailsWith<IllegalArgumentException> { preview.requireReaderClient() }
         Files.writeString(module, "invalid")
         assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
     }
