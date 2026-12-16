@@ -1,0 +1,297 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/remote.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'ask.dart';
+import 'components.dart';
+import 'library_session.dart';
+import 'reading_page.dart';
+
+void showRemote(
+  BuildContext context,
+  LibrarySession session,
+  String id,
+  String name,
+) {
+  showPage<void>(
+    context,
+    RemoteScreen(session, id, name),
+    location: ReaderLocation(['remote', id], 'Remote'),
+  );
+}
+
+class RemoteScreen extends StatefulWidget {
+  const RemoteScreen(this.session, this.id, this.name, {super.key});
+  final LibrarySession session;
+  final String id, name;
+  @override
+  State<RemoteScreen> createState() => _RemoteScreen();
+}
+
+class _RemoteScreen extends State<RemoteScreen> {
+  late final remote = RemoteControl(widget.session.api);
+  RemoteNow? now, writing;
+  Timer? timer;
+  String? error;
+  bool busy = false;
+  final note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    poll();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> poll() async {
+    timer?.cancel();
+    try {
+      final value = await remote.now(widget.id);
+      if (mounted) {
+        setState(() {
+          now = value;
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = humanError(e));
+    }
+    if (mounted) timer = Timer(const Duration(seconds: 2), poll);
+  }
+
+  Future<void> command(String action) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await remote.command(widget.id, action);
+      if (!mounted) return;
+      if (now != null && (action == 'pause' || action == 'play')) {
+        now = RemoteNow({...now!.data, 'playing': action == 'play'});
+      }
+    } catch (e) {
+      if (mounted) {
+        toast(
+          context,
+          e is ApiFailure && e.code == 'display_not_reading'
+              ? "${widget.name} isn't reading right now."
+              : humanError(e),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> save() async {
+    if (busy || writing == null || note.text.trim().isEmpty) return;
+    setState(() => busy = true);
+    try {
+      final notes = widget.session.notes;
+      final saved = await writing!.note(notes, note.text);
+      if (!mounted) return;
+      writing = null;
+      note.clear();
+      toast(
+        context,
+        notes.queue?.contains(saved.id) == true
+            ? "Saved on this device. It goes to your server once it's back."
+            : "Saved to your notebook, at the TV's place.",
+      );
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> read(CatalogBook book) async {
+    CatalogBook? next = book;
+    while (mounted && next != null) {
+      next = await showPage<CatalogBook>(
+        context,
+        ReadingPage(widget.session, next, null),
+        location: ReaderLocation(['reader', next.id], next.title),
+      );
+    }
+    widget.session.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = now;
+    final d = displayOf(context);
+    Widget control(String label, IconData icon, String name) => Semantics(
+      label: label,
+      button: true,
+      enabled: !busy && error == null,
+      child: IconButton.filledTonal(
+        icon: Icon(icon),
+        iconSize: 32,
+        constraints: const BoxConstraints.tightFor(width: 64, height: 64),
+        onPressed: busy || error != null ? null : () => command(name),
+      ),
+    );
+    return Subpage(
+      state?.name ?? widget.name,
+      state == null
+          ? error == null
+                ? const Center(child: CircularProgressIndicator.adaptive())
+                : Notice(error!, retry: poll)
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 90),
+                  children: [
+                    text(error ?? state.label, 16, color: muted),
+                    if (state.reading) ...[
+                      gap(14),
+                      text(state.book.title, 32, book: true),
+                      if (state.chapter case final chapter?)
+                        text(chapter, 18, color: muted),
+                      if (state.passage case final passage?) ...[
+                        gap(18),
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                text('On the TV now', 13, color: muted),
+                                gap(8),
+                                text(
+                                  passage,
+                                  20,
+                                  book: true,
+                                  lines: 8,
+                                  height: 1.5,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      gap(16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: state.mode == 'pages'
+                            ? [
+                                control(
+                                  'Previous page',
+                                  Icons.chevron_left,
+                                  'previous',
+                                ),
+                                gap(28),
+                                control(
+                                  'Next page',
+                                  Icons.chevron_right,
+                                  'next',
+                                ),
+                              ]
+                            : [
+                                state.playing
+                                    ? control('Pause', Icons.pause, 'pause')
+                                    : control('Play', Icons.play_arrow, 'play'),
+                              ],
+                      ),
+                      gap(20),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          if (widget.session.reader.canAsk)
+                            action(
+                              'Ask about this',
+                              Icons.auto_awesome_outlined,
+                              () => showPage<void>(
+                                context,
+                                Subpage(
+                                  'Ask',
+                                  AskPage(widget.session, book: state.book),
+                                ),
+                              ),
+                            ),
+                          TextButton.icon(
+                            onPressed: state.anchored && !busy
+                                ? () => setState(() {
+                                    writing = writing == null ? state : null;
+                                    note.clear();
+                                  })
+                                : null,
+                            icon: const Icon(Icons.edit_note),
+                            label: const Text('Save a note'),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (writing case final anchor?) ...[
+                      gap(16),
+                      if (anchor.passage != state.passage)
+                        text(anchor.passage!, 16, book: true, lines: 4),
+                      gap(14),
+                      TextField(
+                        key: const ValueKey('remote-note'),
+                        controller: note,
+                        minLines: 3,
+                        maxLines: 4,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Your note on this passage',
+                        ),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      gap(12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton(
+                          onPressed: busy || note.text.trim().isEmpty
+                              ? null
+                              : save,
+                          child: const Text('Save note'),
+                        ),
+                      ),
+                      gap(8),
+                      text(
+                        'The note is pinned to the passage the TV shows.',
+                        13,
+                        color: muted,
+                      ),
+                    ],
+                    if (state.reading) ...[
+                      gap(22),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: action(
+                          d.mobile
+                              ? 'Read on this phone'
+                              : d.name == 'web'
+                              ? 'Read on this device'
+                              : 'Read on this tablet',
+                          Icons.menu_book_outlined,
+                          () => read(state.book),
+                          primary: true,
+                        ),
+                      ),
+                      gap(8),
+                      text(
+                        "Picks up at the TV's place, which it saves as you read.",
+                        14,
+                        color: muted,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

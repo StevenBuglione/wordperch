@@ -208,7 +208,32 @@ class Device:
         self.wait("Resume reading")
         devices, _ = wp.request("devices", session=reader)
         device, = devices
-        wp.request("devices/" + device["id"], method="DELETE", session=reader, status=204)
+        remote = "devices/" + device["id"]
+
+        def reported(predicate):
+            deadline = time.monotonic() + 22
+            while time.monotonic() < deadline:
+                now, _ = wp.request(remote + "/now", session=reader)
+                if now["live"] and predicate(now):
+                    return now
+                time.sleep(.35)
+            raise AssertionError("TV did not report the expected state")
+
+        def command(action):
+            wp.request(remote + "/commands", body={"action": action}, session=reader, status=202)
+
+        reported(lambda n: n.get("mode") == "home")
+        command("open:" + book)
+        first = reported(lambda n: n.get("mode") == "pages" and n["bookId"] == book)
+        assert first["offset"] == location["offset"] and first.get("passage")
+        command("next")
+        later = reported(lambda n: n.get("mode") == "pages" and n["offset"] > first["offset"])
+        command("previous")
+        reported(lambda n: n.get("mode") == "pages" and n["offset"] < later["offset"])
+        self.keys("BACK")
+        reported(lambda n: n.get("mode") == "home")
+        print("Verified phone open, TV passage, next and previous, and return home", flush=True)
+        wp.request(remote, method="DELETE", session=reader, status=204)
         self.launch()
         self.wait("Scan to sign in")
         print("Verified pairing, remote reading, restore and revocation", flush=True)

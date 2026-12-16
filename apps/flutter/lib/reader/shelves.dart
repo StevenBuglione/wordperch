@@ -1,3 +1,4 @@
+import 'on_tv.dart';
 import '../data/reading_settings.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -64,6 +65,7 @@ class DiscoveryView extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
                   child: text('Your library', d.couch ? 54 : 34, book: true),
                 ),
+              if (!session.api.isDisplay) OnTv(session),
               for (final row in home.rows)
                 BookShelf(session, row, details, key: ValueKey(row.title)),
               gap(34),

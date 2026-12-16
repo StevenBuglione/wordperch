@@ -1,3 +1,5 @@
+import 'remote_screen.dart';
+import '../data/remote.dart';
 import 'download_controls.dart';
 import '../data/browse.dart';
 import 'book_actions.dart';
@@ -101,11 +103,15 @@ class _BookDetails extends State<BookDetails> {
                     () => Navigator.pop(context),
                   ),
                   circle('Book actions', Icons.more_horiz, () async {
-                    await showPanel<void>(
+                    final tv = await showPanel<RemoteNow>(
                       context,
                       BookActions(widget.session, widget.book),
                     );
-                    if (mounted) setState(() => menuRevision++);
+                    if (!mounted) return;
+                    setState(() => menuRevision++);
+                    if (tv != null) {
+                      showRemote(this.context, widget.session, tv.id, tv.name);
+                    }
                   }),
                 ]),
               ),

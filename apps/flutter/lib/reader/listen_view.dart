@@ -26,6 +26,10 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.reader.narrating = () => player.playing;
+    widget.reader.setNarration = (play) {
+      if (play != player.playing) player.toggle();
+    };
   }
 
   @override
@@ -40,6 +44,8 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     hide?.cancel();
+    widget.reader.narrating = null;
+    widget.reader.setNarration = null;
     player.dispose();
     super.dispose();
   }

@@ -103,6 +103,11 @@ class _PrintedReader extends State<PrintedReader> {
         }
       }
 
+      if (d.couch) {
+        r.turnPage = (next) {
+          if (mounted) turn(next ? 1 : -1);
+        };
+      }
       final end = IssueEnd(r, widget.book, widget.close);
       final barSize = d.couch ? 64.0 : 44.0;
       return CallbackShortcuts(

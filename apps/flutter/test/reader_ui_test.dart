@@ -196,6 +196,8 @@ Api fixture({
           'role': 'reader',
           'permissions': {'intelligence': ask},
         },
+        'devices' => <Json>[],
+        'now' => {'commands': <Json>[]},
         'home' => {
           'canRead': true,
           'reading': <Json>[],

@@ -22,6 +22,14 @@ A TV requests its own code and keeps the exchange proof on the device. Scanning 
 
 Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The second test exercises a QR link directly. It does not measure camera readability.
 
+### TV remote
+
+The paired Flutter display uses the existing `display/now` route. It reports changes at most four times a second, refreshes an unchanged reading state every two seconds and refreshes Home every ten seconds. The Kotlin server supplies the passage, checks the reader’s access and consumes pending commands. The display sends the anchor, never its own passage text. Page mode saves after a settled turn, and playback saves every ten seconds. A 30-second comparison offers the position on a later chapter or more than 400 UTF-16 units ahead.
+
+Home shows an active TV. Open Remote from Devices or a live TV, or use Read on in a book’s actions. The remote follows the passage, turns pages, controls Focus and Listen, opens Ask with the book, saves an anchored note or opens the same book locally. A draft retains the passage on which it started even if playback advances. The TV never uses a reader-only endpoint.
+
+`flutter_pair.py` checks the phone controls against a disposable display session. `flutter_native.py tv` verifies the other end with a disposable Android TV emulator, including an open command and both page directions.
+
 ## Browser administration
 
 `reader/owner_page.dart` checks access before presenting the owner navigation. Its eleven destinations use the existing v2 routes. The server decides which operations the account may perform. Native readers and paired displays never ask for an owner session. A reader who is also signed in as owner can use the reader’s existing preparation permissions. Provider questions, operator-only controls and environment overrides come from the Kotlin settings flow. Personal providers stay disabled for qualification.

@@ -23,6 +23,9 @@ class ReadingSession extends ChangeNotifier {
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
   ReadRange? visiblePage;
+  ValueChanged<bool>? turnPage, setNarration;
+  bool Function()? narrating;
+  Future<void> Function(CatalogBook)? openAnother;
   ChapterStyle? markup;
   late final String _book;
   late final Annotations notes;
@@ -386,6 +389,12 @@ class ReadingSession extends ChangeNotifier {
     );
   }
 
+  bool ahead(Checkpoint checkpoint) {
+    final there = edition.chapters.indexOf(checkpoint.href);
+    return there > section ||
+        there == section && checkpoint.offset > offset + 400;
+  }
+
   Future<bool> save() async {
     if (!changed) return true;
     final place = (href: href, offset: offset);
@@ -393,6 +402,13 @@ class ReadingSession extends ChangeNotifier {
     bool ok;
     try {
       ok = await journal.save(place);
+      if (!ok &&
+          editions.api.isDisplay &&
+          journal.remote != null &&
+          !ahead(journal.remote!)) {
+        journal.acceptRevision();
+        ok = await journal.save(place);
+      }
     } on ApiFailure catch (e) {
       if (storage == null || !e.unavailable) rethrow;
       final local = (

@@ -1,11 +1,13 @@
 """Test the scan, sign-in and approval boundary without involving a real TV."""
+import re
+
 from playwright.sync_api import sync_playwright, expect
 
 from flutter_reader import accessible, button, click, reading_server
 
 
 def verify(browser):
-    with reading_server(flutter=True) as (wp, _):
+    with reading_server(flutter=True) as (wp, book):
         offer, _ = wp.request("pairings", body={"name": "Sample TV", "apiMajor": 2}, status=201)
         page = browser.new_page(viewport={"width": 402, "height": 874})
         page.set_default_timeout(9500)
@@ -39,15 +41,57 @@ def verify(browser):
             click(page, "Review device")
             click(page, "Approve")
             assert len(approvals) == 1
-            assert exchange(200)["name"] == "Sample TV"
+            tv, display = wp.request(f'pairings/{offer["id"]}/exchange', body={"proof": offer["proof"]})
+            assert tv["name"] == "Sample TV"
             page.reload()
             accessible(page)
             expect(button(page, "Disconnect")).to_be_visible()
             expect(button(page, "Approve")).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
-            print(browser.browser_type.name, "pair link, reload, sign-in, cancel and approval passed", flush=True)
+            remote(page, wp, display, book)
+            assert not errors
+            print(browser.browser_type.name, "pair link, reload, approval, remote, playback and passage note passed",
+                  flush=True)
         finally:
             page.context.close()
+
+
+def remote(page, wp, display, book):
+    opened, _ = wp.request(f"display/books/{book}/open", method="POST", session=display)
+    state = {"mode": "pages", "bookId": book, "title": "The Lantern",
+             "editionId": opened["editionId"], "href": opened["href"], "offset": 0, "chapter": "Chapter 1"}
+
+    def poll():
+        reply, _ = wp.request("display/now", method="PUT", session=display, body=state)
+        return [cmd["action"] for cmd in reply.get("commands", [])]
+
+    assert not poll()
+    page.get_by_role("button", name=re.compile("Sample TV.*Remote", re.S)).first.click()
+    click(page, "Next page")
+    assert poll() == ["next"]
+    assert not poll()
+    click(page, "Save a note")
+    field = page.get_by_role("textbox", name="Your note on this passage")
+    field.click()
+    page.keyboard.type("Before the page turned.")
+    expect(field).to_have_value("Before the page turned.")
+    state.update(mode="focus", offset=750, playing=False)
+    assert not poll()
+    click(page, "Play")
+    assert poll() == ["play"]
+    state.update(playing=True)
+    assert not poll()
+    click(page, "Pause")
+    assert poll() == ["pause"]
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as made:
+        click(page, "Save note")
+    assert made.value.ok
+    value = made.value.request.post_data_json
+    assert value["start"] == 0 and value["body"] == "Before the page turned."
+    assert value["quote"].startswith("The lantern")
+    expect(button(page, "Ask about this")).to_be_visible()
+    click(page, "Read on this phone")
+    expect(button(page, "Next page")).to_be_visible()
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import '../data/remote.dart';
 import 'download_controls.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -19,6 +20,27 @@ class BookActions extends StatefulWidget {
 class _BookActions extends State<BookActions> {
   late Future<Json> request = fetch();
   bool busy = false;
+  late final remote = RemoteControl(widget.session.api);
+  late final devices = remote.live().catchError((Object _) => <RemoteNow>[]);
+  Future<void> send(RemoteNow device) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await remote.command(device.id, 'open:${widget.book.id}');
+      if (mounted) Navigator.pop(context, device);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast(
+          context,
+          e is ApiFailure && e.code == 'display_not_on'
+              ? '${device.name} is off.'
+              : humanError(e),
+        );
+      }
+    }
+  }
+
   Future<Json> fetch() => widget.session.browse.marks(widget.book.id);
   Future<void> change(Future<void> Function() task) async {
     if (!mounted || busy) return;
@@ -80,6 +102,20 @@ class _BookActions extends State<BookActions> {
             ],
           ),
           if (busy) const LinearProgressIndicator(),
+          if (!widget.session.api.isDisplay)
+            FutureBuilder(
+              future: devices,
+              builder: (context, snapshot) => Column(
+                children: [
+                  for (final device in snapshot.data ?? const <RemoteNow>[])
+                    ListTile(
+                      leading: const Icon(Icons.tv),
+                      title: Text('Read on ${device.name}'),
+                      onTap: busy ? null : () => send(device),
+                    ),
+                ],
+              ),
+            ),
           gap(12),
           toggle(
             'next',

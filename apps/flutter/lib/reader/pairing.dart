@@ -1,3 +1,5 @@
+import 'library_session.dart';
+import 'remote_screen.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/pairing.dart';
@@ -5,15 +7,15 @@ import '../kit.dart';
 import 'components.dart';
 
 class DevicesPage extends StatefulWidget {
-  const DevicesPage(this.api, {super.key, this.initialCode});
-  final Api api;
+  const DevicesPage(this.session, {super.key, this.initialCode});
+  final LibrarySession session;
   final String? initialCode;
   @override
   State<DevicesPage> createState() => _DevicesPage();
 }
 
 class _DevicesPage extends State<DevicesPage> {
-  late final service = Pairing(widget.api);
+  late final service = Pairing(widget.session.api);
   late var list = service.devices();
   final field = TextEditingController();
   bool busy = false;
@@ -120,6 +122,15 @@ class _DevicesPage extends State<DevicesPage> {
                     ListTile(
                       leading: const Icon(Icons.tv),
                       title: Text(d['name'] as String),
+                      subtitle: const Text('Remote'),
+                      onTap: busy
+                          ? null
+                          : () => showRemote(
+                              context,
+                              widget.session,
+                              d['id'] as String,
+                              d['name'] as String,
+                            ),
                       trailing: TextButton(
                         onPressed: busy ? null : () => approve(d),
                         child: const Text('Disconnect'),

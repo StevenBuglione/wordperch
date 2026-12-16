@@ -156,6 +156,11 @@ class _PageBody extends State<PageBody> {
                 }
               }
 
+              if (d.couch) {
+                r.turnPage = (next) {
+                  if (mounted) turn(next);
+                };
+              }
               PickedWord? picked(TextSelection? s) {
                 if (widget.lookup == null ||
                     s == null ||

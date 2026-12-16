@@ -110,7 +110,7 @@ class ReaderSettings extends StatelessWidget {
                 title: const Text('Devices'),
                 onTap: () => showPage<void>(
                   context,
-                  DevicesPage(session.api),
+                  DevicesPage(session),
                   location: const ReaderLocation([
                     'settings',
                     'devices',

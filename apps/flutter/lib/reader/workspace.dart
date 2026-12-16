@@ -1,3 +1,5 @@
+import '../data/api.dart';
+import 'tv_link.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import 'reader_settings.dart';
@@ -132,6 +134,17 @@ class _Workspace extends State<Workspace> {
       });
     }
     if (widget.access.api.isDisplay) {
+      session.tv = TvLink(session.api, (id) async {
+        final raw = await session.catalog.details(id);
+        final book = CatalogBook.fromJson(raw['book'] as Json);
+        if (!mounted || book.id != id || raw['canRead'] == false) return;
+        final current = session.tv?.current;
+        if (current == null) {
+          unawaited(read(book));
+        } else if (session.tv?.visible?.call() == true) {
+          await current.openAnother?.call(book);
+        }
+      })..start();
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {
           final current = await widget.access.restore();
@@ -251,7 +264,10 @@ class _Workspace extends State<Workspace> {
   }
 
   Widget page(Destination item) => switch (item) {
-    Destination.home => DiscoveryView(session, open, read),
+    Destination.home => TickerMode(
+      enabled: selected == Destination.home,
+      child: DiscoveryView(session, open, read),
+    ),
     Destination.library => LibraryGrid(
       session,
       open,

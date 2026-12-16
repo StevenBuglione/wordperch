@@ -1,3 +1,4 @@
+import 'tv_link.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/platform_store.dart';
@@ -21,6 +22,7 @@ class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this.reader, {this.offline = false});
   final bool offline;
   Downloads? downloads;
+  TvLink? tv;
   void Function()? cancelReconnect;
   Future<void> _connect(QueueStore store) async {
     if (api.isDisplay) {
@@ -116,6 +118,7 @@ class LibrarySession extends ChangeNotifier {
     _disposed = true;
     cancelReconnect?.call();
     downloads?.dispose();
+    tv?.dispose();
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     _covers.clear();

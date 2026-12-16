@@ -1,3 +1,4 @@
+import 'tv_places.dart';
 import 'device_style.dart';
 import 'listen_view.dart';
 import 'word_sheet.dart';
@@ -33,6 +34,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final Places places;
   ReadingSession? reader;
   late Future<ReadingSession> opened;
+  TvPlaces? tvPlaces;
   bool busy = false;
   @override
   void initState() {
@@ -54,6 +56,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       offline: widget.session.offline,
     );
     if (mounted) {
+      r.openAnother = (book) => close(next: book);
+      bool active() =>
+          mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
+      widget.session.tv?.attach(r, active);
+      if (widget.session.api.isDisplay) {
+        tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
+      }
       setState(() => reader = r);
     } else {
       r.dispose();
@@ -72,6 +81,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    tvPlaces?.dispose();
+    widget.session.tv?.detach(reader);
     places.dispose();
     reader?.dispose();
     super.dispose();

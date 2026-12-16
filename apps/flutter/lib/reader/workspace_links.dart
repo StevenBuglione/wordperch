@@ -1,3 +1,4 @@
+import 'remote_screen.dart';
 import 'accessibility.dart';
 import 'welcome.dart';
 import 'device_style.dart';
@@ -116,6 +117,10 @@ class WorkspaceLinks {
               ? await session.catalog.book(id)
               : null;
           if (active()) ask(route, book);
+        case 'remote':
+          if (id != null && !session.api.isDisplay) {
+            page(RemoteScreen(session, id, 'TV'), 'Remote');
+          }
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
@@ -124,7 +129,7 @@ class WorkspaceLinks {
           } else if (id == 'accessibility' && StyleScope.of(context) != null) {
             page(const AccessibilityPage(), 'Accessibility');
           } else if (id == 'devices' && !session.api.isDisplay) {
-            page(DevicesPage(session.api, initialCode: scan), 'Devices');
+            page(DevicesPage(session, initialCode: scan), 'Devices');
           } else {
             page(settings(), 'Settings');
           }
