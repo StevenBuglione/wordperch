@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Disposable stock library
+
+Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
+
+For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. Without the flag the existing development command still selects the Kotlin reader.
+
 ## Interface language
 
 Settings → Personalize → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
@@ -595,8 +601,8 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 ## Rehearsing the build without Compose
 
-Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and removes those modules and Compose plugins from the exported Gradle build. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and removes those modules and Compose plugins from the exported Gradle build. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
 
-The rehearsal runs the server, connector and shared tests, packages the server and connector, builds the Flutter web reader, Android release and Linux approval window, and exercises Chromium and WebKit against a disposable service. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
+The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 
 The rehearsal passed on `b2bc3011`. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.

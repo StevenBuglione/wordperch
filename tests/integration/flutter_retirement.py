@@ -44,14 +44,23 @@ def run(directory):
     def check(*command):
         subprocess.run(command, cwd=directory, check=True)
 
+    check("node", "design/brand/export.mjs", "--check")
+    check("node", "tools/design/export-app-icons.mjs", "--check")
+    check("node", "--test", "tests/integration/app_assets.test.mjs")
+    check(sys.executable, "tools/i18n/flutter_catalog.py", "--check")
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
     check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
-          ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
+          ":plugins:open-library:jar", ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
           ":shared:core:desktopTest", ":services:server:test")
     check("tools/dev/flutter-reader")
+    check("tools/dev/flutter-reader", "--voice-lab")
+    check("tools/dev/flutter-approval")
     check("tools/dev/flutter-native", "android")
     check("tools/dev/flutter-approval-linux")
+    check(sys.executable, "-I", "tests/integration/test_dev_stack.py")
+    check(sys.executable, "tests/integration/flutter_install.py")
     check(sys.executable, "tests/integration/flutter_reader.py")
+    check(sys.executable, "tests/integration/flutter_kavita.py")
     print("Server, contract tests, reader and native builds passed without Compose.", flush=True)
 
 

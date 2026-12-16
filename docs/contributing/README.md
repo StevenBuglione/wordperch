@@ -42,6 +42,8 @@ Use JDK 17, Python 3 and Docker. Go 1.26 builds the egress proxy that ships with
 python3 -I tools/dev/stack.py
 ```
 
+To rehearse the [Flutter port with the sample library](flutter-client.md#disposable-stock-library), omit the Gradle web task, run `tools/dev/flutter-reader` separately and pass `--flutter` to `stack.py`.
+
 Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, creates a test reader and starts WordPerch. It prints the path to a disposable `reader.key` under `.dev-stack-sample/`. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
 
 To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin before starting the script. Claim the server with the one-time code in `.dev-stack/claim.code` and enter the Kavita key on the setup screen. Keep private library data out of screenshots and test fixtures.

@@ -37,6 +37,30 @@ class DevStackPortTest(unittest.TestCase):
         self.assertIn("http://127.0.0.1:18791/reader/", guide)
         self.assertIn("reverse tcp:18791 tcp:18791", guide)
 
+    def test_production_bundle_selection_is_explicit(self):
+        reader = self.stack["reader_build"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            kotlin = root / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+            kotlin.mkdir(parents=True)
+            (kotlin / "wordperch.js").write_text("Kotlin")
+            self.assertEqual(reader(root, False), kotlin)
+            flutter = root / "apps/flutter"
+            (flutter / "tool").mkdir(parents=True)
+            (flutter / "tool/offline_shell.py").symlink_to(ROOT / "apps/flutter/tool/offline_shell.py")
+            web = flutter / "build/reader"
+            self.assertEqual(reader(root, True, recover=True), web)
+            # A missing or incomplete Flutter build must never fall back to Kotlin.
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root, True)
+            web.mkdir(parents=True)
+            (web / "main.dart.js").write_text("preview")
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root, True)
+            env = self.stack["server_env"](web, root / "state")
+            self.assertEqual(env["WORDPERCH_WEB_DIR"], str(web))
+            self.assertEqual(env["WORDPERCH_BIND_ADDRESS"], "127.0.0.1")
+
     def test_refuses_household_port_when_household_is_configured(self):
         port_problem = self.stack["port_problem"]
         household = self.stack["HOUSEHOLD_PORT"]
