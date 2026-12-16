@@ -60,14 +60,14 @@ class AppChrome extends StatelessWidget {
             ),
           if (visible && (!d.mobile || browse) && !(answer && d.couch))
             _Header(d, tab, answer),
-          if (visible &&
+          if ((visible || visit.target.area == Area.live) &&
               d.mobile &&
               MediaQuery.viewInsetsOf(context).bottom == 0)
             Positioned(
               bottom: d.bottom + 4,
               left: shortChat ? null : 0,
               right: shortChat ? d.side : 0,
-              child: Center(child: _Tabs(d, tab)),
+              child: Center(child: _Tabs(d, tab ?? Branch.ask)),
             ),
         ],
       ),

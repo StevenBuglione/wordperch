@@ -789,4 +789,99 @@ const stops = <Destination, (String, String, String)>{
     "scene_entry",
     "Check a lore entry against a passage.",
   ),
+  Destination.ideas: (
+    "Live brainstorm",
+    "ideas",
+    "Trace a connection or ask a follow-up.",
+  ),
+  Destination.kinship: (
+    "Focus on a bond",
+    "kinship",
+    "Compare the first clue with a later one.",
+  ),
+  Destination.threadline: (
+    "Evolving timeline",
+    "threadline",
+    "Inspect the evidence for each decision.",
+  ),
+  Destination.fork: (
+    "What if?",
+    "fork",
+    "Compare the story with a different outcome.",
+  ),
+  Destination.contrast: (
+    "Connect two books",
+    "contrast",
+    "Connect passages from two books.",
+  ),
+  Destination.research: (
+    "Research consent",
+    "research",
+    "Inspect the query before previewing an outside source.",
+  ),
+  Destination.findings: (
+    "Outside perspective",
+    "findings",
+    "Check a fictional source and keep the citation.",
+  ),
+  Destination.simulate: (
+    "Interactive model",
+    "simulate",
+    "Change the price, churn and month.",
+  ),
+  Destination.critique: (
+    "Challenge assumptions",
+    "critique",
+    "Challenge the assumptions behind the forecast.",
+  ),
+  Destination.manuscript: (
+    "Working draft",
+    "manuscript",
+    "Edit the draft and review a proposed change.",
+  ),
+  Destination.slides: (
+    "Presentation",
+    "slides",
+    "Step through the presentation.",
+  ),
+  Destination.lesson: (
+    "Teach it back",
+    "lesson",
+    "Test your interpretation and correct a miss.",
+  ),
+  Destination.discoveries: (
+    "Saved discoveries",
+    "discoveries",
+    "Reopen a saved conversation with its sources.",
+  ),
+  Destination.nudge: (
+    "Suggestion controls",
+    "nudge",
+    "Choose when to receive suggestions.",
+  ),
+  Destination.livevoice: (
+    "Voice interruption",
+    "livevoice",
+    "Interrupt a simulated voice turn.",
+  ),
+  Destination.handset: (
+    "TV and phone",
+    "handset",
+    "Try the shared-screen controls.",
+  ),
+  Destination.proof: (
+    "Source in context",
+    "proof",
+    "Read the passage behind an answer.",
+  ),
+  Destination.unavailable: (
+    "Text fallback",
+    "unavailable",
+    "Continue the conversation without a graphic.",
+  ),
+  Destination.anchorIdea: (
+    "From the current book",
+    "anchor_idea",
+    "Start from the selected book.",
+  ),
 };

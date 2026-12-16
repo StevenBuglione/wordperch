@@ -140,6 +140,18 @@ class _AskState extends State<Ask> {
           Icons.attach_file,
           () => context.read<AppNavigation>().go(Destination.compose),
         ),
+        option(
+          context,
+          'Brainstorm',
+          Icons.hub_outlined,
+          () => context.read<AppNavigation>().go(Destination.ideas),
+        ),
+        option(
+          context,
+          'Saved discoveries',
+          Icons.bookmark_outline,
+          () => context.read<AppNavigation>().go(Destination.discoveries),
+        ),
         option(context, 'Choose books', Icons.menu_book, scope),
         option(context, 'Use current passage', Icons.format_quote, () {
           draft.text = data.text;

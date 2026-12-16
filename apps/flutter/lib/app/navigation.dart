@@ -1,3 +1,4 @@
+import '../features/ideas/discovery.dart';
 import 'package:flutter/foundation.dart';
 import '../books.dart';
 import '../presets.dart';
@@ -16,11 +17,12 @@ enum Branch {
 
 /// Identity is unique even when opening two consecutive books or series.
 class Visit {
-  Visit(this.target, this.id, {this.key, this.playing = false});
+  Visit(this.target, this.id, {this.key, this.playing = false, this.idea});
   final Destination target;
   final int id;
   final String? key;
   final bool playing;
+  final Discovery? idea;
   Scene? get scene => switch (target) {
     Destination.home => Scene.home,
     Destination.detail => Scene.details,
@@ -164,7 +166,34 @@ class AppNavigation extends ChangeNotifier {
     readerMode(page.target, chapter: chapter, word: word ?? 0);
   }
 
-  void go(Destination target, {int? id, String? key, bool playing = false}) {
+  void returnToReading() {
+    final path = _path(active);
+    final at = path.lastIndexWhere((v) => readingRoutes.contains(v.target));
+    if (at < 0) {
+      readerMode(Destination.page);
+      return;
+    }
+    path.removeRange(at + 1, path.length);
+    _restore();
+    _changed();
+  }
+
+  void restoreDiscovery(Discovery saved) {
+    final trail = saved.copy().trail;
+    final path = _path(active);
+    for (final step in trail) {
+      path.add(Visit(step.page, data.book, idea: step));
+    }
+    _changed();
+  }
+
+  void go(
+    Destination target, {
+    int? id,
+    String? key,
+    bool playing = false,
+    Discovery? idea,
+  }) {
     if (target == Destination.bookMenu && id != null) data.choose(id);
     if (target == Destination.libraryPage) {
       select(Branch.library);
@@ -187,8 +216,18 @@ class AppNavigation extends ChangeNotifier {
       if (target != Destination.detail) data.begin();
     }
     final path = _path(active);
-    final visit = Visit(target, id ?? data.book, key: key, playing: playing);
-    if (current.target == target &&
+    if (target.area == Area.live) {
+      idea ??= Discovery(target, data.current, data.text);
+    }
+    final visit = Visit(
+      target,
+      id ?? data.book,
+      key: key,
+      playing: playing,
+      idea: idea,
+    );
+    if (idea == null &&
+        current.target == target &&
         current.id == visit.id &&
         current.key == key &&
         target != Destination.detail) {
@@ -227,6 +266,19 @@ class AppNavigation extends ChangeNotifier {
       data.word = 0;
     }
     final root = _path(active).first;
+    if (target?.area == Area.live) {
+      _path(active).add(Visit(Destination.page, id));
+      if (target == Destination.discoveries && data.discoveries.isEmpty) {
+        data.discoveries.add((
+          title: "A promise kept",
+          state: Discovery(
+            Destination.ideas,
+            data.current,
+            data.text,
+          ).child(Destination.threadline),
+        ));
+      }
+    }
     if (target != null && target != root.target) {
       final reviewId = id != 0
           ? id

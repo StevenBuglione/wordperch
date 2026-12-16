@@ -1,3 +1,5 @@
+import '../features/ideas/discovery.dart';
+import '../features/ideas/discussion.dart';
 import '../features/notebook/note_tools.dart';
 import '../features/study/practice.dart';
 import '../features/study/recap.dart';
@@ -32,6 +34,7 @@ import 'chrome.dart';
 final reviewLinks = {
   for (final d in [
     ...accountRoutes,
+    ...Destination.values.where((p) => p.area == Area.live),
     ...noteTools,
     ...quizRoutes,
     ...recapRoutes,
@@ -215,7 +218,7 @@ class _VisitBody extends StatelessWidget {
     final data = nav.data;
     final d = v.scene == null ? page.d : page.d.forScene(v.scene!);
     if (v.target.requiresAdmin && !context.read<Profile>().admin ||
-        v.target.personal && d.couch) {
+        (v.target.personal || privateIdeas.contains(v.target)) && d.couch) {
       return PrivateHandoff(d, v.target);
     }
     if (v.target == Destination.profile) {
@@ -225,6 +228,7 @@ class _VisitBody extends StatelessWidget {
       );
     }
     final child = switch (v.target) {
+      final dest when dest.area == Area.live => Discussion(d, v.idea!),
       final dest when accountRoutes.contains(dest) => AccountScreen(
         d,
         v.target,

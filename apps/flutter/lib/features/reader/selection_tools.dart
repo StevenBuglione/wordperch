@@ -53,6 +53,12 @@ class _Selection extends StatelessWidget {
         ),
         ToolRow(
           d,
+          'Brainstorm',
+          () => nav.go(sample ? Destination.ideas : Destination.anchorIdea),
+          icon: Icons.hub_outlined,
+        ),
+        ToolRow(
+          d,
           'Add note',
           () {
             s.contextBook = s.book;

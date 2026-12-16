@@ -1,3 +1,4 @@
+import 'features/ideas/discovery.dart';
 import 'features/notebook/note.dart';
 export 'features/notebook/note.dart';
 import 'features/study/practice_session.dart';
@@ -36,6 +37,7 @@ final books = sampleBooks;
 
 class Session {
   int book = 0, wpm = 350;
+  final discoveries = <SavedDiscovery>[];
   final quiz = QuizSession();
   final reading = ReadingList.sample(books);
   late final catalog = CatalogIndex(books, recordings, [
