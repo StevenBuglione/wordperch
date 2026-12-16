@@ -31,13 +31,16 @@ class ReaderApplication extends StatefulWidget {
     this.invitation,
     this.takePair,
     this.startPath = const [],
+    this.history,
+    this.signInCode,
     this.changeServer,
     this.browser = kIsWeb,
   });
   final Api api;
-  final String? invitation;
+  final String? invitation, signInCode;
   final String? Function()? takePair;
   final List<String> startPath;
+  final BrowserHistory? history;
   final ValueChanged<Uri>? navigate;
   final bool browser;
   final VoidCallback? changeServer;
@@ -48,9 +51,17 @@ class ReaderApplication extends StatefulWidget {
 typedef _Start = ({Entrance? entrance, ReaderIdentity? reader});
 
 class _ReaderApplication extends State<ReaderApplication> {
-  late final access = Access(widget.api, browser: widget.browser);
+  late final access = Access(
+    widget.api,
+    browser: widget.browser,
+    navigate: widget.navigate,
+    result: widget.signInCode,
+  );
   late Future<_Start> start;
   var generation = 0;
+  late ReaderNavigation routes = ReaderNavigation(widget.history);
+  late var link = ReaderLocation(widget.startPath);
+  bool entered = false;
   @override
   void initState() {
     super.initState();
@@ -74,6 +85,11 @@ class _ReaderApplication extends State<ReaderApplication> {
     PaintingBinding.instance.imageCache.clearLiveImages();
     setState(() {
       generation++;
+      if (entered || const {'setup', 'admin', 'signin'}.contains(link.key)) {
+        link = ReaderLocation.home;
+      }
+      routes.close();
+      routes = ReaderNavigation(widget.history);
       start = identity == null
           ? _restore()
           : Future.value((reader: identity, entrance: null));
@@ -83,6 +99,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   @override
   void dispose() {
     widget.api.onUnauthorized = null;
+    routes.close();
     widget.api.close();
     super.dispose();
   }
@@ -91,6 +108,7 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
+    navigatorObservers: [routes],
     onGenerateInitialRoutes: (_) {
       final path = widget.browser && generation == 0
           ? widget.startPath
@@ -170,6 +188,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                   (ownerPath &&
                       s.reader == null &&
                       s.entrance?.admin != true)) {
+                routes.root(ReaderLocation.setup);
                 return SetupPage(
                   access,
                   reading: s.reader != null,
@@ -177,10 +196,12 @@ class _ReaderApplication extends State<ReaderApplication> {
                   openAdmin: () => showPage<void>(
                     context,
                     OwnerPage(access, reader: s.reader != null),
+                    location: ReaderLocation.admin,
                   ),
                 );
               }
               if (ownerPath) {
+                routes.root(ReaderLocation(route, 'Administration'));
                 return OwnerPage(
                   access,
                   reader: s.reader != null,
@@ -189,17 +210,22 @@ class _ReaderApplication extends State<ReaderApplication> {
               }
             }
             if (s.reader case final reader?) {
+              entered = true;
               widget.api.onUnauthorized = reset;
               return Workspace(
                 access,
                 reader,
                 reset,
+                initial: link,
                 takePair: widget.browser ? widget.takePair : null,
               );
             }
             if (widget.api.isDisplay) {
               return PairScreen(widget.api, reset, widget.changeServer);
             }
+            routes.root(
+              link.key == 'home' ? ReaderLocation.signIn : link.public,
+            );
             return AccessPage(
               access,
               s.entrance!,

@@ -92,6 +92,9 @@ def verify():
             click(page, "Focus")
             expect(button(page, "325 wpm" if page == first else "300 wpm")).to_be_visible()
             click(page, "Close book")
+            # A reload now restores the detail page underneath the reader.
+            expect(button(page, "Book actions")).to_be_visible()
+            click(page, "Back")
             click(page, "Library")
             expect(button(page, "The Lantern")).to_be_visible()
             click(page, "Ask")

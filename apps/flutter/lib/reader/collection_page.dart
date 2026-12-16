@@ -14,7 +14,15 @@ Future<void> showGroup(
   BookAction open,
   GroupType type,
   String id,
-) => showPage<void>(context, CollectionPage(session, open, type, id));
+) => showPage<void>(
+  context,
+  CollectionPage(session, open, type, id),
+  location: ReaderLocation([
+    'shelf',
+    type.name,
+    id,
+  ], type == GroupType.author ? 'Author' : 'Series'),
+);
 
 class CollectionPage extends StatefulWidget {
   const CollectionPage(

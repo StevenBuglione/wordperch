@@ -171,6 +171,10 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       if (await showPage<bool>(
                 context,
                 NoteHistory(widget.notes, widget.original!),
+                location: ReaderLocation([
+                  'note-history',
+                  widget.original!.id,
+                ], 'Note history'),
               ) ==
               true &&
           mounted) {

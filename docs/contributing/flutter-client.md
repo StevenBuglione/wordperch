@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Browser navigation
+
+The release entry point uses the existing `#/…` addresses. `data/location.dart` parses Kotlin links, `reader/navigation.dart` keeps browser history aligned with Navigator, and `reader/workspace_links.dart` looks up books and notes as the signed-in reader. Reader links, book details, search, authors, series, Notebook, drafts, note history, chats and device settings have destinations. Some parsed addresses still need their corresponding screens, including remote control, export and chapter debrief.
+
+Run `python3 tests/integration/flutter_history.py` against the release bundle. It covers a returned sign-in error, a book link through sign-in, closing a reader panel with Back, moving backward and forward between pages, restoring Notebook and the original query-string form of search. Provider link and unlink use a synthetic response in `test/browser_navigation_test.dart`. The release check never contacts an identity provider.
+
 ## Setup and pairing
 
 Open `/reader/#/setup` in a browser. The first-run flow uses the server’s existing five setup steps. Skipped steps remain available from administration. Reloading retains the step and drops the temporary Kavita key. A reader on a phone or TV with an unconfigured server gets the browser setup address. The sign-in wall fetches only public numbered showcase slots.

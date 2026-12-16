@@ -1,8 +1,18 @@
+import 'sign_in_result.dart';
 import 'api.dart';
 import 'catalog.dart';
 
 class Access {
-  Access(this.api, {required this.browser});
+  Access(this.api, {required this.browser, this.navigate, String? result})
+    : _result = result;
+  final void Function(Uri)? navigate;
+  String? _result;
+  String? takeResult(String provider) {
+    final code = _result;
+    _result = null;
+    return signInResult(code, provider);
+  }
+
   final Api api;
   final bool browser;
 

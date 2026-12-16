@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'account_preferences.dart';
+import 'components.dart';
+import 'inbox.dart';
+import 'library_session.dart';
+import 'linked_libraries.dart';
+import 'owner_page.dart';
+import 'pairing.dart';
+import 'provider_sign_in.dart';
+
+class ReaderSettings extends StatelessWidget {
+  const ReaderSettings(this.session, {super.key});
+  final LibrarySession session;
+  @override
+  Widget build(BuildContext context) => Subpage(
+    'Settings',
+    Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: Text(session.reader.name),
+              subtitle: const Text('Reading account'),
+            ),
+            if (session.access.browser) ProviderSignIn(session.access),
+            FutureBuilder(
+              future: session.admin,
+              builder: (c, s) => s.data == true
+                  ? ListTile(
+                      leading: const Icon(Icons.admin_panel_settings_outlined),
+                      title: const Text('Administration'),
+                      onTap: () => showPage<void>(
+                        c,
+                        OwnerPage(session.access, reader: true),
+                        location: ReaderLocation.admin,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('Preferences'),
+              subtitle: const Text('Library, updates and quiet hours'),
+              onTap: () => showPage<void>(context, SyncedPreferences(session)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Your data'),
+              onTap: () => showPage<void>(context, YourData(session.account)),
+            ),
+            if (!session.api.isDisplay)
+              ListTile(
+                leading: const Icon(Icons.library_books_outlined),
+                title: const Text('Your libraries'),
+                onTap: () => showPage<void>(context, LibraryAccounts(session)),
+              ),
+            ListTile(
+              leading: const Icon(Icons.mail_outline),
+              title: const Text('Contact administrator'),
+              onTap: () =>
+                  showPage<void>(context, FeedbackPage(session.account)),
+            ),
+            if (!session.api.isDisplay)
+              ListTile(
+                leading: const Icon(Icons.tv),
+                title: const Text('Devices'),
+                onTap: () => showPage<void>(
+                  context,
+                  DevicesPage(session.api),
+                  location: const ReaderLocation([
+                    'settings',
+                    'devices',
+                  ], 'Devices'),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.devices_outlined),
+              title: const Text('Server'),
+              subtitle: Text(session.api.server.host),
+            ),
+            ListTile(
+              leading: const Icon(Icons.article_outlined),
+              title: const Text('Open source licenses'),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'WordPerch',
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

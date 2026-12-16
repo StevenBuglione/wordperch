@@ -81,6 +81,10 @@ class _Drafts extends State<Drafts> {
                         if (await showPage<bool>(
                                   context,
                                   AnnotationEditor(widget.notes, draft: draft),
+                                  location: ReaderLocation([
+                                    'finish-note',
+                                    draft.id,
+                                  ], 'Finish note'),
                                 ) ==
                                 true &&
                             mounted) {

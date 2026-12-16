@@ -1,9 +1,8 @@
+import 'reader_settings.dart';
+import 'workspace_links.dart';
 import 'activity_page.dart';
-import 'account_preferences.dart';
 import 'inbox.dart';
-import 'linked_libraries.dart';
 import 'dart:async';
-import 'pairing.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/catalog.dart';
@@ -14,7 +13,6 @@ import 'details.dart';
 import 'library_grid.dart';
 import 'library_session.dart';
 import 'notebook.dart';
-import 'owner_page.dart';
 import 'reading_page.dart';
 import 'shelves.dart';
 
@@ -36,11 +34,13 @@ class Workspace extends StatefulWidget {
     this.exit, {
     super.key,
     this.takePair,
+    this.initial = ReaderLocation.home,
   });
   final Access access;
   final ReaderIdentity reader;
   final VoidCallback exit;
   final String? Function()? takePair;
+  final ReaderLocation initial;
   @override
   State<Workspace> createState() => _Workspace();
 }
@@ -48,15 +48,81 @@ class Workspace extends StatefulWidget {
 class _Workspace extends State<Workspace> {
   late final session = LibrarySession(widget.access, widget.reader);
   Timer? watcher;
+  ReaderNavigation? routes;
+  late final links = WorkspaceLinks(
+    context,
+    session,
+    open,
+    read,
+    selectLink,
+    askLink,
+    () => ReaderSettings(session),
+  );
+  String? query, thread, question;
+  CatalogBook? target;
+  bool highlights = false;
+  int libraryEpoch = 0, askEpoch = 0, notesEpoch = 0;
+  void selectLink(ReaderLocation link) {
+    switch (link.key) {
+      case 'library':
+      case 'search':
+        if (link.key == 'search') {
+          query = link.id ?? '';
+          libraryEpoch++;
+        }
+        tab(Destination.library, reopen: true);
+      case 'notebook':
+      case 'highlights':
+        if (link.key == 'highlights') {
+          highlights = true;
+          notesEpoch++;
+        }
+        tab(Destination.notebook, reopen: true);
+      default:
+        tab(Destination.home);
+    }
+  }
+
+  void askLink(ReaderLocation link, CatalogBook? book) {
+    target = book;
+    question = link.key == 'ask' ? link.parts.skip(2).join(':') : null;
+    thread = link.key == 'chats' ? link.id : null;
+    askEpoch++;
+    tab(Destination.ask, reopen: true);
+  }
+
+  ReaderLocation address(Destination value) => switch (value) {
+    Destination.home => ReaderLocation.home,
+    Destination.library =>
+      query == null
+          ? const ReaderLocation(['library'], 'Library')
+          : ReaderLocation(['search', if (query!.isNotEmpty) query!], 'Search'),
+    Destination.notebook => ReaderLocation([
+      highlights ? 'highlights' : 'notebook',
+    ], 'Notebook'),
+    Destination.ask =>
+      target != null
+          ? ReaderLocation(['ask', target!.id], 'Ask')
+          : ReaderLocation(['chats', ?thread], 'Chats'),
+  };
+
   @override
   void initState() {
     super.initState();
-    if (widget.takePair != null && !widget.access.api.isDisplay) {
+    if (widget.access.browser) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final code = widget.takePair!();
-        if (code != null) {
-          showPage<void>(context, DevicesPage(session.api, initialCode: code));
+        routes = ReaderNavigation.of(context);
+        routes?.visit = links.visit;
+        routes?.root(ReaderLocation.home);
+        final scan = widget.takePair?.call();
+        if (scan != null) {
+          links.visit(
+            const ReaderLocation(['settings', 'devices']),
+            scan: scan,
+          );
+        } else if (widget.initial.key != 'home') {
+          links.visit(widget.initial);
         }
       });
     }
@@ -77,26 +143,33 @@ class _Workspace extends State<Workspace> {
   @override
   void dispose() {
     watcher?.cancel();
+    routes?.visit = null;
     session.dispose();
     super.dispose();
   }
 
-  void open(CatalogBook book) =>
-      showPage<void>(context, BookDetails(session, book, open, read));
+  void open(CatalogBook book) => showPage<void>(
+    context,
+    BookDetails(session, book, open, read),
+    location: ReaderLocation(['book', book.id], book.title),
+  );
   Future<void> read(CatalogBook book, [String? href]) async {
     CatalogBook? current = book;
     while (mounted && current != null) {
       current = await showPage<CatalogBook>(
         context,
         ReadingPage(session, current, href),
+        location: ReaderLocation(['reader', current.id], current.title),
       );
       href = null;
       if (mounted) session.refresh();
     }
   }
 
-  void tab(Destination next) {
-    if (selected == next) return;
+  void tab(Destination next, {bool reopen = false}) {
+    if (selected == next && !reopen) return;
+    if (widget.access.browser) links.cancel();
+    routes?.root(address(next));
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       selected = next;
@@ -145,11 +218,19 @@ class _Workspace extends State<Workspace> {
     );
     if (!mounted) return;
     if (item == 'inbox') {
-      await showPage<void>(context, Inbox(session, open));
+      await showPage<void>(
+        context,
+        Inbox(session, open),
+        location: const ReaderLocation(['inbox'], 'Inbox'),
+      );
     } else if (item == 'activity') {
       await showPage<void>(context, ActivityPage(session, open));
     } else if (item == 'settings') {
-      await showPage<void>(context, _Settings(session));
+      await showPage<void>(
+        context,
+        ReaderSettings(session),
+        location: const ReaderLocation(['settings'], 'Settings'),
+      );
     }
     if (item == 'exit') {
       try {
@@ -163,9 +244,35 @@ class _Workspace extends State<Workspace> {
 
   Widget page(Destination item) => switch (item) {
     Destination.home => DiscoveryView(session, open, read),
-    Destination.library => LibraryGrid(session, open),
-    Destination.ask => AskPage(session),
-    Destination.notebook => NotebookPage(session),
+    Destination.library => LibraryGrid(
+      session,
+      open,
+      key: ValueKey(libraryEpoch),
+      autofocus: query == '',
+      initialQuery: query ?? '',
+      onSearch: (term) {
+        query = term.isEmpty ? null : term;
+        if (selected == Destination.library) routes?.root(address(selected));
+      },
+    ),
+    Destination.ask => AskPage(
+      session,
+      key: ValueKey(askEpoch),
+      book: target,
+      question: question,
+      thread: thread,
+      onContext: (id, book) {
+        thread = id;
+        target = book;
+        question = null;
+        if (selected == Destination.ask) routes?.root(address(selected));
+      },
+    ),
+    Destination.notebook => NotebookPage(
+      session,
+      key: ValueKey(notesEpoch),
+      highlights: highlights,
+    ),
   };
   @override
   Widget build(BuildContext context) {
@@ -275,84 +382,4 @@ class _Workspace extends State<Workspace> {
       ),
     );
   }
-}
-
-class _Settings extends StatelessWidget {
-  const _Settings(this.session);
-  final LibrarySession session;
-  @override
-  Widget build(BuildContext context) => Subpage(
-    'Settings',
-    Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text(session.reader.name),
-              subtitle: const Text('Reading account'),
-            ),
-            FutureBuilder(
-              future: session.admin,
-              builder: (c, s) => s.data == true
-                  ? ListTile(
-                      leading: const Icon(Icons.admin_panel_settings_outlined),
-                      title: const Text('Administration'),
-                      onTap: () => showPage<void>(
-                        c,
-                        OwnerPage(session.access, reader: true),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            ListTile(
-              leading: const Icon(Icons.tune),
-              title: const Text('Preferences'),
-              subtitle: const Text('Library, updates and quiet hours'),
-              onTap: () => showPage<void>(context, SyncedPreferences(session)),
-            ),
-            ListTile(
-              leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Your data'),
-              onTap: () => showPage<void>(context, YourData(session.account)),
-            ),
-            if (!session.api.isDisplay)
-              ListTile(
-                leading: const Icon(Icons.library_books_outlined),
-                title: const Text('Your libraries'),
-                onTap: () => showPage<void>(context, LibraryAccounts(session)),
-              ),
-            ListTile(
-              leading: const Icon(Icons.mail_outline),
-              title: const Text('Contact administrator'),
-              onTap: () =>
-                  showPage<void>(context, FeedbackPage(session.account)),
-            ),
-            if (!session.api.isDisplay)
-              ListTile(
-                leading: const Icon(Icons.tv),
-                title: const Text('Devices'),
-                onTap: () => showPage<void>(context, DevicesPage(session.api)),
-              ),
-            ListTile(
-              leading: const Icon(Icons.devices_outlined),
-              title: const Text('Server'),
-              subtitle: Text(session.api.server.host),
-            ),
-            ListTile(
-              leading: const Icon(Icons.article_outlined),
-              title: const Text('Open source licenses'),
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'WordPerch',
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }

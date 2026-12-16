@@ -10,10 +10,18 @@ import 'library_grid.dart';
 import 'library_session.dart';
 
 class AskPage extends StatefulWidget {
-  const AskPage(this.session, {this.book, this.question, super.key});
+  const AskPage(
+    this.session, {
+    this.book,
+    this.question,
+    this.thread,
+    this.onContext,
+    super.key,
+  });
   final LibrarySession session;
+  final void Function(String?, CatalogBook?)? onContext;
   final CatalogBook? book;
-  final String? question;
+  final String? question, thread;
   @override
   State<AskPage> createState() => _AskPage();
 }
@@ -27,6 +35,7 @@ class _AskPage extends State<AskPage> {
     super.initState();
     if (widget.book != null) controller.reset(widget.book);
     controller.draft.text = widget.question ?? '';
+    if (widget.thread case final id?) controller.load(id);
   }
 
   @override
@@ -89,7 +98,12 @@ class _AskPage extends State<AskPage> {
               ),
       ),
     );
-    if (item != null && mounted) await controller.load(item);
+    if (item != null && mounted) {
+      await controller.load(item);
+      if (mounted && controller.thread?['id'] == item) {
+        widget.onContext?.call(item, null);
+      }
+    }
   }
 
   Future<void> book() async {
@@ -104,7 +118,10 @@ class _AskPage extends State<AskPage> {
         ),
       ),
     );
-    if (mounted && b != null) controller.reset(b);
+    if (mounted && b != null) {
+      controller.reset(b);
+      widget.onContext?.call(null, b);
+    }
   }
 
   @override
@@ -129,7 +146,10 @@ class _AskPage extends State<AskPage> {
                     align: TextAlign.center,
                   ),
                 ),
-                circle('New conversation', Icons.edit_square, () => m.reset()),
+                circle('New conversation', Icons.edit_square, () {
+                  m.reset();
+                  widget.onContext?.call(null, null);
+                }),
               ],
             ),
             Expanded(

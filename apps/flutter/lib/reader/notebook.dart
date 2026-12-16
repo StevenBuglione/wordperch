@@ -12,7 +12,8 @@ import 'note_suggestions.dart';
 import 'notebook_index.dart';
 
 class NotebookPage extends StatefulWidget {
-  const NotebookPage(this.session, {super.key});
+  const NotebookPage(this.session, {this.highlights = false, super.key});
+  final bool highlights;
   final LibrarySession session;
   @override
   State<NotebookPage> createState() => _NotebookPage();
@@ -28,6 +29,7 @@ class _NotebookPage extends State<NotebookPage> {
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
+    if (widget.highlights) index.filter = NoteFilter.highlight;
     index.reset();
   }
 
@@ -59,7 +61,13 @@ class _NotebookPage extends State<NotebookPage> {
       'suggestions' => NoteSuggestions(repo),
       _ => Drafts(widget.session.notes),
     };
-    await showPage<void>(context, page);
+    await showPage<void>(
+      context,
+      page,
+      location: choice == 'suggestions'
+          ? const ReaderLocation(['note-suggestions'], 'Suggestions')
+          : null,
+    );
     if (mounted) widget.session.refresh();
   }
 
@@ -77,6 +85,7 @@ class _NotebookPage extends State<NotebookPage> {
       await showPage<void>(
         context,
         NoteSuggestions(widget.session.notebook, book: book),
+        location: ReaderLocation(['place-notes', book], 'Place notes'),
       );
       if (mounted) widget.session.refresh();
       return;

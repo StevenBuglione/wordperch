@@ -1,3 +1,5 @@
+import 'navigation.dart';
+export 'navigation.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../kit.dart';
@@ -91,8 +93,16 @@ class Notice extends StatelessWidget {
   );
 }
 
-Future<T?> showPage<T>(BuildContext context, Widget page) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+Future<T?> showPage<T>(
+  BuildContext context,
+  Widget page, {
+  ReaderLocation? location,
+}) => Navigator.of(context).push<T>(
+  MaterialPageRoute(
+    settings: RouteSettings(arguments: location),
+    builder: (_) => page,
+  ),
+);
 Future<T?> showPanel<T>(BuildContext context, Widget child) =>
     showModalBottomSheet<T>(
       context: context,

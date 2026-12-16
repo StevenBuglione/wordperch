@@ -60,6 +60,7 @@ class _OwnerPage extends State<OwnerPage> {
         done: (reader) => SessionHost.finish(context, reader),
         openAdmin: () => Navigator.pop(context),
       ),
+      location: ReaderLocation.setup,
     );
     if (mounted) move(_Place.overview);
   }
@@ -68,6 +69,15 @@ class _OwnerPage extends State<OwnerPage> {
   void move(_Place next) => setState(() {
     place = next;
     revision++;
+    final id = switch (next) {
+      _Place.identity => 'sign-in',
+      _Place.intelligence => 'ai',
+      _Place.overview => '',
+      _ => next.name,
+    };
+    ReaderNavigation.of(
+      context,
+    )?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
   });
   Widget tab(_Place p) => ListTile(
     leading: Icon(p.icon),

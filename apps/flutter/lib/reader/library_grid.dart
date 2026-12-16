@@ -16,10 +16,14 @@ class LibraryGrid extends StatefulWidget {
     this.open, {
     super.key,
     this.autofocus = false,
+    this.onSearch,
+    this.initialQuery = '',
   });
   final LibrarySession session;
   final BookAction open;
   final bool autofocus;
+  final ValueChanged<String>? onSearch;
+  final String initialQuery;
   @override
   State<LibraryGrid> createState() => _LibraryGrid();
 }
@@ -41,7 +45,12 @@ class _LibraryGrid extends State<LibraryGrid> {
     super.initState();
     widget.session.addListener(refresh);
     scroll.addListener(more);
-    load();
+    if (widget.initialQuery.isNotEmpty) {
+      search.text = widget.initialQuery;
+      reset(notify: false);
+    } else {
+      load();
+    }
   }
 
   @override
@@ -76,9 +85,12 @@ class _LibraryGrid extends State<LibraryGrid> {
     load(replace: true);
   }
 
-  void reset() {
+  void reset({bool notify = true}) {
     timer?.cancel();
     currentQuery = search.text.trim();
+    if (mounted && notify) {
+      widget.onSearch?.call(currentQuery);
+    }
     related = null;
     if (currentQuery.isNotEmpty && status == 'all') {
       unawaited(match(currentQuery, generation + 1));
@@ -249,6 +261,9 @@ class _LibraryGrid extends State<LibraryGrid> {
                       () => showPage<void>(
                         context,
                         GroupIndex(widget.session, widget.open, t),
+                        location: ReaderLocation([
+                          t == GroupType.author ? 'authors' : 'series',
+                        ], t == GroupType.author ? 'Authors' : 'Series'),
                       ),
                       tv: d.couch,
                       arrow: true,

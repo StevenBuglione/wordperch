@@ -41,7 +41,7 @@ def verify(browser):
             assert exchange(200)["name"] == "Sample TV"
             page.reload()
             accessible(page)
-            expect(button(page, "Account")).to_be_visible()
+            expect(button(page, "Disconnect")).to_be_visible()
             expect(button(page, "Approve")).to_have_count(0)
             assert not pending() and not errors and len(approvals) == 1
             print(browser.browser_type.name, "pair link, reload, sign-in, cancel and approval passed", flush=True)

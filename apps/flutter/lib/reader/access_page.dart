@@ -45,6 +45,7 @@ class _AccessPage extends State<AccessPage> {
   @override
   void initState() {
     super.initState();
+    problem = widget.access.takeResult(entry.oidc ?? 'your identity provider');
     if (widget.invitation != null) {
       invite = true;
       invitation.text = widget.invitation!;
@@ -264,7 +265,11 @@ class _AccessPage extends State<AccessPage> {
             TextButton(
               onPressed: () async {
                 if (entry.admin) {
-                  await showPage<void>(context, OwnerPage(widget.access));
+                  await showPage<void>(
+                    context,
+                    OwnerPage(widget.access),
+                    location: ReaderLocation.admin,
+                  );
                 } else {
                   await showPage<void>(
                     context,
@@ -272,9 +277,13 @@ class _AccessPage extends State<AccessPage> {
                       widget.access,
                       reading: false,
                       done: (reader) => SessionHost.finish(context, reader),
-                      openAdmin: () =>
-                          showPage<void>(context, OwnerPage(widget.access)),
+                      openAdmin: () => showPage<void>(
+                        context,
+                        OwnerPage(widget.access),
+                        location: ReaderLocation.admin,
+                      ),
                     ),
+                    location: ReaderLocation.setup,
                   );
                   if (context.mounted) SessionHost.finish(context);
                 }
