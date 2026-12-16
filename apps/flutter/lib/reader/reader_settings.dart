@@ -1,3 +1,4 @@
+import 'connections/credentials.dart';
 import 'intelligence/accounts.dart';
 import 'archive_actions.dart';
 import 'typefaces.dart';
@@ -92,6 +93,14 @@ class ReaderSettings extends StatelessWidget {
               ),
             ),
             if (session.access.browser) ProviderSignIn(session.access),
+            if (!session.offline)
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('Connected accounts'),
+                subtitle: const Text('Kavita'),
+                onTap: () =>
+                    showPage<void>(context, ConnectedAccounts(session)),
+              ),
             FutureBuilder(
               future: session.admin,
               builder: (c, s) => s.data == true

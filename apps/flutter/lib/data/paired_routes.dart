@@ -20,6 +20,7 @@ Operation forDisplay(Operation operation) {
     Operation.pluginEndpointPost ||
     Operation.showcaseCover ||
     Operation.capabilities => operation,
+    Operation.listCredentials => Operation.listDisplayCredentials,
     Operation.readerHome => Operation.displayHome,
     Operation.readerFonts => Operation.displayReaderFonts,
     Operation.readerFontFile => Operation.displayReaderFontFile,

@@ -88,6 +88,14 @@ The Notes and Highlights switch selects the reader’s notebook or the server’
 
 Run `tests/integration/flutter_highlights.py` for both browser engines, and the disposable TV check below for D-pad selection, passage opening and Back. The native share sheets require device interaction.
 
+## Connected accounts
+
+Settings → Connected accounts shows Kavita status for the active reader. The vault returns metadata. It never fills the password field. The server decides which slots accept a replacement and verifies Kavita account identity. Library removal requires confirmation and signs the reader out on all devices. Paired displays have a separate read-only endpoint.
+
+An Intelligence credential can outlive its provider’s availability. Only credentials missing from both the provider list and its credential references appear separately. These entries support removal in personal settings. They never offer manual sign-in, key replacement or model selection. An older server without the vault route still shows its offered accounts.
+
+Run `tests/integration/flutter_vault.py` only with its disposable fixture. Both browser engines cancel and replace a synthetic key, cancel removal, then remove the fixture connection and check a second session was revoked. The mock tests in `test/reader_vault_test.dart` cover all twelve display sizes, account mismatch, unoffered credentials and display restrictions.
+
 ## Library and server connections
 
 Settings → Library and server groups linked libraries, OPDS passwords, reader-approved plugins, automations, personal MCP tokens and scoped API keys. The personal controls stay off TV. Readers without the Intelligence permission also lose both entrances to MCP tokens. These connect other apps to the reader’s library. They do not sign the reader into a personal AI provider.

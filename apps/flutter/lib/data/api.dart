@@ -295,6 +295,11 @@ class Api {
     await _cookies?.clear();
   }
 
+  /// Kavita removal has already revoked every server session.
+  Future<void> forgetRevokedSession() async {
+    await _cookies?.clear();
+  }
+
   Future<void> signOut() async {
     await call(isDisplay ? Operation.disconnectDisplay : Operation.signOut);
     await _cookies?.clear();

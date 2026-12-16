@@ -1,10 +1,17 @@
+import 'vault.dart';
 import 'api.dart';
 import 'discovery.dart' show items;
 import '../domain/ai_account.dart';
 export '../domain/ai_account.dart';
 
 class AccountList {
-  AccountList(this.all, this.personal, this.freeOnly);
+  AccountList(
+    this.all,
+    this.personal,
+    this.freeOnly, {
+    this.retired = const [],
+  });
+  final List<VaultEntry> retired;
   final List<AiAccount> all;
   final bool personal;
   final bool? freeOnly;
@@ -20,7 +27,7 @@ class AiAccounts {
   List<AiAccount> _connections(Json data) =>
       items(data, 'connections').map(AiAccount.new).toList();
   Future<Json> roster() => api.get(Operation.listAiConnections, reader: reader);
-  Future<AccountList> list() async {
+  Future<AccountList> list({bool withVault = false}) async {
     final data = await roster();
     final all = _connections(data);
     bool? freeOnly;
@@ -35,10 +42,20 @@ class AiAccounts {
         /* Do not assume a billing mode until the server confirms it. */
       }
     }
+    List<VaultEntry> retired = const [];
+    if (withVault) {
+      try {
+        final vault = await ReaderVault(api, reader).list();
+        retired = vault.retired(items(data, 'connections'));
+      } catch (_) {
+        /* Older servers do not have a vault. Keep the offered roster. */
+      }
+    }
     return AccountList(
       all,
       !api.isDisplay && data['signInHere'] == true,
       freeOnly,
+      retired: retired,
     );
   }
 

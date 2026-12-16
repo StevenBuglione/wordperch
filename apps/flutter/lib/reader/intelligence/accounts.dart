@@ -1,3 +1,4 @@
+import '../connections/credentials.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/reading_models.dart';
@@ -26,7 +27,7 @@ class IntelligenceAccounts extends StatefulWidget {
 
 class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
   late final remote = AiAccounts(widget.session.api, widget.session.reader.id);
-  late Future<AccountList> request = remote.list();
+  late Future<AccountList> request = remote.list(withVault: !widget.fromChat);
   @override
   void initState() {
     super.initState();
@@ -56,7 +57,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
   }
 
   void reload() {
-    if (mounted) setState(() => request = remote.list());
+    if (mounted) {
+      setState(() => request = remote.list(withVault: !widget.fromChat));
+    }
   }
 
   Future<void> open(
@@ -107,7 +110,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               ReadingModels(remote.api, remote.reader),
               key: ObjectKey(list),
             ),
-          if (!chat && accounts.isNotEmpty)
+          if (!chat && (accounts.isNotEmpty || list.retired.isNotEmpty))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Semantics(
@@ -127,6 +130,9 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                   ? () => open(list, account)
                   : null,
             ),
+          if (!chat)
+            for (final secret in list.retired)
+              VaultRow(widget.session, secret, reload, manage: list.personal),
         ],
       );
     }, retry: reload);
