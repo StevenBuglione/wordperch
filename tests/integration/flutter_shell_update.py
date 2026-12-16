@@ -1,0 +1,117 @@
+"""Exercise the release worker across upgrades and rollback, on loopback only."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+from tempfile import TemporaryDirectory
+
+from flutter_reader import accessible, button, reading_server, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[2]
+FLUTTER = ROOT / "apps/flutter"
+KOTLIN = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+
+
+def alternate(build):
+    # A second release with an observable change in the same-name script.
+    # Only change a temporary copy. Let the actual packaging code fingerprint it.
+    shutil.copytree(FLUTTER / "build/reader", build)
+    for asset in ("sw.js", "index.html"):
+        shutil.copyfile(FLUTTER / "web_reader" / asset, build / asset)
+    script = build / "main.dart.js"
+    script.write_bytes(b"window.alternateRelease = true;\n" + script.read_bytes())
+    subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)
+
+
+def verify(browser):
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        live = root / "web"
+        first = root / "first"
+        second = root / "second"
+        kotlin = root / "kotlin"
+        shutil.copytree(FLUTTER / "build/reader", live)
+        alternate(second)
+        shutil.copytree(KOTLIN, kotlin)
+        with reading_server(flutter=True, web_root=live) as (wp, _):
+            _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            name, value = cookie.split("=", 1)
+            ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            ctx.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
+            downloads = []
+            ctx.on("request", lambda r: downloads.append(r.url)
+                   if r.service_worker and r.url.endswith(("main.dart.js", "canvaskit.wasm")) else None)
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)[:120]))
+            page.add_init_script('if(location.protocol==="http:")localStorage.setItem("wordperch.welcomed","1")')
+
+            def open_home(label, *, flutter=True, changed=False, warm=False):
+                page.goto("about:blank")
+                downloads.clear()
+                page.goto(wp.origin + "/reader/")
+                if flutter:
+                    accessible(page)
+                button(page, "Start reading").wait_for(state="visible", timeout=20000)
+                assert page.evaluate("Boolean(window.alternateRelease)") == changed, label
+                if flutter:
+                    deadline = time.monotonic() + 25
+                    while not page.evaluate("""async () => {
+                      const release = document.querySelector('meta[name="wordperch-shell"]').content;
+                      const names = await caches.keys();
+                      const registration = await navigator.serviceWorker.ready;
+                      // Cache population finishes before skipWaiting and
+                      // claim. Wait until the new worker owns the page.
+                      return registration.active?.state === 'activated' &&
+                        !registration.waiting && !registration.installing &&
+                        navigator.serviceWorker.controller === registration.active &&
+                        names.filter(n => n.startsWith('wordperch-flutter-shell-')).length === 1 &&
+                        names.includes('wordperch-flutter-shell-' + release) &&
+                        (await (await caches.open('wordperch-flutter-shell-' + release)).match(
+                          new URL('main.dart.js',location.href))) !== undefined;
+                    }"""):
+                        if time.monotonic() >= deadline:
+                            raise AssertionError(f"Worker did not finish activating for {label}")
+                        page.wait_for_timeout(100)
+                    if warm:
+                        # Browser resource timing can show zero bytes even
+                        # for a network fetch forwarded by the worker.
+                        assert not downloads, (label, [u.rsplit("/", 1)[-1] for u in downloads])
+                        sizes = page.evaluate("""() => performance.getEntriesByType('resource')
+                          .filter(e => /main[.]dart[.]js|canvaskit[.]wasm/.test(e.name))
+                          .map(e => e.transferSize)""")
+                        assert len(sizes) >= 2 and max(sizes) < 1024, (label, sizes)
+                else:
+                    assert not page.locator('meta[name="wordperch-shell"]').count()
+                assert not errors, errors
+                print(browser.browser_type.name, label, "passed", flush=True)
+
+            try:
+                open_home("first install")
+                open_home("cached launch", warm=True)
+                live.rename(first)
+                second.rename(live)
+                open_home("upgrade", changed=True)
+                open_home("cached upgrade", changed=True, warm=True)
+                live.rename(second)
+                first.rename(live)
+                open_home("rollback")
+                live.rename(first)
+                kotlin.rename(live)
+                open_home("Kotlin rollback", flutter=False)
+                live.rename(kotlin)
+                first.rename(live)
+                open_home("Flutter after Kotlin")
+            finally:
+                ctx.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw, pw.chromium.launch(
+        executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
+        args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
+    ) as browser:
+        verify(browser)

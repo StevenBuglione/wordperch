@@ -360,13 +360,19 @@ The reader uses the same origin and server path prefix as its web host. The buil
 
 The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. One browser marks a page and the other opens and removes the bookmark. Both reload the saved place with independent Focus speeds. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
 
+### Browser startup and rollback
+
+Build both distributions, then run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
+
+Run `python3 tests/integration/flutter_shell_update.py` to exercise the installed worker in Chromium. The test swaps temporary copies of the distributions on one disposable server, checks warm launches and same-name script replacement, rolls back to Kotlin and opens Flutter again.
+
 ### Saved books and offline startup
 
 Details → Keep on this device saves the reading text and chapter markup or all pages of a comic. Scanned PDFs still require the server. When downloads are permitted, saving a reading position also keeps the current text chapter and its successor. Settings → Saved books reports storage, retries pending positions and protects unsent positions on removal. A paired TV keeps no downloads.
 
 The existing `saved.books` index points to `book-<id>` and one-based `page-<id>-<page>` files in Android files, Apple Application Support or browser IndexedDB. Only a last-reader marker matching this server can restore the offline screen. Its disconnected transport cannot submit changes. A confirmed account replays pending positions using the server revision and the order of blocks or pages. A later local move stays queued if an earlier reply arrives. Sign-out never assigns a pending position to a different account.
 
-The release worker keeps a versioned list of public shell files under `/reader/`. No API results or query values are part of the cache. `flutter_saved.py` switches the entire browser context offline before reloading, turns a page, reconnects and checks the acknowledged position. Run the test on loopback with both Chromium and WebKit. Service worker installation requires a secure context.
+The release build mirrors the Kotlin web distribution’s gzip copies for the existing static server. The worker checks asset integrity on installation. It keeps a versioned list of public shell files under `/reader/`. Each online navigation checks the entry page on the server. Only a matching version and navigation ID allow reuse of the installed files before trying the network. A worker restart or missing ID restores network-first loading. No API results or query values are part of the cache. `flutter_saved.py` switches the entire browser context offline before reloading, turns a page, reconnects and checks the acknowledged position. Run the test on loopback with both Chromium and WebKit. Service worker installation requires a secure context.
 
 ### Interrupted edits and study reviews
 

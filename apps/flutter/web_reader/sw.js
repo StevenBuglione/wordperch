@@ -2,14 +2,20 @@
 
 // The release build embeds only the public Flutter shell. Never cache API
 // responses, invitations, signed redirects or URLs containing user input.
-const SHELL = 'wordperch-flutter-shell-@DIGEST@';
-const PATHS = /* @ASSETS@ */ [];
+const release = '@DIGEST@';
+const SHELL = 'wordperch-flutter-shell-' + release;
+const PATHS = /* @ASSETS@ */ {};
 const scope = self.registration.scope;
-const assets = new Set(PATHS.map(path => new URL(path, scope).href));
+const assets = new Map(Object.entries(PATHS).map(([path, hash]) => [new URL(path, scope).href, hash]));
+const entry = new URL('index.html', scope).href;
+// A client ID is scoped to one navigation. Forgetting it on a worker
+// restart is safe. That document resumes network-first requests.
+const current = new Map();
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL);
-    await cache.addAll([...assets].map(url => new Request(url, {
+    await cache.addAll([...assets].map(([url, integrity]) => new Request(url, {
+      integrity,
       mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'reload'
     })));
     await self.skipWaiting();
@@ -29,15 +35,36 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (!url.href.startsWith(scope)) return;
   const atRoot = url.origin + url.pathname === scope;
-  const key = atRoot && request.mode === 'navigate'
-    ? new URL('index.html', scope).href : url.origin + url.pathname;
-  if (!assets.has(key)) return;
-  // A connected launch always picks up the server build, including rollback.
-  event.respondWith(fetch(request).catch(async error => {
-    const copy = await (await caches.open(SHELL)).match(key);
-    if (!copy) throw error;
-    return copy;
-  }));
+  const navigation = request.mode === 'navigate';
+  const key = atRoot && navigation ? entry : url.origin + url.pathname;
+  if (!assets.has(key) || request.headers.has('range')) return;
+  event.respondWith((async () => {
+    const cached = () => caches.match(key, { cacheName: SHELL });
+    if (!navigation && key !== entry && !url.search && current.get(event.clientId)) {
+      const copy = await cached().catch(() => null);
+      if (copy) return copy;
+    }
+    let response;
+    try {
+      response = await fetch(request);
+    } catch (error) {
+      // If a new entry page arrived just before a disconnect, never mix
+      // that release with this worker's same-name script or renderer.
+      if (!navigation && current.get(event.clientId) === false) throw error;
+      const copy = await cached();
+      if (!copy) throw error;
+      return copy;
+    }
+    // Always check the entry document on the server. A deployment, Kotlin
+    // rollback or missing client ID must bypass the old worker's asset list.
+    if (navigation && key === entry && response.ok && event.resultingClientId) {
+      const html = await response.clone().text().catch(() => '');
+      const matches = html.includes('<meta name="wordperch-shell" content="' + release + '">');
+      current.set(event.resultingClientId, matches);
+      if (current.size > 64) current.delete(current.keys().next().value);
+    }
+    return response;
+  })());
 });
 // The message is encrypted for this browser alone (RFC 8291); the browser has already decrypted it here.
 self.addEventListener('push', (event) => {

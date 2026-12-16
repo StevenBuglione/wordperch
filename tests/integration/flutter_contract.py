@@ -9,8 +9,10 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 @contextmanager
 def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False,
-                   markdown=False, setup_data=None, companion=False):
+                   markdown=False, setup_data=None, companion=False, web_root=None):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+        if web_root is not None:
+            env["WORDPERCH_WEB_DIR"] = str(web_root.resolve())
         books.separate_libraries = separate_libraries
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
