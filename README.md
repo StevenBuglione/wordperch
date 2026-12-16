@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/web-kmp/src/wasmJsMain/resources/brand/app-192.png" width="88" height="88" alt="WordPerch app icon">
+  <img src="design/brand/web/brand/app-192.png" width="88" height="88" alt="WordPerch app icon">
 </p>
 
 <h1 align="center">WordPerch</h1>

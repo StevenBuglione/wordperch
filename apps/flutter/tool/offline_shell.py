@@ -10,7 +10,9 @@ root = Path(sys.argv[1])
 worker = root / "sw.js"
 paths = {
     "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js",
-    "flutter_bootstrap.js", "main.dart.js",
+    "flutter_bootstrap.js", "main.dart.js", "manifest.webmanifest",
+    "brand/apple-touch-icon.png", "brand/tab-16.png", "brand/tab-32.png",
+    "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
 }
 paths.update(
     p.relative_to(root).as_posix()
