@@ -593,7 +593,19 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- tools/dev/flutter-n
 tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_apple.py
 ```
 
-The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Check the fresh start screenshot too. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Vision checks the visible book title and the fresh server entry screen. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
+
+#### Replacing the SwiftUI host
+
+A preferences-only import skips a critical launch path. iOS can reconnect the SwiftUI scene from the installed Kotlin reader after replacing the executable. If it reconnects an empty application scene with the old delegate, the native host attaches the standard Flutter scene delegate and Main storyboard. Existing Flutter scenes, populated windows and other scene roles keep their normal lifecycle.
+
+Build the pinned Kotlin reader at `db864662` with XcodeGen, Java 17 and Xcode for the same simulator architecture. Use the Debug scheme configuration, build number 200 and no signing. Keep that `WordPerch.app` outside the Flutter build directory. With both simulator builds on the Mac, append this option to the final command above, using the actual path on that Mac.
+
+```sh
+python3 tests/integration/flutter_apple.py --kotlin-simulator /path/to/Debug-iphonesimulator/WordPerch.app
+```
+
+This mode starts the original app on each new simulator, keeps an offline reading position pending and then replaces the app in place. It verifies import, restart, rollback to Kotlin, return to Flutter and clean reinstallation. The old app must ask for a fresh sign-in after migration because the imported session is in the Keychain. The check uses a disposable loopback server and locally injected background notifications. Production signing, APNs delivery and physical-device interaction require separate checks.
 
 For a physical iPhone check, use exactly one paired USB phone with the current app installed. After building the unsigned iPhone release on that Mac, run the following with the existing Mac login and local development profile. The default only signs and verifies a temporary copy. It leaves the original build intact.
 
