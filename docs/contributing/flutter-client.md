@@ -129,6 +129,22 @@ The first check runs the local Kotlin HTTP bridge with the provider-free account
 
 The second check pairs the Kotlin practice host with a fresh library. The reader can request a review but has no approval interface. The launcher verifies the fictional passage and model and shows them in a separate, network-denied browser context. That context has its own small Flutter build with no reader session, plugins or provider code. The test covers Enter, Escape, both explicit decisions, duplicate decisions, the returned answer and ending practice. These are synthetic checks. The shipped desktop launcher stays on Kotlin during comparison.
 
+### Native personal confirmation on Linux
+
+The comparison package uses the same connector and the same one-use passage contract as `apps/personal`. Build it with `tools/dev/package-personal-desktop --flutter --explain`. This creates a separate local launcher in `apps/connector/build/personal-flutter-explain`. The ordinary launcher still builds the original client. Packaging does not launch the server, enable passage requests or contact any provider.
+
+The local connector runs one Flutter process per decision. It sends the model label, account number, passage and expiry through a private pipe. The window has no reader session or authorization endpoint. Only the exact one-use reply on successful exit before expiry permits the operation. Cancel has initial focus. When a long passage scrolls, the account and cost notice stay above the actions. At large text settings the notice can scroll independently.
+
+Run the following after the release reader, server and connector builds above. Use a Linux host with Flutter desktop tooling, Java, Xvfb, xdotool and Openbox. The optional screenshot directory needs ImageMagick. The test opens a disposable virtual display and uses an in-memory fixture account.
+
+```sh
+tools/dev/gradlew :apps:connector:test :apps:connector:distZip
+tools/dev/flutter-approval-linux
+python3 tests/integration/flutter_passage_desktop.py
+```
+
+Check Escape, window close and expiry. Then Chromium and WebKit each exercise Enter to decline, Tab and Enter to allow, saving the explanation, revocation and reading the saved note after rollback. These fixtures cover the local window and synthetic session only. The installed desktop account stays outside the rehearsal.
+
 ### Saved highlights and one-use passage review
 
 For a saved note, Explain → Meaning can offer the same paired choices as the Kotlin reader. The route fixes the payer and recipient. The reader rejects mismatched labels, a different quote or chapter, mixed catalogs, duplicated choices, a different operation, and any request to include the note body. It won’t silently switch to another provider. A personal passage gets a one-use binding only after an explicit choice, with a second check of the book’s privacy and revision. Its approval belongs to the local connector.

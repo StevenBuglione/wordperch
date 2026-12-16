@@ -139,6 +139,7 @@ class ToolRow extends StatelessWidget {
     this.subtitle,
     this.value,
     this.icon,
+    this.leading,
     this.checked,
     this.first = false,
   });
@@ -146,6 +147,7 @@ class ToolRow extends StatelessWidget {
   final String title;
   final String? subtitle, value;
   final IconData? icon;
+  final Widget? leading;
   final bool? checked;
   final bool first;
   final VoidCallback onTap;
@@ -166,7 +168,10 @@ class ToolRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (icon != null) ...[Icon(icon, size: d.meta * 1.33), gap(12)],
+            if (leading != null || icon != null) ...[
+              leading ?? Icon(icon, size: d.meta * 1.33),
+              gap(12),
+            ],
             Expanded(
               flex: 3,
               child: Column(

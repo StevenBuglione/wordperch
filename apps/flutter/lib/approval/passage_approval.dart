@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'provider_mark.dart';
 
 /// Standalone confirmation shared by the disposable preview and local passage
 /// review. It has no transport. Only the host can submit or cancel a request.
@@ -33,10 +34,10 @@ class PassageApproval extends StatelessWidget {
           Divider(height: wide ? 17 : 27, color: Colors.white12),
           Row(
             children: [
-              Icon(
-                live ? Icons.hub_outlined : Icons.menu_book_rounded,
-                size: 25,
-              ),
+              if (live)
+                ProviderMark.openai.glyph(25)
+              else
+                const Icon(Icons.menu_book_rounded, size: 25),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -75,9 +76,20 @@ class PassageApproval extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$label · Account $account',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          Row(
+            spacing: 12,
+            children: [
+              ProviderMark.openai.glyph(25),
+              Expanded(
+                child: Text(
+                  '$label · Account $account',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 10),
           const Text(
@@ -88,29 +100,35 @@ class PassageApproval extends StatelessWidget {
       ),
     ),
   );
+  ButtonStyle _decisionStyle(Color background, Color foreground) =>
+      FilledButton.styleFrom(
+        backgroundColor: background,
+        foregroundColor: foreground,
+        minimumSize: const Size(0, 46),
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? const BorderSide(color: _gold, width: 3)
+              : BorderSide.none,
+        ),
+      );
   Widget _buttons() => Row(
     children: [
       Expanded(
+        flex: 5,
         child: FilledButton(
           autofocus: true,
           onPressed: () => decide(false),
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white12,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 46),
-          ),
+          style: _decisionStyle(Colors.white12, Colors.white),
           child: const Text('Cancel', textAlign: TextAlign.center),
         ),
       ),
       const SizedBox(width: 10),
       Expanded(
+        flex: 6,
         child: FilledButton(
           onPressed: () => decide(true),
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.black,
-            minimumSize: const Size(0, 46),
-          ),
+          style: _decisionStyle(Colors.white, Colors.black),
           child: const Text('Allow once', textAlign: TextAlign.center),
         ),
       ),
@@ -222,14 +240,24 @@ class PassageApproval extends StatelessWidget {
                                 ),
                               ] else ...[
                                 quote,
-                                separated,
-                                _account(small),
                               ],
                             ],
                           ),
                         ),
                       ),
                       SizedBox(height: small ? 10 : 16),
+                      if (accountReview) ...[
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: size.maxHeight * .49,
+                          ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: _account(small),
+                          ),
+                        ),
+                        SizedBox(height: small ? 10 : 16),
+                      ],
                       _buttons(),
                     ],
                   ),
