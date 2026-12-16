@@ -471,6 +471,21 @@ tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 
 Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
+### Android release startup
+
+Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks.
+
+Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.1.0 (200) and Flutter 0.1.0 (201).
+
+| Client | First draw median | Slowest | Median PSS | Unsigned APK |
+| --- | ---: | ---: | ---: | ---: |
+| Kotlin | 173 ms | 235 ms | 50.2 MiB | 15,700,917 bytes |
+| Flutter | 783 ms | 816 ms | 86.5 MiB | 79,881,710 bytes |
+
+Flutter was slower here. The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download.
+
+### Device checks
+
 For an explicitly authorized BRAVIA compatibility check, build with `tools/dev/flutter-native tv-preview` and run `tools/dev/lock bravia -- python3 tests/integration/flutter_bravia.py --verify-install`. This uses the isolated `com.wordperch.app.preview` ID. It requires a connected TV with the original app, no existing preview and support for package replacement prevention. It checks the hash, selected ARM ABI and Leanback registration and then removes its own preview. It does not launch the app or verify navigation and playback. If the connection is interrupted, inspect the preview slot before trying again.
 
 For a separately authorized navigation check, add `--verify-navigation` to the install check with a JDK and the disposable Kotlin server fixture available. The TV must be idle at the launcher. `--wake-idle` explicitly permits waking a sleeping display there. The test starts the preview, enters a loopback address through an ADB reverse tunnel, pairs only to the synthetic library, advances a page, verifies a nonzero position on that server and checks Back. It drops the tunnel on exit. If it woke an idle launcher it restores standby while that launcher remains idle. It stops sending input if another app takes focus. Run `python3 tests/integration/test_flutter_bravia.py` to test these guards without a TV.

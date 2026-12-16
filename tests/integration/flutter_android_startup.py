@@ -1,0 +1,82 @@
+"""Compare existing Android releases on an isolated API 36 emulator. No server or user state."""
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import statistics
+import subprocess
+import tempfile
+import time
+
+from android_emulator import ROOT, emulator_app
+
+APP = "com.wordperch.app"
+BUILDS = {
+    "kotlin": ROOT / "apps/android/build/outputs/apk/release/android-release-unsigned.apk",
+    "flutter": ROOT / "apps/flutter/build/native/android/reader.apk",
+}
+
+
+def prepare(directory):
+    sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk"))
+    signer = sdk / "build-tools/36.0.0/apksigner"
+    # Generated solely for the lifetime of this measurement. Never sign with the owner's identity.
+    key = directory / "temporary.jks"
+    env = dict(os.environ, TEST_PASSWORD=secrets.token_hex(18))
+    subprocess.run(["keytool", "-genkeypair", "-keystore", key, "-alias", "fixture",
+                    "-storepass:env", "TEST_PASSWORD", "-keypass:env", "TEST_PASSWORD",
+                    "-keyalg", "RSA", "-validity", "1", "-dname", "CN=Local Fixture"],
+                   env=env, check=True, capture_output=True)
+    for name, apk in BUILDS.items():
+        subprocess.run([signer, "sign", "--ks", key, "--ks-pass", "env:TEST_PASSWORD",
+                        "--out", directory / (name + ".apk"), apk], env=env, check=True)
+
+
+def measure(adb, name):
+    def shell(*args):
+        return adb("shell", *args).decode(errors="replace")
+
+    samples = []
+    memory = []
+    for i in range(6):
+        report = shell("am", "start", "-S", "-W", "-n", APP + "/.MainActivity")
+        timing = re.search(r"TotalTime:\s*(\d+)", report)
+        if not timing or "LaunchState: COLD" not in report or "Status: ok" not in report:
+            raise AssertionError(f"{name} did not start cold")
+        time.sleep(3)
+        if not shell("pidof", APP).strip():
+            raise AssertionError(f"{name} exited after launch")
+        usage = shell("dumpsys", "meminfo", APP)
+        pss = re.search(r"TOTAL PSS:\s*(\d+)", usage)
+        if not pss:
+            raise AssertionError("Missing Android memory statistics")
+        if i in (0, 5):
+            shell("uiautomator", "dump", "/data/local/tmp/cold.xml")
+            xml = adb("exec-out", "cat", "/data/local/tmp/cold.xml")
+            if b"books.example" not in xml and b"Server address" not in xml:
+                raise AssertionError(f"{name} did not render the server field")
+        if i:
+            samples.append(int(timing[1]))
+            memory.append(round(int(pss[1]) / 1024, 1))
+    print(json.dumps(dict(client=name, apk_bytes=BUILDS[name].stat().st_size, cold_ms=samples,
+                          median_ms=statistics.median(samples), max_ms=max(samples),
+                          median_pss_mib=statistics.median(memory))), flush=True)
+
+
+def run():
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        prepare(directory)
+        with emulator_app(directory, tv=False, apk=directory / "kotlin.apk") as adb:
+            measure(adb, "kotlin")
+            # Only remove this test's app from the AVD just created above.
+            if b"Success" not in adb("uninstall", APP):
+                raise AssertionError("Could not clear the emulator fixture")
+            if b"Success" not in adb("install", "--no-streaming", directory / "flutter.apk"):
+                raise AssertionError("Could not load the Flutter release")
+            measure(adb, "flutter")
+
+
+if __name__ == "__main__":
+    run()
