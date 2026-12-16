@@ -12,7 +12,7 @@ case "$*" in
     modes+=(chatgpt notes-chatgpt)
     ;;
   --flutter)
-    tools/dev/gradlew --console=plain :apps:connector:test :apps:connector:labClasses :apps:connector:installDist :services:server:distZip
+    tools/dev/gradlew --console=plain -Pwordperch.serverOnly=true :apps:connector:test :apps:connector:labClasses :apps:connector:installDist :services:server:distZip
     tools/dev/flutter-reader
     tools/dev/flutter-approval
     target="$root/apps/flutter/build/reader-preview"

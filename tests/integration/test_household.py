@@ -636,6 +636,39 @@ esac
                 self.h["verify_browser_startup"](self.root)
         self.assertEqual("tests/integration/note_suggestions.py", run.call_args.args[-1])
 
+    def test_flutter_rehearsal_requires_both_browsers_and_stops_at_first_failure(self):
+        ordered = [
+            ("browser_startup", "--flutter", "--chromium"),
+            ("browser_startup", "--flutter"),
+            ("note_suggestions", "--flutter"),
+            ("flutter_suggestion_retry",),
+            ("flutter_citation",),
+            ("flutter_evidence",),
+        ]
+        verify = self.h["verify_browser_startup"]
+        for failure in range(len(ordered)):
+            calls = []
+
+            def check(*args, cwd, env):
+                self.assertEqual(self.root, cwd)
+                self.assertEqual(("python3", "-I"), args[:2])
+                calls.append((Path(args[2]).stem, *args[3:]))
+                if len(calls) == failure + 1:
+                    raise subprocess.CalledProcessError(1, args)
+
+            with self.subTest(failure=failure), patch.dict(verify.__globals__, run=check), \
+                    patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    verify(self.root, flutter=True)
+                self.assertEqual(ordered[:failure + 1], calls)
+        (self.root / "playwright-browsers").mkdir()
+        with patch.dict(verify.__globals__, run=Mock()) as namespace:
+            execute = namespace["run"]
+            verify(self.root, flutter=True)
+            self.assertEqual(len(ordered), execute.call_count)
+            for call in execute.call_args_list[1:]:
+                self.assertEqual(str(self.root / "playwright-browsers"), call.kwargs["env"]["PLAYWRIGHT_BROWSERS_PATH"])
+
     def test_citation_failure_blocks_staging_in_either_engine(self):
         (self.root / "playwright-browsers").mkdir()
         order = [(script, flag, webkit)

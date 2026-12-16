@@ -852,23 +852,30 @@ def stage(number, source, server, web, apk, start=None):
     release(number)
 
 
-def verify_browser_startup(src):
+def verify_browser_startup(src, *, flutter=False):
     """Smoke-test the built files on synthetic origins before staging a release."""
     env = os.environ.copy()
     env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
-    command = ("python3", "-I", "tests/integration/browser_startup.py")
+    flags = ("--flutter",) if flutter else ()
+    command = ("python3", "-I", "tests/integration/browser_startup.py", *flags)
     run(*command, "--chromium", cwd=src, env=env)
     browsers = HOME / "playwright-browsers"
     if browsers.exists() or browsers.is_symlink():
         require(browsers.is_dir(), "Repair the configured Playwright browsers directory")
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
-    if env.get("PLAYWRIGHT_BROWSERS_PATH"):
+    # The replacement must pass both engines. With no private pin, use the
+    # normal Playwright installation and fail if it lacks either browser.
+    if flutter or env.get("PLAYWRIGHT_BROWSERS_PATH"):
         run(*command, cwd=src, env=env)
-        run("python3", "-I", "tests/integration/note_suggestions.py", cwd=src, env=env)
+        run("python3", "-I", "tests/integration/note_suggestions.py", *flags, cwd=src, env=env)
     else:
         print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
     # A healthy first paint does not prove that opening a citation preserves
     # progress. Exercise the packaged server on a throwaway book before staging.
+    if flutter:
+        for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence"):
+            run("python3", "-I", f"tests/integration/{script}.py", cwd=src, env=env)
+        return
     for script, mode in (("study_home", "--citation-only"), ("study_narration", "--evidence")):
         check = ("python3", "-I", f"tests/integration/{script}.py", mode)
         run(*check, cwd=src, env=env)

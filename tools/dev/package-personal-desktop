@@ -30,7 +30,7 @@ if [[ ${1:-} == --explain && $client == kotlin && -e /etc/NIXOS ]]; then
         'nixpkgs#fontconfig^lib' 'nixpkgs#stdenv.cc.cc^lib' | sed 's|$|/lib|' | paste -sd:):/run/opengl-driver/lib"
 fi
 if [[ $client == flutter ]]; then
-    "$gradle" --console=plain :apps:connector:installDist
+    "$gradle" --console=plain -Pwordperch.serverOnly=true :apps:connector:installDist
     tools/dev/flutter-reader
     target="$root/apps/connector/build/personal-flutter"
     icon="$root/design/brand/icon-1024.png"

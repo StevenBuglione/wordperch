@@ -10,7 +10,7 @@ case "$*" in
     target="$root/apps/web-kmp/build/voiceLab/desktop"
     ;;
   --flutter)
-    tools/dev/gradlew --console=plain :services:server:distZip
+    tools/dev/gradlew --console=plain -Pwordperch.serverOnly=true :services:server:distZip
     tools/dev/flutter-reader --voice-lab
     target="$root/apps/flutter/build/voice-desktop"
     ;;
