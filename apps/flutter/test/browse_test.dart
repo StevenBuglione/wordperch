@@ -1,0 +1,65 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/data/browse.dart';
+import 'reader_ui_test.dart' show fixture;
+import 'library_test.dart' show click;
+import 'review_test.dart' show button;
+
+void main() {
+  test('numeric and opaque IDs remain distinct', () {
+    expect(providerId(3), '3');
+    expect(providerId('003'), '003');
+    expect(() => providerId(null), throwsA(anything));
+  });
+  for (final d in Display.values) {
+    testWidgets('Search, author, series and book actions on ${d.name}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture(tv: d.couch)));
+      await t.pumpAndSettle();
+      await click(t, 'Library');
+      await t.enterText(find.byType(TextField).first, 'Arden');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(find.text('Mara'), findsOneWidget);
+      await t.tap(find.text('Arden Vale').first);
+      await t.pumpAndSettle();
+      expect(find.text('0 of 65 read'), findsOneWidget);
+      final filter = find.byType(TextField).last;
+      if (filter.evaluate().isEmpty) {
+        await t.scrollUntilVisible(
+          find.byType(TextField),
+          210,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
+      await t.ensureVisible(filter);
+      await t.enterText(filter, 'Volume 65');
+      await t.pumpAndSettle();
+      expect(button('Volume 65'), findsOneWidget);
+      await click(t, 'The Lantern Cycle');
+      expect(find.text('1 of 3 read'), findsOneWidget);
+      expect(find.textContaining('Missing from your library'), findsOneWidget);
+      await click(t, 'Continue reading');
+      await click(t, 'Book actions');
+      await t.tap(find.text('Read next'));
+      await t.pumpAndSettle();
+      await click(t, 'Book actions');
+      expect(find.text('Remove from Read next'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        await click(t, 'Back');
+      }
+      expect(find.text('Arden'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+}

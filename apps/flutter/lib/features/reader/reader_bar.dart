@@ -1,3 +1,4 @@
+import '../../ui/reader_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -140,7 +141,7 @@ class PaceControl extends StatelessWidget {
         builder: (_, _) => Column(
           children: [
             text('${r.wpm} WPM', d.sectionSize, bold: true),
-            Slider(
+            ReaderSlider(
               min: 150,
               max: 900,
               divisions: 30,
@@ -259,7 +260,7 @@ class WordScrubber extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Reading position',
-    child: Slider(
+    child: ReaderSlider(
       activeColor: context.watch<ReaderPreferences>().lineColor,
       inactiveColor: glass,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

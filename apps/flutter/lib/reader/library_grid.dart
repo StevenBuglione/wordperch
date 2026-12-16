@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'dart:math' as math;
+import '../data/browse.dart';
+import 'cover_grid.dart';
+import 'search_groups.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
-import 'artwork.dart';
+import 'package:flutter/services.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'shelves.dart';
@@ -29,20 +31,22 @@ class _LibraryGrid extends State<LibraryGrid> {
   final books = <CatalogBook>[];
   String? cursor;
   int generation = 0;
+  Matches? related;
+  String currentQuery = '';
   bool loading = false;
   Object? problem;
   Timer? timer;
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(reset);
+    widget.session.addListener(refresh);
     scroll.addListener(more);
     load();
   }
 
   @override
   void dispose() {
-    widget.session.removeListener(reset);
+    widget.session.removeListener(refresh);
     timer?.cancel();
     search.dispose();
     scroll.dispose();
@@ -58,7 +62,27 @@ class _LibraryGrid extends State<LibraryGrid> {
     }
   }
 
+  void refresh() {
+    if (currentQuery != search.text.trim() || books.isEmpty) {
+      reset();
+      return;
+    }
+    // Keep the old grid and its scroll extent until a replacement page arrives.
+    final version = ++generation;
+    timer?.cancel();
+    if (currentQuery.isNotEmpty && status == 'all') {
+      unawaited(match(currentQuery, version));
+    }
+    load(replace: true);
+  }
+
   void reset() {
+    timer?.cancel();
+    currentQuery = search.text.trim();
+    related = null;
+    if (currentQuery.isNotEmpty && status == 'all') {
+      unawaited(match(currentQuery, generation + 1));
+    }
     generation++;
     cursor = null;
     books.clear();
@@ -67,22 +91,52 @@ class _LibraryGrid extends State<LibraryGrid> {
     load();
   }
 
-  Future<void> load() async {
+  Future<void> match(String q, int version) async {
+    try {
+      final v = await widget.session.browse.search(q);
+      if (mounted && version == generation && q == search.text.trim()) {
+        setState(() => related = v);
+      }
+    } catch (_) {
+      /* A search index outage must not block the paged shelf. */
+    }
+  }
+
+  void suggest(String query) {
+    search.value = TextEditingValue(
+      text: query,
+      selection: TextSelection.collapsed(offset: query.length),
+    );
+    reset();
+  }
+
+  Future<void> load({bool replace = false}) async {
     final version = generation;
     setState(() {
       loading = true;
       problem = null;
     });
     try {
-      final page = await widget.session.catalog.page(
-        cursor: cursor,
-        query: search.text,
-        status: status,
-        sort: sort,
-      );
-      if (!mounted || generation != version) return;
-      books.addAll(page.books);
-      cursor = page.cursor;
+      var next = replace ? null : cursor;
+      final replacement = <CatalogBook>[];
+      do {
+        final page = await widget.session.catalog.page(
+          cursor: next,
+          query: currentQuery,
+          status: status,
+          sort: sort,
+        );
+        if (!mounted || generation != version) return;
+        replacement.addAll(page.books);
+        if (page.cursor == next || page.books.isEmpty) {
+          next = null;
+          break;
+        }
+        next = page.cursor;
+      } while (replace && next != null && replacement.length < books.length);
+      if (replace) books.clear();
+      books.addAll(replacement);
+      cursor = next;
     } catch (e) {
       if (version == generation) problem = e;
     } finally {
@@ -116,17 +170,6 @@ class _LibraryGrid extends State<LibraryGrid> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final columns = math.max(
-      2,
-      ((d.w - d.inset * 2) /
-              (d.couch
-                  ? 216
-                  : d.mobile
-                  ? 130
-                  : 160))
-          .floor(),
-    );
-    final h = (d.w - 2 * d.inset - (columns - 1) * 18) / columns / .675;
     return CustomScrollView(
       controller: scroll,
       slivers: [
@@ -138,9 +181,11 @@ class _LibraryGrid extends State<LibraryGrid> {
                 Expanded(
                   child: TextField(
                     controller: search,
+                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
                     autofocus: widget.autofocus,
                     onChanged: (_) {
                       timer?.cancel();
+                      setState(() => related = null);
                       timer = Timer(const Duration(milliseconds: 240), reset);
                     },
                     textInputAction: TextInputAction.search,
@@ -148,8 +193,15 @@ class _LibraryGrid extends State<LibraryGrid> {
                       timer?.cancel();
                       reset();
                     },
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
+                    decoration: InputDecoration(
+                      suffixIcon: search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => suggest(''),
+                            ),
+                      prefixIcon: const Icon(Icons.search),
                       hintText: 'Search your library',
                     ),
                   ),
@@ -182,27 +234,39 @@ class _LibraryGrid extends State<LibraryGrid> {
             ),
           ),
         ),
-        SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: d.inset),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisSpacing: 23,
-              crossAxisSpacing: 18,
-              mainAxisExtent: h,
+        if (search.text.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (final t in GroupType.values)
+                    action(
+                      t == GroupType.author ? 'Authors' : 'Series',
+                      null,
+                      () => showPage<void>(
+                        context,
+                        GroupIndex(widget.session, widget.open, t),
+                      ),
+                      tv: d.couch,
+                      arrow: true,
+                    ),
+                ],
+              ),
             ),
-            itemCount: books.length,
-            itemBuilder: (c, i) {
-              final b = books[i];
-              return Press(
-                b.title,
-                () => widget.open(b),
-                BookCover(widget.session, b, h),
-                radius: 9,
-              );
-            },
           ),
-        ),
+        if (related case final Matches matches)
+          SliverToBoxAdapter(
+            child: RelatedMatches(
+              widget.session,
+              widget.open,
+              matches,
+              suggest,
+            ),
+          ),
+        CoverGrid(widget.session, books, widget.open),
         SliverToBoxAdapter(
           child: Center(
             child: Padding(

@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'account_controls.dart';
+import 'components.dart';
+import 'inbox.dart';
+import 'library_session.dart';
+
+class BookActions extends StatefulWidget {
+  const BookActions(this.session, this.book, {super.key});
+  final LibrarySession session;
+  final CatalogBook book;
+  @override
+  State<BookActions> createState() => _BookActions();
+}
+
+class _BookActions extends State<BookActions> {
+  late Future<Json> request = fetch();
+  bool busy = false;
+  Future<Json> fetch() => widget.session.browse.marks(widget.book.id);
+  Future<void> change(Future<void> Function() task) async {
+    if (!mounted || busy) return;
+    setState(() => busy = true);
+    try {
+      await task();
+      widget.session.refresh();
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast(context, humanError(e));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Pending(
+    request,
+    (marks) {
+      void save(String field, Object value) => change(() async {
+        await widget.session.browse.change(widget.book.id, field, value);
+      });
+      Widget toggle(String key, IconData icon, String add, String remove) {
+        final active = marks[key] == true;
+        return ListTile(
+          leading: Icon(icon),
+          title: Text(active ? remove : add),
+          onTap: busy ? null : () => save(key, !active),
+        );
+      }
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          text(
+            widget.book.title,
+            22,
+            bold: true,
+            lines: 2,
+            align: TextAlign.center,
+          ),
+          gap(14),
+          Wrap(
+            spacing: 7,
+            children: [
+              for (final entry in const {
+                'loved': 'Loved it',
+                'liked': 'Liked it',
+                'not': 'Not for me',
+              }.entries)
+                ChoiceChip(
+                  label: Text(entry.value),
+                  selected: marks['rating'] == entry.key,
+                  onSelected: busy
+                      ? null
+                      : (v) => save('rating', v ? entry.key : ''),
+                ),
+            ],
+          ),
+          if (busy) const LinearProgressIndicator(),
+          gap(12),
+          toggle(
+            'next',
+            Icons.playlist_add,
+            'Read next',
+            'Remove from Read next',
+          ),
+          toggle(
+            'finished',
+            Icons.check_circle_outline,
+            'Mark as finished',
+            'Mark as unfinished',
+          ),
+          toggle(
+            'hidden',
+            Icons.visibility_off_outlined,
+            'Hide from Home',
+            'Show on Home',
+          ),
+          ListTile(
+            leading: const Icon(Icons.restart_alt),
+            title: const Text('Start over'),
+            onTap: busy
+                ? null
+                : () async {
+                    if (await confirmChange(
+                      context,
+                      'Start over?',
+                      'This clears your saved position and finished mark in WordPerch. Your notes, reading history and Kavita progress stay intact.',
+                      'Start over',
+                    )) {
+                      await change(
+                        () => widget.session.browse.reset(widget.book.id),
+                      );
+                    }
+                  },
+          ),
+          ListTile(
+            leading: const Icon(Icons.outlined_flag),
+            title: const Text('Report a book issue'),
+            onTap: busy
+                ? null
+                : () => showPage<void>(
+                    context,
+                    FeedbackPage(widget.session.account, book: widget.book.id),
+                  ),
+          ),
+        ],
+      );
+    },
+    retry: () => setState(() {
+      request = fetch();
+    }),
+  );
+}

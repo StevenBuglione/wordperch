@@ -1,3 +1,4 @@
+import '../../ui/reader_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -190,7 +191,7 @@ class _Transport extends StatelessWidget {
             children: [
               text(clock(n.seconds), d.meta, color: muted),
               Expanded(
-                child: Slider(
+                child: ReaderSlider(
                   value: n.progress,
                   onChanged: (v) => n.seek((v * n.length).round()),
                   semanticFormatterCallback: (v) =>

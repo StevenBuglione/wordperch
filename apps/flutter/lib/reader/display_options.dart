@@ -1,3 +1,4 @@
+import '../ui/reader_slider.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import 'reading_session.dart';
@@ -66,11 +67,12 @@ class DisplayOptions extends StatelessWidget {
             const Text('Display settings will last until you close this book.'),
           if (r.focus) ...[
             text('${r.wpm} words per minute', 18),
-            Slider(
+            ReaderSlider(
               min: 150,
               max: look.top.toDouble(),
               divisions: ((look.top - 150) / 25).round(),
               value: r.wpm.toDouble(),
+              semanticFormatterCallback: (v) => '${v.round()} words per minute',
               onChanged: (v) => r.pace(v.round()),
             ),
             choices('Words at a time', 'focusWords', const {
@@ -126,11 +128,12 @@ class DisplayOptions extends StatelessWidget {
             gap(20),
           ],
           text('Text size · ${(look.scale * 100).round()}%', 18),
-          Slider(
+          ReaderSlider(
             min: .5,
             max: 2,
             divisions: 30,
             value: look.scale,
+            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
             onChanged: (v) => r.adjust('textScale', v.toStringAsFixed(2)),
           ),
           choices(

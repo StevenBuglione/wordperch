@@ -23,6 +23,9 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
     'chapters': 1,
     'progressPercent': 25,
   };
+  const group = {'id': 12, 'name': 'The Lantern Cycle', 'books': 3};
+  const writer = {'id': '003', 'name': 'Arden Vale', 'books': 65};
+  final marks = <String, dynamic>{};
   const copy = {
     'title': 'The Lantern',
     'editionId': 'e',
@@ -56,7 +59,60 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
         preferences.addAll(values);
       }
       if (path == 'me/inbox/seen') seen = true;
+      if (path == 'me/books/test/marks' && r.method == 'PUT') {
+        marks.addAll(jsonDecode(r.body) as Json);
+      }
       final data = switch (path) {
+        'me/books/test/marks' => marks,
+        'search' => {
+          'authors': [writer],
+          'series': [group],
+          'people': [
+            {
+              'bookId': 'test',
+              'name': 'Mara',
+              'firstChapter': 1,
+              'bookTitle': 'The Lantern',
+            },
+          ],
+        },
+        'authors' => {
+          'authors': [writer],
+        },
+        'series' => {
+          'series': [group],
+        },
+        'authors/003' => {
+          ...writer,
+          'books': [
+            for (var i = 1; i <= 65; i++)
+              {
+                ...book,
+                'id': 'a$i',
+                'title': 'Volume $i',
+                'seriesId': 12,
+                'series': 'The Lantern Cycle',
+              },
+          ],
+        },
+        'series/12' => {
+          ...group,
+          'missing': [2],
+          'read': 1,
+          'next': 'test',
+          'author': 'Arden Vale',
+          'authorId': '003',
+          'books': [
+            {
+              ...book,
+              'title': 'Origins',
+              'id': 'first',
+              'number': 1,
+              'status': 'finished',
+            },
+            {...book, 'number': 3, 'status': 'reading'},
+          ],
+        },
         'me/stats' => {
           'today': 20220,
           'zone': 'UTC',
@@ -105,6 +161,13 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
         },
         'books/test/detail' => {
           'book': book,
+          'about': {
+            'writers': ['Arden Vale'],
+          },
+          'series': {
+            ...group,
+            'books': [book],
+          },
           'canRead': true,
           'sections': [
             {'href': 'a', 'chapter': 1, 'index': 0},

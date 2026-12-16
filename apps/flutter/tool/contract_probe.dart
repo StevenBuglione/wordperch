@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/activity.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
@@ -55,6 +56,22 @@ Future<void> main(List<String> args) async {
     final id = args.last;
     check(shelf.books.any((b) => b.id == id), 'shelf');
     check((await catalog.book(id)).id == id, 'book');
+    stage = 'discovery';
+    final browse = Browse(api);
+    for (final kind in GroupType.values) {
+      final index = await browse.index(kind);
+      if (index.isNotEmpty) {
+        final group = await browse.group(kind, index.first.id);
+        check(group.books.isNotEmpty, 'group');
+      }
+    }
+    await browse.search('Lantern');
+    check(
+      (await browse.change(id, 'rating', 'liked'))['rating'] == 'liked',
+      'rating',
+    );
+    check((await browse.change(id, 'next', true))['next'] == true, 'read next');
+    await browse.change(id, 'next', false);
     stage = 'manifest';
     final editions = Editions(api);
     final copy = await editions.prepare(id);
@@ -237,6 +254,13 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');
+    final browse = Browse(display);
+    await browse.search('Lantern');
+    for (final kind in GroupType.values) {
+      await browse.index(kind);
+    }
+    check((await browse.marks(book))['rating'] == 'liked', 'shared rating');
+    await browse.change(book, 'rating', '');
     final shared = ReaderAccount(display);
     check(
       (await shared.preferences())['notify.quiet'] == '21-7',

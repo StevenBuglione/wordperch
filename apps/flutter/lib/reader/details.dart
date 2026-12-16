@@ -1,3 +1,7 @@
+import '../data/browse.dart';
+import 'book_actions.dart';
+import 'collection_page.dart';
+import 'search_groups.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -36,6 +40,43 @@ class _BookDetails extends State<BookDetails> {
     super.dispose();
   }
 
+  Future<void> author(String name) async {
+    try {
+      final writers = (await widget.session.browse.search(
+        name,
+      )).groups.where((v) => v.type == GroupType.author).toList();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final exact = writers
+          .where((v) => v.name.toLowerCase() == name.toLowerCase())
+          .toList();
+      if (exact.length == 1) {
+        await showGroup(
+          context,
+          widget.session,
+          widget.open,
+          GroupType.author,
+          exact.single.id,
+        );
+      } else if (writers.isEmpty) {
+        await showPage<void>(
+          context,
+          GroupIndex(widget.session, widget.open, GroupType.author),
+        );
+      } else {
+        await showPanel<void>(
+          context,
+          Column(
+            children: [
+              for (final w in writers) GroupRow(widget.session, widget.open, w),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -46,19 +87,26 @@ class _BookDetails extends State<BookDetails> {
           widget.book,
           Column(
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 7,
-                  ),
-                  child: circle(
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 7,
+                ),
+                child: between([
+                  circle(
                     'Back',
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
                   ),
-                ),
+                  circle(
+                    'Book actions',
+                    Icons.more_horiz,
+                    () => showPanel<void>(
+                      context,
+                      BookActions(widget.session, widget.book),
+                    ),
+                  ),
+                ]),
               ),
               Expanded(
                 child: Pending(view, (v) {
@@ -73,6 +121,11 @@ class _BookDetails extends State<BookDetails> {
                     v.book.library,
                   ].whereType<Object>().join('   ·   ');
                   final series = booksIn(v.series, 'books');
+                  final writers = (v.about['writers'] as List? ?? [])
+                      .cast<String>();
+                  final people = writers.isNotEmpty
+                      ? writers
+                      : [if (v.book.author case final String writer) writer];
                   return ListView(
                     children: [
                       BookHero(
@@ -99,6 +152,39 @@ class _BookDetails extends State<BookDetails> {
                                   color: muted,
                                   align: TextAlign.center,
                                 ),
+                                if (people.isNotEmpty ||
+                                    v.series['id'] != null) ...[
+                                  gap(16),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final writer in people.where(
+                                        (v) => v.trim().isNotEmpty,
+                                      ))
+                                        action(
+                                          writer,
+                                          Icons.person_outline,
+                                          () => author(writer),
+                                          tv: d.couch,
+                                        ),
+                                      if (v.series['id'] != null)
+                                        action(
+                                          v.series['name'] as String,
+                                          Icons.collections_bookmark_outlined,
+                                          () => showGroup(
+                                            context,
+                                            widget.session,
+                                            widget.open,
+                                            GroupType.series,
+                                            providerId(v.series['id']),
+                                          ),
+                                          tv: d.couch,
+                                        ),
+                                    ],
+                                  ),
+                                ],
                                 if (v.about['summary']
                                     case final String summary) ...[
                                   gap(22),

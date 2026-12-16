@@ -49,6 +49,12 @@ Web storage, Android shared preferences and iOS defaults use the same names as t
 
 Bookmarks belong to the signed-in reader. The chapter sheet lists them in edition order and opens the saved UTF-16 position after pagination changes. A paired display uses only its display routes. The disposable server check verifies duplicate adds, retrieval across sessions and deletion.
 
+### Library and discovery
+
+The paginated shelf keeps the search string, sort, reading status and scroll controller as details open. A second, debounced request adds matching authors, series, spelling suggestions and the people and places returned by the server. Changing a query invalidates late responses. Search failure leaves the paginated shelf usable. Author and series IDs may be text or JSON numbers. Treat them as opaque on navigation and preserve leading zeroes.
+
+Author pages filter large catalogs locally. The series page uses the server’s reading order, next book and missing volumes. Book actions update a single rating or list flag at a time. Start over requires confirmation and leaves the library provider's own position intact.
+
 ### Account, activity and notifications
 
 The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
