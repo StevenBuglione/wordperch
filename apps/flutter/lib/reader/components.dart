@@ -27,6 +27,15 @@ String humanError(Object e) {
     return 'Couldn’t save this change. Check device storage and try again.';
   }
   if (e is ApiFailure) {
+    if (e.code == 'reading_app_limit') {
+      return 'You have 20 reading apps. Revoke one you no longer use first.';
+    }
+    if (e.code == 'agent_token_limit') {
+      return 'You have 10 agent tokens. Revoke one you no longer use first.';
+    }
+    if (e.code == 'api_key_limit') {
+      return 'You have 20 live keys. Revoke one you no longer use first.';
+    }
     if (e.code == 'borrower_has_book') return 'They can already open it.';
     if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
     if (e.code == 'lending_off') {

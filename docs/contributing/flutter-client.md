@@ -28,6 +28,14 @@ The Notes and Highlights switch selects the reader’s notebook or the server’
 
 Run `tests/integration/flutter_highlights.py` for both browser engines, and the disposable TV check below for D-pad selection, passage opening and Back. The native share sheets require device interaction.
 
+## Library and server connections
+
+Settings → Library and server groups linked libraries, OPDS passwords, reader-approved plugins, automations, personal MCP tokens and scoped API keys. The personal controls stay off TV. Readers without the Intelligence permission also lose both entrances to MCP tokens. These connect other apps to the reader’s library. They do not sign the reader into a personal AI provider.
+
+The server supplies available libraries, plugins, destinations and event kinds. One-time credentials appear in a dismissible dialog, outside the saved list and navigation state. Script access starts at library read for 90 days. Agents start read-only. An explicit action can allow notes and bookmarks. The owner’s administrative keys stay on the separate administration surface.
+
+Run `tests/integration/flutter_grants.py` for creation, change, refresh and revocation on fresh accounts in both release browsers. `tests/integration/flutter_automations.py` owns a temporary export directory, pauses a Markdown automation, posts a synthetic note, resumes it and checks both the file and the delivery receipt before deleting the automation. Flutter tests cover the other target forms, retry, plugin permission text and controls with doubles. Neither check sends to a real external receiver.
+
 ## Taking your data with you
 
 The reader can export a ZIP, a Markdown folder or the existing JSON archive from Settings and Notebook. A notebook filtered to one unambiguous book can export just that book. The import picker passes the original ZIP or JSON bytes to the server, which owns duplicate detection and passage matching. The browser uses an explicit download link to keep WebKit from displaying the JSON in place of the reader. Paired screens cannot import, export, forget a book or delete an account.

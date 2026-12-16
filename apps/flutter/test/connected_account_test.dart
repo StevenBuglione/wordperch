@@ -60,10 +60,6 @@ void main() {
       await click(t, 'Account');
       await tap('Settings');
       expect(find.text('Administration'), findsNothing);
-      expect(
-        find.text('Your libraries'),
-        d.couch ? findsNothing : findsOneWidget,
-      );
       await tap('Preferences');
       await tap('Quiet hours');
       await tap('9 PM to 7 AM');
@@ -74,6 +70,11 @@ void main() {
       expect(find.text('No reading activity from AI.'), findsOneWidget);
       await back();
       await back();
+      await tap('Library and server');
+      expect(
+        find.text('Your libraries'),
+        d.couch ? findsNothing : findsOneWidget,
+      );
       if (!d.couch) {
         await tap('Your libraries');
         await tap('Connect library');

@@ -61,7 +61,10 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
           children: [
             SizedBox(
               height: 4,
-              child: saving ? const LinearProgressIndicator() : null,
+              // Stop animating behind a confirmation or one-time secret.
+              child: saving && ModalRoute.isCurrentOf(context) != false
+                  ? const LinearProgressIndicator()
+                  : null,
             ),
             Expanded(
               child: Pending(

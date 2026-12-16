@@ -11,7 +11,7 @@ import 'account_preferences.dart';
 import 'components.dart';
 import 'inbox.dart';
 import 'library_session.dart';
-import 'linked_libraries.dart';
+import 'connections/library.dart';
 import 'owner_page.dart';
 import 'pairing.dart';
 import 'provider_sign_in.dart';
@@ -116,12 +116,12 @@ class ReaderSettings extends StatelessWidget {
               title: const Text('Your data'),
               onTap: () => showPage<void>(context, YourData(session)),
             ),
-            if (!session.api.isDisplay)
-              ListTile(
-                leading: const Icon(Icons.library_books_outlined),
-                title: const Text('Your libraries'),
-                onTap: () => showPage<void>(context, LibraryAccounts(session)),
-              ),
+            ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: const Text('Library and server'),
+              subtitle: Text(session.api.server.host),
+              onTap: () => showPage<void>(context, LibraryConnections(session)),
+            ),
             ListTile(
               leading: const Icon(Icons.mail_outline),
               title: const Text('Contact administrator'),
@@ -141,11 +141,7 @@ class ReaderSettings extends StatelessWidget {
                   ], 'Devices'),
                 ),
               ),
-            ListTile(
-              leading: const Icon(Icons.devices_outlined),
-              title: const Text('Server'),
-              subtitle: Text(session.api.server.host),
-            ),
+
             if (!session.api.isDisplay) ArchiveActions(session),
             ListTile(
               leading: const Icon(Icons.article_outlined),
