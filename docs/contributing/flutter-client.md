@@ -50,6 +50,12 @@ OpenRouter’s free terms and the approval for a metered key are separate. The s
 
 Run `tests/integration/flutter_spending.py` with the release build. Only the synthetic account list is substituted. The temporary server receives the free-only preference and handles consent, changing a limit and withdrawing. No key or model request is involved. The test checks that the switch and consent row have disjoint accessibility bounds. `test/reader_spending_test.dart` covers the twelve reference sizes, model eligibility, conflicting writes, custom limits and unmetered providers.
 
+## Usage and receipts
+
+Settings → Intelligence → Recent activity reads the signed-in reader’s own requests. Activity keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
+
+`tests/integration/flutter_usage.py` inserts one synthetic unconfirmed receipt in the temporary database. Both browser engines verify a read followed by just two writes for marking and undoing. `test/reader_usage_test.dart` checks the reference sizes, amount formatting, comparison links, five-second refresh for active requests and exclusion on paired displays.
+
 ## Notebook highlights
 
 The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.

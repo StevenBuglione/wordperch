@@ -95,10 +95,8 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
     final body = Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       if (accounts.isEmpty && chat) {
-        return Notice(
-          chat
-              ? 'Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.'
-              : 'Your server hasn’t made any AI accounts available.',
+        return const Notice(
+          'Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.',
         );
       }
       return ListView(

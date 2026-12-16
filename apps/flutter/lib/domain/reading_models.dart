@@ -56,13 +56,16 @@ class ModelSettings {
       models = items(value, 'models').map(ReadingModel.new).toList(),
       automatic = value['automaticModelId'] as String?,
       reviews = items(value, 'reviews'),
+      usage = value['usage'] as Json?,
+      recent = items(value, 'recent'),
       localState = value['localState'] as String? ?? 'unconfigured';
   final int revision;
   final Json settings;
   final List<ReadingModel> models;
   final String? automatic;
   final String localState;
-  final List<Json> reviews;
+  final List<Json> reviews, recent;
+  final Json? usage;
   bool get freeOnly => settings['openRouterFreeOnly'] != false;
   String? get freeModel => settings['openRouterFreeModel'] as String?;
   bool get accepted => settings['openRouterFreeAcceptedAt'] is int;

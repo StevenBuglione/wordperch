@@ -8,6 +8,8 @@ import '../panel_row.dart';
 import 'consent.dart';
 import 'free_options.dart';
 import 'model_guide.dart';
+import '../../data/model_usage.dart';
+import 'usage_section.dart';
 import 'model_overview.dart';
 
 class ModelControls extends StatefulWidget {
@@ -181,6 +183,13 @@ class _ModelControlsState extends State<ModelControls> {
                   : _account(widget.account!, state),
             ),
           ),
+          if (!shared && widget.account == null && !widget.byFeature)
+            UsageSection(
+              ModelUsage(widget.store.api, widget.store.reader),
+              state.usage == null ? null : UsageSummary(state.usage!),
+              state.recent.map(ModelReceipt.new).toList(),
+              reload: reload,
+            ),
         ],
       ),
     );
