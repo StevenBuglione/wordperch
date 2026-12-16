@@ -269,6 +269,8 @@ Run `python3 tests/integration/flutter_owner.py` after building the release web 
 
 The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.
 
+On TV, Listen shares the Page and Focus controls. It centers the current sentence and keeps the current word highlighted when follow is enabled. While playing, the bar hides after 4.5 seconds of inactivity on the transport. Accessibility detail, a menu or the timeline keeps it visible. Up or Down restores the controls. Left and Right step one sentence during uninterrupted playback. The timeline previews ten seconds at the chosen rate. Select confirms the word and Back discards it. More opens voice, speed and sleep options. The TV emulator check uses the D-pad without starting device speech. The widget checks use synthetic speech events.
+
 Run `python3 tests/integration/flutter_listen.py` against the release browser bundle. It replaces the speech engine with deterministic callbacks, pauses, injects a late event and checks the saved UTF-16 offset against the Kotlin server. The Android upgrade check opens voice selection and preserves Listen speed across a rollback. Neither proves that speech is audible. Verify playback, interruptions and voice availability on real hardware before cutover.
 
 ## Ebook layout

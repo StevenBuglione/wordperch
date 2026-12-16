@@ -30,6 +30,7 @@ class RemoteKey extends StatelessWidget {
     this.selected,
     this.icon,
     this.caption = false,
+    this.pausedIcon = false,
     super.key,
   });
   final PlayerTarget target;
@@ -37,7 +38,7 @@ class RemoteKey extends StatelessWidget {
   final String label;
   final VoidCallback press;
   final bool? selected;
-  final bool caption;
+  final bool caption, pausedIcon;
   final PageIcon? icon;
   @override
   Widget build(BuildContext context) {
@@ -85,10 +86,12 @@ class RemoteKey extends StatelessWidget {
                       ],
                     )
                   : play
-                  ? CustomPaint(
-                      painter: PlayGlyph(ink),
-                      size: const Size.square(44),
-                    )
+                  ? pausedIcon
+                        ? Icon(Icons.pause_rounded, color: ink, size: 52)
+                        : CustomPaint(
+                            painter: PlayGlyph(ink),
+                            size: const Size.square(44),
+                          )
                   : glyph?.glyph(ink, size: 34) ??
                         Align(
                           widthFactor: 1,

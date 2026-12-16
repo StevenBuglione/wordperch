@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import '../listen_controller.dart';
 
 /// Focus on the track reveals the preview. Only a confirmed seek affects
 /// reading progress. A screen reader adjustment is itself a confirmation.
@@ -12,6 +13,8 @@ class RemoteTrack extends StatelessWidget {
     this.preview,
     this.chapter, {
     required this.label,
+    this.player,
+    this.status,
     required this.confirm,
     required this.jump,
     super.key,
@@ -21,6 +24,8 @@ class RemoteTrack extends StatelessWidget {
   final ValueNotifier<double?> preview;
   final String chapter;
   final bool label;
+  final String? status;
+  final ListenController? player;
   final VoidCallback confirm;
   final ValueChanged<double> jump;
   @override
@@ -30,13 +35,15 @@ class RemoteTrack extends StatelessWidget {
       listenable: Listenable.merge([node, preview]),
       builder: (c, _) {
         final on = node.hasPrimaryFocus;
-        final f = preview.value ?? r.fraction;
+        final f = preview.value ?? player?.position ?? r.fraction;
         final percent = (f * 100).toInt();
-        final prior = (f - .025).clamp(0.0, 1.0),
-            next = (f + .025).clamp(0.0, 1.0);
+        final step = player?.seekStep ?? .025;
+        final prior = (f - step).clamp(0.0, 1.0),
+            next = (f + step).clamp(0.0, 1.0);
         String value(double v) =>
+            player?.seekLabel(v) ??
             w.tvReaderPercentOfNamed('${(v * 100).round()}%', chapter);
-        final remaining = r.remaining.chapter;
+        final remaining = player?.minutesLeft ?? r.remaining.chapter;
         final brief = remaining == null
             ? '$percent%'
             : w.readerChapterBriefMinutesLeft(percent, remaining);
@@ -92,7 +99,7 @@ class RemoteTrack extends StatelessWidget {
                       ),
                     ),
                     gap(8),
-                    if (on || label)
+                    if (on || label || status != null)
                       SizedBox(
                         height: 36,
                         child: Row(
@@ -101,12 +108,21 @@ class RemoteTrack extends StatelessWidget {
                               Expanded(
                                 child: text(value(f), 25, bold: true, lines: 1),
                               ),
-                            if (!on) const Spacer(),
+                            if (!on && status != null)
+                              Expanded(
+                                child: text(status!, 24, color: gold, lines: 1),
+                              )
+                            else if (!on)
+                              const Spacer(),
                             Flexible(
                               child: Align(
                                 alignment: Alignment.centerRight,
                                 child: text(
-                                  on ? w.readerGesturesRemoteHint : brief,
+                                  on
+                                      ? w.readerGesturesRemoteHint
+                                      : label
+                                      ? brief
+                                      : '',
                                   24,
                                   color: muted,
                                   lines: 1,

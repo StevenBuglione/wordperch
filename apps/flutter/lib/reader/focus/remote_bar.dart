@@ -8,6 +8,8 @@ import '../library_session.dart';
 import '../reading_session.dart';
 import '../page_icons.dart';
 import 'menu.dart';
+import 'listen_transport.dart';
+import '../listen_options.dart';
 import 'progress.dart';
 import 'remote_key.dart';
 import 'remote_track.dart';
@@ -28,6 +30,7 @@ class RemoteBar extends StatelessWidget {
     this.nodes,
     this.preview, {
     required this.page,
+    required this.listen,
     required this.atTrack,
     required this.confirm,
     required this.seek,
@@ -39,6 +42,7 @@ class RemoteBar extends StatelessWidget {
   final Map<PlayerTarget, FocusNode> nodes;
   final ValueNotifier<double?> preview;
   final PageActions? page;
+  final ListenTransport? listen;
   final bool atTrack;
   final VoidCallback confirm;
   final ValueChanged<double> seek;
@@ -49,6 +53,13 @@ class RemoteBar extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) {
+    final narration = listen?.player;
+    final speaking = narration?.playing ?? false;
+    final mode = page != null
+        ? PlayerTarget.page
+        : listen != null
+        ? PlayerTarget.listen
+        : PlayerTarget.focus;
     final w = context.words;
     final style = StyleScope.of(context)?.settings.chrome;
     bool option(String key) => style?.enabled(key, fallback: false) ?? false;
@@ -58,6 +69,10 @@ class RemoteBar extends StatelessWidget {
         ? w.readerThisSection
         : w.readerNumberedChapter(chapter);
     void menu(bool more) {
+      if (listen != null) {
+        listen!.menu(context, book.title, more, compact);
+        return;
+      }
       if (page != null) {
         page!.menu(more, compact);
         return;
@@ -84,9 +99,8 @@ class RemoteBar extends StatelessWidget {
       action,
       icon: icon,
       caption: caption,
-      selected: RemoteBar.modes.contains(target)
-          ? target == (page == null ? PlayerTarget.focus : PlayerTarget.page)
-          : null,
+      pausedIcon: speaking,
+      selected: RemoteBar.modes.contains(target) ? target == mode : null,
     );
     final title = Expanded(
       child: Row(
@@ -122,7 +136,9 @@ class RemoteBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        atTrack ? ProgressPopover(r, tv: true) : const SizedBox.shrink(),
+        atTrack
+            ? ProgressPopover(r, tv: true, player: narration)
+            : const SizedBox.shrink(),
         Row(
           children: [
             title,
@@ -131,16 +147,20 @@ class RemoteBar extends StatelessWidget {
               key(
                 PlayerTarget.previous,
                 w.readerChromeBackSentence,
-                () => r.sentence(-1),
+                () => narration != null ? narration.skip(-1) : r.sentence(-1),
                 icon: PageIcon.backSentence,
               ),
               gap(spacing),
-              key(PlayerTarget.play, w.readerChromePlay, r.toggle),
+              key(
+                PlayerTarget.play,
+                speaking ? w.readerPlaybackPause : w.readerChromePlay,
+                narration?.toggle ?? r.toggle,
+              ),
               gap(spacing),
               key(
                 PlayerTarget.ahead,
                 w.readerChromeAheadSentence,
-                () => r.sentence(1),
+                () => narration != null ? narration.skip(1) : r.sentence(1),
                 icon: PageIcon.aheadSentence,
               ),
               gap(spacing),
@@ -153,10 +173,13 @@ class RemoteBar extends StatelessWidget {
                     Flexible(
                       child: key(
                         PlayerTarget.speed,
-                        w.tvReaderWpm(r.wpm),
-                        () => r.paceStep(
-                          (r.look.speedIndex + 1) % r.look.speeds.length,
-                        ),
+                        narration == null
+                            ? w.tvReaderWpm(r.wpm)
+                            : "${narration.rate.toStringAsFixed(1)}×",
+                        listen?.speed ??
+                            () => r.paceStep(
+                              (r.look.speedIndex + 1) % r.look.speeds.length,
+                            ),
                       ),
                     ),
                   gap(spacing),
@@ -185,6 +208,10 @@ class RemoteBar extends StatelessWidget {
           preview,
           heading,
           label: option('playerProgress'),
+          player: narration,
+          status: narration != null && narration.sleep != 0
+              ? sleepLabel(narration.sleep)
+              : null,
           confirm: confirm,
           jump: seek,
         ),
@@ -192,15 +219,15 @@ class RemoteBar extends StatelessWidget {
         Row(
           children: [
             key(PlayerTarget.focus, w.settingsFocus, () {
-              if (page != null) {
-                page!.hide();
+              if (mode != PlayerTarget.focus) {
+                page?.hide();
                 r.mode(true);
               }
             }),
             gap(16),
             key(PlayerTarget.listen, w.settingsListen, () {
               page?.hide();
-              r.listen();
+              if (narration == null) r.listen();
             }),
             gap(16),
             key(PlayerTarget.page, w.settingsPage, () {

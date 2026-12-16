@@ -102,6 +102,9 @@ class _MenuState extends State<_Menu> {
           more: widget.more,
           page: widget.actions != null,
         );
+        if (r.listening && !widget.more) {
+          rows.removeWhere((key, _) => key != 'theme');
+        }
         final key = open;
         final active = rows[key];
         final content = Column(

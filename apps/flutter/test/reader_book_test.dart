@@ -172,7 +172,12 @@ void main() {
       final player = t.widget<ListenView>(find.byType(ListenView)).reader;
       expect(player.narrating?.call(), isFalse);
       expect(player.look.way.name, 'page');
-      await click(t, 'Close book');
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Close book');
+      }
       expect(button(start), findsOneWidget);
       await click(t, 'Notebook');
       expect(find.text('Remember the lamp'), findsOneWidget);

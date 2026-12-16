@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'light.dart';
+import 'listen_transport.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/catalog.dart';
@@ -16,11 +17,19 @@ import 'stage.dart';
 /// Kotlin RemotePlayer has two rows and a chapter rail. Give every control
 /// an explicit D-pad destination independent of the title or menu width.
 class RemotePlayer extends StatefulWidget {
-  const RemotePlayer(this.session, this.book, this.r, {this.page, super.key});
+  const RemotePlayer(
+    this.session,
+    this.book,
+    this.r, {
+    this.page,
+    this.listen,
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
   final PageActions? page;
+  final ListenTransport? listen;
   @override
   State<RemotePlayer> createState() => _RemotePlayerState();
 }
@@ -34,6 +43,8 @@ class _RemotePlayerState extends State<RemotePlayer> {
     PlayerTarget.more,
     PlayerTarget.display,
   ];
+  bool get hidden => widget.listen?.hidden ?? r.playing;
+  bool get isFocus => widget.listen == null && !isPage;
   bool get isPage => widget.page != null;
   PlayerTarget get mainKey =>
       isPage ? PlayerTarget.contents : PlayerTarget.play;
@@ -69,9 +80,17 @@ class _RemotePlayerState extends State<RemotePlayer> {
   @override
   void initState() {
     super.initState();
+    if (widget.listen != null) FocusManager.instance.addListener(_listenFocus);
     lastSpeed = r.wpm;
     r.addListener(speedChanged);
     nodes[PlayerTarget.track]!.addListener(_trackChanged);
+  }
+
+  void _listenFocus() {
+    if (!mounted || hidden) return;
+    widget.listen?.active(
+      transport.take(3).any((k) => nodes[k]!.hasPrimaryFocus),
+    );
   }
 
   void _trackChanged() {
@@ -87,6 +106,11 @@ class _RemotePlayerState extends State<RemotePlayer> {
   }
 
   void seek(double fraction) {
+    if (widget.listen case final listen?) {
+      listen.player.seek(fraction);
+      cancel();
+      return;
+    }
     var at = (r.text.length * fraction).round().clamp(0, r.text.length);
     if (!validOffsets(r.text, at, at) && at > 0) at--;
     r.seek(at);
@@ -104,6 +128,7 @@ class _RemotePlayerState extends State<RemotePlayer> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_listenFocus);
     r.removeListener(speedChanged);
     pace?.cancel();
     r.cancelSeek = null;
@@ -126,6 +151,10 @@ class _RemotePlayerState extends State<RemotePlayer> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.numpadEnter;
+    if (widget.listen case final listen?) {
+      if (!hidden) _listenFocus();
+      if (!atTrack && listen.handle(key)) return KeyEventResult.handled;
+    }
     if (r.playing) {
       if (select || down) {
         r.pause();
@@ -144,17 +173,24 @@ class _RemotePlayerState extends State<RemotePlayer> {
     if (current == PlayerTarget.track) {
       final rewind = left || key == LogicalKeyboardKey.mediaRewind;
       if (rewind || right || key == LogicalKeyboardKey.mediaFastForward) {
+        final narration = widget.listen?.player;
+        final step = narration?.seekStep ?? .025;
         preview.value =
-            ((preview.value ?? r.fraction) + (rewind ? -.025 : .025)).clamp(
-              0,
-              1,
-            );
+            ((preview.value ?? narration?.position ?? r.fraction) +
+                    (rewind ? -step : step))
+                .clamp(0, 1);
       } else if (up) {
         go(isPage ? PlayerTarget.display : PlayerTarget.play);
       } else if (key == LogicalKeyboardKey.escape) {
         cancel();
       } else if (down) {
-        go(isPage ? mainKey : PlayerTarget.focus);
+        go(
+          isPage
+              ? mainKey
+              : widget.listen != null
+              ? PlayerTarget.listen
+              : PlayerTarget.focus,
+        );
       } else if (select || key == LogicalKeyboardKey.mediaPlayPause) {
         confirm();
       } else {
@@ -181,11 +217,11 @@ class _RemotePlayerState extends State<RemotePlayer> {
 
   @override
   Widget build(BuildContext context) {
-    if (_lastPlay != r.playing) {
-      _lastPlay = r.playing;
+    if (_lastPlay != hidden) {
+      _lastPlay = hidden;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (r.playing) {
+        if (hidden) {
           playing.requestFocus();
         } else {
           go(mainKey);
@@ -205,6 +241,7 @@ class _RemotePlayerState extends State<RemotePlayer> {
       nodes,
       preview,
       page: widget.page,
+      listen: widget.listen,
       atTrack: atTrack,
       confirm: confirm,
       seek: seek,
@@ -215,17 +252,19 @@ class _RemotePlayerState extends State<RemotePlayer> {
         fit: StackFit.expand,
         children: [
           AnimatedOpacity(
-            opacity: r.playing ? 0 : 1,
-            duration: motion(context, r.playing ? 140 : 0),
+            opacity: hidden ? 0 : 1,
+            duration: motion(context, hidden ? 140 : 0),
             child: PlayerLight(widget.session, widget.book.id),
           ),
           if (!isPage)
             Focus(
               focusNode: playing,
-              canRequestFocus: r.playing,
-              child: FocusStage(r, toggle: r.toggle, preview: preview),
+              canRequestFocus: hidden,
+              child:
+                  widget.listen?.stage(context, preview) ??
+                  FocusStage(r, toggle: r.toggle, preview: preview),
             ),
-          if (r.playing && pace != null)
+          if (isFocus && hidden && pace != null)
             Positioned(
               top: 70,
               left: 0,
@@ -234,10 +273,7 @@ class _RemotePlayerState extends State<RemotePlayer> {
                 child: text(w.tvReaderWpm(r.wpm), 25, color: muted),
               ),
             ),
-          if (!isPage &&
-              !r.playing &&
-              option('sentence') &&
-              !r.playback.sentences)
+          if (isFocus && !hidden && option('sentence') && !r.playback.sentences)
             Align(
               alignment: const Alignment(0, .255),
               child: ConstrainedBox(
@@ -258,14 +294,14 @@ class _RemotePlayerState extends State<RemotePlayer> {
                 ),
               ),
             ),
-          if (r.playing)
+          if (hidden)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: LinearProgressIndicator(
                 semanticsLabel: w.clientChapterProgress,
-                value: r.fraction,
+                value: widget.listen?.player.position ?? r.fraction,
                 minHeight: 4,
                 color: gold,
                 backgroundColor: glass,
@@ -276,14 +312,14 @@ class _RemotePlayerState extends State<RemotePlayer> {
             right: 92,
             bottom: 60,
             child: IgnorePointer(
-              ignoring: r.playing,
+              ignoring: hidden,
               child: ExcludeFocus(
-                excluding: r.playing,
+                excluding: hidden,
                 child: ExcludeSemantics(
-                  excluding: r.playing,
+                  excluding: hidden,
                   child: AnimatedOpacity(
-                    opacity: r.playing ? 0 : 1,
-                    duration: motion(context, r.playing ? 140 : 0),
+                    opacity: hidden ? 0 : 1,
+                    duration: motion(context, hidden ? 140 : 0),
                     child: controls,
                   ),
                 ),

@@ -9,11 +9,23 @@ import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'reading_session.dart';
+import '../data/catalog.dart';
+import 'library_session.dart';
+import 'listen_tv.dart';
 
 class ListenView extends StatefulWidget {
-  const ListenView(this.reader, this.title, this.close, this.mode, {super.key});
+  const ListenView(
+    this.reader,
+    this.session,
+    this.book,
+    this.close,
+    this.mode, {
+    super.key,
+  });
   final ReadingSession reader;
-  final String title;
+  final CatalogBook book;
+  final LibrarySession session;
+  String get title => book.title;
   final VoidCallback close, mode;
   @override
   State<ListenView> createState() => _ListenView();
@@ -79,8 +91,11 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
     listenable: player,
     builder: (c, _) {
       final d = displayOf(c), p = player;
-      final couch = d.couch;
-      final size = couch ? 64.0 : 44.0;
+      if (d.couch) {
+        return p.remaining > 0
+            ? _UpNext(p)
+            : TvListen(widget.session, widget.book, p);
+      }
       final shown = !hidden || !p.playing;
       final at = p.track.word(p.r.offset);
       final total = p.track.words.length;
@@ -89,7 +104,6 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
         null,
         () => listenSpeed(c, p),
         flat: true,
-        tv: couch,
       );
       final options = Row(
         mainAxisSize: MainAxisSize.min,
@@ -98,14 +112,12 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
             context.words.settingsSectionVoice,
             Icons.record_voice_over_outlined,
             () => listenVoices(c, p, widget.title),
-            size: size,
             flat: true,
           ),
           circle(
             context.words.readerListenSleepTimer,
             Icons.bedtime_outlined,
             () => listenSleep(c, p),
-            size: size,
             flat: true,
             tint: p.sleep == 0 ? white : gold,
           ),
@@ -118,7 +130,6 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
             context.words.clientPreviousSentence,
             Icons.skip_previous_rounded,
             () => step(-1),
-            size: size,
             flat: true,
           ),
           gap(14),
@@ -128,12 +139,8 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                 : context.words.settingsPlay,
             p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
             toggle,
-            size: couch
-                ? 82
-                : d.short
-                ? 50
-                : 62,
-            first: couch,
+            size: d.short ? 50 : 62,
+
             primary: true,
           ),
           gap(14),
@@ -141,7 +148,6 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
             context.words.clientNextSentence,
             Icons.skip_next_rounded,
             () => step(1),
-            size: size,
             flat: true,
           ),
         ],
@@ -154,7 +160,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
               step(1),
           const SingleActivator(LogicalKeyboardKey.escape): widget.close,
-          if (!couch || !shown) ...{
+          ...{
             const SingleActivator(LogicalKeyboardKey.arrowLeft): () => step(-1),
             const SingleActivator(LogicalKeyboardKey.arrowRight): () => step(1),
             const SingleActivator(LogicalKeyboardKey.space): toggle,
@@ -171,10 +177,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           child: ColoredBox(
             color: base,
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: couch ? 80 : 14,
-                vertical: couch ? 36 : 6,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Column(
                 children: [
                   if (shown)
@@ -184,21 +187,15 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                           context.words.clientCloseBook,
                           Icons.close,
                           widget.close,
-                          size: size,
                           flat: true,
                         ),
                         Expanded(
                           child: Column(
                             children: [
-                              text(
-                                widget.title,
-                                couch ? 25 : 16,
-                                bold: true,
-                                lines: 1,
-                              ),
+                              text(widget.title, 16, bold: true, lines: 1),
                               text(
                                 'Chapter ${p.r.section + 1}',
-                                couch ? 20 : 14,
+                                14,
                                 color: muted,
                               ),
                             ],
@@ -211,7 +208,6 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                             p.pause();
                             widget.mode();
                           },
-                          size: size,
                           flat: true,
                         ),
                       ],
@@ -243,21 +239,17 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                                 book: true,
                               ),
                             )
-                          : ListenPassage(player, couch),
+                          : ListenPassage(player, false),
                     ),
                   ),
                   if (shown && p.remaining == 0)
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: couch ? 1150 : 784),
+                      constraints: BoxConstraints(maxWidth: 784),
                       child: Column(
                         children: [
                           Row(
                             children: [
-                              text(
-                                p.track.clock(at, p.rate),
-                                couch ? 20 : 13,
-                                color: muted,
-                              ),
+                              text(p.track.clock(at, p.rate), 13, color: muted),
                               Expanded(
                                 child: ReaderSlider(
                                   label: 'Chapter position',
@@ -267,7 +259,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                               ),
                               text(
                                 '−${p.track.clock(total - at, p.rate)}',
-                                couch ? 20 : 13,
+                                13,
                                 color: muted,
                               ),
                             ],

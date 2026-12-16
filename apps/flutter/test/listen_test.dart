@@ -9,6 +9,8 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/listen_controller.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
+import 'package:wordperch_playground/reader/focus/remote.dart';
+import 'package:wordperch_playground/reader/listen_passage.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
@@ -89,6 +91,114 @@ void main() {
     source.dispose();
     await t.pump();
   });
+  for (final density in [1.0, 2.0]) {
+    testWidgets('TV Listen remote preview, idle, rate and return at $density', (
+      t,
+    ) async {
+      const speech = MethodChannel('wordperch/speech');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final events = <String>[];
+      messenger.setMockMethodCallHandler(speech, (call) async {
+        events.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(speech, null));
+      t.view.devicePixelRatio = density;
+      t.view.physicalSize = const Size(1920, 1080);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture(tv: true)));
+      await t.pumpAndSettle();
+      const down = LogicalKeyboardKey.arrowDown,
+          ok = LogicalKeyboardKey.select,
+          right = LogicalKeyboardKey.arrowRight,
+          left = LogicalKeyboardKey.arrowLeft;
+      Future<void> press(LogicalKeyboardKey key) async {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> back() async {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      }
+
+      Future<void> idle() async {
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+      }
+
+      for (final key in [down, ok, down, left, left, ok]) {
+        await press(key);
+      }
+      final p = t
+          .widget<RemotePlayer>(find.byType(RemotePlayer))
+          .listen!
+          .player;
+      ListenPassage passage() =>
+          t.widget<ListenPassage>(find.byType(ListenPassage));
+      bool hidden() =>
+          t.widget<RemotePlayer>(find.byType(RemotePlayer)).listen!.hidden;
+      String? focused() => FocusManager.instance.primaryFocus?.debugLabel;
+      expect(events, isEmpty);
+      expect(focused(), 'play');
+      expect(passage().preview, isNull);
+      final before = p.r.offset;
+      await press(down);
+      await press(right);
+      expect(passage().preview, closeTo(p.seekStep + p.position, 1e-8));
+      expect(p.r.offset, before);
+      await back();
+      expect(passage().preview, isNull);
+      expect(focused(), 'play');
+      expect(p.r.offset, before);
+      await press(down);
+      await press(right);
+      final target = p.track.target(passage().preview!);
+      await press(ok);
+      expect(p.r.offset, target);
+      expect(events, isEmpty);
+      await press(ok);
+      expect(events, ['speak']);
+      await idle();
+      expect(hidden(), isTrue);
+      await press(right);
+      expect(p.r.offset, greaterThan(target));
+      expect(p.playing, isTrue);
+      expect(hidden(), isTrue);
+      await press(down);
+      expect(hidden(), isFalse);
+      expect(focused(), 'play');
+      await press(down);
+      await idle();
+      expect(hidden(), isFalse);
+      expect(focused(), 'track');
+      await back();
+      await press(ok);
+      expect(p.playing, isFalse);
+      await press(right);
+      await press(right);
+      await press(ok);
+      expect(p.rate, 1.2);
+      await press(right);
+      await press(ok);
+      expect(find.text('Sleep timer'), findsOneWidget);
+      await back();
+      await press(right);
+      await press(ok);
+      expect(button('Theme, Night'), findsOneWidget);
+      expect(find.text('Text size'), findsNothing);
+      await back();
+      await press(down);
+      await press(down);
+      expect(focused(), 'listen');
+      await press(right);
+      await press(ok);
+      expect(find.text('Select for controls'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    });
+  }
   for (final d in Display.values) {
     testWidgets('Listen stays paused on ${d.name} until Play', (t) async {
       const speech = MethodChannel('wordperch/speech');
@@ -118,20 +228,26 @@ void main() {
       await t.pumpAndSettle();
       expect(events, isEmpty);
       expect(t.getCenter(button('Play')).dx, closeTo(d.w / 2, 1));
-      await click(t, 'Next sentence');
+      await click(t, d.couch ? 'Ahead a sentence' : 'Next sentence');
       expect(events, isEmpty);
       await click(t, 'Play');
       expect(events, ['speak']);
       await click(t, 'Pause');
       expect(events, ['speak', 'stop']);
+      if (d.couch) await click(t, 'More');
       await click(t, 'Sleep timer');
       await t.tap(find.text('15 minutes'));
       await t.pumpAndSettle();
-      await click(t, '1.0×');
+      if (d.couch) {
+        await click(t, 'More');
+        await click(t, 'Speed');
+      } else {
+        await click(t, '1.0×');
+      }
       await t.tap(find.text('1.5×'));
       await t.pumpAndSettle();
       expect(button('1.5×'), findsOneWidget);
-      await click(t, 'Reading mode');
+      if (!d.couch) await click(t, 'Reading mode');
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();
       expect(

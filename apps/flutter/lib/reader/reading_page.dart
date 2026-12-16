@@ -406,7 +406,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     return SafeArea(
                       child: ListenView(
                         r,
-                        widget.book.title,
+                        widget.session,
+                        widget.book,
                         close,
                         () => ReadingTools(
                           widget.session,

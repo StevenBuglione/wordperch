@@ -27,6 +27,19 @@ class ListenController extends ChangeNotifier {
   String? get voice => r.look.voice;
   double get position => track.fraction(r.offset);
 
+  // The listen rail steps through ten seconds of speech at the chosen rate.
+  double get seekStep {
+    final total = track.words.length;
+    return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
+  }
+
+  int get minutesLeft =>
+      ((track.words.length - track.word(r.offset)) / (170 * rate)).floor();
+  String seekLabel(double f) {
+    final total = track.words.length;
+    return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
+  }
+
   void preview() {
     final i = track.word(r.offset);
     highlight = i < track.words.length ? track.words[i] : null;

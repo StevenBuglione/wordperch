@@ -3,12 +3,20 @@ import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import '../listen_controller.dart';
 
 /// Chapter progress and whole-book progress use the same verified edition
 /// offsets as the player. Moving the tentative seek thumb never updates them.
 class ProgressPopover extends StatefulWidget {
-  const ProgressPopover(this.r, {required this.tv, this.dismiss, super.key});
+  const ProgressPopover(
+    this.r, {
+    required this.tv,
+    this.player,
+    this.dismiss,
+    super.key,
+  });
   final ReadingSession r;
+  final ListenController? player;
   final bool tv;
   final VoidCallback? dismiss;
   @override
@@ -42,7 +50,8 @@ class _ProgressPopoverState extends State<ProgressPopover> {
     final r = widget.r, tv = widget.tv, w = context.words;
     final small = !tv && MediaQuery.sizeOf(context).height < 510;
     final time = r.remaining;
-    final chapter = (r.fraction * 100).toInt();
+    final left = widget.player?.minutesLeft ?? time.chapter;
+    final chapter = ((widget.player?.position ?? r.fraction) * 100).toInt();
     final share = r.bookFraction;
     String duration(int m) => m < 60
         ? w.readerDurationMinutes(m)
@@ -50,9 +59,9 @@ class _ProgressPopoverState extends State<ProgressPopover> {
         ? w.readerDurationHours(m ~/ 60)
         : w.readerDurationHoursMinutes(m ~/ 60, m % 60);
     final lines = [
-      time.chapter == null
+      left == null
           ? w.readerChapterLine(chapter)
-          : w.readerChapterLineMinutesLeft(chapter, time.chapter),
+          : w.readerChapterLineMinutesLeft(chapter, left),
       if (share != null)
         time.book == null
             ? w.readerChapterBookShare((100 * share).toInt())

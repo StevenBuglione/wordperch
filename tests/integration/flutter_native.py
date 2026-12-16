@@ -278,6 +278,29 @@ class Device:
         path = NATIVE / "emulator" / ("focus-" + name + ".png")
         path.write_bytes(self.adb("exec-out", "screencap", "-p"))
 
+    def listen(self, reported):
+        self.keys("DPAD_DOWN", "DPAD_LEFT", "DPAD_LEFT", "DPAD_CENTER")
+        self.wait("Play")
+        first = reported(lambda n: n.get("mode") == "listen" and not n.get("playing"))
+        self.capture("listen")
+        self.keys("DPAD_DOWN", "DPAD_RIGHT")
+        self.wait("Reading position", r"(?s).*Reading position.*")
+        self.capture("listen-seek")
+        self.keys("BACK")
+        self.wait("Play")
+        # Move one sentence from the original word, with no dependency on
+        # whether the system image comes with a text-to-speech voice.
+        self.keys("DPAD_RIGHT", "DPAD_CENTER")
+        reported(lambda n: n.get("mode") == "listen" and not n.get("playing")
+                 and n.get("offset", 0) > first["offset"])
+        self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
+        self.wait("Sleep timer", r"(?s).*Sleep timer.*")
+        self.capture("listen-more")
+        self.keys("BACK", "DPAD_DOWN", "DPAD_DOWN", "DPAD_RIGHT", "DPAD_CENTER")
+        self.wait("Select for controls", r"(?s).*Select for controls.*")
+        reported(lambda n: n.get("mode") == "pages")
+        print("Verified TV Listen starts paused, seek Back, sentence, menu and Page", flush=True)
+
     def focus(self, reported):
         self.wait("Select for controls", r"(?s).*Select for controls.*")
         self.capture("page")
@@ -401,6 +424,7 @@ class Device:
         self.keys("DPAD_CENTER")
         self.wait("Select for controls", r"(?s).*Select for controls.*")
         self.focus(reported)
+        self.listen(reported)
         self.keys("BACK")
         self.wait("Book actions")
         print("Verified TV remote Library, details, cover return and reading", flush=True)
