@@ -15,7 +15,7 @@ class TypesetJacket extends StatelessWidget {
     const paper = Color(0xfffff4db);
     return ExcludeSemantics(
       child: CustomPaint(
-        painter: _Binding(id),
+        painter: JacketArt(id),
         child: artOnly
             ? null
             : Stack(
@@ -73,13 +73,13 @@ const _palette = [
 ];
 const _cream = Color(0xffffe7ae);
 
-class _Binding extends CustomPainter {
-  _Binding(this.id);
+class JacketArt extends CustomPainter {
+  JacketArt(this.id);
   final int id;
   int get i => id - fixtureBooks.length;
   double get shift => i % 6 / 5;
   @override
-  bool shouldRepaint(_Binding old) => id != old.id;
+  bool shouldRepaint(JacketArt old) => id != old.id;
   @override
   void paint(Canvas c, Size s) {
     final book = sampleBooks[id];

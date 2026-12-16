@@ -1,3 +1,4 @@
+import 'ui/cover_light.dart';
 import 'catalog/typeset_jacket.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -313,13 +314,7 @@ class Jacket extends StatelessWidget {
     final radius = BorderRadius.circular(light ? 0 : width / 22);
     final slot = audio ? id : (id - 1) % 6;
     final image = Image.asset(
-      'assets/${audio
-          ? "audio-review"
-          : id == 0
-          ? "river-gate"
-          : id <= 6
-          ? "library-review"
-          : "more-jackets"}.jpg',
+      coverAsset(id, audio),
       fit: light || id != 0 ? BoxFit.fill : BoxFit.cover,
       excludeFromSemantics: true,
     );
@@ -391,62 +386,10 @@ class Light extends StatelessWidget {
   final double dim;
   final bool audio;
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: ClipRect(
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: RepaintBoundary(
       child: LayoutBuilder(
-        builder: (c, b) => Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: Transform.scale(
-                scale: 6.6,
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: 8.5,
-                    sigmaY: 8.5,
-                    tileMode: TileMode.clamp,
-                  ),
-                  child: Jacket(
-                    id,
-                    b.maxWidth * .20,
-                    height: b.maxHeight * .20,
-                    light: true,
-                    audio: audio,
-                  ),
-                ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x440a0a0b),
-                    Color(0x160a0a0b),
-                    Color(0xc90a0a0b),
-                    base,
-                  ],
-                  stops: [0, .42, .77, 1],
-                ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0x700a0a0b),
-                    Color(0x000a0a0b),
-                    Color(0x000a0a0b),
-                    Color(0x700a0a0b),
-                  ],
-                  stops: [0, .44, .56, 1],
-                ),
-              ),
-            ),
-            if (dim > 0) ColoredBox(color: base.withValues(alpha: dim)),
-          ],
-        ),
+        builder: (context, b) => CoverLight(id, audio, b.biggest, dim),
       ),
     ),
   );
