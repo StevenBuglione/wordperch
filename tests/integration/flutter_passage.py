@@ -46,9 +46,12 @@ def verify(browser, wp, reader, host):
     page.on("request", check)
 
     def review(allow):
-        with page.expect_response("**/books/*/intelligence/prepare") as prepared:
-            click(page, "Explain with ChatGPT")
-        assert prepared.value.ok
+        # The browser's route handler runs on the Playwright event loop.
+        # Let it forward the job before blocking on the fixture's stdout.
+        with page.expect_response("**/books/*/intelligence/run") as started:
+            with page.expect_response("**/books/*/intelligence/prepare") as prepared:
+                click(page, "Explain with ChatGPT")
+        assert prepared.value.ok and started.value.ok
         request = prepared.value.request.post_data_json
         assert request["choice"].startswith("passage-plan:")
         assert signal(host) == "review"
