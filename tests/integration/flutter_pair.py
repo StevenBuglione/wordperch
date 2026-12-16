@@ -91,7 +91,11 @@ def remote(page, wp, display, book):
     assert value["quote"].startswith("The lantern")
     expect(button(page, "Ask about this")).to_be_visible()
     click(page, "Read on this phone")
-    expect(button(page, "Next page")).to_be_visible()
+    # The local reader opens at the passage. Next page belongs to the phone
+    # remote above. The default reader uses continuous scrolling.
+    expect(button(page, "Reading mode")).to_be_visible()
+    expect(page.get_by_role("group", name="The Lantern Chapter 1")).to_be_visible()
+    expect(page.get_by_text(re.compile("The lantern by the quay")).first).to_be_visible()
 
 
 if __name__ == "__main__":
