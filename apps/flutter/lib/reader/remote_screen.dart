@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -102,8 +103,8 @@ class _RemoteScreen extends State<RemoteScreen> {
       toast(
         context,
         notes.queue?.contains(saved.id) == true
-            ? "Saved on this device. It goes to your server once it's back."
-            : "Saved to your notebook, at the TV's place.",
+            ? context.words.readerNoteSavedOnDevice
+            : context.words.tvRemoteNoteSaved,
       );
     } catch (e) {
       if (mounted) toast(context, humanError(e));
@@ -166,7 +167,11 @@ class _RemoteScreen extends State<RemoteScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                text('On the TV now', 13, color: muted),
+                                text(
+                                  context.words.tvRemoteOnTvNow,
+                                  13,
+                                  color: muted,
+                                ),
                                 gap(8),
                                 text(
                                   passage,
@@ -186,21 +191,29 @@ class _RemoteScreen extends State<RemoteScreen> {
                         children: state.mode == 'pages'
                             ? [
                                 control(
-                                  'Previous page',
+                                  context.words.tvRemotePreviousPage,
                                   Icons.chevron_left,
                                   'previous',
                                 ),
                                 gap(28),
                                 control(
-                                  'Next page',
+                                  context.words.tvRemoteNextPage,
                                   Icons.chevron_right,
                                   'next',
                                 ),
                               ]
                             : [
                                 state.playing
-                                    ? control('Pause', Icons.pause, 'pause')
-                                    : control('Play', Icons.play_arrow, 'play'),
+                                    ? control(
+                                        context.words.readerPlaybackPause,
+                                        Icons.pause,
+                                        'pause',
+                                      )
+                                    : control(
+                                        context.words.settingsPlay,
+                                        Icons.play_arrow,
+                                        'play',
+                                      ),
                               ],
                       ),
                       gap(20),
@@ -210,12 +223,12 @@ class _RemoteScreen extends State<RemoteScreen> {
                         children: [
                           if (widget.session.reader.canAsk)
                             action(
-                              'Ask about this',
+                              context.words.tvRemoteAsk,
                               Icons.auto_awesome_outlined,
                               () => showPage<void>(
                                 context,
                                 Subpage(
-                                  'Ask',
+                                  context.words.appTabAsk,
                                   AskPage(widget.session, book: state.book),
                                 ),
                               ),
@@ -228,7 +241,7 @@ class _RemoteScreen extends State<RemoteScreen> {
                                   })
                                 : null,
                             icon: const Icon(Icons.edit_note),
-                            label: const Text('Save a note'),
+                            label: Text(context.words.tvRemoteSaveNote),
                           ),
                         ],
                       ),
@@ -244,8 +257,8 @@ class _RemoteScreen extends State<RemoteScreen> {
                         minLines: 3,
                         maxLines: 4,
                         autofocus: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Your note on this passage',
+                        decoration: InputDecoration(
+                          labelText: context.words.tvRemoteNoteHint,
                         ),
                         onChanged: (_) => setState(() {}),
                       ),
@@ -256,15 +269,11 @@ class _RemoteScreen extends State<RemoteScreen> {
                           onPressed: busy || note.text.trim().isEmpty
                               ? null
                               : save,
-                          child: const Text('Save note'),
+                          child: Text(context.words.readerSaveNote),
                         ),
                       ),
                       gap(8),
-                      text(
-                        'The note is pinned to the passage the TV shows.',
-                        13,
-                        color: muted,
-                      ),
+                      text(context.words.tvRemoteNotePinned, 13, color: muted),
                     ],
                     if (state.reading) ...[
                       gap(22),
@@ -272,21 +281,17 @@ class _RemoteScreen extends State<RemoteScreen> {
                         alignment: Alignment.centerLeft,
                         child: action(
                           d.mobile
-                              ? 'Read on this phone'
+                              ? context.words.tvRemoteReadOnPhone
                               : d.name == 'web'
-                              ? 'Read on this device'
-                              : 'Read on this tablet',
+                              ? context.words.tvRemoteReadOnDevice
+                              : context.words.tvRemoteReadOnTablet,
                           Icons.menu_book_outlined,
                           () => read(state.book),
                           primary: true,
                         ),
                       ),
                       gap(8),
-                      text(
-                        "Picks up at the TV's place, which it saves as you read.",
-                        14,
-                        color: muted,
-                      ),
+                      text(context.words.tvRemotePicksUp, 14, color: muted),
                     ],
                   ],
                 ),

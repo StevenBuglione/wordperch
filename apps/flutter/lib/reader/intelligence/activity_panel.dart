@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../domain/activity.dart';
@@ -130,11 +131,15 @@ class _ActivityPanelState extends State<ActivityPanel> {
             Expanded(
               child: Semantics(
                 header: true,
-                child: text('Activity', tv ? 34 : 23, bold: true),
+                child: text(
+                  context.words.aiActivityTitle,
+                  tv ? 34 : 23,
+                  bold: true,
+                ),
               ),
             ),
             IconButton(
-              tooltip: 'Close activity',
+              tooltip: context.words.clientCloseActivity,
               autofocus: tv && first == null,
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
@@ -146,11 +151,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
         if (note != null)
           Semantics(liveRegion: true, child: text(note!, tv ? 24 : 15)),
         if (sections.isEmpty)
-          text(
-            'Nothing running. Answers, recaps and quizzes show here while they’re being written.',
-            tv ? 24 : 15,
-            color: muted,
-          ),
+          text(context.words.aiActivityEmpty, tv ? 24 : 15, color: muted),
         for (final entry in sections.entries) ...[
           Semantics(
             header: true,
@@ -170,7 +171,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
         if (!tv)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Usage, limits and costs'),
+            title: Text(context.words.aiUsageLink),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pop<JobDestination>(context, (
               job: null,
@@ -261,7 +262,7 @@ class _JobTile extends StatelessWidget {
                 autofocus: first,
                 onPressed: busy ? null : () => act(job, action),
                 child: Text(
-                  busy ? 'Stopping…' : action.label,
+                  busy ? context.words.aiStopping : action.label,
                   style: TextStyle(fontSize: tv ? 22 : 15),
                 ),
               ),

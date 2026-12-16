@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -28,13 +29,17 @@ class OwnerJobs extends StatelessWidget {
                 ? null
                 : () => page.send(Operation.startBackupJob),
             icon: const Icon(Icons.download_outlined),
-            label: Text(backing ? 'Backup queued' : 'Back up now'),
+            label: Text(
+              backing
+                  ? context.words.adminBackupQueued
+                  : context.words.adminBackUpNow,
+            ),
           ),
         ]),
         for (final group in groups.entries)
           if (group.value.isNotEmpty || group.key == 'Running and waiting') ...[
             section(group.key),
-            if (group.value.isEmpty) const Text('Nothing is running.'),
+            if (group.value.isEmpty) Text(context.words.clientNothingIsRunning),
             for (final job in group.value) _Job(job, page),
           ],
       ],

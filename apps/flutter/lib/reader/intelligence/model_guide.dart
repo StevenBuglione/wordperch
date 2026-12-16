@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../domain/model_review.dart';
 import '../../domain/reading_models.dart';
@@ -57,7 +58,7 @@ class _GuideState extends State<_Guide> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Tested for Explain'),
+            Text(context.words.clientTestedForExplain),
             Wrap(
               spacing: 8,
               children: [

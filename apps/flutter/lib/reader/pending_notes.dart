@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/offline/notes.dart';
 import 'note_history.dart';
@@ -11,8 +12,8 @@ class PendingNotes extends StatelessWidget {
     if (!await confirmNote(
           context,
           'Recover changes for $name?',
-          'An older version saved notes on this device without recording who wrote them. Recover only your own changes. This will send new notes and removals to this account. Compare edits in each book.',
-          'Recover my changes',
+          context.words.settingsRecoverBody,
+          context.words.settingsRecoverAction,
         ) ||
         !context.mounted) {
       return;
@@ -32,27 +33,25 @@ class PendingNotes extends StatelessWidget {
         if (queue.legacy.items.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.history),
-            title: const Text('Unassigned changes'),
-            subtitle: const Text(
-              'These changes stay on this device until you choose to recover them.',
-            ),
+            title: Text(context.words.settingsUnassignedChanges),
+            subtitle: Text(context.words.settingsUnassignedNote),
             trailing: TextButton(
               onPressed: () => recover(context),
-              child: const Text('Review'),
+              child: Text(context.words.notesReview),
             ),
           ),
         if (queue.waiting.isNotEmpty)
           ListTile(
             leading: const Icon(Icons.cloud_upload_outlined),
-            title: const Text('Waiting to go to your server'),
+            title: Text(context.words.settingsWaitingToSend),
             subtitle: Text(
               queue.waiting.length == 1
-                  ? '1 note'
+                  ? context.words.client1Note
                   : '${queue.waiting.length} notes',
             ),
             trailing: TextButton(
               onPressed: queue.reload,
-              child: const Text('Send now'),
+              child: Text(context.words.settingsSendNow),
             ),
           ),
       ],

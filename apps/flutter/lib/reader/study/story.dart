@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../data/highlight_routes.dart';
 import '../../data/computer_links.dart';
 import 'highlight_review.dart';
@@ -167,7 +168,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
         await showPage<void>(
           context,
           Subpage(
-            'Ask',
+            context.words.studyAsk,
             AskPage(widget.session, book: book, question: prompt, askNow: true),
           ),
         );
@@ -256,7 +257,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     final prompt = page.blocks
         .where((b) => b['kind'] == 'Question')
         .firstOrNull;
-    if (parts.isEmpty) return text('No passages available.', tv ? 26 : 18);
+    if (parts.isEmpty) {
+      return text(context.words.clientNoPassagesAvailable, tv ? 26 : 18);
+    }
     return ListenableBuilder(
       listenable: audio,
       builder: (c, _) {
@@ -311,16 +314,21 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       !widget.study.api.isDisplay &&
                       plan != null &&
                       parts.any((p) => p.$2['ai'] == true))
-                    circle('About this answer', Icons.info_outline, () {
-                      audio.pause();
-                      showDialog<void>(
-                        context: context,
-                        builder: (_) => AnswerReceipt(
-                          ModelUsage(widget.study.api, widget.study.reader),
-                          plan.operation,
-                        ),
-                      );
-                    }, flat: true),
+                    circle(
+                      context.words.studyAboutAnswer,
+                      Icons.info_outline,
+                      () {
+                        audio.pause();
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => AnswerReceipt(
+                            ModelUsage(widget.study.api, widget.study.reader),
+                            plan.operation,
+                          ),
+                        );
+                      },
+                      flat: true,
+                    ),
                 ],
               ),
               StudyModels(
@@ -405,7 +413,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 children: [
                   if (parts.length > 1)
                     IconButton(
-                      tooltip: 'Previous moment',
+                      tooltip: context.words.studyPreviousMoment,
                       onPressed: cursor > 0
                           ? () => audio.move(cursor - 1)
                           : null,
@@ -413,12 +421,12 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     ),
                   circle(
                     audio.playing
-                        ? 'Pause'
+                        ? context.words.readerPlaybackPause
                         : audio.ended
-                        ? 'Replay'
+                        ? context.words.clientReplay
                         : explain
-                        ? 'Listen to explanation'
-                        : 'Listen to recap',
+                        ? context.words.studyListenExplanation
+                        : context.words.studyListenRecap,
                     audio.playing
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
@@ -428,7 +436,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   ),
                   if (parts.length > 1)
                     IconButton(
-                      tooltip: 'Next moment',
+                      tooltip: context.words.studyNextMoment,
                       onPressed: cursor + 1 < parts.length
                           ? () => audio.move(cursor + 1)
                           : null,
@@ -445,7 +453,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
               ),
               if (audio.interrupted)
                 text(
-                  'Narration stopped. Check your installed voice and press Play to retry.',
+                  context.words.studyNarrationStopped,
                   tv ? 22 : 15,
                   color: muted,
                 ),
@@ -478,7 +486,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       ),
                   ],
                   action(
-                    explain ? 'Test myself' : 'Quiz me',
+                    explain
+                        ? context.words.studyTestMyself
+                        : context.words.studyQuizMe,
                     Icons.quiz_outlined,
                     () => change({
                       'mode': 'quiz',
@@ -504,12 +514,12 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
               Evidence(page, source, read, widget.place),
               if (prompt != null) ...[
                 gap(18),
-                text('Think about', tv ? 22 : 15, color: muted),
+                text(context.words.studyThinkAbout, tv ? 22 : 15, color: muted),
                 gap(8),
                 text(prompt['text'] as String? ?? '', tv ? 28 : 19, book: true),
                 if (prompt['ai'] == true)
                   action(
-                    'Explore this question',
+                    context.words.studyExploreQuestion,
                     Icons.chat_outlined,
                     () => explore(prompt['text'] as String),
                     tv: tv,

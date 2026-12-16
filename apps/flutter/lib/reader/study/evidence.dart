@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/study_page.dart';
@@ -127,7 +128,7 @@ class _EvidenceState extends State<Evidence> {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Previous passage',
+                  tooltip: context.words.clientPreviousPassage,
                   onPressed: at == 0
                       ? null
                       : () => setState(() => offsets[key] = at - 1),
@@ -141,7 +142,7 @@ class _EvidenceState extends State<Evidence> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Next passage',
+                  tooltip: context.words.clientNextPassage,
                   onPressed: at == items.length - 1
                       ? null
                       : () => setState(() => offsets[key] = at + 1),
@@ -150,7 +151,7 @@ class _EvidenceState extends State<Evidence> {
               ],
             ),
           action(
-            'Read passage',
+            context.words.studyReadPassage,
             Icons.menu_book_outlined,
             () => widget.read(source),
             tv: tv,

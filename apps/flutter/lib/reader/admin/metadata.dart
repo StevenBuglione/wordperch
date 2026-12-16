@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/catalog.dart';
@@ -18,10 +19,10 @@ class MetadataJobs extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           section(
-            'Preparation jobs',
+            context.words.clientPreparationJobs,
             '${data['running'] ?? 0} running · ${data['queued'] ?? 0} queued · ${data['failed'] ?? 0} failed',
           ),
-          if (jobs.isEmpty) const Text('No jobs yet.'),
+          if (jobs.isEmpty) Text(context.words.clientNoJobsYet),
           for (final job in jobs)
             panel([
               text(job['title'] as String, 17, bold: true),
@@ -41,7 +42,7 @@ class MetadataJobs extends StatelessWidget {
                       Operation.postAdminMetadataJobsIdCancel,
                       id: job['id'] as String,
                     ),
-                    child: const Text('Cancel'),
+                    child: Text(context.words.commonCancel),
                   )
                 else if ([
                   'failed',
@@ -54,7 +55,7 @@ class MetadataJobs extends StatelessWidget {
                       Operation.postAdminMetadataJobsIdRetry,
                       id: job['id'] as String,
                     ),
-                    child: const Text('Retry'),
+                    child: Text(context.words.adminRetry),
                   ),
               ]),
             ]),
@@ -75,9 +76,9 @@ class PrepareTitles extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      section('Prepare books'),
+      section(context.words.adminPrepareBooks),
       if (!reader)
-        const Text('Sign in as a reader to prepare books.')
+        Text(context.words.clientSignInAsAReaderToPrepare)
       else
         OwnerSection(api, Operation.localProviderStatus, (_, status, _) {
           if (status['enabled'] != true || status['ready'] != true) {
@@ -180,7 +181,12 @@ class _PrepareState extends State<_Prepare> {
     if (!mounted) return;
     selected.clear();
     if (!now) schedules = listing();
-    toast(context, now ? 'Preparation started' : 'Preparation scheduled');
+    toast(
+      context,
+      now
+          ? context.words.clientPreparationStarted
+          : context.words.clientPreparationScheduled,
+    );
   });
   void manage(Json schedule, bool remove) => run(() async {
     await widget.api.call(
@@ -200,9 +206,9 @@ class _PrepareState extends State<_Prepare> {
       controller: query,
       onSubmitted: (_) => load(false),
       decoration: InputDecoration(
-        labelText: 'Find a book',
+        labelText: context.words.adminFindBook,
         suffixIcon: IconButton(
-          tooltip: 'Search',
+          tooltip: context.words.adminSearch,
           onPressed: busy ? null : () => load(false),
           icon: const Icon(Icons.search),
         ),
@@ -239,7 +245,7 @@ class _PrepareState extends State<_Prepare> {
     if (next != null)
       TextButton(
         onPressed: busy ? null : () => load(true),
-        child: const Text('More books'),
+        child: Text(context.words.clientMoreBooks),
       ),
     actions([
       for (final m in {
@@ -271,9 +277,7 @@ class _PrepareState extends State<_Prepare> {
           ),
       ]),
     gap(12),
-    const Text(
-      'Choosing books sends their text to your server’s own model. Nothing leaves your server.',
-    ),
+    Text(context.words.clientChoosingBooksSendsTheirTextToYour),
     actions([
       FilledButton(
         onPressed: busy || selected.isEmpty ? null : prepare,
@@ -284,7 +288,7 @@ class _PrepareState extends State<_Prepare> {
       if (selected.isNotEmpty)
         TextButton(
           onPressed: busy ? null : () => setState(selected.clear),
-          child: const Text('Clear'),
+          child: Text(context.words.adminClear),
         ),
     ]),
     FutureBuilder<List<Json>>(
@@ -306,11 +310,15 @@ class _PrepareState extends State<_Prepare> {
                   actions([
                     TextButton(
                       onPressed: busy ? null : () => manage(row, false),
-                      child: Text(row['paused'] == true ? 'Resume' : 'Pause'),
+                      child: Text(
+                        row['paused'] == true
+                            ? context.words.adminResume
+                            : context.words.adminPause,
+                      ),
                     ),
                     TextButton(
                       onPressed: busy ? null : () => manage(row, true),
-                      child: const Text('Remove'),
+                      child: Text(context.words.commonRemove),
                     ),
                   ]),
                 ],

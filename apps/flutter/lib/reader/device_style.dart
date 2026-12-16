@@ -1,3 +1,5 @@
+import 'i18n/language.dart';
+import '../data/reader_account.dart';
 import '../domain/reading_pace.dart';
 import 'package:flutter/material.dart';
 import '../data/reading_settings.dart';
@@ -6,6 +8,47 @@ import '../kit.dart';
 class DeviceStyle extends ChangeNotifier {
   DeviceStyle(this.settings);
   final ReadingSettings settings;
+  int _revision = 0;
+  Future<void> _saving = Future.value();
+  String get language =>
+      languageLocale(settings.language)?.toLanguageTag() ?? deviceLanguage;
+
+  Future<void> restoreLanguage(
+    ReaderAccount account,
+    bool Function() active,
+  ) async {
+    final revision = ++_revision;
+    try {
+      final tag = (await account.preferences())['ui.language'];
+      if (!active() ||
+          revision != _revision ||
+          tag == null ||
+          tag == language) {
+        return;
+      }
+      if (tag == deviceLanguage || languageLocale(tag) != null) {
+        change((s) => s.setLanguage(tag));
+      }
+    } catch (_) {
+      // Keep the installed reader's language when its server is offline.
+    }
+  }
+
+  Future<void> chooseLanguage(ReaderAccount account, String tag) {
+    if (tag != deviceLanguage && languageLocale(tag) == null) {
+      throw ArgumentError.value(tag);
+    }
+    ++_revision;
+    change((s) => s.setLanguage(tag));
+    return _saving = _saving.then((_) async {
+      try {
+        await account.change('ui.language', tag);
+      } catch (_) {
+        // Mirror the device-local change even when sync is unavailable.
+      }
+    });
+  }
+
   Tones get tones => switch (settings.appearance) {
     Appearance.dark => Tones.dark,
     Appearance.paper => Tones.paper,

@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/catalog.dart';
@@ -190,7 +191,7 @@ class _StepState extends State<_Step> {
   );
   Widget skip() => TextButton(
     onPressed: () => session.move('skip', session.step),
-    child: const Text('Skip for now'),
+    child: Text(context.words.setupSkipForNow),
   );
   @override
   Widget build(BuildContext context) {
@@ -207,7 +208,7 @@ class _StepState extends State<_Step> {
       case 'welcome':
         result.addAll([
           ...heading(
-            'Welcome to WordPerch',
+            context.words.setupWelcomeTitle,
             'Set up your household’s reading server in this browser.',
           ),
           for (final line in [
@@ -223,17 +224,17 @@ class _StepState extends State<_Step> {
               title: Text(line.$2),
             ),
           gap(14),
-          const Text(
-            'You can skip any step after the first and come back to it from server admin.',
-          ),
+          Text(context.words.setupWelcomeSkipNote),
           gap(18),
-          primary('Set up your server', () => s.show('owner')),
+          primary(context.words.setupClaimTitle, () => s.show('owner')),
         ]);
       case 'owner':
       case 'recover':
         result.addAll([
           ...heading(
-            recover ? 'Owner sign-in' : 'Become the owner',
+            recover
+                ? context.words.setupOwnerSignInLabel
+                : context.words.setupBecomeOwner,
             'Run this on the server host for a one-time code.',
           ),
           SelectableText(
@@ -241,12 +242,18 @@ class _StepState extends State<_Step> {
             style: const TextStyle(fontFamily: 'monospace'),
           ),
           gap(20),
-          field(recover ? 'Owner name' : 'Your name'),
+          field(
+            recover
+                ? context.words.setupOwnerName
+                : context.words.setupYourName,
+          ),
           gap(12),
-          field('Server code', private: true),
+          field(context.words.clientServerCode, private: true),
           gap(20),
           primary(
-            recover ? 'Sign in as owner' : 'Claim this server',
+            recover
+                ? context.words.setupSignInAsOwner
+                : context.words.setupClaimServer,
             who.isNotEmpty && key.length == 43
                 ? () async {
                     await s.claim(who, key);
@@ -258,15 +265,15 @@ class _StepState extends State<_Step> {
       case 'library':
         result.addAll([
           ...heading(
-            'Connect your Kavita library',
+            context.words.setupConnectKavitaTitle,
             'Readers sign in with their own Kavita accounts. WordPerch leaves the original books in place.',
           ),
-          field('Kavita address', address: true),
+          field(context.words.setupKavitaAddress, address: true),
           gap(12),
-          field('Administrator Auth Key', private: true),
+          field(context.words.adminReplaceKey, private: true),
           gap(20),
           primary(
-            'Connect your library',
+            context.words.setupConnectLibraryTitle,
             who.isNotEmpty && key.isNotEmpty ? () => s.connect(who, key) : null,
           ),
           skip(),
@@ -277,7 +284,7 @@ class _StepState extends State<_Step> {
         final empty = found?['books'] == 0;
         result.addAll([
           ...heading(
-            'Library preview',
+            context.words.clientLibraryPreview,
             empty
                 ? 'No books found. Check the libraries available to this account.'
                 : [
@@ -298,19 +305,22 @@ class _StepState extends State<_Step> {
             Text('And ${count - titles.length} more'),
           gap(18),
           if (empty)
-            primary('Check again', s.check)
+            primary(context.words.setupCheckAgain, s.check)
           else
-            primary('Continue', () => s.move('done', 'preview')),
+            primary(
+              context.words.setupContinue,
+              () => s.move('done', 'preview'),
+            ),
           TextButton(
             onPressed: () => s.show('library'),
-            child: const Text('Connect again'),
+            child: Text(context.words.setupConnectAgain),
           ),
           skip(),
         ]);
       case 'invite':
         result.addAll([
           ...heading(
-            'Invite a reader',
+            context.words.adminInviteReader,
             'Each invitation works once with the reader’s own Kavita account.',
           ),
           if (code != null) ...[
@@ -327,10 +337,10 @@ class _StepState extends State<_Step> {
             SelectableText(code),
             gap(22),
           ],
-          field('Kavita username'),
+          field(context.words.adminInviteUsername),
           gap(14),
           primary(
-            'Make an invitation',
+            context.words.setupInviteMake,
             who.isNotEmpty && who.length <= 80
                 ? () async {
                     await s.invite(who);
@@ -339,14 +349,17 @@ class _StepState extends State<_Step> {
                 : null,
           ),
           if (s.invitations > 0)
-            TextButton(onPressed: s.refresh, child: const Text('Continue'))
+            TextButton(
+              onPressed: s.refresh,
+              child: Text(context.words.setupContinue),
+            )
           else
             skip(),
         ]);
       case 'read':
         result.addAll([
           ...heading(
-            'Open your first book',
+            context.words.setupReadTitle,
             s.reading
                 ? 'Pick a book from your library.'
                 : s.canStart
@@ -355,10 +368,10 @@ class _StepState extends State<_Step> {
           ),
           primary(
             s.reading
-                ? 'Open library'
+                ? context.words.clientOpenLibrary
                 : canRead
-                ? 'Start reading'
-                : 'Sign in to read',
+                ? context.words.setupStartReading
+                : context.words.setupSignInToRead,
             () => s.canStart && !s.reading
                 ? s.start(widget.done)
                 : widget.done(null),
@@ -368,7 +381,7 @@ class _StepState extends State<_Step> {
       case 'ready':
         result.addAll([
           ...heading(
-            'Your server is ready',
+            context.words.setupReadyTitle,
             'You can come back to any steps you skipped.',
           ),
           for (final row in s.steps)
@@ -378,7 +391,7 @@ class _StepState extends State<_Step> {
               trailing: row['state'] == 'skipped'
                   ? TextButton(
                       onPressed: () => s.move('resume', row['id'] as String),
-                      child: const Text('Resume'),
+                      child: Text(context.words.libraryBookResume),
                     )
                   : Text(row['state'] as String),
             ),
@@ -386,20 +399,24 @@ class _StepState extends State<_Step> {
               s.steps.any((row) => row['state'] == 'skipped'))
             TextButton(
               onPressed: () => s.move('dismiss'),
-              child: const Text('Done setting up'),
+              child: Text(context.words.clientDoneSettingUp),
             ),
           gap(18),
           primary(
-            s.reading ? 'Open library' : 'Sign in to read',
+            s.reading
+                ? context.words.clientOpenLibrary
+                : context.words.setupSignInToRead,
             () => widget.done(null),
           ),
           TextButton(
             onPressed: widget.openAdmin,
-            child: const Text('Open administration'),
+            child: Text(context.words.clientOpenAdministration),
           ),
         ]);
       default:
-        if (s.problem != null) result.add(primary('Try again', s.refresh));
+        if (s.problem != null) {
+          result.add(primary(context.words.commonTryAgain, s.refresh));
+        }
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
 import 'device_controller.dart';
@@ -58,7 +59,7 @@ class DeviceModels extends StatelessWidget {
           container: true,
           expanded: rows != null,
           child: ListTile(
-            title: const Text('Preferred model'),
+            title: Text(context.words.optionsPlanPreferred),
             subtitle: Text(chosen ?? 'No preference'),
             trailing: Icon(
               rows == null ? Icons.chevron_right : Icons.expand_more,
@@ -100,7 +101,7 @@ class DeviceModels extends StatelessWidget {
         if (reply.preferred != null)
           TextButton(
             onPressed: busy ? null : () => c.run(PersonalAction.clearModel),
-            child: const Text('Clear preference'),
+            child: Text(context.words.optionsPlanClear),
           ),
       ],
     );

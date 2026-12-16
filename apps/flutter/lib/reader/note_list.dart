@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../domain/study_entry.dart';
@@ -41,13 +42,18 @@ class NoteList extends StatelessWidget {
             return Notice(humanError(index.error!), retry: index.load);
           }
           if (index.more) {
-            return action('Load more', Icons.expand_more, index.load, tv: tv);
+            return action(
+              context.words.clientLoadMore,
+              Icons.expand_more,
+              index.load,
+              tv: tv,
+            );
           }
           return list.isEmpty
               ? Notice(
                   index.filtering
-                      ? 'No matching notes.'
-                      : 'Select a passage while reading to keep your first note.',
+                      ? context.words.clientNoMatchingNotes
+                      : context.words.clientSelectAPassageWhileReadingToKeep,
                 )
               : gap(32);
         }
@@ -208,7 +214,7 @@ class NotePreview extends StatelessWidget {
             children: [
               if (review != null)
                 action(
-                  'Review cards',
+                  context.words.clientReviewCards,
                   Icons.style_outlined,
                   review!,
                   primary: true,
@@ -217,8 +223,8 @@ class NotePreview extends StatelessWidget {
               if (open != null)
                 action(
                   item['placement'] == 'review'
-                      ? 'Review passage'
-                      : 'Edit note',
+                      ? context.words.clientReviewPassage
+                      : context.words.notesEditNote,
                   Icons.edit_outlined,
                   open!,
                   primary: review == null,

@@ -44,7 +44,7 @@ class Fixture(BaseHTTPRequestHandler):
         if path == "/api/v2/me":
             body = {"name": "Synthetic", "id": "demo", "role": "reader"}
         elif path == "/api/v2/me/preferences":
-            body = {"values": {"notify.newBooks": "every", "notify.reminder": "21:00"}}
+            body = {"values": {"notify.newBooks": "every", "notify.reminder": "21:00", "ui.language": "es"}}
         elif path == "/api/v2/me/push/config":
             body = {"webPushKey": "", "relay": False}
         elif path == "/api/v2/me/inbox":
@@ -125,6 +125,10 @@ def exercise(port, runtime, kind, name):
                 while plistlib.loads(prefs.read_bytes()).get("wordperch.push.state") != "background":
                     if time.monotonic() >= deadline:
                         raise AssertionError("The installed alert preference was not restored")
+                    time.sleep(.25)
+                while plistlib.loads(prefs.read_bytes()).get("wordperch.ui.language") != "es":
+                    if time.monotonic() >= deadline:
+                        raise AssertionError("Server language preference was not restored")
                     time.sleep(.25)
                 if stage == "restore":
                     INBOX.clear()

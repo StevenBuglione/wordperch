@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ Future<void> jumpTo(
   int offset,
 ) async {
   if (chapter < 0) {
-    toast(context, 'That passage is no longer in this edition.');
+    toast(context, context.words.clientThatPassageIsNoLongerInThis);
     return;
   }
   try {
@@ -122,8 +123,8 @@ class _SearchState extends State<_Search> {
                 child: TextField(
                   controller: query,
                   autofocus: widget.initial.isEmpty,
-                  decoration: const InputDecoration(
-                    labelText: 'Find in book',
+                  decoration: InputDecoration(
+                    labelText: context.words.clientFindInBook,
                     prefixIcon: Icon(Icons.search),
                   ),
                   textInputAction: TextInputAction.search,
@@ -131,7 +132,7 @@ class _SearchState extends State<_Search> {
                 ),
               ),
               circle(
-                'Close search',
+                context.words.clientCloseSearch,
                 Icons.close,
                 () => Navigator.pop(context),
                 flat: true,

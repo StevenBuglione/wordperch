@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
@@ -32,11 +33,11 @@ class OwnerIntelligence extends StatelessWidget {
               subtitle: Text(
                 !available && !active
                     ? key == 'codexVoice'
-                          ? 'Enable the operator plan first.'
-                          : 'Unavailable on this server.'
+                          ? context.words.clientEnableTheOperatorPlanFirst
+                          : context.words.clientUnavailableOnThisServer
                     : operator && key != 'claudeReaders'
                     ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
-                    : 'Each reader signs in separately.',
+                    : context.words.clientEachReaderSignsInSeparately,
               ),
               value: active,
               onChanged: !available && !active
@@ -72,7 +73,7 @@ class OwnerIntelligence extends StatelessWidget {
               panel([
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Allow readers to connect OpenCode'),
+                  title: Text(context.words.adminOpencodeSwitch),
                   subtitle: const Text(openNote),
                   value: open['on'] == true,
                   onChanged: fixed
@@ -85,42 +86,44 @@ class OwnerIntelligence extends StatelessWidget {
                 gap(14),
                 SelectableText('Free model · ${open['freeModel'] ?? "—"}'),
                 if (fixed)
-                  const Text(
-                    'Set by your server’s environment. Change it there.',
-                  )
+                  Text(context.words.adminOpencodeFixed)
                 else
                   actions([
                     TextButton(
                       onPressed: () async {
-                        final input = await ownerForm(c, 'Free model', [
-                          OwnerField(
-                            'freeModel',
-                            'OpenRouter model ID',
-                            value: open['freeModel'] as String? ?? '',
-                            hint: 'Use the exact name ending in :free.',
-                          ),
-                        ]);
+                        final input = await ownerForm(
+                          c,
+                          context.words.settingsFreeModel,
+                          [
+                            OwnerField(
+                              'freeModel',
+                              context.words.clientOpenRouterModelID,
+                              value: open['freeModel'] as String? ?? '',
+                              hint: 'Use the exact name ending in :free.',
+                            ),
+                          ],
+                        );
                         if (c.mounted && input != null) {
                           update({'readerOpenCode': input});
                         }
                       },
-                      child: const Text('Change free model'),
+                      child: Text(context.words.clientChangeFreeModel),
                     ),
                     TextButton(
                       onPressed: openFreeModels,
-                      child: const Text('Find free models'),
+                      child: Text(context.words.adminFindFreeModels),
                     ),
                   ]),
               ]),
             ContainerStatus(api),
-            section('Readers’ own Claude plans'),
+            section(context.words.adminClaudeReaders),
             gate(
               'Allow readers to connect their own Claude plan',
               'claudeReaders',
               value['claudeOffered'] == true,
               claudeTerms,
             ),
-            section('The operator’s ChatGPT plan'),
+            section(context.words.adminCodexOperator),
             gate(
               'Allow the operator’s ChatGPT plan through Codex',
               'codexOperator',
@@ -196,7 +199,7 @@ class _AccessState extends State<_Access> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      section('Local model access'),
+      section(context.words.adminLocalModelAccess),
       Pending(
         models,
         (data) => Column(
@@ -221,7 +224,7 @@ class _AccessState extends State<_Access> {
               grants!,
               (rows) => Column(
                 children: [
-                  if (rows.isEmpty) const Text('No readers yet.'),
+                  if (rows.isEmpty) Text(context.words.clientNoReadersYet),
                   for (final row in rows)
                     panel([
                       SwitchListTile(

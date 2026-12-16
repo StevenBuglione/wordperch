@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../domain/study_shortcuts.dart';
@@ -36,6 +37,12 @@ enum Destination {
   notebook('Notebook', Icons.edit_note_rounded);
 
   const Destination(this.label, this.icon);
+  String title(ReaderStrings words) => switch (this) {
+    Destination.home => words.appTabHome,
+    Destination.library => words.appTabLibrary,
+    Destination.ask => words.appTabChats,
+    Destination.notebook => words.appTabNotes,
+  };
   final String label;
   final IconData icon;
 }
@@ -331,28 +338,30 @@ class _Workspace extends State<Workspace> {
             ListTile(
               leading: const Icon(Icons.person_outline),
               title: Text(widget.reader.name),
-              subtitle: const Text('Reading account'),
+              subtitle: Text(context.words.clientReadingAccount),
             ),
             const Divider(),
             ListTile(
               leading: const Icon(Icons.inbox_outlined),
-              title: const Text('Inbox'),
+              title: Text(context.words.appTabInbox),
               onTap: () => Navigator.pop(c, 'inbox'),
             ),
             ListTile(
               leading: const Icon(Icons.insights),
-              title: const Text('Reading activity'),
+              title: Text(context.words.clientReadingActivity),
               onTap: () => Navigator.pop(c, 'activity'),
             ),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
-              title: const Text('Settings'),
+              title: Text(context.words.settingsTitle),
               onTap: () => Navigator.pop(c, 'settings'),
             ),
             ListTile(
               leading: const Icon(Icons.logout),
               title: Text(
-                widget.access.api.isDisplay ? 'Disconnect TV' : 'Sign out',
+                widget.access.api.isDisplay
+                    ? context.words.clientDisconnectTV
+                    : context.words.settingsSignOut,
               ),
               onTap: () => Navigator.pop(c, 'exit'),
             ),
@@ -454,7 +463,7 @@ class _Workspace extends State<Workspace> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: small ? 0 : 4),
             child: Press(
-              item.label,
+              item.title(context.words),
               () => tab(item),
               AnimatedContainer(
                 duration: motion(context, 210),
@@ -480,7 +489,7 @@ class _Workspace extends State<Workspace> {
                         color: item == selected ? colors.ink : colors.secondary,
                       )
                     : text(
-                        item.label,
+                        item.title(context.words),
                         d.couch ? 25 : 17,
                         bold: item == selected,
                         color: item == selected ? base : muted,
@@ -491,7 +500,12 @@ class _Workspace extends State<Workspace> {
             ),
           ),
         if (small)
-          circle('Account', Icons.account_circle_outlined, profile, flat: true),
+          circle(
+            context.words.settingsAccount,
+            Icons.account_circle_outlined,
+            profile,
+            flat: true,
+          ),
       ],
     );
     return PopScope(
@@ -523,7 +537,7 @@ class _Workspace extends State<Workspace> {
                       children: [
                         ActivityButton(session, openChat),
                         circle(
-                          'Account',
+                          context.words.settingsAccount,
                           Icons.account_circle_outlined,
                           profile,
                           size: d.couch ? 60 : 46,

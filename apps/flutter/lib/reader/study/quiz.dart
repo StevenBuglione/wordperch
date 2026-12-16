@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/study.dart';
@@ -90,9 +91,15 @@ class _StudyQuizState extends State<StudyQuiz> {
     if (conflict || page.session == null) {
       return Column(
         children: [
-          text('This quiz changed on another device.', tv ? 29 : 20),
+          text(context.words.studyQuizChanged, tv ? 29 : 20),
           gap(16),
-          action('Continue', Icons.play_arrow, resume, tv: tv, primary: true),
+          action(
+            context.words.studyContinue,
+            Icons.play_arrow,
+            resume,
+            tv: tv,
+            primary: true,
+          ),
         ],
       );
     }
@@ -124,8 +131,8 @@ class _StudyQuizState extends State<StudyQuiz> {
             recall
                 ? (verdict == true ? 'Remembered' : 'Marked for review')
                 : verdict == true
-                ? 'Correct'
-                : 'Not quite',
+                ? context.words.studyCorrect
+                : context.words.studyNotQuite,
             tv ? 32 : 22,
             bold: true,
           ),
@@ -158,7 +165,9 @@ class _StudyQuizState extends State<StudyQuiz> {
           runSpacing: 8,
           children: [
             action(
-              last ? 'See results' : 'Next question',
+              last
+                  ? context.words.studySeeResults
+                  : context.words.studyNextQuestion,
               Icons.arrow_forward,
               next,
               primary: true,
@@ -166,7 +175,7 @@ class _StudyQuizState extends State<StudyQuiz> {
               first: tv,
             ),
             action(
-              'Read passage',
+              context.words.studyReadPassage,
               Icons.menu_book,
               () => widget.read(source),
               tv: tv,
@@ -180,7 +189,13 @@ class _StudyQuizState extends State<StudyQuiz> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(note ? 'Practice' : 'Quick quiz', tv ? 39 : 26, bold: true),
+          text(
+            note
+                ? context.words.studyQuizPractice
+                : context.words.studyQuickQuiz,
+            tv ? 39 : 26,
+            bold: true,
+          ),
           gap(14),
           if (at == 0 &&
               !note &&
@@ -220,7 +235,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                 if (weak && verdict == null) ...[
                   gap(12),
                   text(
-                    'Revisiting a skill from your last quiz',
+                    context.words.studyQuizRevisiting,
                     tv ? 21 : 14,
                     color: muted,
                   ),
@@ -263,21 +278,23 @@ class _StudyQuizState extends State<StudyQuiz> {
                 if (sending) const LinearProgressIndicator(),
                 if (error) ...[
                   gap(12),
-                  text(
-                    'Couldn’t sync this answer. Try again or resume the latest quiz.',
-                    tv ? 23 : 16,
-                  ),
+                  text(context.words.studySyncFailed, tv ? 23 : 16),
                   gap(10),
                   Wrap(
                     spacing: 12,
                     children: [
                       action(
-                        'Try again',
+                        context.words.commonTryAgain,
                         Icons.refresh,
                         () => send(picks),
                         tv: tv,
                       ),
-                      action('Continue', Icons.arrow_forward, resume, tv: tv),
+                      action(
+                        context.words.studyContinue,
+                        Icons.arrow_forward,
+                        resume,
+                        tv: tv,
+                      ),
                     ],
                   ),
                 ],
@@ -310,14 +327,14 @@ class _RecallState extends State<_Recall> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (reveal || widget.finished != null) ...[
-          text('Answer', tv ? 23 : 15, color: muted),
+          text(context.words.studyAnswer, tv ? 23 : 15, color: muted),
           gap(8),
           text(widget.answer, tv ? 31 : 21, book: true),
           if (widget.finished == null) ...[
             if (draft.trim().isNotEmpty)
               text('You wrote “$draft”', tv ? 25 : 17, color: muted),
             gap(14),
-            text('Did you remember it?', tv ? 25 : 17),
+            text(context.words.studyDidYouRemember, tv ? 25 : 17),
             gap(10),
             Wrap(
               spacing: 10,
@@ -337,17 +354,19 @@ class _RecallState extends State<_Recall> {
             ),
           ],
         ] else ...[
-          text('Answer from memory, then check.', tv ? 24 : 16, color: muted),
+          text(context.words.studyAnswerFromMemory, tv ? 24 : 16, color: muted),
           gap(14),
           if (typing && !tv)
             TextField(
               maxLines: 3,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Your answer'),
+              decoration: InputDecoration(
+                labelText: context.words.studyYourAnswer,
+              ),
               onChanged: (s) => draft = s,
             ),
           action(
-            'Reveal answer',
+            context.words.studyRevealAnswer,
             Icons.visibility_outlined,
             () {
               FocusScope.of(context).unfocus();
@@ -359,7 +378,7 @@ class _RecallState extends State<_Recall> {
           ),
           if (!typing && !tv)
             action(
-              'Type an answer',
+              context.words.studyTypeAnswer,
               Icons.keyboard_outlined,
               () => setState(() => typing = true),
               flat: true,
@@ -458,11 +477,11 @@ class _Choices extends StatelessWidget {
                 onPressed: !busy && picks.length == options.length
                     ? check
                     : null,
-                child: const Text('Check order'),
+                child: Text(context.words.studyCheckOrder),
               ),
               TextButton(
                 onPressed: !busy && picks.isNotEmpty ? clear : null,
-                child: const Text('Clear'),
+                child: Text(context.words.studyClear),
               ),
             ],
           ),

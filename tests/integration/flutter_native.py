@@ -172,6 +172,13 @@ class Device:
         # Only inspect empty preview slots. Never start a real sign-in.
         self.tap("Account")
         self.tap("Settings")
+        self.tap("Language", r"Language\s+Device language")
+        self.tap("Español")
+        self.wait("Ajustes")
+        self.tap("Idioma", r"Idioma\s+Español")
+        self.tap("Idioma del dispositivo")
+        self.wait("Settings")
+        print("Verified Android language preference and return to device default", flush=True)
         self.tap("Intelligence", r"Intelligence[\s\S]*AI accounts and permissions")
         self.tap("ChatGPT", r"ChatGPT\s+On this device · Sign in")
         self.wait("Continue with ChatGPT")

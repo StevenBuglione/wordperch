@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'voice/talk.dart';
 import 'chat/reader_pane.dart';
 import '../domain/reading_question.dart';
@@ -78,10 +79,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           !r.markCitation(widget.citation!)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            toast(
-              context,
-              'This passage has changed since it was saved, so it isn’t highlighted.',
-            );
+            toast(context, context.words.tvReaderCitationChanged);
           }
         });
       }
@@ -135,18 +133,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         final decision = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Your place changed'),
-            content: const Text(
-              'Another device saved a different place. Which one do you want to keep?',
+            title: Text(context.words.clientYourPlaceChanged),
+            content: Text(
+              context.words.clientAnotherDeviceSavedADifferentPlaceWhich,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: const Text('Other device'),
+                child: Text(context.words.clientOtherDevice),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: const Text('This device'),
+                child: Text(context.words.clientThisDevice),
               ),
             ],
           ),
@@ -155,7 +153,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         if (decision) {
           r.journal.acceptRevision();
           if (!await r.save()) {
-            if (mounted) toast(context, 'Your place changed again.');
+            if (mounted) {
+              toast(context, context.words.clientYourPlaceChangedAgain);
+            }
             return;
           }
         }
@@ -166,16 +166,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       final leave = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Couldn’t save this place'),
+          title: Text(context.words.clientCouldnTSaveThisPlace),
           content: Text(humanError(e)),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Keep reading'),
+              child: Text(context.words.studyKeepReading),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Leave without saving'),
+              child: Text(context.words.clientLeaveWithoutSaving),
             ),
           ],
         ),
@@ -219,7 +219,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         body: '',
       );
       if (mounted) {
-        toast(context, 'Highlighted.');
+        toast(context, context.words.readerOriginalHighlighted);
         await r.refreshMarks();
       }
     } catch (e) {
@@ -363,7 +363,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                   child: Row(
                                     children: [
                                       circle(
-                                        'Close book',
+                                        context.words.clientCloseBook,
                                         Icons.close,
                                         close,
                                         tint: pageInk(r),
@@ -382,7 +382,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                       gap(10),
                                       if (canAsk && !r.focus && !d.couch)
                                         circle(
-                                          'Ask',
+                                          context.words.appTabAsk,
                                           Icons.mic_none_rounded,
                                           ask,
                                           tint: pageInk(r),
@@ -396,7 +396,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                               return const SizedBox.shrink();
                                             }
                                             return circle(
-                                              'Talk',
+                                              context.words.readerTalk,
                                               Icons.graphic_eq_rounded,
                                               () => talkHere(
                                                 context,
@@ -411,7 +411,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                           },
                                         ),
                                       circle(
-                                        'Find in book',
+                                        context.words.clientFindInBook,
                                         Icons.search,
                                         () => findInBook(
                                           context,
@@ -422,7 +422,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                       ),
                                       BookmarkButton(places, r),
                                       circle(
-                                        'Chapters',
+                                        context.words.libraryBookChapters,
                                         Icons.format_list_numbered,
                                         () => chapters(
                                           context,
@@ -481,7 +481,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                               if (!r.playing)
                                 ReadingTools(widget.session, widget.book, r),
                               LinearProgressIndicator(
-                                semanticsLabel: 'Chapter progress',
+                                semanticsLabel:
+                                    context.words.clientChapterProgress,
                                 value: r.fraction,
                                 color: r.prefs.lineColor,
                                 minHeight: d.couch ? 4 : 2.5,
@@ -504,7 +505,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 top: 6,
                 left: 12,
                 child: SafeArea(
-                  child: circle('Close book', Icons.close, close),
+                  child: circle(
+                    context.words.clientCloseBook,
+                    Icons.close,
+                    close,
+                  ),
                 ),
               ),
           ],

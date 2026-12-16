@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/offline/platform_store.dart';
@@ -33,7 +34,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
   Widget build(BuildContext context) {
     final tv = vault.api.isDisplay || displayOf(context).couch;
     return Subpage(
-      'Connected accounts',
+      context.words.settingsSectionAccounts,
       Pending(
         request,
         (list) => ListView(
@@ -41,16 +42,20 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
           children: [
             Semantics(
               header: true,
-              child: text('On your server', tv ? 27 : 18, bold: true),
+              child: text(
+                context.words.settingsOnYourServer,
+                tv ? 27 : 18,
+                bold: true,
+              ),
             ),
             gap(12),
             if (list.kavita case final entry?)
               VaultRow(widget.session, entry, reload, list: list)
             else if (list.acceptsKavita && !tv)
               ListTile(
-                title: const Text('Kavita account'),
-                subtitle: const Text('Not linked'),
-                trailing: const Text('Link'),
+                title: Text(context.words.clientKavitaAccount),
+                subtitle: Text(context.words.settingsNotLinked),
+                trailing: Text(context.words.settingsLink),
                 onTap: () async {
                   if (await _edit(context, vault, list)) reload();
                 },
@@ -58,7 +63,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
             gap(12),
             text(
               tv
-                  ? 'Manage on your phone or the web.'
+                  ? context.words.settingsManageElsewhere
                   : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts are under Intelligence.' : ''}',
               tv ? 24 : 15,
               color: muted,
@@ -141,12 +146,12 @@ class _DetailState extends State<_Detail> {
         !await confirmChange(
           context,
           kavita
-              ? 'Remove your Kavita account?'
+              ? context.words.settingsRemoveKavitaTitle
               : 'Remove your ${entry.title}?',
           kavita
-              ? 'WordPerch can’t reach your library without it, so you’ll be signed out on every device. Sign in with Kavita to link it again.'
+              ? context.words.clientWordPerchCanTReachYourLibraryWithout
               : 'WordPerch stops using it right away. Removing it here doesn’t cancel it at ${entry.title.split(' ').first}.',
-          'Remove',
+          context.words.commonRemove,
         ) ||
         !mounted) {
       return;
@@ -193,22 +198,30 @@ class _DetailState extends State<_Detail> {
         ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            ListTile(title: const Text('Status'), subtitle: Text(entry.status)),
             ListTile(
-              title: const Text('Last used'),
+              title: Text(context.words.settingsStatus),
+              subtitle: Text(entry.status),
+            ),
+            ListTile(
+              title: Text(context.words.settingsLastUsedTitle),
               subtitle: Text(
-                entry.lastUsed == null ? 'Not yet' : ago(entry.lastUsed!),
+                entry.lastUsed == null
+                    ? context.words.settingsNotYet
+                    : ago(entry.lastUsed!),
               ),
             ),
             if (entry.label case final name?)
-              ListTile(title: const Text('Name'), subtitle: Text(name)),
+              ListTile(
+                title: Text(context.words.settingsName),
+                subtitle: Text(name),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: text(detail, 16, color: muted, height: 1.4),
             ),
             if (replace)
               ListTile(
-                title: const Text('Replace'),
+                title: Text(context.words.settingsReplace),
                 onTap: busy
                     ? null
                     : () async {
@@ -220,7 +233,7 @@ class _DetailState extends State<_Detail> {
               ),
             ListTile(
               title: Text(
-                'Remove',
+                context.words.commonRemove,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
               onTap: busy ? null : remove,
@@ -296,7 +309,7 @@ class _KeyDialogState extends State<_KeyDialog> {
     canPop: !busy,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('Kavita account'),
+      title: Text(context.words.clientKavitaAccount),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +325,9 @@ class _KeyDialogState extends State<_KeyDialog> {
             enableSuggestions: false,
             enableIMEPersonalizedLearning: false,
             autofillHints: null,
-            decoration: const InputDecoration(labelText: 'Kavita Auth Key'),
+            decoration: InputDecoration(
+              labelText: context.words.settingsKavitaAuthKey,
+            ),
             onSubmitted: (_) => save(),
           ),
           gap(12),
@@ -323,13 +338,15 @@ class _KeyDialogState extends State<_KeyDialog> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(context.words.commonCancel),
         ),
         ValueListenableBuilder(
           valueListenable: field,
           builder: (c, v, _) => FilledButton(
             onPressed: busy || v.text.trim().isEmpty ? null : save,
-            child: Text(busy ? 'Checking…' : 'Save'),
+            child: Text(
+              busy ? context.words.settingsChecking : context.words.commonSave,
+            ),
           ),
         ),
       ],

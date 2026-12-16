@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'passage_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'chapter_surface.dart';
@@ -364,7 +365,7 @@ class _PageBody extends State<PageBody> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           circle(
-                            'Previous page',
+                            context.words.tvRemotePreviousPage,
                             Icons.chevron_left,
                             () => turn(false),
                             flat: true,
@@ -372,7 +373,7 @@ class _PageBody extends State<PageBody> {
                           ),
                           if (d.couch)
                             action(
-                              'Finish on phone',
+                              context.words.clientFinishOnPhone,
                               Icons.send_to_mobile,
                               annotate,
                               flat: true,
@@ -381,7 +382,7 @@ class _PageBody extends State<PageBody> {
                             ),
                           if (pickedWord != null)
                             circle(
-                              'Look up',
+                              context.words.clientLookUp,
                               Icons.menu_book_outlined,
                               () => widget.lookup!(pickedWord),
                               flat: true,
@@ -391,7 +392,7 @@ class _PageBody extends State<PageBody> {
                               !selected.isCollapsed &&
                               !d.couch)
                             action(
-                              'Add note',
+                              context.words.clientAddNote,
                               Icons.edit_note,
                               annotate,
                               flat: true,
@@ -404,7 +405,7 @@ class _PageBody extends State<PageBody> {
                               color: ink.withValues(alpha: .7),
                             ),
                           circle(
-                            'Next page',
+                            context.words.tvRemoteNextPage,
                             Icons.chevron_right,
                             () => turn(true),
                             flat: true,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -21,21 +22,21 @@ class OwnerHome extends StatefulWidget {
 class _OwnerHomeState extends State<OwnerHome> {
   bool today = true;
   Future<void> addDate(OwnerSectionState page) async {
-    final values = await ownerForm(context, 'Add date', const [
-      OwnerField('title', 'Name', hint: '2 to 40 characters'),
-      OwnerField('starts', 'From', hint: 'YYYY-MM-DD'),
+    final values = await ownerForm(context, context.words.adminAddDate, [
+      OwnerField('title', context.words.adminName, hint: '2 to 40 characters'),
+      OwnerField('starts', context.words.clientFrom, hint: 'YYYY-MM-DD'),
       OwnerField(
         'ends',
-        'To',
+        context.words.clientTo,
         optional: true,
         hint: 'Leave blank for a single day.',
       ),
       OwnerField(
         'words',
-        'Genres or tags',
+        context.words.clientGenresOrTags,
         hint: 'Separate up to eight with commas.',
       ),
-    ], ok: 'Add date');
+    ], ok: context.words.adminAddDate);
     if (!mounted || values == null) return;
     final name = values['title']!,
         from = values['starts']!,
@@ -47,7 +48,7 @@ class _OwnerHomeState extends State<OwnerHome> {
         words.isEmpty ||
         !date.hasMatch(from) ||
         !date.hasMatch(to)) {
-      toast(context, 'Check the name, dates and tags.');
+      toast(context, context.words.clientCheckTheNameDatesAndTags);
       return;
     }
     await page.send(
@@ -87,7 +88,9 @@ class _OwnerHomeState extends State<OwnerHome> {
           TextButton.icon(
             onPressed: () => update({'pin': pinned ? '' : t['id']}),
             icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
-            label: Text(pinned ? 'Unpin' : 'Pin'),
+            label: Text(
+              pinned ? context.words.adminUnpin : context.words.adminPin,
+            ),
           ),
           if (date)
             TextButton(
@@ -95,7 +98,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                 Operation.removeAdminHomeDate,
                 id: t['id'] as String?,
               ),
-              child: const Text('Remove'),
+              child: Text(context.words.commonRemove),
             ),
         ]),
       ]);
@@ -107,10 +110,10 @@ class _OwnerHomeState extends State<OwnerHome> {
         panel([
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Write row titles with your server’s model'),
+            title: Text(context.words.clientWriteRowTitlesWithYourServerS),
             subtitle: value['aiAvailable'] == true
                 ? null
-                : const Text('Requires a server model.'),
+                : Text(context.words.clientRequiresAServerModel),
             value: value['ai'] == true,
             onChanged: value['aiAvailable'] == true
                 ? (v) => update({'ai': v})
@@ -118,10 +121,10 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Freeze Home'),
+            title: Text(context.words.clientFreezeHome),
             subtitle: Text(
               value['frozen'] == null
-                  ? 'Keep this edition until you unfreeze it.'
+                  ? context.words.clientKeepThisEditionUntilYouUnfreezeIt
                   : 'Frozen on ${value['frozen']}',
             ),
             value: value['frozen'] != null,
@@ -129,13 +132,17 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
         ]),
         section(
-          'Preview',
+          context.words.adminHomePreview,
           '${edition['day']} · ${edition['source'] == 'model' ? 'Server model' : 'Rules'}',
         ),
         actions([
           for (final now in [true, false])
             ChoiceChip(
-              label: Text(now ? 'Today' : 'Tomorrow'),
+              label: Text(
+                now
+                    ? context.words.adminHomeToday
+                    : context.words.adminHomeTomorrow,
+              ),
               selected: today == now,
               onSelected: (_) => setState(() => today = now),
             ),
@@ -147,16 +154,16 @@ class _OwnerHomeState extends State<OwnerHome> {
             Text('${row['books']} books · ${row['why']}'),
             Text(listText(row['sample'])),
           ]),
-        section('Themes'),
+        section(context.words.clientThemes),
         for (final t in items(value, 'themes')) theme(t, false),
-        section('Your dates'),
+        section(context.words.adminHomeYourDates),
         for (final t in custom) theme(t, true),
-        if (custom.isEmpty) const Text('No dates yet.'),
+        if (custom.isEmpty) Text(context.words.clientNoDatesYet),
         actions([
           TextButton.icon(
             onPressed: () => addDate(page),
             icon: const Icon(Icons.add),
-            label: const Text('Add date'),
+            label: Text(context.words.adminAddDate),
           ),
         ]),
       ],

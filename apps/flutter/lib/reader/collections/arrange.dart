@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
@@ -41,17 +42,17 @@ class Arrange extends StatelessWidget {
     final tv = displayOf(context).couch;
     return AccountPanel<List<_Entry>>(
       upNext
-          ? 'Up next'
+          ? context.words.libraryUpNext
           : collection == null
-          ? 'Arrange shelves'
-          : 'Arrange',
+          ? context.words.libraryShelfArrangeShelves
+          : context.words.libraryShelfArrange,
       () => _fetch(pace),
       (context, rows, update) {
         if (rows.isEmpty) {
           return Notice(
             upNext
-                ? 'Nothing up next. Choose Read next from a book’s menu.'
-                : 'Nothing to arrange.',
+                ? context.words.clientNothingUpNextChooseReadNextFrom
+                : context.words.clientNothingToArrange,
           );
         }
         return ListView.builder(

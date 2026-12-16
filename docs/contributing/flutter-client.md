@@ -2,6 +2,14 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Interface language
+
+Settings → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
+
+Run `python3 tools/i18n/flutter_catalog.py` after changing the shared interface catalogs or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Keep the shared catalogs available when retiring Compose. Some dynamic messages and status labels still need translation.
+
+`tests/integration/flutter_language.py` exercises the release reader in Chromium and WebKit with a disposable server. The Android and Apple simulator checks also exercise native preference restoration.
+
 ## First use and reading modes
 
 The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reader.textScale` in the original device store. Setup offers Page, Focus and Listen, three appearances and four text sizes. Paired TV sessions skip first use. The same choices are available under Settings → Reading.

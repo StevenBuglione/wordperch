@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'alert_controls.dart';
 import 'archive_actions.dart';
 import 'forget_book.dart';
@@ -35,101 +36,105 @@ class SyncedPreferences extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = session.account;
-    return AccountPanel<Values>('Preferences', account.preferences, (
-      context,
-      values,
-      update,
-    ) {
-      Widget setting(String key, String title, Values choices) {
-        final current = values[key];
-        return ListTile(
-          title: Text(title),
-          subtitle: Text(choices[current] ?? 'Default'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            final next = await showPanel<String>(
-              context,
-              Builder(
-                builder: (c) => Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    text(title, 22, bold: true),
-                    gap(10),
-                    for (final entry in choices.entries)
-                      ListTile(
-                        title: Text(entry.value),
-                        autofocus: current == entry.key,
-                        selected: current == entry.key,
-                        trailing: current == entry.key
-                            ? const Icon(Icons.check)
-                            : null,
-                        onTap: () => Navigator.pop(c, entry.key),
-                      ),
-                  ],
-                ),
-              ),
-            );
-            if (!context.mounted || next == null || next == current) return;
-            if (key == 'ask.keepDays' &&
-                next != '0' &&
-                (current == '0' ||
-                    int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
-              if (!await confirmChange(
+    return AccountPanel<Values>(
+      context.words.clientPreferences,
+      account.preferences,
+      (context, values, update) {
+        Widget setting(String key, String title, Values choices) {
+          final current = values[key];
+          return ListTile(
+            title: Text(title),
+            subtitle: Text(choices[current] ?? 'Default'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final next = await showPanel<String>(
                 context,
-                'Shorten Ask history?',
-                'Older entries may be permanently removed across your devices.',
-                'Change retention',
-              )) {
-                return;
+                Builder(
+                  builder: (c) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      text(title, 22, bold: true),
+                      gap(10),
+                      for (final entry in choices.entries)
+                        ListTile(
+                          title: Text(entry.value),
+                          autofocus: current == entry.key,
+                          selected: current == entry.key,
+                          trailing: current == entry.key
+                              ? const Icon(Icons.check)
+                              : null,
+                          onTap: () => Navigator.pop(c, entry.key),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+              if (!context.mounted || next == null || next == current) return;
+              if (key == 'ask.keepDays' &&
+                  next != '0' &&
+                  (current == '0' ||
+                      int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
+                if (!await confirmChange(
+                  context,
+                  context.words.clientShortenAskHistory,
+                  context.words.clientOlderEntriesMayBePermanentlyRemovedAcross,
+                  context.words.clientChangeRetention,
+                )) {
+                  return;
+                }
               }
-            }
-            await update(() async {
-              final changed = await account.change(key, next);
-              if (key.startsWith('notify.')) {
-                await session.alerts.changed(changed);
-              }
-              if (key == 'library.missingVolumes') session.refresh();
-              return changed;
-            });
-          },
-        );
-      }
+              await update(() async {
+                final changed = await account.change(key, next);
+                if (key.startsWith('notify.')) {
+                  await session.alerts.changed(changed);
+                }
+                if (key == 'library.missingVolumes') session.refresh();
+                return changed;
+              });
+            },
+          );
+        }
 
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          AccountGroup('Library', [
-            setting(
-              'library.missingVolumes',
-              'Missing volumes in a series',
-              const {'show': 'Show', 'hide': 'Hide'},
-            ),
-            if (session.reader.canAsk && !session.api.isDisplay)
-              setting('ask.keepDays', 'Keep Ask history for', _retention),
-          ]),
-          AccountGroup('Updates', [
-            setting('notify.newBooks', 'New books', _routes),
-            setting('notify.xray', 'X-Ray guides', _routes),
-            setting('notify.admin', 'Replies from the administrator', _routes),
-          ]),
-          AccountGroup('Interruptions', [
-            setting('notify.quiet', 'Quiet hours', _hours),
-            setting('notify.whileReading', 'While reading', const {
-              'hold': 'Hold alerts',
-              'alert': 'Allow alerts',
-            }),
-            setting('notify.reminder', 'Daily reading reminder', const {
-              'off': 'Off',
-              '19:00': '7 PM',
-              '20:00': '8 PM',
-              '21:00': '9 PM',
-              '22:00': '10 PM',
-            }),
-          ]),
-          AlertControls(session.alerts),
-        ],
-      );
-    });
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            AccountGroup(context.words.appTabLibrary, [
+              setting(
+                'library.missingVolumes',
+                'Missing volumes in a series',
+                const {'show': 'Show', 'hide': 'Hide'},
+              ),
+              if (session.reader.canAsk && !session.api.isDisplay)
+                setting('ask.keepDays', 'Keep Ask history for', _retention),
+            ]),
+            AccountGroup(context.words.adminUpdates, [
+              setting('notify.newBooks', 'New books', _routes),
+              setting('notify.xray', 'X-Ray guides', _routes),
+              setting(
+                'notify.admin',
+                'Replies from the administrator',
+                _routes,
+              ),
+            ]),
+            AccountGroup(context.words.clientInterruptions, [
+              setting('notify.quiet', 'Quiet hours', _hours),
+              setting('notify.whileReading', 'While reading', const {
+                'hold': 'Hold alerts',
+                'alert': 'Allow alerts',
+              }),
+              setting('notify.reminder', 'Daily reading reminder', const {
+                'off': 'Off',
+                '19:00': '7 PM',
+                '20:00': '8 PM',
+                '21:00': '9 PM',
+                '22:00': '10 PM',
+              }),
+            ]),
+            AlertControls(session.alerts),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -138,65 +143,67 @@ class YourData extends StatelessWidget {
   final LibrarySession session;
   ReaderAccount get account => session.account;
   @override
-  Widget build(
-    BuildContext context,
-  ) => AccountPanel<Json>('Your data', account.data, (context, data, update) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        AccountGroup('Saved on the server', [
-          for (final entry in const {
-            'books': 'Books',
-            'notes': 'Notes',
-            'highlights': 'Highlights',
-            'asks': 'Ask history',
-          }.entries)
-            ListTile(
-              title: Text(entry.value),
-              trailing: Text('${data[entry.key] ?? 0}'),
-            ),
-        ]),
-        if (!account.api.isDisplay)
-          ArchiveActions(session, onChange: () => update(account.data)),
-        AccountGroup('Privacy', [
+  Widget build(BuildContext context) => AccountPanel<Json>(
+    context.words.settingsFeatureData,
+    account.data,
+    (context, data, update) {
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          AccountGroup(context.words.clientSavedOnTheServer, [
+            for (final entry in const {
+              'books': 'Books',
+              'notes': 'Notes',
+              'highlights': 'Highlights',
+              'asks': 'Ask history',
+            }.entries)
+              ListTile(
+                title: Text(entry.value),
+                trailing: Text('${data[entry.key] ?? 0}'),
+              ),
+          ]),
           if (!account.api.isDisplay)
+            ArchiveActions(session, onChange: () => update(account.data)),
+          AccountGroup(context.words.settingsSectionPrivacy, [
+            if (!account.api.isDisplay)
+              ListTile(
+                leading: const Icon(Icons.history_outlined),
+                title: Text(context.words.settingsForgetBook),
+                subtitle: Text(context.words.settingsForgetBookNote),
+                onTap: () async {
+                  await showPage<void>(context, ForgetBook(session));
+                  if (context.mounted) await update(account.data);
+                },
+              ),
             ListTile(
-              leading: const Icon(Icons.history_outlined),
-              title: const Text('Forget a book'),
-              subtitle: const Text('Its position, notes and history.'),
-              onTap: () async {
-                await showPage<void>(context, ForgetBook(session));
-                if (context.mounted) await update(account.data);
-              },
+              leading: const Icon(Icons.visibility_outlined),
+              title: Text(context.words.clientWhatAIHasRead),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showPage<void>(context, _ReadingLog(account)),
             ),
-          ListTile(
-            leading: const Icon(Icons.visibility_outlined),
-            title: const Text('What AI has read'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showPage<void>(context, _ReadingLog(account)),
-          ),
-          if (!account.api.isDisplay && data['asks'] != 0)
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Clear Ask history'),
-              onTap: () async {
-                if (await confirmChange(
-                  context,
-                  'Clear Ask history?',
-                  'This erases saved Ask entries and completed AI operations across your devices. Notes and separate chat threads stay in place.',
-                  'Clear history',
-                )) {
-                  await update(() async {
-                    await account.clearHistory();
-                    return account.data();
-                  });
-                }
-              },
-            ),
-        ]),
-      ],
-    );
-  });
+            if (!account.api.isDisplay && data['asks'] != 0)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(context.words.settingsClearAskHistory),
+                onTap: () async {
+                  if (await confirmChange(
+                    context,
+                    context.words.settingsClearAskHistoryTitle,
+                    context.words.clientThisErasesSavedAskEntriesAndCompleted,
+                    context.words.clientClearHistory,
+                  )) {
+                    await update(() async {
+                      await account.clearHistory();
+                      return account.data();
+                    });
+                  }
+                },
+              ),
+          ]),
+        ],
+      );
+    },
+  );
 }
 
 class _ReadingLog extends StatelessWidget {
@@ -204,10 +211,12 @@ class _ReadingLog extends StatelessWidget {
   final ReaderAccount account;
   @override
   Widget build(BuildContext context) => AccountPanel<List<Json>>(
-    'What AI has read',
+    context.words.clientWhatAIHasRead,
     account.log,
     (context, entries, _) {
-      if (entries.isEmpty) return const Notice('No reading activity from AI.');
+      if (entries.isEmpty) {
+        return Notice(context.words.clientNoReadingActivityFromAI);
+      }
       return ListView.builder(
         padding: const EdgeInsets.all(20),
         itemCount: entries.length,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/free_models.dart';
@@ -146,7 +147,7 @@ class ActivityButton extends StatelessWidget {
                       else
                         Icon(Icons.check, size: size, color: tones.ink),
                       text(
-                        live ? '${rows.badge}' : 'Done',
+                        live ? '${rows.badge}' : context.words.commonDone,
                         tv ? 24 : 14,
                         bold: true,
                       ),

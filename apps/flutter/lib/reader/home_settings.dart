@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../domain/home_rows.dart';
 import 'components.dart';
@@ -12,7 +13,7 @@ class HomeSettings extends StatelessWidget {
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
     final tv = displayOf(context).couch;
     return Subpage(
-      'Home',
+      context.words.settingsHome,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -33,10 +34,10 @@ class HomeSettings extends StatelessWidget {
                   onChanged: (v) => save(rows.show(row.key, v)),
                 ),
               ListTile(
-                title: const Text('Order of rows'),
+                title: Text(context.words.settingsRowOrder),
                 subtitle: Text(
                   rows.shown.isEmpty
-                      ? 'No rows'
+                      ? context.words.settingsNoRows
                       : rows.shown.map((k) => HomeRows.labels[k]).join(', '),
                 ),
                 trailing: const Icon(Icons.chevron_right),
@@ -47,10 +48,8 @@ class HomeSettings extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ListTile(
-                          title: const Text('Put first'),
-                          subtitle: const Text(
-                            'Choose a row to put it first. Do it again to build the order you want.',
-                          ),
+                          title: Text(context.words.settingsPutFirst),
+                          subtitle: Text(context.words.settingsRowOrderNote),
                         ),
                         for (final id in rows.visible.keys)
                           ListTile(
@@ -69,8 +68,8 @@ class HomeSettings extends StatelessWidget {
                 },
               ),
               ListTile(
-                title: const Text('Back to the usual order'),
-                trailing: const Text('Reset'),
+                title: Text(context.words.settingsUsualOrder),
+                trailing: Text(context.words.settingsReset),
                 onTap: () => save(HomeRows.read(null)),
               ),
             ],

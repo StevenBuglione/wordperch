@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../data/reader_link.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
@@ -120,11 +121,9 @@ class _AccessPage extends State<AccessPage> {
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              text('Finish setting up on the web', 26, bold: true),
+              text(context.words.setupFinishWebTitle, 26, bold: true),
               gap(20),
-              const Text(
-                'Open the setup address in a browser or scan this code with another device.',
-              ),
+              Text(context.words.clientOpenTheSetupAddressInABrowser),
               gap(14),
               ScanCode(link, 'Open server setup'),
               gap(12),
@@ -135,7 +134,7 @@ class _AccessPage extends State<AccessPage> {
               gap(12),
               if (!busy)
                 action(
-                  'Check again',
+                  context.words.settingsCheckAgain,
                   Icons.refresh,
                   widget.retrySetup ?? submit,
                   first: true,
@@ -143,7 +142,7 @@ class _AccessPage extends State<AccessPage> {
               if (widget.changeServer != null)
                 TextButton(
                   onPressed: widget.changeServer,
-                  child: const Text('Change server'),
+                  child: Text(context.words.appChangeServer),
                 ),
             ],
           ),
@@ -165,7 +164,7 @@ class _AccessPage extends State<AccessPage> {
         Semantics(
           header: true,
           child: text(
-            'Sign in to your library',
+            context.words.setupSigninTitle,
             short
                 ? 24
                 : width < 600
@@ -180,8 +179,8 @@ class _AccessPage extends State<AccessPage> {
             !signingIn
                 ? 'Sign in with your $provider account.'
                 : withKey
-                ? 'Use the API key from your Kavita account settings.'
-                : 'Sign in with your Kavita account.',
+                ? context.words.setupSigninKeyIntro
+                : context.words.setupSigninPasswordIntro,
           ),
         ],
       ],
@@ -197,7 +196,9 @@ class _AccessPage extends State<AccessPage> {
               textInputAction: TextInputAction.next,
               autocorrect: false,
               autofillHints: const [AutofillHints.username],
-              decoration: const InputDecoration(labelText: 'Username'),
+              decoration: InputDecoration(
+                labelText: context.words.settingsUsername,
+              ),
             ),
             gap(short ? 9 : 14),
           ],
@@ -210,7 +211,9 @@ class _AccessPage extends State<AccessPage> {
             autofillHints: withKey ? null : const [AutofillHints.password],
             onSubmitted: (_) => submit(),
             decoration: InputDecoration(
-              labelText: withKey ? 'Kavita API key' : 'Password',
+              labelText: withKey
+                  ? context.words.clientKavitaAPIKey
+                  : context.words.settingsPassword,
             ),
           ),
           if (invite) ...[
@@ -219,7 +222,9 @@ class _AccessPage extends State<AccessPage> {
               controller: invitation,
               enabled: !busy,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Invitation code'),
+              decoration: InputDecoration(
+                labelText: context.words.setupSigninInvitation,
+              ),
               onSubmitted: (_) => submit(),
             ),
           ],
@@ -233,7 +238,13 @@ class _AccessPage extends State<AccessPage> {
         if (busy)
           const Center(child: CircularProgressIndicator.adaptive())
         else ...[
-          if (signingIn) action('Sign in', null, submit, primary: true),
+          if (signingIn)
+            action(
+              context.words.optionsAccountSignIn,
+              null,
+              submit,
+              primary: true,
+            ),
           if (provider != null && widget.navigate != null) ...[
             gap(12),
             action(
@@ -246,7 +257,11 @@ class _AccessPage extends State<AccessPage> {
             TextButton(
               onPressed: () =>
                   choose(withKey ? AccessForm.password : AccessForm.key),
-              child: Text(withKey ? 'Use a password' : 'Use a Kavita API key'),
+              child: Text(
+                withKey
+                    ? context.words.clientUseAPassword
+                    : context.words.clientUseAKavitaAPIKey,
+              ),
             ),
           if (!invite)
             TextButton(
@@ -254,12 +269,12 @@ class _AccessPage extends State<AccessPage> {
                 invite = true;
                 if (form == AccessForm.external) form = AccessForm.password;
               }),
-              child: const Text('I have an invitation'),
+              child: Text(context.words.clientIHaveAnInvitation),
             ),
           if (widget.changeServer != null)
             TextButton(
               onPressed: widget.changeServer,
-              child: const Text('Change server'),
+              child: Text(context.words.appChangeServer),
             ),
           if (widget.access.browser)
             TextButton(
@@ -288,7 +303,11 @@ class _AccessPage extends State<AccessPage> {
                   if (context.mounted) SessionHost.finish(context);
                 }
               },
-              child: Text(entry.admin ? 'Administration' : 'Owner sign-in'),
+              child: Text(
+                entry.admin
+                    ? context.words.clientAdministration
+                    : context.words.setupOwnerSignInLabel,
+              ),
             ),
         ],
       ],

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../data/highlight_routes.dart';
 import '../../data/computer_links.dart';
 import 'highlight_actions.dart';
@@ -55,7 +56,7 @@ class _StudyModelsState extends State<StudyModels> {
     await showPage<void>(
       context,
       Subpage(
-        'Models and privacy',
+        context.words.settingsIntelligenceSummary,
         ListView(
           padding: const EdgeInsets.all(20),
           children: [ModelControls(store)],
@@ -96,7 +97,9 @@ class _StudyModelsState extends State<StudyModels> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   text(
-                    compare ? 'Compare with' : 'Choose a model',
+                    compare
+                        ? context.words.clientCompareWith
+                        : context.words.settingsChooseModel,
                     tv ? 30 : 19,
                     bold: true,
                   ),
@@ -120,8 +123,8 @@ class _StudyModelsState extends State<StudyModels> {
                   if (choices.isEmpty)
                     text(
                       tv
-                          ? 'Connect an AI account on your phone or the web.'
-                          : 'No AI account is connected.',
+                          ? context.words.clientConnectAnAIAccountOnYourPhone
+                          : context.words.clientNoAIAccountIsConnected,
                       tv ? 23 : 16,
                       color: muted,
                     ),
@@ -137,13 +140,13 @@ class _StudyModelsState extends State<StudyModels> {
                     ),
                   if (!compare) ...[
                     ListTile(
-                      title: const Text('Sources only'),
+                      title: Text(context.words.settingsSourcesOnly),
                       selected: resolved == 'source',
                       onTap: () => Navigator.pop(ctx, 'source'),
                     ),
                     if (configure)
                       ListTile(
-                        title: const Text('Models and privacy'),
+                        title: Text(context.words.settingsIntelligenceSummary),
                         onTap: () => Navigator.pop(ctx, 'settings'),
                       ),
                   ],
@@ -211,7 +214,12 @@ class _StudyModelsState extends State<StudyModels> {
               widget.original?.comparable == true &&
               widget.compare != null &&
               alternatives.isNotEmpty)
-            action('Compare', Icons.compare_arrows, () => choose(true), tv: tv),
+            action(
+              context.words.optionsCompare,
+              Icons.compare_arrows,
+              () => choose(true),
+              tv: tv,
+            ),
         ],
       );
     },

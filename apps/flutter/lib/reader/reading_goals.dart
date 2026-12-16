@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/activity.dart';
 import '../kit.dart';
@@ -70,16 +71,16 @@ class _GoalsForm extends State<GoalsForm> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        text('Reading goals', 24, bold: true),
+        text(context.words.clientReadingGoals, 24, bold: true),
         gap(8),
-        text('Leave a goal blank to remove it.', 16, color: muted),
+        text(context.words.clientLeaveAGoalBlankToRemoveIt, 16, color: muted),
         goal('Minutes a day', minutes, 1440),
         goal('Books a year', books, 1000),
         gap(16),
         if (error != null) Text(error!),
         FilledButton(
           onPressed: busy ? null : save,
-          child: const Text('Save goals'),
+          child: Text(context.words.clientSaveGoals),
         ),
       ],
     ),

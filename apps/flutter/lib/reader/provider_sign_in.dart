@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/api.dart';
@@ -83,7 +84,9 @@ class _ProviderSignIn extends State<ProviderSignIn> {
                   );
                 }
               },
-        child: Text(linked ? 'Unlink' : 'Link'),
+        child: Text(
+          linked ? context.words.settingsUnlink : context.words.settingsLink,
+        ),
       ),
     );
   }

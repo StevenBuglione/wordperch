@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../kit.dart';
@@ -147,7 +148,7 @@ class _Footnotes extends StatelessWidget {
               child: InkWell(
                 onTap: () => sheet(
                   context,
-                  'Footnote',
+                  context.words.clientFootnote,
                   text(note.body, 18, book: true, height: 1.5),
                 ),
               ),

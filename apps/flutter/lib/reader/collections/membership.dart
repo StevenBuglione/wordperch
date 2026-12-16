@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/discovery.dart';
@@ -36,7 +37,9 @@ class _Membership extends State<Membership> {
     final repo = widget.session.shelves;
     final title = lists ? 'New list' : 'New collection';
     return AccountPanel<List<Json>>(
-      lists ? 'Add to list' : 'Add to collection',
+      lists
+          ? context.words.libraryMenuAddToList
+          : context.words.libraryMenuAddToCollection,
       fetch,
       (context, rows, update) {
         void apply([Json? entry]) => update(() async {
@@ -87,7 +90,7 @@ class _Membership extends State<Membership> {
                   ),
                 ),
                 gap(8),
-                action('Add', Icons.add, () => apply()),
+                action(context.words.settingsAdd, Icons.add, () => apply()),
               ],
             ),
           ],

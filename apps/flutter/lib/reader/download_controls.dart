@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -89,7 +90,7 @@ class _KeepBook extends State<KeepBook> {
                     : 'Read without your server.');
       return SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Keep on this device'),
+        title: Text(context.words.settingsFeatureKeep),
         subtitle: Text(label),
         value: saved != null || progress != null,
         onChanged: progress == null ? change : null,
@@ -115,12 +116,12 @@ class _SavedSettings extends State<SavedSettings> {
     if (!await confirmNote(
           context,
           entry == null
-              ? 'Remove downloads from this device?'
+              ? context.words.clientRemoveDownloadsFromThisDevice
               : 'Remove ${entry.book.title} from this device?',
           entry == null
-              ? "Books stay on your server and in your library, with your places and notes. A place read here that hasn't reached your server yet stays until it's sent."
-              : 'It stays on your server and in your library. Your place and notes are kept.',
-          'Remove',
+              ? context.words.settingsRemoveDownloadsBody
+              : context.words.settingsRemoveBookBody,
+          context.words.commonRemove,
         ) ||
         !mounted) {
       return;
@@ -136,7 +137,7 @@ class _SavedSettings extends State<SavedSettings> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Saved books',
+    context.words.settingsSavedBooks,
     Pending(saved, (entries) {
       final waiting = entries.where((e) => e.waiting).length;
       final total = entries.fold(0, (int n, e) => n + e.bytes);
@@ -148,10 +149,10 @@ class _SavedSettings extends State<SavedSettings> {
             padding: const EdgeInsets.all(18),
             children: [
               ListTile(
-                title: const Text('Downloads'),
+                title: Text(context.words.settingsDownloads),
                 subtitle: Text(
                   entries.isEmpty
-                      ? "Turn on Keep on this device in a book's Details to read it without your server."
+                      ? context.words.settingsDownloadsNoneNote
                       : '${sizeLabel(total)} used.',
                 ),
               ),
@@ -160,19 +161,23 @@ class _SavedSettings extends State<SavedSettings> {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: () => remove(),
-                    child: const Text('Remove downloads'),
+                    child: Text(context.words.settingsRemoveDownloads),
                   ),
                 ),
               if (waiting > 0)
                 ListTile(
-                  title: const Text('Waiting to go to your server'),
-                  subtitle: Text(waiting == 1 ? '1 place' : '$waiting places'),
+                  title: Text(context.words.settingsWaitingToSend),
+                  subtitle: Text(
+                    waiting == 1
+                        ? context.words.client1Place
+                        : '$waiting places',
+                  ),
                   trailing: TextButton(
                     onPressed: () async {
                       await widget.downloads.sendPlaces();
                       refresh();
                     },
-                    child: const Text('Send now'),
+                    child: Text(context.words.settingsSendNow),
                   ),
                 ),
               for (final entry in entries.where((e) => !e.automatic))
@@ -181,15 +186,13 @@ class _SavedSettings extends State<SavedSettings> {
                   subtitle: Text(entryLabel(entry)),
                   trailing: TextButton(
                     onPressed: () => remove(entry),
-                    child: const Text('Remove'),
+                    child: Text(context.words.commonRemove),
                   ),
                 ),
               for (final entry in entries.where((e) => e.automatic))
                 ListTile(
                   title: Text(entry.book.title),
-                  subtitle: const Text(
-                    'Reading now. This chapter and the next are kept automatically.',
-                  ),
+                  subtitle: Text(context.words.settingsReadingNow),
                   trailing: Text(sizeLabel(entry.bytes)),
                 ),
             ],

@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/lending.dart';
@@ -72,7 +73,7 @@ class _LoanActions extends State<LoanActions> {
                 loans.borrowed != null
                     ? 'Borrowed from ${loans.borrowed!.lender}'
                     : loans.lent.isEmpty
-                    ? 'Lend'
+                    ? context.words.libraryMenuLend
                     : 'Lent to ${loans.lent.map((l) => l.borrower).join(', ')}',
               ),
               onTap: () => open(loans),
@@ -135,7 +136,9 @@ class _LoanPage extends State<_Loans> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    borrowed == null ? 'Lend' : 'Borrowed',
+    borrowed == null
+        ? context.words.libraryMenuLend
+        : context.words.libraryMenuBorrowed,
     Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -159,7 +162,11 @@ class _LoanPage extends State<_Loans> {
                       : 'Renewed.';
                 })
               else
-                text('You’ve renewed it once already.', 15, color: muted),
+                text(
+                  context.words.clientYouVeRenewedItOnceAlready,
+                  15,
+                  color: muted,
+                ),
               row(Icons.undo, 'Give it back to ${loan.lender}', () async {
                 await widget.lending.end(loan.id);
                 return null;
@@ -167,8 +174,8 @@ class _LoanPage extends State<_Loans> {
             ] else ...[
               text(
                 data.enabled
-                    ? 'Lend it to someone in your household for 21 days. They read it here and can’t download it. They can renew once and keep their own notes. You can ask for it back at any time.'
-                    : 'Your server’s owner has turned lending off.',
+                    ? context.words.clientLendItToSomeoneInYourHousehold
+                    : context.words.clientYourServerSOwnerHasTurnedLending,
                 17,
                 height: 1.5,
               ),
@@ -197,7 +204,7 @@ class _LoanPage extends State<_Loans> {
                   }),
               if (data.enabled && data.lent.isEmpty && data.candidates.isEmpty)
                 text(
-                  'There’s no one else in your household to lend it to.',
+                  context.words.clientThereSNoOneElseInYour,
                   15,
                   color: muted,
                 ),

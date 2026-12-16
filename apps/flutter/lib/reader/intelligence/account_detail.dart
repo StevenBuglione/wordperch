@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/free_models.dart';
@@ -59,7 +60,7 @@ class _AccountDetailState extends State<AccountDetail> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: const Text('Cancel'),
+                child: Text(context.words.commonCancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(c, true),
@@ -110,9 +111,9 @@ class _AccountDetailState extends State<AccountDetail> {
   Widget build(BuildContext context) {
     final a = list.find(widget.id);
     if (a == null) {
-      return const Subpage(
-        'Account',
-        Notice('This account is no longer offered.'),
+      return Subpage(
+        context.words.settingsAccount,
+        Notice(context.words.clientThisAccountIsNoLongerOffered),
       );
     }
     final tv = displayOf(context).couch || !list.personal;
@@ -127,7 +128,7 @@ class _AccountDetailState extends State<AccountDetail> {
             children: [
               PanelRow(
                 ListTile(
-                  title: const Text('Account'),
+                  title: Text(context.words.settingsAccount),
                   subtitle: Text(a.status),
                 ),
               ),
@@ -140,21 +141,25 @@ class _AccountDetailState extends State<AccountDetail> {
               if (a.available && !tv) ...[
                 if (a.canStart || a.key)
                   ListTile(
-                    title: Text(a.key && a.linked ? 'Replace key' : a.action),
+                    title: Text(
+                      a.key && a.linked
+                          ? context.words.settingsReplaceKey
+                          : a.action,
+                    ),
                     subtitle: Text(a.domain),
                     onTap: busy ? null : () => change(a),
                   ),
                 if (a.linked || a.key && a.state == 'needs_sign_in')
                   ListTile(
                     title: Text(a.disconnect),
-                    subtitle: const Text('On all your devices'),
+                    subtitle: Text(context.words.clientOnAllYourDevices),
                     onTap: busy ? null : () => change(a, remove: true),
                   ),
               ],
               if (a.canStart && !a.key)
                 PanelRow(
                   ListTile(
-                    title: const Text('Scan to sign in'),
+                    title: Text(context.words.optionsAiScanTitle),
                     leading: const Icon(Icons.qr_code),
                     onTap: busy ? null : () => change(a, qr: true),
                   ),
@@ -175,14 +180,14 @@ class _AccountDetailState extends State<AccountDetail> {
               if (a.cost != null)
                 PanelRow(
                   ListTile(
-                    title: const Text('Who pays'),
+                    title: Text(context.words.settingsWhoPays),
                     subtitle: Text(a.cost!),
                   ),
                 ),
               if (a.privacy != null)
                 PanelRow(
                   ListTile(
-                    title: const Text('What it receives'),
+                    title: Text(context.words.settingsWhatItReceives),
                     subtitle: Text(a.privacy!),
                   ),
                 ),

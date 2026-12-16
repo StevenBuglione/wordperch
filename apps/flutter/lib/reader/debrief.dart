@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../data/api.dart';
@@ -42,7 +43,7 @@ class _Debrief extends State<Debrief> {
         'chapter': widget.chapter,
       });
       saved.add(key);
-      if (mounted) toast(context, 'Saved to your notebook.');
+      if (mounted) toast(context, context.words.studyDebriefSaved);
     } catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -55,7 +56,7 @@ class _Debrief extends State<Debrief> {
     showPage<void>(
       context,
       Subpage(
-        'Ask',
+        context.words.appTabAsk,
         AskPage(
           widget.session,
           book: widget.book,
@@ -104,20 +105,25 @@ class _Debrief extends State<Debrief> {
             children: [
               if (item['kind'] != 'note')
                 if (saved.contains(key))
-                  const Text('Saved')
+                  Text(context.words.libraryFilterSaved)
                 else if (pending.contains(key))
                   const CircularProgressIndicator.adaptive()
                 else
                   action(
-                    'Save',
+                    context.words.commonSave,
                     Icons.edit_note,
                     () => save(item, key),
                     tv: tv,
                   ),
               if (widget.session.reader.canAsk)
-                action('Ask', null, () => ask(question(item)), tv: tv),
+                action(
+                  context.words.appTabAsk,
+                  null,
+                  () => ask(question(item)),
+                  tv: tv,
+                ),
               action(
-                'Read it',
+                context.words.studyReadIt,
                 null,
                 () => widget.read(item['href'] as String, item['start'] as int),
                 tv: tv,
@@ -144,20 +150,20 @@ class _Debrief extends State<Debrief> {
           children: [
             if (widget.session.reader.canAsk) ...[
               action(
-                'Recap',
+                context.words.libraryHomeRecap,
                 null,
                 () => ask('Recap chapter ${widget.chapter}'),
                 tv: tv,
               ),
               action(
-                'Quiz',
+                context.words.studyQuiz,
                 null,
                 () => ask('Quiz me on chapter ${widget.chapter}'),
                 tv: tv,
               ),
             ],
             action(
-              'Keep reading',
+              context.words.studyKeepReading,
               null,
               () => Navigator.pop(context),
               tv: tv,
@@ -191,7 +197,11 @@ class _Debrief extends State<Debrief> {
                         gap(14),
                       ],
                       if (moments.isEmpty) ...[
-                        text('Chapter complete', tv ? 40 : 24, book: true),
+                        text(
+                          context.words.studyChapterComplete,
+                          tv ? 40 : 24,
+                          book: true,
+                        ),
                         gap(20),
                       ],
                       for (final item in moments) moment(item, tv),

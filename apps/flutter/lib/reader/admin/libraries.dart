@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -11,12 +12,12 @@ class OwnerLibraries extends StatelessWidget {
   ) async {
     final fields = await ownerForm(
       c,
-      replace ? 'Replace Kavita' : 'Connect Kavita',
-      const [
-        OwnerField('origin', 'Kavita address'),
-        OwnerField('authKey', 'Administrator Auth Key', secret: true),
+      replace ? c.words.adminReplaceKavita : c.words.adminConnectKavita,
+      [
+        OwnerField('origin', c.words.setupKavitaAddress),
+        OwnerField('authKey', c.words.adminReplaceKey, secret: true),
       ],
-      ok: replace ? 'Review replacement' : 'Connect',
+      ok: replace ? c.words.adminReplaceReview : c.words.adminAttentionConnect,
     );
     if (fields == null || !c.mounted) return;
     if (!replace) {
@@ -32,7 +33,7 @@ class OwnerLibraries extends StatelessWidget {
       final archive = review['archived'];
       final yes = await confirm(
         c,
-        'Review replacement',
+        c.words.adminReplaceReview,
         [
           '${review['origin']} · ${review['availableLibraries']} libraries',
           review['matchesCurrentInstallation'] == true
@@ -41,7 +42,7 @@ class OwnerLibraries extends StatelessWidget {
           'Switch from generation ${review['currentGeneration']} to ${review['nextGeneration']}.',
           'Archives ${archive['readers']} reader links, ${archive['titles']} titles and ${archive['checkpoints']} reading positions. Readers will need to sign in again.',
         ].join('\n\n'),
-        'Activate replacement',
+        c.words.adminReplaceActivate,
       );
       if (!yes || !c.mounted) return;
       final result = await api.get(
@@ -58,16 +59,23 @@ class OwnerLibraries extends StatelessWidget {
   }
 
   Future<void> add(BuildContext c, OwnerSectionState page, Json kind) async {
-    final values = await ownerForm(c, 'Add ${kind['name']}', [
-      const OwnerField('name', 'Library name'),
-      OwnerField(
-        'location',
-        kind['location'] as String,
-        hint: kind['example'] as String?,
-      ),
-      if (kind['credential'] != null)
-        OwnerField('credential', kind['credential'] as String, secret: true),
-    ], ok: kind['accounts'] == true ? 'Continue' : 'Add library');
+    final values = await ownerForm(
+      c,
+      'Add ${kind['name']}',
+      [
+        OwnerField('name', c.words.clientLibraryName),
+        OwnerField(
+          'location',
+          kind['location'] as String,
+          hint: kind['example'] as String?,
+        ),
+        if (kind['credential'] != null)
+          OwnerField('credential', kind['credential'] as String, secret: true),
+      ],
+      ok: kind['accounts'] == true
+          ? c.words.libraryContinue
+          : c.words.adminAddLibrary,
+    );
     if (!c.mounted || values == null) return;
     bool? own = false;
     if (kind['accounts'] == true) {
@@ -78,11 +86,11 @@ class OwnerLibraries extends StatelessWidget {
           children: [
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Readers link their own accounts'),
+              child: Text(c.words.clientReadersLinkTheirOwnAccounts),
             ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Use the shared account'),
+              child: Text(c.words.clientUseTheSharedAccount),
             ),
           ],
         ),
@@ -104,7 +112,7 @@ class OwnerLibraries extends StatelessWidget {
       return actions([
         FilledButton(
           onPressed: () => kavita(c, p, false),
-          child: const Text('Connect Kavita'),
+          child: Text(context.words.adminConnectKavita),
         ),
       ]);
     }
@@ -153,7 +161,9 @@ class OwnerLibraries extends StatelessWidget {
                     if (l['accounts'] == true)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Readers link their own accounts'),
+                        title: Text(
+                          context.words.clientReadersLinkTheirOwnAccounts,
+                        ),
                         value: l['readerAccounts'] == true,
                         subtitle: Text('${l['linkedReaders'] ?? 0} linked'),
                         onChanged: (v) => page.send(
@@ -181,15 +191,21 @@ class OwnerLibraries extends StatelessWidget {
                           id: id,
                           body: {'enabled': !enabled},
                         ),
-                        child: Text(enabled ? 'Disable' : 'Enable'),
+                        child: Text(
+                          enabled
+                              ? context.words.adminDisable
+                              : context.words.adminEnable,
+                        ),
                       ),
                       TextButton(
                         onPressed: () async {
                           if (await confirm(
                             c,
                             'Remove ${l['name']}?',
-                            'Reading positions and notes will be kept.',
-                            'Remove',
+                            context
+                                .words
+                                .clientReadingPositionsAndNotesWillBeKept,
+                            context.words.commonRemove,
                           )) {
                             await page.send(
                               Operation.adminLibraryRemove,
@@ -197,7 +213,7 @@ class OwnerLibraries extends StatelessWidget {
                             );
                           }
                         },
-                        child: const Text('Remove'),
+                        child: Text(context.words.commonRemove),
                       ),
                     ]),
                   ]),
@@ -213,13 +229,13 @@ class OwnerLibraries extends StatelessWidget {
               ),
           ]),
           section(
-            'Replace Kavita',
+            context.words.adminReplaceKavita,
             'Review the new connection first. Your current library stays active during review.',
           ),
           actions([
             OutlinedButton(
               onPressed: () => kavita(c, page, true),
-              child: const Text('Review new library'),
+              child: Text(context.words.adminReplaceReviewNew),
             ),
           ]),
         ],

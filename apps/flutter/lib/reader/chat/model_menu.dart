@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/material.dart';
 import '../../data/conversations.dart';
@@ -114,14 +115,14 @@ class _ModelMenuState extends State<ModelMenu> {
                   child: Semantics(
                     header: true,
                     child: text(
-                      'Model for this chat',
+                      context.words.aiModelSheetTitle,
                       tv ? 30 : 20,
                       bold: true,
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: context.words.commonClose,
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close),
                 ),
@@ -130,8 +131,8 @@ class _ModelMenuState extends State<ModelMenu> {
           Expanded(
             child: Pending(request, (data) {
               if (data.accounts.isEmpty) {
-                return const Notice(
-                  'No connected model is available for this account.',
+                return Notice(
+                  context.words.clientNoConnectedModelIsAvailableForThis,
                 );
               }
               final current = widget.current ?? data.forThread(null)?.id;
@@ -175,8 +176,8 @@ class _ModelMenuState extends State<ModelMenu> {
                       Expanded(
                         child: TextField(
                           autofocus: !tv && !d.mobile,
-                          decoration: const InputDecoration(
-                            labelText: 'Search models',
+                          decoration: InputDecoration(
+                            labelText: context.words.aiModelSearch,
                             prefixIcon: Icon(Icons.search),
                           ),
                           textInputAction: TextInputAction.search,
@@ -195,7 +196,7 @@ class _ModelMenuState extends State<ModelMenu> {
                       ),
                       if (compact)
                         IconButton(
-                          tooltip: 'Close',
+                          tooltip: context.words.commonClose,
                           onPressed: () => Navigator.pop(context),
                           icon: const Icon(Icons.close),
                         ),
@@ -283,7 +284,7 @@ class _ModelMenuState extends State<ModelMenu> {
           if (!tv && !compact && widget.connect != null)
             ListTile(
               leading: const Icon(Icons.add),
-              title: const Text('Connect an account'),
+              title: Text(context.words.aiConnectTitle),
               onTap: () {
                 Navigator.pop(context);
                 widget.connect!();

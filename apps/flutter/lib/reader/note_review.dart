@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import '../data/offline/storage.dart';
 import 'package:flutter/material.dart';
@@ -61,7 +62,7 @@ class _CardRound extends State<CardRound> {
         }
       } on StorageFailure {
         if (mounted) {
-          toast(context, 'Review unsaved. Check device storage and try again.');
+          toast(context, context.words.studyReviewUnsaved);
         }
       } finally {
         if (mounted) setState(() => saving = false);
@@ -86,7 +87,7 @@ class _CardRound extends State<CardRound> {
     } catch (e) {
       if (mounted) {
         if (e is ApiFailure && (e.status == 404 || e.status == 409)) {
-          toast(context, 'This card changed on another device.');
+          toast(context, context.words.clientThisCardChangedOnAnotherDevice);
           Navigator.pop(context);
           return;
         }
@@ -112,12 +113,12 @@ class _CardRound extends State<CardRound> {
           ? 'One card reviewed. Your next review is scheduled.'
           : '$at cards reviewed. Your next reviews are scheduled.';
       return Subpage(
-        'Review',
+        context.words.notesReview,
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              text('All caught up', tv ? 54 : 32, book: true),
+              text(context.words.studyAllCaughtUp, tv ? 54 : 32, book: true),
               gap(12),
               Semantics(
                 liveRegion: true,
@@ -130,7 +131,7 @@ class _CardRound extends State<CardRound> {
               ),
               gap(26),
               action(
-                'Done',
+                context.words.commonDone,
                 Icons.check,
                 () => Navigator.pop(context),
                 primary: true,
@@ -152,7 +153,7 @@ class _CardRound extends State<CardRound> {
       _ => 30,
     };
     return Subpage(
-      'Review',
+      context.words.notesReview,
       Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -194,7 +195,7 @@ class _CardRound extends State<CardRound> {
                   const CircularProgressIndicator.adaptive()
                 else if (!revealed)
                   action(
-                    'Show answer',
+                    context.words.clientShowAnswer,
                     Icons.visibility_outlined,
                     () => setState(() => revealed = true),
                     primary: true,
@@ -203,7 +204,7 @@ class _CardRound extends State<CardRound> {
                   )
                 else if (pending != null)
                   action(
-                    'Retry this grade',
+                    context.words.clientRetryThisGrade,
                     Icons.refresh,
                     () => grade(pending!.recalled),
                     tv: tv,
@@ -216,7 +217,7 @@ class _CardRound extends State<CardRound> {
                     runSpacing: 10,
                     children: [
                       action(
-                        'Again  ·  10 min',
+                        context.words.studyAgain_10Min,
                         Icons.replay,
                         () => grade(false),
                         tv: tv,

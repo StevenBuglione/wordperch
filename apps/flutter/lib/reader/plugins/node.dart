@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../data/api.dart';
@@ -108,7 +109,9 @@ class ViewPart extends StatelessWidget {
               } catch (_) {
                 /* report an unavailable browser below */
               }
-              if (context.mounted) toast(context, 'Couldn’t open the link.');
+              if (context.mounted) {
+                toast(context, context.words.clientCouldnTOpenTheLink);
+              }
             },
           ),
         );

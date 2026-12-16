@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../data/api.dart';
 import 'collections/shelf_index.dart';
 import 'download_controls.dart';
@@ -237,7 +238,9 @@ class _LibraryGrid extends State<LibraryGrid> {
                 if (grouping)
                   Expanded(
                     child: Text(
-                      status == 'lists' ? 'Reading lists' : 'Shelves',
+                      status == 'lists'
+                          ? context.words.settingsFeatureLists
+                          : context.words.libraryFilterShelves,
                       style: TextStyle(fontSize: d.couch ? 32 : 24),
                     ),
                   )
@@ -261,12 +264,12 @@ class _LibraryGrid extends State<LibraryGrid> {
                         suffixIcon: search.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Clear search',
+                                tooltip: context.words.notesClearSearch,
                                 icon: const Icon(Icons.close),
                                 onPressed: () => suggest(''),
                               ),
                         prefixIcon: const Icon(Icons.search),
-                        hintText: 'Search your library',
+                        hintText: context.words.librarySearchYourLibrary,
                       ),
                     ),
                   ),
@@ -318,7 +321,9 @@ class _LibraryGrid extends State<LibraryGrid> {
                 children: [
                   for (final t in GroupType.values)
                     action(
-                      t == GroupType.author ? 'Authors' : 'Series',
+                      t == GroupType.author
+                          ? context.words.libraryAuthors
+                          : context.words.librarySeries,
                       null,
                       () => showPage<void>(
                         context,
@@ -380,14 +385,16 @@ class _LibraryGrid extends State<LibraryGrid> {
                   ? const SizedBox.shrink()
                   : status == 'saved'
                   ? saved.isEmpty
-                        ? const Notice(
-                            "No saved books. Turn on Keep on this device in a book's Details to read it offline.",
-                          )
+                        ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
                         : const SizedBox.shrink()
                   : books.isEmpty
-                  ? const Notice('No books found.')
+                  ? Notice(context.words.notesNoBooks)
                   : cursor != null
-                  ? action('Show more', Icons.expand_more, load)
+                  ? action(
+                      context.words.libraryShowMore,
+                      Icons.expand_more,
+                      load,
+                    )
                   : const SizedBox.shrink(),
             ),
           ),

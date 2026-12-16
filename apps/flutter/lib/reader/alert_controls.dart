@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/alerts/alerts.dart';
 import '../kit.dart';
@@ -34,8 +35,8 @@ class _Controls extends State<AlertControls> {
         if (host == null) {
           return text(
             displayOf(c).couch
-                ? "This TV doesn't alert. News waits in your Inbox."
-                : "This device can't show alerts. News waits in your Inbox.",
+                ? context.words.clientThisTVDoesnTAlertNewsWaits
+                : context.words.settingsNoAlertsNote,
             15,
             color: muted,
           );
@@ -54,7 +55,7 @@ class _Controls extends State<AlertControls> {
             'No kind of news is set to alert on this $form. Choose ${form == "phone" ? "All devices or Phone alerts" : "All devices"} above.',
           _ => 'Alerts are off on this $form. News still waits in your Inbox.',
         };
-        return AccountGroup('On this device', [
+        return AccountGroup(context.words.settingsOnThisDevice, [
           SwitchListTile.adaptive(
             title: Text('Alerts on this $form'),
             subtitle: Text(status),
@@ -71,7 +72,7 @@ class _Controls extends State<AlertControls> {
             Semantics(
               container: true,
               child: ListTile(
-                title: const Text('Send a test alert'),
+                title: Text(context.words.settingsTestAlert),
                 subtitle: Text(
                   'Checks that news reaches this $form while WordPerch is closed.',
                 ),

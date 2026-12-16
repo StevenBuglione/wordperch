@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
 import '../data/setup.dart';
@@ -104,12 +105,12 @@ class _OwnerPage extends State<OwnerPage> {
               return const SizedBox.shrink();
             }
             return panel([
-              text('Finish setting up', 17, bold: true),
+              text(context.words.setupFinishCardTitle, 17, bold: true),
               Text(left.join(', ')),
               actions([
                 TextButton(
                   onPressed: continueSetup,
-                  child: const Text('Continue setup'),
+                  child: Text(context.words.setupContinueSetup),
                 ),
                 if (MediaQuery.sizeOf(c).width >= 600)
                   TextButton(
@@ -117,7 +118,7 @@ class _OwnerPage extends State<OwnerPage> {
                       Operation.changeSetup,
                       body: {'action': 'dismiss'},
                     ),
-                    child: const Text('I’m done'),
+                    child: Text(context.words.clientIMDone),
                   ),
               ]),
             ]);
@@ -140,10 +141,10 @@ class _OwnerPage extends State<OwnerPage> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Administration',
+    context.words.clientAdministration,
     Pending(check, (overview) {
       if (overview == null) {
-        return const Notice('Sign in as the owner to manage this server.');
+        return Notice(context.words.clientSignInAsTheOwnerToManage);
       }
       return LayoutBuilder(
         builder: (c, b) {
@@ -183,7 +184,8 @@ class _OwnerPage extends State<OwnerPage> {
                                         container: true,
                                         button: true,
                                         child: PopupMenuButton<_Place>(
-                                          tooltip: 'Admin pages',
+                                          tooltip:
+                                              context.words.clientAdminPages,
                                           initialValue: place,
                                           onSelected: move,
                                           itemBuilder: (_) => [
@@ -215,7 +217,7 @@ class _OwnerPage extends State<OwnerPage> {
                                     ),
                             ),
                             IconButton(
-                              tooltip: 'Refresh',
+                              tooltip: context.words.adminRefresh,
                               onPressed: () => move(place),
                               icon: const Icon(Icons.refresh),
                             ),
@@ -236,7 +238,7 @@ class _OwnerPage extends State<OwnerPage> {
     actions: [
       if (!Navigator.canPop(context))
         IconButton(
-          tooltip: 'Close administration',
+          tooltip: context.words.clientCloseAdministration,
           onPressed: () => SessionHost.finish(context),
           icon: const Icon(Icons.close),
         ),

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -40,7 +41,7 @@ class _PluginSurfaceState extends State<PluginSurface> {
       }
       switch (widget.views.slot) {
         case PluginSlot.settings:
-          return AccountGroup('Plugin settings', [
+          return AccountGroup(context.words.settingsPluginSettings, [
             for (final v in list)
               PanelRow(
                 ListTile(

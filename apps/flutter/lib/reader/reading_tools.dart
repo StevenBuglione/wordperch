@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'chat/reader_pane.dart';
 import 'xray.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ class ReadingTools extends StatelessWidget {
   final ReadingSession r;
   void mode(BuildContext context) => sheet(
     context,
-    'Reading mode',
+    context.words.clientReadingMode,
     Column(
       children: [
         for (final next in [false, true])
@@ -23,7 +24,9 @@ class ReadingTools extends StatelessWidget {
             leading: Icon(
               next ? Icons.center_focus_strong : Icons.menu_book_outlined,
             ),
-            title: Text(next ? 'Focus' : 'Page'),
+            title: Text(
+              next ? context.words.settingsFocus : context.words.settingsPage,
+            ),
             autofocus:
                 displayOf(context).couch && !r.listening && r.focus == next,
             trailing: !r.listening && r.focus == next
@@ -36,7 +39,7 @@ class ReadingTools extends StatelessWidget {
           ),
         ListTile(
           leading: const Icon(Icons.headphones),
-          title: const Text('Listen'),
+          title: Text(context.words.settingsListen),
           autofocus: displayOf(context).couch && r.listening,
           trailing: r.listening ? const Icon(Icons.check) : null,
           onTap: () {
@@ -48,7 +51,7 @@ class ReadingTools extends StatelessWidget {
     ),
   );
   void display(BuildContext context) =>
-      sheet(context, 'Display', DisplayOptions(r));
+      sheet(context, context.words.settingsDisplay, DisplayOptions(r));
   void xray(BuildContext context) => openXray(context, session, book, r);
   @override
   Widget build(BuildContext context) {
@@ -64,7 +67,7 @@ class ReadingTools extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             circle(
-              'Reading mode',
+              context.words.clientReadingMode,
               r.focus ? Icons.center_focus_strong : Icons.menu_book_outlined,
               () => mode(context),
               size: side,
@@ -75,7 +78,7 @@ class ReadingTools extends StatelessWidget {
                 !session.offline &&
                 !r.focus)
               action(
-                'Ask about this page',
+                context.words.tvReaderAskPage,
                 Icons.chat_bubble_outline,
                 () {
                   r.pause();
@@ -87,7 +90,7 @@ class ReadingTools extends StatelessWidget {
               ),
             if (session.reader.canAsk)
               action(
-                'X-Ray',
+                context.words.settingsXray,
                 null,
                 () => xray(context),
                 tv: d.couch,
@@ -95,7 +98,7 @@ class ReadingTools extends StatelessWidget {
                 flat: true,
               ),
             circle(
-              'Display',
+              context.words.settingsDisplay,
               Icons.text_fields,
               () => display(context),
               size: side,
@@ -110,14 +113,14 @@ class ReadingTools extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         circle(
-          'Slower',
+          context.words.clientSlower,
           Icons.remove,
           () => r.paceStep(r.look.speedIndex - 1),
           flat: true,
         ),
         action('${r.wpm} wpm', null, () => display(context), flat: true),
         circle(
-          'Faster',
+          context.words.clientFaster,
           Icons.add,
           () => r.paceStep(r.look.speedIndex + 1),
           flat: true,
@@ -128,7 +131,7 @@ class ReadingTools extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         circle(
-          'Previous sentence',
+          context.words.clientPreviousSentence,
           Icons.skip_previous,
           () => r.sentence(-1),
           size: side,
@@ -136,7 +139,7 @@ class ReadingTools extends StatelessWidget {
         ),
         gap(12),
         circle(
-          'Play',
+          context.words.settingsPlay,
           Icons.play_arrow_rounded,
           r.toggle,
           size: side + 14,
@@ -145,7 +148,7 @@ class ReadingTools extends StatelessWidget {
         ),
         gap(12),
         circle(
-          'Next sentence',
+          context.words.clientNextSentence,
           Icons.skip_next,
           () => r.sentence(1),
           size: side,

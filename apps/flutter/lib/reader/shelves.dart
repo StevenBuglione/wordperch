@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'catch_up.dart';
 import 'plugins/views.dart';
 import '../domain/home_rows.dart';
@@ -45,10 +46,10 @@ class DiscoveryView extends StatelessWidget {
       if (book == null && home.groups.isEmpty) {
         return Notice(
           home.noLibrary
-              ? 'This account has no library access.'
+              ? context.words.clientThisAccountHasNoLibraryAccess
               : home.offline
-              ? 'Your library is offline.'
-              : 'Your library is empty.',
+              ? context.words.clientYourLibraryIsOffline
+              : context.words.clientYourLibraryIsEmpty,
           retry: session.refresh,
         );
       }
@@ -69,9 +70,9 @@ class DiscoveryView extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (home.offline)
-                const ListTile(
+                ListTile(
                   leading: Icon(Icons.cloud_off_outlined),
-                  title: Text('Library offline'),
+                  title: Text(context.words.clientLibraryOffline),
                 ),
               if (book != null)
                 BookHero(
@@ -85,7 +86,11 @@ class DiscoveryView extends StatelessWidget {
               else
                 Padding(
                   padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
-                  child: text('Your library', d.couch ? 54 : 34, book: true),
+                  child: text(
+                    context.words.clientYourLibrary,
+                    d.couch ? 54 : 34,
+                    book: true,
+                  ),
                 ),
               if (!session.api.isDisplay) OnTv(session),
               for (final group in rows.layout)
@@ -262,7 +267,7 @@ class BookHero extends StatelessWidget {
               ),
             if (more != null)
               circle(
-                'Book details',
+                context.words.clientBookDetails,
                 Icons.info_outline,
                 more!,
                 size: d.couch ? 66 : 46,
@@ -369,7 +374,7 @@ class _BookShelf extends State<BookShelf> {
               if (widget.seeAll != null)
                 TextButton(
                   onPressed: widget.seeAll,
-                  child: const Text('See all'),
+                  child: Text(context.words.libraryHomeSeeAll),
                 ),
               if (widget.upNext)
                 TextButton(
@@ -381,19 +386,27 @@ class _BookShelf extends State<BookShelf> {
                       'upnext',
                     ], 'Up next'),
                   ),
-                  child: const Text('Edit'),
+                  child: Text(context.words.libraryHomeEdit),
                 ),
               if (row.reason?.isNotEmpty == true)
                 circle(
-                  'Why this row',
+                  context.words.clientWhyThisRow,
                   Icons.info_outline,
                   () => showPanel<void>(context, Text(row.reason!)),
                   flat: true,
                 ),
               if (arrows) ...[
-                circle('Scroll left', Icons.chevron_left, () => move(-1)),
+                circle(
+                  context.words.clientScrollLeft,
+                  Icons.chevron_left,
+                  () => move(-1),
+                ),
                 gap(10),
-                circle('Scroll right', Icons.chevron_right, () => move(1)),
+                circle(
+                  context.words.clientScrollRight,
+                  Icons.chevron_right,
+                  () => move(1),
+                ),
               ],
             ],
           ),

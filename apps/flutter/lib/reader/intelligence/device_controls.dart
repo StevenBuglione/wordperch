@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
 import '../../kit.dart';
@@ -60,12 +61,12 @@ class _DeviceControlsState extends State<DeviceControls> {
           builder: (parent) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              text('ChatGPT connected', 20, bold: true),
+              text(context.words.settingsChatgptConnected, 20, bold: true),
               gap(16),
               text(
                 c.accounts.sampleOnly
-                    ? 'The sample uses your ChatGPT plan or credits only after you choose Allow once in WordPerch Personal. You can manage usage in ChatGPT settings.'
-                    : 'Eligible requests use your ChatGPT plan or credits. You can manage usage in ChatGPT settings. This preview only connects your account.',
+                    ? context.words.settingsChatgptSampleNote
+                    : context.words.settingsChatgptConnectedNote,
                 15,
                 color: muted,
                 height: 1.45,
@@ -73,7 +74,7 @@ class _DeviceControlsState extends State<DeviceControls> {
               gap(20),
               FilledButton(
                 onPressed: () => Navigator.of(parent).pop(),
-                child: const Text('Got it'),
+                child: Text(context.words.settingsGotIt),
               ),
             ],
           ),
@@ -103,7 +104,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                       selected: i == c.slot,
                       subtitle: Text(
                         values == null
-                            ? 'Checking…'
+                            ? context.words.optionsChecking
                             : [
                                 summarize([values[i]]).label,
                                 ?values[i].preferred,
@@ -114,9 +115,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                           ? null
                           : () => Navigator.pop(ctx, i),
                     ),
-                  const Text(
-                    'Each account or workspace has its own sign-in on this device.',
-                  ),
+                  Text(context.words.optionsAccountOwnSignIn),
                 ],
               ),
             );
@@ -166,7 +165,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                         !busy &&
                         reply?.state == 'SIGNED_OUT' &&
                         reply?.notice == 'NONE'
-                    ? 'No saved connection on this device.'
+                    ? context.words.optionsStatusNoConnection
                     : deviceStatus(c),
                 16,
                 height: 1.4,
@@ -183,7 +182,7 @@ class _DeviceControlsState extends State<DeviceControls> {
             if (c.busy == PersonalAction.connect)
               OutlinedButton(
                 onPressed: c.cancelling ? null : c.cancel,
-                child: const Text('Cancel'),
+                child: Text(context.words.commonCancel),
               )
             else if (reply == null || busy && !c.busy!.model)
               const LinearProgressIndicator()
@@ -195,7 +194,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                 reply.notice == 'UNAVAILABLE')
               FilledButton(
                 onPressed: () => c.run(PersonalAction.status),
-                child: const Text('Check again'),
+                child: Text(context.words.optionsCheckAgain),
               )
             else if (!reply.removable &&
                 const {
@@ -211,18 +210,18 @@ class _DeviceControlsState extends State<DeviceControls> {
                       'https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites',
                     ),
                   ),
-                  child: const Text('How to disconnect'),
+                  child: Text(context.words.optionsHowToDisconnect),
                 )
               else
                 management(),
               Text(
                 c.chat
-                    ? 'Dismissing this reminder won’t revoke access at ChatGPT.'
-                    : 'Dismissing this reminder won’t disable a key at OpenRouter.',
+                    ? context.words.optionsDismissChatgptNote
+                    : context.words.optionsDismissOpenrouterNote,
               ),
               OutlinedButton(
                 onPressed: () => c.run(PersonalAction.acknowledge),
-                child: const Text('Dismiss warning'),
+                child: Text(context.words.optionsDismissWarning),
               ),
             ] else if (reply.removable) ...[
               OutlinedButton(
@@ -232,25 +231,22 @@ class _DeviceControlsState extends State<DeviceControls> {
                         c.chat ? PersonalAction.revoke : PersonalAction.remove,
                       ),
                 child: Text(
-                  c.chat ? 'Sign out and revoke' : 'Remove from this device',
+                  c.chat
+                      ? context.words.optionsSignOutRevoke
+                      : context.words.optionsRemoveFromDevice,
                 ),
               ),
-              if (!c.chat)
-                const Text(
-                  'Removing the local copy leaves the key active at OpenRouter.',
-                ),
+              if (!c.chat) Text(context.words.optionsRemovingLeavesKey),
               if (!busy && !widget.reviewOnly) management(),
             ] else if (!widget.reviewOnly) ...[
-              text(
-                'For eligible adults. Your sign-in stays on this device. Connecting won’t send reading data.',
-                14,
-                color: muted,
-              ),
+              text(context.words.optionsConnectEligible, 14, color: muted),
               gap(12),
               FilledButton(
                 onPressed: () => c.run(PersonalAction.connect),
                 child: Text(
-                  c.chat ? 'Continue with ChatGPT' : 'Connect OpenRouter',
+                  c.chat
+                      ? context.words.optionsContinueChatgpt
+                      : context.words.optionsConnectOpenrouter,
                 ),
               ),
             ],
@@ -268,6 +264,10 @@ class _DeviceControlsState extends State<DeviceControls> {
             : 'https://openrouter.ai/settings/keys',
       ),
     ),
-    child: Text(c.chat ? 'Manage usage' : 'Manage keys'),
+    child: Text(
+      c.chat
+          ? context.words.optionsManageUsage
+          : context.words.optionsManageKeys,
+    ),
   );
 }

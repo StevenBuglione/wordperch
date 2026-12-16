@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'chat/reader_pane.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -153,7 +154,7 @@ class _WordState extends State<_Word> {
               ),
             ),
             circle(
-              'Close word',
+              context.words.clientCloseWord,
               Icons.close,
               () => Navigator.pop(context),
               flat: true,
@@ -163,10 +164,19 @@ class _WordState extends State<_Word> {
         gap(10),
         SegmentedButton<int>(
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 0, label: Text('Define')),
-            ButtonSegment(value: 1, label: Text('Translate')),
-            ButtonSegment(value: 2, label: Text('Mentions')),
+          segments: [
+            ButtonSegment(
+              value: 0,
+              label: Text(context.words.readerWordTabDefine),
+            ),
+            ButtonSegment(
+              value: 1,
+              label: Text(context.words.readerWordTabTranslate),
+            ),
+            ButtonSegment(
+              value: 2,
+              label: Text(context.words.readerXrayMentionsShort),
+            ),
           ],
           selected: {tab},
           onSelectionChanged: (v) {
@@ -198,9 +208,18 @@ class _WordState extends State<_Word> {
           alignment: WrapAlignment.center,
           children: [
             if (widget.session.reader.canAsk)
-              action('Ask', null, () => done('ask')),
-            action(busy ? 'Saving…' : 'Save word', null, save),
-            action('Highlight', null, () => done('note'), primary: true),
+              action(context.words.appTabAsk, null, () => done('ask')),
+            action(
+              busy ? context.words.commonSaving : context.words.readerWordSave,
+              null,
+              save,
+            ),
+            action(
+              context.words.readerOriginalHighlight,
+              null,
+              () => done('note'),
+              primary: true,
+            ),
           ],
         ),
       ],
@@ -217,8 +236,8 @@ class _WordState extends State<_Word> {
         gap(8),
         text(
           data['definedBy'] == 'dictionary'
-              ? 'Server dictionary'
-              : 'Defined by your server’s AI',
+              ? context.words.readerWordServerDictionary
+              : context.words.readerWordDefinedByAi,
           13,
           color: muted,
         ),
@@ -239,9 +258,9 @@ class _WordState extends State<_Word> {
     children: [
       text(
         data['upTo'] == null
-            ? 'Start reading to see mentions.'
+            ? context.words.clientStartReadingToSeeMentions
             : data['count'] == 0
-            ? 'No mentions yet.'
+            ? context.words.clientNoMentionsYet
             : '${data['count']} mentions · First in chapter ${data['firstChapter']}',
         16,
         color: muted,
@@ -279,7 +298,11 @@ class _WordState extends State<_Word> {
                   if (data['sentenceTranslation'] case final String sentence)
                     text(sentence, 17, book: true, height: 1.4),
                   gap(8),
-                  text('Translated by your server’s AI', 13, color: muted),
+                  text(
+                    context.words.readerWordTranslatedByAi,
+                    13,
+                    color: muted,
+                  ),
                 ] else
                   text(
                     data['translateReason'] as String? ??
@@ -296,12 +319,12 @@ class _WordState extends State<_Word> {
           },
         )
       else
-        text('Pick a language. This device remembers it.', 16, color: muted),
+        text(context.words.readerWordPickLanguage, 16, color: muted),
       gap(12),
       TextField(
         controller: languageSearch,
-        decoration: const InputDecoration(
-          labelText: 'Find a language',
+        decoration: InputDecoration(
+          labelText: context.words.readerWordFindLanguage,
           prefixIcon: Icon(Icons.search),
         ),
       ),
@@ -314,7 +337,11 @@ class _WordState extends State<_Word> {
             (e) => e.key == term || e.value.toLowerCase().contains(term),
           );
           if (matches.isEmpty) {
-            return text('No matching languages', 15, color: muted);
+            return text(
+              context.words.clientNoMatchingLanguages,
+              15,
+              color: muted,
+            );
           }
           return Wrap(
             spacing: 8,

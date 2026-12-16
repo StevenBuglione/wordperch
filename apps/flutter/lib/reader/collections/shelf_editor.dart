@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -122,15 +123,17 @@ class _ShelfEditor extends State<ShelfEditor> {
                     TextFormField(
                       initialValue: draft.name,
                       onChanged: (v) => draft.name = v,
-                      decoration: const InputDecoration(labelText: 'Name'),
+                      decoration: InputDecoration(
+                        labelText: context.words.settingsName,
+                      ),
                     ),
                     gap(16),
                     TextFormField(
                       initialValue: draft.description,
                       onChanged: (v) => draft.description = v,
                       maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Description (optional)',
+                      decoration: InputDecoration(
+                        labelText: context.words.libraryShelfDescription,
                       ),
                     ),
                     if (widget.smart) ...[
@@ -156,7 +159,7 @@ class _ShelfEditor extends State<ShelfEditor> {
                       ),
                     ],
                     gap(20),
-                    const Text('Sort by'),
+                    Text(context.words.settingsSortBy),
                     gap(6),
                     Wrap(
                       spacing: 8,
@@ -175,16 +178,16 @@ class _ShelfEditor extends State<ShelfEditor> {
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       value: draft.home,
-                      title: const Text('Show on Home'),
+                      title: Text(context.words.libraryMenuShowHome),
                       onChanged: (v) => setState(() => draft.home = v),
                     ),
                     if (!widget.smart)
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: draft.shared,
-                        title: const Text('Share with your household'),
-                        subtitle: const Text(
-                          'Other readers can see books they have access to.',
+                        title: Text(context.words.libraryShelfShare),
+                        subtitle: Text(
+                          context.words.clientOtherReadersCanSeeBooksTheyHave,
                         ),
                         onChanged: (v) => setState(() => draft.shared = v),
                       ),
@@ -194,7 +197,7 @@ class _ShelfEditor extends State<ShelfEditor> {
                     if (saving)
                       const LinearProgressIndicator()
                     else
-                      action('Save', Icons.check, save),
+                      action(context.words.commonSave, Icons.check, save),
                     gap(28),
                   ],
                 ),

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/companion_practice.dart';
 import '../../data/computer_links.dart' show samplePassage;
@@ -61,7 +62,7 @@ class _CompanionPanelState extends State<CompanionPanel> {
               Semantics(
                 header: true,
                 child: text(
-                  'Practice with your computer',
+                  context.words.settingsPracticeComputer,
                   tv ? 26 : 17,
                   bold: true,
                 ),
@@ -104,10 +105,10 @@ class _CompanionPanelState extends State<CompanionPanel> {
               gap(tv ? 18 : 12),
               action(
                 idle
-                    ? 'Request sample'
+                    ? context.words.optionsCompanionRequest
                     : request.waiting
-                    ? 'Cancel request'
-                    : 'Done',
+                    ? context.words.optionsCompanionCancel
+                    : context.words.commonDone,
                 null,
                 idle ? request.start : close,
                 primary: !request.waiting,

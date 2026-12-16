@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
 import 'package:flutter/material.dart';
@@ -53,13 +54,13 @@ class _DevicesPage extends State<DevicesPage> {
           title: Text('$label ${target["name"]}?'),
           content: Text(
             device == null
-                ? 'This TV will be able to show your library and reading position.'
-                : 'This TV will need a new code to connect again.',
+                ? context.words.clientThisTVWillBeAbleToShow
+                : context.words.clientThisTVWillNeedANewCode,
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancel'),
+              child: Text(context.words.commonCancel),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, true),
@@ -84,7 +85,7 @@ class _DevicesPage extends State<DevicesPage> {
         toast(
           context,
           e is ApiFailure && e.status == 404
-              ? 'No TV is waiting with that code. Check the code on your TV.'
+              ? context.words.clientNoTVIsWaitingWithThatCode
               : humanError(e),
         );
       }
@@ -95,24 +96,31 @@ class _DevicesPage extends State<DevicesPage> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Devices',
+    context.words.settingsSectionDevices,
     Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 540),
         child: ListView(
           padding: const EdgeInsets.all(22),
           children: [
-            text('Connect TV', 26, book: true),
+            text(context.words.clientConnectTV, 26, book: true),
             gap(16),
             TextField(
               controller: field,
               enabled: !busy,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Code on your TV'),
+              decoration: InputDecoration(
+                labelText: context.words.clientCodeOnYourTV,
+              ),
               onSubmitted: (_) => approve(),
             ),
             gap(12),
-            action('Review device', Icons.tv, approve, primary: true),
+            action(
+              context.words.clientReviewDevice,
+              Icons.tv,
+              approve,
+              primary: true,
+            ),
             gap(26),
             Pending(
               list,
@@ -122,7 +130,7 @@ class _DevicesPage extends State<DevicesPage> {
                     ListTile(
                       leading: const Icon(Icons.tv),
                       title: Text(d['name'] as String),
-                      subtitle: const Text('Remote'),
+                      subtitle: Text(context.words.settingsRemote),
                       onTap: busy
                           ? null
                           : () => showRemote(
@@ -133,7 +141,7 @@ class _DevicesPage extends State<DevicesPage> {
                             ),
                       trailing: TextButton(
                         onPressed: busy ? null : () => approve(d),
-                        child: const Text('Disconnect'),
+                        child: Text(context.words.settingsDisconnect),
                       ),
                     ),
                 ],

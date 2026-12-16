@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
@@ -126,17 +127,17 @@ class _DestinationsState extends State<Destinations> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      AccountGroup('Add an automation', [
+      AccountGroup(context.words.settingsAddAutomationTitle, [
         for (final target in widget.targets)
           ListTile(
             title: Text(target['label'] as String),
             subtitle: Text(_about(target)),
             trailing: Text(
               target['available'] == false
-                  ? 'Off'
+                  ? context.words.commonOff
                   : target == chosen
-                  ? 'Cancel'
-                  : 'Set up',
+                  ? context.words.commonCancel
+                  : context.words.settingsSetUp,
             ),
             onTap: target['available'] == false
                 ? null
@@ -145,7 +146,7 @@ class _DestinationsState extends State<Destinations> {
           ),
       ]),
       if (chosen case final target?) ...[
-        AccountGroup('What to send', [
+        AccountGroup(context.words.settingsWhatToSend, [
           for (final kind in (target['events'] as List).cast<String>())
             SwitchListTile.adaptive(
               title: Text(eventLabel(kind)),
@@ -159,7 +160,7 @@ class _DestinationsState extends State<Destinations> {
               }),
             ),
         ]),
-        AccountGroup('Details', [
+        AccountGroup(context.words.settingsDetails, [
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -168,9 +169,9 @@ class _DestinationsState extends State<Destinations> {
                 TextField(
                   controller: name,
                   maxLength: 60,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
-                    hintText: 'Book club',
+                  decoration: InputDecoration(
+                    labelText: context.words.settingsName,
+                    hintText: context.words.clientBookClub,
                     counterText: '',
                   ),
                 ),
@@ -204,7 +205,7 @@ class _DestinationsState extends State<Destinations> {
                   alignment: Alignment.centerRight,
                   child: OutlinedButton(
                     onPressed: events.isEmpty ? null : () => save(target),
-                    child: const Text('Add automation'),
+                    child: Text(context.words.settingsAddAutomation),
                   ),
                 ),
               ],

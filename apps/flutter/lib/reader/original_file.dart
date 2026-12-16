@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -21,7 +22,7 @@ class _OriginalFile extends State<OriginalFile> {
       final uri = await ReaderExports(widget.api).original(widget.book);
       if (!mounted) return;
       await openDownload(uri);
-      if (mounted) toast(context, 'The original file is downloading.');
+      if (mounted) toast(context, context.words.libraryBookOriginalDownloading);
     } catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -37,10 +38,8 @@ class _OriginalFile extends State<OriginalFile> {
             child: CircularProgressIndicator(),
           )
         : const Icon(Icons.file_download_outlined),
-    title: const Text('Download original'),
-    subtitle: const Text(
-      'The file as your library keeps it, with its own layout, to open in another app.',
-    ),
+    title: Text(context.words.libraryBookDownloadOriginal),
+    subtitle: Text(context.words.libraryBookOriginalNote),
     onTap: busy ? null : download,
   );
 }

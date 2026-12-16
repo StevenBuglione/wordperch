@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../components.dart';
@@ -10,7 +11,9 @@ class CopyValue extends StatelessWidget {
       await Clipboard.setData(ClipboardData(text: value));
       if (context.mounted) toast(context, '$name copied.');
     } catch (_) {
-      if (context.mounted) toast(context, 'Select the text to copy it.');
+      if (context.mounted) {
+        toast(context, context.words.clientSelectTheTextToCopyIt);
+      }
     }
   }
 
@@ -60,14 +63,14 @@ Future<void> revealOnce(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(help),
-        if (login != null) CopyValue('Username', login),
+        if (login != null) CopyValue(context.words.settingsUsername, login),
         CopyValue(field, value),
       ],
     ),
     actions: [
       FilledButton(
         onPressed: () => Navigator.pop(c),
-        child: const Text('Done'),
+        child: Text(context.words.commonDone),
       ),
     ],
   ),

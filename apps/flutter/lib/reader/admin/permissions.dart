@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -85,9 +86,9 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
     children: [
       Row(
         children: [
-          Expanded(child: text('Permissions', 22, bold: true)),
+          Expanded(child: text(context.words.adminPermissions, 22, bold: true)),
           IconButton(
-            tooltip: 'Close',
+            tooltip: context.words.commonClose,
             onPressed: saving ? null : () => Navigator.pop(context),
             icon: const Icon(Icons.close),
           ),
@@ -114,12 +115,12 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section('Libraries'),
+        section(context.words.adminPlaceLibraries),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('All their libraries'),
-          subtitle: const Text(
-            'Includes new libraries available to this reader.',
+          title: Text(context.words.adminPermissionsAllLibraries),
+          subtitle: Text(
+            context.words.clientIncludesNewLibrariesAvailableToThisReader,
           ),
           value: selected == null,
           onChanged: (v) =>
@@ -141,10 +142,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
               },
             ),
         if (value['librariesAvailable'] == false)
-          const Text(
-            'Kavita could not list these libraries. The saved choice still applies.',
-          ),
-        section('Allowed'),
+          Text(context.words.clientKavitaCouldNotListTheseLibrariesThe),
+        section(context.words.adminPermissionsAllowed),
         for (final permission in accessRights.entries)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -152,9 +151,13 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             value: rights[permission.key] != false,
             onChanged: (v) => put(permission.key, v),
           ),
-        section('AI request limits'),
+        section(context.words.adminPermissionsLimits),
         for (final option in limitOptions.entries) ...[
-          Text(option.key == 'dailyRequests' ? 'Each day' : 'Each month'),
+          Text(
+            option.key == 'dailyRequests'
+                ? context.words.adminPermissionsEachDay
+                : context.words.adminPermissionsEachMonth,
+          ),
           actions([
             for (final n in <int?>{...option.value, rights[option.key] as int?})
               ChoiceChip(
@@ -176,7 +179,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             Text('${usage['uncertain']} unconfirmed'),
         ],
         if (!validLimits(rights))
-          const Text('The daily limit cannot exceed the monthly limit.'),
+          Text(context.words.clientTheDailyLimitCannotExceedTheMonthly),
         actions([
           FilledButton(
             onPressed: dirty && !saving && validLimits(rights)
@@ -186,10 +189,10 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                     exit: true,
                   )
                 : null,
-            child: const Text('Save permissions'),
+            child: Text(context.words.clientSavePermissions),
           ),
         ]),
-        section('Sign-in'),
+        section(context.words.adminColumnSignIn),
         if (value['setBy'] == 'groups')
           Text('Managed by groups · ${listText(value['groups'])}'),
         if (value['setBy'] == 'owner' && value['oidcLinked'] == true)
@@ -198,7 +201,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
               onPressed: saving
                   ? null
                   : () => save(Operation.useGroupPermissions),
-              child: const Text('Use group permissions'),
+              child: Text(context.words.clientUseGroupPermissions),
             ),
           ]),
         if (email.isNotEmpty) SelectableText(email),
@@ -207,15 +210,19 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
             onPressed: saving
                 ? null
                 : () async {
-                    final v = await ownerForm(context, 'Sign-in email', [
-                      OwnerField(
-                        'email',
-                        'Email',
-                        value: email,
-                        optional: true,
-                        hint: 'Leave blank to clear the saved email.',
-                      ),
-                    ]);
+                    final v = await ownerForm(
+                      context,
+                      context.words.adminSignInEmail,
+                      [
+                        OwnerField(
+                          'email',
+                          context.words.clientEmail,
+                          value: email,
+                          optional: true,
+                          hint: 'Leave blank to clear the saved email.',
+                        ),
+                      ],
+                    );
                     if (v != null && mounted) {
                       await save(
                         Operation.setReaderSignInEmail,
@@ -225,14 +232,14 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
                       );
                     }
                   },
-            child: const Text('Sign-in email'),
+            child: Text(context.words.adminSignInEmail),
           ),
           if (value['oidcLinked'] == true)
             TextButton(
               onPressed: saving
                   ? null
                   : () => save(Operation.unlinkReaderProviderAccount),
-              child: const Text('Unlink'),
+              child: Text(context.words.adminUnlink),
             ),
         ]),
         if (failure != null) Text(failure!),

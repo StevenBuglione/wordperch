@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../domain/narration.dart';
 import '../kit.dart';
@@ -18,7 +19,7 @@ Future<void> listenSpeed(BuildContext c, ListenController player) async {
     Builder(
       builder: (ctx) => Column(
         children: [
-          text('Playback speed', 20, bold: true),
+          text(c.words.readerGesturesPlaybackSpeed, 20, bold: true),
           for (final v in listenRates)
             ListTile(
               title: Text('${v.toStringAsFixed(1)}×'),
@@ -39,7 +40,7 @@ Future<void> listenSleep(BuildContext c, ListenController player) async {
     Builder(
       builder: (ctx) => Column(
         children: [
-          text('Sleep timer', 20, bold: true),
+          text(c.words.readerListenSleepTimer, 20, bold: true),
           for (final v in listenTimers)
             ListTile(
               title: Text(sleepLabel(v)),
@@ -116,7 +117,7 @@ class _VoicesState extends State<_Voices> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      text('Voice', 20, bold: true),
+      text(context.words.settingsSectionVoice, 20, bold: true),
       if (message != null) text(message!, 16, color: muted),
       voice(null),
       Pending(

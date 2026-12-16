@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
 import '../components.dart';
@@ -53,9 +54,9 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
               padding: const EdgeInsets.all(18),
               children: [
                 if (!c.chat)
-                  const ListTile(
+                  ListTile(
                     leading: Icon(Icons.key_outlined),
-                    title: Text('Personal credits'),
+                    title: Text(context.words.clientPersonalCredits),
                   ),
                 DeviceControls(c),
                 DeviceCapabilities(

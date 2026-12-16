@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../kit.dart';
@@ -106,7 +107,7 @@ class _Passage extends State<Passage> {
                     if (widget.open == null) ...[
                       gap(7),
                       text(
-                        'Waiting for its place in a changed book',
+                        context.words.notesHighlightsWaiting,
                         tv ? 21 : 14,
                         color: soft,
                       ),

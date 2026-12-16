@@ -1,0 +1,1374 @@
+{
+  "client1Note": {
+    "en": "1 note",
+    "es": "1 nota"
+  },
+  "client1Place": {
+    "en": "1 place",
+    "es": "1 posición"
+  },
+  "clientAIAccountsAndPermissions": {
+    "en": "AI accounts and permissions",
+    "es": "Cuentas y permisos de IA"
+  },
+  "clientAPluginRunsForYouOnlyWhile": {
+    "en": "A plugin runs for you only while it’s on. Turning one off stops it at once. What it stored stays on your server.",
+    "es": "Un complemento solo se ejecuta mientras está activado. Al desactivarlo se detiene de inmediato. Sus datos se quedan en tu servidor."
+  },
+  "clientAa": {
+    "en": "Aa",
+    "es": "Aa"
+  },
+  "clientAcceptedFreeModelsMayKeepWhatYou": {
+    "en": "Accepted. Free models may keep what you send.",
+    "es": "Aceptado. Los modelos gratuitos pueden conservar lo que envíes."
+  },
+  "clientAccounts": {
+    "en": "Accounts",
+    "es": "Cuentas"
+  },
+  "clientAddAGenre": {
+    "en": "Add a genre",
+    "es": "Añadir un género"
+  },
+  "clientAddBookmark": {
+    "en": "Add bookmark",
+    "es": "Añadir marcador"
+  },
+  "clientAddFinishDate": {
+    "en": "Add finish date",
+    "es": "Añadir fecha de finalización"
+  },
+  "clientAddFont": {
+    "en": "Add font",
+    "es": "Añadir fuente"
+  },
+  "clientAddGenre": {
+    "en": "Add genre",
+    "es": "Añadir género"
+  },
+  "clientAddNote": {
+    "en": "Add note",
+    "es": "Añadir nota"
+  },
+  "clientAddProvider": {
+    "en": "Add provider",
+    "es": "Añadir proveedor"
+  },
+  "clientAddedToTheLibrary": {
+    "en": "Added to the library",
+    "es": "Añadido a la biblioteca"
+  },
+  "clientAdminPages": {
+    "en": "Admin pages",
+    "es": "Páginas de administración"
+  },
+  "clientAdministration": {
+    "en": "Administration",
+    "es": "Administración"
+  },
+  "clientAfterThisChange": {
+    "en": "After this change",
+    "es": "Tras este cambio"
+  },
+  "clientAllow": {
+    "en": "Allow",
+    "es": "Permitir"
+  },
+  "clientAnEarlierVersionWasSavedYourCurrent": {
+    "en": "An earlier version was saved. Your current text is still here.",
+    "es": "Se guardó una versión anterior. Tu texto actual sigue aquí."
+  },
+  "clientAnotherDeviceSavedADifferentPlaceWhich": {
+    "en": "Another device saved a different place. Which one do you want to keep?",
+    "es": "Otro dispositivo guardó una posición diferente. ¿Cuál quieres conservar?"
+  },
+  "clientApproveAndInstall": {
+    "en": "Approve and install",
+    "es": "Aprobar e instalar"
+  },
+  "clientApproveAndUpdate": {
+    "en": "Approve and update",
+    "es": "Aprobar y actualizar"
+  },
+  "clientAudioOffTextOnly": {
+    "en": "Audio: Off, text only",
+    "es": "Audio desactivado, solo texto"
+  },
+  "clientAudioThisDeviceSSpeaker": {
+    "en": "Audio: This device's speaker",
+    "es": "Audio del altavoz de este dispositivo"
+  },
+  "clientBackChannelLogoutURI": {
+    "en": "Back-channel logout URI",
+    "es": "URI de cierre de sesión por canal posterior"
+  },
+  "clientBookActions": {
+    "en": "Book actions",
+    "es": "Acciones del libro"
+  },
+  "clientBookClub": {
+    "en": "Book club",
+    "es": "Club de lectura"
+  },
+  "clientBookDetails": {
+    "en": "Book details",
+    "es": "Detalles del libro"
+  },
+  "clientBooksAppearHereAsYouRead": {
+    "en": "Books appear here as you read.",
+    "es": "Los libros aparecerán aquí a medida que leas."
+  },
+  "clientCSV": {
+    "en": "CSV",
+    "es": "CSV"
+  },
+  "clientChangeFreeModel": {
+    "en": "Change free model",
+    "es": "Cambiar modelo gratuito"
+  },
+  "clientChangeRetention": {
+    "en": "Change retention",
+    "es": "Cambiar el periodo de conservación"
+  },
+  "clientChapterProgress": {
+    "en": "Chapter progress",
+    "es": "Progreso del capítulo"
+  },
+  "clientCheckTheDestinationWithoutSendingYourReading": {
+    "en": "Check the destination without sending your reading.",
+    "es": "Comprueba el destino sin enviar tus datos de lectura."
+  },
+  "clientCheckTheNameDatesAndTags": {
+    "en": "Check the name, dates and tags.",
+    "es": "Revisa el nombre, las fechas y las etiquetas."
+  },
+  "clientChoosingBooksSendsTheirTextToYour": {
+    "en": "Choosing books sends their text to your server’s own model. Nothing leaves your server.",
+    "es": "Al elegir libros, se envía su texto al modelo de tu servidor. Nada sale de tu servidor."
+  },
+  "clientClearHistory": {
+    "en": "Clear history",
+    "es": "Borrar historial"
+  },
+  "clientCloseActivity": {
+    "en": "Close activity",
+    "es": "Cerrar actividad"
+  },
+  "clientCloseAdministration": {
+    "en": "Close administration",
+    "es": "Cerrar administración"
+  },
+  "clientCloseBook": {
+    "en": "Close book",
+    "es": "Cerrar libro"
+  },
+  "clientCloseSearch": {
+    "en": "Close search",
+    "es": "Cerrar búsqueda"
+  },
+  "clientCloseWord": {
+    "en": "Close word",
+    "es": "Cerrar palabra"
+  },
+  "clientCloseXRay": {
+    "en": "Close X-Ray",
+    "es": "Cerrar X-Ray"
+  },
+  "clientClosestPassage": {
+    "en": "Closest passage",
+    "es": "Pasaje más cercano"
+  },
+  "clientCodeOnYourTV": {
+    "en": "Code on your TV",
+    "es": "Código del televisor"
+  },
+  "clientCompareWith": {
+    "en": "Compare with",
+    "es": "Comparar con"
+  },
+  "clientConnectAnAIAccountOnYourPhone": {
+    "en": "Connect an AI account on your phone or the web.",
+    "es": "Conecta una cuenta de IA desde el teléfono o la web."
+  },
+  "clientConnectAnAIAppOverMCP": {
+    "en": "Connect an AI app over MCP",
+    "es": "Conectar una aplicación de IA por MCP"
+  },
+  "clientConnectAnotherLibraryAccount": {
+    "en": "Connect another library account.",
+    "es": "Conecta otra cuenta de biblioteca."
+  },
+  "clientConnectTV": {
+    "en": "Connect TV",
+    "es": "Conectar televisor"
+  },
+  "clientConnectYourFirstLibrary": {
+    "en": "Connect your first library",
+    "es": "Conecta tu primera biblioteca"
+  },
+  "clientConnections": {
+    "en": "Connections",
+    "es": "Conexiones"
+  },
+  "clientContactAdministrator": {
+    "en": "Contact administrator",
+    "es": "Contactar con el administrador"
+  },
+  "clientContinueYourQuiz": {
+    "en": "Continue your quiz?",
+    "es": "¿Continuar el cuestionario?"
+  },
+  "clientCopyItIntoYourScriptNowYour": {
+    "en": "Copy it into your script now. Your server keeps only a fingerprint.",
+    "es": "Cópiala ahora en tu script. El servidor solo conserva una huella digital."
+  },
+  "clientCouldnTCopyTheAnswer": {
+    "en": "Couldn’t copy the answer.",
+    "es": "No se pudo copiar la respuesta."
+  },
+  "clientCouldnTCopyTheCode": {
+    "en": "Couldn’t copy the code.",
+    "es": "No se pudo copiar el código."
+  },
+  "clientCouldnTLoadThePage": {
+    "en": "Couldn’t load the page.",
+    "es": "No se pudo cargar la página."
+  },
+  "clientCouldnTLoadYourNotesTryAgain": {
+    "en": "Couldn’t load your notes. Try again in a moment.",
+    "es": "No se pudieron cargar tus notas. Vuelve a intentarlo en un momento."
+  },
+  "clientCouldnTOpenTheLink": {
+    "en": "Couldn’t open the link.",
+    "es": "No se pudo abrir el enlace."
+  },
+  "clientCouldnTOpenTheSignInPage": {
+    "en": "Couldn’t open the sign-in page.",
+    "es": "No se pudo abrir la página de inicio de sesión."
+  },
+  "clientCouldnTSaveThisPlace": {
+    "en": "Couldn’t save this place",
+    "es": "No se pudo guardar esta posición"
+  },
+  "clientCouldnTVerifyTheKeyCheckIt": {
+    "en": "Couldn’t verify the key. Check it and try again.",
+    "es": "No se pudo verificar la clave. Revísala e inténtalo de nuevo."
+  },
+  "clientCountTheTextUpToYourSaved": {
+    "en": "Count the text up to your saved place as read to include it in X-Ray.",
+    "es": "Marca como leído el texto hasta tu posición guardada para incluirlo en X-Ray."
+  },
+  "clientCreateInvitation": {
+    "en": "Create invitation",
+    "es": "Crear invitación"
+  },
+  "clientCurrentChapter": {
+    "en": "Current chapter",
+    "es": "Capítulo actual"
+  },
+  "clientDeleteNote": {
+    "en": "Delete note",
+    "es": "Eliminar nota"
+  },
+  "clientDeleteThisCollection": {
+    "en": "Delete this collection?",
+    "es": "¿Eliminar esta colección?"
+  },
+  "clientDeleteThisNote": {
+    "en": "Delete this note?",
+    "es": "¿Eliminar esta nota?"
+  },
+  "clientDeleteThisSmartShelf": {
+    "en": "Delete this smart shelf?",
+    "es": "¿Eliminar esta estantería inteligente?"
+  },
+  "clientDiscardThisDraft": {
+    "en": "Discard this draft?",
+    "es": "¿Descartar este borrador?"
+  },
+  "clientDisconnectTV": {
+    "en": "Disconnect TV",
+    "es": "Desconectar televisor"
+  },
+  "clientDisplaySettingsWillLastUntilYouClose": {
+    "en": "Display settings will last until you close this book.",
+    "es": "Los ajustes de visualización se mantendrán hasta que cierres este libro."
+  },
+  "clientDoneSettingUp": {
+    "en": "Done setting up",
+    "es": "Terminar configuración"
+  },
+  "clientDropCaps": {
+    "en": "Drop caps",
+    "es": "Letras capitulares"
+  },
+  "clientEachReaderSignsInSeparately": {
+    "en": "Each reader signs in separately.",
+    "es": "Cada lector inicia sesión por separado."
+  },
+  "clientEarlierEdition": {
+    "en": "Earlier edition",
+    "es": "Edición anterior"
+  },
+  "clientEditProvider": {
+    "en": "Edit provider",
+    "es": "Editar proveedor"
+  },
+  "clientEligibleModelsCanReadImagesAndReply": {
+    "en": "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.",
+    "es": "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes."
+  },
+  "clientEmail": {
+    "en": "Email",
+    "es": "Correo electrónico"
+  },
+  "clientEnableTheOperatorPlanFirst": {
+    "en": "Enable the operator plan first.",
+    "es": "Activa primero el plan del operador."
+  },
+  "clientEnterAChapterNumberAboveZero": {
+    "en": "Enter a chapter number above zero.",
+    "es": "Introduce un número de capítulo mayor que cero."
+  },
+  "clientEverythingIsRunningNormally": {
+    "en": "Everything is running normally.",
+    "es": "Todo funciona con normalidad."
+  },
+  "clientExplainSample": {
+    "en": "Explain sample",
+    "es": "Explicar ejemplo"
+  },
+  "clientFaster": {
+    "en": "Faster",
+    "es": "Más rápido"
+  },
+  "clientFillInBothPartsBeforeSaving": {
+    "en": "Fill in both parts before saving.",
+    "es": "Completa los dos campos antes de guardar."
+  },
+  "clientFilterNotes": {
+    "en": "Filter notes",
+    "es": "Filtrar notas"
+  },
+  "clientFindATitle": {
+    "en": "Find a title",
+    "es": "Buscar un título"
+  },
+  "clientFindByName": {
+    "en": "Find by name",
+    "es": "Buscar por nombre"
+  },
+  "clientFindInBook": {
+    "en": "Find in book",
+    "es": "Buscar en el libro"
+  },
+  "clientFinishOnAnotherDevice": {
+    "en": "Finish on another device?",
+    "es": "¿Terminar en otro dispositivo?"
+  },
+  "clientFinishOnPhone": {
+    "en": "Finish on phone",
+    "es": "Terminar en el teléfono"
+  },
+  "clientFitPage": {
+    "en": "Fit page",
+    "es": "Ajustar a la página"
+  },
+  "clientFitWidth": {
+    "en": "Fit width",
+    "es": "Ajustar al ancho"
+  },
+  "clientFootnote": {
+    "en": "Footnote",
+    "es": "Nota al pie"
+  },
+  "clientForANotesAppSuchAsObsidian": {
+    "en": "For a notes app such as Obsidian. Each passage is quoted with your notes and tags.",
+    "es": "Para una aplicación de notas como Obsidian. Cada pasaje aparece citado junto a tus notas y etiquetas."
+  },
+  "clientForASpreadsheetEachRowIncludesThe": {
+    "en": "For a spreadsheet. Each row includes the book, chapter, note, tags and dates.",
+    "es": "Para una hoja de cálculo. Cada fila incluye el libro, el capítulo, la nota, las etiquetas y las fechas."
+  },
+  "clientForThisDeviceYouCanChooseAnother": {
+    "en": "For this device. You can choose another typeface for each book.",
+    "es": "Para este dispositivo. Puedes elegir otra fuente para cada libro."
+  },
+  "clientFreeThroughOpenRouterNothingIsChargedTo": {
+    "en": "Free through OpenRouter. Nothing is charged to you. It answers one request at a time, so an answer may wait its turn.",
+    "es": "Gratis a través de OpenRouter. No se te cobrará nada. Solo se responde a una solicitud a la vez, por lo que quizás tengas que esperar tu turno."
+  },
+  "clientFreezeHome": {
+    "en": "Freeze Home",
+    "es": "Fijar Inicio"
+  },
+  "clientFrom": {
+    "en": "From",
+    "es": "Desde"
+  },
+  "clientFromYourTV": {
+    "en": "From your TV",
+    "es": "Desde tu televisor"
+  },
+  "clientFurtherOnAnotherDevice": {
+    "en": "Further on another device",
+    "es": "Más adelante en otro dispositivo"
+  },
+  "clientGenresOrTags": {
+    "en": "Genres or tags",
+    "es": "Géneros o etiquetas"
+  },
+  "clientGetAKeyAtOpenRouter": {
+    "en": "Get a key at OpenRouter",
+    "es": "Obtener una clave en OpenRouter"
+  },
+  "clientGroupName": {
+    "en": "Group name",
+    "es": "Nombre del grupo"
+  },
+  "clientHideNotes": {
+    "en": "Hide notes",
+    "es": "Ocultar notas"
+  },
+  "clientHistory": {
+    "en": "History",
+    "es": "Historial"
+  },
+  "clientIHaveAnInvitation": {
+    "en": "I have an invitation",
+    "es": "Tengo una invitación"
+  },
+  "clientIMDone": {
+    "en": "I’m done",
+    "es": "He terminado"
+  },
+  "clientIncludesNewLibrariesAvailableToThisReader": {
+    "en": "Includes new libraries available to this reader.",
+    "es": "Incluye las nuevas bibliotecas disponibles para este lector."
+  },
+  "clientInstallPlugin": {
+    "en": "Install plugin",
+    "es": "Instalar complemento"
+  },
+  "clientInstalledPluginsWillStayOnTheServer": {
+    "en": "Installed plugins will stay on the server.",
+    "es": "Los complementos instalados se quedarán en el servidor."
+  },
+  "clientInterruptions": {
+    "en": "Interruptions",
+    "es": "Interrupciones"
+  },
+  "clientInviteReader": {
+    "en": "Invite reader",
+    "es": "Invitar a un lector"
+  },
+  "clientInviteYourFirstReader": {
+    "en": "Invite your first reader.",
+    "es": "Invita a tu primer lector."
+  },
+  "clientItsBooksStayInYourLibrary": {
+    "en": "Its books stay in your library.",
+    "es": "Los libros se quedarán en tu biblioteca."
+  },
+  "clientItsBooksWillLeaveYourShelvesUntil": {
+    "en": "Its books will leave your shelves until you connect it again.",
+    "es": "Sus libros desaparecerán de tus estanterías hasta que vuelvas a conectarla."
+  },
+  "clientJustifyText": {
+    "en": "Justify text",
+    "es": "Justificar texto"
+  },
+  "clientKavitaAPIKey": {
+    "en": "Kavita API key",
+    "es": "Clave de API de Kavita"
+  },
+  "clientKavitaAccount": {
+    "en": "Kavita account",
+    "es": "Cuenta de Kavita"
+  },
+  "clientKavitaCouldNotListTheseLibrariesThe": {
+    "en": "Kavita could not list these libraries. The saved choice still applies.",
+    "es": "Kavita no pudo mostrar estas bibliotecas. Se sigue usando la selección guardada."
+  },
+  "clientKeepThisEditionUntilYouUnfreezeIt": {
+    "en": "Keep this edition until you unfreeze it.",
+    "es": "Mantener esta edición hasta que dejes de fijarla."
+  },
+  "clientKeepThisPassageInNotebookUnderFrom": {
+    "en": "Keep this passage in Notebook under “From your TV” for your phone, tablet or computer.",
+    "es": "Guarda este pasaje en Cuaderno, en «Desde tu televisor», para usarlo en el teléfono, la tableta o el ordenador."
+  },
+  "clientKeepUnplaced": {
+    "en": "Keep unplaced",
+    "es": "Dejar sin ubicar"
+  },
+  "clientLeaveAGoalBlankToRemoveIt": {
+    "en": "Leave a goal blank to remove it.",
+    "es": "Deja un objetivo en blanco para eliminarlo."
+  },
+  "clientLeaveWithoutSaving": {
+    "en": "Leave without saving",
+    "es": "Salir sin guardar"
+  },
+  "clientLendItToSomeoneInYourHousehold": {
+    "en": "Lend it to someone in your household for 21 days. They read it here and can’t download it. They can renew once and keep their own notes. You can ask for it back at any time.",
+    "es": "Préstalo a alguien de tu hogar durante 21 días. Podrá leerlo aquí sin descargarlo, renovar el préstamo una vez y conservar sus propias notas. Puedes pedir que te lo devuelva en cualquier momento."
+  },
+  "clientLetAnAIAppLookUpYour": {
+    "en": "Let an AI app look up your books, notes and reading.",
+    "es": "Permite que una aplicación de IA consulte tus libros, notas y lecturas."
+  },
+  "clientLetYourScriptsReadYourLibraryNotes": {
+    "en": "Let your scripts read your library, notes and progress, or add notes.",
+    "es": "Permite que tus scripts lean tu biblioteca, notas y progreso, o añadan notas."
+  },
+  "clientLetsTheAgentAddNotesAndBookmarks": {
+    "en": "Lets the agent add notes and bookmarks. Off, it can only read.",
+    "es": "Permite que el asistente añada notas y marcadores. Si lo desactivas, solo podrá leer."
+  },
+  "clientLibraryAPIKey": {
+    "en": "Library API key",
+    "es": "Clave de API de la biblioteca"
+  },
+  "clientLibraryName": {
+    "en": "Library name",
+    "es": "Nombre de la biblioteca"
+  },
+  "clientLibraryOffline": {
+    "en": "Library offline",
+    "es": "Biblioteca sin conexión"
+  },
+  "clientLibraryPreview": {
+    "en": "Library preview",
+    "es": "Vista previa de la biblioteca"
+  },
+  "clientLibraryUpdatesAndQuietHours": {
+    "en": "Library, updates and quiet hours",
+    "es": "Biblioteca, novedades y horario de silencio"
+  },
+  "clientLinkYourOwnAccountToSeeIts": {
+    "en": "Link your own account to see its books on your shelves.",
+    "es": "Vincula tu cuenta para ver sus libros en tus estanterías."
+  },
+  "clientLoadMore": {
+    "en": "Load more",
+    "es": "Cargar más"
+  },
+  "clientLoansLast21DaysAndCanBe": {
+    "en": "Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.",
+    "es": "Los préstamos duran 21 días y se pueden renovar una vez. Los lectores leen en este servidor sin descargar el libro. Si desactivas esta opción, todos los préstamos terminarán de inmediato. Los lectores conservarán sus notas y posiciones."
+  },
+  "clientLookUp": {
+    "en": "Look up",
+    "es": "Consultar"
+  },
+  "clientMakeDefault": {
+    "en": "Make default",
+    "es": "Usar por defecto"
+  },
+  "clientMarkAPlaceWithTheBookmarkAbove": {
+    "en": "Mark a place with the bookmark above the page.",
+    "es": "Marca una posición con el marcador que hay encima de la página."
+  },
+  "clientMarkAllAsRead": {
+    "en": "Mark all as read",
+    "es": "Marcar todo como leído"
+  },
+  "clientMarkdown": {
+    "en": "Markdown",
+    "es": "Markdown"
+  },
+  "clientMerge": {
+    "en": "Merge",
+    "es": "Combinar"
+  },
+  "clientMergeTheseNotes": {
+    "en": "Merge these notes?",
+    "es": "¿Combinar estas notas?"
+  },
+  "clientMonth": {
+    "en": "Month",
+    "es": "Mes"
+  },
+  "clientMoreBooks": {
+    "en": "More books",
+    "es": "Más libros"
+  },
+  "clientNeverAPaidModelWhateverCreditYour": {
+    "en": "Never a paid model, whatever credit your key has. Free models may keep and use what you send.",
+    "es": "Nunca se usará un modelo de pago, sea cual sea el saldo de tu clave. Los modelos gratuitos pueden conservar y usar lo que envíes."
+  },
+  "clientNewAdministratorKey": {
+    "en": "New administrator key",
+    "es": "Nueva clave de administrador"
+  },
+  "clientNextPassage": {
+    "en": "Next passage",
+    "es": "Pasaje siguiente"
+  },
+  "clientNextSentence": {
+    "en": "Next sentence",
+    "es": "Frase siguiente"
+  },
+  "clientNoAIAccountIsConnected": {
+    "en": "No AI account is connected.",
+    "es": "No hay ninguna cuenta de IA conectada."
+  },
+  "clientNoActiveKeys": {
+    "en": "No active keys.",
+    "es": "No hay claves activas."
+  },
+  "clientNoBookmarksYet": {
+    "en": "No bookmarks yet.",
+    "es": "Aún no hay marcadores."
+  },
+  "clientNoConnectedModelIsAvailableForThis": {
+    "en": "No connected model is available for this account.",
+    "es": "No hay ningún modelo conectado disponible para esta cuenta."
+  },
+  "clientNoDatesYet": {
+    "en": "No dates yet.",
+    "es": "Aún no hay fechas."
+  },
+  "clientNoFeedbackYet": {
+    "en": "No feedback yet.",
+    "es": "Aún no hay comentarios."
+  },
+  "clientNoJobsYet": {
+    "en": "No jobs yet.",
+    "es": "Aún no hay tareas."
+  },
+  "clientNoMatches": {
+    "en": "No matches.",
+    "es": "Sin coincidencias."
+  },
+  "clientNoMatchingLanguages": {
+    "en": "No matching languages",
+    "es": "No hay idiomas que coincidan"
+  },
+  "clientNoMatchingNotes": {
+    "en": "No matching notes.",
+    "es": "No hay notas que coincidan."
+  },
+  "clientNoMentionsYet": {
+    "en": "No mentions yet.",
+    "es": "Aún no hay menciones."
+  },
+  "clientNoPairedDevices": {
+    "en": "No paired devices.",
+    "es": "No hay dispositivos vinculados."
+  },
+  "clientNoPassagesAvailable": {
+    "en": "No passages available.",
+    "es": "No hay pasajes disponibles."
+  },
+  "clientNoPassagesNeedReview": {
+    "en": "No passages need review.",
+    "es": "No hay pasajes pendientes de revisión."
+  },
+  "clientNoPermissionsRequested": {
+    "en": "No permissions requested.",
+    "es": "No se han solicitado permisos."
+  },
+  "clientNoPluginsInstalled": {
+    "en": "No plugins installed.",
+    "es": "No hay complementos instalados."
+  },
+  "clientNoReadersYet": {
+    "en": "No readers yet.",
+    "es": "Aún no hay lectores."
+  },
+  "clientNoReadingActivityFromAI": {
+    "en": "No reading activity from AI.",
+    "es": "La IA aún no ha leído nada."
+  },
+  "clientNoReadingListsYet": {
+    "en": "No reading lists yet.",
+    "es": "Aún no hay listas de lectura."
+  },
+  "clientNoSavedBooksTurnOnKeepOn": {
+    "en": "No saved books. Turn on Keep on this device in a book's Details to read it offline.",
+    "es": "No hay libros guardados. Activa Conservar en este dispositivo en los detalles del libro para leerlo sin conexión."
+  },
+  "clientNoSuggestionsRightNow": {
+    "en": "No suggestions right now.",
+    "es": "No hay sugerencias por ahora."
+  },
+  "clientNoTVIsWaitingWithThatCode": {
+    "en": "No TV is waiting with that code. Check the code on your TV.",
+    "es": "No hay ningún televisor esperando con ese código. Comprueba el código en tu televisor."
+  },
+  "clientNoTitlesFound": {
+    "en": "No titles found.",
+    "es": "No se encontraron títulos."
+  },
+  "clientNoUnfinishedNotesFromYourTV": {
+    "en": "No unfinished notes from your TV.",
+    "es": "No hay notas pendientes del televisor."
+  },
+  "clientNotebookTools": {
+    "en": "Notebook tools",
+    "es": "Herramientas del cuaderno"
+  },
+  "clientNothingIsRunning": {
+    "en": "Nothing is running.",
+    "es": "No hay tareas en ejecución."
+  },
+  "clientNothingToArrange": {
+    "en": "Nothing to arrange.",
+    "es": "No hay nada que ordenar."
+  },
+  "clientNothingUpNextChooseReadNextFrom": {
+    "en": "Nothing up next. Choose Read next from a book’s menu.",
+    "es": "No hay nada en la cola. Elige Leer después en el menú de un libro."
+  },
+  "clientOlderEntriesMayBePermanentlyRemovedAcross": {
+    "en": "Older entries may be permanently removed across your devices.",
+    "es": "Es posible que las entradas más antiguas se eliminen de forma permanente en todos tus dispositivos."
+  },
+  "clientOnAllYourDevices": {
+    "en": "On all your devices",
+    "es": "En todos tus dispositivos"
+  },
+  "clientOpenAdministration": {
+    "en": "Open administration",
+    "es": "Abrir administración"
+  },
+  "clientOpenBooksInThemeAndTextSize": {
+    "en": "Open books in, theme and text size",
+    "es": "Modo de apertura, tema y tamaño del texto"
+  },
+  "clientOpenLibrary": {
+    "en": "Open library",
+    "es": "Abrir biblioteca"
+  },
+  "clientOpenRouterModelID": {
+    "en": "OpenRouter model ID",
+    "es": "ID del modelo de OpenRouter"
+  },
+  "clientOpenSourceLicenses": {
+    "en": "Open source licenses",
+    "es": "Licencias de código abierto"
+  },
+  "clientOpenTheSetupAddressInABrowser": {
+    "en": "Open the setup address in a browser or scan this code with another device.",
+    "es": "Abre la dirección de configuración en un navegador o escanea este código con otro dispositivo."
+  },
+  "clientOpenWeb": {
+    "en": "Open web",
+    "es": "Abrir la web"
+  },
+  "clientOriginalPages": {
+    "en": "Original pages",
+    "es": "Páginas originales"
+  },
+  "clientOtherDevice": {
+    "en": "Other device",
+    "es": "Otro dispositivo"
+  },
+  "clientOtherReadersCanSeeBooksTheyHave": {
+    "en": "Other readers can see books they have access to.",
+    "es": "Los demás lectores pueden ver los libros a los que tienen acceso."
+  },
+  "clientPageLayout": {
+    "en": "Page layout",
+    "es": "Diseño de página"
+  },
+  "clientPartOfThisChapterHasnTBeen": {
+    "en": "Part of this chapter hasn’t been read. It stays incomplete.",
+    "es": "Queda una parte del capítulo sin leer. El capítulo seguirá incompleto."
+  },
+  "clientPassageSentToNotebook": {
+    "en": "Passage sent to Notebook.",
+    "es": "Pasaje enviado al cuaderno."
+  },
+  "clientPersonalCredits": {
+    "en": "Personal credits",
+    "es": "Créditos personales"
+  },
+  "clientPluginRegistries": {
+    "en": "Plugin registries",
+    "es": "Registros de complementos"
+  },
+  "clientPreferences": {
+    "en": "Preferences",
+    "es": "Preferencias"
+  },
+  "clientPreparationJobs": {
+    "en": "Preparation jobs",
+    "es": "Tareas de preparación"
+  },
+  "clientPreparationScheduled": {
+    "en": "Preparation scheduled",
+    "es": "Preparación programada"
+  },
+  "clientPreparationStarted": {
+    "en": "Preparation started",
+    "es": "Preparación iniciada"
+  },
+  "clientPreviousPassage": {
+    "en": "Previous passage",
+    "es": "Pasaje anterior"
+  },
+  "clientPreviousSentence": {
+    "en": "Previous sentence",
+    "es": "Frase anterior"
+  },
+  "clientPublicSigningKey": {
+    "en": "Public signing key",
+    "es": "Clave pública de firma"
+  },
+  "clientReadFurtherOnAnotherDevice": {
+    "en": "Read further on another device?",
+    "es": "¿Has leído más en otro dispositivo?"
+  },
+  "clientReadNext": {
+    "en": "Read next",
+    "es": "Leer después"
+  },
+  "clientReadersLinkTheirOwnAccounts": {
+    "en": "Readers link their own accounts",
+    "es": "Los lectores vinculan sus propias cuentas"
+  },
+  "clientReadersWillNoLongerBeAbleTo": {
+    "en": "Readers will no longer be able to use it for sign-in.",
+    "es": "Los lectores ya no podrán usarlo para iniciar sesión."
+  },
+  "clientReadingAccount": {
+    "en": "Reading account",
+    "es": "Cuenta de lectura"
+  },
+  "clientReadingActivity": {
+    "en": "Reading activity",
+    "es": "Actividad de lectura"
+  },
+  "clientReadingGoals": {
+    "en": "Reading goals",
+    "es": "Objetivos de lectura"
+  },
+  "clientReadingMode": {
+    "en": "Reading mode",
+    "es": "Modo de lectura"
+  },
+  "clientReadingPositionsAndNotesWillBeKept": {
+    "en": "Reading positions and notes will be kept.",
+    "es": "Se conservarán las posiciones de lectura y las notas."
+  },
+  "clientRecentRefusals": {
+    "en": "Recent refusals",
+    "es": "Rechazos recientes"
+  },
+  "clientRegistryURL": {
+    "en": "Registry URL",
+    "es": "URL del registro"
+  },
+  "clientRemoveDownloadsFromThisDevice": {
+    "en": "Remove downloads from this device?",
+    "es": "¿Eliminar las descargas de este dispositivo?"
+  },
+  "clientRemoveFinishConfirm": {
+    "en": "Remove finish?",
+    "es": "¿Eliminar la fecha de finalización?"
+  },
+  "clientRemoveFinish": {
+    "en": "Remove finish",
+    "es": "Eliminar fecha de finalización"
+  },
+  "clientRemoveIdentityProvider": {
+    "en": "Remove identity provider?",
+    "es": "¿Eliminar el proveedor de identidad?"
+  },
+  "clientRemoveRegistry": {
+    "en": "Remove registry?",
+    "es": "¿Eliminar el registro?"
+  },
+  "clientReopeningYourReview": {
+    "en": "Reopening your review…",
+    "es": "Abriendo tu repaso…"
+  },
+  "clientReplay": {
+    "en": "Replay",
+    "es": "Volver a reproducir"
+  },
+  "clientReportABookIssue": {
+    "en": "Report a book issue",
+    "es": "Informar de un problema con el libro"
+  },
+  "clientRequiresAServerModel": {
+    "en": "Requires a server model.",
+    "es": "Requiere un modelo en el servidor."
+  },
+  "clientResetZoom": {
+    "en": "Reset zoom",
+    "es": "Restablecer zoom"
+  },
+  "clientRestore": {
+    "en": "Restore",
+    "es": "Restaurar"
+  },
+  "clientRestoreThisVersion": {
+    "en": "Restore this version?",
+    "es": "¿Restaurar esta versión?"
+  },
+  "clientRestricted": {
+    "en": "Restricted",
+    "es": "Restringido"
+  },
+  "clientRetryThisGrade": {
+    "en": "Retry this grade",
+    "es": "Volver a enviar esta calificación"
+  },
+  "clientReviewCards": {
+    "en": "Review cards",
+    "es": "Repasar tarjetas"
+  },
+  "clientReviewDevice": {
+    "en": "Review device",
+    "es": "Revisar dispositivo"
+  },
+  "clientReviewPassage": {
+    "en": "Review passage",
+    "es": "Revisar pasaje"
+  },
+  "clientReviewPassages": {
+    "en": "Review passages",
+    "es": "Revisar pasajes"
+  },
+  "clientSaveGoals": {
+    "en": "Save goals",
+    "es": "Guardar objetivos"
+  },
+  "clientSavePermissions": {
+    "en": "Save permissions",
+    "es": "Guardar permisos"
+  },
+  "clientSaveThisNoteBeforeOpeningItsHistory": {
+    "en": "Save this note before opening its history.",
+    "es": "Guarda la nota antes de abrir su historial."
+  },
+  "clientSavedOnTheServer": {
+    "en": "Saved on the server",
+    "es": "Guardado en el servidor"
+  },
+  "clientScannedPagesSupportBookmarksOnly": {
+    "en": "Scanned pages support bookmarks only.",
+    "es": "Las páginas escaneadas solo admiten marcadores."
+  },
+  "clientScopeThisBookOnly": {
+    "en": "Scope: This book only",
+    "es": "Solo este libro"
+  },
+  "clientScriptsUsingThisKeyWillLoseAccess": {
+    "en": "Scripts using this key will lose access.",
+    "es": "Los scripts que usan esta clave perderán el acceso."
+  },
+  "clientScrollLeft": {
+    "en": "Scroll left",
+    "es": "Desplazar a la izquierda"
+  },
+  "clientScrollRight": {
+    "en": "Scroll right",
+    "es": "Desplazar a la derecha"
+  },
+  "clientSearchNotes": {
+    "en": "Search notes",
+    "es": "Buscar notas"
+  },
+  "clientSelectAPassageWhileReadingToKeep": {
+    "en": "Select a passage while reading to keep your first note.",
+    "es": "Selecciona un pasaje mientras lees para guardar tu primera nota."
+  },
+  "clientSelectTheTextToCopyIt": {
+    "en": "Select the text to copy it.",
+    "es": "Selecciona el texto para copiarlo."
+  },
+  "clientSendPassage": {
+    "en": "Send passage",
+    "es": "Enviar pasaje"
+  },
+  "clientSending": {
+    "en": "Sending…",
+    "es": "Enviando…"
+  },
+  "clientSentToYourAdministrator": {
+    "en": "Sent to your administrator.",
+    "es": "Enviado al administrador."
+  },
+  "clientServerCode": {
+    "en": "Server code",
+    "es": "Código del servidor"
+  },
+  "clientServerName": {
+    "en": "Server name",
+    "es": "Nombre del servidor"
+  },
+  "clientShortenAskHistory": {
+    "en": "Shorten Ask history?",
+    "es": "¿Acortar el historial de Preguntar?"
+  },
+  "clientShortenThisAnnotationTo8000Characters": {
+    "en": "Shorten this annotation to 8,000 characters.",
+    "es": "Acorta esta anotación a 8000 caracteres."
+  },
+  "clientShowAnswer": {
+    "en": "Show answer",
+    "es": "Mostrar respuesta"
+  },
+  "clientShowNotes": {
+    "en": "Show notes",
+    "es": "Mostrar notas"
+  },
+  "clientSignInAsAReaderToPrepare": {
+    "en": "Sign in as a reader to prepare books.",
+    "es": "Inicia sesión como lector para preparar libros."
+  },
+  "clientSignInAsTheOwnerToManage": {
+    "en": "Sign in as the owner to manage this server.",
+    "es": "Inicia sesión como propietario para administrar este servidor."
+  },
+  "clientSlower": {
+    "en": "Slower",
+    "es": "Más despacio"
+  },
+  "clientSpeedLimit": {
+    "en": "Speed limit",
+    "es": "Límite de velocidad"
+  },
+  "clientStartReadingToSeeMentions": {
+    "en": "Start reading to see mentions.",
+    "es": "Empieza a leer para ver menciones."
+  },
+  "clientStartReadingToSeePeopleAndPlaces": {
+    "en": "Start reading to see people and places here.",
+    "es": "Empieza a leer para ver aquí los personajes y los lugares."
+  },
+  "clientStayHere": {
+    "en": "Stay here",
+    "es": "Quedarme aquí"
+  },
+  "clientStillLoadingYourCardsTryAgainIn": {
+    "en": "Still loading your cards. Try again in a moment.",
+    "es": "Tus tarjetas aún se están cargando. Vuelve a intentarlo en un momento."
+  },
+  "clientStorageIsNearlyFullCheckTheDisk": {
+    "en": "Storage is nearly full. Check the disk on your server.",
+    "es": "El almacenamiento está casi lleno. Revisa el disco del servidor."
+  },
+  "clientSuggestions": {
+    "en": "Suggestions",
+    "es": "Sugerencias"
+  },
+  "clientSystemHealth": {
+    "en": "System health",
+    "es": "Estado del sistema"
+  },
+  "clientTTFOTFWOFFOrWOFF2UpTo": {
+    "en": "TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.",
+    "es": "TTF, OTF, WOFF o WOFF2 de hasta 10 MB cada una. Añade solo fuentes que tengas derecho a usar. Se guardan en tu servidor y solo tú tienes acceso a ellas."
+  },
+  "clientTestedForExplain": {
+    "en": "Tested for Explain",
+    "es": "Probado para Explicar"
+  },
+  "clientTextImagesAndRecordedAudioDependOn": {
+    "en": "Text, images and recorded audio depend on the model and route. Live conversation requires separate support.",
+    "es": "El texto, las imágenes y el audio grabado dependen del modelo y la ruta. La conversación en directo requiere compatibilidad adicional."
+  },
+  "clientTextView": {
+    "en": "Text view",
+    "es": "Vista de texto"
+  },
+  "clientThatPassageIsNoLongerInThis": {
+    "en": "That passage is no longer in this edition.",
+    "es": "Ese pasaje ya no está en esta edición."
+  },
+  "clientTheDailyLimitCannotExceedTheMonthly": {
+    "en": "The daily limit cannot exceed the monthly limit.",
+    "es": "El límite diario no puede superar el mensual."
+  },
+  "clientTheFileWillBeRemovedFromYour": {
+    "en": "The file will be removed from your server and your devices. Books using it fall back to Newsreader.",
+    "es": "El archivo se eliminará del servidor y de tus dispositivos. Los libros que lo usen volverán a usar Newsreader."
+  },
+  "clientTheHighlightAndItsRevisionsWillAlso": {
+    "en": "The highlight and its revisions will also be removed.",
+    "es": "También se eliminarán el resaltado y sus revisiones."
+  },
+  "clientTheNewVersionWillIncludeBothNotes": {
+    "en": "The new version will include both notes.",
+    "es": "La nueva versión incluirá ambas notas."
+  },
+  "clientTheOriginalBookPassageWillStayIn": {
+    "en": "The original book passage will stay in place.",
+    "es": "Se conservará el pasaje original del libro."
+  },
+  "clientTheOriginalNoteChangedReviewTheLatest": {
+    "en": "The original note changed. Review the latest version.",
+    "es": "La nota original cambió. Revisa la versión más reciente."
+  },
+  "clientThePluginAndItsDataWillBe": {
+    "en": "The plugin and its data will be removed.",
+    "es": "Se eliminarán el complemento y sus datos."
+  },
+  "clientTheServerCouldnTConfirmTheResult": {
+    "en": "The server couldn’t confirm the result.",
+    "es": "El servidor no pudo confirmar el resultado."
+  },
+  "clientThemes": {
+    "en": "Themes",
+    "es": "Temas"
+  },
+  "clientThereAreNoAdditionalLibrariesToConnect": {
+    "en": "There are no additional libraries to connect.",
+    "es": "No hay más bibliotecas que conectar."
+  },
+  "clientThereAreNoMatchesInThisLibrary": {
+    "en": "There are no matches in this library yet.",
+    "es": "Aún no hay coincidencias en esta biblioteca."
+  },
+  "clientThereSNoOneElseInYour": {
+    "en": "There’s no one else in your household to lend it to.",
+    "es": "No hay nadie más en tu hogar a quien prestárselo."
+  },
+  "clientThisAccountHasNoLibraryAccess": {
+    "en": "This account has no library access.",
+    "es": "Esta cuenta no tiene acceso a la biblioteca."
+  },
+  "clientThisAccountIsNoLongerOffered": {
+    "en": "This account is no longer offered.",
+    "es": "Esta cuenta ya no está disponible."
+  },
+  "clientThisAgreementAppliesToAllYourDevices": {
+    "en": "This agreement applies to all your devices. You can withdraw it in Settings.",
+    "es": "Este acuerdo se aplica a todos tus dispositivos. Puedes retirarlo en Ajustes."
+  },
+  "clientThisAnswerDidnTPassWordPerchS": {
+    "en": "This answer didn’t pass WordPerch’s checks. Nothing was saved, and no new request was sent.",
+    "es": "Esta respuesta no superó las comprobaciones de WordPerch. No se guardó nada ni se envió otra solicitud."
+  },
+  "clientThisCardChangedOnAnotherDevice": {
+    "en": "This card changed on another device.",
+    "es": "Esta tarjeta cambió en otro dispositivo."
+  },
+  "clientThisClearsYourSavedPositionAndFinished": {
+    "en": "This clears your saved position and finished mark in WordPerch. Your notes, reading history and Kavita progress stay intact.",
+    "es": "Se borrarán la posición guardada y la marca de finalización en WordPerch. Tus notas, tu historial de lectura y tu progreso en Kavita se conservarán."
+  },
+  "clientThisDevice": {
+    "en": "This device",
+    "es": "Este dispositivo"
+  },
+  "clientThisErasesSavedAskEntriesAndCompleted": {
+    "en": "This erases saved Ask entries and completed AI operations across your devices. Notes and separate chat threads stay in place.",
+    "es": "Se borrarán las consultas guardadas y las operaciones de IA completadas en todos tus dispositivos. Se conservarán las notas y las conversaciones independientes."
+  },
+  "clientThisIsTheLastIssueInYour": {
+    "en": "This is the last issue in your library.",
+    "es": "Este es el último número de tu biblioteca."
+  },
+  "clientThisKeyGrantsServerAdministratorAccessKeep": {
+    "en": "This key grants server administrator access. Keep it private.",
+    "es": "Esta clave da acceso de administrador al servidor. Mantenla en privado."
+  },
+  "clientThisRemovesAFinishFromYourReading": {
+    "en": "This removes a finish from your reading history.",
+    "es": "Se eliminará una fecha de finalización de tu historial de lectura."
+  },
+  "clientThisTVDoesnTAlertNewsWaits": {
+    "en": "This TV doesn't alert. News waits in your Inbox.",
+    "es": "Este televisor no envía avisos. Consulta las novedades en tu bandeja de entrada."
+  },
+  "clientThisTVWillBeAbleToShow": {
+    "en": "This TV will be able to show your library and reading position.",
+    "es": "Este televisor podrá mostrar tu biblioteca y tu posición de lectura."
+  },
+  "clientThisTVWillNeedANewCode": {
+    "en": "This TV will need a new code to connect again.",
+    "es": "Este televisor necesitará otro código para volver a conectarse."
+  },
+  "clientTo": {
+    "en": "To",
+    "es": "Hasta"
+  },
+  "clientTryLoadingBookmarksAgain": {
+    "en": "Try loading bookmarks again",
+    "es": "Volver a cargar los marcadores"
+  },
+  "clientTurnOnPluginsYourServerSOwner": {
+    "en": "Turn on plugins your server’s owner allowed.",
+    "es": "Activa los complementos autorizados por el propietario del servidor."
+  },
+  "clientUnavailableOnThisDevice": {
+    "en": "Unavailable on this device.",
+    "es": "No disponible en este dispositivo."
+  },
+  "clientUnavailableOnThisServer": {
+    "en": "Unavailable on this server.",
+    "es": "No disponible en este servidor."
+  },
+  "clientUnzipItIntoYourVaultEachBook": {
+    "en": "Unzip it into your vault. Each book gets a folder of notes and a page listing them.",
+    "es": "Descomprime el archivo en tu bóveda. Cada libro tendrá una carpeta de notas y una página con la lista de notas."
+  },
+  "clientUptimeMonitor": {
+    "en": "Uptime monitor",
+    "es": "Monitor de disponibilidad"
+  },
+  "clientUseAKavitaAPIKey": {
+    "en": "Use a Kavita API key",
+    "es": "Usar una clave de API de Kavita"
+  },
+  "clientUseAPassword": {
+    "en": "Use a password",
+    "es": "Usar una contraseña"
+  },
+  "clientUseDeviceDefaults": {
+    "en": "Use device defaults",
+    "es": "Usar los ajustes del dispositivo"
+  },
+  "clientUseGroupPermissions": {
+    "en": "Use group permissions",
+    "es": "Usar permisos del grupo"
+  },
+  "clientUseServerSChoice": {
+    "en": "Use server’s choice",
+    "es": "Usar la selección del servidor"
+  },
+  "clientUseTheServerRecoveryCodeIfYou": {
+    "en": "Use the server recovery code if you lose access to your identity provider.",
+    "es": "Si pierdes el acceso al proveedor de identidad, usa el código de recuperación del servidor."
+  },
+  "clientUseTheSharedAccount": {
+    "en": "Use the shared account",
+    "es": "Usar la cuenta compartida"
+  },
+  "clientUseThisPassage": {
+    "en": "Use this passage",
+    "es": "Usar este pasaje"
+  },
+  "clientUseUpTo80Characters": {
+    "en": "Use up to 80 characters.",
+    "es": "Usa un máximo de 80 caracteres."
+  },
+  "clientUseYourPhoneSCamera": {
+    "en": "Use your phone’s camera.",
+    "es": "Usa la cámara de tu teléfono."
+  },
+  "clientVersionHistory": {
+    "en": "Version history",
+    "es": "Historial de versiones"
+  },
+  "clientWaitUntilChapter": {
+    "en": "Wait until chapter",
+    "es": "Esperar hasta el capítulo"
+  },
+  "clientWeek": {
+    "en": "Week",
+    "es": "Semana"
+  },
+  "clientWhatAIHasRead": {
+    "en": "What AI has read",
+    "es": "Qué ha leído la IA"
+  },
+  "clientWhenYourServerSOwnerAllowsA": {
+    "en": "When your server’s owner allows a plugin, it appears here for you to turn on.",
+    "es": "Cuando el propietario del servidor autorice un complemento, aparecerá aquí para que lo actives."
+  },
+  "clientWhilePausedNothingIsSentNewEvents": {
+    "en": "While paused, nothing is sent. New events are sent in order when you resume.",
+    "es": "Durante la pausa no se envía nada. Al reanudar, los eventos nuevos se enviarán en orden."
+  },
+  "clientWhyItMatters": {
+    "en": "Why it matters",
+    "es": "Por qué importa"
+  },
+  "clientWhyThisRow": {
+    "en": "Why this row",
+    "es": "Por qué aparece esta fila"
+  },
+  "clientWordPerchCanTReachYourLibraryWithout": {
+    "en": "WordPerch can’t reach your library without it, so you’ll be signed out on every device. Sign in with Kavita to link it again.",
+    "es": "Sin ella, WordPerch no puede acceder a tu biblioteca y se cerrará tu sesión en todos los dispositivos. Inicia sesión con Kavita para volver a vincularla."
+  },
+  "clientWordsArenTAvailableOnThisPage": {
+    "en": "Words aren’t available on this page.",
+    "es": "Las palabras no están disponibles en esta página."
+  },
+  "clientWriteRowTitlesWithYourServerS": {
+    "en": "Write row titles with your server’s model",
+    "es": "Crear los títulos de las filas con el modelo de tu servidor"
+  },
+  "clientYear": {
+    "en": "Year",
+    "es": "Año"
+  },
+  "clientYouCanKeepItsSavedDataFor": {
+    "en": "You can keep its saved data for a future installation. Deleting data is permanent.",
+    "es": "Puedes conservar los datos guardados para otra instalación. Si los eliminas, no podrás recuperarlos."
+  },
+  "clientYouReCaughtUp": {
+    "en": "You’re caught up.",
+    "es": "Estás al día."
+  },
+  "clientYouVeAlreadyReviewedThisChoiceYou": {
+    "en": "You’ve already reviewed this choice. You can return to your TV.",
+    "es": "Ya has revisado esta opción. Puedes volver al televisor."
+  },
+  "clientYouVeRenewedItOnceAlready": {
+    "en": "You’ve renewed it once already.",
+    "es": "Ya lo has renovado una vez."
+  },
+  "clientYourCurrentNoteWillRemainInVersion": {
+    "en": "Your current note will remain in version history.",
+    "es": "La nota actual seguirá en el historial de versiones."
+  },
+  "clientYourLibrary": {
+    "en": "Your library",
+    "es": "Tu biblioteca"
+  },
+  "clientYourLibraryIsEmpty": {
+    "en": "Your library is empty.",
+    "es": "Tu biblioteca está vacía."
+  },
+  "clientYourLibraryIsOffline": {
+    "en": "Your library is offline.",
+    "es": "Tu biblioteca está sin conexión."
+  },
+  "clientYourPlaceChanged": {
+    "en": "Your place changed",
+    "es": "Tu posición ha cambiado"
+  },
+  "clientYourPlaceChangedAgain": {
+    "en": "Your place changed again.",
+    "es": "Tu posición ha vuelto a cambiar."
+  },
+  "clientYourPlaceChangedOnAnotherDevice": {
+    "en": "Your place changed on another device.",
+    "es": "Tu posición cambió en otro dispositivo."
+  },
+  "clientYourReadingServerStoresThisKeyTo": {
+    "en": "Your reading server stores this key to access this library for you.",
+    "es": "Tu servidor de lectura guarda esta clave para acceder a la biblioteca en tu nombre."
+  },
+  "clientYourReadingTypefaces": {
+    "en": "Your reading typefaces",
+    "es": "Tus fuentes de lectura"
+  },
+  "clientYourReply": {
+    "en": "Your reply",
+    "es": "Tu respuesta"
+  },
+  "clientYourServerCanTAnswerWithThis": {
+    "en": "Your server can’t answer with this account yet.",
+    "es": "Tu servidor aún no puede responder con esta cuenta."
+  },
+  "clientYourServerSOwnerHasTurnedLending": {
+    "en": "Your server’s owner has turned lending off.",
+    "es": "El propietario del servidor ha desactivado los préstamos."
+  },
+  "clientZoomIn": {
+    "en": "Zoom in",
+    "es": "Ampliar"
+  }
+}

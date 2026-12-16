@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/catalog.dart';
@@ -91,10 +92,10 @@ class _ShelfPageView extends State<ShelfPageView> {
     final ok = await confirmChange(
       context,
       shelf?['kind'] == 'smart'
-          ? 'Delete this smart shelf?'
-          : 'Delete this collection?',
-      'Its books stay in your library.',
-      'Delete',
+          ? context.words.clientDeleteThisSmartShelf
+          : context.words.clientDeleteThisCollection,
+      context.words.clientItsBooksStayInYourLibrary,
+      context.words.settingsDelete,
     );
     if (!ok || !mounted || busy) return;
     setState(() => busy = true);
@@ -183,10 +184,22 @@ class _ShelfPageView extends State<ShelfPageView> {
                         spacing: 10,
                         runSpacing: 8,
                         children: [
-                          action('Edit', Icons.edit_outlined, edit),
+                          action(
+                            context.words.libraryHomeEdit,
+                            Icons.edit_outlined,
+                            edit,
+                          ),
                           if ((info['books'] as int? ?? 0) > 1)
-                            action('Arrange', Icons.swap_vert, arrange),
-                          action('Delete', Icons.delete_outline, delete),
+                            action(
+                              context.words.libraryShelfArrange,
+                              Icons.swap_vert,
+                              arrange,
+                            ),
+                          action(
+                            context.words.settingsDelete,
+                            Icons.delete_outline,
+                            delete,
+                          ),
                         ],
                       ),
                     ],
@@ -209,7 +222,7 @@ class _ShelfPageView extends State<ShelfPageView> {
                       )
                     : cursor != null
                     ? action(
-                        'Show more',
+                        context.words.libraryShowMore,
                         Icons.expand_more,
                         () => load(more: true),
                       )

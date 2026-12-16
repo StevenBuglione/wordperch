@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
@@ -52,7 +53,7 @@ class _ParagraphSaveState extends State<ParagraphSave> {
             child: Semantics(
               liveRegion: true,
               child: text(
-                busy ? 'Saving…' : 'Saved',
+                busy ? context.words.commonSaving : context.words.studySaved,
                 tv ? 24 : 16,
                 color: muted,
               ),

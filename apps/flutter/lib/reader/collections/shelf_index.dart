@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
@@ -96,11 +97,19 @@ class ShelfIndex extends StatelessWidget {
               spacing: 10,
               runSpacing: 8,
               children: [
-                action('New collection', Icons.add, () => create(false)),
-                action('New smart shelf', Icons.add, () => create(true)),
+                action(
+                  context.words.libraryShelfNewCollection,
+                  Icons.add,
+                  () => create(false),
+                ),
+                action(
+                  context.words.libraryShelfNewSmart,
+                  Icons.add,
+                  () => create(true),
+                ),
                 if (mine.length > 1)
                   action(
-                    'Arrange shelves',
+                    context.words.libraryShelfArrangeShelves,
                     Icons.swap_vert,
                     () => showPage<void>(context, Arrange(session)),
                   ),
@@ -111,16 +120,20 @@ class ShelfIndex extends StatelessWidget {
               padding: const EdgeInsets.only(top: 24),
               child: Notice(
                 lists
-                    ? 'No reading lists yet.'
+                    ? context.words.clientNoReadingListsYet
                     : tv
-                    ? 'Make collections and smart shelves on your phone, tablet or browser. They show here too.'
-                    : 'A collection holds the books you choose, in your order. A smart shelf fills itself from rules, such as unread mysteries under four hours.',
+                    ? context.words.libraryShelfNoneTv
+                    : context.words.libraryShelfNoneNote,
               ),
             ),
           for (final row in mine) tile(row),
           if (shared.isNotEmpty) ...[
             gap(20),
-            text('Shared with you', d.couch ? 26 : 19, bold: true),
+            text(
+              context.words.libraryShelfSharedWithYou,
+              d.couch ? 26 : 19,
+              bold: true,
+            ),
             for (final row in shared) tile(row),
           ],
         ],

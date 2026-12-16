@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -21,17 +22,19 @@ class OwnerSettings extends StatelessWidget {
       final settings = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          section('Server'),
+          section(context.words.adminServer),
           panel([
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(name),
-              subtitle: const Text('Server name'),
+              subtitle: Text(context.words.clientServerName),
               trailing: const Icon(Icons.edit_outlined),
               onTap: () async {
-                final input = await ownerForm(c, 'Server name', [
-                  OwnerField('name', 'Name', value: name),
-                ]);
+                final input = await ownerForm(
+                  c,
+                  context.words.clientServerName,
+                  [OwnerField('name', context.words.adminName, value: name)],
+                );
                 if (input != null && input['name'] != name) update(input);
               },
             ),
@@ -39,10 +42,10 @@ class OwnerSettings extends StatelessWidget {
             Text('Version ${overview["version"]}'),
             Text('Kavita · ${overview["kavitaOrigin"] ?? "Not connected"}'),
           ]),
-          section('Signing in'),
+          section(context.words.adminSigningIn),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Show covers behind sign-in'),
+            title: Text(context.words.adminCoversToggle),
             subtitle: Text(
               'Display covers on sign-in and TV pairing. ${overview["signInCovers"] ?? 0} so far.',
             ),
@@ -50,7 +53,7 @@ class OwnerSettings extends StatelessWidget {
             onChanged: (v) => update({'signInCovers': v}),
           ),
           section(
-            'Offline copies',
+            context.words.adminOfflineCopies,
             '${used.toStringAsFixed(2)} of $size GB used. The server keeps open books and the next in a series available during library outages. It removes the least recently read first and keeps books in progress.',
           ),
           actions([
@@ -63,13 +66,11 @@ class OwnerSettings extends StatelessWidget {
                 },
               ),
           ]),
-          section('Lending'),
+          section(context.words.adminLending),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Readers can lend books'),
-            subtitle: const Text(
-              'Loans last 21 days and can be renewed once. Borrowers read on this server without downloading. Turning this off ends all loans immediately. Borrowers keep their notes and places.',
-            ),
+            title: Text(context.words.adminLendingToggle),
+            subtitle: Text(context.words.clientLoansLast21DaysAndCanBe),
             value: value['lending'] != false,
             onChanged: (v) => update({'lending': v}),
           ),
@@ -79,7 +80,7 @@ class OwnerSettings extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           section(
-            'Owner access',
+            context.words.adminOwnerAccess,
             'If you lose this browser’s owner session, run this on the server host and enter the code on the setup page.',
           ),
           panel([

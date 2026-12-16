@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/study.dart';
@@ -41,7 +42,9 @@ class _RoundEndState extends State<RoundEnd> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           text(
-            hits == total ? 'Perfect round' : 'Quiz complete',
+            hits == total
+                ? context.words.studyQuizPerfect
+                : context.words.studyQuizComplete,
             tv ? 25 : 17,
             color: muted,
             bold: true,
@@ -79,7 +82,7 @@ class _RoundEndState extends State<RoundEnd> {
             runSpacing: 10,
             children: [
               action(
-                'Done',
+                context.words.commonDone,
                 Icons.check,
                 widget.done,
                 primary: true,
@@ -87,7 +90,7 @@ class _RoundEndState extends State<RoundEnd> {
                 first: tv,
               ),
               action(
-                'Another round',
+                context.words.studyAnotherRound,
                 Icons.refresh,
                 () => widget.change({
                   ...widget.request,
@@ -107,7 +110,7 @@ class _RoundEndState extends State<RoundEnd> {
           ),
           if (recent.length > 1) ...[
             gap(20),
-            text('Recent rounds', tv ? 24 : 16, color: muted),
+            text(context.words.studyRecentRounds, tv ? 24 : 16, color: muted),
             gap(6),
             text(
               recent.take(5).toList().reversed.join('   ·   '),
@@ -120,13 +123,9 @@ class _RoundEndState extends State<RoundEnd> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (missed.isEmpty)
-            text(
-              'You answered every question correctly.',
-              tv ? 34 : 24,
-              book: true,
-            )
+            text(context.words.studyQuizAllCorrect, tv ? 34 : 24, book: true)
           else ...[
-            text('Review', tv ? 28 : 19, bold: true),
+            text(context.words.studyReview, tv ? 28 : 19, bold: true),
             for (final q in missed) ...[
               gap(14),
               text(
@@ -144,7 +143,7 @@ class _RoundEndState extends State<RoundEnd> {
                 bold: true,
               ),
               action(
-                'Read passage',
+                context.words.studyReadPassage,
                 Icons.menu_book,
                 () => widget.read(page.sources[q['source'] as int]),
                 tv: tv,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ Future<void> askFromReading(
             Align(
               alignment: Alignment.centerLeft,
               child: circle(
-                'Back to reading',
+                context.words.adminBackToReading,
                 Icons.arrow_back_ios_new,
                 () => Navigator.pop(context),
                 flat: true,
@@ -201,7 +202,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
                       color: Colors.black54,
                       dismissible: !_full,
                       onDismiss: dismiss,
-                      semanticsLabel: 'Close',
+                      semanticsLabel: context.words.commonClose,
                     )
                   : const SizedBox.shrink(),
             ),
@@ -262,11 +263,11 @@ class ReaderAskHostState extends State<ReaderAskHost> {
                             Expanded(child: text(about, 15, lines: 1)),
                             TextButton(
                               onPressed: () => setState(() => _bar = false),
-                              child: const Text('Open'),
+                              child: Text(context.words.aiOpen),
                             ),
                             TextButton(
                               onPressed: dismiss,
-                              child: const Text('Close'),
+                              child: Text(context.words.commonClose),
                             ),
                           ],
                         ),
@@ -312,7 +313,7 @@ class _PaneHeaderState extends State<_PaneHeader> {
       children: [
         if (widget.expand == null)
           IconButton(
-            tooltip: 'Back to reading',
+            tooltip: context.words.adminBackToReading,
             onPressed: widget.close,
             icon: const Icon(Icons.arrow_back_ios_new, size: 18),
           ),
@@ -324,17 +325,17 @@ class _PaneHeaderState extends State<_PaneHeader> {
         ),
         if (widget.expand != null) ...[
           IconButton(
-            tooltip: 'Open full screen',
+            tooltip: context.words.aiOpenFullScreen,
             onPressed: widget.expand,
             icon: const Icon(Icons.open_in_new, size: 18),
           ),
           IconButton(
-            tooltip: 'Minimize',
+            tooltip: context.words.studyMinimize,
             onPressed: widget.minimize,
             icon: const Icon(Icons.remove, size: 18),
           ),
           IconButton(
-            tooltip: 'Close',
+            tooltip: context.words.commonClose,
             onPressed: widget.close,
             icon: const Icon(Icons.close, size: 18),
           ),

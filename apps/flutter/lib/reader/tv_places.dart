@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -70,13 +71,13 @@ Future<void> offerFurther(BuildContext context, ReadingSession reader) async {
   final move = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Further on another device'),
+      title: Text(context.words.clientFurtherOnAnotherDevice),
       content: Text('Chapter $chapter. Select to go there, Back to stay.'),
       actions: [
         FilledButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Go there'),
+          child: Text(context.words.readerChromeGoThere),
         ),
       ],
     ),

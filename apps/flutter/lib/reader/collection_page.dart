@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
@@ -67,7 +68,7 @@ class _CollectionPage extends State<CollectionPage> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     return Subpage(
-      series ? 'Series' : 'Author',
+      series ? context.words.appTabSeries : context.words.librarySortAuthor,
       Pending(request, (group) {
         final q = filter.text.toLowerCase().trim();
         final all = group.books;
@@ -151,8 +152,8 @@ class _CollectionPage extends State<CollectionPage> {
                             gap(16),
                             action(
                               (next ?? reading)!.status == 'reading'
-                                  ? 'Continue reading'
-                                  : 'Read next',
+                                  ? context.words.libraryContinueReading
+                                  : context.words.clientReadNext,
                               Icons.menu_book,
                               () => widget.open((next ?? reading)!),
                               primary: true,
@@ -225,15 +226,17 @@ class _CollectionPage extends State<CollectionPage> {
                     child: TextField(
                       controller: filter,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         prefixIcon: Icon(Icons.search),
-                        hintText: 'Find a title',
+                        hintText: context.words.clientFindATitle,
                       ),
                     ),
                   ),
                 ),
               if (visible.isEmpty)
-                const SliverToBoxAdapter(child: Notice('No titles found.'))
+                SliverToBoxAdapter(
+                  child: Notice(context.words.clientNoTitlesFound),
+                )
               else if (series)
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: d.inset),

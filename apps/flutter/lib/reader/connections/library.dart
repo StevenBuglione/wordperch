@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
 import '../plugins/views.dart';
@@ -33,7 +34,7 @@ class LibraryConnections extends StatelessWidget {
       GrantPage(api, kind, agents: agents),
     );
     return Subpage(
-      'Library and server',
+      context.words.settingsSectionLibrary,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -41,61 +42,56 @@ class LibraryConnections extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              AccountGroup('Connection', [
+              AccountGroup(context.words.settingsConnection, [
                 ListTile(
-                  title: const Text('Server'),
+                  title: Text(context.words.settingsServer),
                   subtitle: Text(api.server.host),
                 ),
                 if (SessionHost.serverChange(context) case final change?)
                   ListTile(
-                    title: const Text('Use a different server'),
-                    subtitle: const Text(
-                      'Signs this device out of the current server.',
-                    ),
+                    title: Text(context.words.settingsUseOtherServer),
+                    subtitle: Text(context.words.settingsUseOtherServerNote),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => changeReaderServer(context, session, change),
                   ),
                 if (personal)
                   destination(
-                    'Your libraries',
-                    'Connect another library account.',
+                    context.words.settingsYourLibraries,
+                    context.words.clientConnectAnotherLibraryAccount,
                     LibraryAccounts(session),
                   ),
               ]),
               if (!session.offline)
                 PluginSurface(PluginViews(api, PluginSlot.settings)),
               if (personal) ...[
-                AccountGroup('Other reading apps', [
-                  grant(
-                    ReaderGrant.app,
-                    'Browse and download your books in another e-reader app with its own password.',
-                  ),
+                AccountGroup(context.words.settingsOtherApps, [
+                  grant(ReaderGrant.app, context.words.settingsReadingAppsNote),
                 ]),
-                AccountGroup('Your plugins', [
+                AccountGroup(context.words.settingsYourPlugins, [
                   destination(
-                    'Plugins',
-                    'Turn on plugins your server’s owner allowed.',
+                    context.words.settingsPlugins,
+                    context.words.clientTurnOnPluginsYourServerSOwner,
                     _PluginList(ReaderPlugins(api)),
                   ),
                 ]),
-                AccountGroup('Your automations', [
+                AccountGroup(context.words.settingsYourAutomations, [
                   destination(
-                    'Automations',
-                    'Send highlights, notes and finished books to an Obsidian folder, Readwise, a webhook or a plugin.',
+                    context.words.settingsAutomations,
+                    context.words.settingsAutomationsNote,
                     Automations(ReaderAutomations(api)),
                   ),
                 ]),
                 if (agents)
-                  AccountGroup('Your AI agents', [
+                  AccountGroup(context.words.settingsYourAgents, [
                     grant(
                       ReaderGrant.agent,
-                      'Let an AI app look up your books, notes and reading.',
+                      context.words.clientLetAnAIAppLookUpYour,
                     ),
                   ]),
-                AccountGroup('Your scripts', [
+                AccountGroup(context.words.settingsYourScripts, [
                   grant(
                     ReaderGrant.script,
-                    'Let your scripts read your library, notes and progress, or add notes.',
+                    context.words.clientLetYourScriptsReadYourLibraryNotes,
                   ),
                 ]),
               ],
@@ -121,18 +117,16 @@ class _PluginList extends StatelessWidget {
   final ReaderPlugins plugins;
   @override
   Widget build(BuildContext context) => AccountPanel(
-    'Plugins',
+    context.words.settingsPlugins,
     plugins.load,
     (c, list, change) => ListView(
       padding: const EdgeInsets.all(18),
       children: [
-        AccountGroup('Plugins your server allows', [
+        AccountGroup(context.words.settingsPluginsAllowed, [
           if (list.isEmpty)
-            const ListTile(
-              title: Text('None yet'),
-              subtitle: Text(
-                'When your server’s owner allows a plugin, it appears here for you to turn on.',
-              ),
+            ListTile(
+              title: Text(context.words.settingsNoneYet),
+              subtitle: Text(context.words.clientWhenYourServerSOwnerAllowsA),
             ),
           for (final row in list)
             SwitchListTile.adaptive(
@@ -151,9 +145,7 @@ class _PluginList extends StatelessWidget {
                   change(() => plugins.choose(list, row['id'] as String, on)),
             ),
         ]),
-        const Text(
-          'A plugin runs for you only while it’s on. Turning one off stops it at once. What it stored stays on your server.',
-        ),
+        Text(context.words.clientAPluginRunsForYouOnlyWhile),
       ],
     ),
   );

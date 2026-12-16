@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -8,13 +9,13 @@ String describe(String value) => switch (value) {
   _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
   _ => value,
 };
-Widget permissions(Json entry) {
+Widget permissions(BuildContext context, Json entry) {
   final grants = (entry['permissions'] as List? ?? []).cast<String>();
   final added = entry['newPermissions'] as List? ?? [];
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (grants.isEmpty) const Text('No permissions requested.'),
+      if (grants.isEmpty) Text(context.words.clientNoPermissionsRequested),
       for (final grant in grants)
         Text('${added.contains(grant) ? "New · " : "• "}${describe(grant)}'),
     ],
@@ -27,14 +28,14 @@ class PluginRegistries extends StatelessWidget {
   Future<void> add(BuildContext c, OwnerSectionState page) async {
     final data = await ownerForm(
       c,
-      'Add registry',
-      const [
-        OwnerField('label', 'Name'),
-        OwnerField('url', 'Registry URL'),
-        OwnerField('key', 'Public signing key'),
+      c.words.adminAddRegistry,
+      [
+        OwnerField('label', c.words.adminName),
+        OwnerField('url', c.words.clientRegistryURL),
+        OwnerField('key', c.words.clientPublicSigningKey),
       ],
       detail: 'Use the publisher’s verified public key.',
-      ok: 'Add registry',
+      ok: c.words.adminAddRegistry,
     );
     if (data != null && c.mounted) {
       await page.send(
@@ -55,14 +56,14 @@ class PluginRegistries extends StatelessWidget {
     (c, data, page) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        section('Plugin registries'),
+        section(context.words.clientPluginRegistries),
         for (final registry in items(data, 'registries'))
           _Registry(registry, page, outer, key: ValueKey(registry['id'])),
         actions([
           TextButton.icon(
             onPressed: () => add(c, page),
             icon: const Icon(Icons.add),
-            label: const Text('Add registry'),
+            label: Text(context.words.adminAddRegistry),
           ),
         ]),
       ],
@@ -112,20 +113,22 @@ class _RegistryState extends State<_Registry> {
     actions([
       OutlinedButton(
         onPressed: open == null ? browse : () => setState(() => open = null),
-        child: Text(open == null ? 'Browse' : 'Close'),
+        child: Text(
+          open == null ? context.words.adminBrowse : context.words.commonClose,
+        ),
       ),
       TextButton(
         onPressed: () async {
           if (await confirm(
             context,
-            'Remove registry?',
-            'Installed plugins will stay on the server.',
-            'Remove',
+            context.words.clientRemoveRegistry,
+            context.words.clientInstalledPluginsWillStayOnTheServer,
+            context.words.commonRemove,
           )) {
             await widget.page.send(Operation.pluginRegistryRemove, path: path);
           }
         },
-        child: const Text('Remove'),
+        child: Text(context.words.commonRemove),
       ),
     ]),
     if (open != null)
@@ -137,7 +140,7 @@ class _RegistryState extends State<_Registry> {
               panel([
                 text('${entry['name']} · ${entry['version']}', 16, bold: true),
                 Text('${entry['publisher']} · ${entry['description'] ?? ""}'),
-                permissions(entry),
+                permissions(context, entry),
                 if (entry['problem'] case final String issue) Text(issue),
                 if (['install', 'update'].contains(entry['action']))
                   actions([
@@ -145,18 +148,18 @@ class _RegistryState extends State<_Registry> {
                       onPressed: () => install(entry),
                       child: Text(
                         entry['action'] == 'install'
-                            ? 'Approve and install'
+                            ? context.words.clientApproveAndInstall
                             : (entry['newPermissions'] as List? ?? []).isEmpty
-                            ? 'Update'
-                            : 'Approve and update',
+                            ? context.words.adminUpdate
+                            : context.words.clientApproveAndUpdate,
                       ),
                     ),
                   ])
                 else
                   Text(
                     entry['action'] == 'installed'
-                        ? 'Installed'
-                        : 'Unavailable',
+                        ? context.words.adminInstalled
+                        : context.words.settingsUnavailable,
                   ),
               ]),
           ],

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/model_usage.dart';
@@ -64,8 +65,8 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
   );
 
   List<Widget> fields(ModelReceipt r) => [
-    fact('Provider', r.providerLabel),
-    fact('Model', r.model),
+    fact(context.words.studyReceiptProvider, r.providerLabel),
+    fact(context.words.studyReceiptModel, r.model),
     if (r.requestedModel != null) ...[
       text(
         'The provider answered with ${r.model}. You chose ${r.requestedModel}.',
@@ -74,33 +75,30 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
       ),
       gap(10),
     ],
-    fact('Tokens', r.tokens ?? 'Not reported'),
-    fact('Cost', r.payment),
-    fact('Result', r.outcome),
+    fact(context.words.studyReceiptTokens, r.tokens ?? 'Not reported'),
+    fact(context.words.studyReceiptCost, r.payment),
+    fact(context.words.studyReceiptResult, r.outcome),
     if (r.uncertain) ...[
-      text('We couldn’t confirm whether this was charged.', 15, color: muted),
+      text(context.words.optionsUncertain, 15, color: muted),
       gap(12),
       FilledButton(
         onPressed: busy ? null : () => check(r),
-        child: Text(busy ? 'Checking…' : 'Check again'),
+        child: Text(
+          busy ? context.words.studyChecking : context.words.studyCheckAgain,
+        ),
       ),
       OutlinedButton(
         onPressed: busy ? null : () => check(r, notCharged: true),
-        child: const Text('Mark as not charged'),
+        child: Text(context.words.studyMarkNotCharged),
       ),
     ] else if (r.resolution == 'not_charged')
       OutlinedButton(
         onPressed: busy ? null : () => check(r, notCharged: false),
-        child: const Text('Undo “not charged”'),
+        child: Text(context.words.studyUndoNotCharged),
       ),
     if (notice != null) Semantics(liveRegion: true, child: text(notice!, 15)),
     gap(8),
-    text(
-      'This record keeps no question, passage or answer, and only you can see it.',
-      13,
-      color: muted,
-      height: 1.4,
-    ),
+    text(context.words.studyReceiptPrivate, 13, color: muted, height: 1.4),
   ];
 
   @override
@@ -153,7 +151,11 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
                         gap(10),
                         Semantics(
                           header: true,
-                          child: text('About this answer', 20, bold: true),
+                          child: text(
+                            context.words.studyAboutAnswer,
+                            20,
+                            bold: true,
+                          ),
                         ),
                         gap(20),
                       ],
@@ -170,19 +172,16 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
                       onPressed: () => setState(() {
                         initial = load();
                       }),
-                      child: const Text('Try again'),
+                      child: Text(context.words.commonTryAgain),
                     ),
                   ] else if (receipt == null)
-                    text(
-                      'There’s no record for this answer. It may have been saved from an earlier request, so nothing new was sent.',
-                      15,
-                    )
+                    text(context.words.studyReceiptNone, 15)
                   else
                     ...fields(receipt),
                   gap(12),
                   OutlinedButton(
                     onPressed: busy ? null : close,
-                    child: const Text('Done'),
+                    child: Text(context.words.commonDone),
                   ),
                 ],
               ),

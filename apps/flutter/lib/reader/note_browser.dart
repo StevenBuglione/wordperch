@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -43,7 +44,7 @@ class NoteBrowser extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              text('Show', 22, bold: true),
+              text(context.words.notesShow, 22, bold: true),
               gap(12),
               for (final item in NoteFilter.values)
                 ListTile(
@@ -56,7 +57,7 @@ class NoteBrowser extends StatelessWidget {
                 ),
               const Divider(),
               ListTile(
-                title: const Text('All books'),
+                title: Text(context.words.notesAllBooks),
                 selected: index.book == null,
                 onTap: () => choose(index.filter, null),
               ),
@@ -84,7 +85,7 @@ class NoteBrowser extends StatelessWidget {
           children: [
             Expanded(
               child: text(
-                'Notebook',
+                context.words.appTabNotes,
                 tv
                     ? 48
                     : d.mobile
@@ -100,12 +101,12 @@ class NoteBrowser extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             PopupMenuButton<String>(
-              tooltip: 'Notebook tools',
+              tooltip: context.words.clientNotebookTools,
               onSelected: tool,
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'review',
-                  child: Text('Review cards'),
+                  child: Text(context.words.clientReviewCards),
                 ),
                 if (!display) ...[
                   if (index.book == null || index.exportBook != null)
@@ -113,24 +114,24 @@ class NoteBrowser extends StatelessWidget {
                       value: 'export',
                       child: Text(
                         index.book == null
-                            ? 'Export all books'
-                            : 'Export this book',
+                            ? context.words.notesExportAll
+                            : context.words.notesExportBook,
                       ),
                     ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'drafts',
-                    child: Text('From your TV'),
+                    child: Text(context.words.clientFromYourTV),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'suggestions',
-                    child: Text('Suggestions'),
+                    child: Text(context.words.clientSuggestions),
                   ),
                 ],
               ],
             ),
             if (split && !tv)
               IconButton(
-                tooltip: 'Hide notes',
+                tooltip: context.words.clientHideNotes,
                 onPressed: hide,
                 icon: const Icon(Icons.view_sidebar_outlined),
               ),
@@ -142,11 +143,11 @@ class NoteBrowser extends StatelessWidget {
           onChanged: index.query,
           style: type(tv ? 24 : 16, color: Tones.of(context).ink),
           decoration: InputDecoration(
-            hintText: 'Search notes',
+            hintText: context.words.clientSearchNotes,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
               icon: const Icon(Icons.tune),
-              tooltip: 'Filter notes',
+              tooltip: context.words.clientFilterNotes,
               onPressed: () => filters(context),
             ),
           ),

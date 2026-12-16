@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../data/api.dart';
@@ -32,9 +33,9 @@ class _NoteSuggestions extends State<NoteSuggestions> {
         entry['other'] != null &&
         !await confirmNote(
           context,
-          'Merge these notes?',
-          'The new version will include both notes.',
-          'Merge',
+          context.words.clientMergeTheseNotes,
+          context.words.clientTheNewVersionWillIncludeBothNotes,
+          context.words.clientMerge,
         )) {
       return;
     }
@@ -53,7 +54,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
         if (mounted && (result['stale'] as List? ?? []).isNotEmpty) {
           toast(
             context,
-            'The original note changed. Review the latest version.',
+            context.words.clientTheOriginalNoteChangedReviewTheLatest,
           );
         }
       } else {
@@ -71,7 +72,9 @@ class _NoteSuggestions extends State<NoteSuggestions> {
   Widget build(BuildContext context) {
     final placing = widget.book != null;
     return Subpage(
-      placing ? 'Review passages' : 'Suggestions',
+      placing
+          ? context.words.clientReviewPassages
+          : context.words.clientSuggestions,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 790),
@@ -79,8 +82,8 @@ class _NoteSuggestions extends State<NoteSuggestions> {
             if (items.isEmpty) {
               return Notice(
                 placing
-                    ? 'No passages need review.'
-                    : 'No suggestions right now.',
+                    ? context.words.clientNoPassagesNeedReview
+                    : context.words.clientNoSuggestionsRightNow,
               );
             }
             return ListView.separated(
@@ -122,7 +125,9 @@ class _NoteSuggestions extends State<NoteSuggestions> {
                     ],
                     gap(22),
                     text(
-                      placing ? 'Closest passage' : 'After this change',
+                      placing
+                          ? context.words.clientClosestPassage
+                          : context.words.clientAfterThisChange,
                       15,
                       color: gold,
                     ),
@@ -144,12 +149,18 @@ class _NoteSuggestions extends State<NoteSuggestions> {
                           FilledButton(
                             onPressed: busy ? null : () => apply(item, true),
                             child: Text(
-                              placing ? 'Use this passage' : 'Accept',
+                              placing
+                                  ? context.words.clientUseThisPassage
+                                  : context.words.notesAccept,
                             ),
                           ),
                         TextButton(
                           onPressed: busy ? null : () => apply(item, false),
-                          child: Text(placing ? 'Keep unplaced' : 'Skip'),
+                          child: Text(
+                            placing
+                                ? context.words.clientKeepUnplaced
+                                : context.words.notesSkip,
+                          ),
                         ),
                       ],
                     ),

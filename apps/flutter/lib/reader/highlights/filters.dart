@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -101,7 +102,9 @@ class HighlightFilters extends StatelessWidget {
             ),
           if (index.tags.isNotEmpty || index.tag != null)
             pill(
-              index.tag == null ? 'All tags' : '#${index.tag}',
+              index.tag == null
+                  ? context.words.notesHighlightsAllTags
+                  : '#${index.tag}',
               index.tag != null,
               () => options(
                 context,
@@ -124,7 +127,7 @@ class HighlightFilters extends StatelessWidget {
           ),
           if (index.filtered)
             IconButton(
-              tooltip: 'Show all',
+              tooltip: context.words.notesShowAll,
               onPressed: clear,
               icon: const Icon(Icons.close),
             ),

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
@@ -11,7 +12,7 @@ class Automations extends StatelessWidget {
   final ReaderAutomations store;
   @override
   Widget build(BuildContext context) => AccountPanel(
-    'Automations',
+    context.words.settingsAutomations,
     store.load,
     (c, snapshot, change) => SingleChildScrollView(
       padding: const EdgeInsets.all(18),
@@ -20,8 +21,8 @@ class Automations extends StatelessWidget {
         children: [
           Destinations(store, snapshot, change),
           if (snapshot.entries.isEmpty)
-            const AccountGroup('Your automations', [
-              ListTile(title: Text('None yet')),
+            AccountGroup(context.words.settingsYourAutomations, [
+              ListTile(title: Text(context.words.settingsNoneYet)),
             ]),
           _Sends(store, snapshot, change),
         ],
@@ -63,8 +64,8 @@ class _SendsState extends State<_Sends> {
     if (await confirmChange(
           context,
           'Delete $label?',
-          'Nothing more is sent, and what was waiting is dropped. What was already sent stays where it went.',
-          'Delete',
+          context.words.settingsDeleteAutomationBody,
+          context.words.settingsDelete,
         ) &&
         mounted) {
       await widget.change(() => widget.store.remove(id));
@@ -89,27 +90,25 @@ class _SendsState extends State<_Sends> {
             : Text(last!['detail'] as String),
       ),
       SwitchListTile.adaptive(
-        title: const Text('Paused'),
-        subtitle: const Text(
-          'While paused, nothing is sent. New events are sent in order when you resume.',
-        ),
+        title: Text(context.words.settingsPaused),
+        subtitle: Text(context.words.clientWhilePausedNothingIsSentNewEvents),
         value: entry['paused'] == true,
         onChanged: (v) => widget.change(() => widget.store.pause(id, v)),
       ),
       ListTile(
-        title: const Text('Send a test'),
-        subtitle: const Text(
-          'Check the destination without sending your reading.',
+        title: Text(context.words.settingsSendTest),
+        subtitle: Text(
+          context.words.clientCheckTheDestinationWithoutSendingYourReading,
         ),
         onTap: () => test(id),
       ),
       if (last?['state'] == 'failed')
         ListTile(
-          title: const Text('Try failed sends again'),
+          title: Text(context.words.settingsRetryFailed),
           onTap: () => widget.change(() => widget.store.retry(id)),
         ),
       ListTile(
-        title: const Text('Recent sends'),
+        title: Text(context.words.settingsRecentSends),
         trailing: Icon(id == open ? Icons.expand_less : Icons.expand_more),
         onTap: () => toggle(id),
       ),
@@ -118,7 +117,8 @@ class _SendsState extends State<_Sends> {
           recent!,
           (rows) => Column(
             children: [
-              if (rows.isEmpty) const ListTile(title: Text('Nothing sent yet')),
+              if (rows.isEmpty)
+                ListTile(title: Text(context.words.settingsNothingSent)),
               for (final send in rows)
                 ListTile(
                   title: Text(eventLabel(send['kind'] as String)),
@@ -140,7 +140,7 @@ class _SendsState extends State<_Sends> {
           retry: () => setState(() => recent = widget.store.recent(id)),
         ),
       ListTile(
-        title: const Text('Delete automation'),
+        title: Text(context.words.settingsDeleteAutomation),
         trailing: const Icon(Icons.delete_outline),
         onTap: () => remove(id, label),
       ),

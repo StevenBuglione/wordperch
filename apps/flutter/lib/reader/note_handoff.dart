@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../data/notebook.dart';
@@ -23,9 +24,9 @@ class _Drafts extends State<Drafts> {
   Future<void> discard(String id) async {
     if (!await confirmNote(
           context,
-          'Discard this draft?',
-          'The original book passage will stay in place.',
-          'Discard',
+          context.words.clientDiscardThisDraft,
+          context.words.clientTheOriginalBookPassageWillStayIn,
+          context.words.commonDiscard,
         ) ||
         !mounted) {
       return;
@@ -40,13 +41,13 @@ class _Drafts extends State<Drafts> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'From your TV',
+    context.words.clientFromYourTV,
     Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 740),
         child: Pending(entries, (items) {
           if (items.isEmpty) {
-            return const Notice('No unfinished notes from your TV.');
+            return Notice(context.words.clientNoUnfinishedNotesFromYourTV);
           }
           return ListView.separated(
             padding: const EdgeInsets.all(22),
@@ -77,22 +78,30 @@ class _Drafts extends State<Drafts> {
                   Wrap(
                     spacing: 10,
                     children: [
-                      action('Finish note', Icons.edit_note, () async {
-                        if (await showPage<bool>(
-                                  context,
-                                  AnnotationEditor(widget.notes, draft: draft),
-                                  location: ReaderLocation([
-                                    'finish-note',
-                                    draft.id,
-                                  ], 'Finish note'),
-                                ) ==
-                                true &&
-                            mounted) {
-                          reload();
-                        }
-                      }, primary: true),
                       action(
-                        'Discard',
+                        context.words.libraryInboxFinishNote,
+                        Icons.edit_note,
+                        () async {
+                          if (await showPage<bool>(
+                                    context,
+                                    AnnotationEditor(
+                                      widget.notes,
+                                      draft: draft,
+                                    ),
+                                    location: ReaderLocation([
+                                      'finish-note',
+                                      draft.id,
+                                    ], 'Finish note'),
+                                  ) ==
+                                  true &&
+                              mounted) {
+                            reload();
+                          }
+                        },
+                        primary: true,
+                      ),
+                      action(
+                        context.words.commonDiscard,
                         Icons.delete_outline,
                         () => discard(draft.id),
                         flat: true,
@@ -122,16 +131,18 @@ Future<void> handOff(
   final id = const Uuid().v4();
   if (!await confirmNote(
         context,
-        'Finish on another device?',
-        'Keep this passage in Notebook under “From your TV” for your phone, tablet or computer.',
-        'Send passage',
+        context.words.clientFinishOnAnotherDevice,
+        context.words.clientKeepThisPassageInNotebookUnderFrom,
+        context.words.clientSendPassage,
       ) ||
       !context.mounted) {
     return;
   }
   try {
     await notebook.handOff(book, href, chapter, start, end, quote, '', id);
-    if (context.mounted) toast(context, 'Passage sent to Notebook.');
+    if (context.mounted) {
+      toast(context, context.words.clientPassageSentToNotebook);
+    }
   } catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }

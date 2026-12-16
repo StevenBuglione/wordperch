@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/catalog.dart';
@@ -68,7 +69,7 @@ class _PrintedReader extends State<PrintedReader> {
     controller.highlights,
     (index, range) => run(() async {
       await controller.highlight(index, range);
-      if (mounted) toast(context, 'Highlighted');
+      if (mounted) toast(context, context.words.readerHighlighted);
     }),
     key: ValueKey(i),
   );
@@ -135,7 +136,7 @@ class _PrintedReader extends State<PrintedReader> {
                   child: Row(
                     children: [
                       circle(
-                        'Close book',
+                        context.words.clientCloseBook,
                         Icons.close,
                         widget.close,
                         flat: true,
@@ -156,7 +157,9 @@ class _PrintedReader extends State<PrintedReader> {
                           builder: (c, _) {
                             final saved = p.here.isNotEmpty;
                             return circle(
-                              saved ? 'Remove bookmark' : 'Add bookmark',
+                              saved
+                                  ? context.words.readerRemoveBookmark
+                                  : context.words.clientAddBookmark,
                               saved ? Icons.bookmark : Icons.bookmark_outline,
                               () => run(p.toggleMark),
                               flat: true,
@@ -165,7 +168,7 @@ class _PrintedReader extends State<PrintedReader> {
                           },
                         ),
                         circle(
-                          'Bookmarks',
+                          context.words.readerBookmarks,
                           Icons.bookmarks_outlined,
                           bookmarks,
                           flat: true,
@@ -173,7 +176,7 @@ class _PrintedReader extends State<PrintedReader> {
                         ),
                         if (l.comic)
                           circle(
-                            'Display',
+                            context.words.readerDisplay,
                             Icons.tune,
                             () => comicDisplay(context, r, wide),
                             flat: true,
@@ -181,7 +184,7 @@ class _PrintedReader extends State<PrintedReader> {
                           ),
                         if (l.hasText)
                           circle(
-                            'Text view',
+                            context.words.clientTextView,
                             Icons.text_fields,
                             () => run(() => r.showPrinted(false)),
                             flat: true,
@@ -211,7 +214,7 @@ class _PrintedReader extends State<PrintedReader> {
                         end: l.comic
                             ? Center(
                                 child: action(
-                                  'End of issue',
+                                  context.words.readerComicEnd,
                                   Icons.arrow_forward,
                                   p.finish,
                                 ),
@@ -245,7 +248,7 @@ class _PrintedReader extends State<PrintedReader> {
                         children: [
                           if (current > 0 || p.end)
                             circle(
-                              'Previous page',
+                              context.words.tvRemotePreviousPage,
                               rtl ? Icons.chevron_right : Icons.chevron_left,
                               () => turn(-1),
                               flat: true,
@@ -275,7 +278,7 @@ class _PrintedReader extends State<PrintedReader> {
                           ),
                           if (!p.end && (!last || l.comic))
                             circle(
-                              'Next page',
+                              context.words.tvRemoteNextPage,
                               rtl ? Icons.chevron_left : Icons.chevron_right,
                               () => turn(1),
                               flat: true,
@@ -285,7 +288,9 @@ class _PrintedReader extends State<PrintedReader> {
                             SizedBox(width: barSize),
                           if (!p.end && scrolling)
                             circle(
-                              p.fit ? 'Fit width' : 'Fit page',
+                              p.fit
+                                  ? context.words.clientFitWidth
+                                  : context.words.clientFitPage,
                               p.fit ? Icons.fit_screen : Icons.aspect_ratio,
                               p.toggleFit,
                               flat: true,
@@ -293,7 +298,9 @@ class _PrintedReader extends State<PrintedReader> {
                             ),
                           if (!p.end)
                             circle(
-                              p.zoom >= 3 ? 'Reset zoom' : 'Zoom in',
+                              p.zoom >= 3
+                                  ? context.words.clientResetZoom
+                                  : context.words.clientZoomIn,
                               p.zoom >= 3 ? Icons.zoom_out : Icons.zoom_in,
                               () => p.scale(
                                 const [1.5, 2.0, 3.0]

@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -125,7 +126,11 @@ class _FinishedBook extends State<FinishedBook> {
                             ],
                             Semantics(
                               header: true,
-                              child: text('Finished', tv ? 34 : 20, bold: true),
+                              child: text(
+                                context.words.settingsFinished,
+                                tv ? 34 : 20,
+                                bold: true,
+                              ),
                             ),
                             gap(8),
                             text(
@@ -159,7 +164,7 @@ class _FinishedBook extends State<FinishedBook> {
                             if (kept.isNotEmpty && !d.short) _Kept(kept.first),
                             gap(22),
                             text(
-                              'How was it? Only you see this.',
+                              context.words.libraryFinishedHowWasIt,
                               bodySize,
                               lines: 2,
                               align: TextAlign.center,
@@ -223,7 +228,7 @@ class _FinishedBook extends State<FinishedBook> {
                               children: [
                                 if (next == null)
                                   action(
-                                    'Back to Home',
+                                    context.words.libraryFinishedBackHome,
                                     null,
                                     () =>
                                         visit(ReaderLocation.home, root: true),
@@ -233,7 +238,7 @@ class _FinishedBook extends State<FinishedBook> {
                                 else
                                   action(
                                     d.short
-                                        ? 'Start next book'
+                                        ? context.words.libraryFinishedStartNext
                                         : 'Start ${next.title}',
                                     Icons.play_arrow,
                                     () => visit(
@@ -247,7 +252,7 @@ class _FinishedBook extends State<FinishedBook> {
                                   ),
                                 if (next == null || !d.mobile || d.short)
                                   action(
-                                    'Your notes',
+                                    context.words.libraryFinishedYourNotes,
                                     Icons.edit_note,
                                     () => visit(
                                       const ReaderLocation([
@@ -270,7 +275,7 @@ class _FinishedBook extends State<FinishedBook> {
                     left: 14,
                     top: 6,
                     child: circle(
-                      'Close',
+                      context.words.commonClose,
                       Icons.close,
                       () => Navigator.maybePop(context),
                     ),
@@ -321,7 +326,9 @@ class _Kept extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           text(
-            body.isEmpty ? 'The last passage you marked' : 'Your last note',
+            body.isEmpty
+                ? context.words.libraryFinishedLastPassage
+                : context.words.libraryFinishedLastNote,
             tv ? 21 : 14,
             color: muted,
           ),

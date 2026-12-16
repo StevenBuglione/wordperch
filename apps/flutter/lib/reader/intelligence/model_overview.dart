@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/reading_models.dart';
@@ -21,18 +22,16 @@ class ModelOverview extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Reset model choices?'),
-        content: const Text(
-          'Use sources only for every feature and clear your favorites. Connected accounts and saved work stay in place.',
-        ),
+        title: Text(context.words.settingsResetModelsTitle),
+        content: Text(context.words.settingsResetModelsBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: Text(context.words.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Reset'),
+            child: Text(context.words.settingsReset),
           ),
         ],
       ),
@@ -90,33 +89,37 @@ class ModelOverview extends StatelessWidget {
           ),
         ),
         if (shared) ...[
-          const PanelRow(
+          PanelRow(
             ListTile(
-              title: Text('Available on this TV'),
-              subtitle: Text(
-                'Change defaults in Intelligence on your phone or computer. Accounts and activity stay private.',
-              ),
+              title: Text(context.words.settingsAvailableTv),
+              subtitle: Text(context.words.settingsAvailableTvNote),
             ),
           ),
           for (final model in state.models)
             PanelRow(
               ListTile(
                 title: Text(model.label),
-                subtitle: Text(model.usable ? 'Ready' : 'Unavailable'),
+                subtitle: Text(
+                  model.usable
+                      ? context.words.settingsReady
+                      : context.words.optionsUnavailable,
+                ),
               ),
             ),
-          const PanelRow(
+          PanelRow(
             ListTile(
-              title: Text('Sources only'),
-              subtitle: Text('Always available'),
+              title: Text(context.words.optionsSourcesOnly),
+              subtitle: Text(context.words.settingsAlwaysAvailable),
             ),
           ),
         ] else ...[
           if ({'restricted', 'offline'}.contains(state.localState))
             ListTile(
-              title: const Text('Server models'),
+              title: Text(context.words.settingsServerModels),
               subtitle: Text(
-                state.localState == 'offline' ? 'Offline' : 'Restricted',
+                state.localState == 'offline'
+                    ? context.words.settingsOffline
+                    : context.words.clientRestricted,
               ),
               trailing: const Icon(Icons.refresh),
               onTap: reload,
@@ -129,10 +132,10 @@ class ModelOverview extends StatelessWidget {
               state.tasks.isNotEmpty ||
               state.models.any((m) => m.id.startsWith('account:')))
             ListTile(
-              title: const Text('By feature'),
+              title: Text(context.words.settingsByFeature),
               subtitle: Text(
                 state.tasks.isEmpty
-                    ? 'Use default'
+                    ? context.words.optionsUseDefault
                     : '${state.tasks.length} overrides',
               ),
               trailing: const Icon(Icons.chevron_right),
@@ -141,14 +144,12 @@ class ModelOverview extends StatelessWidget {
           if (missing.isNotEmpty || ranked.isNotEmpty) ...[
             Semantics(
               header: true,
-              child: const ListTile(title: Text('Favorites')),
+              child: ListTile(title: Text(context.words.settingsFavorites)),
             ),
             if (state.automatic != null && state.models.length > 1)
               SwitchListTile(
-                title: const Text('Use favorites for Automatic'),
-                subtitle: const Text(
-                  'Start with your first authorized favorite. Choices for a specific task still apply.',
-                ),
+                title: Text(context.words.settingsRankFavorites),
+                subtitle: Text(context.words.settingsRankFavoritesNote),
                 value: state.rankFavorites,
                 onChanged: (on) => save({'rankFavorites': on}, reset: false),
               ),
@@ -159,20 +160,22 @@ class ModelOverview extends StatelessWidget {
                 ),
                 trailing: TextButton(
                   onPressed: () => favorite(id, false),
-                  child: const Text('Remove'),
+                  child: Text(context.words.commonRemove),
                 ),
               ),
             for (final item in ranked)
               SwitchListTile(
                 title: Text(item.label),
-                subtitle: item.ready ? null : const Text('Offline'),
+                subtitle: item.ready
+                    ? null
+                    : Text(context.words.settingsOffline),
                 value: state.favorites.contains(item.id),
                 onChanged: (on) => favorite(item.id, on),
               ),
           ],
           if (state.resettable)
             ListTile(
-              title: const Text('Reset model choices'),
+              title: Text(context.words.settingsResetModels),
               onTap: () => clear(context),
             ),
         ],

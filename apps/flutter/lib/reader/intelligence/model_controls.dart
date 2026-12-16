@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../data/computer_links.dart';
 import 'personal_sample.dart';
 import 'package:flutter/material.dart';
@@ -109,7 +110,7 @@ class _ModelControlsState extends State<ModelControls> {
     await showPage<void>(
       context,
       Subpage(
-        'By feature',
+        context.words.settingsByFeature,
         Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -173,10 +174,10 @@ class _ModelControlsState extends State<ModelControls> {
               child: widget.byFeature
                   ? Column(
                       children: [
-                        const ListTile(
-                          title: Text('Model overrides'),
+                        ListTile(
+                          title: Text(context.words.settingsModelOverrides),
                           subtitle: Text(
-                            'Changing the default leaves these choices in place.',
+                            context.words.settingsModelOverridesNote,
                           ),
                         ),
                         for (final task in readingTasks.keys)
@@ -185,7 +186,7 @@ class _ModelControlsState extends State<ModelControls> {
                             subtitle: Text(
                               state.tasks.containsKey(task)
                                   ? state.label(state.tasks[task]!)
-                                  : 'Default',
+                                  : context.words.optionsScopeDefault,
                             ),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => pick(task),
@@ -242,11 +243,11 @@ class _ModelControlsState extends State<ModelControls> {
           ConsentRow(Spending(store.api, store.reader), account.id),
         if (option != null && tasks.isNotEmpty) ...[
           ListTile(
-            title: const Text('Features'),
+            title: Text(context.words.settingsFeatures),
             subtitle: Text(
               option.ready
                   ? 'Each feature uses ${account.label} only when you choose it here or under By feature.'
-                  : 'Add your key, then choose the features that use it.',
+                  : context.words.settingsFeaturesNoteAdd,
             ),
           ),
           for (final key in tasks)
@@ -256,7 +257,7 @@ class _ModelControlsState extends State<ModelControls> {
                 subtitle: Text(
                   state.tasks.containsKey(key)
                       ? state.label(state.tasks[key]!)
-                      : 'Not set',
+                      : context.words.settingsNotSet,
                 ),
               ),
             ),
@@ -274,15 +275,15 @@ class _ModelControlsState extends State<ModelControls> {
               onTap: () => save(state.useAll(option.id)),
             ),
           ListTile(
-            title: const Text('By feature'),
-            subtitle: const Text('Choose a model for each feature.'),
+            title: Text(context.words.settingsByFeature),
+            subtitle: Text(context.words.settingsChooseModelEach),
             trailing: const Icon(Icons.chevron_right),
             onTap: features,
           ),
         ] else if (account.harness == 'OpenCode')
-          const ListTile(
-            title: Text('Not yet'),
-            subtitle: Text('Your server can’t answer with this account yet.'),
+          ListTile(
+            title: Text(context.words.settingsNotYet),
+            subtitle: Text(context.words.clientYourServerCanTAnswerWithThis),
           ),
       ],
     );

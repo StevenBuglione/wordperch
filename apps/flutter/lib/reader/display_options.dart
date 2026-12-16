@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'spacing_options.dart';
 import '../data/reading_settings.dart';
 import '../ui/reader_slider.dart';
@@ -72,7 +73,7 @@ class DisplayOptions extends StatelessWidget {
           if (r.edition.layout == 'pdf')
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Original pages'),
+              title: Text(context.words.clientOriginalPages),
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
                 try {
@@ -84,7 +85,7 @@ class DisplayOptions extends StatelessWidget {
               },
             ),
           if (!look.available)
-            const Text('Display settings will last until you close this book.'),
+            Text(context.words.clientDisplaySettingsWillLastUntilYouClose),
           if (r.focus) ...[
             text('${r.wpm} words per minute', 18),
             if (look.speeds.length > 1)
@@ -96,17 +97,17 @@ class DisplayOptions extends StatelessWidget {
                     '${look.speeds[v.round()]} words per minute',
                 onChanged: (v) => r.pace(look.speeds[v.round()]),
               ),
-            choices('Words at a time', 'focusWords', const {
+            choices(context.words.settingsWordsAtATime, 'focusWords', const {
               '1': 'One',
               '2': 'Two',
               '3': 'Three',
             }, '1'),
             SwitchListTile(
-              title: const Text('Pause at punctuation'),
+              title: Text(context.words.settingsFocusPause),
               value: look.linger,
               onChanged: (b) => r.adjust('focusPause', b ? 'on' : 'off'),
             ),
-            choices('Speed limit', 'focusTop', {
+            choices(context.words.clientSpeedLimit, 'focusTop', {
               for (final speed in ReadingSettings.focusSpeeds)
                 '$speed': '$speed',
             }, '600'),
@@ -134,7 +135,12 @@ class DisplayOptions extends StatelessWidget {
                           ),
                         ),
                         child: Center(
-                          child: text('Aa', 19, color: theme.ink, book: true),
+                          child: text(
+                            context.words.clientAa,
+                            19,
+                            color: theme.ink,
+                            book: true,
+                          ),
                         ),
                       ),
                     ),
@@ -153,35 +159,36 @@ class DisplayOptions extends StatelessWidget {
             onChanged: (v) => r.adjust('textScale', v.toStringAsFixed(2)),
           ),
           if (r.focus)
-            choices('Typeface', 'focusFont', const {
+            choices(context.words.settingsTypeface, 'focusFont', const {
               'serif': 'Newsreader',
               'inter': 'Inter',
             }, 'inter')
           else
             FutureBuilder(
               future: r.fonts?.ensure(),
-              builder: (ctx, data) => choices('Typeface', 'font', {
-                'newsreader': 'Newsreader',
-                'inter': 'Inter',
-                if (data.hasData)
-                  for (final name in data.data!.families.keys)
-                    'font:$name': name,
-              }, 'newsreader'),
+              builder: (ctx, data) =>
+                  choices(context.words.settingsTypeface, 'font', {
+                    'newsreader': 'Newsreader',
+                    'inter': 'Inter',
+                    if (data.hasData)
+                      for (final name in data.data!.families.keys)
+                        'font:$name': name,
+                  }, 'newsreader'),
             ),
           if (!r.focus) ...[
             SpacingOptions(look, r.adjust),
-            choices('Margins', 'margins', const {
+            choices(context.words.readerLayoutMargins, 'margins', const {
               'narrow': 'Narrow',
               'normal': 'Normal',
               'wide': 'Wide',
             }, 'normal'),
             SwitchListTile(
-              title: const Text('Drop caps'),
+              title: Text(context.words.clientDropCaps),
               value: look.dropCaps,
               onChanged: (v) => r.adjust('dropCaps', v ? 'on' : 'off'),
             ),
             SwitchListTile(
-              title: const Text('Justify text'),
+              title: Text(context.words.clientJustifyText),
               value: look.justify,
               onChanged: (v) => r.adjust('justify', v ? 'on' : 'off'),
             ),
@@ -193,11 +200,11 @@ class DisplayOptions extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: () => r.defaults(promote: true),
-                  child: const Text('Make default'),
+                  child: Text(context.words.clientMakeDefault),
                 ),
                 TextButton(
                   onPressed: () => r.defaults(),
-                  child: const Text('Use device defaults'),
+                  child: Text(context.words.clientUseDeviceDefaults),
                 ),
               ],
             ),

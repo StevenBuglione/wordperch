@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -64,8 +65,8 @@ class _PrintImage extends State<PrintImage> {
         toast(
           context,
           layout.hasText
-              ? 'Words aren’t available on this page.'
-              : 'Scanned pages support bookmarks only.',
+              ? context.words.clientWordsArenTAvailableOnThisPage
+              : context.words.clientScannedPagesSupportBookmarksOnly,
         );
         if (layout.hasText) loadWords();
       }
@@ -94,13 +95,13 @@ class _PrintImage extends State<PrintImage> {
             text(quote, 17, lines: 5),
             gap(12),
             action(
-              'Highlight',
+              context.words.readerOriginalHighlight,
               Icons.border_color_outlined,
               () => Navigator.pop(c, true),
             ),
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancel'),
+              child: Text(context.words.commonCancel),
             ),
           ],
         ),
@@ -155,8 +156,10 @@ class _PrintImage extends State<PrintImage> {
                     bytes,
                     fit: BoxFit.fill,
                     semanticLabel: title,
-                    errorBuilder: (_, _, _) =>
-                        Notice('Couldn’t load the page.', retry: retry),
+                    errorBuilder: (_, _, _) => Notice(
+                      context.words.clientCouldnTLoadThePage,
+                      retry: retry,
+                    ),
                   ),
                   IgnorePointer(
                     child: ListenableBuilder(

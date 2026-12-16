@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/reader_grants.dart';
@@ -70,16 +71,13 @@ class _GrantFormState extends State<GrantForm> {
     if (kind == ReaderGrant.agent) body['allowChanges'] = allow;
     if (kind == ReaderGrant.script) {
       if (scopes.isEmpty) {
-        return toast(context, 'Choose at least one thing the key may do.');
+        return toast(context, context.words.settingsApiKeyNoScopes);
       }
       final chosen = widget.snapshot.libraries.keys
           .where(libraries.contains)
           .toList();
       if (!all && chosen.isEmpty) {
-        return toast(
-          context,
-          'Choose at least one library, or turn on All libraries.',
-        );
+        return toast(context, context.words.settingsApiKeyNoLibraries);
       }
       body.addAll({
         'scopes': scopeNames.keys.where(scopes.contains).toList(),
@@ -113,7 +111,7 @@ class _GrantFormState extends State<GrantForm> {
         controller: label,
         maxLength: 60,
         decoration: InputDecoration(
-          labelText: 'Name',
+          labelText: context.words.settingsName,
           hintText: kind.placeholder,
           counterText: '',
         ),
@@ -124,10 +122,8 @@ class _GrantFormState extends State<GrantForm> {
       SwitchListTile.adaptive(
         value: allow,
         onChanged: (v) => setState(() => allow = v),
-        title: const Text('Allow changes'),
-        subtitle: const Text(
-          'Lets the agent add notes and bookmarks. Off, it can only read.',
-        ),
+        title: Text(context.words.settingsAllowChanges),
+        subtitle: Text(context.words.clientLetsTheAgentAddNotesAndBookmarks),
       ),
     if (kind == ReaderGrant.script) ...[
       for (final entry in scopeNames.entries) _choice(entry, scopes),
@@ -136,7 +132,7 @@ class _GrantFormState extends State<GrantForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Expires'),
+            Text(context.words.settingsExpires),
             Wrap(
               spacing: 8,
               children: [
@@ -158,10 +154,8 @@ class _GrantFormState extends State<GrantForm> {
       ),
       if (widget.snapshot.libraries.length > 1) ...[
         SwitchListTile.adaptive(
-          title: const Text('All libraries'),
-          subtitle: const Text(
-            'A key limited to some libraries sees nothing in the others.',
-          ),
+          title: Text(context.words.settingsAllLibraries),
+          subtitle: Text(context.words.settingsApiKeyLibrariesNote),
           value: all,
           onChanged: (v) => setState(() => all = v),
         ),

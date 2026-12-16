@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'panel_row.dart';
 import 'plugins/views.dart';
 import '../domain/print_layout.dart';
@@ -96,7 +97,9 @@ class BookmarkButton extends StatelessWidget {
         );
       }
       return circle(
-        saved ? 'Remove bookmark' : 'Add bookmark',
+        saved
+            ? context.words.readerRemoveBookmark
+            : context.words.clientAddBookmark,
         saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
         () async {
           await places.toggle(r);
@@ -149,9 +152,15 @@ class _ContentsState extends State<_Contents> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Chapters')),
-            ButtonSegment(value: true, label: Text('Bookmarks')),
+          segments: [
+            ButtonSegment(
+              value: false,
+              label: Text(context.words.libraryBookChapters),
+            ),
+            ButtonSegment(
+              value: true,
+              label: Text(context.words.readerBookmarks),
+            ),
           ],
           selected: {saved},
           showSelectedIcon: false,
@@ -181,12 +190,15 @@ class _ContentsState extends State<_Contents> {
                 selected: i == r.section,
                 autofocus: displayOf(context).couch && i == r.section,
                 trailing: r.completed.contains(chapters[i])
-                    ? const Icon(
+                    ? Icon(
                         Icons.check_circle_outline,
-                        semanticLabel: 'Completed',
+                        semanticLabel: context.words.libraryBookCompleted,
                       )
                     : i == r.section
-                    ? const Icon(Icons.check, semanticLabel: 'Current chapter')
+                    ? Icon(
+                        Icons.check,
+                        semanticLabel: context.words.clientCurrentChapter,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, (i, 0)),
               ),
@@ -199,12 +211,12 @@ class _ContentsState extends State<_Contents> {
               if (places.error != null) {
                 return TextButton(
                   onPressed: places.refresh,
-                  child: const Text('Try loading bookmarks again'),
+                  child: Text(context.words.clientTryLoadingBookmarksAgain),
                 );
               }
               if (places.items.isEmpty) {
-                return const Notice(
-                  'Mark a place with the bookmark above the page.',
+                return Notice(
+                  context.words.clientMarkAPlaceWithTheBookmarkAbove,
                 );
               }
               final items = [...places.items]
@@ -222,7 +234,9 @@ class _ContentsState extends State<_Contents> {
                       leading: const Icon(Icons.bookmark),
                       enabled: i >= 0,
                       title: Text(
-                        i < 0 ? 'Earlier edition' : 'Chapter ${i + 1}',
+                        i < 0
+                            ? context.words.clientEarlierEdition
+                            : 'Chapter ${i + 1}',
                       ),
                       subtitle: Text(
                         mark.excerpt,

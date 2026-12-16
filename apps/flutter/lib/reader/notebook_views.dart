@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -31,7 +32,9 @@ class NotebookViews extends StatelessWidget {
                     Semantics(
                       selected: marked == highlights,
                       child: Press(
-                        marked ? 'Highlights' : 'Notes',
+                        marked
+                            ? context.words.notesKindHighlights
+                            : context.words.notesKindNotes,
                         () => switchTo(marked),
                         Container(
                           padding: EdgeInsets.symmetric(
@@ -45,7 +48,9 @@ class NotebookViews extends StatelessWidget {
                                 : Colors.transparent,
                           ),
                           child: text(
-                            marked ? 'Highlights' : 'Notes',
+                            marked
+                                ? context.words.notesKindHighlights
+                                : context.words.notesKindNotes,
                             tv ? 26 : 15,
                             bold: true,
                             color: marked == highlights

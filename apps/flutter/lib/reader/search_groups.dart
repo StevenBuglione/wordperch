@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
 import '../kit.dart';
@@ -68,7 +69,9 @@ class _GroupIndex extends State<GroupIndex> {
   String query = '';
   @override
   Widget build(BuildContext context) => Subpage(
-    widget.type == GroupType.author ? 'Authors' : 'Series',
+    widget.type == GroupType.author
+        ? context.words.appTabAuthors
+        : context.words.appTabSeries,
     Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -77,7 +80,7 @@ class _GroupIndex extends State<GroupIndex> {
           items,
           (list) {
             if (list.isEmpty) {
-              return const Notice('There are no matches in this library yet.');
+              return Notice(context.words.clientThereAreNoMatchesInThisLibrary);
             }
             final visible = list
                 .where((v) => v.name.toLowerCase().contains(query))
@@ -87,9 +90,9 @@ class _GroupIndex extends State<GroupIndex> {
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: TextField(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       prefixIcon: Icon(Icons.search),
-                      hintText: 'Find by name',
+                      hintText: context.words.clientFindByName,
                     ),
                     onChanged: (v) =>
                         setState(() => query = v.trim().toLowerCase()),
@@ -97,7 +100,7 @@ class _GroupIndex extends State<GroupIndex> {
                 ),
                 Expanded(
                   child: visible.isEmpty
-                      ? const Notice('No matches.')
+                      ? Notice(context.words.clientNoMatches)
                       : ListView.builder(
                           itemCount: visible.length,
                           itemBuilder: (c, i) =>

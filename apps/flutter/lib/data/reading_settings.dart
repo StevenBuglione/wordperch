@@ -78,7 +78,7 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
-          if (book == null) 'welcomed',
+          if (book == null) ...['welcomed', 'ui.language'],
           for (final name in accessibility) 'a11y.$name',
           'mode',
           if (book == null) 'home.rows',
@@ -130,6 +130,10 @@ class ReadingSettings {
     };
     _apply({'a11y.$name': choice});
   }
+
+  String get language => _values['ui.language'] ?? 'device';
+  void setLanguage(String value) =>
+      _apply({'ui.language': value == 'device' ? null : value});
 
   HomeRows get homeRows => HomeRows.read(_values['home.rows']);
   void setHomeRows(HomeRows rows) => _apply({'home.rows': rows.stored});

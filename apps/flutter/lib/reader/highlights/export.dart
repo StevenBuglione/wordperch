@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,18 +60,20 @@ class _ExportHighlights extends State<ExportHighlights> {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      text('Export highlights', 23, bold: true),
+      text(context.words.notesHighlightsExportLabel, 23, bold: true),
       gap(12),
       Text(
         '${widget.count} ${widget.filter.query.isEmpty ? '' : 'matching '}${widget.count == 1 ? 'highlight' : 'highlights'}',
       ),
       for (final md in [true, false])
         ListTile(
-          title: Text(md ? 'Markdown' : 'CSV'),
+          title: Text(
+            md ? context.words.clientMarkdown : context.words.clientCSV,
+          ),
           subtitle: Text(
             md
-                ? 'For a notes app such as Obsidian. Each passage is quoted with your notes and tags.'
-                : 'For a spreadsheet. Each row includes the book, chapter, note, tags and dates.',
+                ? context.words.clientForANotesAppSuchAsObsidian
+                : context.words.clientForASpreadsheetEachRowIncludesThe,
           ),
           trailing: (format == 'markdown') == md
               ? const Icon(Icons.check)
@@ -83,7 +86,11 @@ class _ExportHighlights extends State<ExportHighlights> {
       FilledButton.icon(
         onPressed: busy ? null : export,
         icon: Icon(kIsWeb ? Icons.download_outlined : Icons.share_outlined),
-        label: Text(kIsWeb ? 'Download' : 'Share'),
+        label: Text(
+          kIsWeb
+              ? context.words.notesExportDownload
+              : context.words.readerShare,
+        ),
       ),
     ],
   );

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -267,7 +268,7 @@ class _StudySurfaceState extends State<StudySurface> {
             children: [
               if (canRestore)
                 action(
-                  'Restore review',
+                  context.words.studyRestoreReview,
                   Icons.refresh,
                   () => change(
                     request,
@@ -281,15 +282,25 @@ class _StudySurfaceState extends State<StudySurface> {
                   request['resumeOnly'] != true &&
                   error != null) ...[
                 action(
-                  'Try again',
+                  context.words.commonTryAgain,
                   Icons.refresh,
                   () => change(request),
                   tv: tv,
                 ),
                 if (request['choice'] != 'source')
-                  action('Use passages', Icons.menu_book, source, tv: tv),
+                  action(
+                    context.words.studyUsePassages,
+                    Icons.menu_book,
+                    source,
+                    tv: tv,
+                  ),
               ],
-              action('Done', Icons.check, widget.onClose, tv: tv),
+              action(
+                context.words.commonDone,
+                Icons.check,
+                widget.onClose,
+                tv: tv,
+              ),
             ],
           ),
         ],
@@ -305,7 +316,7 @@ class _StudySurfaceState extends State<StudySurface> {
             liveRegion: true,
             child: text(
               returning != null
-                  ? 'Reopening your review…'
+                  ? context.words.clientReopeningYourReview
                   : switch (request['mode']) {
                       'quiz' => 'Preparing your questions…',
                       'recap' => 'Looking at what you’ve read…',
@@ -327,7 +338,7 @@ class _StudySurfaceState extends State<StudySurface> {
           ],
           if (active != null)
             action(
-              'Stop',
+              context.words.studyStop,
               Icons.stop,
               returning != null || request['choice'] == 'source'
                   ? widget.onClose
@@ -341,7 +352,7 @@ class _StudySurfaceState extends State<StudySurface> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text('Continue your quiz?', tv ? 35 : 24, book: true),
+          text(context.words.clientContinueYourQuiz, tv ? 35 : 24, book: true),
           gap(12),
           StudyMeter(page.results.length, page.questions.length),
           gap(18),
@@ -350,14 +361,14 @@ class _StudySurfaceState extends State<StudySurface> {
             runSpacing: 10,
             children: [
               action(
-                'Continue',
+                context.words.studyContinue,
                 Icons.play_arrow,
                 () => change(studyIntent('Resume my quiz.')!),
                 tv: tv,
                 primary: true,
               ),
               action(
-                'New quiz',
+                context.words.studyNewQuiz,
                 Icons.refresh,
                 () => change({...request, 'restart': true}),
                 tv: tv,
@@ -371,19 +382,24 @@ class _StudySurfaceState extends State<StudySurface> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text('Showing the original passages', tv ? 34 : 23, book: true),
+          text(context.words.studyFallbackTitle, tv ? 34 : 23, book: true),
           gap(12),
           text(
-            'This answer didn’t pass WordPerch’s checks. Nothing was saved, and no new request was sent.',
+            context.words.clientThisAnswerDidnTPassWordPerchS,
             size,
             color: muted,
           ),
           for (final s in page.sources) ...[
             gap(18),
             text(s['quote'] as String, size, book: true),
-            action('Read passage', Icons.menu_book, () => read(s), tv: tv),
+            action(
+              context.words.studyReadPassage,
+              Icons.menu_book,
+              () => read(s),
+              tv: tv,
+            ),
           ],
-          action('Done', Icons.check, finish, tv: tv),
+          action(context.words.commonDone, Icons.check, finish, tv: tv),
         ],
       );
     }

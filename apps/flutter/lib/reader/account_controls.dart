@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -82,7 +83,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
     ),
     actions: [
       IconButton(
-        tooltip: 'Refresh',
+        tooltip: context.words.adminRefresh,
         onPressed: saving ? null : reload,
         icon: const Icon(Icons.refresh),
       ),
@@ -133,7 +134,7 @@ Future<bool> confirmChange(
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
+            child: Text(context.words.commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),

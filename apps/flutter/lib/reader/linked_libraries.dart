@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/reader_account.dart';
 import '../kit.dart';
@@ -11,68 +12,72 @@ class LibraryAccounts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = session.account;
-    return AccountPanel<
-      List<LinkedLibrary>
-    >('Your libraries', account.libraries, (context, list, update) {
-      if (list.isEmpty) {
-        return const Notice('There are no additional libraries to connect.');
-      }
-      return ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          text(
-            'Link your own account to see its books on your shelves.',
-            17,
-            color: muted,
-          ),
-          gap(12),
-          for (final row in list)
-            AccountGroup(row.name, [
-              ListTile(
-                title: Text(switch (row.state) {
-                  'linked' => row.account ?? 'Connected',
-                  'needs_relink' => 'Reconnect this library',
-                  _ => 'Connect library',
-                }),
-                leading: Icon(
-                  row.state == 'linked'
-                      ? Icons.link
-                      : Icons.library_books_outlined,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final result = await showPanel<List<LinkedLibrary>>(
-                    context,
-                    _LinkForm(account, row),
-                  );
-                  if (result == null) return;
-                  await update(() async => result);
-                  session.refresh();
-                },
-              ),
-              if (row.state != 'not_linked')
+    return AccountPanel<List<LinkedLibrary>>(
+      context.words.settingsYourLibraries,
+      account.libraries,
+      (context, list, update) {
+        if (list.isEmpty) {
+          return Notice(
+            context.words.clientThereAreNoAdditionalLibrariesToConnect,
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            text(
+              context.words.clientLinkYourOwnAccountToSeeIts,
+              17,
+              color: muted,
+            ),
+            gap(12),
+            for (final row in list)
+              AccountGroup(row.name, [
                 ListTile(
-                  title: const Text('Disconnect'),
-                  leading: const Icon(Icons.link_off),
+                  title: Text(switch (row.state) {
+                    'linked' => row.account ?? 'Connected',
+                    'needs_relink' => 'Reconnect this library',
+                    _ => 'Connect library',
+                  }),
+                  leading: Icon(
+                    row.state == 'linked'
+                        ? Icons.link
+                        : Icons.library_books_outlined,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
-                    if (await confirmChange(
+                    final result = await showPanel<List<LinkedLibrary>>(
                       context,
-                      'Disconnect ${row.name}?',
-                      'Its books will leave your shelves until you connect it again.',
-                      'Disconnect',
-                    )) {
-                      await update(() async {
-                        final next = await account.unlink(row.id);
-                        session.refresh();
-                        return next;
-                      });
-                    }
+                      _LinkForm(account, row),
+                    );
+                    if (result == null) return;
+                    await update(() async => result);
+                    session.refresh();
                   },
                 ),
-            ]),
-        ],
-      );
-    });
+                if (row.state != 'not_linked')
+                  ListTile(
+                    title: Text(context.words.settingsDisconnect),
+                    leading: const Icon(Icons.link_off),
+                    onTap: () async {
+                      if (await confirmChange(
+                        context,
+                        'Disconnect ${row.name}?',
+                        context.words.clientItsBooksWillLeaveYourShelvesUntil,
+                        context.words.settingsDisconnect,
+                      )) {
+                        await update(() async {
+                          final next = await account.unlink(row.id);
+                          session.refresh();
+                          return next;
+                        });
+                      }
+                    },
+                  ),
+              ]),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -123,7 +128,7 @@ class _LinkFormState extends State<_LinkForm> {
       text(widget.library.name, 22, bold: true),
       gap(10),
       text(
-        'Your reading server stores this key to access this library for you.',
+        context.words.clientYourReadingServerStoresThisKeyTo,
         16,
         color: muted,
       ),
@@ -138,14 +143,18 @@ class _LinkFormState extends State<_LinkForm> {
         onChanged: (_) => setState(() {}),
         onSubmitted: (_) => link(),
         decoration: InputDecoration(
-          labelText: 'Library API key',
+          labelText: context.words.clientLibraryAPIKey,
           errorText: error,
         ),
       ),
       gap(18),
       FilledButton(
         onPressed: busy || secret.text.trim().length < 8 ? null : link,
-        child: Text(busy ? 'Connecting…' : 'Connect'),
+        child: Text(
+          busy
+              ? context.words.optionsAiConnecting
+              : context.words.settingsConnect,
+        ),
       ),
     ],
   );

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/computer_links.dart';
 import '../../kit.dart';
@@ -41,7 +42,7 @@ class _ComputerTrialState extends State<ComputerTrial> {
       Builder(
         builder: (c) => Column(
           children: [
-            text('Choose a model', 20, bold: true),
+            text(context.words.optionsChooseModel, 20, bold: true),
             for (final item in widget.device.choices)
               ListTile(
                 title: Text(item.label),
@@ -65,14 +66,14 @@ class _ComputerTrialState extends State<ComputerTrial> {
         : d.choices.firstOrNull;
     return AccountGroup(
       d.simulation
-          ? 'Practice • No account or charges'
-          : 'ChatGPT • One-time connection',
+          ? context.words.settingsTrialPractice
+          : context.words.settingsTrialChatgpt,
       [
         if (trial == null && model != null)
           Semantics(
             container: true,
             child: ListTile(
-              title: const Text('Model'),
+              title: Text(context.words.settingsModel),
               subtitle: Text(model.label),
               trailing: const Icon(Icons.chevron_right),
               onTap: c.busy ? null : () => choose(model),
@@ -80,11 +81,15 @@ class _ComputerTrialState extends State<ComputerTrial> {
           ),
         if (trial == null && model == null)
           ListTile(
-            title: Text(d.closed ? 'Trial ended' : 'Waiting for your computer'),
+            title: Text(
+              d.closed
+                  ? context.words.settingsTrialEnded
+                  : context.words.settingsWaitingComputer,
+            ),
             subtitle: Text(
               d.closed
-                  ? 'Disconnect and link again for a new trial.'
-                  : 'Finish the connection on your computer. Keep the connector open.',
+                  ? context.words.settingsTrialEndedNote
+                  : context.words.settingsWaitingComputerNote,
             ),
           )
         else
@@ -102,26 +107,28 @@ class _ComputerTrialState extends State<ComputerTrial> {
                   ),
                   TextButton(
                     onPressed: c.busy ? null : () => c.review(d, offer, null),
-                    child: const Text('Decline'),
+                    child: Text(context.words.settingsDecline),
                   ),
                 ] else if (trial == null && model != null)
                   FilledButton(
                     onPressed: c.busy ? null : () => c.request(d, model: model),
                     child: Text(
-                      widget.managed ? 'Review request' : 'Request explanation',
+                      widget.managed
+                          ? context.words.settingsReviewRequest
+                          : context.words.settingsRequestExplanation,
                     ),
                   )
                 else if (trial?.pending == true)
                   OutlinedButton(
                     onPressed: c.busy ? null : () => c.stopSample(d),
-                    child: const Text('Cancel request'),
+                    child: Text(context.words.optionsCompanionCancel),
                   ),
               ],
             ),
           ),
         if (!d.simulation)
           ListTile(
-            title: const Text('Manage usage'),
+            title: Text(context.words.optionsManageUsage),
             trailing: const Icon(Icons.open_in_new),
             onTap: () => openProvider(
               context,
@@ -252,9 +259,9 @@ class Disconnect extends StatelessWidget {
                   : 'Pending requests will stop.';
               if (await confirmChange(
                     context,
-                    'Disconnect computer?',
+                    context.words.settingsDisconnectComputerTitle,
                     note,
-                    'Disconnect',
+                    context.words.settingsDisconnect,
                   ) &&
                   context.mounted) {
                 final current = controller.devices

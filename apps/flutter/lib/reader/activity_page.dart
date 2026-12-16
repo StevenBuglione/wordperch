@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/activity.dart';
 import '../data/api.dart';
@@ -21,165 +22,176 @@ class _ActivityPage extends State<ActivityPage> {
   late final activity = Activity(widget.session.api);
   String period = 'week';
   @override
-  Widget build(
-    BuildContext context,
-  ) => AccountPanel<ReadingActivity>('Reading activity', activity.read, (
-    context,
-    stats,
-    update,
-  ) {
-    final data = stats.periods[period]!;
-    Future<void> edit() async {
-      if (await showPanel<bool>(context, GoalsForm(activity, stats)) == true) {
-        await update(activity.read);
-      }
-    }
-
-    Future<void> finish(
-      Json row, {
-      int? at,
-      DateTime? day,
-      bool remove = false,
-    }) async {
-      DateTime? date;
-      if (remove) {
-        if (!await confirmChange(
-          context,
-          'Remove finish?',
-          'This removes a finish from your reading history.',
-          'Remove',
-        )) {
-          return;
+  Widget build(BuildContext context) => AccountPanel<ReadingActivity>(
+    context.words.clientReadingActivity,
+    activity.read,
+    (context, stats, update) {
+      final data = stats.periods[period]!;
+      Future<void> edit() async {
+        if (await showPanel<bool>(context, GoalsForm(activity, stats)) ==
+            true) {
+          await update(activity.read);
         }
-      } else {
-        date = await showDatePicker(
-          context: context,
-          initialDate: day ?? stats.day(stats.today),
-          firstDate: DateTime(1),
-          lastDate: stats.day(stats.today),
-        );
-        if (date == null) return;
       }
-      await update(() async {
-        await activity.finish(row['bookId'] as String, at: at, date: date);
-        widget.session.refresh();
-        return activity.read();
-      });
-    }
 
-    final editable = !activity.api.isDisplay;
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-      itemCount: stats.books.length + 1,
-      itemBuilder: (c, index) {
-        if (index == 0) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Daily(stats),
-              if (editable)
-                Align(
-                  child: TextButton.icon(
-                    onPressed: edit,
-                    icon: const Icon(Icons.flag_outlined),
-                    label: const Text('Reading goals'),
-                  ),
-                ),
-              gap(16),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'week', label: Text('Week')),
-                  ButtonSegment(value: 'month', label: Text('Month')),
-                  ButtonSegment(value: 'year', label: Text('Year')),
-                ],
-                showSelectedIcon: false,
-                selected: {period},
-                onSelectionChanged: (v) => setState(() => period = v.single),
-              ),
-              gap(22),
-              Wrap(
-                alignment: WrapAlignment.spaceAround,
-                runSpacing: 18,
-                spacing: 8,
-                children: [
-                  for (final pair in const {
-                    'minutes': 'Minutes',
-                    'activeDays': 'Days read',
-                    'booksFinished': 'Finished',
-                  }.entries)
-                    Column(
-                      children: [
-                        text('${data[pair.key] ?? 0}', 28, bold: true),
-                        text(pair.value, 15, color: muted),
-                      ],
+      Future<void> finish(
+        Json row, {
+        int? at,
+        DateTime? day,
+        bool remove = false,
+      }) async {
+        DateTime? date;
+        if (remove) {
+          if (!await confirmChange(
+            context,
+            context.words.clientRemoveFinishConfirm,
+            context.words.clientThisRemovesAFinishFromYourReading,
+            context.words.commonRemove,
+          )) {
+            return;
+          }
+        } else {
+          date = await showDatePicker(
+            context: context,
+            initialDate: day ?? stats.day(stats.today),
+            firstDate: DateTime(1),
+            lastDate: stats.day(stats.today),
+          );
+          if (date == null) return;
+        }
+        await update(() async {
+          await activity.finish(row['bookId'] as String, at: at, date: date);
+          widget.session.refresh();
+          return activity.read();
+        });
+      }
+
+      final editable = !activity.api.isDisplay;
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        itemCount: stats.books.length + 1,
+        itemBuilder: (c, index) {
+          if (index == 0) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Daily(stats),
+                if (editable)
+                  Align(
+                    child: TextButton.icon(
+                      onPressed: edit,
+                      icon: const Icon(Icons.flag_outlined),
+                      label: Text(context.words.clientReadingGoals),
                     ),
-                ],
-              ),
-              gap(22),
-              if (stats.speed != null)
-                text(
-                  '${stats.speed} wpm over the past 30 days',
-                  16,
-                  color: muted,
-                  align: TextAlign.center,
+                  ),
+                gap(16),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: 'week',
+                      label: Text(context.words.clientWeek),
+                    ),
+                    ButtonSegment(
+                      value: 'month',
+                      label: Text(context.words.clientMonth),
+                    ),
+                    ButtonSegment(
+                      value: 'year',
+                      label: Text(context.words.clientYear),
+                    ),
+                  ],
+                  showSelectedIcon: false,
+                  selected: {period},
+                  onSelectionChanged: (v) => setState(() => period = v.single),
                 ),
-              gap(22),
-              text('History', 24, bold: true),
-              gap(8),
-              if (stats.books.isEmpty)
-                const Notice('Books appear here as you read.'),
+                gap(22),
+                Wrap(
+                  alignment: WrapAlignment.spaceAround,
+                  runSpacing: 18,
+                  spacing: 8,
+                  children: [
+                    for (final pair in const {
+                      'minutes': 'Minutes',
+                      'activeDays': 'Days read',
+                      'booksFinished': 'Finished',
+                    }.entries)
+                      Column(
+                        children: [
+                          text('${data[pair.key] ?? 0}', 28, bold: true),
+                          text(pair.value, 15, color: muted),
+                        ],
+                      ),
+                  ],
+                ),
+                gap(22),
+                if (stats.speed != null)
+                  text(
+                    '${stats.speed} wpm over the past 30 days',
+                    16,
+                    color: muted,
+                    align: TextAlign.center,
+                  ),
+                gap(22),
+                text(context.words.clientHistory, 24, bold: true),
+                gap(8),
+                if (stats.books.isEmpty)
+                  Notice(context.words.clientBooksAppearHereAsYouRead),
+              ],
+            );
+          }
+          final row = stats.books[index - 1];
+          final dates = (row['finishDays'] as List? ?? []).cast<int>(),
+              instants = (row['finishes'] as List? ?? []).cast<int>();
+          final local = MaterialLocalizations.of(c);
+          return ExpansionTile(
+            key: PageStorageKey(row['bookId']),
+            title: Text(row['title'] as String),
+            subtitle: Text(
+              '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}',
+            ),
+            children: [
+              ListTile(
+                title: Text(context.words.notesOpenBook),
+                leading: const Icon(Icons.menu_book),
+                onTap: () => fromAccount(
+                  c,
+                  widget.session,
+                  row['bookId'] as String,
+                  widget.open,
+                ),
+              ),
+              for (var i = 0; i < dates.length; i++)
+                ListTile(
+                  title: Text(local.formatFullDate(stats.day(dates[i]))),
+                  leading: const Icon(Icons.check),
+                  onTap: editable && i < instants.length
+                      ? () => finish(
+                          row,
+                          at: instants[i],
+                          day: stats.day(dates[i]),
+                        )
+                      : null,
+                  trailing: editable && i < instants.length
+                      ? IconButton(
+                          tooltip: context.words.clientRemoveFinish,
+                          onPressed: () =>
+                              finish(row, at: instants[i], remove: true),
+                          icon: const Icon(Icons.remove_circle_outline),
+                        )
+                      : null,
+                ),
+              if (editable)
+                ListTile(
+                  title: Text(context.words.clientAddFinishDate),
+                  leading: const Icon(Icons.add),
+                  onTap: () => finish(row),
+                ),
             ],
           );
-        }
-        final row = stats.books[index - 1];
-        final dates = (row['finishDays'] as List? ?? []).cast<int>(),
-            instants = (row['finishes'] as List? ?? []).cast<int>();
-        final local = MaterialLocalizations.of(c);
-        return ExpansionTile(
-          key: PageStorageKey(row['bookId']),
-          title: Text(row['title'] as String),
-          subtitle: Text(
-            '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}',
-          ),
-          children: [
-            ListTile(
-              title: const Text('Open book'),
-              leading: const Icon(Icons.menu_book),
-              onTap: () => fromAccount(
-                c,
-                widget.session,
-                row['bookId'] as String,
-                widget.open,
-              ),
-            ),
-            for (var i = 0; i < dates.length; i++)
-              ListTile(
-                title: Text(local.formatFullDate(stats.day(dates[i]))),
-                leading: const Icon(Icons.check),
-                onTap: editable && i < instants.length
-                    ? () =>
-                          finish(row, at: instants[i], day: stats.day(dates[i]))
-                    : null,
-                trailing: editable && i < instants.length
-                    ? IconButton(
-                        tooltip: 'Remove finish',
-                        onPressed: () =>
-                            finish(row, at: instants[i], remove: true),
-                        icon: const Icon(Icons.remove_circle_outline),
-                      )
-                    : null,
-              ),
-            if (editable)
-              ListTile(
-                title: const Text('Add finish date'),
-                leading: const Icon(Icons.add),
-                onTap: () => finish(row),
-              ),
-          ],
-        );
-      },
-    );
-  });
+        },
+      );
+    },
+  );
 }
 
 class _Daily extends StatelessWidget {
@@ -213,7 +225,7 @@ class _Daily extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            text('Today', 16, color: muted),
+            text(context.words.libraryInboxToday, 16, color: muted),
             gap(6),
             text(
               '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',

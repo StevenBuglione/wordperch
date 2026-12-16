@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/reader_exports.dart';
@@ -40,7 +41,7 @@ class _ExportPage extends State<ExportPage> {
       });
       if (!mounted) return;
       await openDownload(link);
-      if (mounted) toast(context, 'Your export is downloading.');
+      if (mounted) toast(context, context.words.notesExportStarted);
     } catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -67,7 +68,7 @@ class _ExportPage extends State<ExportPage> {
   Widget build(BuildContext context) {
     final book = widget.title ?? 'This book';
     return Subpage(
-      'Export',
+      context.words.settingsExport,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -81,7 +82,7 @@ class _ExportPage extends State<ExportPage> {
                       'Everything comes from ${widget.api.server.host}. WordPerch keeps no copy anywhere else.',
                     ),
                     gap(18),
-                    AccountGroup('Format', [
+                    AccountGroup(context.words.libraryShelfRuleFormat, [
                       choice(
                         'Everything, in one ZIP',
                         'Notes as Markdown, reading as CSV, Ask as JSON, and wordperch.json to put it back.',
@@ -104,45 +105,37 @@ class _ExportPage extends State<ExportPage> {
                     if (format == 'markdown') ...[
                       TextField(
                         controller: folder,
-                        decoration: const InputDecoration(
-                          labelText: 'Folder name',
+                        decoration: InputDecoration(
+                          labelText: context.words.notesExportFolderName,
                         ),
                       ),
                       gap(12),
-                      const Text(
-                        'Unzip it into your vault. Each book gets a folder of notes and a page listing them.',
-                      ),
+                      Text(context.words.clientUnzipItIntoYourVaultEachBook),
                       gap(20),
                     ],
                     if (format == 'zip')
-                      AccountGroup('What goes in', [
+                      AccountGroup(context.words.notesExportContents, [
                         CheckboxListTile(
                           value: notes,
                           onChanged: (v) => setState(() => notes = v!),
-                          title: const Text('Notes and highlights'),
-                          subtitle: const Text(
-                            'notes.md, by book, with each passage.',
-                          ),
+                          title: Text(context.words.settingsNotesHighlights),
+                          subtitle: Text(context.words.notesExportNotesAbout),
                         ),
                         CheckboxListTile(
                           value: reading,
                           onChanged: (v) => setState(() => reading = v!),
-                          title: const Text('Reading'),
-                          subtitle: const Text(
-                            'Where you are in each book, and a Goodreads file.',
-                          ),
+                          title: Text(context.words.settingsSectionReading),
+                          subtitle: Text(context.words.notesExportReadingAbout),
                         ),
                         CheckboxListTile(
                           value: ask,
                           onChanged: (v) => setState(() => ask = v!),
-                          title: const Text('Ask history'),
-                          subtitle: const Text(
-                            'Your questions and how far each answer could read.',
-                          ),
+                          title: Text(context.words.settingsAskHistory),
+                          subtitle: Text(context.words.notesExportAskAbout),
                         ),
                       ]),
                     if (widget.book != null)
-                      AccountGroup('Books', [
+                      AccountGroup(context.words.settingsBooksTitle, [
                         choice(
                           widget.title == null
                               ? 'Only this book'
@@ -179,7 +172,7 @@ class _ExportPage extends State<ExportPage> {
                     FilledButton.icon(
                       onPressed: allowed ? download : null,
                       icon: const Icon(Icons.download_outlined),
-                      label: const Text('Download'),
+                      label: Text(context.words.notesExportDownload),
                     ),
                   ],
                 ),

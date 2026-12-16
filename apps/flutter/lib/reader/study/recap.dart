@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../kit.dart';
@@ -54,7 +55,7 @@ class _RecapSetupState extends State<RecapSetup> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        heading('What to cover'),
+        heading(context.words.studyRecapCover),
         Options(
           {
             'chapter': chapter != null && chapter != end
@@ -71,14 +72,14 @@ class _RecapSetupState extends State<RecapSetup> {
           liveRegion: true,
           child: text(boundary, tv ? 24 : 16, color: muted),
         ),
-        heading('Length'),
+        heading(context.words.studyRecapLength),
         Options(
           const {'quick': 'Brief', 'deep': 'Detailed'},
           depth,
           (s) => setState(() => depth = s),
         ),
         if (names.isNotEmpty) ...[
-          heading('Perspective'),
+          heading(context.words.studyRecapPerspective),
           Options(
             {'': 'The book’s order', for (final n in names) n: n},
             name,
@@ -86,14 +87,10 @@ class _RecapSetupState extends State<RecapSetup> {
           ),
         ],
         gap(24),
-        text(
-          'Recaps use only what you’ve read. Nothing is sent until you choose Recap.',
-          tv ? 22 : 15,
-          color: muted,
-        ),
+        text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
         gap(16),
         action(
-          'Recap',
+          context.words.studyRecap,
           Icons.auto_stories_outlined,
           start,
           tv: tv,

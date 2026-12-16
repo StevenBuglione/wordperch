@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/highlight_routes.dart';
@@ -57,7 +58,7 @@ class _HighlightActionsState extends State<HighlightActions> {
       if (widget.setup == null) return const SizedBox.shrink();
       if (routes.setup) {
         return action(
-          'Set up ChatGPT',
+          context.words.optionsSetUpChatgpt,
           Icons.settings_outlined,
           widget.setup!,
           flat: true,
@@ -69,7 +70,7 @@ class _HighlightActionsState extends State<HighlightActions> {
           for (final model in routes.accounts)
             action(
               routes.accounts.length == 1
-                  ? 'Explain with ChatGPT'
+                  ? context.words.optionsExplainChatgpt
                   : 'ChatGPT · Account ${model.slot + 1}',
               Icons.hub_outlined,
               () => widget.personal(model),

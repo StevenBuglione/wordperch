@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../data/reader_link.dart';
 export '../../data/reader_link.dart' show invitationUrl;
 import 'package:flutter/material.dart';
@@ -8,13 +9,13 @@ Future<void> invite(BuildContext context, Api api) async {
   bool again = true;
   while (again) {
     if (!context.mounted) return;
-    final form = await ownerForm(context, 'Invite reader', const [
-      OwnerField('name', 'Kavita username'),
-    ], ok: 'Create invitation');
+    final form = await ownerForm(context, context.words.clientInviteReader, [
+      OwnerField('name', context.words.adminInviteUsername),
+    ], ok: context.words.clientCreateInvitation);
     if (form == null || !context.mounted) return;
     final name = form['name']!;
     if (name.length > 80) {
-      toast(context, 'Use up to 80 characters.');
+      toast(context, context.words.clientUseUpTo80Characters);
       return;
     }
     try {
@@ -45,11 +46,11 @@ Future<void> invite(BuildContext context, Api api) async {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(c, false),
-                  child: const Text('Done'),
+                  child: Text(context.words.commonDone),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(c, true),
-                  child: const Text('Create another'),
+                  child: Text(context.words.adminCreateAnother),
                 ),
               ],
             ),
@@ -76,11 +77,11 @@ class OwnerReaders extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () => page.change(() => invite(c, api)),
                 icon: const Icon(Icons.person_add_alt),
-                label: const Text('Invite reader'),
+                label: Text(context.words.clientInviteReader),
               ),
             ]),
-            section('Readers'),
-            if (all.isEmpty) const Text('No readers yet.'),
+            section(context.words.adminReaders),
+            if (all.isEmpty) Text(context.words.clientNoReadersYet),
             FutureBuilder<Reply>(
               future: api.call(Operation.adminIntelligenceUsage),
               builder: (_, snapshot) {
@@ -139,7 +140,7 @@ class OwnerReaders extends StatelessWidget {
                               }
                               if (page.mounted) await page.reload();
                             },
-                            child: const Text('Permissions'),
+                            child: Text(context.words.adminPermissions),
                           ),
                         ]),
                       ]),
@@ -147,9 +148,9 @@ class OwnerReaders extends StatelessWidget {
                 );
               },
             ),
-            section('Devices'),
+            section(context.words.settingsSectionDevices),
             if (all.every((r) => items(r, 'devices').isEmpty))
-              const Text('No paired devices.'),
+              Text(context.words.clientNoPairedDevices),
             for (final r in all)
               for (final d in items(r, 'devices'))
                 ListTile(

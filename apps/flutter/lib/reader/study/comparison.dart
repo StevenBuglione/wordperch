@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -107,7 +108,7 @@ class _ComparisonState extends State<Comparison> {
         Align(
           alignment: Alignment.centerLeft,
           child: action(
-            waiting ? 'Cancel' : 'Done',
+            waiting ? context.words.commonCancel : context.words.commonDone,
             Icons.close,
             widget.close,
             tv: tv,
@@ -208,13 +209,13 @@ class _AnswerState extends State<_Answer> {
           Row(
             children: [
               IconButton(
-                tooltip: 'Previous moment',
+                tooltip: context.words.studyPreviousMoment,
                 onPressed: at == 0 ? null : () => setState(() => at--),
                 icon: const Icon(Icons.chevron_left),
               ),
               Expanded(child: StudyMeter(at + 1, lines.length)),
               IconButton(
-                tooltip: 'Next moment',
+                tooltip: context.words.studyNextMoment,
                 onPressed: at + 1 == lines.length
                     ? null
                     : () => setState(() => at++),
@@ -227,7 +228,7 @@ class _AnswerState extends State<_Answer> {
           spacing: 10,
           children: [
             action(
-              'Read passage',
+              context.words.studyReadPassage,
               Icons.menu_book,
               () => widget.read(source),
               tv: tv,
@@ -292,7 +293,13 @@ class _Cost extends StatelessWidget {
           spacing: 12,
           runSpacing: 8,
           children: [
-            action('Not now', null, () => answer(false), tv: tv, first: tv),
+            action(
+              context.words.studyCompareNotNow,
+              null,
+              () => answer(false),
+              tv: tv,
+              first: tv,
+            ),
             action(button, null, () => answer(true), tv: tv, primary: true),
           ],
         ),

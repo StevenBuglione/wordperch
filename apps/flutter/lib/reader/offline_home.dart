@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../data/access.dart';
@@ -96,25 +97,25 @@ class _OfflineHome extends State<OfflineHome> {
           const Icon(Icons.cloud_off_outlined, size: 42),
           const SizedBox(height: 16),
           Text(
-            "Can't reach your server",
+            context.words.libraryHomeCantReach,
             style: Theme.of(context).textTheme.headlineSmall,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
-          const Text(
-            'You can still read the books saved on this device.',
+          Text(
+            context.words.libraryHomeOfflineNote,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
           Center(
             child: FilledButton(
               onPressed: widget.retry,
-              child: const Text('Try again'),
+              child: Text(context.words.commonTryAgain),
             ),
           ),
           const SizedBox(height: 32),
           Text(
-            'Saved on this device',
+            context.words.libraryHomeSavedHere,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           for (final e in widget.library.books)

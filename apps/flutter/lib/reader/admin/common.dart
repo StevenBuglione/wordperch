@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -70,7 +71,7 @@ Future<bool> confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
+            child: Text(context.words.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
@@ -273,7 +274,7 @@ Future<Map<String, String>?> ownerForm(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Cancel'),
+              child: Text(context.words.commonCancel),
             ),
             FilledButton(
               onPressed: ready ? () => Navigator.pop(c, values) : null,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -37,7 +38,7 @@ class ContainerStatus extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         section(
-          'Agent programs',
+          context.words.adminAgentPrograms,
           engine == null
               ? data['unavailable'] as String?
               : [
@@ -73,12 +74,12 @@ class ContainerStatus extends StatelessWidget {
                           path: {'program': h['id'] as String},
                         )
                       : null,
-                  child: const Text('Roll back'),
+                  child: Text(context.words.adminRollBack),
                 ),
               ]),
             ],
           ]),
-        if (runs.isNotEmpty) section('Recent runs'),
+        if (runs.isNotEmpty) section(context.words.adminColumnRecentRuns),
         for (final run in runs.take(6))
           ListTile(
             title: Text('${run['program']} · ${run['kind']}'),
@@ -95,14 +96,16 @@ class ContainerStatus extends StatelessWidget {
           panel([
             text('${proxy['label']} · ${proxy['state']}', 17, bold: true),
             Text(
-              proxy['openWeb'] == true ? 'Open web' : listText(proxy['hosts']),
+              proxy['openWeb'] == true
+                  ? context.words.clientOpenWeb
+                  : listText(proxy['hosts']),
             ),
             Text(
               '${proxy['admitted']} allowed · ${proxy['refused']} refused · ${proxy['restarts']} restarts',
             ),
             if (proxy['problem'] case final String problem) Text(problem),
           ]),
-        if (refusals.isNotEmpty) section('Recent refusals'),
+        if (refusals.isNotEmpty) section(context.words.clientRecentRefusals),
         for (final refusal in refusals.take(6))
           Text(
             [

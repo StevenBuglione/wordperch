@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../data/book_privacy.dart';
 import 'intelligence/book_privacy.dart';
 import 'loan_actions.dart';
@@ -134,7 +135,11 @@ class _BookActions extends State<BookActions> {
                       ? Icons.playlist_add_check
                       : Icons.collections_bookmark_outlined,
                 ),
-                title: Text(lists ? 'Add to list' : 'Add to collection'),
+                title: Text(
+                  lists
+                      ? context.words.libraryMenuAddToList
+                      : context.words.libraryMenuAddToCollection,
+                ),
                 onTap: busy
                     ? null
                     : () => showPage<void>(
@@ -183,15 +188,17 @@ class _BookActions extends State<BookActions> {
             ),
           ListTile(
             leading: const Icon(Icons.restart_alt),
-            title: const Text('Start over'),
+            title: Text(context.words.libraryMenuStartOver),
             onTap: busy
                 ? null
                 : () async {
                     if (await confirmChange(
                       context,
-                      'Start over?',
-                      'This clears your saved position and finished mark in WordPerch. Your notes, reading history and Kavita progress stay intact.',
-                      'Start over',
+                      context.words.libraryMenuStartOverTitle,
+                      context
+                          .words
+                          .clientThisClearsYourSavedPositionAndFinished,
+                      context.words.libraryMenuStartOver,
                     )) {
                       await change(
                         () => widget.session.browse.reset(widget.book.id),
@@ -201,7 +208,7 @@ class _BookActions extends State<BookActions> {
           ),
           ListTile(
             leading: const Icon(Icons.outlined_flag),
-            title: const Text('Report a book issue'),
+            title: Text(context.words.clientReportABookIssue),
             onTap: busy
                 ? null
                 : () => showPage<void>(

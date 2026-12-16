@@ -1,3 +1,5 @@
+import 'i18n/language.dart';
+import 'i18n/language_picker.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
 import 'connections/credentials.dart';
@@ -25,7 +27,7 @@ class ReaderSettings extends StatelessWidget {
   final LibrarySession session;
   @override
   Widget build(BuildContext context) => Subpage(
-    'Settings',
+    context.words.settingsTitle,
     Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -36,7 +38,7 @@ class ReaderSettings extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.person_outline),
               title: Text(session.reader.name),
-              subtitle: const Text('Reading account'),
+              subtitle: Text(context.words.clientReadingAccount),
               trailing: session.api.isDisplay || session.offline
                   ? null
                   : TextButton(
@@ -45,13 +47,14 @@ class ReaderSettings extends StatelessWidget {
                         session,
                         () => SessionHost.finish(context),
                       ),
-                      child: const Text('Sign out'),
+                      child: Text(context.words.settingsSignOut),
                     ),
             ),
+            LanguagePicker(session.account),
             if (session.downloads case final downloads?)
               ListTile(
                 leading: const Icon(Icons.download_outlined),
-                title: const Text('Saved books'),
+                title: Text(context.words.settingsSavedBooks),
                 onTap: () => showPage<void>(context, SavedSettings(downloads)),
               ),
             if (session.notes.queue case final queue?)
@@ -59,8 +62,8 @@ class ReaderSettings extends StatelessWidget {
             if (StyleScope.of(context) != null)
               ListTile(
                 leading: const Icon(Icons.auto_stories_outlined),
-                title: const Text('Reading'),
-                subtitle: const Text('Open books in, theme and text size'),
+                title: Text(context.words.settingsSectionReading),
+                subtitle: Text(context.words.clientOpenBooksInThemeAndTextSize),
                 onTap: () => showPage<void>(
                   context,
                   const ReadingSettingsPage(),
@@ -73,7 +76,7 @@ class ReaderSettings extends StatelessWidget {
             if (StyleScope.of(context) != null)
               ListTile(
                 leading: const Icon(Icons.accessibility_new),
-                title: const Text('Accessibility'),
+                title: Text(context.words.settingsSectionAccessibility),
                 onTap: () => showPage<void>(
                   context,
                   const AccessibilityPage(),
@@ -86,8 +89,8 @@ class ReaderSettings extends StatelessWidget {
             if (StyleScope.of(context) != null)
               ListTile(
                 leading: const Icon(Icons.home_outlined),
-                title: const Text('Home'),
-                subtitle: const Text('Order of rows'),
+                title: Text(context.words.settingsHome),
+                subtitle: Text(context.words.settingsRowOrder),
                 onTap: () => showPage<void>(
                   context,
                   const HomeSettings(),
@@ -96,8 +99,8 @@ class ReaderSettings extends StatelessWidget {
               ),
             ListTile(
               leading: const Icon(Icons.font_download_outlined),
-              title: const Text('Fonts'),
-              subtitle: const Text('Your reading typefaces'),
+              title: Text(context.words.settingsFonts),
+              subtitle: Text(context.words.clientYourReadingTypefaces),
               onTap: () => showPage<void>(
                 context,
                 Typefaces(session.fonts),
@@ -108,7 +111,7 @@ class ReaderSettings extends StatelessWidget {
             if (!session.offline)
               ListTile(
                 leading: const Icon(Icons.link),
-                title: const Text('Connected accounts'),
+                title: Text(context.words.settingsSectionAccounts),
                 subtitle: const Text('Kavita'),
                 onTap: () =>
                     showPage<void>(context, ConnectedAccounts(session)),
@@ -118,7 +121,7 @@ class ReaderSettings extends StatelessWidget {
               builder: (c, s) => s.data == true
                   ? ListTile(
                       leading: const Icon(Icons.admin_panel_settings_outlined),
-                      title: const Text('Administration'),
+                      title: Text(context.words.clientAdministration),
                       onTap: () => showPage<void>(
                         c,
                         OwnerPage(session.access, reader: true),
@@ -130,8 +133,8 @@ class ReaderSettings extends StatelessWidget {
             if (session.reader.canAsk && !session.offline)
               ListTile(
                 leading: const Icon(Icons.auto_awesome_outlined),
-                title: const Text('Intelligence'),
-                subtitle: const Text('AI accounts and permissions'),
+                title: Text(context.words.settingsSectionIntelligence),
+                subtitle: Text(context.words.clientAIAccountsAndPermissions),
                 onTap: () => showPage<void>(
                   context,
                   IntelligenceAccounts(session),
@@ -143,31 +146,31 @@ class ReaderSettings extends StatelessWidget {
               ),
             ListTile(
               leading: const Icon(Icons.tune),
-              title: const Text('Preferences'),
-              subtitle: const Text('Library, updates and quiet hours'),
+              title: Text(context.words.clientPreferences),
+              subtitle: Text(context.words.clientLibraryUpdatesAndQuietHours),
               onTap: () => showPage<void>(context, SyncedPreferences(session)),
             ),
             ListTile(
               leading: const Icon(Icons.privacy_tip_outlined),
-              title: const Text('Your data'),
+              title: Text(context.words.settingsFeatureData),
               onTap: () => showPage<void>(context, YourData(session)),
             ),
             ListTile(
               leading: const Icon(Icons.dns_outlined),
-              title: const Text('Library and server'),
+              title: Text(context.words.settingsSectionLibrary),
               subtitle: Text(session.api.server.host),
               onTap: () => showPage<void>(context, LibraryConnections(session)),
             ),
             ListTile(
               leading: const Icon(Icons.mail_outline),
-              title: const Text('Contact administrator'),
+              title: Text(context.words.clientContactAdministrator),
               onTap: () =>
                   showPage<void>(context, FeedbackPage(session.account)),
             ),
             if (!session.api.isDisplay)
               ListTile(
                 leading: const Icon(Icons.tv),
-                title: const Text('Devices'),
+                title: Text(context.words.settingsSectionDevices),
                 onTap: () => showPage<void>(
                   context,
                   DevicesPage(session),
@@ -181,7 +184,7 @@ class ReaderSettings extends StatelessWidget {
             if (!session.api.isDisplay) ArchiveActions(session),
             ListTile(
               leading: const Icon(Icons.article_outlined),
-              title: const Text('Open source licenses'),
+              title: Text(context.words.clientOpenSourceLicenses),
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: 'WordPerch',

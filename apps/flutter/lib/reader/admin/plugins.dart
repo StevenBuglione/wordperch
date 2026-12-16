@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
@@ -27,11 +28,11 @@ class OwnerPlugins extends StatelessWidget {
               }
             }),
             icon: const Icon(Icons.add),
-            label: const Text('Install plugin'),
+            label: Text(context.words.clientInstallPlugin),
           ),
         ]),
-        section('Installed'),
-        if (plugins.isEmpty) const Text('No plugins installed.'),
+        section(context.words.adminInstalled),
+        if (plugins.isEmpty) Text(context.words.clientNoPluginsInstalled),
         for (final plugin in plugins)
           _Plugin(
             plugin,
@@ -65,22 +66,26 @@ class _PluginState extends State<_Plugin> {
         title: Text('${waiting ? "Deny" : "Remove"} ${plugin['name']}?'),
         content: Text(
           waiting
-              ? 'The plugin and its data will be removed.'
-              : 'You can keep its saved data for a future installation. Deleting data is permanent.',
+              ? context.words.clientThePluginAndItsDataWillBe
+              : context.words.clientYouCanKeepItsSavedDataFor,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
+            child: Text(context.words.commonCancel),
           ),
           if (!waiting)
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Remove'),
+              child: Text(context.words.commonRemove),
             ),
           TextButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(waiting ? 'Deny and remove' : 'Remove and delete data'),
+            child: Text(
+              waiting
+                  ? context.words.adminDenyRemove
+                  : context.words.adminRemoveDeleteData,
+            ),
           ),
         ],
       ),
@@ -111,7 +116,7 @@ class _PluginState extends State<_Plugin> {
       if (waiting || open) ...[
         gap(12),
         Text(plugin['description'] as String? ?? ''),
-        permissions(plugin),
+        permissions(context, plugin),
         if (!waiting && settings.isNotEmpty)
           _Settings(settings, id, widget.page),
       ],
@@ -123,17 +128,17 @@ class _PluginState extends State<_Plugin> {
               id: id,
               body: {'permissions': plugin['permissions'] ?? <String>[]},
             ),
-            child: const Text('Allow'),
+            child: Text(context.words.clientAllow),
           )
         else ...[
           TextButton(
             onPressed: () => setState(() => open = !open),
             child: Text(
               open
-                  ? 'Close'
+                  ? context.words.commonClose
                   : settings.isEmpty
-                  ? 'Details'
-                  : 'Settings',
+                  ? context.words.adminPluginDetails
+                  : context.words.settingsTitle,
             ),
           ),
           if (plugin['status'] != 'INVALID')
@@ -142,10 +147,17 @@ class _PluginState extends State<_Plugin> {
                 on ? Operation.adminPluginDisable : Operation.adminPluginEnable,
                 id: id,
               ),
-              child: Text(on ? 'Turn off' : 'Turn on'),
+              child: Text(
+                on ? context.words.adminTurnOff : context.words.adminTurnOn,
+              ),
             ),
         ],
-        TextButton(onPressed: remove, child: Text(waiting ? 'Deny' : 'Remove')),
+        TextButton(
+          onPressed: remove,
+          child: Text(
+            waiting ? context.words.adminDeny : context.words.commonRemove,
+          ),
+        ),
       ]),
     ]);
   }
@@ -242,7 +254,10 @@ class _SettingsState extends State<_Settings> {
     children: [
       for (final field in widget.fields) control(field),
       actions([
-        OutlinedButton(onPressed: save, child: const Text('Save settings')),
+        OutlinedButton(
+          onPressed: save,
+          child: Text(context.words.adminSaveSettings),
+        ),
       ]),
     ],
   );

@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/discovery.dart';
 import '../data/reader_account.dart';
@@ -31,14 +32,14 @@ class Inbox extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = session.account;
     return AccountPanel<List<News>>(
-      'Inbox',
+      context.words.appTabInbox,
       () async {
         final items = await account.inbox();
         await session.alerts.raise(items);
         return items;
       },
       (c, entries, update) {
-        if (entries.isEmpty) return const Notice('You’re caught up.');
+        if (entries.isEmpty) return Notice(context.words.clientYouReCaughtUp);
         return ListView.builder(
           padding: const EdgeInsets.all(18),
           itemCount: entries.length + 1,
@@ -52,7 +53,7 @@ class Inbox extends StatelessWidget {
                           await account.seen();
                           return account.inbox();
                         }),
-                        child: const Text('Mark all as read'),
+                        child: Text(context.words.clientMarkAllAsRead),
                       ),
                     )
                   : const SizedBox.shrink();
@@ -64,11 +65,11 @@ class Inbox extends StatelessWidget {
                 horizontal: 6,
               ),
               leading: row.unread
-                  ? const Icon(
+                  ? Icon(
                       Icons.circle,
                       size: 10,
                       color: gold,
-                      semanticLabel: 'Unread',
+                      semanticLabel: context.words.libraryVolumeUnread,
                     )
                   : const SizedBox(width: 10),
               title: Text(row.title),
@@ -113,7 +114,7 @@ class _FeedbackPage extends State<FeedbackPage> {
         book: widget.book,
       );
       if (mounted) {
-        toast(context, 'Sent to your administrator.');
+        toast(context, context.words.clientSentToYourAdministrator);
         Navigator.pop(context);
       }
     } catch (e) {
@@ -125,7 +126,7 @@ class _FeedbackPage extends State<FeedbackPage> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Contact administrator',
+    context.words.clientContactAdministrator,
     Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -135,9 +136,15 @@ class _FeedbackPage extends State<FeedbackPage> {
           children: [
             if (widget.book == null)
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'idea', label: Text('Idea')),
-                  ButtonSegment(value: 'problem', label: Text('Problem')),
+                segments: [
+                  ButtonSegment(
+                    value: 'idea',
+                    label: Text(context.words.studyFieldNameIdea),
+                  ),
+                  ButtonSegment(
+                    value: 'problem',
+                    label: Text(context.words.adminFeedbackProblem),
+                  ),
                 ],
                 selected: {kind},
                 onSelectionChanged: sending
@@ -152,8 +159,8 @@ class _FeedbackPage extends State<FeedbackPage> {
               maxLines: 10,
               maxLength: 4000,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Message',
+              decoration: InputDecoration(
+                labelText: context.words.adminColumnMessage,
                 alignLabelWithHint: true,
                 border: OutlineInputBorder(),
               ),
@@ -166,7 +173,11 @@ class _FeedbackPage extends State<FeedbackPage> {
             gap(18),
             FilledButton(
               onPressed: sending || input.text.trim().isEmpty ? null : send,
-              child: Text(sending ? 'Sending…' : 'Send'),
+              child: Text(
+                sending
+                    ? context.words.clientSending
+                    : context.words.settingsSend,
+              ),
             ),
           ],
         ),

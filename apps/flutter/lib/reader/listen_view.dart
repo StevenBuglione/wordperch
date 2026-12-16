@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -94,14 +95,14 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           circle(
-            'Voice',
+            context.words.settingsSectionVoice,
             Icons.record_voice_over_outlined,
             () => listenVoices(c, p, widget.title),
             size: size,
             flat: true,
           ),
           circle(
-            'Sleep timer',
+            context.words.readerListenSleepTimer,
             Icons.bedtime_outlined,
             () => listenSleep(c, p),
             size: size,
@@ -114,7 +115,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           circle(
-            'Previous sentence',
+            context.words.clientPreviousSentence,
             Icons.skip_previous_rounded,
             () => step(-1),
             size: size,
@@ -122,7 +123,9 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           ),
           gap(14),
           circle(
-            p.playing ? 'Pause' : 'Play',
+            p.playing
+                ? context.words.readerPlaybackPause
+                : context.words.settingsPlay,
             p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
             toggle,
             size: couch
@@ -135,7 +138,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           ),
           gap(14),
           circle(
-            'Next sentence',
+            context.words.clientNextSentence,
             Icons.skip_next_rounded,
             () => step(1),
             size: size,
@@ -178,7 +181,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                     Row(
                       children: [
                         circle(
-                          'Close book',
+                          context.words.clientCloseBook,
                           Icons.close,
                           widget.close,
                           size: size,
@@ -202,7 +205,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                           ),
                         ),
                         circle(
-                          'Reading mode',
+                          context.words.clientReadingMode,
                           Icons.headphones,
                           () {
                             p.pause();
@@ -233,7 +236,13 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                           : p.error != null
                           ? Notice(p.error!, retry: toggle)
                           : p.ended
-                          ? Center(child: text('End of book', 28, book: true))
+                          ? Center(
+                              child: text(
+                                context.words.readerListenEndOfBook,
+                                28,
+                                book: true,
+                              ),
+                            )
                           : ListenPassage(player, couch),
                     ),
                   ),
@@ -324,13 +333,13 @@ class _UpNext extends StatelessWidget {
             runSpacing: 10,
             children: [
               action(
-                'Continue',
+                context.words.libraryContinue,
                 Icons.play_arrow,
                 player.advance,
                 primary: true,
                 first: true,
               ),
-              action('Stay here', Icons.pause, () {
+              action(context.words.clientStayHere, Icons.pause, () {
                 player.pause();
                 player.skip(-1);
               }),

@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'note_comparison.dart';
 import '../domain/study_entry.dart';
 import '../data/notebook.dart';
@@ -100,11 +101,11 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     if (saving) return;
     final body = current.body;
     if (!current.complete) {
-      toast(context, 'Fill in both parts before saving.');
+      toast(context, context.words.clientFillInBothPartsBeforeSaving);
       return;
     }
     if (body.length > 8000) {
-      toast(context, 'Shorten this annotation to 8,000 characters.');
+      toast(context, context.words.clientShortenThisAnnotationTo8000Characters);
       return;
     }
     setState(() => saving = true);
@@ -130,10 +131,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         return;
       }
       if (saved.body != current.body && saved.body != current.body.trim()) {
-        toast(
-          context,
-          'An earlier version was saved. Your current text is still here.',
-        );
+        toast(context, context.words.clientAnEarlierVersionWasSavedYourCurrent);
       } else {
         Navigator.pop(context, true);
       }
@@ -150,15 +148,15 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         await showDialog<bool>(
               context: context,
               builder: (c) => AlertDialog(
-                title: const Text('Discard your changes?'),
+                title: Text(context.words.commonDiscardChanges),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(c, false),
-                    child: const Text('Keep writing'),
+                    child: Text(context.words.settingsKeepWriting),
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(c, true),
-                    child: const Text('Discard'),
+                    child: Text(context.words.commonDiscard),
                   ),
                 ],
               ),
@@ -173,7 +171,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   Future<void> option(String name) async {
     if (name == 'History') {
       if (dirty) {
-        toast(context, 'Save this note before opening its history.');
+        toast(context, context.words.clientSaveThisNoteBeforeOpeningItsHistory);
         return;
       }
       if (await showPage<bool>(
@@ -191,9 +189,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     } else if (name == 'Delete') {
       if (!await confirmNote(
             context,
-            'Delete this note?',
-            'The highlight and its revisions will also be removed.',
-            'Delete',
+            context.words.clientDeleteThisNote,
+            context.words.clientTheHighlightAndItsRevisionsWillAlso,
+            context.words.settingsDelete,
           ) ||
           !mounted) {
         return;
@@ -227,13 +225,17 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           minLines: 1,
           maxLines: 3,
           decoration: InputDecoration(
-            labelText: format == EntryFormat.flashcard ? 'Question' : 'Idea',
+            labelText: format == EntryFormat.flashcard
+                ? context.words.studyFieldNameQuestion
+                : context.words.studyFieldNameIdea,
           ),
         ),
         gap(12),
         if (!accessible)
           text(
-            format == EntryFormat.flashcard ? 'Answer' : 'Why it matters',
+            format == EntryFormat.flashcard
+                ? context.words.studyAnswer
+                : context.words.clientWhyItMatters,
             16,
             color: gold,
           ),
@@ -263,7 +265,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Close',
+            tooltip: context.words.commonClose,
             icon: const Icon(Icons.close),
             onPressed: leave,
           ),
@@ -272,8 +274,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
             format != EntryFormat.note
                 ? format.label
                 : widget.original != null
-                ? 'Edit note'
-                : 'New note',
+                ? context.words.notesEditNote
+                : context.words.notesNewNote,
             style: type(17, bold: true, color: Tones.of(context).ink),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -281,12 +283,14 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           actions: [
             if (split)
               IconButton(
-                tooltip: collapsed ? 'Show notes' : 'Hide notes',
+                tooltip: collapsed
+                    ? context.words.clientShowNotes
+                    : context.words.clientHideNotes,
                 onPressed: () => setState(() => collapsed = !collapsed),
                 icon: const Icon(Icons.view_sidebar_outlined),
               ),
             IconButton(
-              tooltip: 'Undo',
+              tooltip: context.words.readerUndo,
               onPressed: saving
                   ? null
                   : accessible
@@ -295,7 +299,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               icon: const Icon(Icons.undo),
             ),
             PopupMenuButton<String>(
-              tooltip: 'Note options',
+              tooltip: context.words.notesNoteOptions,
               enabled: !saving,
               onSelected: option,
               itemBuilder: (_) => [
@@ -307,20 +311,22 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                   ),
                 if (widget.original != null) ...[
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'History',
-                    child: Text('Version history'),
+                    child: Text(context.words.clientVersionHistory),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'Delete',
-                    child: Text('Delete note'),
+                    child: Text(context.words.clientDeleteNote),
                   ),
                 ],
               ],
             ),
             TextButton(
               onPressed: saving ? null : save,
-              child: Text(saving ? 'Saving…' : 'Save'),
+              child: Text(
+                saving ? context.words.commonSaving : context.words.commonSave,
+              ),
             ),
           ],
         ),

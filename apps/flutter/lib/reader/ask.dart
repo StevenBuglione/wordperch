@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../domain/reading_question.dart';
 import 'chat/message.dart';
 import 'intelligence/accounts.dart';
@@ -194,7 +195,7 @@ class _AskPage extends State<AskPage> {
                               SizedBox(
                                 width: 58,
                                 child: circle(
-                                  'Back',
+                                  context.words.commonBack,
                                   Icons.arrow_back_ios_new,
                                   () => Navigator.maybePop(context),
                                   flat: true,
@@ -299,8 +300,8 @@ class _EmptyChat extends StatelessWidget {
         gap(10),
         text(
           book == null
-              ? 'Pick a book, or ask across what you’ve read.'
-              : 'Answers use only the pages you’ve read.',
+              ? context.words.aiEmptyAnyNote
+              : context.words.aiEmptyBookNote,
           tv ? 24 : 15,
           color: muted,
         ),

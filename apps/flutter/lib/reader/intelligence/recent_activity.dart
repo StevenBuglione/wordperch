@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/model_usage.dart';
@@ -81,7 +82,7 @@ class _RecentActivityState extends State<RecentActivity> {
     final rows = receipts;
     if (rows == null) {
       return Subpage(
-        'Recent activity',
+        context.words.settingsRecentActivity,
         notice == null
             ? const Center(child: CircularProgressIndicator.adaptive())
             : Notice(notice!, retry: reload),
@@ -100,7 +101,7 @@ class _RecentActivityState extends State<RecentActivity> {
       key: ValueKey(r.id),
     );
     return Subpage(
-      'Recent activity',
+      context.words.settingsRecentActivity,
       Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -115,17 +116,17 @@ class _RecentActivityState extends State<RecentActivity> {
                   header: true,
                   child: Text(
                     review.isEmpty
-                        ? 'ChatGPT plan'
-                        : 'ChatGPT plan · Unconfirmed',
+                        ? context.words.optionsProcessingPlan
+                        : context.words.settingsChatgptPlanUnconfirmed,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 ListTile(
-                  title: const Text('Manage usage'),
+                  title: Text(context.words.optionsManageUsage),
                   subtitle: Text(
                     review.isEmpty
-                        ? 'Check your allowance and charges in ChatGPT.'
-                        : 'Your plan may have been used. Check ChatGPT before trying again.',
+                        ? context.words.optionsPlanActivityCheck
+                        : context.words.optionsPlanActivityReview,
                   ),
                   trailing: const Icon(Icons.open_in_new),
                   onTap: () => openProvider(
@@ -135,29 +136,29 @@ class _RecentActivityState extends State<RecentActivity> {
                 ),
                 ...review.map(item),
                 if (review.isNotEmpty)
-                  const Text(
-                    'WordPerch won’t retry automatically. The last 20 unconfirmed requests stay here for up to 30 days.',
-                  ),
+                  Text(context.words.settingsChatgptPlanNote),
                 const SizedBox(height: 20),
               ],
               if (rest.isNotEmpty || rows.isEmpty) ...[
                 Semantics(
                   header: true,
                   child: Text(
-                    local ? 'On this server' : 'Study requests',
+                    local
+                        ? context.words.optionsProcessingLocal
+                        : context.words.settingsStudyRequests,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 if (rows.isEmpty)
-                  const ListTile(title: Text('No recent requests')),
+                  ListTile(title: Text(context.words.settingsNoRecentRequests)),
                 ...rest.map(item),
-                const Text(
-                  'Up to 20 requests from the last 30 days. Book text and answers are omitted.',
-                ),
+                Text(context.words.settingsStudyRequestsNote),
                 if (rest.any((r) => r.state == 'unknown' && r.charge == 'none'))
-                  const ListTile(
-                    title: Text('Outcome unknown'),
-                    subtitle: Text('The server couldn’t confirm the result.'),
+                  ListTile(
+                    title: Text(context.words.optionsOutcomeUnknown),
+                    subtitle: Text(
+                      context.words.clientTheServerCouldnTConfirmTheResult,
+                    ),
                   ),
               ],
             ],
@@ -232,11 +233,19 @@ class _ReceiptTile extends StatelessWidget {
                   if (r.uncertain)
                     OutlinedButton(
                       onPressed: busy ? null : check,
-                      child: Text(busy ? 'Checking…' : 'Check again'),
+                      child: Text(
+                        busy
+                            ? context.words.optionsChecking
+                            : context.words.optionsCheckAgain,
+                      ),
                     ),
                   OutlinedButton(
                     onPressed: busy ? null : mark,
-                    child: Text(r.uncertain ? 'Mark as not charged' : 'Undo'),
+                    child: Text(
+                      r.uncertain
+                          ? context.words.optionsReceiptMarkNotCharged
+                          : context.words.optionsReceiptUndo,
+                    ),
                   ),
                 ],
               ),

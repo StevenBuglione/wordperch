@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/remote.dart';
@@ -57,7 +58,7 @@ class _OnTv extends State<OnTv> {
       leading: const Icon(Icons.tv),
       title: Text('Reading on ${tv.name}'),
       subtitle: Text(tv.book.title),
-      trailing: const Text('Remote'),
+      trailing: Text(context.words.settingsRemote),
       onTap: () => showRemote(context, widget.session, tv.id, tv.name),
     );
   }

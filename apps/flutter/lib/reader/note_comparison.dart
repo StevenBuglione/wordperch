@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/notes.dart';
@@ -39,7 +40,7 @@ class _NoteComparison extends State<NoteComparison> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Compare edits',
+    context.words.notesCompareTitle,
     Pending(synced, (server) {
       final wide = displayOf(context).split;
       final mine = widget.change['body'] as String;
@@ -68,12 +69,7 @@ class _NoteComparison extends State<NoteComparison> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(24),
             children: [
-              text(
-                'This note changed elsewhere. Choose which version to keep.',
-                23,
-                book: true,
-                lines: 5,
-              ),
+              text(context.words.notesCompareIntro, 23, book: true, lines: 5),
               gap(25),
               if (wide)
                 Row(
@@ -98,18 +94,18 @@ class _NoteComparison extends State<NoteComparison> {
                   spacing: 12,
                   children: [
                     action(
-                      'Keep mine',
+                      context.words.notesCompareKeepMine,
                       Icons.edit_outlined,
                       () => choose(server, true),
                     ),
                     action(
-                      'Keep synced',
+                      context.words.notesCompareKeepSynced,
                       Icons.cloud_done_outlined,
                       () => choose(server, false),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Decide later'),
+                      child: Text(context.words.notesCompareLater),
                     ),
                   ],
                 ),

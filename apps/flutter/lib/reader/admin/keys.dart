@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'common.dart';
@@ -40,9 +41,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Copy it into your script now. Your server keeps only a fingerprint.',
-              ),
+              Text(context.words.clientCopyItIntoYourScriptNowYour),
               gap(12),
               SelectableText(value['secret'] as String),
             ],
@@ -52,11 +51,11 @@ class _OwnerKeysState extends State<OwnerKeys> {
               onPressed: () => Clipboard.setData(
                 ClipboardData(text: value['secret'] as String),
               ),
-              child: const Text('Copy key'),
+              child: Text(context.words.adminCopyKey),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('Done'),
+              child: Text(context.words.commonDone),
             ),
           ],
         ),
@@ -74,16 +73,14 @@ class _OwnerKeysState extends State<OwnerKeys> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         panel([
-          text('New administrator key', 18, bold: true),
-          const Text(
-            'This key grants server administrator access. Keep it private.',
-          ),
+          text(context.words.clientNewAdministratorKey, 18, bold: true),
+          Text(context.words.clientThisKeyGrantsServerAdministratorAccessKeep),
           TextField(
             controller: label,
             maxLength: 60,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Uptime monitor',
+            decoration: InputDecoration(
+              labelText: context.words.adminName,
+              hintText: context.words.clientUptimeMonitor,
             ),
           ),
           actions([
@@ -103,14 +100,17 @@ class _OwnerKeysState extends State<OwnerKeys> {
           actions([
             OutlinedButton(
               onPressed: page.busy ? null : () => create(page),
-              child: const Text('Make key'),
+              child: Text(context.words.adminMakeKey),
             ),
           ]),
         ]),
         for (final live in [true, false])
           if (live || keys.any((k) => !active(k))) ...[
-            section(live ? 'Your keys' : 'Revoked and expired'),
-            if (live && !keys.any(active)) const Text('No active keys.'),
+            section(
+              live ? context.words.adminYourKeys : context.words.adminKeysEnded,
+            ),
+            if (live && !keys.any(active))
+              Text(context.words.clientNoActiveKeys),
             for (final key in keys.where((k) => active(k) == live))
               panel([
                 text(key['label'] as String, 18, bold: true),
@@ -141,8 +141,8 @@ class _OwnerKeysState extends State<OwnerKeys> {
                         if (await confirm(
                           c,
                           'Revoke ${key['label']}?',
-                          'Scripts using this key will lose access.',
-                          'Revoke',
+                          context.words.clientScriptsUsingThisKeyWillLoseAccess,
+                          context.words.adminRevoke,
                         )) {
                           await page.send(
                             Operation.adminApiKeyRevoke,
@@ -150,7 +150,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
                           );
                         }
                       },
-                      child: const Text('Revoke'),
+                      child: Text(context.words.adminRevoke),
                     ),
                   ]),
               ]),

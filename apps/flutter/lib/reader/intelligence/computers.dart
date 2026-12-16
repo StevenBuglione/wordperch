@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/computer_links.dart';
 import '../../data/reading_models.dart';
@@ -21,8 +22,8 @@ class ComputerRow extends StatelessWidget {
       title: Text(title),
       subtitle: Text(
         trials
-            ? 'Paired computer · One-time ChatGPT trial'
-            : 'Paired computer · A private sample with no account or charges',
+            ? context.words.settingsPairedComputerTrial
+            : context.words.settingsPairedComputerSample,
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => showPage<void>(
@@ -72,14 +73,14 @@ class _ComputersState extends State<Computers> {
                 ),
               for (final d in trials) ComputerTrial(c, d, key: ValueKey(d.id)),
               if (trials.isEmpty || demo.isNotEmpty || c.link != null)
-                AccountGroup('Personal computer', [
+                AccountGroup(context.words.settingsPersonalComputer, [
                   ListTile(
                     title: Text(
                       practice || c.link?.kind == 'highlight-practice'
-                          ? 'Notes practice sends one selected passage to the linked computer. The answer is simulated. Your note stays private.'
+                          ? context.words.settingsPersonalComputerPractice
                           : c.trials
-                          ? 'Use the connector on this computer. Only the fictional sample is available. A ChatGPT trial requires separate approval before it uses your plan.'
-                          : 'This trial uses a sample passage and a simulated answer. No account, book data or charges.',
+                          ? context.words.settingsPersonalComputerNote
+                          : context.words.settingsPersonalComputerSample,
                     ),
                   ),
                   if (c.link case final LinkCode code)
@@ -88,17 +89,15 @@ class _ComputersState extends State<Computers> {
                       !practice ||
                       demo.any((d) => !d.highlight))
                     ListTile(
-                      title: const Text('Link a computer'),
-                      subtitle: const Text(
-                        'Open the WordPerch connector on your computer.',
-                      ),
+                      title: Text(context.words.settingsLinkComputer),
+                      subtitle: Text(context.words.settingsLinkComputerNote),
                       onTap: c.busy ? null : c.start,
                       trailing: const Icon(Icons.chevron_right),
                     ),
                   for (final d in demo) _PracticeDevice(c, d),
                 ]),
               if (c.sample case final Sample sample)
-                AccountGroup('Explain sample', [
+                AccountGroup(context.words.clientExplainSample, [
                   Semantics(
                     liveRegion: true,
                     child: ListTile(
@@ -109,7 +108,7 @@ class _ComputersState extends State<Computers> {
                   if (sample.pending)
                     TextButton(
                       onPressed: c.busy ? null : () => c.stopSample(),
-                      child: const Text('Cancel'),
+                      child: Text(context.words.commonCancel),
                     ),
                 ]),
             ],
@@ -145,14 +144,16 @@ class _Pairing extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           text(
-            confirmation == null ? 'Enter this code' : 'Check both screens',
+            confirmation == null
+                ? context.words.settingsEnterCode
+                : context.words.settingsCheckScreens,
             18,
             bold: true,
           ),
           gap(6),
           text(
             confirmation == null
-                ? 'Enter it in the connector within two minutes.'
+                ? context.words.settingsEnterCodeNote
                 : instruction,
             15,
             color: muted,
@@ -167,11 +168,11 @@ class _Pairing extends StatelessWidget {
               if (confirmation != null)
                 FilledButton(
                   onPressed: c.busy ? null : () => c.confirm(code),
-                  child: const Text('Confirm'),
+                  child: Text(context.words.settingsConfirm),
                 ),
               TextButton(
                 onPressed: c.busy ? null : () => c.cancel(code),
-                child: const Text('Cancel'),
+                child: Text(context.words.commonCancel),
               ),
             ],
           ),
@@ -205,7 +206,7 @@ class _PracticeDevice extends StatelessWidget {
         if (!d.highlight && d.online && c.sample?.pending != true)
           FilledButton(
             onPressed: c.busy ? null : () => c.request(d),
-            child: const Text('Try sample'),
+            child: Text(context.words.settingsTrySample),
           ),
         Disconnect(c, d, label: 'Disconnect $name'),
       ],

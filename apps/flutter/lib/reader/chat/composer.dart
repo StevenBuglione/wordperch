@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../kit.dart';
@@ -146,11 +147,16 @@ class _ChatComposerState extends State<ChatComposer> {
     final tv = displayOf(context).couch;
     final label = chat.bookContext?['label'] as String?;
     final send = chat.responding
-        ? circle('Stop', Icons.stop_rounded, chat.stop, primary: true)
+        ? circle(
+            context.words.aiStop,
+            Icons.stop_rounded,
+            chat.stop,
+            primary: true,
+          )
         : ValueListenableBuilder(
             valueListenable: chat.draft,
             builder: (c, value, _) => circle(
-              'Send',
+              context.words.aiSend,
               Icons.arrow_upward,
               widget.send,
               primary: value.text.trim().isNotEmpty,
@@ -175,7 +181,12 @@ class _ChatComposerState extends State<ChatComposer> {
                     children: [
                       if (label != null) Flexible(child: scope(label, true)),
                       if (chat.responding)
-                        action('Stop', Icons.stop_rounded, chat.stop, tv: true),
+                        action(
+                          context.words.aiStop,
+                          Icons.stop_rounded,
+                          chat.stop,
+                          tv: true,
+                        ),
                       Expanded(flex: 2, child: field(true, false)),
                       Flexible(child: model(true)),
                     ],

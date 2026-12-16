@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'activity.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -18,9 +19,9 @@ class GrantPage extends StatelessWidget {
     if (api.isDisplay ||
         displayOf(context).couch ||
         (!agents && kind == ReaderGrant.agent)) {
-      return const Subpage(
-        'Library and server',
-        Notice('Unavailable on this device.'),
+      return Subpage(
+        context.words.settingsSectionLibrary,
+        Notice(context.words.clientUnavailableOnThisDevice),
       );
     }
     final store = ReaderGrants(api, kind);
@@ -62,13 +63,15 @@ class GrantPage extends StatelessWidget {
                   ReaderGrant.agent => 'Your agents',
                   ReaderGrant.script => 'Your keys',
                 },
-                [const ListTile(title: Text('None yet'))],
+                [ListTile(title: Text(context.words.settingsNoneYet))],
               ),
             for (final entry in list.entries.where(GrantSummary.live))
               _ActiveGrant(store, list, entry, change),
             if (list.entries.any((item) => !GrantSummary.live(item)))
               AccountGroup(
-                kind == ReaderGrant.script ? 'Revoked and expired' : 'Revoked',
+                kind == ReaderGrant.script
+                    ? context.words.settingsRevokedExpired
+                    : context.words.settingsRevokedApp,
                 [
                   for (final item in list.entries.where(
                     (item) => !GrantSummary.live(item),
@@ -83,8 +86,8 @@ class GrantPage extends StatelessWidget {
               ),
             if (kind == ReaderGrant.script && agents)
               ListTile(
-                title: const Text('AI agents'),
-                subtitle: const Text('Connect an AI app over MCP'),
+                title: Text(context.words.settingsAgents),
+                subtitle: Text(context.words.clientConnectAnAIAppOverMCP),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => showPage<void>(
                   context,
@@ -143,16 +146,14 @@ class _ActiveGrant extends StatelessWidget {
       ListTile(title: Text(_summary(kind, entry))),
       if (kind == ReaderGrant.agent)
         SwitchListTile.adaptive(
-          title: const Text('Allow changes'),
-          subtitle: const Text(
-            'Adds notes and bookmarks to your books. Off, it can only read.',
-          ),
+          title: Text(context.words.settingsAllowChanges),
+          subtitle: Text(context.words.settingsAllowChangesNote),
           value: entry['allowChanges'] == true,
           onChanged: (value) => change(() => store.change(id, value)),
         ),
       if (kind == ReaderGrant.script) ...[
         ListTile(
-          title: const Text('Can'),
+          title: Text(context.words.settingsApiKeyCan),
           subtitle: Text(
             [
               for (final scope in entry['scopes'] as List)
@@ -162,7 +163,7 @@ class _ActiveGrant extends StatelessWidget {
         ),
         if (entry['libraries'] case final List<Object?> ids)
           ListTile(
-            title: const Text('Libraries'),
+            title: Text(context.words.settingsLibraries),
             subtitle: Text(
               [
                 for (final id in ids)
@@ -196,7 +197,7 @@ class _ActiveGrant extends StatelessWidget {
             context,
             'Revoke $label?',
             detail,
-            'Revoke',
+            context.words.settingsRevoke,
           )) {
             await change(() => store.revoke(id));
           }

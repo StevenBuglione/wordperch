@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -95,14 +96,14 @@ class _GuideState extends State<_Guide> {
             children: [
               if (name != null)
                 circle(
-                  'Back to X-Ray',
+                  context.words.readerXrayBack,
                   Icons.arrow_back_ios_new,
                   () => select(null),
                   flat: true,
                 ),
               Expanded(child: text(name ?? 'X-Ray', 23, bold: true, lines: 2)),
               circle(
-                'Close X-Ray',
+                context.words.clientCloseXRay,
                 Icons.close,
                 () => Navigator.pop(context),
                 flat: true,
@@ -120,10 +121,19 @@ class _GuideState extends State<_Guide> {
             )
           else ...[
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'page', label: Text('Page')),
-                ButtonSegment(value: 'chapter', label: Text('Chapter')),
-                ButtonSegment(value: 'book', label: Text('Book')),
+              segments: [
+                ButtonSegment(
+                  value: 'page',
+                  label: Text(context.words.settingsPage),
+                ),
+                ButtonSegment(
+                  value: 'chapter',
+                  label: Text(context.words.notesOrderChapter),
+                ),
+                ButtonSegment(
+                  value: 'book',
+                  label: Text(context.words.readerLayoutBook),
+                ),
               ],
               showSelectedIcon: false,
               selected: {scope},
@@ -143,16 +153,14 @@ class _GuideState extends State<_Guide> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (data['behind'] == true) ...[
-          text('Read further on another device?', 18, bold: true),
+          text(context.words.clientReadFurtherOnAnotherDevice, 18, bold: true),
           gap(6),
-          text(
-            'Count the text up to your saved place as read to include it in X-Ray.',
-            15,
-            color: muted,
-          ),
+          text(context.words.clientCountTheTextUpToYourSaved, 15, color: muted),
           gap(10),
           action(
-            counting ? 'Counting…' : 'Count up to my place',
+            counting
+                ? context.words.readerXrayCounting
+                : context.words.readerXrayCountUp,
             Icons.done,
             catchUp,
           ),
@@ -160,7 +168,7 @@ class _GuideState extends State<_Guide> {
         ],
         if (data['upTo'] == null && data['behind'] != true)
           text(
-            'Start reading to see people and places here.',
+            context.words.clientStartReadingToSeePeopleAndPlaces,
             17,
             color: muted,
           ),
@@ -175,7 +183,9 @@ class _GuideState extends State<_Guide> {
             if (entries.any((e) => e['kind'] == kind)) ...[
               gap(12),
               text(
-                kind == 'person' ? 'People' : 'Places',
+                kind == 'person'
+                    ? context.words.libraryPeople
+                    : context.words.readerXrayPlaces,
                 15,
                 bold: true,
                 color: muted,

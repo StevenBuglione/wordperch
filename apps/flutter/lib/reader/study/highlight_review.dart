@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -276,13 +277,18 @@ class _HighlightReviewState extends State<HighlightReview> {
             }),
           if (!picking)
             action(
-              'Send for approval',
+              context.words.notesSendForApproval,
               Icons.arrow_forward,
               submit,
               primary: true,
             ),
         ] else ...[
-          if (retry) action('Restore explanation', Icons.refresh, submit),
+          if (retry)
+            action(
+              context.words.notesRestoreExplanation,
+              Icons.refresh,
+              submit,
+            ),
           Semantics(
             label: 'Read passage in chapter $chapter',
             child: action(
@@ -305,7 +311,7 @@ class _HighlightReviewState extends State<HighlightReview> {
         ],
         if (target.live)
           action(
-            'Manage usage',
+            context.words.settingsManageUsage,
             Icons.open_in_new,
             () => openProvider(
               context,
@@ -315,7 +321,9 @@ class _HighlightReviewState extends State<HighlightReview> {
           ),
         if (target != HighlightTarget.practice)
           action(
-            target.live ? 'Manage connection' : 'Practice settings',
+            target.live
+                ? context.words.notesManageConnection
+                : context.words.notesPracticeSettings,
             Icons.settings_outlined,
             settings,
             flat: true,
@@ -348,10 +356,10 @@ class _HighlightReviewState extends State<HighlightReview> {
               Expanded(child: text(name, 15, color: muted)),
               action(
                 pending
-                    ? 'Stop'
+                    ? context.words.studyStop
                     : run == null && plan == null
-                    ? 'Cancel'
-                    : 'Done',
+                    ? context.words.commonCancel
+                    : context.words.commonDone,
                 Icons.close,
                 close,
                 first: true,

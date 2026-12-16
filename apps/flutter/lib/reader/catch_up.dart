@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -136,7 +137,11 @@ class _CatchUpState extends State<CatchUp> {
               padding: EdgeInsets.symmetric(horizontal: d.inset),
               child: Semantics(
                 header: true,
-                child: text('Since you last read', tv ? 30 : 18, bold: true),
+                child: text(
+                  context.words.libraryHomeSinceLastRead,
+                  tv ? 30 : 18,
+                  bold: true,
+                ),
               ),
             ),
             if (!tv && existing.isNotEmpty)

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/api.dart';
@@ -154,14 +155,19 @@ class AssistantTurn extends StatelessWidget {
               ),
               if (!tv && hasText) ...[
                 IconButton(
-                  tooltip: 'Copy answer',
+                  tooltip: context.words.aiCopyAnswer,
                   onPressed: () async {
                     try {
                       await Clipboard.setData(ClipboardData(text: content));
-                      if (context.mounted) toast(context, 'Copied');
+                      if (context.mounted) {
+                        toast(context, context.words.aiCopied);
+                      }
                     } catch (_) {
                       if (context.mounted) {
-                        toast(context, 'Couldn’t copy the answer.');
+                        toast(
+                          context,
+                          context.words.clientCouldnTCopyTheAnswer,
+                        );
                       }
                     }
                   },
@@ -169,7 +175,7 @@ class AssistantTurn extends StatelessWidget {
                 ),
                 if (retry != null)
                   IconButton(
-                    tooltip: 'Ask again',
+                    tooltip: context.words.aiAskAgain,
                     onPressed: retry,
                     icon: const Icon(Icons.refresh, size: 19),
                   ),

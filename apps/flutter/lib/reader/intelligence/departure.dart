@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
@@ -116,7 +117,7 @@ class _AccountReviewState extends State<AccountReview> {
     void cancel() => Navigator.pop(context, false);
     final close = OutlinedButton(
       onPressed: cancel,
-      child: const Text('Cancel'),
+      child: Text(context.words.commonCancel),
     );
     final proceed = FilledButton(
       onPressed: () => Navigator.pop(context, true),
@@ -170,7 +171,7 @@ class _AccountReviewState extends State<AccountReview> {
                               Semantics(
                                 liveRegion: true,
                                 child: text(
-                                  'Checking accounts on this device…',
+                                  context.words.optionsDepartureChecking,
                                   15,
                                   color: muted,
                                 ),
@@ -180,7 +181,7 @@ class _AccountReviewState extends State<AccountReview> {
                                 liveRegion: true,
                                 child: text(
                                   items.isEmpty
-                                      ? 'No remaining connections or reminders on this device.'
+                                      ? context.words.optionsDepartureNone
                                       : reason.detail,
                                   15,
                                   color: muted,
@@ -205,7 +206,7 @@ class _AccountReviewState extends State<AccountReview> {
                     if (current != null)
                       OutlinedButton(
                         onPressed: back,
-                        child: const Text('Back to accounts'),
+                        child: Text(context.words.optionsDepartureBack),
                       )
                     else if (items == null)
                       close

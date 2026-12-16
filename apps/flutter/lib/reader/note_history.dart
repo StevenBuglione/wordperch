@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/notes.dart';
 import '../data/notebook.dart';
@@ -19,7 +20,7 @@ Future<bool> confirmNote(
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Cancel'),
+            child: Text(context.words.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
@@ -45,9 +46,9 @@ class _NoteHistory extends State<NoteHistory> {
     if (saving ||
         !await confirmNote(
           context,
-          'Restore this version?',
-          'Your current note will remain in version history.',
-          'Restore',
+          context.words.clientRestoreThisVersion,
+          context.words.clientYourCurrentNoteWillRemainInVersion,
+          context.words.clientRestore,
         ) ||
         !mounted) {
       return;
@@ -65,7 +66,7 @@ class _NoteHistory extends State<NoteHistory> {
 
   @override
   Widget build(BuildContext context) => Subpage(
-    'Version history',
+    context.words.clientVersionHistory,
     Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),

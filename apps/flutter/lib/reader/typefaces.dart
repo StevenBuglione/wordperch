@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/device_picker.dart'
@@ -67,7 +68,7 @@ class _Typefaces extends State<Typefaces> {
   Widget build(BuildContext context) {
     final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
     return Subpage(
-      'Your fonts',
+      context.words.settingsYourFonts,
       Pending(
         result,
         (data) => Center(
@@ -79,12 +80,12 @@ class _Typefaces extends State<Typefaces> {
                 if (!tv)
                   ListTile(
                     leading: const Icon(Icons.add),
-                    title: const Text('Add font'),
+                    title: Text(context.words.clientAddFont),
                     onTap: busy ? null : add,
                   ),
                 if (busy) const LinearProgressIndicator(),
                 ListTile(
-                  title: const Text('Room'),
+                  title: Text(context.words.settingsFontRoom),
                   subtitle: Text(
                     '${data.faces.length} of ${data.maxFonts} files, ${(data.used / 1048576).toStringAsFixed(1)} of ${data.maxTotalBytes ~/ 1048576} MB',
                   ),
@@ -93,12 +94,12 @@ class _Typefaces extends State<Typefaces> {
                   padding: const EdgeInsets.all(16),
                   child: Text(
                     tv
-                        ? 'Add fonts on your phone, tablet or the web. This TV reads in them.'
-                        : 'TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.',
+                        ? context.words.settingsFontsElsewhereTv
+                        : context.words.clientTTFOTFWOFFOrWOFF2UpTo,
                   ),
                 ),
                 if (data.faces.isEmpty)
-                  const ListTile(title: Text('No fonts yet.')),
+                  ListTile(title: Text(context.words.settingsNoFonts)),
                 for (final group in data.families.entries)
                   ListTile(
                     title: Text(
@@ -146,8 +147,8 @@ class _FamilyState extends State<_Family> {
         !await confirmChange(
           context,
           'Remove ${face.style}?',
-          'The file will be removed from your server and your devices. Books using it fall back to Newsreader.',
-          'Remove',
+          context.words.clientTheFileWillBeRemovedFromYour,
+          context.words.commonRemove,
         )) {
       return;
     }
@@ -192,7 +193,7 @@ class _FamilyState extends State<_Family> {
             padding: const EdgeInsets.all(20),
             children: [
               if (faces.isEmpty)
-                const Notice('This typeface was removed.')
+                Notice(context.words.settingsTypefaceRemoved)
               else ...[
                 Container(
                   padding: const EdgeInsets.all(20),
@@ -205,12 +206,12 @@ class _FamilyState extends State<_Family> {
                     builder: (c, state) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Sample'),
+                        Text(context.words.settingsFontSample),
                         gap(8),
                         Text(
                           han
-                              ? '文漢 The harbour lamps came on one by one.'
-                              : 'The harbour lamps came on one by one, and the boats rocked at their ropes.',
+                              ? context.words.settingsFontSampleHan
+                              : context.words.settingsPreviewText,
                           style: TextStyle(
                             fontFamily: state.data ?? 'Newsreader',
                             fontSize: tv ? 30 : 20,
@@ -228,14 +229,16 @@ class _FamilyState extends State<_Family> {
                 if (style != null)
                   ListTile(
                     title: Text(
-                      chosen ? 'Your reading typeface' : 'Read in $name',
+                      chosen
+                          ? context.words.settingsYourTypeface
+                          : 'Read in $name',
                     ),
-                    subtitle: const Text(
-                      'For this device. You can choose another typeface for each book.',
+                    subtitle: Text(
+                      context.words.clientForThisDeviceYouCanChooseAnother,
                     ),
                     trailing: chosen
                         ? const Icon(Icons.check)
-                        : const Text('Use'),
+                        : Text(context.words.settingsUse),
                     onTap: busy || chosen
                         ? null
                         : () => style.change(
@@ -263,8 +266,8 @@ class _FamilyState extends State<_Family> {
                   gap(20),
                   TextField(
                     controller: label,
-                    decoration: const InputDecoration(
-                      labelText: 'Typeface name',
+                    decoration: InputDecoration(
+                      labelText: context.words.settingsTypefaceName,
                     ),
                     enabled: !busy,
                   ),
@@ -273,7 +276,7 @@ class _FamilyState extends State<_Family> {
                     alignment: Alignment.centerRight,
                     child: FilledButton(
                       onPressed: busy ? null : () => update(faces.first),
-                      child: const Text('Rename'),
+                      child: Text(context.words.settingsRename),
                     ),
                   ),
                 ],

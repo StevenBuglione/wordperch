@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../domain/study_shortcuts.dart';
 import 'study/note_tabs.dart';
 import 'export_page.dart';
@@ -55,14 +56,14 @@ class NotebookPageState extends State<NotebookPage> {
     await index.load(all: true);
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
     if (index.error != null || index.more) {
-      toast(context, 'Couldn’t load your notes. Try again in a moment.');
+      toast(context, context.words.clientCouldnTLoadYourNotesTryAgain);
       return;
     }
     if (due) return tool('review');
     final found = index.visible.where((n) => n['id'] == saved?.id).singleOrNull;
     if (saved == null || found == null || savedTarget(found) != saved) {
       setState(() => selected = null);
-      toast(context, 'That saved note changed or is no longer available.');
+      toast(context, context.words.notesSavedNoteGone);
       return;
     }
     setState(() => selected = found);
@@ -70,7 +71,7 @@ class NotebookPageState extends State<NotebookPage> {
       await showPage<void>(
         context,
         Subpage(
-          'Notebook',
+          context.words.appTabNotes,
           NoteTabs(
             widget.session,
             found,
@@ -100,7 +101,7 @@ class NotebookPageState extends State<NotebookPage> {
       await index.load(all: true);
       if (!mounted) return;
       if (index.error != null || index.more) {
-        toast(context, 'Still loading your cards. Try again in a moment.');
+        toast(context, context.words.clientStillLoadingYourCardsTryAgainIn);
         return;
       }
     }
@@ -128,7 +129,7 @@ class NotebookPageState extends State<NotebookPage> {
         await showPage<void>(
           context,
           Subpage(
-            'Notebook',
+            context.words.appTabNotes,
             NoteTabs(widget.session, item, NotePreview(item)),
           ),
         );
@@ -155,7 +156,7 @@ class NotebookPageState extends State<NotebookPage> {
           (original == null ||
               original.revision != expected.revision ||
               original.bookId != expected.book)) {
-        toast(context, 'That saved note changed or is no longer available.');
+        toast(context, context.words.notesSavedNoteGone);
         refresh();
         return;
       }
@@ -186,7 +187,7 @@ class NotebookPageState extends State<NotebookPage> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(18),
-                      child: text('Notebook', 26, book: true),
+                      child: text(context.words.appTabNotes, 26, book: true),
                     ),
                     Expanded(
                       child: ListenableBuilder(
@@ -268,7 +269,7 @@ class NotebookPageState extends State<NotebookPage> {
                     ),
                   ] else
                     IconButton(
-                      tooltip: 'Show notes',
+                      tooltip: context.words.clientShowNotes,
                       onPressed: () => setState(() => collapsed = false),
                       icon: const Icon(Icons.view_sidebar_outlined),
                     ),

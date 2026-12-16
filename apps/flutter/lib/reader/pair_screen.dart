@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -204,7 +205,7 @@ class _PairScreen extends State<PairScreen> {
                 child: Row(
                   children: [
                     action(
-                      'New code',
+                      context.words.setupPairNewCode,
                       Icons.refresh,
                       start,
                       first: true,
@@ -213,7 +214,7 @@ class _PairScreen extends State<PairScreen> {
                     if (widget.changeServer != null) ...[
                       gap(16),
                       action(
-                        'Use a different server',
+                        context.words.settingsUseOtherServer,
                         null,
                         widget.changeServer!,
                         tv: true,
@@ -238,9 +239,12 @@ class _Instructions extends StatelessWidget {
     children: [
       text('WordPerch', 30, bold: true),
       gap(28),
-      Semantics(header: true, child: text('Scan to sign in', 56, bold: true)),
+      Semantics(
+        header: true,
+        child: text(context.words.settingsScanToSignIn, 56, bold: true),
+      ),
       gap(28),
-      text('Use your phone’s camera.', 30, color: muted),
+      text(context.words.clientUseYourPhoneSCamera, 30, color: muted),
       gap(40),
       for (final step in [
         'Point your camera at the code',

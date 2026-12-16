@@ -1,3 +1,6 @@
+import 'dart:async';
+import '../data/reader_account.dart';
+import 'i18n/language.dart';
 import '../domain/ai_account.dart';
 import 'offline_home.dart';
 import 'welcome.dart';
@@ -81,10 +84,22 @@ class _ReaderApplication extends State<ReaderApplication> {
     start = _restore();
   }
 
+  void _language(int version) {
+    if (!mounted || version != generation) return;
+    unawaited(
+      widget.style?.restoreLanguage(
+        ReaderAccount(widget.api),
+        () => mounted && generation == version,
+      ),
+    );
+  }
+
   Future<_Start> _restore() async {
+    final version = generation;
     ReaderIdentity? identity;
     try {
       identity = await access.restore();
+      if (identity != null || widget.api.isDisplay) _language(version);
     } on ApiFailure catch (e) {
       if (!e.unavailable || link.key == 'admin' || link.key == 'setup') rethrow;
       final offline = await offlineLibrary(widget.api);
@@ -107,6 +122,7 @@ class _ReaderApplication extends State<ReaderApplication> {
     PaintingBinding.instance.imageCache.clearLiveImages();
     setState(() {
       generation++;
+      if (identity != null) _language(generation);
       if (entered || const {'setup', 'admin', 'signin'}.contains(link.key)) {
         link = ReaderLocation.home;
       }
@@ -162,7 +178,10 @@ class _ReaderApplication extends State<ReaderApplication> {
       ),
     ),
     title: 'WordPerch',
+    supportedLocales: readerLocales,
+    locale: languageLocale(widget.style?.language ?? deviceLanguage),
     localizationsDelegates: const [
+      ReaderStringsDelegate(),
       AppFlowyEditorLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],

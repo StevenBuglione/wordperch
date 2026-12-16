@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'device_accounts.dart';
 import '../connections/credentials.dart';
 import 'package:flutter/material.dart';
@@ -99,9 +100,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
     final body = Pending(request, (list) {
       final accounts = chat ? chatAccounts(list.all).toList() : list.all;
       if (accounts.isEmpty && chat) {
-        return const Notice(
-          'Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.',
-        );
+        return Notice(context.words.aiConnectNone);
       }
       final local = remote.api.personal;
       final served = {
@@ -121,7 +120,12 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Semantics(
                 header: true,
-                child: text('Accounts', tv ? 26 : 17, color: muted, bold: true),
+                child: text(
+                  context.words.clientAccounts,
+                  tv ? 26 : 17,
+                  color: muted,
+                  bold: true,
+                ),
               ),
             ),
           for (final account in accounts)
@@ -163,7 +167,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 ),
               ),
               IconButton(
-                tooltip: 'Close',
+                tooltip: context.words.commonClose,
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/model_usage.dart';
 import '../components.dart';
@@ -45,27 +46,26 @@ class UsageSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: const ListTile(title: Text('Usage'))),
+          Semantics(
+            header: true,
+            child: ListTile(title: Text(context.words.settingsUsage)),
+          ),
           if (u != null) ...[
             window('Last 24 hours', u.day, u.daily),
             window('Last 30 days', u.month, u.monthly),
             if (u.costs.isNotEmpty)
               ListTile(
                 title: Text('Reported cost · ${u.reported}'),
-                subtitle: const Text(
-                  'Last 30 days, as your providers reported it. Plan requests use your plan’s allowance instead.',
-                ),
+                subtitle: Text(context.words.settingsReportedCostNote),
               ),
             if (u.unpriced > 0)
               ListTile(
                 title: Text('Cost unknown · ${u.unpriced}'),
-                subtitle: const Text(
-                  'The provider didn’t report a cost. These may still have been charged.',
-                ),
+                subtitle: Text(context.words.settingsCostUnknownNote),
               ),
           ],
           ListTile(
-            title: const Text('Recent activity'),
+            title: Text(context.words.settingsRecentActivity),
             subtitle: Text(description),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
@@ -76,7 +76,11 @@ class UsageSection extends StatelessWidget {
           if (review || unknown > 0)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(review ? 'Review usage' : '$unknown to check'),
+              child: Text(
+                review
+                    ? context.words.settingsReviewUsage
+                    : '$unknown to check',
+              ),
             ),
         ],
       ),

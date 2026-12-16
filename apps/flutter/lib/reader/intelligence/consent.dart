@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/spending.dart';
 import '../components.dart';
@@ -49,7 +50,7 @@ class _ConsentRowState extends State<ConsentRow> {
               ? s.data
               : null;
           return ListTile(
-            title: const Text('Sending your text'),
+            title: Text(context.words.settingsSendingText),
             subtitle: Text(
               terms?.summary ??
                   (s.hasError ? 'Couldn’t check. Try again.' : 'Checking…'),
@@ -159,16 +160,16 @@ class _ConsentPanelState extends State<ConsentPanel> {
         ),
         Text(
           !t.given
-              ? 'Nothing is sent until you allow it. You decide this once.'
+              ? context.words.optionsConsentNew
               : t.metered
-              ? 'You allowed this. Change the limits or stop at any time.'
-              : 'You allowed this. You can stop at any time.',
+              ? context.words.optionsConsentMetered
+              : context.words.optionsConsentGiven,
         ),
-        title('Your text leaves this server'),
+        title(context.words.optionsConsentLeavesTitle),
         Text(
           'Only the passages you ask about leave, for ${t.recipients.join(', ')}. ${t.handling}',
         ),
-        title('You pay'),
+        title(context.words.optionsConsentPay),
         Text(t.cost),
         if (t.metered) ...[
           bound('Most per request', t.bounds.requests, request, (n) {
@@ -181,18 +182,16 @@ class _ConsentPanelState extends State<ConsentPanel> {
               request = t.bounds.requests.lastWhere((v) => v <= n);
             }
           }),
-          const Text(
-            'WordPerch reserves the full request limit before sending, and counts a request whose cost isn’t confirmed at that limit. Over the day’s limit, nothing is sent.',
-          ),
+          Text(context.words.optionsConsentReserve),
         ] else ...[
-          title('Spending limit'),
+          title(context.words.optionsConsentLimitTitle),
           Text(
             '$company doesn’t report a cost for each request. Set a spending limit on your $company account’s limits page.',
           ),
           if (t.limits?.isAbsolute == true)
             OutlinedButton(
               onPressed: () => openProvider(context, t.limits!),
-              child: const Text('Open limits page'),
+              child: Text(context.words.optionsConsentOpenLimits),
             ),
         ],
         if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
@@ -201,12 +200,18 @@ class _ConsentPanelState extends State<ConsentPanel> {
             onPressed: saving || stale || !t.changed(selected)
                 ? null
                 : () => save(),
-            child: Text(t.given ? 'Save limits' : 'Allow $company'),
+            child: Text(
+              t.given ? context.words.optionsConsentSave : 'Allow $company',
+            ),
           ),
         if (!t.given || stale)
           OutlinedButton(
             onPressed: saving ? null : () => Navigator.pop(context),
-            child: Text(stale ? 'Close' : 'Not now'),
+            child: Text(
+              stale
+                  ? context.words.commonClose
+                  : context.words.optionsConsentNotNow,
+            ),
           )
         else
           OutlinedButton(
@@ -215,7 +220,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
           ),
         TextButton(
           onPressed: () => openProvider(context, t.keys),
-          child: const Text('Manage keys'),
+          child: Text(context.words.optionsManageKeys),
         ),
         Text(
           'Stopping here, or removing the key from WordPerch, doesn’t disable it at $company. Disable or delete it on $company’s keys page.',

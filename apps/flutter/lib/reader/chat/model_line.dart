@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../domain/chat_models.dart';
 import '../../kit.dart';
@@ -154,7 +155,8 @@ class ModelRow extends StatelessWidget {
               )
             else if (tv && starred)
               const Icon(Icons.star_rounded, color: gold),
-            if (current) const Icon(Icons.check, semanticLabel: 'Selected'),
+            if (current)
+              Icon(Icons.check, semanticLabel: context.words.studySelected),
           ],
         ),
         onTap: m.enabled ? pick : null,

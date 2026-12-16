@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/offline/platform_store.dart';
@@ -39,9 +40,9 @@ Future<void> changeReaderServer(
   }
   if (!await confirmChange(
         context,
-        'Change server?',
+        context.words.settingsChangeServerTitle,
         'This signs you out of ${session.api.server.host} on this device. Your library stays on that server.',
-        'Change',
+        context.words.settingsChange,
       ) ||
       !context.mounted) {
     return;

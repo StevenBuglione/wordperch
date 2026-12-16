@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -32,7 +33,7 @@ class _ChapterEnd extends State<ChapterEnd> {
           toast(
             context,
             e.code == 'chapter_not_read'
-                ? 'Part of this chapter hasn’t been read. It stays incomplete.'
+                ? context.words.clientPartOfThisChapterHasnTBeen
                 : humanError(e),
           );
         }
@@ -51,7 +52,7 @@ class _ChapterEnd extends State<ChapterEnd> {
       final ok = await r.save();
       if (!mounted) return;
       if (!ok) {
-        toast(context, 'Your place changed on another device.');
+        toast(context, context.words.clientYourPlaceChangedOnAnotherDevice);
         return;
       }
       if (last && ModalRoute.of(context)?.isCurrent == true) {
@@ -111,7 +112,9 @@ class _ChapterEnd extends State<ChapterEnd> {
           Semantics(
             header: true,
             child: text(
-              number == null ? 'End of this section' : 'End of Chapter $number',
+              number == null
+                  ? context.words.readerChapterEndOfSection
+                  : 'End of Chapter $number',
               tv ? 40 : 20,
               color: ink,
               book: true,
@@ -122,7 +125,7 @@ class _ChapterEnd extends State<ChapterEnd> {
           if (done && number != null) ...[
             gap(10),
             text(
-              'You completed this chapter.',
+              context.words.readerChapterCompleted,
               tv ? 25 : 15,
               color: ink,
               lines: 2,
@@ -146,7 +149,7 @@ class _ChapterEnd extends State<ChapterEnd> {
                 ),
                 if (number != null && widget.session.reader.canAsk)
                   action(
-                    'Look back',
+                    context.words.readerChapterLookBack,
                     null,
                     () => lookBack(number),
                     tv: tv,

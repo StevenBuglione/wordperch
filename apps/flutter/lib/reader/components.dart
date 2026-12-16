@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../data/offline/storage.dart';
 import 'navigation.dart';
 export 'navigation.dart';
@@ -99,11 +100,15 @@ class Notice extends StatelessWidget {
           text(message, 18, color: muted, align: TextAlign.center),
           if (retry != null) ...[
             gap(20),
-            action('Try again', Icons.refresh, retry!),
+            action(context.words.commonTryAgain, Icons.refresh, retry!),
           ],
           if (alternative != null) ...[
             gap(12),
-            action("Change server", Icons.dns_outlined, alternative!),
+            action(
+              context.words.appChangeServer,
+              Icons.dns_outlined,
+              alternative!,
+            ),
           ],
         ],
       ),
@@ -164,7 +169,7 @@ class Subpage extends StatelessWidget {
       leading: Navigator.canPop(context)
           ? Center(
               child: circle(
-                'Back',
+                context.words.commonBack,
                 Icons.arrow_back_ios_new,
                 () => Navigator.maybePop(context),
                 flat: true,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/chat_history.dart';
@@ -107,12 +108,12 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
         gap(12),
         ListTile(
           leading: const Icon(Icons.push_pin_outlined),
-          title: Text(t.pinned ? 'Unpin' : 'Pin to the top'),
+          title: Text(t.pinned ? context.words.aiUnpin : context.words.aiPin),
           onTap: () => Navigator.pop(context, ThreadAction.pin),
         ),
         ListTile(
           leading: const Icon(Icons.close),
-          title: const Text('Delete chat'),
+          title: Text(context.words.aiDeleteChat),
           textColor: Theme.of(context).colorScheme.error,
           onTap: () => Navigator.pop(context, ThreadAction.delete),
         ),

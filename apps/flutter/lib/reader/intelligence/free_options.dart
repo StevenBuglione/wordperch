@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/free_models.dart';
 import '../../data/reading_models.dart';
@@ -31,12 +32,12 @@ class FreeOptions extends StatelessWidget {
       child: Column(
         children: [
           SwitchListTile(
-            title: const Text('Free models only'),
+            title: Text(context.words.settingsFreeModelsOnly),
             value: state.freeOnly,
             subtitle: Text(
               state.freeOnly
-                  ? 'Never a paid model, whatever credit your key has. Free models may keep and use what you send.'
-                  : 'Zero-retention models only, billed to your own key.',
+                  ? context.words.clientNeverAPaidModelWhateverCreditYour
+                  : context.words.settingsFreeOnlyOffNote,
             ),
             onChanged: (on) async {
               if (await save({'openRouterFreeOnly': on}) &&
@@ -53,11 +54,11 @@ class FreeOptions extends StatelessWidget {
           ),
           if (state.freeOnly) ...[
             ListTile(
-              title: const Text('Free models’ terms'),
+              title: Text(context.words.settingsFreeTermsRow),
               subtitle: Text(
                 state.accepted
-                    ? 'Accepted. Free models may keep what you send.'
-                    : 'Not accepted. OpenRouter can’t be used until you accept, or turn off Free models only.',
+                    ? context.words.clientAcceptedFreeModelsMayKeepWhatYou
+                    : context.words.settingsFreeTermsNotAccepted,
               ),
               trailing: TextButton(
                 onPressed: () async {
@@ -68,11 +69,15 @@ class FreeOptions extends StatelessWidget {
                     reload();
                   }
                 },
-                child: Text(state.accepted ? 'Withdraw' : 'Review'),
+                child: Text(
+                  state.accepted
+                      ? context.words.settingsWithdraw
+                      : context.words.settingsReview,
+                ),
               ),
             ),
             ListTile(
-              title: const Text('Free model'),
+              title: Text(context.words.settingsFreeModel),
               subtitle: Text(state.freeModel ?? 'Server’s choice'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
@@ -118,17 +123,18 @@ class _FreeNameState extends State<_FreeName> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Text('Free model', style: Theme.of(context).textTheme.titleLarge),
-        const Text(
-          'Your server chooses a free model that works with WordPerch. To use another, copy its name from OpenRouter’s list of free models. It ends in :free.',
+        Text(
+          context.words.settingsFreeModel,
+          style: Theme.of(context).textTheme.titleLarge,
         ),
+        Text(context.words.settingsFreeModelIntro),
         TextField(
           controller: input,
           autocorrect: false,
           enableSuggestions: false,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'Such as provider/model-name:free',
+            hintText: context.words.settingsFreeModelHint,
             errorText: name.isNotEmpty && !valid
                 ? 'A free model’s name ends in :free.'
                 : null,
@@ -138,11 +144,11 @@ class _FreeNameState extends State<_FreeName> {
           onPressed: valid && name != widget.current
               ? () => Navigator.pop(context, name)
               : null,
-          child: const Text('Use this model'),
+          child: Text(context.words.settingsUseThisModel),
         ),
         TextButton.icon(
           icon: const Icon(Icons.open_in_new),
-          label: const Text('Find free models'),
+          label: Text(context.words.settingsFindFreeModels),
           onPressed: () => openProvider(
             context,
             Uri.parse('https://openrouter.ai/models?max_price=0'),
@@ -151,7 +157,7 @@ class _FreeNameState extends State<_FreeName> {
         if (widget.current != null)
           TextButton(
             onPressed: () => Navigator.pop(context, ''),
-            child: const Text('Use server’s choice'),
+            child: Text(context.words.clientUseServerSChoice),
           ),
       ],
     );

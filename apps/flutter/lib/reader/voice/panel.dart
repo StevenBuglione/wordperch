@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import 'conversation.dart';
@@ -62,7 +63,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          text('Talk about this passage', 21, bold: true),
+          text(context.words.readerTalkPassage, 21, bold: true),
           text(widget.heading, 13, color: muted, lines: 1),
           if (!short) TalkWave(listening || talk.phase == TalkPhase.answering),
           Center(
@@ -83,7 +84,13 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                           size: 9,
                         ),
                         gap(8),
-                        Flexible(child: text('Microphone on', 13, bold: true)),
+                        Flexible(
+                          child: text(
+                            context.words.studyVoiceMicOn,
+                            13,
+                            bold: true,
+                          ),
+                        ),
                       ],
                     )
                   : ExcludeSemantics(
@@ -114,24 +121,30 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             spacing: 16,
             runSpacing: 4,
             children: [
-              text('Scope: This book only', 13),
+              text(context.words.clientScopeThisBookOnly, 13),
               text('Account: ${talk.account}', 13),
               text(
                 talk.spoken
-                    ? "Audio: This device's speaker"
-                    : 'Audio: Off, text only',
+                    ? context.words.clientAudioThisDeviceSSpeaker
+                    : context.words.clientAudioOffTextOnly,
                 13,
               ),
             ],
           ),
           SegmentedButton<bool>(
             showSelectedIcon: false,
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: true,
-                label: Text('Spoken answers', textAlign: TextAlign.center),
+                label: Text(
+                  context.words.studyVoiceSpoken,
+                  textAlign: TextAlign.center,
+                ),
               ),
-              ButtonSegment(value: false, label: Text('Text only')),
+              ButtonSegment(
+                value: false,
+                label: Text(context.words.studyVoiceTextOnly),
+              ),
             ],
             selected: {talk.spoken},
             onSelectionChanged: (value) => talk.choose(value.single),
@@ -141,30 +154,42 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             alignment: WrapAlignment.center,
             children: [
               if (talk.canSpeak)
-                _control('Speak', Icons.mic_outlined, talk.speak),
+                _control(
+                  context.words.studyVoiceSpeak,
+                  Icons.mic_outlined,
+                  talk.speak,
+                ),
               if (listening)
                 _control(
-                  'Stop listening',
+                  context.words.studyVoiceStopListening,
                   Icons.mic_off_outlined,
                   talk.interrupt,
-                  caption: 'Mute',
+                  caption: context.words.studyVoiceMute,
                 ),
               if (talk.answering)
                 _control(
-                  'Stop',
+                  context.words.settingsStop,
                   Icons.stop_rounded,
                   talk.interrupt,
-                  caption: 'Interrupt',
+                  caption: context.words.studyVoiceInterrupt,
                 ),
               if (talk.phase == TalkPhase.dropped)
-                _control('Reconnect', Icons.refresh_rounded, talk.resume),
+                _control(
+                  context.words.studyVoiceReconnect,
+                  Icons.refresh_rounded,
+                  talk.resume,
+                ),
               if (talk.phase == TalkPhase.paused)
-                _control('Continue', Icons.play_arrow_rounded, talk.resume),
+                _control(
+                  context.words.libraryContinue,
+                  Icons.play_arrow_rounded,
+                  talk.resume,
+                ),
               _control(
-                'End conversation',
+                context.words.studyVoiceEnd,
                 Icons.close,
                 finish,
-                caption: 'End',
+                caption: context.words.studyVoiceEndShort,
                 danger: true,
               ),
             ],
@@ -179,8 +204,8 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                     onSubmitted: (_) => send(),
                     decoration: InputDecoration(
                       hintText: talk.lines.isEmpty
-                          ? 'Or type a question'
-                          : 'Or type a follow-up',
+                          ? context.words.studyVoiceTypeQuestion
+                          : context.words.studyVoiceTypeFollowUp,
                     ),
                   ),
                 ),
@@ -189,17 +214,12 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                   valueListenable: draft,
                   builder: (_, value, _) => TextButton(
                     onPressed: value.text.trim().isEmpty ? null : send,
-                    child: const Text('Send'),
+                    child: Text(context.words.settingsSend),
                   ),
                 ),
               ],
             ),
-          text(
-            'Nothing listens until you choose Speak. Ending forgets this conversation.',
-            13,
-            color: muted,
-            height: 1.35,
-          ),
+          text(context.words.studyVoicePrivacy, 13, color: muted, height: 1.35),
         ],
       );
     },

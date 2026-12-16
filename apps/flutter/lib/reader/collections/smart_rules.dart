@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/browse.dart';
 import '../../domain/shelf_draft.dart';
@@ -69,7 +70,7 @@ class SmartRules extends StatelessWidget {
       options('Format', 'formats', ShelfDraft.choices['formats']!),
       if (libraries.isNotEmpty) options('Library', 'libraries', libraries),
       gap(20),
-      const Text('Added to the library'),
+      Text(context.words.clientAddedToTheLibrary),
       gap(6),
       Wrap(
         spacing: 8,
@@ -187,10 +188,12 @@ class _RulePickerState extends State<_RulePicker> {
           onChanged: (_) => setState(() {}),
           onSubmitted: free ? choose : null,
           decoration: InputDecoration(
-            labelText: free ? 'Add a genre' : 'Find ${widget.field}',
+            labelText: free
+                ? context.words.clientAddAGenre
+                : 'Find ${widget.field}',
             suffixIcon: free
                 ? IconButton(
-                    tooltip: 'Add genre',
+                    tooltip: context.words.clientAddGenre,
                     icon: const Icon(Icons.add),
                     onPressed: q.isEmpty ? null : () => choose(input.text),
                   )

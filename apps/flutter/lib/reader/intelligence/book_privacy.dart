@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/book_privacy.dart';
@@ -70,7 +71,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
         children: [
           if (current != null) ...[
             SwitchListTile(
-              title: const Text('Keep this book private'),
+              title: Text(context.words.optionsPrivacyKeepPrivate),
               value: current.blocked,
               onChanged: busy || confirm
                   ? null
@@ -83,10 +84,10 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
                     },
               subtitle: Text(
                 confirm
-                    ? 'Allow personal AI for this book again? Nothing is sent by changing this setting.'
+                    ? context.words.optionsPrivacyConfirm
                     : current.blocked
-                    ? 'Only sources and models on this server are available for this book on your profile.'
-                    : 'Turn on to block personal AI for this book across your devices.',
+                    ? context.words.optionsPrivacyOnNote
+                    : context.words.optionsPrivacyOffNote,
               ),
             ),
             if (confirm)
@@ -96,20 +97,25 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
                   OutlinedButton(
                     autofocus: true,
                     onPressed: () => setState(() => confirm = false),
-                    child: const Text('Cancel'),
+                    child: Text(context.words.commonCancel),
                   ),
                   OutlinedButton(
                     onPressed: update,
-                    child: const Text('Use usual settings'),
+                    child: Text(context.words.optionsPrivacyUseUsual),
                   ),
                 ],
               ),
           ] else if (!busy && !profileChanged)
-            TextButton(onPressed: update, child: const Text('Check privacy')),
+            TextButton(
+              onPressed: update,
+              child: Text(context.words.optionsPrivacyCheck),
+            ),
           if (busy || message != null)
             Semantics(
               liveRegion: true,
-              child: Text(busy ? 'Checking privacy…' : message!),
+              child: Text(
+                busy ? context.words.optionsPrivacyChecking : message!,
+              ),
             ),
         ],
       ),

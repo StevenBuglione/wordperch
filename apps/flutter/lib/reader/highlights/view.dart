@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/highlights.dart';
@@ -122,7 +123,7 @@ class HighlightViewState extends State<HighlightView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   text(
-                                    'Highlights',
+                                    context.words.settingsHighlights,
                                     tv
                                         ? 54
                                         : d.mobile
@@ -144,7 +145,8 @@ class HighlightViewState extends State<HighlightView> {
                                 !widget.session.api.isDisplay &&
                                 count > 0)
                               IconButton(
-                                tooltip: 'Export highlights',
+                                tooltip:
+                                    context.words.notesHighlightsExportLabel,
                                 onPressed: () => showPanel<void>(
                                   context,
                                   ExportHighlights(
@@ -163,12 +165,12 @@ class HighlightViewState extends State<HighlightView> {
                           onChanged: index.search,
                           style: TextStyle(fontSize: tv ? 24 : 16),
                           decoration: InputDecoration(
-                            hintText: 'Search passages, notes or books',
+                            hintText: context.words.notesHighlightsSearch,
                             prefixIcon: const Icon(Icons.search),
                             suffixIcon: search.text.isEmpty
                                 ? null
                                 : IconButton(
-                                    tooltip: 'Clear search',
+                                    tooltip: context.words.notesClearSearch,
                                     onPressed: () {
                                       search.clear();
                                       index.search('');
@@ -210,23 +212,23 @@ class HighlightViewState extends State<HighlightView> {
                             Text(humanError(index.error!)),
                             TextButton(
                               onPressed: empty ? reload : index.more,
-                              child: const Text('Try again'),
+                              child: Text(context.words.commonTryAgain),
                             ),
                           ] else if (empty) ...[
                             text(
                               index.filtered
-                                  ? 'No matching highlights'
-                                  : 'No highlights yet',
+                                  ? context.words.notesHighlightsNoMatchTitle
+                                  : context.words.notesHighlightsEmptyTitle,
                               tv ? 30 : 20,
                               bold: true,
                             ),
                             gap(12),
                             text(
                               index.filtered
-                                  ? 'Try another word, or show every highlight.'
+                                  ? context.words.notesHighlightsNoMatch
                                   : tv
-                                  ? 'Highlights you make while reading on your phone, tablet or computer gather here.'
-                                  : 'Hold a passage while you read to highlight it. Every highlight from every book gathers here.',
+                                  ? context.words.notesHighlightsEmptyTv
+                                  : context.words.notesHighlightsEmpty,
                               tv ? 23 : 16,
                               color: muted,
                               align: TextAlign.center,
@@ -234,7 +236,7 @@ class HighlightViewState extends State<HighlightView> {
                             if (index.filtered)
                               TextButton(
                                 onPressed: clear,
-                                child: const Text('Show all'),
+                                child: Text(context.words.notesShowAll),
                               ),
                           ],
                         ],

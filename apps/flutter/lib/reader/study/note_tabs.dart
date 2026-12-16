@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../domain/study_shortcuts.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -135,8 +136,8 @@ class _PracticeState extends State<_Practice> {
             children: [
               text(
                 prompt.contains('_____')
-                    ? 'Fill in the missing word'
-                    : 'From memory',
+                    ? context.words.studyFillMissingWord
+                    : context.words.notesFromMemory,
                 tv ? 24 : 16,
                 color: muted,
               ),
@@ -161,7 +162,9 @@ class _PracticeState extends State<_Practice> {
               ],
               gap(22),
               action(
-                reveal ? 'Try again' : 'Reveal answer',
+                reveal
+                    ? context.words.commonTryAgain
+                    : context.words.studyRevealAnswer,
                 reveal ? Icons.refresh : Icons.visibility_outlined,
                 () => setState(() => reveal = !reveal),
                 primary: true,

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/free_models.dart';
@@ -17,14 +18,14 @@ Future<bool> reviewTerms(
     return await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Free models on OpenRouter'),
-            content: const Text(
-              'You’ve already reviewed this choice. You can return to your TV.',
+            title: Text(context.words.settingsFreeTermsTitle),
+            content: Text(
+              context.words.clientYouVeAlreadyReviewedThisChoiceYou,
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: const Text('Done'),
+                child: Text(context.words.commonDone),
               ),
             ],
           ),
@@ -99,29 +100,18 @@ class _NoticeState extends State<_Notice> {
     final tv = widget.store.api.isDisplay;
     return AlertDialog(
       scrollable: true,
-      title: const Text('Before you use a free model'),
+      title: Text(context.words.aiFreeTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 14,
         children: [
-          const Text(
-            'Free through OpenRouter. Nothing is charged to you. It answers one request at a time, so an answer may wait its turn.',
-          ),
-          const Text(
-            'The free model’s provider may keep the passages, notes and questions WordPerch sends, and use them to improve its service. Don’t use it for anything you’d keep private.',
-          ),
-          const Text(
-            'This agreement applies to all your devices. You can withdraw it in Settings.',
-          ),
-          if (failed)
-            const Text(
-              'Couldn’t save that. Check your connection and try again.',
-            ),
+          Text(context.words.clientFreeThroughOpenRouterNothingIsChargedTo),
+          Text(context.words.aiFreePrivacyNote),
+          Text(context.words.clientThisAgreementAppliesToAllYourDevices),
+          if (failed) Text(context.words.aiFreeSaveFailed),
           if (tv) ...[
-            const Text(
-              'Scan with your phone to agree there. Nothing to type here.',
-            ),
+            Text(context.words.aiFreeScan),
             Center(
               child: ScanCode(
                 widget.store.link.toString(),
@@ -136,12 +126,16 @@ class _NoticeState extends State<_Notice> {
         TextButton(
           autofocus: true,
           onPressed: saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Not now'),
+          child: Text(context.words.studyCompareNotNow),
         ),
         if (!tv)
           FilledButton(
             onPressed: saving ? null : accept,
-            child: Text(saving ? 'Saving…' : 'Use free models'),
+            child: Text(
+              saving
+                  ? context.words.commonSaving
+                  : context.words.aiUseFreeModels,
+            ),
           ),
       ],
     );

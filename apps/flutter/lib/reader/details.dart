@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'plugins/views.dart';
 import 'original_file.dart';
 import 'loan_actions.dart';
@@ -103,33 +104,42 @@ class _BookDetails extends State<BookDetails> {
                 ),
                 child: between([
                   circle(
-                    'Back',
+                    context.words.commonBack,
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
                   ),
-                  circle('Book actions', Icons.more_horiz, () async {
-                    final tv = await showPanel<Object>(
-                      context,
-                      BookActions(widget.session, widget.book),
-                    );
-                    if (!mounted) return;
-                    setState(() => menuRevision++);
-                    if (tv == BookMenuResult.returned) {
-                      // The loan just ended. Drop this listener before refreshing
-                      // Home so a closing route can't request the lost book.
-                      widget.session.removeListener(refresh);
-                      Navigator.pop(this.context);
-                      widget.session.refresh();
-                    } else if (tv == BookMenuResult.finish) {
-                      await finishBook(
-                        this.context,
-                        widget.session,
-                        widget.book,
+                  circle(
+                    context.words.clientBookActions,
+                    Icons.more_horiz,
+                    () async {
+                      final tv = await showPanel<Object>(
+                        context,
+                        BookActions(widget.session, widget.book),
                       );
-                    } else if (tv is RemoteNow) {
-                      showRemote(this.context, widget.session, tv.id, tv.name);
-                    }
-                  }),
+                      if (!mounted) return;
+                      setState(() => menuRevision++);
+                      if (tv == BookMenuResult.returned) {
+                        // The loan just ended. Drop this listener before refreshing
+                        // Home so a closing route can't request the lost book.
+                        widget.session.removeListener(refresh);
+                        Navigator.pop(this.context);
+                        widget.session.refresh();
+                      } else if (tv == BookMenuResult.finish) {
+                        await finishBook(
+                          this.context,
+                          widget.session,
+                          widget.book,
+                        );
+                      } else if (tv is RemoteNow) {
+                        showRemote(
+                          this.context,
+                          widget.session,
+                          tv.id,
+                          tv.name,
+                        );
+                      }
+                    },
+                  ),
                 ]),
               ),
               Expanded(
@@ -243,7 +253,7 @@ class _BookDetails extends State<BookDetails> {
                                   gap(18),
                                   ExpansionTile(
                                     title: text(
-                                      'Chapters',
+                                      context.words.libraryBookChapters,
                                       d.couch ? 26 : 20,
                                       bold: true,
                                     ),
@@ -293,7 +303,9 @@ class _BookDetails extends State<BookDetails> {
                                 if (v.notes.isNotEmpty)
                                   ExpansionTile(
                                     tilePadding: EdgeInsets.zero,
-                                    title: const Text('Your notes'),
+                                    title: Text(
+                                      context.words.libraryFinishedYourNotes,
+                                    ),
                                     children: [
                                       for (final note in v.notes)
                                         ListTile(

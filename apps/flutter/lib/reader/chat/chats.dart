@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import '../../data/task_feed.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -180,7 +181,7 @@ class _ChatsState extends State<Chats> {
                     child: Semantics(
                       header: true,
                       child: text(
-                        'Chats',
+                        context.words.appTabChats,
                         tv
                             ? 58
                             : d.mobile
@@ -195,10 +196,14 @@ class _ChatsState extends State<Chats> {
                   if (widget.activityButton != null &&
                       widget.feed?.activity.visible == true &&
                       MediaQuery.sizeOf(context).width < 390)
-                    circle('New chat', Icons.edit_outlined, () => open(null))
+                    circle(
+                      context.words.aiNewChat,
+                      Icons.edit_outlined,
+                      () => open(null),
+                    )
                   else
                     action(
-                      'New chat',
+                      context.words.aiNewChat,
                       Icons.edit_outlined,
                       () => open(null),
                       tv: tv,
@@ -223,13 +228,9 @@ class _ChatsState extends State<Chats> {
       return ListView(
         padding: EdgeInsets.symmetric(horizontal: pad, vertical: 32),
         children: [
-          text('No chats yet', tv ? 32 : 20, bold: true),
+          text(context.words.aiChatsEmptyTitle, tv ? 32 : 20, bold: true),
           gap(8),
-          text(
-            'Ask about a book, explain a passage or look up a word, and the conversation is kept here.',
-            tv ? 24 : 15,
-            color: muted,
-          ),
+          text(context.words.aiChatsEmptyBody, tv ? 24 : 15, color: muted),
         ],
       );
     }

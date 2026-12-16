@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
 import '../../kit.dart';
@@ -45,12 +46,18 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: text('Reading access', 16, bold: true),
+                  child: text(
+                    context.words.optionsReadingAccess,
+                    16,
+                    bold: true,
+                  ),
                 ),
               ),
               Flexible(
                 child: text(
-                  highlight ? 'Ask every time' : 'Off',
+                  highlight
+                      ? context.words.optionsReadingAccessAsk
+                      : context.words.commonOff,
                   15,
                   color: muted,
                 ),
@@ -60,8 +67,8 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
           gap(10),
           text(
             highlight
-                ? 'Only a highlight you approve goes to OpenAI. Private books, your notes and nearby text stay here.'
-                : 'Books, notes and questions stay on your server. This connection can’t use voice or perform actions.',
+                ? context.words.optionsReadingAccessPassages
+                : context.words.optionsReadingAccessLocal,
             14,
             color: muted,
             height: 1.4,
@@ -72,7 +79,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
             expanded: expanded,
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Model capabilities'),
+              title: Text(context.words.optionsModelCapabilities),
               trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
               onTap: () => setState(() => expanded = !expanded),
             ),
@@ -106,10 +113,14 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                   gap(10),
                   text(
                     highlight
-                        ? 'Requires a model that supports text input and output. No automatic requests or fallback.'
+                        ? context.words.optionsCapabilityRequirement
                         : chat
-                        ? 'Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.'
-                        : 'Text, images and recorded audio depend on the model and route. Live conversation requires separate support.',
+                        ? context
+                              .words
+                              .clientEligibleModelsCanReadImagesAndReply
+                        : context
+                              .words
+                              .clientTextImagesAndRecordedAudioDependOn,
                     14,
                     color: muted,
                     height: 1.38,

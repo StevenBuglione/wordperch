@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -169,7 +170,7 @@ class _XrayPerson extends State<XrayPerson> {
               ] else if (notice != null)
                 text(notice!, 15, color: muted)
               else if (request != null)
-                text('Preparing a description…', 15, color: muted)
+                text(context.words.readerXrayPreparing, 15, color: muted)
               else if (offer != null)
                 text(
                   'Describe using what you’ve read so far with ${offer['model']}.',
@@ -185,19 +186,19 @@ class _XrayPerson extends State<XrayPerson> {
           runSpacing: 8,
           children: [
             if (request != null)
-              action('Stop', Icons.stop, () {
+              action(context.words.settingsStop, Icons.stop, () {
                 cancel();
                 setState(() => notice = 'Stopped.');
               })
             else if (canDescribe)
               action(
-                'Describe',
+                context.words.readerXrayDescribe,
                 Icons.auto_awesome_outlined,
                 () => describe(offer),
               )
             else
               action(
-                'Ask',
+                context.words.appTabAsk,
                 Icons.forum_outlined,
                 () => Navigator.pop(
                   context,
@@ -207,13 +208,13 @@ class _XrayPerson extends State<XrayPerson> {
                 ),
               ),
             action(
-              'Mentions',
+              context.words.readerXrayMentionsShort,
               Icons.search,
               () => Navigator.pop(context, Mentions(widget.name)),
             ),
             if (moments.isNotEmpty && !saved)
               action(
-                saving ? 'Saving…' : 'Save',
+                saving ? context.words.commonSaving : context.words.commonSave,
                 Icons.bookmark_outline,
                 () => save(moments.first),
               ),
@@ -221,13 +222,13 @@ class _XrayPerson extends State<XrayPerson> {
         ),
         if (counts.isNotEmpty) ...[
           gap(22),
-          text('By chapter', 15, bold: true, color: muted),
+          text(context.words.notesOrderByChapter, 15, bold: true, color: muted),
           gap(10),
           _Counts(counts),
         ],
         if (links.isNotEmpty) ...[
           gap(22),
-          text('Connections', 15, bold: true, color: muted),
+          text(context.words.clientConnections, 15, bold: true, color: muted),
           gap(10),
           Wrap(
             spacing: 8,
@@ -244,7 +245,7 @@ class _XrayPerson extends State<XrayPerson> {
         ],
         if (moments.isNotEmpty) ...[
           gap(22),
-          text('Moments', 15, bold: true, color: muted),
+          text(context.words.readerXrayMoments, 15, bold: true, color: muted),
           for (final m in moments)
             ListTile(
               contentPadding: EdgeInsets.zero,

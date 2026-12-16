@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -58,9 +59,9 @@ class _ArchiveActions extends State<ArchiveActions> {
         !mounted ||
         !await confirmChange(
           context,
-          'Delete your profile?',
-          'Your notes, reading history, private summaries, schedules and paired TVs are removed. You’re signed out everywhere. Your Kavita account and every book stay as they are.',
-          'Delete',
+          context.words.settingsDeleteProfileTitle,
+          context.words.settingsDeleteProfileBody,
+          context.words.settingsDelete,
         ) ||
         !mounted) {
       return;
@@ -87,10 +88,8 @@ class _ArchiveActions extends State<ArchiveActions> {
       children: [
         ListTile(
           leading: const Icon(Icons.file_download_outlined),
-          title: const Text('Export your data'),
-          subtitle: const Text(
-            'Download everything in one ZIP or choose a format and what to include.',
-          ),
+          title: Text(context.words.settingsExportData),
+          subtitle: Text(context.words.settingsExportDataNote),
           onTap: busy
               ? null
               : () => showPage<void>(
@@ -102,10 +101,8 @@ class _ArchiveActions extends State<ArchiveActions> {
         if (widget.session.reader.permissions['upload'] != false)
           ListTile(
             leading: const Icon(Icons.upload_file_outlined),
-            title: const Text('Import a WordPerch export'),
-            subtitle: const Text(
-              'Puts back notes, bookmarks, places and marks. Nothing already here changes.',
-            ),
+            title: Text(context.words.settingsImportExport),
+            subtitle: Text(context.words.settingsImportNote),
             onTap: busy ? null : restore,
           ),
         if (busy) const LinearProgressIndicator(),
@@ -119,8 +116,8 @@ class _ArchiveActions extends State<ArchiveActions> {
           ),
         ListTile(
           leading: const Icon(Icons.person_remove_outlined),
-          title: const Text('Delete my profile'),
-          subtitle: const Text('Review what will be deleted.'),
+          title: Text(context.words.settingsDeleteProfile),
+          subtitle: Text(context.words.settingsDeleteProfileNote),
           onTap: busy ? null : remove,
         ),
       ],

@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/computer_links.dart';
 import '../../data/personal.dart';
@@ -42,7 +43,9 @@ class _PersonalSampleState extends State<PersonalSample> {
           OutlinedButton(
             onPressed: () => controller.run(PersonalAction.revoke),
             child: Text(
-              reply.liveSample ? 'Sign out and revoke' : 'End practice',
+              reply.liveSample
+                  ? context.words.optionsSignOutRevoke
+                  : context.words.optionsEndPractice,
             ),
           ),
         ],
@@ -113,12 +116,12 @@ class _Introduction extends StatelessWidget {
                   'https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites',
                 ),
               ),
-              child: const Text('How to disconnect'),
+              child: Text(context.words.optionsHowToDisconnect),
             )
           else if (!reply.ended) ...[
             if (live) ...[
               text(
-                'For eligible adults. This session stays in memory and signs out when the preview closes.',
+                context.words.optionsSampleEligible,
                 14,
                 height: 1.35,
                 color: muted,
@@ -127,7 +130,11 @@ class _Introduction extends StatelessWidget {
             ],
             FilledButton(
               onPressed: () => controller.run(PersonalAction.connect),
-              child: Text(live ? 'Continue with ChatGPT' : 'Start practice'),
+              child: Text(
+                live
+                    ? context.words.optionsContinueChatgpt
+                    : context.words.optionsStartPractice,
+              ),
             ),
           ],
         ],
@@ -171,9 +178,7 @@ class _SampleTrialState extends State<_SampleTrial> {
               if (controller.error != null)
                 Semantics(liveRegion: true, child: Text(controller.error!))
               else if (devices.isEmpty)
-                const Text(
-                  'This device is no longer connected. Close the sample and open WordPerch Personal again.',
-                ),
+                Text(context.words.settingsSampleDisconnected),
               for (final d in devices)
                 ComputerTrial(
                   controller,
@@ -228,7 +233,9 @@ class _SampleNoteState extends State<_SampleNote> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           text(
-            widget.live ? 'Using ChatGPT plan' : 'Notes practice',
+            widget.live
+                ? context.words.notesUsingPlan
+                : context.words.notesPracticeTitle,
             21,
             bold: true,
           ),
@@ -241,7 +248,11 @@ class _SampleNoteState extends State<_SampleNote> {
                 Navigator.of(context).popUntil((r) => r.isFirst);
                 visit(const ReaderLocation(['notebook'], 'Notes'));
               },
-              child: Text(ready ? 'Open sample note' : 'Back to Notes'),
+              child: Text(
+                ready
+                    ? context.words.notesOpenSample
+                    : context.words.notesBackToNotes,
+              ),
             ),
         ],
       );

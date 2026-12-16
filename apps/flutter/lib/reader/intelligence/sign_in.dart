@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,7 +77,7 @@ Future<void> openProvider(BuildContext c, Uri url) async {
   } catch (_) {
     /* The browser may block a new window. */
   }
-  if (c.mounted) toast(c, 'Couldn’t open the sign-in page.');
+  if (c.mounted) toast(c, c.words.clientCouldnTOpenTheSignInPage);
 }
 
 class AccountSignIn extends StatefulWidget {
@@ -156,7 +157,7 @@ class _AccountSignInState extends State<AccountSignIn> {
             ),
             FilledButton(
               onPressed: () => flow.start(),
-              child: const Text('Continue'),
+              child: Text(context.words.optionsDepartureChangeServerAction),
             ),
           ] else if (step == ConnectionStep.starting)
             const Center(child: CircularProgressIndicator.adaptive())
@@ -184,7 +185,7 @@ class _AccountSignInState extends State<AccountSignIn> {
               ),
             ),
             text(
-              'Waiting for you to finish on your phone…',
+              context.words.optionsAiWaitingPhone,
               size,
               color: muted,
               align: TextAlign.center,
@@ -205,19 +206,21 @@ class _AccountSignInState extends State<AccountSignIn> {
                   onPressed: () async {
                     try {
                       await Clipboard.setData(ClipboardData(text: code));
-                      if (context.mounted) toast(context, 'Copied');
+                      if (context.mounted) {
+                        toast(context, context.words.optionsAiCopied);
+                      }
                     } catch (_) {
                       if (context.mounted) {
-                        toast(context, 'Couldn’t copy the code.');
+                        toast(context, context.words.clientCouldnTCopyTheCode);
                       }
                     }
                   },
-                  child: const Text('Copy code'),
+                  child: Text(context.words.optionsAiCopyCode),
                 ),
               ],
               FilledButton(
                 onPressed: () => openProvider(context, offer.page),
-                child: const Text('Open sign-in page'),
+                child: Text(context.words.optionsAiOpenPage),
               ),
             ],
             if (a.key && a.id == 'openrouter')
@@ -226,7 +229,7 @@ class _AccountSignInState extends State<AccountSignIn> {
                   context,
                   Uri.https('openrouter.ai', '/settings/keys'),
                 ),
-                child: const Text('Get a key at OpenRouter'),
+                child: Text(context.words.clientGetAKeyAtOpenRouter),
               ),
             if (step != ConnectionStep.device)
               TextField(
@@ -242,7 +245,7 @@ class _AccountSignInState extends State<AccountSignIn> {
                 autofillHints: null,
                 decoration: InputDecoration(
                   labelText: a.key
-                      ? 'Paste your API key'
+                      ? context.words.optionsAiKeyField
                       : 'Paste the code from ${offer?.domain}',
                 ),
                 onSubmitted: (_) => submit(),
@@ -253,13 +256,13 @@ class _AccountSignInState extends State<AccountSignIn> {
               Semantics(
                 liveRegion: true,
                 child: text(
-                  'Couldn’t verify the key. Check it and try again.',
+                  context.words.clientCouldnTVerifyTheKeyCheckIt,
                   15,
                   color: gold,
                 ),
               ),
             if (step == ConnectionStep.device)
-              text('Waiting for you to finish signing in…', size, color: muted)
+              text(context.words.optionsAiWaiting, size, color: muted)
             else
               ValueListenableBuilder(
                 valueListenable: field,
@@ -269,17 +272,17 @@ class _AccountSignInState extends State<AccountSignIn> {
                       : submit,
                   child: Text(
                     flow.saving
-                        ? 'Checking…'
+                        ? context.words.optionsChecking
                         : a.key
-                        ? 'Check and save'
-                        : 'Connect',
+                        ? context.words.optionsAiCheckSave
+                        : context.words.optionsAiConnectButton,
                   ),
                 ),
               ),
             if (!a.key)
               TextButton(
                 onPressed: flow.saving ? null : () => flow.start(scan: true),
-                child: const Text('Scan to sign in on another device'),
+                child: Text(context.words.optionsAiScanOther),
               ),
           ] else ...[
             Semantics(
@@ -294,14 +297,14 @@ class _AccountSignInState extends State<AccountSignIn> {
             ),
             FilledButton(
               onPressed: () => flow.start(),
-              child: const Text('Try again'),
+              child: Text(context.words.commonTryAgain),
             ),
           ],
           if (!done)
             TextButton(
               autofocus: tv,
               onPressed: flow.saving ? null : () => Navigator.pop(context),
-              child: text('Cancel', size),
+              child: text(context.words.commonCancel, size),
             ),
         ],
       ),

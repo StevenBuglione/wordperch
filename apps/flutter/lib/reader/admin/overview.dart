@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
 
@@ -17,7 +18,7 @@ class OwnerOverview extends StatelessWidget {
       Semantics(
         header: true,
         container: true,
-        child: text('System health', 20, bold: true),
+        child: text(context.words.clientSystemHealth, 20, bold: true),
       ),
       for (final x in const {
         'cpuPercent': 'Processor',
@@ -41,27 +42,26 @@ class OwnerOverview extends StatelessWidget {
         Semantics(
           header: true,
           container: true,
-          child: text('Needs attention', 20, bold: true),
+          child: text(context.words.adminJobsAttention, 20, bold: true),
         ),
         gap(14),
         if (!connected)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Connect your first library'),
+            title: Text(context.words.clientConnectYourFirstLibrary),
             trailing: const Icon(Icons.chevron_right),
             onTap: libraries,
           ),
-        if (urgent)
-          const Text('Storage is nearly full. Check the disk on your server.'),
+        if (urgent) Text(context.words.clientStorageIsNearlyFullCheckTheDisk),
         if ((value['pluginsWaiting'] as int? ?? 0) > 0)
           Text('${value["pluginsWaiting"]} plugins awaiting review'),
         if (connected && value['readers'] == 0)
-          const Text('Invite your first reader.'),
+          Text(context.words.clientInviteYourFirstReader),
         if (connected &&
             !urgent &&
             value['readers'] != 0 &&
             (value['pluginsWaiting'] as int? ?? 0) == 0)
-          const Text('Everything is running normally.'),
+          Text(context.words.clientEverythingIsRunningNormally),
         gap(18),
         if (connected)
           ListTile(

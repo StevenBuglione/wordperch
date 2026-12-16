@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import '../domain/reading_pace.dart';
 import 'components.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class Welcome extends StatelessWidget {
                       if (!short) ...[
                         gap(10),
                         text(
-                          'Three choices to make WordPerch yours on this device. You can change any of them in Settings.',
+                          context.words.setupWelcomeBody,
                           17,
                           color: muted,
                           height: 1.45,
@@ -66,7 +67,7 @@ class Welcome extends StatelessWidget {
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(56, 50)),
                 onPressed: () => style.change((s) => s.welcome()),
-                child: const Text('Start reading'),
+                child: Text(context.words.libraryStartReading),
               ),
             ],
           ),
@@ -80,7 +81,7 @@ class ReadingSettingsPage extends StatelessWidget {
   const ReadingSettingsPage({super.key});
   @override
   Widget build(BuildContext context) => Subpage(
-    'Reading',
+    context.words.settingsSectionReading,
     SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 22),
       child: Center(
@@ -117,16 +118,16 @@ class ReadingChoices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ReadingChoice(
-          'Open books in',
-          'Focus and Listen wait for you to press Play.',
+          context.words.setupOpenBooksIn,
+          context.words.setupOpenBooksInNote,
           {for (final way in ReadingWay.values) way: way.label},
           look.way,
           (v) => style.change((s) => s.chooseWay(v)),
         ),
         gap(space),
         ReadingChoice(
-          'Theme',
-          'How the app looks.',
+          context.words.readerTheme,
+          context.words.setupThemeNote,
           {
             for (final appearance in Appearance.values)
               appearance: appearance.label,
@@ -136,15 +137,15 @@ class ReadingChoices extends StatelessWidget {
         ),
         gap(space),
         ReadingChoice(
-          'Text size',
-          'How large book text is in the reader.',
+          context.words.settingsTextSize,
+          context.words.settingsTextSizeNote,
           sizes,
           scale,
           (v) => style.change((s) => s.set('textScale', v.toString())),
         ),
         gap(10),
         text(
-          'The quiet hour before anyone else was awake was the best time to read.',
+          context.words.settingsVoiceSampleText,
           17 * look.scale,
           book: true,
           height: 1.5,
@@ -237,8 +238,8 @@ class _PaceChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
     return ReadingChoice(
-      'Reading speed',
-      'How fast you usually read. Time left in Page, Home, the book page and Contents follows it.',
+      context.words.settingsReadingSpeed,
+      context.words.settingsReadingSpeedNote,
       {for (final speed in ReadingPace.choices) speed: '$speed words a minute'},
       style.settings.pace.wpm,
       (v) => style.change((s) => s.setPace(v)),

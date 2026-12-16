@@ -1,3 +1,4 @@
+import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/bookmarks.dart';
 import '../data/catalog.dart';
@@ -24,9 +25,10 @@ Future<Bookmark?> printBookmarks(
       builder: (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text('Bookmarks', 23, bold: true),
+          text(context.words.readerBookmarks, 23, bold: true),
           gap(12),
-          if (items.isEmpty) text('No bookmarks yet.', 17, color: muted),
+          if (items.isEmpty)
+            text(context.words.clientNoBookmarksYet, 17, color: muted),
           for (final item in items)
             ListTile(
               leading: const Icon(Icons.bookmark),
@@ -69,32 +71,32 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            text('Reading direction', 20, bold: true),
+            text(context.words.readerComicDirection, 20, bold: true),
             option(
-              'Left to right',
+              context.words.readerComicLtr,
               !rtl,
               () => r.appearance((s) => s.setDirection(false)),
             ),
             option(
-              'Right to left',
+              context.words.readerComicRtl,
               rtl,
               () => r.appearance((s) => s.setDirection(true)),
             ),
             gap(18),
-            text('Page layout', 20, bold: true),
+            text(context.words.clientPageLayout, 20, bold: true),
             option(
-              'Single page',
+              context.words.readerComicSingle,
               mode == 'single' || mobile && mode == 'two',
               () => r.appearance((s) => s.setComicLayout('single')),
             ),
             if (!mobile)
               option(
-                'Two pages',
+                context.words.readerComicTwo,
                 mode == 'two',
                 () => r.appearance((s) => s.setComicLayout('two')),
               ),
             option(
-              'Scroll',
+              context.words.readerScroll,
               mode == 'scroll',
               () => r.appearance((s) => s.setComicLayout('scroll')),
             ),
@@ -130,7 +132,7 @@ class _IssueEnd extends State<IssueEnd> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            text('End of issue', 16, color: muted),
+            text(context.words.readerComicEnd, 16, color: muted),
             gap(8),
             text(widget.book.title, 26, bold: true, align: TextAlign.center),
             gap(24),
@@ -144,14 +146,14 @@ class _IssueEnd extends State<IssueEnd> {
                 if (s.hasError) return text(humanError(s.error!), 16);
                 if (book == null) {
                   return text(
-                    'This is the last issue in your library.',
+                    context.words.clientThisIsTheLastIssueInYour,
                     16,
                     color: muted,
                   );
                 }
                 return Column(
                   children: [
-                    text('Next issue', 16, color: muted),
+                    text(context.words.readerComicNextIssue, 16, color: muted),
                     gap(8),
                     text(book.title, 22, align: TextAlign.center),
                     if (s.data!.skipped.isNotEmpty)
@@ -162,7 +164,7 @@ class _IssueEnd extends State<IssueEnd> {
                       ),
                     gap(16),
                     action(
-                      'Read next',
+                      context.words.clientReadNext,
                       Icons.arrow_forward,
                       () => widget.close(next: book),
                       primary: true,
@@ -172,7 +174,7 @@ class _IssueEnd extends State<IssueEnd> {
               },
             ),
             gap(16),
-            action('Close', Icons.close, widget.close),
+            action(context.words.commonClose, Icons.close, widget.close),
           ],
         ),
       ),
