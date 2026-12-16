@@ -129,7 +129,7 @@ void main() {
       await click(t, 'Reading mode');
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();
-      expect(button('Next page'), findsOneWidget);
+      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

@@ -177,7 +177,7 @@ void main() {
       await click(t, 'Notebook');
       expect(find.text('Remember the lamp'), findsOneWidget);
       await click(t, 'Chapter 1, book lies, Remember the lamp');
-      expect(button('Next page'), findsOneWidget);
+      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
       await click(t, 'Close book');
       expect(saved, 2);
       if (d.couch) {
@@ -192,7 +192,7 @@ void main() {
       }
       await click(t, 'Chapters');
       await click(t, 'Chapter 1');
-      expect(button('Next page'), findsOneWidget);
+      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

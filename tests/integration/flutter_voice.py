@@ -58,12 +58,14 @@ def verify(engine, width, height):
 
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
         try:
+            click(page, "Reading mode")
             expect(button(page, "Talk")).to_have_count(0)
             click(page, "Close book")
             page.route("**/api/v2/me/voice", lambda route: route.fulfill(json={"available": True, "account": "ChatGPT"}))
             page.route_web_socket("**/api/v2/me/voice/live", wire)
             page.evaluate(SYNTHETIC)
             click(page, "Start" if width < 900 else "Start reading")
+            click(page, "Reading mode")
             expect(button(page, "Talk")).to_be_visible()
             assert not wires
             click(page, "Talk")
@@ -100,7 +102,7 @@ def verify(engine, width, height):
             page.evaluate("device.allow()")
             page.wait_for_function("device.stops === 2")
             assert commands[-1] == dict(type="end") and len(pcm) == 1
-            expect(button(page, "Next page")).to_be_visible()
+            expect(button(page, "Reading mode")).to_be_visible()
             assert not errors, errors
             print(engine.name, "Talk gate, explicit capture, PCM, transcript, text, reconnect and late permission passed", flush=True)
         except Exception:

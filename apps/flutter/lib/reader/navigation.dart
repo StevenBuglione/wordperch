@@ -32,6 +32,11 @@ class ReaderNavigation extends NavigatorObserver {
     ..._pages.values,
   ];
 
+  bool showingBook(String id) {
+    final parts = _addresses.last.parts;
+    return parts.length == 2 && parts.first == 'book' && parts.last == id;
+  }
+
   void root(ReaderLocation value) {
     if (_depth != 0 && value.hash == _root.hash && value.title == _root.title) {
       return;

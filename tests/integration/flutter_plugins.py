@@ -40,7 +40,9 @@ def verify(engine, width, height):
             expect(button(page, "Add one")).to_be_visible()
 
         try:
-            click(page, "Chapters")
+            if width < 600:
+                click(page, "Reading mode")
+            click(page, "Contents")
             row("Where").click()
             expect(page.get_by_text("title=withheld", exact=False).first).to_be_attached()
             expect(page.get_by_text(f"book={book} href=a.xhtml", exact=False).first).to_be_attached()

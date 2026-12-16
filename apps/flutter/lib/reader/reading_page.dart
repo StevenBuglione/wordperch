@@ -15,15 +15,15 @@ import '../data/bookmarks.dart';
 import 'note_handoff.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'reading_frame.dart';
 import '../data/catalog.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'annotation_editor.dart';
-import 'display_options.dart';
 import 'components.dart';
 import 'library_session.dart';
 import 'page_body.dart';
+import 'page_controls.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
 
@@ -33,9 +33,12 @@ class ReadingPage extends StatefulWidget {
     this.book,
     this.href, {
     this.citation,
+    this.about,
+    this.notebook,
     this.startListening = false,
     super.key,
   });
+  final VoidCallback? about, notebook;
   final ReaderCitation? citation;
   final bool startListening;
   final LibrarySession session;
@@ -52,7 +55,15 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late Future<ReadingSession> opened;
   late final talkAccount = voiceAccount(widget.session);
   TvPlaces? tvPlaces;
-  bool busy = false;
+  bool busy = false, controls = false;
+  void hide() {
+    if (mounted && controls) setState(() => controls = false);
+  }
+
+  void reveal() {
+    if (mounted && !busy && !controls) setState(() => controls = true);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -125,7 +136,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> close({CatalogBook? next}) async {
+  Future<void> close({CatalogBook? next, VoidCallback? destination}) async {
     if (busy) return;
     final r = reader;
     if (r == null) {
@@ -168,7 +179,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           }
         }
       }
-      if (mounted) Navigator.pop(context, next);
+      if (mounted) {
+        destination?.call();
+        Navigator.pop(context, next);
+      }
     } catch (e) {
       if (!mounted) return;
       final leave = await showDialog<bool>(
@@ -188,7 +202,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           ],
         ),
       );
-      if (mounted && leave == true) Navigator.pop(context);
+      if (mounted && leave == true) {
+        destination?.call();
+        Navigator.pop(context);
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -282,6 +299,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !(askHost.currentState?.dismiss() ?? false)) {
+        if (controls) {
+          hide();
+          return;
+        }
         final observer = ReaderNavigation.of(context);
         final finishing = close();
         observer?.deferClose(finishing);
@@ -336,178 +357,115 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       ),
                     );
                   }
-                  return CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): () {
-                        if (!(askHost.currentState?.dismiss() ?? false)) {
-                          close();
-                        }
-                      },
-                      if (d.couch && r.playing) ...{
-                        const SingleActivator(LogicalKeyboardKey.select):
-                            r.pause,
-                        const SingleActivator(LogicalKeyboardKey.enter):
-                            r.pause,
-                      },
-                      if (r.focus)
-                        const SingleActivator(
-                          LogicalKeyboardKey.mediaPlayPause,
-                        ): r.toggle,
-                      if (r.focus)
-                        const SingleActivator(LogicalKeyboardKey.space):
-                            r.toggle,
-                    },
-                    child: Focus(
-                      autofocus: !d.couch || r.focus,
-                      child: ColoredBox(
-                        color: pageColor(r),
-                        child: SafeArea(
-                          child: Column(
-                            children: [
-                              if (!r.playing)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    6,
-                                    12,
-                                    12,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      circle(
-                                        context.words.clientCloseBook,
-                                        Icons.close,
-                                        close,
-                                        tint: pageInk(r),
-                                      ),
-                                      gap(10),
-                                      Expanded(
-                                        child: text(
-                                          widget.book.title,
-                                          d.couch ? 25 : 17,
-                                          bold: true,
-                                          color: pageInk(r),
-                                          lines: 1,
-                                          align: TextAlign.center,
-                                        ),
-                                      ),
-                                      gap(10),
-                                      if (canAsk && !r.focus && !d.couch)
-                                        circle(
-                                          context.words.appTabAsk,
-                                          Icons.mic_none_rounded,
-                                          ask,
-                                          tint: pageInk(r),
-                                        ),
-                                      if (canAsk && !r.focus && !d.couch)
-                                        FutureBuilder<String?>(
-                                          future: talkAccount,
-                                          builder: (context, snapshot) {
-                                            final account = snapshot.data;
-                                            if (account == null) {
-                                              return const SizedBox.shrink();
-                                            }
-                                            return circle(
-                                              context.words.readerTalk,
-                                              Icons.graphic_eq_rounded,
-                                              () => talkHere(
-                                                context,
-                                                widget.session,
-                                                r,
-                                                widget.book.id,
-                                                widget.book.title,
-                                                account,
-                                              ),
-                                              tint: pageInk(r),
-                                            );
-                                          },
-                                        ),
-                                      circle(
-                                        context.words.clientFindInBook,
-                                        Icons.search,
-                                        () => findInBook(
-                                          context,
-                                          r,
-                                          widget.book.id,
-                                        ),
-                                        tint: pageInk(r),
-                                      ),
-                                      BookmarkButton(places, r),
-                                      circle(
-                                        context.words.libraryBookChapters,
-                                        Icons.format_list_numbered,
-                                        () => chapters(
-                                          context,
-                                          r,
-                                          places,
-                                          load,
-                                          offline: widget.session.offline,
-                                        ),
-                                        tint: pageInk(r),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (busy) const LinearProgressIndicator(),
-                              Expanded(
-                                child: PageBody(
-                                  r,
-                                  note,
-                                  load,
-                                  speak: widget.session.api.isDisplay
-                                      ? (range) => note(range, speak: true)
-                                      : null,
-                                  end: ChapterEnd(
-                                    widget.session,
-                                    widget.book,
-                                    r,
-                                    key: ValueKey(r.href),
-                                  ),
-                                  highlight: widget.session.api.isDisplay
-                                      ? null
-                                      : highlight,
-                                  ask:
-                                      canAsk &&
-                                          !d.couch &&
-                                          !widget.session.api.isDisplay
-                                      ? (quote, explain) {
-                                          r.pause();
-                                          askHost.currentState?.open(
-                                            ReadingQuestion(
-                                              chapter: r.chapter(r.href),
-                                              quote: quote,
-                                              explain: explain,
-                                            ),
-                                          );
-                                        }
-                                      : null,
-                                  lookup: widget.session.api.isDisplay
-                                      ? null
-                                      : (word) => showWord(
-                                          c,
-                                          r,
-                                          widget.session,
-                                          widget.book,
-                                          word,
-                                          note,
-                                        ),
-                                ),
-                              ),
-                              if (!r.playing)
-                                ReadingTools(widget.session, widget.book, r),
-                              LinearProgressIndicator(
-                                semanticsLabel:
-                                    context.words.clientChapterProgress,
-                                value: r.fraction,
-                                color: r.prefs.lineColor,
-                                minHeight: d.couch ? 4 : 2.5,
-                                backgroundColor: glass,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                  final body = PageBody(
+                    r,
+                    note,
+                    load,
+                    reveal: reveal,
+                    speak: widget.session.api.isDisplay
+                        ? (range) => note(range, speak: true)
+                        : null,
+                    end: ChapterEnd(
+                      widget.session,
+                      widget.book,
+                      r,
+                      key: ValueKey(r.href),
                     ),
+                    highlight: widget.session.api.isDisplay ? null : highlight,
+                    ask: canAsk && !d.couch && !widget.session.api.isDisplay
+                        ? (quote, explain) {
+                            r.pause();
+                            askHost.currentState?.open(
+                              ReadingQuestion(
+                                chapter: r.chapter(r.href),
+                                quote: quote,
+                                explain: explain,
+                              ),
+                            );
+                          }
+                        : null,
+                    lookup: widget.session.api.isDisplay
+                        ? null
+                        : (word) => showWord(
+                            c,
+                            r,
+                            widget.session,
+                            widget.book,
+                            word,
+                            note,
+                          ),
+                  );
+                  final pageMode = !d.couch && !r.focus;
+                  void find() {
+                    hide();
+                    findInBook(context, r, widget.book.id);
+                  }
+
+                  void showContents() => chapters(
+                    context,
+                    r,
+                    places,
+                    load,
+                    offline: widget.session.offline,
+                  );
+                  Widget page() => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PageControls(
+                        widget.session,
+                        widget.book,
+                        r,
+                        places,
+                        expanded: controls,
+                        reveal: reveal,
+                        hide: hide,
+                        back: close,
+                        find: find,
+                        contents: showContents,
+                        about: widget.about == null
+                            ? null
+                            : () => close(destination: widget.about),
+                        notebook: widget.notebook == null
+                            ? null
+                            : () => close(destination: widget.notebook),
+                        account: talkAccount,
+                        ask: canAsk ? ask : null,
+                        talk: (account) => talkHere(
+                          context,
+                          widget.session,
+                          r,
+                          widget.book.id,
+                          widget.book.title,
+                          account,
+                        ),
+                        child: body,
+                      ),
+                      if (busy)
+                        const Align(
+                          alignment: Alignment.topCenter,
+                          child: LinearProgressIndicator(),
+                        ),
+                    ],
+                  );
+                  return ReadingFrame(
+                    r,
+                    widget.session,
+                    widget.book,
+                    places,
+                    close: close,
+                    find: find,
+                    contents: showContents,
+                    controls: controls,
+                    busy: busy,
+                    body: body,
+                    page: pageMode ? page() : null,
+                    escape: () {
+                      if (controls) {
+                        hide();
+                        return;
+                      }
+                      if (!(askHost.currentState?.dismiss() ?? false)) close();
+                    },
                   );
                 },
               ),

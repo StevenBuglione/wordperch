@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -101,7 +102,8 @@ void main() {
     await t.pumpAndSettle();
     await click(t, 'Continue reading');
     for (var i = 0; i < 50 && button('Look back').evaluate().isEmpty; i++) {
-      await click(t, 'Next page');
+      await t.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await t.pumpAndSettle();
     }
     await click(t, 'Look back');
     await click(t, 'Keep reading');

@@ -31,6 +31,7 @@ void main() {
       await t.pumpAndSettle();
       await click(t, 'Continue reading');
       expect(asks, d.couch ? 0 : 1);
+      if (!d.couch) await click(t, 'Reading mode');
       expect(button('Talk'), d.couch ? findsNothing : findsOneWidget);
       if (d.couch) {
         await t.pumpWidget(const SizedBox.shrink());

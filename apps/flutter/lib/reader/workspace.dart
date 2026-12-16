@@ -363,6 +363,9 @@ class _Workspace extends State<Workspace> {
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
+      final reading = current;
+      final fromDetails = routes?.showingBook(reading.id) ?? false;
+      var about = false, notebook = false;
       current = await showPage<CatalogBook>(
         context,
         ReadingPage(
@@ -371,13 +374,22 @@ class _Workspace extends State<Workspace> {
           href,
           citation: citation,
           startListening: listen,
+          about: () => about = true,
+          notebook: () => notebook = true,
         ),
         location: ReaderLocation(['reader', current.id], current.title),
       );
       href = null;
       citation = null;
       listen = false;
-      if (mounted) session.refresh();
+      if (!mounted) return;
+      session.refresh();
+      if (notebook) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        openStudyNote();
+      } else if (about && !fromDetails) {
+        open(reading);
+      }
     }
   }
 

@@ -143,6 +143,7 @@ class _Footnotes extends StatelessWidget {
             width: 28,
             height: 28,
             child: Semantics(
+              container: true,
               button: true,
               label: 'Footnote $marker',
               child: InkWell(

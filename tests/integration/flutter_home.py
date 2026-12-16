@@ -1,4 +1,4 @@
-"""Compare production Home, Library or book details on synthetic data using both browser distributions.
+"""Compare production Home, Library, book details or Page controls on synthetic data using both browser distributions.
 
 The TV app has its own display credentials and is exercised by flutter_native.
 Use an empty local directory for screenshots. Never pass a household origin.
@@ -21,7 +21,35 @@ SIZES = {
 }
 
 
-def inspect(browser, flutter, folder, *, phone, details, library):
+def inspect_controls(page, folder, engine, preset, width, height, phone):
+    expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
+    expect(button(page, "More")).to_have_count(0)
+    page.screenshot(path=folder / f"{engine}-{preset}.png")
+    pointer = page.touchscreen.tap if phone else page.mouse.click
+    pointer(width / 2, height * .4)
+    expect(button(page, "More")).to_be_in_viewport()
+    mode = "tab" if engine == "kotlin" else "button"
+    positions = []
+    for name in ("Focus", "Listen", "Page"):
+        control = page.get_by_role(mode, name=name, exact=True)
+        expect(control).to_be_in_viewport()
+        box = control.bounding_box()
+        assert box["y"] + box["height"] < 90, (preset, box)
+        positions.append(box["x"] + box["width"] / 2)
+    assert positions[0] < positions[1] < positions[2], positions
+    assert abs(positions[1] - width / 2) < 4, positions
+    for label in ("Contents", "Ask"):
+        action = button(page, label)
+        expect(action).to_be_in_viewport()
+        assert action.bounding_box()["y"] > height / 2, label
+    page.wait_for_timeout(350)
+    page.screenshot(path=folder / f"{engine}-{preset}-controls.png")
+    pointer(width / 2, height * .4)
+    expect(button(page, "More")).to_have_count(0)
+    expect(button(page, "Display")).to_be_in_viewport()
+
+
+def inspect(browser, flutter, folder, *, phone, details, library, reader):
     engine = "flutter" if flutter else "kotlin"
     errors = []
     with reading_server(flutter=flutter) as (wp, book):
@@ -41,9 +69,18 @@ def inspect(browser, flutter, folder, *, phone, details, library):
             page.set_viewport_size(dict(width=width, height=height))
             if preset == sizes[0][0]:
                 location = "book/" + quote(book, safe="") if details else "library" if library else ""
+                if reader:
+                    location = "reader/" + quote(book, safe="")
                 page.goto(wp.origin + "/reader/#/" + location)
                 if flutter:
                     accessible(page)
+            if reader:
+                expect(button(page, "Display")).to_be_visible(timeout=15000)
+                page.wait_for_timeout(850)
+                inspect_controls(page, folder, engine, preset, width, height, phone)
+                assert not errors, errors
+                print(engine, preset, "reader and controls passed", flush=True)
+                continue
             short = details and width < 900
             start = button(page, "The Lantern" if library else "Start" if short else "Start reading")
             expect(start).to_be_visible(timeout=15000)
@@ -63,7 +100,7 @@ def inspect(browser, flutter, folder, *, phone, details, library):
         context.close()
 
 
-def run(folder, details=False, library=False):
+def run(folder, details=False, library=False, reader=False):
     folder.mkdir(parents=True, exist_ok=False)
     with sync_playwright() as pw:
         with pw.chromium.launch(
@@ -72,7 +109,7 @@ def run(folder, details=False, library=False):
         ) as browser:
             for flutter in (False, True):
                 for phone in (True, False):
-                    inspect(browser, flutter, folder, phone=phone, details=details, library=library)
+                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader)
 
 
 if __name__ == "__main__":
@@ -81,5 +118,6 @@ if __name__ == "__main__":
     surface = parser.add_mutually_exclusive_group()
     surface.add_argument("--library", action="store_true", help="Compare library filters and grid")
     surface.add_argument("--details", action="store_true", help="Compare the same unstarted book on both clients")
+    surface.add_argument("--reader", action="store_true", help="Compare quiet reading and the revealed controls")
     args = parser.parse_args()
-    run(args.screens, args.details, args.library)
+    run(args.screens, args.details, args.library, args.reader)

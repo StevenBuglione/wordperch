@@ -10,6 +10,17 @@ import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
+Future<void> xray(WidgetTester t) async {
+  if (button('X-Ray').evaluate().isNotEmpty) {
+    await click(t, 'X-Ray');
+  } else {
+    await click(t, 'Reading mode');
+    await click(t, 'More');
+    await t.tap(find.text('X-Ray'));
+    await t.pumpAndSettle();
+  }
+}
+
 void main() {
   test('search excludes the unread suffix, including excerpt context', () {
     int length(int chapter, int start, SearchReach? reach) => searchableLength(
@@ -109,7 +120,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Continue reading');
-      await click(t, 'X-Ray');
+      await xray(t);
       expect(find.text('Places'), findsOneWidget);
       await t.tap(find.text('River'));
       await t.pumpAndSettle();
@@ -119,7 +130,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('1 match so far'), findsOneWidget);
       await click(t, 'Close search');
-      await click(t, 'X-Ray');
+      await xray(t);
       await t.tap(find.text('River'));
       await t.pumpAndSettle();
       await click(t, 'Ask');
@@ -135,7 +146,13 @@ void main() {
         await t.tap(find.byTooltip('Close'));
         await t.pumpAndSettle();
       }
-      expect(button('Find in book'), findsOneWidget);
+      if (button('Find in book').evaluate().isEmpty) {
+        await click(t, 'Reading mode');
+        await click(t, 'More');
+        expect(find.text('Find in book'), findsOneWidget);
+      } else {
+        expect(button('Find in book'), findsOneWidget);
+      }
       expect(calls.where((v) => v.endsWith('/reach')), hasLength(1));
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
@@ -188,7 +205,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Continue reading');
-      await click(t, 'X-Ray');
+      await xray(t);
       await t.tap(find.text('Mara'));
       await t.pumpAndSettle();
       expect(count, 0);
@@ -215,7 +232,13 @@ void main() {
     await t.pumpWidget(ReaderApplication(fixture(ask: false)));
     await t.pumpAndSettle();
     await click(t, 'Continue reading');
-    expect(button('X-Ray'), findsNothing);
+    await click(t, 'Reading mode');
+    await click(t, 'More');
+    expect(find.text('X-Ray'), findsNothing);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
     expect(button('Find in book'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();

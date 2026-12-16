@@ -273,6 +273,10 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 ## Ebook layout
 
+In Page mode the title and chapter stay above the text. Tap the page or use the reading-mode target on the chapter track for the shared controls. The outside 22% of each side turns a paged spread. The mode switch follows Kotlin’s Focus, Listen, Page order. Drag the timeline to seek within this chapter. Tap it to check progress. More includes Find, the current bookmark and X-Ray when available. The regular library route can also open the book or Notebook after saving. A conflict or interrupted save keeps the existing choice of how to leave.
+
+Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with both browser distributions. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
+
 The reader uses the existing `reader.layout` and `reader.columns` preferences and their book overrides. Scroll is the default. Pages uses a single column below 980 logical pixels and can show two at or above that threshold, separated by 64 logical pixels. The paired TV keeps remote-driven pages. Layout changes remeasure text without rewriting the UTF-16 position. Scrolling stops at the end of the chapter.
 
 Run `python3 tests/integration/flutter_layout.py` against the isolated release build. It drives the mouse wheel, switches to Pages, rotates the viewport, selects one column and returns to Scroll in Chromium and WebKit. The widget tests exercise all twelve presets and check the exact offsets on either side of the breakpoint. Browser rotation is a resize check. Physical gestures, large-book performance and assistive technologies still need device testing.

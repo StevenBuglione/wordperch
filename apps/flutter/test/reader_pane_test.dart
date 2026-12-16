@@ -69,6 +69,7 @@ void main() {
         await t.pumpAndSettle();
         await click(t, 'Continue reading');
         final page = t.state(find.byType(PageBody));
+        if (!d.couch) await click(t, 'Reading mode');
         await click(t, d.couch ? 'Ask about this page' : 'Ask');
         expect(writes, isEmpty);
         if (d.couch) {
@@ -136,7 +137,10 @@ void main() {
           expect((writes.last['context'] as List).single['kind'], 'book');
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
-          expect(button('Next page'), findsOneWidget);
+          expect(
+            button(d.couch ? 'Next page' : 'Reading mode'),
+            findsOneWidget,
+          );
           expect(t.state(find.byType(PageBody)), same(page));
         }
         await t.pumpWidget(const SizedBox.shrink());

@@ -64,7 +64,7 @@ void main() {
         }
         await t.tap(button('Start reading'));
         await t.pumpAndSettle();
-        expect(button('Next page'), findsOneWidget);
+        expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
         expect(button('Play'), findsNothing);
         await t.pumpWidget(const SizedBox.shrink());
         await t.pump();

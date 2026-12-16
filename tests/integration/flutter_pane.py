@@ -10,11 +10,22 @@ def verify(engine, width, height):
         field = page.get_by_role("textbox").last
         try:
             if width == 402:
+                # Only this fixture's page can see the replacement clipboard.
+                # Assert the actual selected text, not just toolbar visibility.
+                page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+                    configurable: true, value: {
+                        writeText: async value => { window.selectedCopy = value },
+                        readText: async () => ''
+                    }
+                }) && true""")
                 page.mouse.dblclick(85, 78)
                 expect(button(page, "Explain")).to_be_visible()
+                page.keyboard.press("Control+c")
+                page.wait_for_function("() => window.selectedCopy === 'lantern'")
                 click(page, "Ask about selection")
                 expect(page.get_by_text("“lantern”", exact=False).last).to_be_visible()
             else:
+                click(page, "Reading mode")
                 click(page, "Ask")
             focus_field(page, field)
             draft = "Why is it lit?"
@@ -30,7 +41,7 @@ def verify(engine, width, height):
             focus_field(page, field)
             expect(field).to_have_value(draft)
             click(page, "Back to reading")
-            expect(button(page, "Next page")).to_be_visible()
+            expect(button(page, "Reading mode")).to_be_visible()
             if width == 402:
                 page.set_viewport_size(dict(width=width, height=height))
                 page.wait_for_timeout(400)

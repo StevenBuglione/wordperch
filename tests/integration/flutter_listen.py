@@ -36,7 +36,7 @@ def verify(browser, width, height):
             assert page.evaluate("events") == []
             click(page, "Close book")
             click(page, "Start" if width < 900 else "Start reading")
-            expect(button(page, "Next page")).to_be_visible()
+            expect(button(page, "Reading mode")).to_be_visible()
             click(page, "Reading mode")
             click(page, "Listen")
             expect(button(page, "Play")).to_be_visible()

@@ -11,6 +11,8 @@ def verify(engine):
     with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, 1194, 834, errors)
         try:
+            passages = page.get_by_text(re.compile("The lantern by the quay"))
+
             def layout(name):
                 return page.get_by_role("checkbox", name=name, exact=True)
 
@@ -21,7 +23,7 @@ def verify(engine):
                 expect(progress(at)).to_be_visible()
 
             expect(progress(0)).to_be_visible()
-            expect(page.get_by_role("textbox").first).to_be_visible()
+            expect(passages.first).to_be_visible()
             page.wait_for_timeout(650)
             page.mouse.move(650, 340)
             page.mouse.wheel(0, 640)
@@ -36,18 +38,18 @@ def verify(engine):
             check_position()
             for width, height in [(834, 1194), (1194, 834)]:
                 page.set_viewport_size({"width": width, "height": height})
-                expect(page.get_by_role("textbox")).to_have_count(1 if width < 980 else 2)
+                expect(passages).to_have_count(1 if width < 980 else 2)
                 check_position()
             click(page, "Display")
             layout("One").click()
             click(page, "Close")
-            expect(page.get_by_role("textbox")).to_have_count(1)
+            expect(passages).to_have_count(1)
             check_position()
             click(page, "Display")
             layout("Scroll").click()
             click(page, "Close")
             check_position()
-            expect(page.get_by_role("textbox").first).to_be_visible()
+            expect(passages.first).to_be_visible()
             page.wait_for_timeout(650)
             page.mouse.move(650, 340)
             page.mouse.wheel(0, -1200)

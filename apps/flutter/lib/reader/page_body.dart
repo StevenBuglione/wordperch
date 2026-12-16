@@ -22,12 +22,14 @@ class PageBody extends StatefulWidget {
     this.note,
     this.load, {
     this.lookup,
+    this.reveal,
     this.speak,
     this.ask,
     this.highlight,
     required this.end,
     super.key,
   });
+  final VoidCallback? reveal;
   final ReadingSession reader;
   final Widget end;
   final ValueChanged<PickedWord>? lookup;
@@ -46,7 +48,26 @@ class _PageBody extends State<PageBody> {
   final tail = GlobalKey();
   TextSelection? selection;
   (String, int, int)? selectedPage;
-  Timer? _visible;
+  Timer? _visible, _pendingTap;
+  double? tapX;
+  void tap(bool continuous, void Function(bool) turn) {
+    _pendingTap?.cancel();
+    final x = tapX;
+    _pendingTap = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted ||
+          widget.reader.focus ||
+          selection?.isCollapsed == false ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      if (!continuous && x != null && (x < .22 || x > .78)) {
+        turn(x > .78);
+      } else {
+        widget.reveal?.call();
+      }
+    });
+  }
+
   (String, int, int)? _seen;
   void expose(ReadingSession r, ReadRange visible) {
     r.visiblePage = visible;
@@ -70,8 +91,28 @@ class _PageBody extends State<PageBody> {
 
   double drag = 0;
   int origin = 0;
+  // Browser text shortcuts expect a native editable field. The chapter
+  // is painted on a canvas, with a selection local to this text run.
+  Future<void> copy(int from, int to, int base) async {
+    final value = selection;
+    if (value == null || !value.isValid || value.isCollapsed) return;
+    final start = base + value.start, end = base + value.end;
+    final source = widget.reader.text;
+    if (start < from || end > to || !validOffsets(source, start, end)) return;
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: source.substring(start, end)),
+      );
+    } on PlatformException {
+      if (mounted) {
+        toast(context, context.words.clientSelectTheTextToCopyIt);
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _pendingTap?.cancel();
     _visible?.cancel();
     super.dispose();
   }
@@ -162,7 +203,7 @@ class _PageBody extends State<PageBody> {
               }
               final size = Size(
                 (b.maxWidth - (columns - 1) * gutter) / columns,
-                b.maxHeight - 48,
+                b.maxHeight - (d.couch ? 48 : 0),
               );
               final old = layout;
               if (old == null ||
@@ -200,7 +241,8 @@ class _PageBody extends State<PageBody> {
                 if (next) {
                   if (page.end < r.text.length) {
                     r.seek(page.end);
-                  } else if (r.section + 1 < r.edition.chapters.length) {
+                  } else if (d.couch &&
+                      r.section + 1 < r.edition.chapters.length) {
                     widget.load(r.section + 1, 0);
                   } else {
                     final footer = tail.currentContext;
@@ -217,16 +259,14 @@ class _PageBody extends State<PageBody> {
                   }
                 } else if (page.start > 0) {
                   r.seek(page.previous);
-                } else if (r.section > 0) {
+                } else if (d.couch && r.section > 0) {
                   widget.load(r.section - 1, -1);
                 }
               }
 
-              if (d.couch) {
-                r.turnPage = (next) {
-                  if (mounted) turn(next);
-                };
-              }
+              r.turnPage = (next) {
+                if (mounted) turn(next);
+              };
               PickedWord? picked(TextSelection? s) {
                 if (widget.lookup == null ||
                     s == null ||
@@ -332,11 +372,18 @@ class _PageBody extends State<PageBody> {
                       final passage = SelectableText.rich(
                         current.span(from, to),
                         key: ValueKey((r.href, from, to)),
+                        // Browser assistive technology should get the text,
+                        // not the framework's disabled editing field.
+                        semanticsLabel: kIsWeb
+                            ? r.text.substring(from, to)
+                            : null,
                         style: style,
                         textAlign: look.justify
                             ? TextAlign.justify
                             : TextAlign.start,
+                        onTap: d.couch ? null : () => tap(continuous, turn),
                         onSelectionChanged: (s, _) {
+                          if (!s.isCollapsed) _pendingTap?.cancel();
                           if (mounted) {
                             setState(() => selection = relative(s));
                           }
@@ -360,9 +407,27 @@ class _PageBody extends State<PageBody> {
                               ],
                             ),
                       );
-                      return hint == null
-                          ? passage
-                          : Semantics(hint: hint, child: passage);
+                      final readable = Semantics(
+                        container: true,
+                        hint: hint,
+                        child: passage,
+                      );
+                      if (!kIsWeb) return readable;
+                      return CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(
+                            LogicalKeyboardKey.keyC,
+                            control: true,
+                          ): () =>
+                              copy(from, to, selectionBase),
+                          const SingleActivator(
+                            LogicalKeyboardKey.keyC,
+                            meta: true,
+                          ): () =>
+                              copy(from, to, selectionBase),
+                        },
+                        child: readable,
+                      );
                     },
                   ),
                 ),
@@ -400,6 +465,76 @@ class _PageBody extends State<PageBody> {
                       expose(r, range);
                     }, key: ValueKey((r.href, current)))
                   : spread();
+              Widget pageSurface = surface;
+              if (!continuous && page.end == r.text.length) {
+                pageSurface = SingleChildScrollView(
+                  key: ValueKey((r.href, page.start)),
+                  primary: false,
+                  child: Column(
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: size.height),
+                        child: surface,
+                      ),
+                      tailContent,
+                    ],
+                  ),
+                );
+              }
+              if (!d.couch) {
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Listener(
+                      onPointerDown: (e) {
+                        tapX = e.position.dx / d.w;
+                        _pendingTap?.cancel();
+                      },
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => tap(continuous, turn),
+                        onHorizontalDragEnd: continuous
+                            ? null
+                            : (s) {
+                                if ((s.primaryVelocity ?? 0).abs() > 100) {
+                                  turn(s.primaryVelocity! < 0);
+                                }
+                              },
+                        child: pageSurface,
+                      ),
+                    ),
+                    if (tools.isNotEmpty)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: PassageTools(tools, ink, () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => selection = null);
+                        }),
+                      )
+                    else if (selected != null && !selected.isCollapsed)
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (pickedWord != null)
+                              circle(
+                                context.words.clientLookUp,
+                                Icons.menu_book_outlined,
+                                () => widget.lookup!(pickedWord),
+                              ),
+                            action(
+                              context.words.clientAddNote,
+                              Icons.edit_note,
+                              annotate,
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              }
               final content = GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: (s) {
@@ -409,101 +544,57 @@ class _PageBody extends State<PageBody> {
                 },
                 child: Column(
                   children: [
-                    Expanded(
-                      child: !continuous && page.end == r.text.length
-                          ? SingleChildScrollView(
-                              key: ValueKey((r.href, page.start)),
-                              primary: false,
-                              child: Column(
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxHeight: b.maxHeight - 48,
-                                    ),
-                                    child: surface,
-                                  ),
-                                  tailContent,
-                                ],
-                              ),
-                            )
-                          : surface,
-                    ),
-                    if (tools.isNotEmpty)
-                      PassageTools(tools, ink, () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        setState(() => selection = null);
-                      })
-                    else
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          circle(
-                            context.words.tvRemotePreviousPage,
-                            Icons.chevron_left,
-                            () => turn(false),
-                            flat: true,
-                            tint: ink,
-                          ),
-                          if (d.couch)
-                            FutureBuilder<bool>(
-                              future: mic,
-                              builder: (context, ready) {
-                                final prompt =
-                                    widget.speak != null && ready.data == true;
-                                return action(
-                                  prompt
-                                      ? context.words.tvReaderSpeakNote
-                                      : context.words.tvReaderNote,
-                                  Icons.edit_note,
-                                  prompt
-                                      ? () => widget.speak!((
-                                          start: page.start,
-                                          end: page.end,
-                                        ))
-                                      : annotate,
-                                  flat: true,
-                                  tint: ink,
-                                  tv: true,
-                                );
-                              },
-                            ),
-                          if (pickedWord != null)
-                            circle(
-                              context.words.clientLookUp,
-                              Icons.menu_book_outlined,
-                              () => widget.lookup!(pickedWord),
-                              flat: true,
-                              tint: ink,
-                            ),
-                          if (selected != null &&
-                              !selected.isCollapsed &&
-                              !d.couch)
-                            action(
-                              context.words.clientAddNote,
+                    Expanded(child: pageSurface),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        circle(
+                          context.words.tvRemotePreviousPage,
+                          Icons.chevron_left,
+                          () => turn(false),
+                          flat: true,
+                          tint: ink,
+                        ),
+                        FutureBuilder<bool>(
+                          future: mic,
+                          builder: (context, ready) {
+                            final prompt =
+                                widget.speak != null && ready.data == true;
+                            return action(
+                              prompt
+                                  ? context.words.tvReaderSpeakNote
+                                  : context.words.tvReaderNote,
                               Icons.edit_note,
-                              annotate,
+                              prompt
+                                  ? () => widget.speak!((
+                                      start: page.start,
+                                      end: page.end,
+                                    ))
+                                  : annotate,
                               flat: true,
                               tint: ink,
-                            )
-                          else
-                            text(
-                              '${(100 * r.fraction).round()}%',
-                              15,
-                              color: ink.withValues(alpha: .7),
-                            ),
-                          circle(
-                            context.words.tvRemoteNextPage,
-                            Icons.chevron_right,
-                            () => turn(true),
-                            flat: true,
-                            tint: ink,
-                          ),
-                        ],
-                      ),
+                              tv: true,
+                            );
+                          },
+                        ),
+                        text(
+                          '${(100 * r.fraction).round()}%',
+                          15,
+                          color: ink.withValues(alpha: .7),
+                        ),
+                        circle(
+                          context.words.tvRemoteNextPage,
+                          Icons.chevron_right,
+                          () => turn(true),
+                          flat: true,
+                          tint: ink,
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               );
-              if (!d.couch) return content;
+
               return Focus(
                 autofocus: true,
                 onKeyEvent: (node, event) {

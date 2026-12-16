@@ -1,3 +1,4 @@
+import 'page_icons.dart';
 import 'i18n/language.dart';
 import 'panel_row.dart';
 import 'plugins/views.dart';
@@ -77,7 +78,8 @@ class Places extends ChangeNotifier {
 }
 
 class BookmarkButton extends StatelessWidget {
-  const BookmarkButton(this.places, this.r, {super.key});
+  const BookmarkButton(this.places, this.r, {this.quiet = false, super.key});
+  final bool quiet;
   final Places places;
   final ReadingSession r;
   @override
@@ -96,17 +98,27 @@ class BookmarkButton extends StatelessWidget {
           ),
         );
       }
+      Future<void> toggle() async {
+        await places.toggle(r);
+        if (c.mounted && places.error != null) {
+          toast(c, humanError(places.error!));
+        }
+      }
+
+      if (quiet && !saved) {
+        return pageButton(
+          context.words.clientAddBookmark,
+          PageIcon.bookmark,
+          toggle,
+          tint: pageInk(r),
+        );
+      }
       return circle(
         saved
             ? context.words.readerRemoveBookmark
             : context.words.clientAddBookmark,
         saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-        () async {
-          await places.toggle(r);
-          if (c.mounted && places.error != null) {
-            toast(c, humanError(places.error!));
-          }
-        },
+        toggle,
         flat: true,
         tint: pageInk(r),
       );

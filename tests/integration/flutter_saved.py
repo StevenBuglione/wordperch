@@ -30,8 +30,12 @@ def verify(browser, comic=False):
             accessible(page)
             expect(page.get_by_text("Saved on this device", exact=True)).to_be_visible()
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
-            expect(button(page, "Next page")).to_be_visible()
-            click(page, "Next page")
+            expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
+            if comic:
+                click(page, "Next page")
+            else:
+                page.keyboard.press("PageDown")
+                page.wait_for_timeout(350)
             if comic:
                 expect(page.get_by_role("img", name="Page 2 of 10", exact=True)).to_be_visible()
             click(page, "Close book")
@@ -56,7 +60,7 @@ def verify(browser, comic=False):
                 click(page, "More filters")
             click(page, "Saved")
             page.get_by_role("button", name=re.compile("The Lantern")).first.click()
-            expect(button(page, "Next page")).to_be_visible()
+            expect(button(page, "Next page" if comic else "Reading mode")).to_be_visible()
             click(page, "Close book")
             assert not errors, errors
             print(browser.browser_type.name, "comic" if comic else "text",

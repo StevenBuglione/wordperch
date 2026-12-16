@@ -288,7 +288,8 @@ void main() {
     loaded.complete();
     await t.pumpAndSettle();
     expect(button('Look up'), findsOneWidget);
-    await click(t, 'Next page');
+    await t.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await t.pumpAndSettle();
     expect(button('Look up'), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pump();
@@ -328,7 +329,7 @@ void main() {
       await click(t, 'Library');
       await click(t, 'The Lantern');
       await click(t, display.w < 900 ? 'Resume' : 'Continue reading');
-      expect(button('Next page'), findsOneWidget);
+      expect(button('Reading mode'), findsOneWidget);
       expect(button('Play'), findsNothing);
       await click(t, 'Display');
       await t.tap(find.byTooltip('Sepia'));
@@ -341,7 +342,8 @@ void main() {
             .color,
         const Color(0xff4b3a2a),
       );
-      await click(t, 'Chapters');
+      if (button('Contents').evaluate().isEmpty) await click(t, 'Reading mode');
+      await click(t, 'Contents');
       await t.tap(find.text('Bookmarks'));
       await t.pumpAndSettle();
       expect(find.textContaining('Mark a place'), findsOneWidget);
