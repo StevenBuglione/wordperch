@@ -83,7 +83,7 @@ class NoteList extends StatelessWidget {
                 decoration: pane(
                   radius: 18,
                   fill: selected?['id'] == n['id']
-                      ? Tones.of(context).control
+                      ? Tones.of(context).surface(context)
                       : Colors.transparent,
                 ),
                 child: Column(

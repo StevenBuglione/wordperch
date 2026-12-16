@@ -119,7 +119,7 @@ class Device:
             self.wait("Play")
             if step == "upgrade":
                 self.tap("Faster")
-            self.wait("325 wpm")
+            self.wait("400 wpm")
             self.tap("Close book")
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='a11y.solid']") != "on":
@@ -129,7 +129,7 @@ class Device:
             if not any(item.get("name", "").startswith("reader.mode.") and item.text == "focus"
                        for item in ElementTree.fromstring(prefs).iter("string")):
                 raise AssertionError("The reading mode did not survive")
-            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "325":
+            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "400":
                 raise AssertionError("Focus speed was not stored for rollback")
             if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":
                 raise AssertionError("Listen speed was not stored for rollback")

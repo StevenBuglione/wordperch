@@ -194,7 +194,7 @@ class _NotebookPage extends State<NotebookPage> {
                     ),
                     VerticalDivider(
                       width: tv ? 52 : 26,
-                      color: Tones.of(context).control,
+                      color: Tones.of(context).surface(context),
                     ),
                   ] else
                     IconButton(
@@ -211,7 +211,7 @@ class _NotebookPage extends State<NotebookPage> {
                                 child: Icon(
                                   Icons.edit_note,
                                   size: 52,
-                                  color: Tones.of(context).control,
+                                  color: Tones.of(context).surface(context),
                                 ),
                               )
                             : NotePreview(

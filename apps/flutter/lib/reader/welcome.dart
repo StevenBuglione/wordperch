@@ -113,7 +113,7 @@ class ReadingChoices extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Choice(
+        ReadingChoice(
           'Open books in',
           'Focus and Listen wait for you to press Play.',
           {for (final way in ReadingWay.values) way: way.label},
@@ -121,7 +121,7 @@ class ReadingChoices extends StatelessWidget {
           (v) => style.change((s) => s.chooseWay(v)),
         ),
         gap(space),
-        _Choice(
+        ReadingChoice(
           'Theme',
           'How the app looks.',
           {
@@ -132,7 +132,7 @@ class ReadingChoices extends StatelessWidget {
           (v) => style.change((s) => s.chooseAppearance(v)),
         ),
         gap(space),
-        _Choice(
+        ReadingChoice(
           'Text size',
           'How large book text is in the reader.',
           sizes,
@@ -151,14 +151,15 @@ class ReadingChoices extends StatelessWidget {
   }
 }
 
-class _Choice<T> extends StatelessWidget {
-  const _Choice(
+class ReadingChoice<T> extends StatelessWidget {
+  const ReadingChoice(
     this.title,
     this.subtitle,
     this.values,
     this.current,
-    this.choose,
-  );
+    this.choose, {
+    super.key,
+  });
   final String title, subtitle;
   final Map<T, String> values;
   final T current;
@@ -203,7 +204,7 @@ class _Choice<T> extends StatelessWidget {
               return Container(
                 width: double.infinity,
                 decoration: pane(
-                  fill: colors.control,
+                  fill: colors.surface(context),
                   radius: large ? 24 : 100,
                 ),
                 padding: const EdgeInsets.all(3),

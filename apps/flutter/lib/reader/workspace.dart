@@ -313,7 +313,7 @@ class _Workspace extends State<Workspace> {
                 decoration: pane(
                   fill: item == selected
                       ? small
-                            ? colors.control
+                            ? colors.surface(context)
                             : colors.ink
                       : Colors.transparent,
                 ),

@@ -17,7 +17,7 @@ class ListenPassage extends StatelessWidget {
     final index = track
         .sentence(player.r.offset)
         .clamp(0, track.sentences.length - 1);
-    final word = player.highlight;
+    final word = player.r.look.enabled('follow') ? player.highlight : null;
     final textAlign = couch ? TextAlign.center : TextAlign.start;
     final base = type(couch ? 38 : 24, book: true, height: 1.52);
     final range = track.sentences[index];

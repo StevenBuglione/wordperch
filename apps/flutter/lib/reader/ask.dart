@@ -209,7 +209,7 @@ class _AskPage extends State<AskPage> {
                   DecoratedBox(
                     decoration: pane(
                       radius: 28,
-                      fill: Tones.of(context).control,
+                      fill: Tones.of(context).surface(context),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(5),
@@ -267,7 +267,7 @@ class _Turn extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 12),
         decoration: reader
-            ? pane(radius: 22, fill: Tones.of(context).control)
+            ? pane(radius: 22, fill: Tones.of(context).surface(context))
             : null,
         padding: reader ? const EdgeInsets.all(15) : null,
         child: Column(

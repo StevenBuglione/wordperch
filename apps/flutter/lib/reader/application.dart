@@ -133,11 +133,13 @@ class _ReaderApplication extends State<ReaderApplication> {
     onGenerateRoute: (_) => null,
     builder: (c, child) => StyleScope(
       widget.style,
-      child: ToneScope(
-        tones,
-        child: SessionHost(
-          reset,
-          child: widget.api.isDisplay ? Television(child: child!) : child!,
+      child: AccessibleInterface(
+        ToneScope(
+          tones,
+          child: SessionHost(
+            reset,
+            child: widget.api.isDisplay ? Television(child: child!) : child!,
+          ),
         ),
       ),
     ),

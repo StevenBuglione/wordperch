@@ -1,3 +1,4 @@
+import 'accessibility.dart';
 import 'welcome.dart';
 import 'device_style.dart';
 import 'dart:async';
@@ -120,6 +121,8 @@ class WorkspaceLinks {
         case 'settings':
           if (id == 'reading' && StyleScope.of(context) != null) {
             page(const ReadingSettingsPage(), 'Reading');
+          } else if (id == 'accessibility' && StyleScope.of(context) != null) {
+            page(const AccessibilityPage(), 'Accessibility');
           } else if (id == 'devices' && !session.api.isDisplay) {
             page(DevicesPage(session.api, initialCode: scan), 'Devices');
           } else {

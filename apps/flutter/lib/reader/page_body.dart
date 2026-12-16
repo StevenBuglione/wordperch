@@ -44,13 +44,17 @@ class _PageBody extends State<PageBody> {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: r.toggle,
-        onVerticalDragStart: (_) {
-          origin = r.wpm;
+        onVerticalDragStart: (e) {
+          origin = e.localPosition.dx >= context.size!.width - 60
+              ? r.look.speedIndex
+              : -1;
           drag = 0;
         },
         onVerticalDragUpdate: (e) {
           drag += e.delta.dy;
-          r.pace(origin - (drag / 28).round() * 25);
+          if (origin >= 0 && drag.abs() > 20) {
+            r.paceStep(origin - (drag / 42).round());
+          }
         },
         onHorizontalDragEnd: (s) =>
             r.sentence((s.primaryVelocity ?? 0) < 0 ? 1 : -1),
@@ -63,7 +67,7 @@ class _PageBody extends State<PageBody> {
       );
     }
     final look = r.look, ink = pageInk(r);
-    final style = type(
+    final normal = type(
       (d.couch
               ? 34.0
               : d.mobile
@@ -71,8 +75,13 @@ class _PageBody extends State<PageBody> {
               : 25.0) *
           look.scale,
       book: look.serif,
+      bold: MediaQuery.boldTextOf(context),
       color: ink,
       height: 1.47 * look.spacing,
+    );
+    final style = normal.copyWith(
+      letterSpacing: normal.fontSize! * look.letters,
+      wordSpacing: normal.fontSize! * look.wordSpace,
     );
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
@@ -203,7 +212,12 @@ class _PageBody extends State<PageBody> {
                                       extentOffset:
                                           s.extentOffset + from - page.start,
                                     );
-                              return SelectableText.rich(
+                              final hint = r.markup?.highlighted(
+                                from,
+                                to,
+                                full: r.look.enabled('detail'),
+                              );
+                              final passage = SelectableText.rich(
                                 layout!.span(from, to),
                                 key: ValueKey((r.href, from, to)),
                                 style: style,
@@ -253,6 +267,9 @@ class _PageBody extends State<PageBody> {
                                       ],
                                     ),
                               );
+                              return hint == null
+                                  ? passage
+                                  : Semantics(hint: hint, child: passage);
                             },
                           ),
                         ),

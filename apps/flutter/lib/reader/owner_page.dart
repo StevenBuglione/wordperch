@@ -82,7 +82,7 @@ class _OwnerPage extends State<OwnerPage> {
   Widget tab(_Place p) => ListTile(
     leading: Icon(p.icon),
     selected: place == p,
-    selectedTileColor: Tones.of(context).control,
+    selectedTileColor: Tones.of(context).surface(context),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     title: Text(p.title),
     onTap: () => move(p),

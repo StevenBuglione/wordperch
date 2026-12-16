@@ -1,3 +1,4 @@
+import 'accessibility.dart';
 import 'pending_notes.dart';
 import 'device_style.dart';
 import 'welcome.dart';
@@ -43,6 +44,19 @@ class ReaderSettings extends StatelessWidget {
                     'settings',
                     'reading',
                   ], 'Reading'),
+                ),
+              ),
+            if (StyleScope.of(context) != null)
+              ListTile(
+                leading: const Icon(Icons.accessibility_new),
+                title: const Text('Accessibility'),
+                onTap: () => showPage<void>(
+                  context,
+                  const AccessibilityPage(),
+                  location: const ReaderLocation([
+                    'settings',
+                    'accessibility',
+                  ], 'Accessibility'),
                 ),
               ),
             if (session.access.browser) ProviderSignIn(session.access),

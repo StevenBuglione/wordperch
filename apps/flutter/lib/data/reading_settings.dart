@@ -50,6 +50,8 @@ class ReadingSettings {
     'margins',
     'justify',
     'dropCaps',
+    'letters',
+    'words',
   };
   static const focus = {
     'focusWpm',
@@ -75,6 +77,7 @@ class ReadingSettings {
         book,
         await read([
           if (book == null) 'welcomed',
+          for (final name in accessibility) 'a11y.$name',
           'mode',
           'reader.way',
           ?wayKey,
@@ -98,6 +101,30 @@ class ReadingSettings {
     } catch (_) {
       return ReadingSettings._(book, {}, write, false, series, wayKey);
     }
+  }
+
+  static const accessibility = {
+    'solid',
+    'motion',
+    'bold',
+    'detail',
+    'ring',
+    'follow',
+  };
+  bool enabled(String name) => switch (name) {
+    'ring' => _values['a11y.ring'] == 'bold',
+    'detail' => _values['a11y.detail'] == 'full',
+    'follow' => _values['a11y.follow'] != 'off',
+    _ => _values['a11y.$name'] == 'on',
+  };
+  void toggle(String name, bool on) {
+    if (!accessibility.contains(name)) throw ArgumentError.value(name);
+    final choice = switch (name) {
+      'ring' => on ? 'bold' : 'standard',
+      'detail' => on ? 'full' : 'brief',
+      _ => on ? 'on' : 'off',
+    };
+    _apply({'a11y.$name': choice});
   }
 
   bool get welcomed => _values.containsKey('welcomed');
@@ -150,7 +177,18 @@ class ReadingSettings {
   String? get(String k) => _values[key(k)] ?? _values['reader.$k'];
   bool get customized =>
       book != null && page.any((k) => _values.containsKey(key(k)));
-  void set(String k, String v) => _apply({key(k): v});
+  void set(String k, String v) {
+    final cap = int.tryParse(v);
+    _apply({
+      key(k): v,
+      if (k == 'focusTop' &&
+          cap != null &&
+          focusSpeeds.contains(cap) &&
+          speed > cap)
+        'reader.focusWpm': v,
+    });
+  }
+
   void reset({bool promote = false}) {
     if (!customized) return;
     final changes = <String, String?>{};
@@ -193,12 +231,32 @@ class ReadingSettings {
     return n != null && n >= low && n <= high ? n : fallback;
   }
 
-  int get top => _number('focusTop', 250, 900, 900);
-  int get speed => _number('focusWpm', 150, 900, 300).clamp(150, top);
+  static const focusSpeeds = [250, 300, 350, 400, 500, 600];
+  int get top {
+    final cap = int.tryParse(get('focusTop') ?? '');
+    return focusSpeeds.contains(cap) ? cap! : focusSpeeds.last;
+  }
+
+  List<int> get speeds => focusSpeeds.where((v) => v <= top).toList();
+  int get speedIndex =>
+      speeds.indexWhere((v) => v >= speed).clamp(0, speeds.length - 1);
+  double get letters => switch (get('letters')) {
+    'tight' => -.02,
+    'loose' => .03,
+    'looser' => .06,
+    _ => _decimal('letters', -.05, .2, 0),
+  };
+  double get wordSpace => switch (get('words')) {
+    'wide' => .1,
+    'wider' => .25,
+    _ => _decimal('words', -.1, .6, 0),
+  };
+
+  int get speed => _number('focusWpm', 150, 900, 350).clamp(150, top);
   int get words => _number('focusWords', 1, 3, 1);
   bool get linger => get('focusPause') != 'off';
   bool get serif => get('font') != 'inter';
-  bool get focusSerif => get('focusFont') != 'inter';
+  bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
   bool get justify => get('justify') == 'on';
   double _decimal(String k, double low, double high, double fallback) {

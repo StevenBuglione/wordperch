@@ -84,6 +84,23 @@ class ChapterStyle {
   final notes = <InlineNote>[];
   final styles = <({int start, int end, String kind, int level})>[];
 
+  String? highlighted(int start, int end, {required bool full}) {
+    final ranges = styles.where(
+      (s) => s.kind == 'highlight' && s.start < end && s.end > start,
+    );
+    if (ranges.isEmpty) return null;
+    if (!full) return 'Highlighted';
+    final words = ranges
+        .map(
+          (s) => source.substring(
+            s.start.clamp(start, end),
+            s.end.clamp(start, end),
+          ),
+        )
+        .join(' … ');
+    return 'Highlighted: $words';
+  }
+
   TextSpan span(int start, int end, TextStyle base, bool dropCaps) {
     final inside = styles
         .where(

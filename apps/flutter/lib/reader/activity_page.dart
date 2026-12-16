@@ -202,7 +202,10 @@ class _Daily extends StatelessWidget {
                 colors: [Color(0xff40382b), Color(0xff1a1918)],
               )
             : LinearGradient(
-                colors: [Tones.of(context).raised, Tones.of(context).control],
+                colors: [
+                  Tones.of(context).raised,
+                  Tones.of(context).surface(context),
+                ],
               ),
       ),
       child: Padding(
@@ -241,7 +244,7 @@ class _Daily extends StatelessWidget {
                                 4 + 44 * (n / (minutes ?? 30)).clamp(0.0, 1.0),
                             decoration: BoxDecoration(
                               color: n == 0
-                                  ? Tones.of(context).control
+                                  ? Tones.of(context).surface(context)
                                   : Tones.of(context).accent,
                               borderRadius: BorderRadius.circular(6),
                             ),

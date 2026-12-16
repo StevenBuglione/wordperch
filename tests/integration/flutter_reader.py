@@ -67,7 +67,7 @@ def verify():
         click(first, "Focus")
         expect(button(first, "Play")).to_be_visible()
         click(first, "Faster")
-        expect(button(first, "325 wpm")).to_be_visible()
+        expect(button(first, "400 wpm")).to_be_visible()
         click(first, "Play")
         expect(button(first, "Close book")).to_have_count(0)
         first.mouse.click(200, 380)
@@ -94,7 +94,7 @@ def verify():
                 click(page, "Reading mode")
                 click(page, "Focus")
             expect(button(page, "Play")).to_be_visible()
-            expect(button(page, "325 wpm" if page == first else "300 wpm")).to_be_visible()
+            expect(button(page, "400 wpm" if page == first else "350 wpm")).to_be_visible()
             click(page, "Close book")
             # A reload now restores the detail page underneath the reader.
             expect(button(page, "Book actions")).to_be_visible()

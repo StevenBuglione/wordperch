@@ -82,8 +82,22 @@ def verify(browser, width, height):
             page.goto(reader + "#/search?q=Lantern")
             at("#/search/Lantern")
             expect(button(page, "The Lantern")).to_be_visible()
+            page.goto(reader + "#/settings/accessibility")
+            expect(page.get_by_role("heading", name="Accessibility")).to_be_visible()
+            bold = page.get_by_role("switch", name="Bold text", exact=False)
+            loose = page.get_by_role("checkbox", name="Loose", exact=True)
+            bold.click()
+            loose.click()
+            expect(bold).to_be_checked()
+            expect(loose).to_be_checked()
+            page.reload()
+            accessible(page)
+            expect(bold).to_be_checked()
+            expect(loose).to_be_checked()
+            assert page.evaluate("localStorage.getItem('wordperch.a11y.bold')") == "on"
+            assert page.evaluate("localStorage.getItem('wordperch.reader.letters')") == "loose"
             assert not errors, errors
-            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tab and reload passed", flush=True)
+            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, accessibility and reload passed", flush=True)
         finally:
             page.context.close()
 

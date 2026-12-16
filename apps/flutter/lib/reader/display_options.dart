@@ -1,3 +1,5 @@
+import 'spacing_options.dart';
+import '../data/reading_settings.dart';
 import '../ui/reader_slider.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
@@ -82,14 +84,15 @@ class DisplayOptions extends StatelessWidget {
             const Text('Display settings will last until you close this book.'),
           if (r.focus) ...[
             text('${r.wpm} words per minute', 18),
-            ReaderSlider(
-              min: 150,
-              max: look.top.toDouble(),
-              divisions: ((look.top - 150) / 25).round(),
-              value: r.wpm.toDouble(),
-              semanticFormatterCallback: (v) => '${v.round()} words per minute',
-              onChanged: (v) => r.pace(v.round()),
-            ),
+            if (look.speeds.length > 1)
+              ReaderSlider(
+                max: (look.speeds.length - 1).toDouble(),
+                divisions: look.speeds.length - 1,
+                value: look.speedIndex.toDouble(),
+                semanticFormatterCallback: (v) =>
+                    '${look.speeds[v.round()]} words per minute',
+                onChanged: (v) => r.pace(look.speeds[v.round()]),
+              ),
             choices('Words at a time', 'focusWords', const {
               '1': 'One',
               '2': 'Two',
@@ -100,15 +103,10 @@ class DisplayOptions extends StatelessWidget {
               value: look.linger,
               onChanged: (b) => r.adjust('focusPause', b ? 'on' : 'off'),
             ),
-            choices('Speed limit', 'focusTop', const {
-              '250': '250',
-              '300': '300',
-              '350': '350',
-              '400': '400',
-              '500': '500',
-              '600': '600',
-              '900': '900',
-            }, '900'),
+            choices('Speed limit', 'focusTop', {
+              for (final speed in ReadingSettings.focusSpeeds)
+                '$speed': '$speed',
+            }, '600'),
           ] else ...[
             Wrap(
               spacing: 10,
@@ -157,15 +155,10 @@ class DisplayOptions extends StatelessWidget {
             const {'newsreader': 'Newsreader', 'inter': 'Inter'}.map(
               (k, v) => MapEntry(r.focus && k == 'newsreader' ? 'serif' : k, v),
             ),
-            r.focus ? 'serif' : 'newsreader',
+            r.focus ? 'inter' : 'newsreader',
           ),
           if (!r.focus) ...[
-            choices('Line spacing', 'spacing', const {
-              'compact': 'Compact',
-              'normal': 'Normal',
-              'relaxed': 'Relaxed',
-              'airy': 'Airy',
-            }, 'normal'),
+            SpacingOptions(look, r.adjust),
             choices('Margins', 'margins', const {
               'narrow': 'Narrow',
               'normal': 'Normal',

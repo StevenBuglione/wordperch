@@ -104,6 +104,8 @@ The browser shares Kotlin’s IndexedDB coordination database, sequence marker a
 
 Web storage, Android shared preferences and iOS defaults use the same names as the Kotlin clients. The native preference bridge allows only known display preferences, note ownership and pending queue keys. Page tone, text scale, typeface, line spacing, margins and justification inherit device defaults until changed for a book. **Make default** promotes those overrides. **Use device defaults** clears them. Other settings remain untouched. The Focus speed, ceiling, grouping, punctuation delay and typeface belong to the device. The reader restores the selected mode for this reader and book. Links into a passage open on the page. Focus and Listen wait for Play.
 
+The device accessibility page uses the Kotlin `a11y.*` preferences. System motion and text weight preferences still apply. The screen reader can announce either the presence of a highlight or just the words inside the displayed range. Page line, letter and word spacing support both Kotlin presets and numeric overrides. Focus defaults to Inter and 350 words per minute, with steps of 250, 300, 350, 400, 500 and 600. Drag the last 60 logical pixels on the right edge to move between steps.
+
 Bookmarks belong to the signed-in reader. The chapter sheet lists them in edition order and opens the saved UTF-16 position after pagination changes. A paired display uses only its display routes. The disposable server check verifies duplicate adds, retrieval across sessions and deletion.
 
 ### Library and discovery

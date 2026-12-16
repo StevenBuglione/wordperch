@@ -86,7 +86,7 @@ class ReadingSession extends ChangeNotifier {
   final Edition edition;
   final ReadingJournal journal;
   final prefs = ReaderPreferences();
-  int section = 0, offset = 0, wpm = 300;
+  int section = 0, offset = 0, wpm = 350;
   bool listening = false;
   VoidCallback? stopVoice;
   void spoken(int offset) {
@@ -229,6 +229,12 @@ class ReadingSession extends ChangeNotifier {
   void _selectWord(int at) {
     final index = _words.indexWhere((w) => w.end > at);
     _word = index < 0 ? (_words.length - 1).clamp(0, _words.length) : index;
+  }
+
+  void paceStep(int index) {
+    final speeds = look.speeds;
+    final next = speeds[index.clamp(0, speeds.length - 1)];
+    if (next != wpm) pace(next);
   }
 
   void pace(int next) {

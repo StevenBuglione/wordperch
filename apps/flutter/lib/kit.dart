@@ -1,3 +1,5 @@
+import 'ui/access_scope.dart';
+export 'ui/access_scope.dart';
 import 'ui/cover_light.dart';
 import 'catalog/typeset_jacket.dart';
 import 'dart:ui' as ui;
@@ -46,7 +48,7 @@ Widget text(
     style: type(
       size,
       book: book,
-      bold: bold,
+      bold: bold || MediaQuery.maybeOf(context)?.boldText == true,
       color: Tones.of(context).resolve(color),
       height: height,
     ),
@@ -142,7 +144,11 @@ class _PressState extends State<Press> {
                 border: focus
                     ? Border.all(
                         color: Tones.of(context).accent,
-                        width: tv ? 4 : 2,
+                        width: AccessScope.of(context)?.boldRing == true
+                            ? (tv ? 5 : 4)
+                            : tv
+                            ? 4
+                            : 2,
                       )
                     : null,
               ),
@@ -191,7 +197,7 @@ Widget action(
           decoration: flat
               ? null
               : pane(
-                  fill: primary ? tones.ink : tones.control,
+                  fill: primary ? tones.ink : tones.surface(c),
                   line: tones.ink.withValues(alpha: .095),
                 ),
           child: Row(

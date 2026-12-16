@@ -111,6 +111,9 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) =>
     showModalBottomSheet<T>(
       context: context,
       showDragHandle: true,
+      barrierColor: AccessScope.opaque(context)
+          ? Tones.of(context).canvas.withValues(alpha: .94)
+          : null,
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Tones.of(context).raised,

@@ -343,7 +343,7 @@ void main() {
       await t.pumpAndSettle();
       expect(t.getCenter(button('Play')).dx, closeTo(display.w / 2, 1));
       await click(t, 'Faster');
-      expect(button('325 wpm'), findsOneWidget);
+      expect(button('400 wpm'), findsOneWidget);
       await click(t, 'Close book');
       await click(t, 'Back');
       await click(t, 'Ask');

@@ -93,9 +93,19 @@ class ReadingTools extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        circle('Slower', Icons.remove, () => r.pace(r.wpm - 25), flat: true),
+        circle(
+          'Slower',
+          Icons.remove,
+          () => r.paceStep(r.look.speedIndex - 1),
+          flat: true,
+        ),
         action('${r.wpm} wpm', null, () => display(context), flat: true),
-        circle('Faster', Icons.add, () => r.pace(r.wpm + 25), flat: true),
+        circle(
+          'Faster',
+          Icons.add,
+          () => r.paceStep(r.look.speedIndex + 1),
+          flat: true,
+        ),
       ],
     );
     final play = Row(

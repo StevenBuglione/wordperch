@@ -23,6 +23,29 @@ class StyleScope extends InheritedNotifier<DeviceStyle> {
       context.dependOnInheritedWidgetOfExactType<StyleScope>()?.notifier;
 }
 
+class AccessibleInterface extends StatelessWidget {
+  const AccessibleInterface(this.child, {super.key});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final look = StyleScope.of(context)?.settings;
+    if (look == null) return child;
+    final data = MediaQuery.of(context);
+    return AccessScope(
+      solid: look.enabled('solid'),
+      boldRing: look.enabled('ring'),
+      platformMotion: data.disableAnimations,
+      child: MediaQuery(
+        data: data.copyWith(
+          boldText: data.boldText || look.enabled('bold'),
+          disableAnimations: data.disableAnimations || look.enabled('motion'),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 ThemeData readerTheme(Tones tones) {
   final light = tones == Tones.paper;
   final colors = (light ? const ColorScheme.light() : const ColorScheme.dark())

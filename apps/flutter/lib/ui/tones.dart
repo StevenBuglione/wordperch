@@ -1,3 +1,4 @@
+import 'access_scope.dart';
 import 'package:flutter/material.dart';
 
 const base = Color(0xff0a0a0b),
@@ -38,6 +39,8 @@ enum Tones {
   final Color canvas, ink, secondary, accent, control, raised;
   static Tones of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ToneScope>()?.tones ?? dark;
+  Color surface(BuildContext context) =>
+      AccessScope.opaque(context) ? Color.alphaBlend(control, raised) : control;
   Color resolve(Color token) {
     if (token == white) return ink;
     if (token == muted) return secondary;
