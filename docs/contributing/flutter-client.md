@@ -569,7 +569,7 @@ tools/dev/lock emulator-tv -- python3 tests/integration/flutter_tv_update.py
 
 The first test signs the APK under an ephemeral identity and exercises the app from an empty device. The second builds the Kotlin household variant with an isolated Android user directory. It signs both Kotlin builds and the Flutter APK under one temporary key for a different fresh Android TV emulator. No command uses a paired TV or installs an app for the owner.
 
-On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and revocation, the remote and companion controls, Focus and Listen, search and returning from a highlight. In a separate run, Kotlin 200 paired with a synthetic account. Flutter 201 reused the same display and UID without a second approval, turned a page and resumed after restart. Kotlin 202 required a fresh pairing on rollback, as expected after transfer to protected storage. The server retained the same position. The complete build, signing, upgrade and rollback sequence passed in a single run. Approval of a real TV upgrade and validation of its installed signing identity are separate from these tests.
+On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and revocation, the remote and companion controls, Focus and Listen, search and returning from a highlight. In a separate run, Kotlin 200 paired with a synthetic account. Flutter 201 reused the same display and UID without a second approval, turned a page and resumed after restart. Kotlin 202 required a fresh pairing on rollback, as expected after transfer to protected storage. The server retained the same position. The complete build, signing, upgrade and rollback sequence passed in a single run. The same sequence passed again using the 29.4 MB x86-64 Flutter TV release. To reproduce the smaller build, run `tools/dev/flutter-native tv-household x86_64` and append `--single-abi` to the TV update test above. Approval of a real TV upgrade and validation of its installed signing identity are separate from these tests.
 
 ### Android release startup
 
@@ -585,6 +585,21 @@ Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.
 Flutter was slower here. The universal APK includes 77,886,864 bytes of libraries across ARMv7, ARM64 and x86-64. This is a local artifact size, not a per-device store download.
 
 With the restored native server entry step, a second complete comparison measured 172/194 ms Kotlin and 694/736 ms Flutter (median/slowest), with median PSS 49.6/87.3 MiB. A previous run exited at the Android activity launch command with code 255 before obtaining all samples. It is excluded from the numbers. The diagnostic rerun did not reproduce that error. The captures match the original two-line heading, book and server outlines, short address hint and primary action on this profile. Minor differences in text metrics, cursor and Android system chrome remain.
+
+### Architecture-specific Android packages
+
+For a known Android processor, pass its ABI explicitly to `tools/dev/flutter-native android` or `tools/dev/flutter-native tv-household`. Supported values are `armeabi-v7a`, `arm64-v8a` and `x86_64`. With no ABI argument the output remains universal. A single-target build is written separately to `apps/flutter/build/native/<target>/<abi>/reader.apk`. The script checks the compiled engine and app and rejects a package with extra native architectures. This only produces unsigned local artifacts. Keep the established application ID, signing identity and update sequence when comparing releases.
+
+Build `tools/dev/flutter-native android x86_64` in addition to the universal APK and append `--compare-abi` to the startup test for a third measurement on the same emulator. These build 201 packages had the original application ID, Android 26 minimum and Android 36 target. Each contained only the requested architecture. ARM measurements here cover package inspection only.
+
+| Target | ABI | Unsigned APK |
+| --- | --- | ---: |
+| Android | arm64-v8a | 27,758,349 bytes |
+| Android | x86_64 | 29,373,196 bytes |
+| TV household | armeabi-v7a | 26,101,535 bytes |
+| TV household | x86_64 | 29,373,780 bytes |
+
+On the same API 36 Pixel 6 emulator with five measured cold starts per build, Kotlin 200 measured 188 ms median and 208 ms maximum with 50.2 MiB median PSS. Universal Flutter 201 measured 728 ms and 766 ms with 86.9 MiB. The x86-64 Flutter build measured 709 ms and 744 ms with 86.9 MiB. The smaller APK cuts local package size by 63%. The cold-start and memory gaps remain. Both Flutter captures showed the same server entry screen.
 
 ### Device checks
 

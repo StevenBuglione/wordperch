@@ -34,6 +34,12 @@ android {
     sourceSets.matching { it.name == "release" || it.name == "profile" }.configureEach {
         java.srcDir("src/noPreview/java")
     }
+    // Flutter selects the app and engine. JNI plugins may still package all three ABIs.
+    providers.gradleProperty("wordperchAbi").orNull?.let { abi ->
+        val supported = setOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        require(abi in supported)
+        packaging.jniLibs.excludes.addAll((supported - abi).map { "**/$it/*.so" })
+    }
     packaging.resources.excludes += setOf("META-INF/INDEX.LIST", "META-INF/*.kotlin_module",
         "META-INF/versions/9/OSGI-INF/MANIFEST.MF")
 

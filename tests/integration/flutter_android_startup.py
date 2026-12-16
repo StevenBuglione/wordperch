@@ -34,7 +34,7 @@ def prepare(directory, builds=BUILDS):
                         "--out", directory / (name + ".apk"), apk], env=env, check=True)
 
 
-def measure(adb, name, screens):
+def measure(adb, name, screens, apk):
     def shell(*args):
         return adb("shell", *args).decode(errors="replace")
 
@@ -69,7 +69,7 @@ def measure(adb, name, screens):
         if i:
             samples.append(int(timing[1]))
             memory.append(round(int(pss[1]) / 1024, 1))
-    print(json.dumps(dict(client=name, apk_bytes=BUILDS[name].stat().st_size, cold_ms=samples,
+    print(json.dumps(dict(client=name, apk_bytes=apk.stat().st_size, cold_ms=samples,
                           median_ms=statistics.median(samples), max_ms=max(samples),
                           median_pss_mib=statistics.median(memory))), flush=True)
 
@@ -77,20 +77,29 @@ def measure(adb, name, screens):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path)
-    screens = parser.parse_args().screens
+    parser.add_argument("--compare-abi", action="store_true",
+                        help="Also time the single-architecture x86_64 release on the same emulator")
+    options = parser.parse_args()
+    screens = options.screens
+    builds = BUILDS.copy()
+    if options.compare_abi:
+        builds["flutter-x64"] = BUILDS["flutter"].parent / "x86_64/reader.apk"
     if screens:
         screens.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        prepare(directory)
+        prepare(directory, builds)
         with emulator_app(directory, tv=False, apk=directory / "kotlin.apk") as adb:
-            measure(adb, "kotlin", screens)
-            # Only remove this test's app from the AVD just created above.
-            if b"Success" not in adb("uninstall", APP):
-                raise AssertionError("Could not clear the emulator fixture")
-            if b"Success" not in adb("install", "--no-streaming", directory / "flutter.apk"):
-                raise AssertionError("Could not load the Flutter release")
-            measure(adb, "flutter", screens)
+            measure(adb, "kotlin", screens, builds["kotlin"])
+            for name, apk in builds.items():
+                if name == "kotlin":
+                    continue
+                # Only remove this test's app from the AVD just created above.
+                if b"Success" not in adb("uninstall", APP):
+                    raise AssertionError("Could not clear the emulator fixture")
+                if b"Success" not in adb("install", "--no-streaming", directory / (name + ".apk")):
+                    raise AssertionError(f"Could not load the {name} release")
+                measure(adb, name, screens, apk)
 
 
 if __name__ == "__main__":

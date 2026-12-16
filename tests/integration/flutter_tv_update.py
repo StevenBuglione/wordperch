@@ -1,4 +1,5 @@
 """Exercise a signed TV replacement with a synthetic display, temporary keys and no physical TV."""
+import argparse
 from pathlib import Path
 import os
 import re
@@ -16,7 +17,7 @@ from flutter_native import NATIVE
 from tv_study import Remote
 
 
-def packages(folder):
+def packages(folder, single_abi):
     # Kotlin's household variant is release-mode with the Android debug signing
     # configuration. Give Gradle a disposable Android user directory, then sign
     # all replacements under the same one-time certificate.
@@ -24,7 +25,10 @@ def packages(folder):
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
     android = folder / "sdk-home"
     android.mkdir()
-    builds = {"flutter": NATIVE / "tv-household/reader.apk"}
+    release = NATIVE / "tv-household"
+    if single_abi:
+        release /= "x86_64"
+    builds = {"flutter": release / "reader.apk"}
     for version, name in [(200, "original"), (202, "rollback")]:
         subprocess.run([gradle, "--console=plain", f"-PwordperchBuild={version}",
                         ":apps:android:assembleHousehold", "--no-build-cache"],
@@ -76,7 +80,11 @@ def verify(folder):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--single-abi", action="store_true",
+                        help="Use the x86_64-only Flutter APK on the x86_64 TV emulator")
+    options = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         directory = Path(work)
-        packages(directory)
+        packages(directory, options.single_abi)
         verify(directory)
