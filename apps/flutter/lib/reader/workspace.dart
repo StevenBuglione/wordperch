@@ -68,8 +68,15 @@ class _Workspace extends State<Workspace> {
   void open(CatalogBook book) =>
       showPage<void>(context, BookDetails(session, book, open, read));
   Future<void> read(CatalogBook book, [String? href]) async {
-    await showPage<void>(context, ReadingPage(session, book, href));
-    if (mounted) session.refresh();
+    CatalogBook? current = book;
+    while (mounted && current != null) {
+      current = await showPage<CatalogBook>(
+        context,
+        ReadingPage(session, current, href),
+      );
+      href = null;
+      if (mounted) session.refresh();
+    }
   }
 
   void tab(Destination next) {

@@ -2,6 +2,7 @@ import '../ui/reader_slider.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import 'reading_session.dart';
+import 'components.dart';
 
 enum PageTone {
   night(base, white),
@@ -63,6 +64,20 @@ class DisplayOptions extends StatelessWidget {
 
       return Column(
         children: [
+          if (r.edition.layout == 'pdf')
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('Original pages'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                try {
+                  await r.showPrinted(true);
+                  if (c.mounted) Navigator.pop(c);
+                } catch (e) {
+                  if (c.mounted) toast(c, humanError(e));
+                }
+              },
+            ),
           if (!look.available)
             const Text('Display settings will last until you close this book.'),
           if (r.focus) ...[

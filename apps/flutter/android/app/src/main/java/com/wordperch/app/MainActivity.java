@@ -12,7 +12,7 @@ import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^reader[.](theme|textScale|font|spacing|margins|justify|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?$");
+        return key instanceof String && ((String) key).matches("^(reader[.](theme|textScale|font|spacing|margins|justify|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override

@@ -450,7 +450,7 @@ def exercise_link(wp, reader, connector, env):
         os.close(slave)
 
 
-def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None):
+def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None, prepare_only=False):
     """Seed only this test's new, single-reader database with one confirmed passage."""
     book, edition = str(uuid4()), str(uuid4())
     start, chapter = 0, text
@@ -470,6 +470,8 @@ def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=Fal
                          VALUES(?,'1','1',?,?,1,'The Lantern','lantern','2026-01-01')""", (source,book,book))
             db.commit()
             edition = open_book(book)["editionId"]
+            if prepare_only:
+                return book
             [(href, chapter)] = db.execute("SELECT href, text FROM reading_resource WHERE edition_id=?", (edition,)).fetchall()
             assert href == "a.xhtml"
             if in_context:

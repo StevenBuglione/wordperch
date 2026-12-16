@@ -11,7 +11,12 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
-Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
+Api fixture({
+  String? layout,
+  bool ask = true,
+  bool tv = false,
+  List<Json> entries = const [],
+}) {
   final preferences = {'notify.quiet': '22-7', 'ask.keepDays': '90'};
   var seen = false;
   final book = {
@@ -26,7 +31,8 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
   const group = {'id': 12, 'name': 'The Lantern Cycle', 'books': 3};
   const writer = {'id': '003', 'name': 'Arden Vale', 'books': 65};
   final marks = <String, dynamic>{};
-  const copy = {
+  final copy = {
+    'layout': ?layout,
     'title': 'The Lantern',
     'editionId': 'e',
     'sourceSha256': 'hash',
@@ -41,6 +47,21 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
     'end': text.length,
     'sha256': sha256.convert(utf8.encode(text)).toString(),
   };
+  final pages = [
+    for (var i = 0; i < 4; i++)
+      {
+        'href': layout == 'pdf' ? 'a' : 'abcd'[i],
+        'offset': layout == 'pdf' ? i * 100 : 0,
+        'width': 480,
+        'height': 720,
+      },
+  ];
+  final extra = layout == null || layout == 'pdf'
+      ? <Json>[]
+      : [
+          for (var i = 1; i < 4; i++)
+            {...block, 'id': 'b$i', 'href': 'abcd'[i], 'spineIndex': i},
+        ];
   return Api(
     Uri.parse('https://example.test'),
     isDisplay: tv,
@@ -62,7 +83,29 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
       if (path == 'me/books/test/marks' && r.method == 'PUT') {
         marks.addAll(jsonDecode(r.body) as Json);
       }
+      if (path.startsWith('editions/e/pages/')) {
+        if (path.endsWith('/words')) {
+          return http.Response(
+            jsonEncode({'href': 'a', 'words': <Json>[]}),
+            200,
+          );
+        }
+        return http.Response.bytes(
+          base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFUlEQVQI12P8//8/AwMDEwMDA4ICADkbAwPRhX8nAAAAAElFTkSuQmCC',
+          ),
+          200,
+        );
+      }
       final data = switch (path) {
+        'editions/e/pages' => {
+          'pages': pages,
+          'widths': [480, 720, 1080],
+          'comic': layout == 'comic',
+          'text': layout == 'pdf',
+          'series': 'Sky Harbor',
+        },
+        'books/test/next-issue' => {'book': null, 'skipped': <int>[]},
         'me/books/test/marks' => marks,
         'search' => {
           'authors': [writer],
@@ -180,13 +223,14 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
           'href': 'a',
           'sections': [
             {'href': 'a'},
+            ...extra,
           ],
           'text': text,
           'sha256': block['sha256'],
         },
         'editions/e/manifest' => {
           ...copy,
-          'blocks': [block],
+          'blocks': [block, ...extra],
         },
         'editions/e/blocks/b' => {'text': text, 'descriptor': block},
         'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},

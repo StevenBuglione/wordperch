@@ -9,7 +9,14 @@ typedef Changes = Map<String, String?>;
 /// The existing reader's storage format. No identity, server, or session data
 /// crosses this channel. A book overrides only the page settings it changes.
 class ReadingSettings {
-  ReadingSettings._(this.book, this._values, this._save, this.available);
+  ReadingSettings._(
+    this.book,
+    this._values,
+    this._save,
+    this.available,
+    this._series,
+  );
+  final String? _series;
   final String? book;
   final SettingMap _values;
   final Future<void> Function(Changes) _save;
@@ -32,6 +39,7 @@ class ReadingSettings {
   static Future<void>? _pending;
   static Future<ReadingSettings> open(
     String? book, {
+    String? series,
     Future<SettingMap> Function(List<String>) read = host.read,
     Future<void> Function(Changes) write = host.write,
   }) async {
@@ -40,18 +48,45 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
+          if (book != null) 'reader.pdfView.$book',
+          if (series != null) ...[
+            'comic.layout@$series',
+            'comic.direction@$series',
+          ],
           for (final k in {...page, ...focus}) 'reader.$k',
           if (book != null)
             for (final k in page) 'reader.$k@$book',
         ]),
         write,
         true,
+        series,
       );
     } catch (_) {
-      return ReadingSettings._(book, {}, write, false);
+      return ReadingSettings._(book, {}, write, false, series);
     }
   }
 
+  bool get original => _values['reader.pdfView.$book'] == 'original';
+  void setOriginal(bool on) =>
+      _apply({'reader.pdfView.$book': on ? 'original' : 'text'});
+  bool rightToLeft(bool fallback) =>
+      switch (_values['comic.direction@$_series']) {
+        'rtl' => true,
+        'ltr' => false,
+        _ => fallback,
+      };
+  void setDirection(bool rtl) =>
+      _apply({'comic.direction@$_series': rtl ? 'rtl' : 'ltr'});
+  String comicLayout(bool wide) {
+    final mode = _values['comic.layout@$_series'];
+    return const {'single', 'two', 'scroll'}.contains(mode)
+        ? mode!
+        : wide
+        ? 'two'
+        : 'single';
+  }
+
+  void setComicLayout(String name) => _apply({'comic.layout@$_series': name});
   String key(String k) {
     if (!page.contains(k) && !focus.contains(k)) throw ArgumentError.value(k);
     return page.contains(k) && book != null ? 'reader.$k@$book' : 'reader.$k';

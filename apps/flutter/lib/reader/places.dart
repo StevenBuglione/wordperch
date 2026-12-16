@@ -1,3 +1,4 @@
+import '../domain/print_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/bookmarks.dart';
@@ -19,6 +20,22 @@ class Places extends ChangeNotifier {
   Future<void> refresh() => _run(() async {
     items = await store.list();
   });
+  Future<void> togglePage(List<Bookmark> existing, PageMark location) =>
+      _run(() async {
+        if (existing.isNotEmpty) {
+          for (final item in existing) {
+            await store.remove(item);
+            items.remove(item);
+          }
+        } else {
+          final saved = await store.addExcerpt(
+            location.href,
+            location.offset,
+            location.excerpt,
+          );
+          items = [...items, saved];
+        }
+      });
   Future<void> toggle(ReadingSession r) async {
     if (busy) return;
     final mark = here(r);

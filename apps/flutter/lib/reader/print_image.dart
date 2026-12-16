@@ -1,0 +1,257 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../data/notes.dart';
+import '../domain/print_layout.dart';
+import '../domain/text_anchor.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'places.dart';
+import 'reading_session.dart';
+
+/// Fit the image and its normalized word rectangles to the same box, including
+/// after a rotation or when two different aspect ratios share a spread.
+class PrintImage extends StatefulWidget {
+  const PrintImage(
+    this.reader,
+    this.index,
+    this.zoom,
+    this.places,
+    this.notes,
+    this.highlight, {
+    super.key,
+  });
+  final ReadingSession reader;
+  final int index;
+  final double zoom;
+  final Places places;
+  final List<Annotation> notes;
+  final Future<void> Function(int, ReadRange) highlight;
+  @override
+  State<PrintImage> createState() => _PrintImage();
+}
+
+class _PrintImage extends State<PrintImage> {
+  int width = 0;
+  late Future<Uint8List> image;
+  List<PrintedWord> words = const [];
+  int? first, last;
+  PrintLayout get layout => widget.reader.print!;
+  PrintedPage get page => layout.pages[widget.index];
+  @override
+  void initState() {
+    super.initState();
+    loadWords();
+  }
+
+  Future<void> loadWords() async {
+    if (!layout.hasText) return;
+    try {
+      final result = await widget.reader.images.words(widget.index, page.href);
+      if (mounted) {
+        setState(() {
+          words = result;
+        });
+      }
+    } catch (_) {
+      /* The page image remains readable without its word layer. */
+    }
+  }
+
+  void choose(Offset at, Size size, bool start) {
+    if (words.isEmpty) {
+      if (start && !layout.comic) {
+        toast(
+          context,
+          layout.hasText
+              ? 'Words aren’t available on this page.'
+              : 'Scanned pages support bookmarks only.',
+        );
+        if (layout.hasText) loadWords();
+      }
+      return;
+    }
+    final index = PrintedWord.closest(
+      words,
+      at.dx / size.width,
+      at.dy / size.height,
+    );
+    setState(() {
+      if (start) first = index;
+      last = index;
+    });
+  }
+
+  Future<void> confirm() async {
+    if (first == null || last == null) return;
+    final selection = PrintedWord.passage(words, first!, last!);
+    final quote = PrintedWord.excerpt(words, first!, last!);
+    final save = await showPanel<bool>(
+      context,
+      Builder(
+        builder: (c) => Column(
+          children: [
+            text(quote, 17, lines: 5),
+            gap(12),
+            action(
+              'Highlight',
+              Icons.border_color_outlined,
+              () => Navigator.pop(c, true),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      first = last = null;
+    });
+    if (save == true) await widget.highlight(widget.index, selection);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final size = Size(
+        math.min(box.maxWidth, box.maxHeight * page.ratio),
+        math.min(box.maxHeight, box.maxWidth / page.ratio),
+      );
+      final target = layout.widthFor(
+        size.width * MediaQuery.devicePixelRatioOf(context) * widget.zoom,
+      );
+      if (width != target) {
+        width = target;
+        image = widget.reader.images.image(widget.index, target);
+      }
+      void retry() {
+        setState(() {
+          width = 0;
+        });
+      }
+
+      final title = 'Page ${widget.index + 1} of ${layout.pages.length}';
+      return Center(
+        child: SizedBox.fromSize(
+          size: size,
+          child: Pending(
+            image,
+            (bytes) => GestureDetector(
+              excludeFromSemantics: true,
+              onLongPressStart: layout.comic
+                  ? null
+                  : (e) => choose(e.localPosition, size, true),
+              onLongPressMoveUpdate: layout.comic
+                  ? null
+                  : (e) => choose(e.localPosition, size, false),
+              onLongPressEnd: layout.comic ? null : (_) => confirm(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(
+                    bytes,
+                    fit: BoxFit.fill,
+                    semanticLabel: title,
+                    errorBuilder: (_, _, _) =>
+                        Notice('Couldn’t load the page.', retry: retry),
+                  ),
+                  IgnorePointer(
+                    child: ListenableBuilder(
+                      listenable: widget.places,
+                      builder: (context, _) => CustomPaint(
+                        painter: _Marks(
+                          words,
+                          [
+                            for (final note in widget.notes)
+                              if (note.href == page.href &&
+                                  note.placement != 'unplaced')
+                                (start: note.start, end: note.end),
+                          ],
+                          first == null || last == null
+                              ? null
+                              : PrintedWord.passage(words, first!, last!),
+                          [
+                            for (final mark in widget.places.items)
+                              if (markDepth(
+                                    layout,
+                                    widget.index,
+                                    words,
+                                    mark.href,
+                                    mark.offset,
+                                  )
+                                  case final double d)
+                                d,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            retry: retry,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Marks extends CustomPainter {
+  _Marks(this.words, this.saved, this.selected, this.ribbons);
+  final List<PrintedWord> words;
+  final List<ReadRange> saved;
+  final ReadRange? selected;
+  final List<double> ribbons;
+  @override
+  void paint(Canvas canvas, Size size) {
+    void draw(ReadRange range, Color color) {
+      Rect? line;
+      final paint = Paint()..color = color;
+      for (final w in words) {
+        if (w.end <= range.start || w.start >= range.end) continue;
+        final rect = Rect.fromLTWH(
+          w.x * size.width,
+          w.y * size.height,
+          w.width * size.width,
+          w.height * size.height,
+        );
+        if (line != null &&
+            (rect.center.dy - line.center.dy).abs() < rect.height * .5) {
+          line = line.expandToInclude(rect);
+        } else {
+          if (line != null) canvas.drawRect(line, paint);
+          line = rect;
+        }
+      }
+      if (line != null) canvas.drawRect(line, paint);
+    }
+
+    for (final range in saved) {
+      draw(range, const Color(0x8cffcf3f));
+    }
+    if (selected != null) draw(selected!, const Color(0x523d7bff));
+    for (final depth in ribbons) {
+      final x = size.width,
+          y = (size.height * depth)
+              .clamp(0.0, math.max(0.0, size.height - 14))
+              .toDouble();
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, y)
+          ..relativeLineTo(-22, 0)
+          ..relativeLineTo(6, 7)
+          ..relativeLineTo(-6, 7)
+          ..lineTo(x, y + 14)
+          ..close(),
+        Paint()..color = const Color(0xffd9452b),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Marks old) => true;
+}

@@ -1,3 +1,5 @@
+import '../domain/print_layout.dart';
+import '../data/print_pages.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -13,6 +15,49 @@ class ReadingSession extends ChangeNotifier {
     _refreshLook();
   }
   final ReadingSettings look;
+  late final images = PrintPages(editions.api, edition.id);
+  PrintLayout? print;
+  bool get original => print != null && (!print!.hasText || look.original);
+  bool get imageOnly => print != null && !print!.hasText;
+  void appearance(void Function(ReadingSettings) apply) {
+    pause();
+    focus = false;
+    apply(look);
+    notifyListeners();
+  }
+
+  Future<void> showPrinted(bool value) async {
+    if (value && print == null) {
+      final result = await images.layout();
+      if (!result.hasText ||
+          result.pages.any((p) => !edition.chapters.contains(p.href))) {
+        throw const ApiFailure(409, 'edition_changed');
+      }
+      print = result;
+    }
+    if (!value) {
+      if (imageOnly) return;
+      final current = section, at = offset;
+      final source = await editions.chapter(edition, href);
+      if (_closed || section != current || offset != at) return;
+      if (!validOffsets(source, at, at)) {
+        throw const ApiFailure(409, 'invalid_anchor');
+      }
+      _setText(source, at);
+    }
+    if (!_closed) appearance((v) => v.setOriginal(value));
+  }
+
+  void printedPosition(int index) {
+    final page = print!.pages[index];
+    final chapter = edition.chapters.indexOf(page.href);
+    if (chapter < 0 || _closed) return;
+    section = chapter;
+    offset = page.offset;
+    changed = true;
+    notifyListeners();
+  }
+
   final Editions editions;
   final Edition edition;
   final ReadingJournal journal;
@@ -40,15 +85,32 @@ class ReadingSession extends ChangeNotifier {
     final editions = Editions(api);
     final edition = await editions.prepare(id);
     if (edition.chapters.isEmpty) throw const ApiFailure(422, 'no_text');
+    final fixed = edition.layout == 'comic' || edition.layout == 'pdf-scan';
+    final print = fixed ? await PrintPages(api, edition.id).layout() : null;
+    if (print != null &&
+        print.pages.any((p) => !edition.chapters.contains(p.href))) {
+      throw const ApiFailure(409, 'edition_changed');
+    }
     final progress = Progress(api, edition.id, reader);
     final place = await progress.current();
     final r = ReadingSession._(
       editions,
       edition,
       ReadingJournal(progress, place),
-      await ReadingSettings.open(id),
+      await ReadingSettings.open(
+        id,
+        series: print?.comic == true ? print!.comicKey(id) : null,
+      ),
     );
+    r.print = print;
     try {
+      if (edition.layout == 'pdf' && r.look.original) {
+        try {
+          r.print = await r.images.layout();
+        } on ApiFailure catch (e) {
+          if (e.signedOut) rethrow;
+        }
+      }
       final section = edition.chapters.indexOf(
         target ?? place?.href ?? edition.chapters.first,
       );
@@ -70,6 +132,12 @@ class ReadingSession extends ChangeNotifier {
   Future<void> load(int chapter, int at) async {
     pause();
     if (chapter < 0 || chapter >= edition.chapters.length) return;
+    if (imageOnly) {
+      final page = print!.pageOf(edition.chapters[chapter], 0);
+      if (page < 0) throw const ApiFailure(409, 'edition_changed');
+      printedPosition(page);
+      return;
+    }
     final generation = ++_load;
     final source = await editions.chapter(edition, edition.chapters[chapter]);
     if (_closed || generation != _load) return;
@@ -77,8 +145,12 @@ class ReadingSession extends ChangeNotifier {
     if (!validOffsets(source, at, at)) {
       throw const ApiFailure(409, 'invalid_anchor');
     }
-    text = source;
     section = chapter;
+    _setText(source, at);
+  }
+
+  void _setText(String source, int at) {
+    text = source;
     _words = RegExp(r'\S+').allMatches(text).toList();
     seek(at);
   }

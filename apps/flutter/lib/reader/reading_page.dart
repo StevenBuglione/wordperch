@@ -1,3 +1,4 @@
+import 'printed_reader.dart';
 import 'places.dart';
 import '../data/bookmarks.dart';
 import 'note_handoff.dart';
@@ -68,7 +69,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> close() async {
+  Future<void> close({CatalogBook? next}) async {
     if (busy) return;
     final r = reader;
     if (r == null) {
@@ -108,7 +109,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           }
         }
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, next);
     } catch (e) {
       if (!mounted) return;
       final leave = await showDialog<bool>(
@@ -194,6 +195,17 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               listenable: r,
               builder: (c, _) {
                 final d = displayOf(c);
+                if (r.original) {
+                  return SafeArea(
+                    child: PrintedReader(
+                      r,
+                      widget.session,
+                      widget.book,
+                      places,
+                      close,
+                    ),
+                  );
+                }
                 return CallbackShortcuts(
                   bindings: {
                     const SingleActivator(LogicalKeyboardKey.escape): close,

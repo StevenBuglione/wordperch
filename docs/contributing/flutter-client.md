@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Original pages and comics
+
+Run `python3 tests/integration/flutter_pages.py` after the web and server builds. It serves the checked-in text PDF, scan, CBZ, CBR and CB7 through the same disposable server used for EPUB. The checks include selecting a title, verifying its stored quote and offsets, changing views partway through a chapter, restoring a saved place and revisiting a bookmark after a reload.
+
+The server supplies page images, word boxes, series information and the mapping between printed pages and canonical text. Flutter uses zero-based page indexes internally. The HTTP page numbers start at one. Scans keep the page in progress and encode bookmark depth separately in ten-thousandths. Comic spreads keep the cover and wide artwork alone, and change visual order without changing checkpoint order. The local display settings use the existing per-series and per-book keys.
+
 ## Who owns each decision
 
 | Boundary | Responsibility |
@@ -66,7 +72,7 @@ Settings opens the server-backed preferences, data counts, AI reading log, admin
 - `lib/reader/application.dart` scopes presentation state to a session. The browser keeps the owner cookie separate. A reader’s permissions determine available tabs.
 - `lib/reader/workspace.dart` and `library_session.dart` hold the active destinations and scoped image cache. Discovery ignores unread recommendations when choosing a resume hero.
 - `reading_session.dart`, `page_layout.dart` and `lib/data/reading_journal.dart` separate layout, explicit playback, UTF-16 anchors, minimum reading time and serialized writes. A conflicting save asks which location to keep.
-- `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Rich document persistence still needs its own contract.
+- `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Keep the simulated rich documents confined to the Playground.
 - `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. A wide screen can hide the note list during browsing or writing. The TV can send a passage to the signed-in reader’s drafts.
 - `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. Offline persistence of grades is still outstanding.
 - `data/notebook.dart` provides draft handoff, history restoration, review, suggestions and placement. The synthetic contract probe verifies a paired TV draft completed on the phone, revision conflicts, stale grades and device revocation. The two editor paths have layout and input tests including the landscape keyboard.

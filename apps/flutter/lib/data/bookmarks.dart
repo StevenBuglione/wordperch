@@ -37,16 +37,14 @@ class Bookmarks {
         .toList();
   }
 
-  Future<Bookmark> add(String href, int offset, String text) async =>
+  Future<Bookmark> add(String href, int offset, String text) =>
+      addExcerpt(href, offset, bookmarkExcerpt(text, offset));
+  Future<Bookmark> addExcerpt(String href, int offset, String excerpt) async =>
       Bookmark.fromJson(
         await api.get(
           Operation.readerAddBookmark,
           path: {'id': book},
-          body: {
-            'href': href,
-            'offset': offset,
-            'excerpt': bookmarkExcerpt(text, offset),
-          },
+          body: {'href': href, 'offset': offset, 'excerpt': excerpt},
         ),
       );
   Future<void> remove(Bookmark mark) async {
