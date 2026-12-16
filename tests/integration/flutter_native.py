@@ -133,7 +133,12 @@ class Device:
                 self.keys("BACK")
                 self.wait("Reading mode")
                 print("Verified in-book Ask, minimize, expand and Back", flush=True)
-            self.tap("Reading mode")
+                self.tap("Reading mode")
+            else:
+                # Kotlin reopened this book in Focus. The shared switch is
+                # already on screen and the saved speed must still be there.
+                self.wait("Play")
+                self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
             self.tap("Listen")
             self.wait("Next sentence")
             self.wait("Play")
