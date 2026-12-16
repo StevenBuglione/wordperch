@@ -113,10 +113,19 @@ def verify():
                 expect(field).to_have_value(re.compile("Remember this"))
                 click(page, "Close")
             click(page, "Account")
+            click(page, "Settings")
+            click(page, "Preferences Library, updates and quiet hours")
+            if page == first:
+                click(page, "Quiet hours 10 PM to 7 AM")
+                click(page, "9 PM to 7 AM")
+            expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
+            click(page, "Back")
+            click(page, "Back")
+            click(page, "Account")
             click(page, "Sign out")
             expect(button(page, "Sign in")).to_be_visible()
         assert not errors, errors
-        print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, note handoff and sign-out.")
+        print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, cross-browser bookmarks, per-device speed, preferences, note handoff and sign-out.")
 
 
 if __name__ == "__main__":

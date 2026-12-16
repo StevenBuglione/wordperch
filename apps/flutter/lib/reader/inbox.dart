@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+import '../data/discovery.dart';
+import '../data/reader_account.dart';
+import '../kit.dart';
+import 'account_controls.dart';
+import 'components.dart';
+import 'library_session.dart';
+import 'shelves.dart';
+
+Future<void> fromAccount(
+  BuildContext context,
+  LibrarySession session,
+  String id,
+  BookAction open,
+) async {
+  try {
+    final details = Details.fromJson(await session.catalog.details(id));
+    if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+      open(details.book);
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, humanError(e));
+  }
+}
+
+class Inbox extends StatelessWidget {
+  const Inbox(this.session, this.open, {super.key});
+  final LibrarySession session;
+  final BookAction open;
+  @override
+  Widget build(BuildContext context) {
+    final account = session.account;
+    return AccountPanel<List<News>>('Inbox', account.inbox, (
+      c,
+      entries,
+      update,
+    ) {
+      if (entries.isEmpty) return const Notice('You’re caught up.');
+      return ListView.builder(
+        padding: const EdgeInsets.all(18),
+        itemCount: entries.length + 1,
+        itemBuilder: (c, i) {
+          if (i == 0) {
+            return entries.any((v) => v.unread)
+                ? Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => update(() async {
+                        await account.seen();
+                        return account.inbox();
+                      }),
+                      child: const Text('Mark all as read'),
+                    ),
+                  )
+                : const SizedBox.shrink();
+          }
+          final row = entries[i - 1], id = row.book;
+          return ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              vertical: 8,
+              horizontal: 6,
+            ),
+            leading: row.unread
+                ? const Icon(
+                    Icons.circle,
+                    size: 10,
+                    color: gold,
+                    semanticLabel: 'Unread',
+                  )
+                : const SizedBox(width: 10),
+            title: Text(row.title),
+            subtitle: Text(row.body),
+            trailing: id != null ? const Icon(Icons.chevron_right) : null,
+            onTap: id == null ? null : () => fromAccount(c, session, id, open),
+          );
+        },
+      );
+    });
+  }
+}
+
+class FeedbackPage extends StatefulWidget {
+  const FeedbackPage(this.account, {this.book, super.key});
+  final ReaderAccount account;
+  final String? book;
+  @override
+  State<FeedbackPage> createState() => _FeedbackPage();
+}
+
+class _FeedbackPage extends State<FeedbackPage> {
+  final input = TextEditingController();
+  bool sending = false;
+  String kind = 'idea';
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  Future<void> send() async {
+    if (sending || input.text.trim().isEmpty) return;
+    setState(() => sending = true);
+    try {
+      await widget.account.send(
+        widget.book != null ? 'book' : kind,
+        input.text,
+        book: widget.book,
+      );
+      if (mounted) {
+        toast(context, 'Sent to your administrator.');
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Subpage(
+    'Contact administrator',
+    Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            if (widget.book == null)
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'idea', label: Text('Idea')),
+                  ButtonSegment(value: 'problem', label: Text('Problem')),
+                ],
+                selected: {kind},
+                onSelectionChanged: sending
+                    ? null
+                    : (v) => setState(() => kind = v.single),
+              ),
+            gap(18),
+            TextField(
+              controller: input,
+              enabled: !sending,
+              minLines: 5,
+              maxLines: 10,
+              maxLength: 4000,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Message',
+                alignLabelWithHint: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+            text(
+              'Your administrator will see your name and message${widget.book != null ? ' with this book' : ''}. Leave out passwords and keys.',
+              15,
+              color: muted,
+            ),
+            gap(18),
+            FilledButton(
+              onPressed: sending || input.text.trim().isEmpty ? null : send,
+              child: Text(sending ? 'Sending…' : 'Send'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

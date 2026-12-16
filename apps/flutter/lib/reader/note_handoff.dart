@@ -17,7 +17,9 @@ class Drafts extends StatefulWidget {
 class _Drafts extends State<Drafts> {
   late final notebook = Notebook(widget.notes);
   late var entries = notebook.drafts();
-  void reload() => setState(() => entries = notebook.drafts());
+  void reload() => setState(() {
+    entries = notebook.drafts();
+  });
   Future<void> discard(String id) async {
     if (!await confirmNote(
           context,

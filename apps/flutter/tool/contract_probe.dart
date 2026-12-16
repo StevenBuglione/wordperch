@@ -1,3 +1,5 @@
+import 'package:wordperch_playground/data/activity.dart';
+import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
 import 'package:uuid/uuid.dart';
 import 'package:wordperch_playground/data/notebook.dart';
@@ -88,6 +90,41 @@ Future<void> main(List<String> args) async {
     await w.confirm(60);
     await w.stop();
     await progress.reach();
+    stage = 'reader preferences';
+    final account = ReaderAccount(api);
+    final pref = await account.preferences();
+    check(
+      (await account.change('notify.quiet', '21-7'))['ask.keepDays'] ==
+          pref['ask.keepDays'],
+      'change one preference only',
+    );
+    await account.inbox();
+    await account.seen();
+    await account.data();
+    await account.log();
+    await account.libraries();
+    await account.send('idea', 'Synthetic test on a disposable server');
+    stage = 'activity';
+    final activity = Activity(api);
+    final before = await activity.read();
+    await activity.goals(before.revision, minutes: 12, books: 6);
+    final fresh = await activity.read();
+    check(
+      fresh.goals['minutesPerDay'] == 12 && fresh.revision > before.revision,
+      'goals',
+    );
+    try {
+      await activity.goals(before.revision, minutes: 14);
+      throw StateError('stale goals accepted');
+    } on ApiFailure catch (e) {
+      check(e.status == 409, 'goal conflict');
+    }
+    await activity.goals(fresh.revision);
+    await activity.finish(id, date: DateTime.utc(2021, 4));
+    final history = (await activity.read()).books.firstWhere(
+      (row) => row['bookId'] == id,
+    );
+    await activity.finish(id, at: (history['finishes'] as List).single as int);
     stage = 'bookmarks';
     final marks = Bookmarks(api, id);
     final mark = await marks.add(href, 7, chapter);
@@ -200,6 +237,17 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');
+    final shared = ReaderAccount(display);
+    check(
+      (await shared.preferences())['notify.quiet'] == '21-7',
+      'TV receives setting',
+    );
+    await shared.change('notify.newBooks', 'inbox');
+    await shared.inbox();
+    await shared.seen();
+    await shared.data();
+    await shared.log();
+    await Activity(display).read();
     final marks = Bookmarks(display, book);
     final mark = await marks.add(href, 15, story);
     check(

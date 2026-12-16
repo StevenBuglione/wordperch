@@ -128,6 +128,16 @@ class Subpage extends StatelessWidget {
     appBar: AppBar(
       backgroundColor: base,
       scrolledUnderElevation: 0,
+      leading: Navigator.canPop(context)
+          ? Center(
+              child: circle(
+                'Back',
+                Icons.arrow_back_ios_new,
+                () => Navigator.maybePop(context),
+                flat: true,
+              ),
+            )
+          : null,
       title: Text(title),
       actions: actions,
     ),

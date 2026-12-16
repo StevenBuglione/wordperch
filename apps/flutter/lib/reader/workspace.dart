@@ -1,3 +1,7 @@
+import 'activity_page.dart';
+import 'account_preferences.dart';
+import 'inbox.dart';
+import 'linked_libraries.dart';
 import 'dart:async';
 import 'pairing.dart';
 import 'package:flutter/material.dart';
@@ -91,6 +95,16 @@ class _Workspace extends State<Workspace> {
             ),
             const Divider(),
             ListTile(
+              leading: const Icon(Icons.inbox_outlined),
+              title: const Text('Inbox'),
+              onTap: () => Navigator.pop(c, 'inbox'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insights),
+              title: const Text('Reading activity'),
+              onTap: () => Navigator.pop(c, 'activity'),
+            ),
+            ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Settings'),
               onTap: () => Navigator.pop(c, 'settings'),
@@ -107,7 +121,13 @@ class _Workspace extends State<Workspace> {
       ),
     );
     if (!mounted) return;
-    if (item == 'settings') await showPage<void>(context, _Settings(session));
+    if (item == 'inbox') {
+      await showPage<void>(context, Inbox(session, open));
+    } else if (item == 'activity') {
+      await showPage<void>(context, ActivityPage(session, open));
+    } else if (item == 'settings') {
+      await showPage<void>(context, _Settings(session));
+    }
     if (item == 'exit') {
       try {
         await session.api.signOut();
@@ -261,6 +281,29 @@ class _Settings extends StatelessWidget {
                       onTap: () => showPage<void>(c, OwnerPage(session.access)),
                     )
                   : const SizedBox.shrink(),
+            ),
+            ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('Preferences'),
+              subtitle: const Text('Library, updates and quiet hours'),
+              onTap: () => showPage<void>(context, SyncedPreferences(session)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Your data'),
+              onTap: () => showPage<void>(context, YourData(session.account)),
+            ),
+            if (!session.api.isDisplay)
+              ListTile(
+                leading: const Icon(Icons.library_books_outlined),
+                title: const Text('Your libraries'),
+                onTap: () => showPage<void>(context, LibraryAccounts(session)),
+              ),
+            ListTile(
+              leading: const Icon(Icons.mail_outline),
+              title: const Text('Contact administrator'),
+              onTap: () =>
+                  showPage<void>(context, FeedbackPage(session.account)),
             ),
             if (!session.api.isDisplay)
               ListTile(

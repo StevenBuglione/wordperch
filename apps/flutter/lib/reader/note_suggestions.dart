@@ -21,7 +21,9 @@ class _NoteSuggestions extends State<NoteSuggestions> {
   Future<List<Json>> load() => widget.book == null
       ? widget.repository.suggestions()
       : widget.repository.placements(widget.book!);
-  void refresh() => setState(() => suggestions = load());
+  void refresh() => setState(() {
+    suggestions = load();
+  });
   Future<void> apply(Json entry, bool accept) async {
     if (busy) return;
     final placing = widget.book != null;

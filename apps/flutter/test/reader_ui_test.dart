@@ -12,6 +12,8 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
+  final preferences = {'notify.quiet': '22-7', 'ask.keepDays': '90'};
+  var seen = false;
   final book = {
     'title': 'The Lantern',
     'id': 'test',
@@ -47,7 +49,44 @@ Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
         return http.Response('', 404);
       }
       if (path.endsWith('progress')) return http.Response('', 204);
+      if (path == 'me/preferences' && r.method == 'PUT') {
+        final values = (jsonDecode(r.body)['values'] as Json)
+            .cast<String, String>();
+        expect(values.length, 1);
+        preferences.addAll(values);
+      }
+      if (path == 'me/inbox/seen') seen = true;
       final data = switch (path) {
+        'me/stats' => {
+          'today': 20220,
+          'zone': 'UTC',
+          'minutesToday': 18,
+          'week': {'minutes': 60},
+          'streak': {'days': 5},
+          'books': [
+            {'bookId': 'test', 'title': 'The Lantern', 'minutes': 18},
+          ],
+        },
+        'me/inbox' => {
+          'items': [
+            {
+              'id': 'x',
+              'title': 'Your reply',
+              'body': 'A future spoiler',
+              'waitsFor': 5,
+              'unread': !seen,
+            },
+          ],
+        },
+        'me/inbox/seen' => <String, dynamic>{},
+        'me/preferences' => {'values': preferences},
+        'me/data' => {'notes': 2, 'highlights': 3, 'books': 1, 'asks': 0},
+        'me/ai-log' => {'entries': <Json>[]},
+        'me/libraries' => {
+          'libraries': [
+            {'id': 'test', 'name': 'Stories', 'state': 'not_linked'},
+          ],
+        },
         'me' || 'display' => {
           'id': 'u',
           'name': 'Reader',

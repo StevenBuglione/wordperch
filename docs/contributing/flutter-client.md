@@ -49,6 +49,12 @@ Web storage, Android shared preferences and iOS defaults use the same names as t
 
 Bookmarks belong to the signed-in reader. The chapter sheet lists them in edition order and opens the saved UTF-16 position after pagination changes. A paired display uses only its display routes. The disposable server check verifies duplicate adds, retrieval across sessions and deletion.
 
+### Account, activity and notifications
+
+The account menu opens Inbox and Reading activity directly. Inbox never displays the body of a reply waiting for a later chapter. Reading activity groups daily minutes, streaks, totals and each book’s finish dates. The charts use the device’s current UTC offset. Goal edits include the revision on screen. Reload after a conflict before submitting another edit.
+
+Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. OS delivery and local scheduling are still pending. Only a reader session offers linking additional libraries, clearing Ask history and editing goals or finish dates. TV uses the paired display endpoints.
+
 ## Code map
 
 - `lib/reader/application.dart` scopes presentation state to a session. The browser keeps the owner cookie separate. A reader’s permissions determine available tabs.

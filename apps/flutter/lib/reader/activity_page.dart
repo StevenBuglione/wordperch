@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import '../data/activity.dart';
+import '../data/api.dart';
+import '../kit.dart';
+import 'account_controls.dart';
+import 'components.dart';
+import 'inbox.dart';
+import 'library_session.dart';
+import 'reading_goals.dart';
+import 'shelves.dart';
+
+class ActivityPage extends StatefulWidget {
+  const ActivityPage(this.session, this.open, {super.key});
+  final LibrarySession session;
+  final BookAction open;
+  @override
+  State<ActivityPage> createState() => _ActivityPage();
+}
+
+class _ActivityPage extends State<ActivityPage> {
+  late final activity = Activity(widget.session.api);
+  String period = 'week';
+  @override
+  Widget build(
+    BuildContext context,
+  ) => AccountPanel<ReadingActivity>('Reading activity', activity.read, (
+    context,
+    stats,
+    update,
+  ) {
+    final data = stats.periods[period]!;
+    Future<void> edit() async {
+      if (await showPanel<bool>(context, GoalsForm(activity, stats)) == true) {
+        await update(activity.read);
+      }
+    }
+
+    Future<void> finish(
+      Json row, {
+      int? at,
+      DateTime? day,
+      bool remove = false,
+    }) async {
+      DateTime? date;
+      if (remove) {
+        if (!await confirmChange(
+          context,
+          'Remove finish?',
+          'This removes a finish from your reading history.',
+          'Remove',
+        )) {
+          return;
+        }
+      } else {
+        date = await showDatePicker(
+          context: context,
+          initialDate: day ?? stats.day(stats.today),
+          firstDate: DateTime(1),
+          lastDate: stats.day(stats.today),
+        );
+        if (date == null) return;
+      }
+      await update(() async {
+        await activity.finish(row['bookId'] as String, at: at, date: date);
+        widget.session.refresh();
+        return activity.read();
+      });
+    }
+
+    final editable = !activity.api.isDisplay;
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+      itemCount: stats.books.length + 1,
+      itemBuilder: (c, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Daily(stats),
+              if (editable)
+                Align(
+                  child: TextButton.icon(
+                    onPressed: edit,
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Reading goals'),
+                  ),
+                ),
+              gap(16),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'week', label: Text('Week')),
+                  ButtonSegment(value: 'month', label: Text('Month')),
+                  ButtonSegment(value: 'year', label: Text('Year')),
+                ],
+                showSelectedIcon: false,
+                selected: {period},
+                onSelectionChanged: (v) => setState(() => period = v.single),
+              ),
+              gap(22),
+              Wrap(
+                alignment: WrapAlignment.spaceAround,
+                runSpacing: 18,
+                spacing: 8,
+                children: [
+                  for (final pair in const {
+                    'minutes': 'Minutes',
+                    'activeDays': 'Days read',
+                    'booksFinished': 'Finished',
+                  }.entries)
+                    Column(
+                      children: [
+                        text('${data[pair.key] ?? 0}', 28, bold: true),
+                        text(pair.value, 15, color: muted),
+                      ],
+                    ),
+                ],
+              ),
+              gap(22),
+              if (stats.speed != null)
+                text(
+                  '${stats.speed} wpm over the past 30 days',
+                  16,
+                  color: muted,
+                  align: TextAlign.center,
+                ),
+              gap(22),
+              text('History', 24, bold: true),
+              gap(8),
+              if (stats.books.isEmpty)
+                const Notice('Books appear here as you read.'),
+            ],
+          );
+        }
+        final row = stats.books[index - 1];
+        final dates = (row['finishDays'] as List? ?? []).cast<int>(),
+            instants = (row['finishes'] as List? ?? []).cast<int>();
+        final local = MaterialLocalizations.of(c);
+        return ExpansionTile(
+          key: PageStorageKey(row['bookId']),
+          title: Text(row['title'] as String),
+          subtitle: Text(
+            '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}',
+          ),
+          children: [
+            ListTile(
+              title: const Text('Open book'),
+              leading: const Icon(Icons.menu_book),
+              onTap: () => fromAccount(
+                c,
+                widget.session,
+                row['bookId'] as String,
+                widget.open,
+              ),
+            ),
+            for (var i = 0; i < dates.length; i++)
+              ListTile(
+                title: Text(local.formatFullDate(stats.day(dates[i]))),
+                leading: const Icon(Icons.check),
+                onTap: editable && i < instants.length
+                    ? () =>
+                          finish(row, at: instants[i], day: stats.day(dates[i]))
+                    : null,
+                trailing: editable && i < instants.length
+                    ? IconButton(
+                        tooltip: 'Remove finish',
+                        onPressed: () =>
+                            finish(row, at: instants[i], remove: true),
+                        icon: const Icon(Icons.remove_circle_outline),
+                      )
+                    : null,
+              ),
+            if (editable)
+              ListTile(
+                title: const Text('Add finish date'),
+                leading: const Icon(Icons.add),
+                onTap: () => finish(row),
+              ),
+          ],
+        );
+      },
+    );
+  });
+}
+
+class _Daily extends StatelessWidget {
+  const _Daily(this.stats);
+  final ReadingActivity stats;
+  @override
+  Widget build(BuildContext context) {
+    final minutes = stats.goals['minutesPerDay'] as int?;
+    final books = stats.goals['booksPerYear'] as int?;
+    final counts = {
+      for (final item in stats.days) item['day']: item['minutes'] as int,
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xff40382b), Color(0xff1a1918)],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            text('Today', 16, color: muted),
+            gap(6),
+            text(
+              '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
+              36,
+              book: true,
+            ),
+            if (books != null)
+              text(
+                '${stats.periods['year']!['booksFinished'] ?? 0} of $books books this year',
+                16,
+              ),
+            gap(14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 13; i >= 0; i--)
+                  Expanded(
+                    child: Builder(
+                      builder: (c) {
+                        final day = stats.today - i, n = counts[day] ?? 0;
+                        final label =
+                            '${MaterialLocalizations.of(c).formatMediumDate(stats.day(day))} · $n min';
+                        return Tooltip(
+                          message: label,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            height:
+                                4 + 44 * (n / (minutes ?? 30)).clamp(0.0, 1.0),
+                            decoration: BoxDecoration(
+                              color: n == 0 ? glass : gold,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+            gap(10),
+            text(
+              'Last 14 days  ·  ${stats.streak} day streak',
+              15,
+              color: muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

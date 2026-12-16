@@ -1,0 +1,215 @@
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/reader_account.dart';
+import '../kit.dart';
+import 'account_controls.dart';
+import 'components.dart';
+import 'library_session.dart';
+
+const _routes = {
+  'inbox': 'Inbox only',
+  'phone': 'Phone alerts',
+  'every': 'All devices',
+  'off': 'Off',
+};
+const _hours = {
+  'off': 'Off',
+  '21-7': '9 PM to 7 AM',
+  '22-7': '10 PM to 7 AM',
+  '23-8': '11 PM to 8 AM',
+};
+const _retention = {
+  '7': '7 days',
+  '30': '30 days',
+  '90': '90 days',
+  '365': '1 year',
+  '0': 'Forever',
+};
+
+class SyncedPreferences extends StatelessWidget {
+  const SyncedPreferences(this.session, {super.key});
+  final LibrarySession session;
+  @override
+  Widget build(BuildContext context) {
+    final account = session.account;
+    return AccountPanel<Values>('Preferences', account.preferences, (
+      context,
+      values,
+      update,
+    ) {
+      Widget setting(String key, String title, Values choices) {
+        final current = values[key];
+        return ListTile(
+          title: Text(title),
+          subtitle: Text(choices[current] ?? 'Default'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final next = await showPanel<String>(
+              context,
+              Builder(
+                builder: (c) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    text(title, 22, bold: true),
+                    gap(10),
+                    for (final entry in choices.entries)
+                      ListTile(
+                        title: Text(entry.value),
+                        autofocus: current == entry.key,
+                        selected: current == entry.key,
+                        trailing: current == entry.key
+                            ? const Icon(Icons.check)
+                            : null,
+                        onTap: () => Navigator.pop(c, entry.key),
+                      ),
+                  ],
+                ),
+              ),
+            );
+            if (!context.mounted || next == null || next == current) return;
+            if (key == 'ask.keepDays' &&
+                next != '0' &&
+                (current == '0' ||
+                    int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
+              if (!await confirmChange(
+                context,
+                'Shorten Ask history?',
+                'Older entries may be permanently removed across your devices.',
+                'Change retention',
+              )) {
+                return;
+              }
+            }
+            await update(() async {
+              final changed = await account.change(key, next);
+              if (key == 'library.missingVolumes') session.refresh();
+              return changed;
+            });
+          },
+        );
+      }
+
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          AccountGroup('Library', [
+            setting(
+              'library.missingVolumes',
+              'Missing volumes in a series',
+              const {'show': 'Show', 'hide': 'Hide'},
+            ),
+            if (session.reader.canAsk && !session.api.isDisplay)
+              setting('ask.keepDays', 'Keep Ask history for', _retention),
+          ]),
+          AccountGroup('Updates', [
+            setting('notify.newBooks', 'New books', _routes),
+            setting('notify.xray', 'X-Ray guides', _routes),
+            setting('notify.admin', 'Replies from the administrator', _routes),
+          ]),
+          AccountGroup('Interruptions', [
+            setting('notify.quiet', 'Quiet hours', _hours),
+            setting('notify.whileReading', 'While reading', const {
+              'hold': 'Hold alerts',
+              'alert': 'Allow alerts',
+            }),
+            setting('notify.reminder', 'Daily reading reminder', const {
+              'off': 'Off',
+              '19:00': '7 PM',
+              '20:00': '8 PM',
+              '21:00': '9 PM',
+              '22:00': '10 PM',
+            }),
+          ]),
+          text(
+            'These choices follow your account. Alerts and reminders require a device with notifications enabled. This preview doesn’t schedule them.',
+            15,
+            color: muted,
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class YourData extends StatelessWidget {
+  const YourData(this.account, {super.key});
+  final ReaderAccount account;
+  @override
+  Widget build(
+    BuildContext context,
+  ) => AccountPanel<Json>('Your data', account.data, (context, data, update) {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        AccountGroup('Saved on the server', [
+          for (final entry in const {
+            'books': 'Books',
+            'notes': 'Notes',
+            'highlights': 'Highlights',
+            'asks': 'Ask history',
+          }.entries)
+            ListTile(
+              title: Text(entry.value),
+              trailing: Text('${data[entry.key] ?? 0}'),
+            ),
+        ]),
+        AccountGroup('Privacy', [
+          ListTile(
+            leading: const Icon(Icons.visibility_outlined),
+            title: const Text('What AI has read'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showPage<void>(context, _ReadingLog(account)),
+          ),
+          if (!account.api.isDisplay && data['asks'] != 0)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Clear Ask history'),
+              onTap: () async {
+                if (await confirmChange(
+                  context,
+                  'Clear Ask history?',
+                  'This erases saved Ask entries and completed AI operations across your devices. Notes and separate chat threads stay in place.',
+                  'Clear history',
+                )) {
+                  await update(() async {
+                    await account.clearHistory();
+                    return account.data();
+                  });
+                }
+              },
+            ),
+        ]),
+      ],
+    );
+  });
+}
+
+class _ReadingLog extends StatelessWidget {
+  const _ReadingLog(this.account);
+  final ReaderAccount account;
+  @override
+  Widget build(BuildContext context) => AccountPanel<List<Json>>(
+    'What AI has read',
+    account.log,
+    (context, entries, _) {
+      if (entries.isEmpty) return const Notice('No reading activity from AI.');
+      return ListView.builder(
+        padding: const EdgeInsets.all(20),
+        itemCount: entries.length,
+        itemBuilder: (c, i) {
+          final e = entries[i];
+          return ExpansionTile(
+            title: Text(e['title'] as String),
+            subtitle: Text(e['feature'] as String),
+            children: [
+              ListTile(
+                title: Text(e['why'] as String),
+                subtitle: Text(e['read'] as String),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
