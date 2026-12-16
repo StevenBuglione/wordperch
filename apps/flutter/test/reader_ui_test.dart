@@ -12,6 +12,7 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 Api fixture({
+  Future<http.Response?> Function(http.Request)? intercept,
   String? layout,
   bool ask = true,
   bool tv = false,
@@ -66,6 +67,8 @@ Api fixture({
     Uri.parse('https://example.test'),
     isDisplay: tv,
     client: MockClient((r) async {
+      final reply = await intercept?.call(r);
+      if (reply != null) return reply;
       final path = r.url.path
           .substring('/api/v2/'.length)
           .replaceFirst(RegExp('^display/'), '');

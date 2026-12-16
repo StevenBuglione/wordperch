@@ -136,12 +136,13 @@ class Api {
     String? idempotencyKey,
     int? revision,
     Set<int> allow = const {},
+    Completer<void>? cancellation,
     int limit = 32 * 1024 * 1024,
   }) async {
     if (_closed) throw const ApiFailure(0, 'cancelled');
     if (isDisplay) op = forDisplay(op);
     final uri = address(op, path: path, query: query);
-    final abort = Completer<void>();
+    final abort = cancellation ?? Completer<void>();
     _inFlight.add(abort);
     final request = http.AbortableRequest(
       op.method,

@@ -10,8 +10,10 @@ import 'library_grid.dart';
 import 'library_session.dart';
 
 class AskPage extends StatefulWidget {
-  const AskPage(this.session, {super.key});
+  const AskPage(this.session, {this.book, this.question, super.key});
   final LibrarySession session;
+  final CatalogBook? book;
+  final String? question;
   @override
   State<AskPage> createState() => _AskPage();
 }
@@ -20,6 +22,13 @@ class _AskPage extends State<AskPage> {
   late final controller = AskController(
     Conversations(widget.session.api, widget.session.reader.id),
   );
+  @override
+  void initState() {
+    super.initState();
+    if (widget.book != null) controller.reset(widget.book);
+    controller.draft.text = widget.question ?? '';
+  }
+
   @override
   void dispose() {
     controller.dispose();

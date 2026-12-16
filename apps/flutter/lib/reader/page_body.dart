@@ -35,6 +35,7 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     if (r.focus) {
+      r.visiblePage = wordAt(r.text, r.offset)?.sentence;
       _visible?.cancel();
       selectedPage = null;
       return GestureDetector(
@@ -98,6 +99,7 @@ class _PageBody extends State<PageBody> {
                 selection = null;
               }
               final page = layout!.page(r.offset);
+              r.visiblePage = (start: page.start, end: page.end);
               if (selectedPage != (r.href, page.start)) {
                 selection = null;
                 selectedPage = (r.href, page.start);

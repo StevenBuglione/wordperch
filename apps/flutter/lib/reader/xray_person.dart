@@ -1,0 +1,310 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../data/api.dart';
+import '../data/discovery.dart';
+import '../data/notes.dart';
+import '../data/reader_lookup.dart';
+import '../domain/text_anchor.dart';
+import '../kit.dart';
+import 'components.dart';
+
+sealed class XrayTarget {}
+
+class Moment extends XrayTarget {
+  Moment(this.href, this.start);
+  final String href;
+  final int start;
+}
+
+class Question extends XrayTarget {
+  Question(this.prompt);
+  final String prompt;
+}
+
+class Mentions extends XrayTarget {
+  Mentions(this.name);
+  final String name;
+}
+
+class XrayPerson extends StatefulWidget {
+  const XrayPerson(
+    this.lookup,
+    this.notes,
+    this.name,
+    this.select, {
+    super.key,
+  });
+  final ReaderLookup lookup;
+  final Annotations notes;
+  final String name;
+  final ValueChanged<String> select;
+  @override
+  State<XrayPerson> createState() => _XrayPerson();
+}
+
+class _XrayPerson extends State<XrayPerson> {
+  late Future<Json> data = widget.lookup.person(widget.name);
+  Completer<void>? request;
+  String? notice;
+  Json? about;
+  bool saving = false, saved = false;
+  String? confirmation;
+  void cancel() {
+    final active = request;
+    request = null;
+    if (active != null && !active.isCompleted) active.complete();
+  }
+
+  @override
+  void dispose() {
+    cancel();
+    super.dispose();
+  }
+
+  Future<void> describe(Json offer) async {
+    if (request != null) return;
+    final pending = Completer<void>();
+    setState(() => request = pending);
+    try {
+      final answer = await widget.lookup.describe(widget.name, offer, pending);
+      if (!mounted || request != pending) return;
+      final body = answer['about'] as Json?;
+      if (answer['name'] == widget.name && body?['written'] == true) {
+        about = body;
+      } else {
+        notice = 'No verified description is available.';
+      }
+    } catch (e) {
+      if (mounted && request == pending) notice = humanError(e);
+    } finally {
+      if (mounted && request == pending) setState(() => request = null);
+    }
+  }
+
+  Future<void> save(Json moment) async {
+    if (saving || saved) return;
+    setState(() => saving = true);
+    try {
+      final lookup = widget.lookup;
+      final href = moment['href'] as String;
+      final start = moment['start'] as int, end = moment['end'] as int;
+      final source = await lookup.editions.chapter(lookup.edition, href);
+      if (!mounted) return;
+      final excerpt = moment['quote'] as String;
+      final quote = anchorQuote(source, start, end);
+      if (quote == null ||
+          quote.isEmpty ||
+          excerpt != quote && excerpt != '$quote…') {
+        throw const ApiFailure(409, 'changed');
+      }
+      final description = about?['because'] ?? about?['subtitle'];
+      await widget.notes.create(
+        lookup.book,
+        href: href,
+        text: source,
+        start: start,
+        end: end,
+        body:
+            '${widget.name}${description == null ? '' : ': $description'} #xray',
+        chapter: moment['chapter'] as int?,
+        id: const Uuid().v4(),
+      );
+      saved = true;
+      confirmation = 'Saved ${widget.name} to Notebook';
+    } catch (e) {
+      confirmation = humanError(e);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Pending(
+    data,
+    content,
+    retry: () {
+      setState(() {
+        data = widget.lookup.person(widget.name);
+      });
+    },
+  );
+  Widget content(Json p) {
+    final moments = items(p, 'moments'), links = items(p, 'connections');
+    final offer = p['offer'] as Json?;
+    final canDescribe = offer != null && about == null && notice == null;
+    final counts = (p['chapters'] as List? ?? const <int>[]).cast<int>();
+    final first = p['firstChapter'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        text(
+          '${p['total'] ?? 0} mentions${first == null ? '' : ' · First in chapter $first'}',
+          16,
+          color: muted,
+        ),
+        gap(12),
+        if (confirmation != null)
+          Semantics(liveRegion: true, child: text(confirmation!, 15)),
+        Semantics(
+          liveRegion: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (about case final Json info) ...[
+                for (final line in [
+                  info['subtitle'],
+                  info['because'],
+                  ...(info['facts'] as List? ?? const <String>[]),
+                ].whereType<String>())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: text(line, 18, book: true, height: 1.45),
+                  ),
+                text(
+                  'From your reading · ${offer?['model']}',
+                  14,
+                  color: muted,
+                ),
+              ] else if (notice != null)
+                text(notice!, 15, color: muted)
+              else if (request != null)
+                text('Preparing a description…', 15, color: muted)
+              else if (offer != null)
+                text(
+                  'Describe using what you’ve read so far with ${offer['model']}.',
+                  15,
+                  color: muted,
+                ),
+            ],
+          ),
+        ),
+        gap(12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (request != null)
+              action('Stop', Icons.stop, () {
+                cancel();
+                setState(() => notice = 'Stopped.');
+              })
+            else if (canDescribe)
+              action(
+                'Describe',
+                Icons.auto_awesome_outlined,
+                () => describe(offer),
+              )
+            else
+              action(
+                'Ask',
+                Icons.forum_outlined,
+                () => Navigator.pop(
+                  context,
+                  Question(
+                    '${p['kind'] == 'place' ? 'What' : 'Who'} is ${widget.name}?',
+                  ),
+                ),
+              ),
+            action(
+              'Mentions',
+              Icons.search,
+              () => Navigator.pop(context, Mentions(widget.name)),
+            ),
+            if (moments.isNotEmpty && !saved)
+              action(
+                saving ? 'Saving…' : 'Save',
+                Icons.bookmark_outline,
+                () => save(moments.first),
+              ),
+          ],
+        ),
+        if (counts.isNotEmpty) ...[
+          gap(22),
+          text('By chapter', 15, bold: true, color: muted),
+          gap(10),
+          _Counts(counts),
+        ],
+        if (links.isNotEmpty) ...[
+          gap(22),
+          text('Connections', 15, bold: true, color: muted),
+          gap(10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final link in links)
+                action(
+                  link['name'] as String,
+                  null,
+                  () => widget.select(link['name'] as String),
+                ),
+            ],
+          ),
+        ],
+        if (moments.isNotEmpty) ...[
+          gap(22),
+          text('Moments', 15, bold: true, color: muted),
+          for (final m in moments)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: text('Chapter ${m['chapter']}', 15, color: muted),
+              subtitle: text(
+                m['quote'] as String,
+                17,
+                book: true,
+                lines: 3,
+                height: 1.4,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(
+                context,
+                Moment(m['href'] as String, m['start'] as int),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Counts extends StatelessWidget {
+  const _Counts(this.counts);
+  final List<int> counts;
+  @override
+  Widget build(BuildContext context) {
+    final peak = counts.fold(1, (a, b) => a > b ? a : b);
+    return SizedBox(
+      height: 48,
+      child: ListView.builder(
+        itemCount: counts.length,
+        scrollDirection: Axis.horizontal,
+        itemBuilder: (c, i) => Semantics(
+          label: 'Chapter ${i + 1}, ${counts[i]} mentions',
+          child: ExcludeSemantics(
+            child: SizedBox(
+              width: 30,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    height: 2 + 24 * counts[i] / peak,
+                    width: 20,
+                    decoration: BoxDecoration(
+                      color: counts[i] > 0 ? gold : glass,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  SizedBox(
+                    height: 20,
+                    child: FittedBox(child: text('${i + 1}', 12, color: muted)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

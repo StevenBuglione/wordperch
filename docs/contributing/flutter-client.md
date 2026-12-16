@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Finding a passage and X-Ray
+
+Run `python3 tests/integration/flutter_lookup.py` with the release browser build. The synthetic book repeats two names so the Kotlin index has enough mentions. The test checks that saving one person creates the original `#xray` annotation, then follows a search result and compares the new server checkpoint with the annotation anchor. No provider is needed.
+
+`data/reader_lookup.dart` obtains reading reach before looking for text. Both matches and snippets stop at that limit. The paired display reads sections using its own session, without reader-manifest access. A checkpoint alone never extends confirmed reach. The separate catch-up action appears only if the server offers it. Opening a person never generates a description or sends a chat message. The explicit Describe action requires the server's offer. A stopped or superseded request cannot replace the active selection.
+
 ## Original pages and comics
 
 Run `python3 tests/integration/flutter_pages.py` after the web and server builds. It serves the checked-in text PDF, scan, CBZ, CBR and CB7 through the same disposable server used for EPUB. The checks include selecting a title, verifying its stored quote and offsets, changing views partway through a chapter, restoring a saved place and revisiting a bookmark after a reload.

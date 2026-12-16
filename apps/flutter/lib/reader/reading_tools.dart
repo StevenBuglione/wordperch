@@ -1,6 +1,6 @@
+import 'xray.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
-import '../data/discovery.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'library_session.dart';
@@ -35,30 +35,7 @@ class ReadingTools extends StatelessWidget {
   );
   void display(BuildContext context) =>
       sheet(context, 'Display', DisplayOptions(r));
-  void xray(BuildContext context) => sheet(
-    context,
-    'X-Ray',
-    Pending(session.catalog.details(book.id), (data) {
-      final facts = Details.fromJson(data).enrichments;
-      if (facts.isEmpty) {
-        return const Notice('No saved insights for this book yet.');
-      }
-      return Column(
-        children: [
-          for (final fact in facts)
-            ExpansionTile(
-              title: Text(fact['title'] as String),
-              children: [
-                ListTile(
-                  title: Text(fact['valueText'] as String),
-                  subtitle: Text(fact['quote'] as String),
-                ),
-              ],
-            ),
-        ],
-      );
-    }),
-  );
+  void xray(BuildContext context) => openXray(context, session, book, r);
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
@@ -79,14 +56,15 @@ class ReadingTools extends StatelessWidget {
               size: side,
               flat: true,
             ),
-            action(
-              'X-Ray',
-              null,
-              () => xray(context),
-              tv: d.couch,
-              size: side,
-              flat: true,
-            ),
+            if (session.reader.canAsk)
+              action(
+                'X-Ray',
+                null,
+                () => xray(context),
+                tv: d.couch,
+                size: side,
+                flat: true,
+              ),
             circle(
               'Display',
               Icons.text_fields,

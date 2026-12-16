@@ -26,6 +26,13 @@ Operation forDisplay(Operation operation) {
     Operation.readerHighlights => Operation.displayHighlights,
     Operation.readerNotebook => Operation.displayNotebook,
     Operation.readerAddNote => Operation.postDisplayBooksIdNotes,
+    Operation.readerXray => Operation.displayXray,
+    Operation.readerXrayPerson => Operation.displayXrayPerson,
+    Operation.readerRequestXrayDescription =>
+      Operation.displayRequestXrayDescription,
+    Operation.postBooksIdReadToPlace => Operation.postDisplayBooksIdReadToPlace,
+    Operation.getEditionsEditionReadRangesReach =>
+      Operation.getDisplayEditionsEditionReadRangesReach,
     Operation.completeChapter => Operation.displayCompleteChapter,
     Operation.getCompletedChapters => Operation.getDisplayCompletedChapters,
     Operation.readerPdfLayout => Operation.displayPdfLayout,

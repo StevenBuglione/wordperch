@@ -10,7 +10,7 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 def reading_server(*, flutter=False, publication=None):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
         books.epub = publication.read_bytes() if publication else sample_publication(
-            ["The lantern by the quay glowed steadily. " * 260, STORY, "A last ferry crossed."]
+            ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
         )
 
         def admin(task):

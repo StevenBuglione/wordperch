@@ -1,3 +1,4 @@
+import 'book_search.dart';
 import 'printed_reader.dart';
 import 'places.dart';
 import '../data/bookmarks.dart';
@@ -254,6 +255,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                       ),
                                     ),
                                     gap(10),
+                                    circle(
+                                      'Find in book',
+                                      Icons.search,
+                                      () => findInBook(
+                                        context,
+                                        r,
+                                        widget.book.id,
+                                      ),
+                                      tint: pageInk(r),
+                                    ),
                                     BookmarkButton(places, r),
                                     circle(
                                       'Chapters',

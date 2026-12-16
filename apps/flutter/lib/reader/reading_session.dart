@@ -1,3 +1,4 @@
+import '../data/reader_lookup.dart';
 import '../domain/print_layout.dart';
 import '../data/print_pages.dart';
 import 'dart:async';
@@ -14,6 +15,9 @@ class ReadingSession extends ChangeNotifier {
   ReadingSession._(this.editions, this.edition, this.journal, this.look) {
     _refreshLook();
   }
+  ReaderLookup lookup(String book) =>
+      ReaderLookup(editions, edition, journal.progress, book);
+  ReadRange? visiblePage;
   final ReadingSettings look;
   late final images = PrintPages(editions.api, edition.id);
   PrintLayout? print;
