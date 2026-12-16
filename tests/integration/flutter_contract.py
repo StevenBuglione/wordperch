@@ -9,7 +9,7 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 @contextmanager
 def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False,
-                   markdown=False, setup_data=None):
+                   markdown=False, setup_data=None, companion=False):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
         books.separate_libraries = separate_libraries
         books.epub = publication.read_bytes() if publication else sample_publication(
@@ -22,6 +22,10 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
         dictionary = tmp / "dictionary.tsv"
         dictionary.write_text("lantern\tnoun\tA lamp in a protective case.\n", encoding="utf-8")
         env["WORDPERCH_DICTIONARY"] = str(dictionary)
+        if companion:
+            # The fixed fixture uses a temporary home and a loopback-only server.
+            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_PLAN_TRIAL="1",
+                       WORDPERCH_COMPANION_PRACTICE="1")
         if markdown:
             wp.markdown = tmp / "markdown"
             env["WORDPERCH_AUTOMATION_EXPORT_DIR"] = str(wp.markdown)

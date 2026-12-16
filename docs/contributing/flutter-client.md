@@ -58,6 +58,14 @@ Open Settings → Intelligence or connect from the chat model menu. The server s
 
 Run `tests/integration/flutter_accounts.py` against the release build. It reads a real empty catalog from the temporary server, then uses a browser double for one-time handoff and cancellation. Service workers are blocked in this check so interception also covers repeat visits in WebKit. The offline suite runs with service workers enabled. `test/reader_accounts_test.dart` exercises connection methods and paired screen restrictions. These checks do not qualify any live provider.
 
+### Paired computer and practice sample
+
+Settings → Intelligence offers the computer page only for a reader when the existing server enables connector pairing. The reader creates a short-lived code, checks the second code, then confirms or cancels. Linked computers report availability. Removing one requires confirmation. The optional one-time trial and the provider-free fixture have separate disclosures. The connector remains responsible for its own approval.
+
+When the server offers practice, a second reader session or paired screen can request the fixed fictional sample. The request carries one operation ID. Only the session that paired the computer can review the code, choose a model and accept or decline. Only the requester receives the answer. Leaving cancels an unfinished practice request and never retries the submission. The paired display uses its own routes and cannot review an offer, list computers or pair one.
+
+Build `:apps:connector:distZip :apps:connector:testClasses` with the other local test dependencies. Run `tests/integration/flutter_companion.py` against the Flutter reader release. It uses two browser contexts, the packaged loopback Kotlin broker and the test-only `ReaderFixture` with an isolated home. It uses no provider transport, credentials or private content. The Flutter companion and computer tests also cover cancellation, timeouts, mismatched operations, the 12 display layouts and delayed refresh during disconnect.
+
 ## Model selection and free models
 
 The chat composer loads the signed-in reader’s catalog. Search matches all words across each account label, model name, identifier and description. The menu preserves the current model when a section collapses. The phone and web can edit favorites. A paired TV lands on the current model and can change the choice for that chat. A missing account or model requires an explicit new choice before sending.

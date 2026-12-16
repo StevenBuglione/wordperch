@@ -11,6 +11,8 @@ import 'model_guide.dart';
 import '../../data/model_usage.dart';
 import 'usage_section.dart';
 import 'model_overview.dart';
+import 'companion_panel.dart';
+import 'computers.dart';
 
 class ModelControls extends StatefulWidget {
   const ModelControls(
@@ -143,6 +145,10 @@ class _ModelControlsState extends State<ModelControls> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (state.companionPractice &&
+              widget.account == null &&
+              !widget.byFeature)
+            CompanionPanel(widget.store),
           if (saving) const LinearProgressIndicator(),
           if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
           IgnorePointer(
@@ -183,6 +189,11 @@ class _ModelControlsState extends State<ModelControls> {
                   : _account(widget.account!, state),
             ),
           ),
+          if (!shared &&
+              widget.account == null &&
+              !widget.byFeature &&
+              state.pairing)
+            ComputerRow(widget.store, state.trials),
           if (!shared && widget.account == null && !widget.byFeature)
             UsageSection(
               ModelUsage(widget.store.api, widget.store.reader),
