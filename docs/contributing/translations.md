@@ -1,6 +1,6 @@
 # Translating the interface
 
-WordPerch's interface text lives in Compose resource catalogs that the web, Android, iPhone, iPad and TV apps share (#139). English is the source language. Every other language sits beside it and falls back to English for any string it lacks. Readers' books, notes, highlights and AI answers are never translated.
+WordPerch's interface text lives in XML catalogs that the web, Android, iPhone, iPad and TV apps share (#139). English is the source language. Every other language sits beside it and falls back to English for any string it lacks. Readers' books, notes, highlights and AI answers are never translated.
 
 | Language | Folder | State |
 | --- | --- | --- |
@@ -8,7 +8,9 @@ WordPerch's interface text lives in Compose resource catalogs that the web, Andr
 | Spanish | `values-es` | **Machine-drafted. Needs review by a native speaker.** |
 | Pseudo-locale | `values-en-rXA` | Generated, for testing. Every letter is accented, the text is about 30% longer and it's wrapped in ⟦ ⟧ so clipping at either end shows. |
 
-The catalogs are in `ui/screens/src/commonMain/composeResources` and, for the kit's few words, `ui/kit/src/commonMain/composeResources`. Each area of the app has its own file, such as `strings_settings.xml` or `strings_reader.xml`. Every language uses the same file names and keys.
+The catalogs are in `shared/i18n/screens` and, for the kit's few words, `shared/i18n/kit`. Each area of the app has its own file, such as `strings_settings.xml` or `strings_reader.xml`. Every language uses the same file names and keys.
+
+Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML. The Compose comparison builds read these same XML files directly.
 
 ## Which language a reader sees
 

@@ -29,8 +29,10 @@ val generateAppVersion by tasks.registering {
     }
 }
 
-// The interface's words (#139): English in composeResources/values, each other language beside it.
+// Both clients read the same translations during the Flutter port.
+val screenCatalog = rootProject.layout.projectDirectory.dir("shared/i18n/screens")
 compose.resources {
+    customDirectory("commonMain", provider { screenCatalog })
     packageOfResClass = "wordperch.ui.screens.resources"
     publicResClass = false
 }
@@ -40,6 +42,7 @@ val checkTranslations by tasks.registering(Exec::class) {
     val catalog = rootProject.layout.projectDirectory.file("tools/i18n/catalog")
     inputs.dir(layout.projectDirectory.dir("src/commonMain"))
     inputs.dir(rootProject.layout.projectDirectory.dir("ui/kit/src/commonMain"))
+    inputs.dir(rootProject.layout.projectDirectory.dir("shared/i18n"))
     inputs.file(catalog)
     workingDir = rootProject.projectDir
     commandLine("python3", catalog.asFile.path, "check")

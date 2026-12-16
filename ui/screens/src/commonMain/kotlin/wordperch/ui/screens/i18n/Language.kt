@@ -25,7 +25,7 @@ import wordperch.ui.screens.resources.allStringResources
 
 /*
  * The interface's language (#139). English is the source: every string is written in English in
- * composeResources/values, and each other language sits beside it in values-<language>. A string a language
+ * shared/i18n/screens/values, and each other language sits beside it in values-<language>. A string a language
  * lacks shows in English. Readers' books, notes and AI answers are never translated.
  */
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """WordPerch's interface string catalogs (#139).
 
-English is the source, in each module's composeResources/values/*.xml. Every other language lives beside it in
+English is the source, in each shared/i18n module's values/*.xml. Every other language lives beside it in
 values-<language>[-r<REGION>]/ with the same file names and keys.
 
   tools/i18n/catalog pseudo            Rewrite the pseudo-locale (values-en-rXA) from English.
@@ -19,7 +19,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MODULES = [ROOT / "ui/screens/src/commonMain/composeResources", ROOT / "ui/kit/src/commonMain/composeResources"]
+MODULES = [ROOT / "shared/i18n/screens", ROOT / "shared/i18n/kit"]
 SOURCES = [ROOT / "ui/screens/src/commonMain/kotlin", ROOT / "ui/screens/src/wasmJsMain/kotlin", ROOT / "ui/kit/src/commonMain/kotlin",
            ROOT / "shared/client/src/commonMain/kotlin"]
 BASELINE = ROOT / "tools/i18n/literals-baseline.json"
@@ -256,7 +256,7 @@ def check():
     language_kt = ROOT / "ui/screens/src/commonMain/kotlin/wordperch/ui/screens/i18n/Language.kt"
     listed = re.search(r'val catalogs = listOf\(([^)]*)\)', language_kt.read_text())
     listed = set(re.findall(r'"(\w+)"', listed.group(1))) if listed else set()
-    present = {p.stem.removeprefix("strings_") for p in (ROOT / "ui/screens/src/commonMain/composeResources/values").glob("strings_*.xml")}
+    present = {p.stem.removeprefix("strings_") for p in (ROOT / "shared/i18n/screens/values").glob("strings_*.xml")}
     for name in sorted(present - listed):
         problems.append(f"strings_{name}.xml isn't in Language.kt's catalogs, so tr() can't read it")
     for name in sorted(listed - present):

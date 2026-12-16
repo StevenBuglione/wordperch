@@ -16,10 +16,10 @@ private val catalogs: Map<String, String> by lazy {
     val locale = renderLocale ?: return@lazy emptyMap()
     val folder = "values-" + locale.split('-', '_').let { if (it.size > 1) "${it[0]}-r${it[1].uppercase()}" else it[0] }
     val roots = generateSequence(File("").absoluteFile) { it.parentFile }
-        .map { File(it, "ui") }.firstOrNull { File(it, "screens/src/commonMain/composeResources").isDirectory } ?: return@lazy emptyMap()
+        .map { File(it, "shared/i18n") }.firstOrNull { File(it, "screens/values").isDirectory } ?: return@lazy emptyMap()
     val out = HashMap<String, String>()
     for (module in listOf("screens", "kit")) {
-        val base = File(roots, "$module/src/commonMain/composeResources")
+        val base = File(roots, module)
         for (english in File(base, "values").listFiles { f -> f.name.endsWith(".xml") }.orEmpty()) {
             val other = File(base, "$folder/${english.name}").takeIf { it.isFile } ?: continue
             val from = strings(english)
