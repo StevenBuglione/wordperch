@@ -215,11 +215,16 @@ class ReadingSession extends ChangeNotifier {
   String text = '';
   String get href => edition.chapters[section];
   Timer? _pulse;
+  VoidCallback? onFocusBoundary;
   late final playback = FocusPlayback(
     look,
     changed: notifyListeners,
     done: () {
-      unawaited(complete('focus', automatic: true));
+      if (section + 1 < edition.chapters.length) {
+        onFocusBoundary?.call();
+      } else {
+        unawaited(complete('focus', automatic: true));
+      }
     },
     progress: (start, end) {
       unawaited(journal.observe(href, text, start, end));
@@ -549,6 +554,7 @@ class ReadingSession extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _pulse?.cancel();
+    onFocusBoundary = null;
     playback.stop();
     prefs.dispose();
     unawaited(journal.close());

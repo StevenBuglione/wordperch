@@ -251,7 +251,19 @@ Api fixture({
           'blocks': [block, ...extra],
         },
         'editions/e/blocks/b' => {'text': text, 'descriptor': block},
-        'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},
+        'editions/e/blocks/b1' => {'text': text, 'descriptor': extra.first},
+        'editions/e/read-ranges/writer' => {
+          'epoch': 'sample',
+          'offset': jsonDecode(r.body)['offset'],
+        },
+        'editions/e/read-ranges/writer/sample' => <Json>[],
+        'editions/e/read-ranges' => jsonDecode(r.body),
+        'editions/e/chapters/complete' => {
+          'chapters': [
+            {'href': jsonDecode(r.body)['href']},
+          ],
+        },
+
         'notebook' => {'notes': entries},
         'books/test/bookmarks' => {'bookmarks': <Json>[]},
         'books/test/study' => {'mode': 'progress'},

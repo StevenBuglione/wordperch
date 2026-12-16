@@ -9,11 +9,11 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 import 'reader_ui_test.dart' show fixture;
 
-Future<FocusFrame> startFocus(WidgetTester t) async {
+Future<FocusFrame> startFocus(WidgetTester t, {bool multi = false}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = const Size(402, 874);
   addTearDown(t.view.reset);
-  await t.pumpWidget(ReaderApplication(fixture()));
+  await t.pumpWidget(ReaderApplication(fixture(layout: multi ? 'epub' : null)));
   await t.pumpAndSettle();
   for (final name in [
     'Library',
@@ -28,6 +28,36 @@ Future<FocusFrame> startFocus(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets(
+    'at the chapter boundary pause keeps the last word, continue opens the next chapter',
+    (t) async {
+      final r = (await startFocus(t, multi: true)).r;
+      r.seek(r.text.length - 2);
+      r.toggle();
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pumpAndSettle();
+      expect(button('Continue'), findsOneWidget);
+      expect(button('Look back at Chapter 1'), findsOneWidget);
+      expect(r.playing, isFalse);
+      await click(t, 'Pause');
+      expect(r.href, 'a');
+      expect(r.word, 'river.');
+      expect(r.offset, lessThan(r.text.length));
+      expect(r.completed, isEmpty);
+      r.toggle();
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pumpAndSettle();
+      await t.tap(button('Continue'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 200));
+      expect(r.href, 'b');
+      expect(r.playing, isTrue);
+      r.pause();
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
+    },
+  );
+
   testWidgets(
     'speed preview can commit, cancel, cycle and respect the device cap',
     (t) async {

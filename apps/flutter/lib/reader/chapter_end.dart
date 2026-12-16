@@ -65,33 +65,6 @@ class _ChapterEnd extends State<ChapterEnd> {
     }
   }
 
-  Future<void> lookBack(int number) async {
-    final r = widget.reader;
-    final target = await showPage<(String, int)>(
-      context,
-      Builder(
-        builder: (c) => Debrief(
-          widget.session,
-          widget.book,
-          number,
-          (href, offset) => Navigator.pop(c, (href, offset)),
-        ),
-      ),
-      location: ReaderLocation([
-        'debrief',
-        widget.book.id,
-        '$number',
-      ], 'Chapter $number'),
-    );
-    if (!mounted || target == null) return;
-    try {
-      final index = r.edition.chapters.indexOf(target.$1);
-      if (index >= 0) await r.load(index, target.$2);
-    } catch (e) {
-      if (mounted) toast(context, humanError(e));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, r = widget.reader;
@@ -151,7 +124,13 @@ class _ChapterEnd extends State<ChapterEnd> {
                   action(
                     context.words.readerChapterLookBack,
                     null,
-                    () => lookBack(number),
+                    () => lookBack(
+                      context,
+                      widget.session,
+                      widget.book,
+                      r,
+                      number,
+                    ),
                     tv: tv,
                     tint: ink,
                   ),
@@ -160,5 +139,37 @@ class _ChapterEnd extends State<ChapterEnd> {
         ],
       ),
     );
+  }
+}
+
+Future<void> lookBack(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  ReadingSession r,
+  int number,
+) async {
+  final target = await showPage<(String, int)>(
+    context,
+    Builder(
+      builder: (c) => Debrief(
+        session,
+        book,
+        number,
+        (href, offset) => Navigator.pop(c, (href, offset)),
+      ),
+    ),
+    location: ReaderLocation([
+      'debrief',
+      book.id,
+      '$number',
+    ], 'Chapter $number'),
+  );
+  if (!context.mounted || target == null) return;
+  try {
+    final index = r.edition.chapters.indexOf(target.$1);
+    if (index >= 0) await r.load(index, target.$2);
+  } catch (e) {
+    if (context.mounted) toast(context, humanError(e));
   }
 }

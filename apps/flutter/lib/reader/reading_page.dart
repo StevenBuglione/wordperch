@@ -1,3 +1,4 @@
+import 'focus/next.dart';
 import 'xray.dart';
 import 'i18n/language.dart';
 import 'voice/talk.dart';
@@ -106,6 +107,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         });
       }
       r.connectFonts(widget.session.fonts);
+      r.onFocusBoundary = () => unawaited(nextFocus(r));
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
@@ -130,9 +132,58 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     return r;
   }
 
+  int _activity = 0;
+  Future<void> nextFocus(ReadingSession r) async {
+    final turn = _activity, at = r.section;
+    bool current() =>
+        mounted &&
+        turn == _activity &&
+        r.focus &&
+        reader == r &&
+        ModalRoute.of(context)?.isCurrent == true;
+    if (!current() || busy) return;
+    final number = r.chapter(r.href);
+    if (number != null) {
+      final tv = displayOf(context).couch;
+      final result = await showGeneralDialog<NextChoice>(
+        context: context,
+        barrierColor: base.withValues(alpha: .94),
+        transitionDuration: motion(context, 150),
+        pageBuilder: (c, _, _) => FocusNext(
+          number,
+          review: !widget.session.offline && widget.session.reader.canAsk,
+          tv: tv,
+        ),
+      );
+      if (!mounted ||
+          !current() ||
+          r.section != at ||
+          r.offset != r.text.length ||
+          busy) {
+        return;
+      }
+      if (result != NextChoice.proceed) {
+        // Stay on the last visible word. Restarting here must not rewind
+        // the whole chapter or report a completed chapter.
+        r.seek(r.playback.position);
+      }
+      if (result == NextChoice.review) {
+        await lookBack(context, widget.session, widget.book, r, number);
+        return;
+      }
+      if (result != NextChoice.proceed) return;
+      unawaited(r.complete('focus', automatic: true));
+    }
+    await load(at + 1, 0);
+    if (current() && r.section == at + 1 && r.offset == 0 && !r.playing) {
+      r.toggle();
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _activity++;
       reader?.pause();
       if (!busy) unawaited(reader?.save().catchError((Object _) => false));
     }
