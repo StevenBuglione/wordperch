@@ -30,6 +30,12 @@ The per-session activity feed follows the existing newline-delimited task endpoi
 
 Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
+## Provider accounts
+
+Open Settings → Intelligence or connect from the chat model menu. The server supplies available providers and sign-in methods. A paired screen can request a phone link. Only the signed-in reader can redeem it, submit a code or disconnect an account. The browser removes the reference from the address before showing the confirmation. Closing a pending sign-in cancels its flow, including when the initial response arrives late.
+
+Run `tests/integration/flutter_accounts.py` against the release build. It reads a real empty catalog from the temporary server, then uses a browser double for one-time handoff and cancellation. Service workers are blocked in this check so interception also covers repeat visits in WebKit. The offline suite runs with service workers enabled. `test/reader_accounts_test.dart` exercises connection methods and paired screen restrictions. These checks do not qualify any live provider.
+
 ## Model selection and free models
 
 The chat composer loads the signed-in reader’s catalog. Search matches all words across each account label, model name, identifier and description. The menu preserves the current model when a section collapses. The phone and web can edit favorites. A paired TV lands on the current model and can change the choice for that chat. A missing account or model requires an explicit new choice before sending.

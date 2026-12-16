@@ -1,3 +1,4 @@
+import 'intelligence/accounts.dart';
 import 'package:flutter/services.dart';
 import '../data/free_models.dart';
 import 'chat/terms.dart';
@@ -61,12 +62,45 @@ class _AskPage extends State<AskPage> {
     if (_dialog || controller.busy) return;
     _dialog = true;
     try {
+      var connect = false;
       final model = await openModels(
         context,
         controller.remote,
         controller.selected?.id,
         loaded: controller.catalog,
+        connect: widget.session.api.isDisplay
+            ? null
+            : () {
+                connect = true;
+              },
       );
+      if (connect && mounted) {
+        final body = IntelligenceAccounts(widget.session, fromChat: true);
+        final d = displayOf(context);
+        if (d.mobile) {
+          await showPanel<void>(
+            context,
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height * .73,
+              child: body,
+            ),
+          );
+        } else {
+          await showDialog<void>(
+            context: context,
+            builder: (c) => Dialog(
+              backgroundColor: Tones.of(c).raised,
+              child: SizedBox(
+                width: 540,
+                height: 640,
+                child: Padding(padding: const EdgeInsets.all(18), child: body),
+              ),
+            ),
+          );
+        }
+        if (mounted) await controller.refreshModels();
+        return;
+      }
       if (!mounted || model == null || !model.enabled) return;
       if (model.free && !await consent()) return;
       if (mounted) await controller.choose(model);

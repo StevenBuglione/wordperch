@@ -1,3 +1,4 @@
+import '../domain/ai_account.dart';
 import 'offline_home.dart';
 import 'welcome.dart';
 import 'device_style.dart';
@@ -33,6 +34,7 @@ class ReaderApplication extends StatefulWidget {
     this.navigate,
     this.invitation,
     this.takePair,
+    this.takeHandoff,
     this.startPath = const [],
     this.history,
     this.style,
@@ -43,6 +45,7 @@ class ReaderApplication extends StatefulWidget {
   final Api api;
   final String? invitation, signInCode;
   final String? Function()? takePair;
+  final SignInLink? Function()? takeHandoff;
   final List<String> startPath;
   final BrowserHistory? history;
   final DeviceStyle? style;
@@ -225,6 +228,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 reader,
                 reset,
                 initial: link,
+                takeHandoff: widget.browser ? widget.takeHandoff : null,
                 takePair: widget.browser ? widget.takePair : null,
               );
             }

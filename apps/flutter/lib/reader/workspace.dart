@@ -1,3 +1,4 @@
+import '../domain/ai_account.dart';
 import 'highlights/view.dart';
 import 'notebook_views.dart';
 import '../domain/reader_citation.dart';
@@ -43,12 +44,14 @@ class Workspace extends StatefulWidget {
     this.exit, {
     super.key,
     this.takePair,
+    this.takeHandoff,
     this.initial = ReaderLocation.home,
   });
   final Access access;
   final ReaderIdentity reader;
   final VoidCallback exit;
   final String? Function()? takePair;
+  final SignInLink? Function()? takeHandoff;
   final ReaderLocation initial;
   @override
   State<Workspace> createState() => _Workspace();
@@ -181,7 +184,13 @@ class _Workspace extends State<Workspace> {
       if (!widget.access.browser) return;
       routes?.root(ReaderLocation.home);
       final scan = widget.takePair?.call();
-      if (scan != null) {
+      final handoff = widget.takeHandoff?.call();
+      if (handoff != null && widget.reader.canAsk) {
+        links.visit(
+          const ReaderLocation(['settings', 'intelligence']),
+          handoff: handoff,
+        );
+      } else if (scan != null) {
         links.visit(const ReaderLocation(['settings', 'devices']), scan: scan);
       } else if (widget.initial.key != 'home') {
         links.visit(widget.initial);

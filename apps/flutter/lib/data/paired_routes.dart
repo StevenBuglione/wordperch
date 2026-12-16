@@ -11,6 +11,9 @@ Operation forDisplay(Operation operation) {
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
     Operation.showcase ||
+    // AiSignInRoutes also authenticates these two with the display cookie.
+    Operation.listAiConnections ||
+    Operation.startAiHandoff ||
     // PluginRoutes.caller accepts the approving reader's display cookie.
     Operation.pluginViews ||
     Operation.pluginViewAction ||

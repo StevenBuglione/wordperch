@@ -1,3 +1,5 @@
+import '../domain/ai_account.dart';
+import 'intelligence/accounts.dart';
 import '../data/free_models.dart';
 import 'chat/terms.dart';
 import 'export_page.dart';
@@ -69,7 +71,11 @@ class WorkspaceLinks {
     return null;
   }
 
-  Future<void> visit(ReaderLocation route, {String? scan}) async {
+  Future<void> visit(
+    ReaderLocation route, {
+    String? scan,
+    SignInLink? handoff,
+  }) async {
     final version = ++_generation;
     bool active() => context.mounted && version == _generation;
     final id = route.id;
@@ -167,7 +173,9 @@ class WorkspaceLinks {
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
-          if (id == 'openrouter' &&
+          if (id == 'intelligence' && session.reader.canAsk) {
+            page(IntelligenceAccounts(session, link: handoff), 'Intelligence');
+          } else if (id == 'openrouter' &&
               session.reader.canAsk &&
               !session.api.isDisplay) {
             page(settings(), 'Settings');

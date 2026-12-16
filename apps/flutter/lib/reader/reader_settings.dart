@@ -1,3 +1,4 @@
+import 'intelligence/accounts.dart';
 import 'archive_actions.dart';
 import 'typefaces.dart';
 import 'home_settings.dart';
@@ -105,6 +106,20 @@ class ReaderSettings extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
+            if (session.reader.canAsk && !session.offline)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('Intelligence'),
+                subtitle: const Text('AI accounts and permissions'),
+                onTap: () => showPage<void>(
+                  context,
+                  IntelligenceAccounts(session),
+                  location: const ReaderLocation([
+                    'settings',
+                    'intelligence',
+                  ], 'Intelligence'),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.tune),
               title: const Text('Preferences'),

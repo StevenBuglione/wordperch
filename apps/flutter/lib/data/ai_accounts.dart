@@ -1,0 +1,146 @@
+import 'api.dart';
+import 'discovery.dart' show items;
+import '../domain/ai_account.dart';
+export '../domain/ai_account.dart';
+
+class AccountList {
+  AccountList(this.all, this.personal, this.freeOnly);
+  final List<AiAccount> all;
+  final bool personal;
+  final bool? freeOnly;
+  AiAccount? find(String id) => all.where((a) => a.id == id).firstOrNull;
+}
+
+/// Only the WordPerch server owns sign-in state. A display can read the
+/// roster and request a phone handoff, never read or submit a credential.
+class AiAccounts {
+  const AiAccounts(this.api, this.reader);
+  final Api api;
+  final String reader;
+  List<AiAccount> _connections(Json data) =>
+      items(data, 'connections').map(AiAccount.new).toList();
+  Future<Json> roster() => api.get(Operation.listAiConnections, reader: reader);
+  Future<AccountList> list() async {
+    final data = await roster();
+    final all = _connections(data);
+    bool? freeOnly;
+    if (all.any((a) => a.id == 'openrouter')) {
+      try {
+        final state = await api.get(
+          Operation.readerIntelligence,
+          reader: reader,
+        );
+        freeOnly = (state['settings'] as Json)['openRouterFreeOnly'] != false;
+      } catch (_) {
+        /* Do not assume a billing mode until the server confirms it. */
+      }
+    }
+    return AccountList(
+      all,
+      !api.isDisplay && data['signInHere'] == true,
+      freeOnly,
+    );
+  }
+
+  Future<bool> connected(String id) async => items(
+    await roster(),
+    'connections',
+  ).any((row) => row['provider'] == id && row['state'] == 'connected');
+
+  Future<Json> _request(
+    Operation op,
+    AiAccount a, {
+    String? surface,
+    String? flow,
+    Json? body,
+  }) async {
+    if (api.isDisplay && op != Operation.startAiHandoff) {
+      throw const ApiFailure(403, 'reader_required');
+    }
+    if (!a.available) throw const ApiFailure(403, 'ai_unavailable');
+    return (await api.call(
+      op,
+      reader: reader,
+      path: {'provider': a.id, 'flow': ?flow},
+      body: body,
+      surface: surface,
+    )).object;
+  }
+
+  Future<SignInOffer> begin(
+    AiAccount a,
+    String surface, {
+    String? reference,
+  }) async {
+    if (!a.canStart) throw const ApiFailure(403, 'ai_unavailable');
+    final data = reference == null
+        ? await _request(Operation.beginAiSignIn, a, surface: surface)
+        : await _request(
+            Operation.redeemAiHandoff,
+            a,
+            surface: surface,
+            body: {'reference': reference},
+          );
+    return SignInOffer(data);
+  }
+
+  Future<({Uri url, int expires})> handoff(AiAccount a, String surface) async {
+    if (!a.canStart) throw const ApiFailure(403, 'ai_unavailable');
+    final data = await _request(
+      Operation.startAiHandoff,
+      a,
+      surface: api.isDisplay ? 'tv' : surface,
+    );
+    final url = api.server.replace(
+      pathSegments: [
+        ...api.server.pathSegments.where((s) => s.isNotEmpty),
+        'reader',
+        '',
+      ],
+      queryParameters: {
+        'connect': a.id,
+        'handoff': data['reference'] as String,
+      },
+    );
+    if (SignInLink.read(url) == null) {
+      throw const ApiFailure(502, 'invalid_handoff');
+    }
+    return (url: url, expires: data['expiresAt'] as int);
+  }
+
+  Future<String> progress(AiAccount a, String flow) async =>
+      (await _request(Operation.aiSignInProgress, a, flow: flow))['state']
+          as String;
+  Future<void> cancel(AiAccount a, String flow) async {
+    if (api.isDisplay) throw const ApiFailure(403, 'reader_required');
+    await api.call(
+      Operation.cancelAiSignIn,
+      reader: reader,
+      path: {'provider': a.id, 'flow': flow},
+    );
+  }
+
+  Future<String> complete(
+    AiAccount a,
+    String flow,
+    String surface,
+    String code,
+  ) async {
+    final value = await _request(
+      Operation.completeAiSignIn,
+      a,
+      flow: flow,
+      surface: surface,
+      body: {'code': code},
+    );
+    if (value['provider'] != a.id) {
+      throw const ApiFailure(502, 'provider_mismatch');
+    }
+    return value['state'] as String;
+  }
+
+  Future<bool> disconnect(AiAccount a) async {
+    final result = await _request(Operation.disconnectAiProvider, a);
+    return result['provider'] == a.id && result['removed'] == true;
+  }
+}

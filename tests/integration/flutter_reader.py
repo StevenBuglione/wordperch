@@ -30,8 +30,8 @@ def accessible(page):
     page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 
 
-def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=()):
-    page = browser.new_page(viewport=dict(width=width, height=height))
+def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
+    page = browser.new_page(viewport=dict(width=width, height=height), service_workers=service_workers)
     page.set_default_timeout(9000)
     page.on("pageerror", lambda e: errors.append(str(e)[:120]))
 

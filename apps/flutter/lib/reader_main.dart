@@ -1,3 +1,4 @@
+import 'domain/ai_account.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
 import 'data/location.dart';
@@ -29,13 +30,31 @@ Future<void> main() async {
       here.queryParameters['terms'] == 'openrouter' &&
       scan == null &&
       invitation == null;
+  final hasProviderLink =
+      here.queryParameters.containsKey('connect') ||
+      here.queryParameters.containsKey('handoff');
+  SignInLink? pendingSignIn = invitation == null && scan == null && !terms
+      ? SignInLink.read(here)
+      : null;
+  SignInLink? takeHandoff() {
+    final link = pendingSignIn;
+    pendingSignIn = null;
+    return link;
+  }
+
   final review = link.receive(invitation == null ? scan : null);
-  if (invitation != null || scan != null || result != null || terms) {
+  if (invitation != null ||
+      scan != null ||
+      result != null ||
+      terms ||
+      hasProviderLink) {
     web.window.history.replaceState(
       web.window.history.state,
       '',
       review
           ? '${here.path}#/settings/devices'
+          : pendingSignIn != null
+          ? '${here.path}#/settings/intelligence'
           : invitation == null && scan == null
           ? '${here.path}${ReaderLocation.parse(here.fragment).public.hash}'
           : '${here.path}#/',
@@ -50,8 +69,11 @@ Future<void> main() async {
       history: history,
       signInCode: result,
       takePair: review ? link.take : null,
+      takeHandoff: takeHandoff,
       startPath: review
           ? const ["settings", "devices"]
+          : pendingSignIn != null
+          ? const ["settings", "intelligence"]
           : terms
           ? const ["settings", "openrouter"]
           : invitation == null
