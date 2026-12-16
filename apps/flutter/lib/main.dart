@@ -1,3 +1,4 @@
+import 'catalog/notebook_tour.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
@@ -114,7 +115,12 @@ class _ActiveReaderState extends State<_ActiveReader> {
     if (widget.switched) {
       nav.select(Branch.home);
     } else if (requested != null && tours.containsKey(requested)) {
-      seekAsk(int.parse(requested.split('-').last), nav);
+      final i = int.parse(requested.split('-').last);
+      if (requested.startsWith('note-')) {
+        seekNotebook(i, nav, couch: frame?.couch ?? false);
+      } else {
+        seekAsk(i, nav);
+      }
     } else {
       nav.reset(
         widget.config.start,

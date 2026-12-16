@@ -346,6 +346,7 @@ class _VisitBody extends StatelessWidget {
         nav.back,
         blank: v.scene == Scene.blank,
         panel: v.target,
+        sample: v.key,
         present: context.select<AppNavigation, bool>((n) => n.current == v),
       ),
       final dest when quizRoutes.contains(dest) => Quiz(d, dest),

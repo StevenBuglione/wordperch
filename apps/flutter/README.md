@@ -8,6 +8,18 @@ Press **Play** to advance through the scene list. The scene picker groups relate
 
 For a standalone, size-adaptive window open [the client](http://127.0.0.1:19199/flutter/index.html) after building. Add `?route=series&id=15` for Signal Fire or `?route=find&tv=1` in a TV-sized viewport. Each tab keeps its own history. The [architecture guide](../../docs/contributing/flutter-architecture.md) describes the migration boundaries.
 
+## Notebook review
+
+The scene menu has five Notebook tours with 40 stops, plus the five Ask tours with 55 stops. Each stop seeds an independent fictional example. Press Play for the scripted progression or pause to explore. Changes made by hand stay in the current session. A new stop replaces them.
+
+| Task | Manual route |
+| --- | --- |
+| Write | Start a new Inbox page, enter a title and text, use Format for cross-paragraph selection, then Insert to add a passage, a link and a table. Open the outline to jump or reorder. |
+| Edit together | Use Ask in the editor toolbar. Try a section, a question and a link. Review each change while typing in the document. Interrupt or apply selected changes. Undo last edit removes unchanged suggestions. The voice surface accepts simulated instructions and typed dictation only. |
+| Organize | Search for “hour after the bell”. Save a search, combine topic and book filters, select several pages, tag them or put them in a collection. Collections share the originals. |
+| Research | Use the research view to compare sources, switch to a timeline or an idea map, annotate and edit connections. In Ask, save a study guide with its comparison and reopen the thread from page options. |
+| Remember | In page options make a card. Review, reveal, inspect the source and rate it. The TV uses a separate sample deck. Private stops move to a simulated phone. |
+
 ## Run locally
 
 Use Flutter stable with Dart 3.10+ and the locked dependencies. This build was checked with Flutter 3.47.4 and Dart 3.13.3. The Kotlin renders use the [catalog build environment](../../docs/tv-redesign/ux-lockdown-handoff.md). The comparison requires a clean checkout of the exact revision below. The script finds an existing Git worktree automatically. If the reference is missing, fetch it and prepare a detached checkout with the catalog prerequisites. On NixOS this includes the reference checkout's Android SDK link.
@@ -43,5 +55,5 @@ python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --engine
 - `lib/kit.dart` renders the cover, lighting, typography and controls. The `features/` subdirectories contain the individual feature models and views. Reader, Ask, settings, sample accounts, administration, study and the Notebook review tools live in separate modules. The Notebook uses AppFlowy Editor with local plugins for citations, note links, characters, evidence tables, questions and research views. The review host sends only named scene and motion commands. Sample writing stays in the Flutter session.
 - `check` runs formatting, analysis and Flutter tests. These include the frame layouts, speed and play controls, multiline insertion, directional navigation, a source-to-note flow, simulated voice and private editing. Browser checks validate frame dimensions, reference decoding, app startup, request boundaries, a manual book transition and tour controls. Inspect the captures visually. A successful smoke test alone cannot establish parity.
 - The reference word during playback can differ because the Kotlin renderer captured an advancing clock. The Flutter sample starts at a fixed word and continues running. The app launches paused outside an explicit playing example.
-- The design sample has 69 books, six recordings and sample notes. The full library counts and remaining times are illustrative. Ask, voice, account and handoff controls use local examples. There is no microphone, inference, persistence or live sync. Drafts retain rich document snapshots in memory. A reload discards them. The complete tours, complete character exploration, cross-device continuity, accessibility qualification and native packages remain in the [next phases](../../docs/contributing/flutter-migration.md).
+- The design sample has 69 books, six recordings and sample notes. The full library counts and remaining times are illustrative. Ask, voice, account and handoff controls use local examples. There is no microphone, inference, persistence or live sync. Drafts retain rich document snapshots in memory. A reload discards them. Detailed visual review, complete character exploration, cross-device continuity, accessibility qualification and native packages remain in the [next phases](../../docs/contributing/flutter-migration.md).
 - WebKit in the desktop test environment returned black cover textures on the accelerated path. This review uses a CanvasKit CPU fallback for WebKit and local assets for both engines. Check scrolling, input latency, image rendering and heating on physical devices before adopting any production rendering configuration.

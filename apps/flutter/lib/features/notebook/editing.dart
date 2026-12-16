@@ -1,3 +1,4 @@
+import 'desk_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -11,7 +12,16 @@ import 'evidence_grid.dart';
 import 'references.dart';
 
 class Editing {
-  Editing(this.context, this.note, this.jump, this.zoom);
+  Editing(
+    this.context,
+    this.note,
+    this.jump,
+    this.zoom,
+    this.openTool,
+    this.chat,
+  );
+  final ValueChanged<DeskTool> openTool;
+  final VoidCallback chat;
   final BuildContext context;
   final Note note;
   final ValueNotifier<int> jump;
@@ -36,7 +46,7 @@ class Editing {
     sheet(
       context,
       'Link to note',
-      _ChooseNote(entries.toList(), (n) {
+      ChooseNote(entries.toList(), (n) {
         insert([backlink(n)]);
       }),
     );
@@ -256,6 +266,19 @@ class Editing {
     'Page options',
     Column(
       children: [
+        option(
+          context,
+          'Sources and links',
+          Icons.account_tree_outlined,
+          () => openTool(DeskTool.links),
+        ),
+        option(
+          context,
+          'Make a card',
+          Icons.style_outlined,
+          () => openTool(DeskTool.card),
+        ),
+        option(context, 'Continue in Ask', Icons.forum_outlined, chat),
         option(context, 'Outline', Icons.format_list_bulleted, outline),
         option(context, 'Undo', Icons.undo, buffer.undo),
         option(context, 'Redo', Icons.redo, buffer.redo),
@@ -271,15 +294,15 @@ class Editing {
   );
 }
 
-class _ChooseNote extends StatefulWidget {
-  const _ChooseNote(this.notes, this.pick);
+class ChooseNote extends StatefulWidget {
+  const ChooseNote(this.notes, this.pick, {super.key});
   final List<Note> notes;
   final ValueChanged<Note> pick;
   @override
-  State<_ChooseNote> createState() => _ChooseState();
+  State<ChooseNote> createState() => _ChooseState();
 }
 
-class _ChooseState extends State<_ChooseNote> {
+class _ChooseState extends State<ChooseNote> {
   String query = '';
   @override
   Widget build(BuildContext context) {

@@ -1,3 +1,7 @@
+import 'features/notebook/study_deck.dart';
+import 'features/notebook/journal.dart';
+import 'features/notebook/paper.dart';
+import 'catalog/research_shelf.dart';
 import 'features/ask/exchange.dart';
 import 'features/ideas/discovery.dart';
 import 'features/notebook/note.dart';
@@ -107,17 +111,53 @@ class Session {
       1,
       books[1].line,
     ),
-    Note('One last harvest', 'Every tree has its own memory.', 2),
     Note(
-      'A signal across the bay',
-      'The lamp and the lighthouse both mean home.',
-      15,
+      'One last harvest',
+      'Every tree has a memory. Which one will the family keep?',
+      2,
+      1,
+      books[2].line,
+    ),
+    Note(
+      'The last tram',
+      'A photograph is another kind of map.',
+      5,
+      1,
+      books[5].line,
     ),
   ];
+  late final deck = StudyDeck(original, original.links.first);
+  late final tvDeck = StudyDeck(original, original.links.first, shared: true);
+  late final Journal journal = Journal(books, notes..addAll(researchShelf()));
   Session() {
     original = notes.first;
     original.tags.add('Trust');
     original.links.add(notes[1]);
+    original.seed(
+      Paper([
+        Piece(BlockKind.paragraph, content: insight),
+        Piece(
+          BlockKind.heading,
+          content: 'An hour after the bell',
+          meta: {'level': 2},
+        ),
+        Piece(
+          BlockKind.paragraph,
+          content:
+              'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
+        ),
+      ]),
+    );
+    notes[1].links.add(notes[2]);
+    for (final (i, topic) in [
+      'Time',
+      'Time',
+      'Home',
+      'Home',
+      'Memory',
+    ].indexed) {
+      notes[i + 1].tags.add(topic);
+    }
   }
   late final Note original;
   late Note selected = original;

@@ -28,11 +28,25 @@ class Note {
     _snapshot = current;
   }
   final TextEditingController title, body;
+  Paper? _initial;
+  void seed(Paper paper) {
+    assert(_manuscript == null);
+    _initial = paper;
+    body.text = paper.plain;
+    _snapshot = current;
+  }
+
   Manuscript? _manuscript;
-  Manuscript get manuscript =>
-      _manuscript ??= Manuscript(body)..addListener(_dirty);
+  Manuscript get manuscript {
+    if (_manuscript == null) {
+      _manuscript = Manuscript(body, initial: _initial)..addListener(_dirty);
+      _initial = null;
+    }
+    return _manuscript!;
+  }
+
   String get document =>
-      (_manuscript?.content ?? Paper.text(body.text)).encode();
+      (_manuscript?.content ?? _initial ?? Paper.text(body.text)).encode();
   static int _next = 0;
   final String id = 'draft-${_next++}';
   final tags = <String>{};
@@ -61,6 +75,7 @@ class Note {
     };
   }
 
+  String folder = '', device = 'Phone';
   bool inbox = false;
   String get name => title.text.trim().isEmpty ? 'Untitled' : title.text.trim();
   final int book, chapter;
@@ -84,7 +99,11 @@ class Note {
   void revise(String text, {String? name}) {
     checkpoint();
     if (name != null) title.text = name;
-    body.text = text;
+    if (_initial != null) {
+      manuscript.projection.text = text;
+    } else {
+      body.text = text;
+    }
     checkpoint();
   }
 

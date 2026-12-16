@@ -1,9 +1,14 @@
+import 'features/notebook/voice_editor.dart';
+import 'features/notebook/desk_panel.dart';
+import 'features/notebook/connections.dart';
+import 'features/notebook/study_review.dart';
+import 'features/notebook/study_deck.dart';
+import 'features/notebook/journal_index.dart';
 import 'features/notebook/document_view.dart';
 import 'features/notebook/editing.dart';
 import 'features/ask/conversations.dart';
 import 'package:provider/provider.dart';
 import 'app/destination.dart';
-import 'app/navigation.dart';
 import 'package:flutter/material.dart';
 import 'books.dart';
 import 'kit.dart';
@@ -19,9 +24,11 @@ class Notebook extends StatefulWidget {
     this.blank = false,
     this.present = true,
     this.panel,
+    this.sample,
   });
   final Display d;
   final Destination? panel;
+  final String? sample;
   final Session data;
   final Open open;
   final VoidCallback back;
@@ -34,13 +41,91 @@ class _NotebookState extends State<Notebook> {
   Session get data => widget.data;
   Note get note => data.selected;
   late bool rail = !widget.blank;
-  int? book;
-  String query = '';
-  bool find = false, large = false;
+  bool large = false;
+  late DeskTool? tool = switch (widget.sample) {
+    'sources' => DeskTool.links,
+    'compare' => DeskTool.compare,
+    'voice' => DeskTool.editor,
+    'card' => DeskTool.card,
+    _ => null,
+  };
+  late bool review = widget.sample == 'review';
+  StudyDeck get deck => widget.d.couch ? data.tvDeck : data.deck;
+  void study() {
+    deck.begin();
+    setState(() => review = true);
+  }
+
+  void show(DeskTool? next) => setState(() {
+    tool = next;
+    if (next != null) rail = false;
+  });
+  void follow(Note target) {
+    if (target == note) return;
+    final journal = data.journal;
+    if (journal.trail.lastOrNull == target) {
+      journal.trail.removeLast();
+    } else {
+      journal.follow(note, target);
+    }
+    note.checkpoint();
+    setState(() {
+      data.selected = target;
+      tool = null;
+    });
+  }
+
+  Widget panel(DeskTool which) {
+    void close() => show(null);
+    return DeskPanel(which, close, switch (which) {
+      DeskTool.editor => VoiceEditor(
+        data,
+        ask,
+        editing.link,
+        key: ObjectKey(note),
+      ),
+      DeskTool.links || DeskTool.compare => Connections(
+        data,
+        follow,
+        close,
+        () {
+          if (widget.d.split) {
+            setState(() {
+              tool = null;
+              rail = true;
+            });
+          } else {
+            widget.back();
+          }
+        },
+        other: which == DeskTool.compare
+            ? data.notes.firstWhere((n) => n.book == 3)
+            : null,
+        key: ObjectKey(note),
+      ),
+      DeskTool.card => ComposeCard(
+        data,
+        () => setState(() {
+          tool = null;
+          review = true;
+        }),
+        close,
+        key: ObjectKey(note),
+      ),
+    });
+  }
+
   final bodyFocus = FocusNode();
   @override
   void initState() {
     super.initState();
+    if (widget.sample == 'table') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.present) {
+          jump.value = note.manuscript.nodes.length - 1;
+        }
+      });
+    }
     final panel = widget.panel;
     if (panel != Destination.outline && panel != Destination.block) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -66,13 +151,22 @@ class _NotebookState extends State<Notebook> {
   }
 
   void select(Note n) {
+    tool = null;
+    data.journal.opened(n);
+    note.checkpoint();
     setState(() => data.selected = n);
     if (!widget.d.split) widget.open(Scene.blank);
   }
 
   final jump = ValueNotifier(-1);
-  Editing get editing =>
-      Editing(context, note, jump, () => setState(() => large = !large));
+  Editing get editing => Editing(
+    context,
+    note,
+    jump,
+    () => setState(() => large = !large),
+    show,
+    ask,
+  );
   void ask() {
     final chats = context.read<Conversations>();
     final thread = chats.threadFor(note);
@@ -88,264 +182,7 @@ class _NotebookState extends State<Notebook> {
     widget.open(Scene.ask);
   }
 
-  void booksMenu() => sheet(
-    context,
-    'Books & topics',
-    Column(
-      children: [
-        option(
-          context,
-          'All notes',
-          Icons.library_books_outlined,
-          () => setState(() => book = null),
-          selected: book == null,
-        ),
-        option(
-          context,
-          'Highlights',
-          Icons.highlight,
-          () => context.read<AppNavigation>().go(Destination.highlights),
-        ),
-        option(
-          context,
-          'Saved study',
-          Icons.bookmark_outline,
-          () => context.read<AppNavigation>().go(Destination.savedView),
-        ),
-        for (final id in data.notes.map((n) => n.book).toSet())
-          option(
-            context,
-            books[id].title,
-            Icons.menu_book,
-            () => setState(() => book = id),
-            selected: book == id,
-          ),
-      ],
-    ),
-  );
-  Widget index(Display d) {
-    final compact = d.split;
-    final items = data.notes
-        .where((n) => n.body.text.isNotEmpty || n.title.text.isNotEmpty)
-        .where(
-          (n) =>
-              (book == null || book == n.book) &&
-              (n.title.text + n.body.text).toLowerCase().contains(query),
-        )
-        .toList();
-    return Column(
-      children: [
-        between([
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: text('Notebook', compact ? 23 : 36, book: true),
-            ),
-          ),
-          Row(
-            children: [
-              circle(
-                'Search notes',
-                Icons.search,
-                () => setState(() {
-                  find = !find;
-                  query = '';
-                }),
-                flat: true,
-              ),
-              circle('Filter by book', Icons.more_horiz, booksMenu, flat: true),
-              if (!compact)
-                circle(
-                  'New note',
-                  Icons.edit_outlined,
-                  create,
-                  primary: true,
-                  size: 40,
-                ),
-            ],
-          ),
-        ]),
-        if (find)
-          TextField(
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Search notes'),
-            onChanged: (s) => setState(() => query = s.toLowerCase()),
-          ),
-        if (!d.short && !find) ...[
-          gap(14),
-          Press(
-            'Books & topics',
-            booksMenu,
-            Row(
-              children: [
-                Jacket(0, 29),
-                Jacket(3, 29),
-                gap(10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      text('Books & topics', 17, bold: true),
-                      text('24 journals', 14, color: muted),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: muted),
-              ],
-            ),
-          ),
-          gap(10),
-          between([
-            action(
-              'Inbox',
-              Icons.inbox_outlined,
-              () => setState(() => book = null),
-              flat: true,
-            ),
-            text('0', 14, color: muted),
-          ]),
-          if (compact)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: action(
-                'New in Inbox',
-                Icons.add,
-                create,
-                flat: true,
-                tint: gold,
-              ),
-            ),
-        ],
-        const Divider(height: 10, color: glass),
-        between([
-          Flexible(
-            child: Press(
-              'All notes',
-              booksMenu,
-              DisclosureLabel(
-                book == null ? 'All notes' : books[book!].title,
-                18,
-                color: gold,
-              ),
-            ),
-          ),
-          action(
-            query.isEmpty && book == null ? '246' : '${items.length}',
-            Icons.tune,
-            booksMenu,
-            flat: true,
-            tint: muted,
-          ),
-        ]),
-        Expanded(
-          child: items.isEmpty
-              ? Center(child: text('No matching notes', 16, color: muted))
-              : ListView.builder(
-                  padding: EdgeInsets.zero,
-                  itemCount: items.length,
-                  itemBuilder: (ctx, i) {
-                    final n = items[i];
-                    return Press(
-                      'Open note ${n.title.text}',
-                      () => select(n),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: compact ? 12 : 16,
-                        ),
-                        decoration: pane(
-                          fill: n == note && compact
-                              ? glass
-                              : Colors.transparent,
-                          radius: 16,
-                        ),
-                        child: Row(
-                          children: [
-                            Jacket(n.book, compact ? 42 : 50),
-                            gap(12),
-                            Expanded(
-                              child: ListenableBuilder(
-                                listenable: Listenable.merge([n.title, n.body]),
-                                builder: (c, _) => Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        if (n.favorite)
-                                          const Icon(
-                                            Icons.star_outline,
-                                            color: gold,
-                                            size: 17,
-                                          ),
-                                        Expanded(
-                                          child: text(
-                                            n.title.text.isEmpty
-                                                ? 'Untitled'
-                                                : n.title.text,
-                                            compact ? 17 : 19,
-                                            bold: true,
-                                            lines: 1,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    gap(3),
-                                    text(
-                                      n.body.text,
-                                      compact ? 15 : 16,
-                                      lines: 1,
-                                      color: muted,
-                                    ),
-                                    gap(4),
-                                    text(
-                                      '${books[n.book].title}  ·  Ch. ${n == data.notes.last ? 1 : 6}',
-                                      compact ? 13 : 14,
-                                      lines: 1,
-                                      color: n == note && compact
-                                          ? gold
-                                          : muted,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      radius: 16,
-                    );
-                  },
-                ),
-        ),
-        const Divider(height: 1, color: glass),
-        between([
-          Flexible(
-            child: action(
-              'Review cards',
-              Icons.history,
-              () => sheet(
-                context,
-                'Study question',
-                Column(
-                  children: [
-                    text(question, 22, book: true),
-                    option(
-                      context,
-                      'Read explanation',
-                      Icons.menu_book,
-                      () => widget.open(Scene.answer),
-                    ),
-                  ],
-                ),
-              ),
-              flat: true,
-            ),
-          ),
-          text('2 due  ›', 15, color: gold),
-        ]),
-      ],
-    );
-  }
+  Widget index(Display d) => JournalIndex(d, data, select, create, study);
 
   Widget editor(Display d) {
     // The active visit owns the buffer's selection, scroll and keyboard
@@ -357,7 +194,10 @@ class _NotebookState extends State<Notebook> {
       if (compact) {
         widget.back();
       } else {
-        setState(() => rail = !rail);
+        setState(() {
+          tool = null;
+          rail = !rail;
+        });
       }
     }
 
@@ -386,7 +226,13 @@ class _NotebookState extends State<Notebook> {
             editing.outline,
             flat: true,
           ),
-        action('Ask', Icons.graphic_eq, ask, tint: gold, flat: true),
+        action(
+          'Ask',
+          Icons.graphic_eq,
+          () => show(DeskTool.editor),
+          tint: gold,
+          flat: true,
+        ),
       ],
     );
     return Column(
@@ -399,7 +245,22 @@ class _NotebookState extends State<Notebook> {
               toggleRail,
               flat: true,
             ),
-            Expanded(child: text('Reading journal', 15, lines: 1)),
+            Expanded(
+              child: text(
+                widget.sample == 'offline'
+                    ? 'Offline preview'
+                    : 'Reading journal',
+                15,
+                lines: 1,
+              ),
+            ),
+            if (!compact)
+              circle(
+                'Sources and links',
+                Icons.account_tree_outlined,
+                () => show(DeskTool.links),
+                flat: true,
+              ),
             circle('Source book', Icons.menu_book_outlined, () {
               data.choose(note.book);
               widget.open(Scene.details);
@@ -427,7 +288,7 @@ class _NotebookState extends State<Notebook> {
           child: DocumentView(
             note,
             d,
-            select,
+            follow,
             blocks,
             large: large,
             focus: bodyFocus,
@@ -447,6 +308,18 @@ class _NotebookState extends State<Notebook> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
+    if (review) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(d.inset, d.header, d.inset, d.footer + 8),
+        child: StudyReview(d, deck, () => setState(() => review = false), (n) {
+          setState(() {
+            review = false;
+            data.selected = n;
+          });
+          if (!d.split && !widget.blank) widget.open(Scene.blank);
+        }, ask),
+      );
+    }
     if (d.couch) {
       return Center(
         child: Column(
@@ -464,7 +337,7 @@ class _NotebookState extends State<Notebook> {
                 action(
                   'Review cards',
                   Icons.history,
-                  () => widget.open(Scene.answer),
+                  study,
                   tv: true,
                   primary: true,
                   first: true,
@@ -491,6 +364,10 @@ class _NotebookState extends State<Notebook> {
         : d.narrow
         ? 35.0
         : 18.0;
+    final current = tool;
+    final narrow = !d.split && !d.short;
+    final showSide =
+        current != null && widget.present && (widget.blank || d.split);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         side,
@@ -498,35 +375,50 @@ class _NotebookState extends State<Notebook> {
         side,
         widget.blank ? d.bottom + 10 : d.footer + 8,
       ),
-      child: !d.split
-          ? widget.blank
-                ? editor(d)
-                : index(d)
-          : Row(
+      child: LayoutBuilder(
+        builder: (ctx, b) {
+          if (!d.split && !widget.blank) return index(d);
+          final doc = ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 755),
+            child: editor(d),
+          );
+          if (narrow) {
+            if (!showSide) return doc;
+            return Column(
               children: [
-                if (rail)
-                  Container(
-                    width: d.w >= 1000 ? 294 : 247,
-                    margin: const EdgeInsets.only(right: 22),
-                    padding: const EdgeInsets.all(12),
-                    decoration: pane(
-                      radius: 22,
-                      fill: const Color(0x14ffffff),
-                      line: glass,
-                    ),
-                    child: index(d),
-                  ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 755),
-                      child: editor(d),
-                    ),
-                  ),
+                if (b.maxHeight > 535) Expanded(child: doc),
+                SizedBox(
+                  height: b.maxHeight > 535 ? b.maxHeight * .68 : b.maxHeight,
+                  child: panel(current),
                 ),
               ],
-            ),
+            );
+          }
+          return Row(
+            children: [
+              if (d.split && rail && !showSide)
+                Container(
+                  width: d.w >= 1000 ? 294 : 247,
+                  margin: const EdgeInsets.only(right: 22),
+                  padding: const EdgeInsets.all(12),
+                  decoration: pane(
+                    radius: 22,
+                    fill: const Color(0x14ffffff),
+                    line: glass,
+                  ),
+                  child: index(d),
+                ),
+              Expanded(
+                child: Align(alignment: Alignment.topCenter, child: doc),
+              ),
+              if (showSide) ...[
+                gap(18),
+                SizedBox(width: d.w >= 1080 ? 340 : 287, child: panel(current)),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }

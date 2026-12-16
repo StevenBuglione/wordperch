@@ -92,6 +92,23 @@ class Manuscript extends ChangeNotifier {
   Future<void> update(int index, Piece part) => apply(
     state.transaction..updateNode(nodes[index], toNode(part).attributes),
   );
+  Future<void> surround(int at, List<Piece> before, List<Piece> after) {
+    final tx = state.transaction;
+    if (after.isNotEmpty) tx.insertNodes([at + 1], after.map(toNode).toList());
+    if (before.isNotEmpty) tx.insertNodes([at], before.map(toNode).toList());
+    return apply(tx);
+  }
+
+  Future<void> removeSet(List<int> positions) {
+    if (positions.length == nodes.length) return replace(Paper.text(''));
+    final tx = state.transaction;
+    for (final index in positions.reversed) {
+      tx.deleteNode(nodes[index]);
+    }
+    _remembered = null;
+    return apply(tx);
+  }
+
   Future<void> remove(int i) {
     if (nodes.length == 1) return replace(Paper.text(''));
     _remembered = null;

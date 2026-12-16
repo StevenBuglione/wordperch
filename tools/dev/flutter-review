@@ -20,8 +20,8 @@ baseline() {
     exit 1
   }
   cd "$k"
-  export WP_CHAT_PREVIEW=journeys WP_NOTE_STEPS=0,1
-  unset WP_REVIEW_FRAMES WP_ASK_STEPS
+  export WP_CHAT_PREVIEW=journeys
+  unset WP_REVIEW_FRAMES WP_ASK_STEPS WP_NOTE_STEPS
   local journeys
   journeys="$(cd "$app" && dart run tool/manifest.dart | python3 -c 'import json,sys; print(",".join(v[1][:-5].upper() for v in json.load(sys.stdin)["scenes"].values() if v[1].endswith("-dark") and not v[1].startswith("scene_")))')"
   for group in "$journeys" ASK_TOUR NOTEBOOK_TOUR; do

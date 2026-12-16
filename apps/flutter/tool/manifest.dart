@@ -10,7 +10,9 @@ void main() {
         for (final d in Display.values) d.name: [d.label, d.w, d.h],
       },
       'groups': {
-        for (final e in tours.entries) e.key: 'Ask · ${e.value.$1}',
+        for (final e in tours.entries)
+          e.key:
+              '${e.key.startsWith('note-') ? 'Notebook' : 'Ask'} · ${e.value.$1}',
         for (final dest in stops.keys) dest.name: dest.area.label,
       },
       'scenes': {

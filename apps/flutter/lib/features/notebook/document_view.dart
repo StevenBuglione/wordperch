@@ -45,7 +45,11 @@ class _DocumentView extends State<DocumentView> {
   void _go() {
     final index = widget.jump.value;
     if (index < 0) return;
-    scroll.jumpTo(offset: index + 1.0);
+    if (!scroll.itemScrollController.isAttached ||
+        index >= buffer.nodes.length) {
+      return;
+    }
+    scroll.itemScrollController.jumpTo(index: index + 1, alignment: .18);
     final node = buffer.nodes.elementAtOrNull(index);
     if (node?.delta != null) buffer.caret(index);
   }
