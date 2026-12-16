@@ -1,3 +1,9 @@
+import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/shelves.dart';
+import 'package:wordperch_playground/reader/home_settings.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -32,6 +38,63 @@ Future<DeviceStyle> stored(Map<String, String> entries) async => DeviceStyle(
 );
 
 void main() {
+  testWidgets('only built-in row headings and their settings follow Spanish', (
+    t,
+  ) async {
+    final style = await stored({'ui.language': 'es'});
+    final session = LibrarySession(
+      Access(fixture(), browser: false),
+      ReaderIdentity.fromJson({
+        'id': 'reader',
+        'name': 'Reader',
+        'role': 'reader',
+      }),
+    );
+    addTearDown(session.dispose);
+    const book = {
+      'id': 'example',
+      'title': 'The Lantern',
+      'library': 'Library',
+    };
+    final data = Discovery.fromJson({
+      'books': [book],
+      'shelves': [
+        {
+          'id': 'recent',
+          'title': 'Recently added',
+          'books': [book],
+        },
+      ],
+    });
+    Future<void> put(Widget child) async {
+      await t.pumpWidget(
+        MaterialApp(
+          locale: const Locale('es'),
+          supportedLocales: readerLocales,
+          localizationsDelegates: const [
+            ReaderStringsDelegate(),
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: StyleScope(style, child: Scaffold(body: child)),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (final row in data.groups['recent']!) {
+      await put(BookShelf(session, row, (_) {}));
+      expect(
+        find.text(
+          row.builtIn == null ? 'Recently added' : 'Añadidos recientemente',
+        ),
+        findsOneWidget,
+      );
+    }
+    await put(const HomeSettings());
+    expect(find.text('También leyendo'), findsOneWidget);
+    expect(find.text('A continuación'), findsOneWidget);
+    expect(find.text('Añadidos recientemente'), findsOneWidget);
+  });
   test('named replacements never expand placeholders in user content', () {
     const spanish = ReaderStrings('es');
     expect(spanish.appTabTop(r'Home %1$s'), r'Home %1$s, arriba');

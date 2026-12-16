@@ -95,6 +95,7 @@ class ShelfRepository {
         ).page(shelf: id, sort: 'shelf', wpm: wpm);
         if (page.books.isNotEmpty) {
           result[id] = (
+            builtIn: null,
             title: row['name'] as String,
             books: page.books.take(20).toList(),
             reason: null,

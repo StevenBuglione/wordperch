@@ -362,7 +362,12 @@ class _BookShelf extends State<BookShelf> {
             children: [
               Expanded(
                 child: text(
-                  row.title,
+                  switch (row.builtIn) {
+                    'recent' => context.words.libraryRecentlyAdded,
+                    'also' => context.words.libraryHomeAlsoReading,
+                    'upnext' => context.words.libraryUpNext,
+                    _ => row.title,
+                  },
                   d.couch
                       ? 32
                       : d.mobile

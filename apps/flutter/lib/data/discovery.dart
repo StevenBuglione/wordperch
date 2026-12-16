@@ -5,7 +5,12 @@ List<Json> items(Json data, String field) =>
     (data[field] as List? ?? const []).cast<Json>();
 List<CatalogBook> booksIn(Json data, String field) =>
     items(data, field).map(CatalogBook.fromJson).toList();
-typedef BookRow = ({String title, List<CatalogBook> books, String? reason});
+typedef BookRow = ({
+  String? builtIn,
+  String title,
+  List<CatalogBook> books,
+  String? reason,
+});
 
 class Discovery {
   Discovery.fromJson(Json result)
@@ -33,9 +38,15 @@ class Discovery {
       String title,
       List<CatalogBook> books, [
       String? reason,
+      bool generated = false,
     ]) {
       if (books.isNotEmpty) {
-        (groups[id] ??= []).add((title: title, books: books, reason: reason));
+        (groups[id] ??= []).add((
+          builtIn: generated ? null : id,
+          title: title,
+          books: books,
+          reason: reason,
+        ));
       }
     }
 
@@ -62,6 +73,7 @@ class Discovery {
         shelf['title'] as String,
         booksIn(shelf, 'books'),
         shelf['why'] as String?,
+        true,
       );
     }
   }

@@ -332,6 +332,7 @@ class _BookDetails extends State<BookDetails> {
                       ),
                       if (series.isNotEmpty)
                         BookShelf(widget.session, (
+                          builtIn: null,
                           title: v.series['name'] as String,
                           books: series,
                           reason: null,

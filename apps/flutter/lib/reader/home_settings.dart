@@ -10,6 +10,21 @@ class HomeSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = StyleScope.of(context)!;
     final rows = style.settings.homeRows;
+    final words = context.words;
+    String label(String key) => switch (key) {
+      'catchup' => words.appRowCatchup,
+      'also' => words.appRowAlso,
+      'upnext' => words.appRowUpnext,
+      'borrowed' => words.appRowBorrowed,
+      'recent' => words.appRowRecent,
+      'series' => words.appRowSeries,
+      'authors' => words.appRowAuthors,
+      'short' => words.appRowShort,
+      'shelf' => words.appRowShelf,
+      'because' => words.appRowBecause,
+      'season' => words.appRowSeason,
+      _ => key,
+    };
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
     final tv = displayOf(context).couch;
     return Subpage(
@@ -23,13 +38,15 @@ class HomeSettings extends StatelessWidget {
             children: [
               ListTile(
                 subtitle: Text(
-                  'Only on this ${tv ? 'TV' : 'device'}. A row with nothing in it stays out of the way on its own.',
+                  tv
+                      ? words.settingsHomeRowsNoteTv
+                      : words.settingsHomeRowsNoteDevice,
                 ),
               ),
               for (final row in rows.visible.entries)
                 SwitchListTile(
                   key: ValueKey(row.key),
-                  title: Text(HomeRows.labels[row.key]!),
+                  title: Text(label(row.key)),
                   value: row.value,
                   onChanged: (v) => save(rows.show(row.key, v)),
                 ),
@@ -38,7 +55,7 @@ class HomeSettings extends StatelessWidget {
                 subtitle: Text(
                   rows.shown.isEmpty
                       ? context.words.settingsNoRows
-                      : rows.shown.map((k) => HomeRows.labels[k]).join(', '),
+                      : rows.shown.map(label).join(', '),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
@@ -53,7 +70,7 @@ class HomeSettings extends StatelessWidget {
                         ),
                         for (final id in rows.visible.keys)
                           ListTile(
-                            title: Text(HomeRows.labels[id]!),
+                            title: Text(label(id)),
                             trailing: id == rows.visible.keys.first
                                 ? const Icon(Icons.check)
                                 : null,
