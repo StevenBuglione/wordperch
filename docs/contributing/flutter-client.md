@@ -36,6 +36,12 @@ The server supplies available libraries, plugins, destinations and event kinds. 
 
 Run `tests/integration/flutter_grants.py` for creation, change, refresh and revocation on fresh accounts in both release browsers. `tests/integration/flutter_automations.py` owns a temporary export directory, pauses a Markdown automation, posts a synthetic note, resumes it and checks both the file and the delivery receipt before deleting the automation. Flutter tests cover the other target forms, retry, plugin permission text and controls with doubles. Neither check sends to a real external receiver.
 
+## Plugin views
+
+Kotlin’s plugin host still owns the approved code and all actions. Flutter renders the server’s view catalog on TV Home, on book details, under Library and server and in the chapter picker. It hides unknown nodes, omits external links on TV, and restores switches and choices if a write is refused. The paired client uses the server’s shared plugin-view routes, which accept a display session. No plugin is installed in the app.
+
+Build the permissionless fixture with `tools/dev/gradlew :plugins:testing:view-lab:jar` and run `tests/integration/flutter_plugins.py` against the assembled release. It installs and approves the fixture on a disposable server only. It checks the reader slot, an unprivileged title, a settings counter after reload and the absence of rejected and owner-only entries. The Flutter tests exercise the remaining catalog shapes, nested endpoint paths, the TV remote and failed writes.
+
 ## Taking your data with you
 
 The reader can export a ZIP, a Markdown folder or the existing JSON archive from Settings and Notebook. A notebook filtered to one unambiguous book can export just that book. The import picker passes the original ZIP or JSON bytes to the server, which owns duplicate detection and passage matching. The browser uses an explicit download link to keep WebKit from displaying the JSON in place of the reader. Paired screens cannot import, export, forget a book or delete an account.

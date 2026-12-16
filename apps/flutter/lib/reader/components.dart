@@ -131,7 +131,9 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) =>
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Tones.of(context).raised,
-      constraints: const BoxConstraints(maxWidth: 604),
+      constraints: BoxConstraints(
+        maxWidth: displayOf(context).couch ? 880 : 604,
+      ),
       builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
         child: SafeArea(

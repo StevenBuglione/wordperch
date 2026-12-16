@@ -1,3 +1,5 @@
+import 'panel_row.dart';
+import 'plugins/views.dart';
 import '../domain/print_layout.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -114,18 +116,23 @@ Future<void> chapters(
   BuildContext context,
   ReadingSession r,
   Places places,
-  void Function(int, int) load,
-) async {
+  void Function(int, int) load, {
+  required bool offline,
+}) async {
   r.pause();
   unawaited(places.refresh());
-  final destination = await showPanel<_Target>(context, _Contents(r, places));
+  final destination = await showPanel<_Target>(
+    context,
+    _Contents(r, places, offline),
+  );
   if (destination != null && context.mounted) {
     load(destination.$1, destination.$2);
   }
 }
 
 class _Contents extends StatefulWidget {
-  const _Contents(this.r, this.places);
+  const _Contents(this.r, this.places, this.offline);
+  final bool offline;
   final ReadingSession r;
   final Places places;
   @override
@@ -151,27 +158,38 @@ class _ContentsState extends State<_Contents> {
           onSelectionChanged: (v) => setState(() => saved = v.single),
         ),
         gap(12),
+        if (!widget.offline)
+          PluginSurface(
+            PluginViews(
+              places.store.api,
+              PluginSlot.reader,
+              book: places.store.book,
+              href: r.href,
+            ),
+          ),
         if (!saved)
           for (var i = 0; i < chapters.length; i++)
-            ListTile(
-              title: Text('Chapter ${i + 1}'),
-              subtitle: switch (r.look.pace.section(
-                r.sections.where((s) => s['href'] == chapters[i]).firstOrNull,
-              )) {
-                final int n => Text('$n min'),
-                null => null,
-              },
-              selected: i == r.section,
-              autofocus: displayOf(context).couch && i == r.section,
-              trailing: r.completed.contains(chapters[i])
-                  ? const Icon(
-                      Icons.check_circle_outline,
-                      semanticLabel: 'Completed',
-                    )
-                  : i == r.section
-                  ? const Icon(Icons.check, semanticLabel: 'Current chapter')
-                  : null,
-              onTap: () => Navigator.pop(context, (i, 0)),
+            PanelRow(
+              ListTile(
+                title: Text('Chapter ${i + 1}'),
+                subtitle: switch (r.look.pace.section(
+                  r.sections.where((s) => s['href'] == chapters[i]).firstOrNull,
+                )) {
+                  final int n => Text('$n min'),
+                  null => null,
+                },
+                selected: i == r.section,
+                autofocus: displayOf(context).couch && i == r.section,
+                trailing: r.completed.contains(chapters[i])
+                    ? const Icon(
+                        Icons.check_circle_outline,
+                        semanticLabel: 'Completed',
+                      )
+                    : i == r.section
+                    ? const Icon(Icons.check, semanticLabel: 'Current chapter')
+                    : null,
+                onTap: () => Navigator.pop(context, (i, 0)),
+              ),
             )
         else
           ListenableBuilder(
@@ -199,18 +217,22 @@ class _ContentsState extends State<_Contents> {
               return Column(
                 children: items.map((mark) {
                   final i = chapters.indexOf(mark.href);
-                  return ListTile(
-                    leading: const Icon(Icons.bookmark),
-                    enabled: i >= 0,
-                    title: Text(i < 0 ? 'Earlier edition' : 'Chapter ${i + 1}'),
-                    subtitle: Text(
-                      mark.excerpt,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                  return PanelRow(
+                    ListTile(
+                      leading: const Icon(Icons.bookmark),
+                      enabled: i >= 0,
+                      title: Text(
+                        i < 0 ? 'Earlier edition' : 'Chapter ${i + 1}',
+                      ),
+                      subtitle: Text(
+                        mark.excerpt,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: i < 0
+                          ? null
+                          : () => Navigator.pop(c, (i, mark.offset)),
                     ),
-                    onTap: i < 0
-                        ? null
-                        : () => Navigator.pop(c, (i, mark.offset)),
                   );
                 }).toList(),
               );

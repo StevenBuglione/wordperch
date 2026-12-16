@@ -329,7 +329,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                     circle(
                                       'Chapters',
                                       Icons.format_list_numbered,
-                                      () => chapters(context, r, places, load),
+                                      () => chapters(
+                                        context,
+                                        r,
+                                        places,
+                                        load,
+                                        offline: widget.session.offline,
+                                      ),
                                       tint: pageInk(r),
                                     ),
                                   ],

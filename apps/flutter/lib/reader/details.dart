@@ -1,3 +1,4 @@
+import 'plugins/views.dart';
 import 'original_file.dart';
 import 'loan_actions.dart';
 import 'finished_book.dart';
@@ -302,6 +303,14 @@ class _BookDetails extends State<BookDetails> {
                                           ),
                                         ),
                                     ],
+                                  ),
+                                if (!widget.session.offline)
+                                  PluginSurface(
+                                    PluginViews(
+                                      widget.session.api,
+                                      PluginSlot.details,
+                                      book: v.book.id,
+                                    ),
                                   ),
                                 gap(25),
                               ],

@@ -1,3 +1,4 @@
+import '../plugins/views.dart';
 import '../../data/reader_automations.dart';
 import 'automations.dart';
 import 'package:flutter/material.dart';
@@ -50,6 +51,8 @@ class LibraryConnections extends StatelessWidget {
                     LibraryAccounts(session),
                   ),
               ]),
+              if (!session.offline)
+                PluginSurface(PluginViews(api, PluginSlot.settings)),
               if (personal) ...[
                 AccountGroup('Other reading apps', [
                   grant(

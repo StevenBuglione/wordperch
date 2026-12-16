@@ -1,3 +1,4 @@
+import 'plugins/views.dart';
 import '../domain/home_rows.dart';
 import 'collections/shelf_index.dart';
 import 'collections/arrange.dart';
@@ -117,6 +118,8 @@ class DiscoveryView extends StatelessWidget {
                       upNext: group == 'upnext',
                       seeAll: group == 'recent' && !d.couch ? library : null,
                     ),
+              if (d.couch && !session.offline)
+                PluginSurface(PluginViews(session.api, PluginSlot.home)),
               gap(34),
             ],
           ),

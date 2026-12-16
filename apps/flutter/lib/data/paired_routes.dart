@@ -11,6 +11,10 @@ Operation forDisplay(Operation operation) {
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
     Operation.showcase ||
+    // PluginRoutes.caller accepts the approving reader's display cookie.
+    Operation.pluginViews ||
+    Operation.pluginViewAction ||
+    Operation.pluginEndpointPost ||
     Operation.showcaseCover ||
     Operation.capabilities => operation,
     Operation.readerHome => Operation.displayHome,
