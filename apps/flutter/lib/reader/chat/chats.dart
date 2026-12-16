@@ -13,11 +13,13 @@ class Chats extends StatefulWidget {
     this.remote, {
     required this.active,
     this.feed,
+    this.activityButton,
     required this.open,
     super.key,
   });
   final Conversations remote;
   final TaskFeed? feed;
+  final Widget? activityButton;
   final bool active;
   final Future<void> Function(String?) open;
   @override
@@ -189,12 +191,18 @@ class _ChatsState extends State<Chats> {
                       ),
                     ),
                   ),
-                  action(
-                    'New chat',
-                    Icons.edit_outlined,
-                    () => open(null),
-                    tv: tv,
-                  ),
+                  ?widget.activityButton,
+                  if (widget.activityButton != null &&
+                      widget.feed?.activity.visible == true &&
+                      MediaQuery.sizeOf(context).width < 390)
+                    circle('New chat', Icons.edit_outlined, () => open(null))
+                  else
+                    action(
+                      'New chat',
+                      Icons.edit_outlined,
+                      () => open(null),
+                      tv: tv,
+                    ),
                 ],
               ),
             ),

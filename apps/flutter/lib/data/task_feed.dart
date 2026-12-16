@@ -1,3 +1,4 @@
+import '../domain/activity.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../domain/task_state.dart';
@@ -15,6 +16,14 @@ class TaskFeed extends ChangeNotifier {
   Completer<void>? _abort;
   Timer? _retry;
   bool _closed = false;
+  int _seen = 0;
+  ActivityList get activity => ActivityList(state.tasks.values, _seen);
+  void markSeen() {
+    if (_closed) return;
+    _seen = DateTime.now().millisecondsSinceEpoch;
+    notifyListeners();
+  }
+
   bool connected = false;
   int failures = 0;
   void start() {

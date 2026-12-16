@@ -1,3 +1,4 @@
+import 'intelligence/activity_button.dart';
 import '../domain/ai_account.dart';
 import 'highlights/view.dart';
 import 'notebook_views.dart';
@@ -334,7 +335,18 @@ class _Workspace extends State<Workspace> {
   Widget page(Destination item) => switch (item) {
     Destination.home => TickerMode(
       enabled: selected == Destination.home,
-      child: DiscoveryView(session, open, read, () => tab(Destination.library)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DiscoveryView(session, open, read, () => tab(Destination.library)),
+          if (displayOf(context).mobile || displayOf(context).narrow)
+            Positioned(
+              top: 6,
+              right: 16,
+              child: ActivityButton(session, openChat),
+            ),
+        ],
+      ),
     ),
     Destination.library => LibraryGrid(
       session,
@@ -353,6 +365,9 @@ class _Workspace extends State<Workspace> {
       active: selected == Destination.ask,
       feed: session.activity,
       open: openChat,
+      activityButton: displayOf(context).mobile || displayOf(context).narrow
+          ? ActivityButton(session, openChat)
+          : null,
     ),
     Destination.notebook => NotebookViews(
       highlights: highlights,
@@ -439,11 +454,18 @@ class _Workspace extends State<Workspace> {
                   ),
                   Positioned(
                     right: d.inset,
-                    child: circle(
-                      'Account',
-                      Icons.account_circle_outlined,
-                      profile,
-                      size: d.couch ? 60 : 46,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 12,
+                      children: [
+                        ActivityButton(session, openChat),
+                        circle(
+                          'Account',
+                          Icons.account_circle_outlined,
+                          profile,
+                          size: d.couch ? 60 : 46,
+                        ),
+                      ],
                     ),
                   ),
                 ],

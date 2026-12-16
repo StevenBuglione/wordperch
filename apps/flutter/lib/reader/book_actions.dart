@@ -1,3 +1,5 @@
+import '../data/book_privacy.dart';
+import 'intelligence/book_privacy.dart';
 import 'loan_actions.dart';
 import 'collections/membership.dart';
 import '../data/remote.dart';
@@ -170,6 +172,15 @@ class _BookActions extends State<BookActions> {
             'Hide from Home',
             'Show on Home',
           ),
+          if (widget.session.reader.canAsk && !widget.session.api.isDisplay)
+            BookPrivacySwitch(
+              BookPrivacy(
+                widget.session.api,
+                widget.session.reader.id,
+                widget.book.id,
+              ),
+              key: ValueKey(widget.book.id),
+            ),
           ListTile(
             leading: const Icon(Icons.restart_alt),
             title: const Text('Start over'),
