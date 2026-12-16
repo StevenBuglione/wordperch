@@ -1,10 +1,15 @@
+import 'note_browser.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
-import '../data/discovery.dart';
 import '../kit.dart';
 import 'annotation_editor.dart';
 import 'components.dart';
 import 'library_session.dart';
+import 'note_handoff.dart';
+import 'note_list.dart';
+import 'note_review.dart';
+import 'note_suggestions.dart';
+import 'notebook_index.dart';
 
 class NotebookPage extends StatefulWidget {
   const NotebookPage(this.session, {super.key});
@@ -14,182 +19,210 @@ class NotebookPage extends StatefulWidget {
 }
 
 class _NotebookPage extends State<NotebookPage> {
-  final entries = <Json>[];
-  String filter = '';
-  bool more = false, loading = false;
-  Object? problem;
-  int generation = 0;
+  late final index = NotebookIndex(widget.session.notebook);
+  final search = TextEditingController();
   Json? selected;
+  bool opening = false, collapsed = false;
+  bool get display => widget.session.api.isDisplay;
   @override
   void initState() {
     super.initState();
-    widget.session.addListener(reload);
-    reload();
+    widget.session.addListener(refresh);
+    index.reset();
   }
 
   @override
   void dispose() {
-    widget.session.removeListener(reload);
+    widget.session.removeListener(refresh);
+    index.dispose();
+    search.dispose();
     super.dispose();
   }
 
-  void reload() {
-    generation++;
+  void refresh() {
     selected = null;
-    entries.clear();
-    load();
+    index.reset();
   }
 
-  Future<void> load() async {
-    final version = generation, last = entries.lastOrNull;
-    setState(() {
-      loading = true;
-      problem = null;
-    });
-    try {
-      final result = await widget.session.api.get(
-        Operation.readerNotebook,
-        query: ifPresent(last),
-      );
-      if (mounted && version == generation) {
-        entries.addAll(items(result, 'notes'));
-        more = result['more'] == true;
+  Future<void> tool(String choice) async {
+    final repo = widget.session.notebook;
+    if (choice == 'review') {
+      await index.load(all: true);
+      if (!mounted) return;
+      if (index.error != null || index.more) {
+        toast(context, 'Still loading your cards. Try again in a moment.');
+        return;
       }
-    } catch (e) {
-      if (version == generation) problem = e;
-    } finally {
-      if (mounted && version == generation) setState(() => loading = false);
     }
+    final page = switch (choice) {
+      'review' => CardRound(repo, index.due),
+      'suggestions' => NoteSuggestions(repo),
+      _ => Drafts(widget.session.notes),
+    };
+    await showPage<void>(context, page);
+    if (mounted) widget.session.refresh();
   }
 
-  Map<String, String> ifPresent(Json? last) => last == null
-      ? {}
-      : {'before': '${last["createdAt"]}', 'afterId': last['id'] as String};
-  Future<void> open(Json note) async {
-    final book = note['bookId'] as String?;
-    if (book != null && !widget.session.api.isDisplay) {
-      try {
-        final latest = await widget.session.notes.all(book);
-        final original = latest.where((n) => n.id == note['id']).firstOrNull;
-        if (!mounted) return;
-        if (original == null) {
-          reload();
-          return;
-        }
-        final saved = await showPage<bool>(
-          context,
-          AnnotationEditor(widget.session.notes, original: original),
-        );
-        if (mounted && saved == true) widget.session.refresh();
-      } catch (e) {
-        if (mounted) toast(context, humanError(e));
+  Future<void> open(Json item) async {
+    if (opening) return;
+    setState(() => selected = item);
+    final book = item['bookId'] as String?;
+    if (book == null || display) {
+      if (!displayOf(context).split) {
+        await showPage<void>(context, Subpage('Notebook', NotePreview(item)));
       }
       return;
     }
-    if (displayOf(context).split) {
-      setState(() => selected = note);
-    } else {
-      await showPage<void>(context, Subpage('Notebook', detail(note)));
+    if (item['placement'] == 'review') {
+      await showPage<void>(
+        context,
+        NoteSuggestions(widget.session.notebook, book: book),
+      );
+      if (mounted) widget.session.refresh();
+      return;
     }
-  }
-
-  Widget detail(Json n) => ListView(
-    padding: const EdgeInsets.all(28),
-    children: [
-      text(n['bookTitle'] as String, 15, color: gold),
-      gap(14),
-      SelectableText(
-        n['body'] as String,
-        style: type(21, book: true, height: 1.5),
-      ),
-    ],
-  );
-  @override
-  Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final list = entries
-        .where(
-          (v) => [
-            'title',
-            'bookTitle',
-            'quote',
-            'body',
-          ].any((k) => (v[k] as String? ?? '').toLowerCase().contains(filter)),
-        )
-        .toList();
-    final browse = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        text('Notebook', 34, book: true),
-        gap(16),
-        TextField(
-          onChanged: (v) => setState(() => filter = v.trim().toLowerCase()),
-          decoration: const InputDecoration(
-            hintText: 'Search notes',
-            prefixIcon: Icon(Icons.search),
-          ),
-        ),
-        gap(14),
-        Expanded(
-          child: ListView.builder(
-            itemCount: list.length + 1,
-            itemBuilder: (c, i) {
-              if (i == list.length) {
-                if (loading) {
-                  return const Center(
-                    child: CircularProgressIndicator.adaptive(),
-                  );
-                }
-                if (problem != null) {
-                  return Notice(humanError(problem!), retry: load);
-                }
-                if (more) return action('Load more', Icons.expand_more, load);
-                return list.isEmpty
-                    ? Notice(
-                        filter.isEmpty
-                            ? 'Select a passage while reading to keep your first note.'
-                            : 'No matching notes.',
-                      )
-                    : const SizedBox.shrink();
-              }
-              final n = list[i];
-              return ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-                selected: selected == n,
-                onTap: () => open(n),
-                title: Text(
-                  n['title'] as String,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+    setState(() => opening = true);
+    Json? next;
+    try {
+      final notes = widget.session.notes;
+      final latest = await notes.all(book);
+      if (!mounted) return;
+      final original = latest.where((n) => n.id == item['id']).firstOrNull;
+      if (original == null) {
+        refresh();
+        return;
+      }
+      final saved = await showPage<bool>(
+        context,
+        AnnotationEditor(
+          notes,
+          original: original,
+          sidebar: (confirm) => Scaffold(
+            backgroundColor: const Color(0xff141415),
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: text('Notebook', 26, book: true),
+                    ),
+                    Expanded(
+                      child: ListenableBuilder(
+                        listenable: index,
+                        builder: (c, _) => NoteList(
+                          index,
+                          (other) async {
+                            if (other['id'] == item['id'] ||
+                                !await confirm() ||
+                                !c.mounted) {
+                              return;
+                            }
+                            next = other;
+                            Navigator.pop(c, false);
+                          },
+                          selected: item,
+                          compact: true,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                subtitle: Text(
-                  n['bookTitle'] as String,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-    return Padding(
-      padding: EdgeInsets.fromLTRB(d.inset, 20, d.inset, 0),
-      child: d.split && selected != null
-          ? Row(
-              children: [
-                SizedBox(width: 325, child: browse),
-                const VerticalDivider(),
-                Expanded(child: detail(selected!)),
-              ],
-            )
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 745),
-                child: browse,
               ),
             ),
-    );
+          ),
+        ),
+      );
+      if (saved == true && mounted) widget.session.refresh();
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => opening = false);
+    }
+    if (mounted && next != null) await open(next!);
   }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: index,
+    builder: (c, _) {
+      final d = displayOf(c), tv = d.couch;
+      final list = index.visible;
+      final focus =
+          list.where((n) => n['id'] == selected?['id']).firstOrNull ??
+          list.firstOrNull;
+      final split = d.split;
+      final browse = NoteBrowser(
+        index: index,
+        search: search,
+        display: display,
+        opening: opening,
+        split: split,
+        focus: focus,
+        hide: () => setState(() => collapsed = true),
+        open: open,
+        peek: (note) {
+          if (mounted) setState(() => selected = note);
+        },
+        tool: tool,
+      );
+      return Padding(
+        padding: EdgeInsets.fromLTRB(d.inset, tv ? 36 : 14, d.inset, 0),
+        child: split
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!collapsed || tv) ...[
+                    SizedBox(
+                      width: tv
+                          ? 570
+                          : d.w >= 1100
+                          ? 360
+                          : 285,
+                      child: browse,
+                    ),
+                    VerticalDivider(width: tv ? 52 : 26, color: glass),
+                  ] else
+                    IconButton(
+                      tooltip: 'Show notes',
+                      onPressed: () => setState(() => collapsed = false),
+                      icon: const Icon(Icons.view_sidebar_outlined),
+                    ),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: tv ? 1040 : 820),
+                        child: focus == null
+                            ? const Center(
+                                child: Icon(
+                                  Icons.edit_note,
+                                  size: 52,
+                                  color: glass,
+                                ),
+                              )
+                            : NotePreview(
+                                focus,
+                                review: NotebookIndex.isDue(focus)
+                                    ? () => tool('review')
+                                    : null,
+                                open: !display && focus['bookId'] != null
+                                    ? () => open(focus)
+                                    : null,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 745),
+                  child: browse,
+                ),
+              ),
+      );
+    },
+  );
 }

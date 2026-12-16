@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/data/access.dart';
 import 'package:http/http.dart' as http;
@@ -109,6 +111,27 @@ Future<void> main(List<String> args) async {
       'persisted edit',
     );
     check((await notes.revisions(edit)).length >= 2, 'history');
+    stage = 'notebook';
+    final bookNotes = Notebook(notes);
+    check(
+      (await bookNotes.page()).entries.any((item) => item['id'] == edit.id),
+      'paged note',
+    );
+    final restored = await bookNotes.restore(edit, n.revision);
+    check(
+      restored.revision > edit.revision && restored.body == n.body,
+      'note restored',
+    );
+    try {
+      await bookNotes.restore(edit, n.revision);
+      throw StateError('Stale restore succeeded');
+    } on ApiFailure catch (e) {
+      check(e.status == 409, 'stale restore');
+    }
+    await bookNotes.suggestions();
+    await bookNotes.placements(id);
+    await bookNotes.remove(restored);
+    check(!(await notes.all(id)).any((i) => i.id == edit.id), 'deleted');
     stage = 'display pairing';
     await verifyPairing(api, server, id);
     stage = 'logout';
@@ -180,6 +203,61 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
       revision: current?.revision ?? 0,
     );
     check(conflict.moved && conflict.current?.offset == 25, 'TV stale');
+    final drafts = Notebook(
+      Annotations(reader, (await Accounts(reader).me()).id),
+    );
+    final television = Notebook(Annotations(display, id));
+    final draftId = const Uuid().v4();
+    await television.handOff(
+      book,
+      href,
+      1,
+      0,
+      7,
+      story.substring(0, 7),
+      'A draft',
+      draftId,
+    );
+    final draft = Annotation.fromJson(
+      (await drafts.drafts()).singleWhere((item) => item['id'] == draftId),
+    );
+    check(draft.matches(story), 'anchored TV draft');
+    final saved = await drafts.finish(draft, 'Finished on phone');
+    check(
+      saved.body == 'Finished on phone' && saved.id == draftId,
+      'finished draft',
+    );
+    check(
+      !(await drafts.drafts()).any((v) => v['id'] == draftId),
+      'draft consumed',
+    );
+    check(
+      (await television.page()).entries.any((v) => v['id'] == draftId),
+      'TV notebook',
+    );
+    final review =
+        (await television.page()).entries.firstWhere(
+              (v) => v['review'] != null,
+            )['review']
+            as Json;
+    final operation = const Uuid().v4();
+    final state = await television.grade(review, true, operation: operation);
+    check(state['due'] == false, 'TV grade');
+    check(
+      (await television.grade(
+            review,
+            true,
+            operation: operation,
+          ))['revision'] ==
+          state['revision'],
+      'grade retry',
+    );
+    try {
+      await drafts.grade(review, false);
+      throw StateError('Stale grade succeeded');
+    } on ApiFailure catch (e) {
+      check(e.status == 409, 'stale grade');
+    }
     await phone.revoke(id);
     check(await access.restore() == null, 'TV revoked');
     try {

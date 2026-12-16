@@ -1,3 +1,4 @@
+import 'note_handoff.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -141,6 +142,19 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
   Future<void> note(ReadRange range) async {
     final r = reader!..pause();
+    if (widget.session.api.isDisplay) {
+      await handOff(
+        context,
+        widget.session.notebook,
+        widget.book.id,
+        r.href,
+        r.section + 1,
+        range.start,
+        range.end,
+        r.text.substring(range.start, range.end),
+      );
+      return;
+    }
     await showPage<bool>(
       context,
       AnnotationEditor(

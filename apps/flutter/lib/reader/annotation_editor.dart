@@ -1,3 +1,7 @@
+import '../domain/study_entry.dart';
+import '../data/notebook.dart';
+import 'note_history.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
@@ -18,17 +22,55 @@ typedef Passage = ({
 });
 
 class AnnotationEditor extends StatefulWidget {
-  const AnnotationEditor(this.notes, {this.original, this.passage, super.key})
-    : assert((original == null) != (passage == null));
+  const AnnotationEditor(
+    this.notes, {
+    this.original,
+    this.passage,
+    this.draft,
+    this.sidebar,
+    super.key,
+  }) : assert(
+         (original != null ? 1 : 0) +
+                 (passage != null ? 1 : 0) +
+                 (draft != null ? 1 : 0) ==
+             1,
+       );
   final Annotations notes;
-  final Annotation? original;
+  final Annotation? original, draft;
+  final Widget Function(Future<bool> Function() allow)? sidebar;
   final Passage? passage;
   @override
   State<AnnotationEditor> createState() => _AnnotationEditor();
 }
 
 class _AnnotationEditor extends State<AnnotationEditor> {
-  late final field = TextEditingController(text: widget.original?.body ?? '');
+  late final source = widget.original?.body ?? widget.draft?.body ?? '';
+  late final entry = StudyEntry.parse(source);
+  late EntryFormat format = entry.format;
+  late final prompt = TextEditingController(text: entry.front);
+  late final field = TextEditingController(
+    text: format == EntryFormat.note ? entry.front : entry.back,
+  );
+  bool collapsed = false;
+  StudyEntry get current => StudyEntry(
+    format,
+    format == EntryFormat.note ? field.text : prompt.text,
+    back: field.text,
+    suffix: entry.suffix,
+  );
+  void changeFormat(EntryFormat next) {
+    if (next == format) return;
+    if (next == EntryFormat.note) {
+      field.text = [
+        prompt.text,
+        field.text,
+      ].where((s) => s.isNotEmpty).join('\n\n');
+    } else if (format == EntryFormat.note) {
+      prompt.clear();
+    }
+    setState(() => format = next);
+  }
+
   // A screen reader needs a native multiline editing semantics node. Avoid
   // a second asynchronous writer projecting over the user's live IME state.
   final accessible = SemanticsBinding.instance.semanticsEnabled;
@@ -37,7 +79,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
   bool saving = false;
-  bool get dirty => field.text != (widget.original?.body ?? '');
+  bool get dirty => current.body != source;
   @override
   void dispose() {
     history.dispose();
@@ -45,17 +87,29 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       scroll.dispose();
       manuscript.dispose();
     }
+    prompt.dispose();
     field.dispose();
     super.dispose();
   }
 
   Future<void> save() async {
     if (saving) return;
+    final body = current.body;
+    if (!current.complete) {
+      toast(context, 'Fill in both parts before saving.');
+      return;
+    }
+    if (body.length > 8000) {
+      toast(context, 'Shorten this annotation to 8,000 characters.');
+      return;
+    }
     setState(() => saving = true);
     final p = widget.passage;
     try {
-      final saved = p == null
-          ? await widget.notes.edit(widget.original!, field.text)
+      final saved = widget.draft != null
+          ? await Notebook(widget.notes).finish(widget.draft!, body)
+          : p == null
+          ? await widget.notes.edit(widget.original!, body)
           : await widget.notes.create(
               p.book,
               href: p.href,
@@ -63,11 +117,11 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               start: p.start,
               end: p.end,
               chapter: p.chapter,
-              body: field.text,
+              body: body,
               id: id,
             );
       if (!mounted) return;
-      if (saved.body != field.text && saved.body != field.text.trim()) {
+      if (saved.body != current.body && saved.body != current.body.trim()) {
         toast(
           context,
           'An earlier version was saved. Your current text is still here.',
@@ -82,10 +136,9 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     }
   }
 
-  Future<void> leave() async {
-    if (saving) return;
-    final discard =
-        !dirty ||
+  Future<bool> canLeave() async {
+    if (saving) return false;
+    return !dirty ||
         await showDialog<bool>(
               context: context,
               builder: (c) => AlertDialog(
@@ -103,16 +156,86 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               ),
             ) ==
             true;
-    if (mounted && discard) Navigator.pop(context, false);
   }
 
+  Future<void> leave() async {
+    if (await canLeave() && mounted) Navigator.pop(context, false);
+  }
+
+  Future<void> option(String name) async {
+    if (name == 'History') {
+      if (dirty) {
+        toast(context, 'Save this note before opening its history.');
+        return;
+      }
+      if (await showPage<bool>(
+                context,
+                NoteHistory(widget.notes, widget.original!),
+              ) ==
+              true &&
+          mounted) {
+        Navigator.pop(context, true);
+      }
+    } else if (name == 'Delete') {
+      if (!await confirmNote(
+            context,
+            'Delete this note?',
+            'The highlight and its revisions will also be removed.',
+            'Delete',
+          ) ||
+          !mounted) {
+        return;
+      }
+      setState(() => saving = true);
+      try {
+        await Notebook(widget.notes).remove(widget.original!);
+        if (mounted) Navigator.pop(context, true);
+      } catch (e) {
+        if (mounted) {
+          setState(() => saving = false);
+          toast(context, humanError(e));
+        }
+      }
+    } else {
+      changeFormat(EntryFormat.values.byName(name));
+    }
+  }
+
+  Widget header(String quote) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      gap(14),
+      text('“$quote”', 20, book: true, color: muted, lines: 3, height: 1.32),
+      gap(16),
+      if (format != EntryFormat.note) ...[
+        TextField(
+          controller: prompt,
+          enabled: !saving,
+          minLines: 1,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: format == EntryFormat.flashcard ? 'Question' : 'Idea',
+          ),
+        ),
+        gap(12),
+        if (!accessible)
+          text(
+            format == EntryFormat.flashcard ? 'Answer' : 'Why it matters',
+            16,
+            color: gold,
+          ),
+        gap(8),
+      ],
+    ],
+  );
   @override
   Widget build(BuildContext context) {
     final p = widget.passage;
     final quote = p == null
-        ? widget.original!.quote
+        ? (widget.original ?? widget.draft)!.quote
         : p.text.substring(p.start, p.end);
-    return PopScope<bool>(
+    final split = widget.sidebar != null && displayOf(context).split;
+    final editor = PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
         if (!did) leave();
@@ -124,8 +247,24 @@ class _AnnotationEditor extends State<AnnotationEditor> {
             icon: const Icon(Icons.close),
             onPressed: leave,
           ),
-          title: Text(p == null ? 'Edit note' : 'New note'),
+          titleSpacing: 0,
+          title: Text(
+            format != EntryFormat.note
+                ? format.label
+                : widget.original != null
+                ? 'Edit note'
+                : 'New note',
+            style: type(17, bold: true),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
+            if (split)
+              IconButton(
+                tooltip: collapsed ? 'Show notes' : 'Hide notes',
+                onPressed: () => setState(() => collapsed = !collapsed),
+                icon: const Icon(Icons.view_sidebar_outlined),
+              ),
             IconButton(
               tooltip: 'Undo',
               onPressed: saving
@@ -134,6 +273,30 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                   ? history.undo
                   : manuscript.undo,
               icon: const Icon(Icons.undo),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Note options',
+              enabled: !saving,
+              onSelected: option,
+              itemBuilder: (_) => [
+                for (final f in EntryFormat.values)
+                  CheckedPopupMenuItem(
+                    value: f.name,
+                    checked: f == format,
+                    child: Text(f.label),
+                  ),
+                if (widget.original != null) ...[
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'History',
+                    child: Text('Version history'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'Delete',
+                    child: Text('Delete note'),
+                  ),
+                ],
+              ],
             ),
             TextButton(
               onPressed: saving ? null : save,
@@ -148,31 +311,24 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: accessible
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    ? ListView(
                         children: [
-                          gap(20),
-                          text(
-                            '“$quote”',
-                            22,
-                            book: true,
-                            color: muted,
-                            lines: 4,
-                          ),
-                          gap(18),
-                          Expanded(
-                            child: TextField(
-                              undoController: history,
-                              controller: field,
-                              enabled: !saving,
-                              expands: true,
-                              maxLines: null,
-                              textAlignVertical: TextAlignVertical.top,
-                              style: type(19, height: 1.48),
-                              decoration: const InputDecoration(
-                                labelText: 'Note text',
-                                alignLabelWithHint: true,
-                              ),
+                          header(quote),
+                          TextField(
+                            undoController: history,
+                            controller: field,
+                            enabled: !saving,
+                            minLines: 5,
+                            maxLines: null,
+                            textAlignVertical: TextAlignVertical.top,
+                            style: type(19, height: 1.48),
+                            decoration: InputDecoration(
+                              labelText: switch (format) {
+                                EntryFormat.note => 'Note text',
+                                EntryFormat.flashcard => 'Answer',
+                                EntryFormat.reflection => 'Why it matters',
+                              },
+                              alignLabelWithHint: true,
                             ),
                           ),
                         ],
@@ -183,21 +339,27 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                         scroll,
                         (_) {},
                         editable: !saving,
-                        header: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 22),
-                          child: text(
-                            '“$quote”',
-                            23,
-                            book: true,
-                            color: muted,
-                            lines: 6,
-                          ),
-                        ),
+                        header: header(quote),
                       ),
               ),
             ),
           ),
         ),
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): save,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): save,
+      },
+      child: Row(
+        children: [
+          if (split && !collapsed) ...[
+            SizedBox(width: 286, child: widget.sidebar!(canLeave)),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(key: const ValueKey('editor'), child: editor),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../data/notebook.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/api.dart';
@@ -12,6 +13,7 @@ class LibrarySession extends ChangeNotifier {
   final ReaderIdentity reader;
   Api get api => access.api;
   late final catalog = Catalog(api);
+  late final notebook = Notebook(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
   late Future<Discovery> home = Discovery.load(api);

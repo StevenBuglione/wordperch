@@ -11,7 +11,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
-Api fixture({bool ask = true, bool tv = false}) {
+Api fixture({bool ask = true, bool tv = false, List<Json> entries = const []}) {
   final book = {
     'title': 'The Lantern',
     'id': 'test',
@@ -88,7 +88,13 @@ Api fixture({bool ask = true, bool tv = false}) {
         },
         'editions/e/blocks/b' => {'text': text, 'descriptor': block},
         'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},
-        'notebook' => {'notes': <Json>[]},
+        'notebook' => {'notes': entries},
+        'books/test/notes' => {'notes': entries},
+        'notes/n/revisions' => {
+          'revisions': [...entries],
+        },
+        'notes/suggestions' => {'suggestions': <Json>[]},
+        'note-drafts' => {'drafts': <Json>[]},
         _ => throw StateError('Unexpected $path'),
       };
       return http.Response(jsonEncode(data), 200);

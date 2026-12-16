@@ -186,7 +186,17 @@ class _PageBody extends State<PageBody> {
                           () => turn(false),
                           flat: true,
                         ),
-                        if (selected != null && !selected.isCollapsed)
+                        if (d.couch)
+                          action(
+                            'Finish on phone',
+                            Icons.send_to_mobile,
+                            annotate,
+                            flat: true,
+                            tv: true,
+                          ),
+                        if (selected != null &&
+                            !selected.isCollapsed &&
+                            !d.couch)
                           action(
                             'Add note',
                             Icons.edit_note,

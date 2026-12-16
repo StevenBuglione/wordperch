@@ -16,6 +16,8 @@ Operation forDisplay(Operation operation) {
     Operation.bookCover => Operation.getDisplayCoversId,
     Operation.readerBookDetail => Operation.displayBookDetail,
     Operation.readerBookNotes => Operation.displayBookNotes,
+    Operation.readerGradeCard => Operation.displayGradeCard,
+    Operation.readerHighlights => Operation.displayHighlights,
     Operation.readerNotebook => Operation.displayNotebook,
     Operation.readerAddNote => Operation.postDisplayBooksIdNotes,
     Operation.readerPreferences => Operation.displayPreferences,

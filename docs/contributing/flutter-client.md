@@ -41,7 +41,7 @@ python3 tests/integration/flutter_reader.py
 
 The reader uses the same origin and server path prefix as its web host. The build stages a separate web shell, excludes the sample jackets and never copies the comparison controls or Kotlin renders. The server checks the reader marker and the local CanvasKit distribution before startup. Existing installations can still use the Kotlin distribution during qualification.
 
-The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. Both sessions reload the saved place. The browser accessibility test edits a plain-text annotation and verifies the other browser receives it, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
+The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. Both sessions reload the saved place. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
 
 ## Code map
 
@@ -49,6 +49,9 @@ The browser test signs into the same synthetic account twice. It opens a generat
 - `lib/reader/workspace.dart` and `library_session.dart` hold the active destinations and scoped image cache. Discovery ignores unread recommendations when choosing a resume hero.
 - `reading_session.dart`, `page_layout.dart` and `lib/data/reading_journal.dart` separate layout, explicit playback, UTF-16 anchors, minimum reading time and serialized writes. A conflicting save asks which location to keep.
 - `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Rich document persistence still needs its own contract.
+- `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. A wide screen can hide the note list during browsing or writing. The TV can send a passage to the signed-in reader’s drafts.
+- `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. Offline persistence of grades is still outstanding.
+- `data/notebook.dart` provides draft handoff, history restoration, review, suggestions and placement. The synthetic contract probe verifies a paired TV draft completed on the phone, revision conflicts, stale grades and device revocation. The two editor paths have layout and input tests including the landscape keyboard.
 - `ask_controller.dart` uses the server’s conversation service. Opening the page requests no generation. Qualification of provider sign-in, model execution, streaming, voice and rich answers remains separate.
 
 The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, physical devices, downloads, offline recovery, account management, setup and administration are still in progress.
