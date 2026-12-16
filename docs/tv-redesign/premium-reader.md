@@ -1,6 +1,8 @@
 # WordPerch 2.0 experience goal
 
-Start with the [UI handoff](ux-lockdown-handoff.md) and [screen map](../../ui/screens/README.md). The production screens live in `ui/screens`, with shared interaction and glass in `ui/kit` and springs in `ui/tokens`. The Playground mounts the same Compose screens.
+This handoff records the Kotlin implementation. For the Flutter port, use the [Playground guide](../../apps/flutter/README.md) and [client checks](../contributing/flutter-client.md). The Kotlin sources linked below refer to the shipping baseline.
+
+Start with the [UI handoff](ux-lockdown-handoff.md) and [screen map](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/README.md). The production screens live in `ui/screens`, with shared interaction and glass in `ui/kit` and springs in `ui/tokens`. The Playground mounts the same Compose screens.
 
 **Make WordPerch feel like the Apple TV of reading.** A reader should recognize the same book, position and choices on every display. The artwork, type, light and movement should make the next action clear. Respect how much information each display can show and which inputs are available.
 

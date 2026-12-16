@@ -64,7 +64,7 @@ def run(directory):
     def check(*command):
         subprocess.run(command, cwd=directory, check=True)
 
-    check(sys.executable, "-I", "-m", "unittest", "discover", "-s", "tests/integration", "-p", "test_release.py")
+    check(sys.executable, "-I", "-m", "unittest", "discover", "-s", "tests/integration", "-q")
     check("node", "design/brand/export.mjs", "--check")
     check("node", "tools/design/export-app-icons.mjs", "--check")
     check("node", "--test", "tests/integration/app_assets.test.mjs")
@@ -87,7 +87,6 @@ def run(directory):
     check("tools/dev/flutter-reader", "--voice-lab")
     check("tools/dev/flutter-approval")
     check("tools/dev/flutter-native", "android")
-    check(sys.executable, "-I", "tests/integration/test_dev_stack.py")
     verify_web(directory)
     check(sys.executable, "tests/integration/flutter_install.py")
     for engine in ("chromium", "webkit", "firefox"):

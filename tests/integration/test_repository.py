@@ -15,6 +15,11 @@ ROOT = Path(__file__).resolve().parents[2]
 class RepositoryTest(unittest.TestCase):
     def test_gradle_projects_have_build_files(self):
         settings = (ROOT / "settings.gradle.kts").read_text()
+        legacy = ROOT / "ui/clients.settings.gradle.kts"
+        self.assertEqual(legacy.is_file(), (ROOT / "apps/web-kmp/build.gradle.kts").is_file())
+        if legacy.is_file():
+            self.assertIn('file("ui/clients.settings.gradle.kts")', settings)
+            settings += "\n" + legacy.read_text()
         for group in re.findall(r"^[ \t]*include\(([^)]*)\)", settings, re.MULTILINE):
             for project in re.findall(r'":([^"]+)"', group):
                 with self.subTest(project=project):

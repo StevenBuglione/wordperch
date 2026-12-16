@@ -23,9 +23,9 @@ dependencyResolutionManagement {
 
 // Keep the Kotlin server and connector buildable without the old client sources.
 include(":apps:connector")
-if (!providers.gradleProperty("wordperch.serverOnly").orNull.toBoolean()) {
-    include(":apps:android", ":apps:web-kmp", ":apps:personal")
-    include(":ui:tokens", ":ui:kit", ":ui:screens", ":ui:catalog")
+val composeClients = file("ui/clients.settings.gradle.kts")
+if (composeClients.isFile && !providers.gradleProperty("wordperch.serverOnly").orNull.toBoolean()) {
+    apply(from = composeClients)
 }
 
 // Shared logic, API access and JVM Intelligence contracts.

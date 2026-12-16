@@ -202,7 +202,7 @@ None of these pages addresses a kept developer test profile specifically. This e
 | A kept developer lab sign-in reaching a server, release or household build. Lab servers get a temporary `HOME`. The server ignores a host Codex CLI. Voice is off without its loopback switch. The household update refuses previews. | [`PreviewSwitchTest`](../../../services/server/src/test/kotlin/wordperch/server/PreviewSwitchTest.kt), [`test_household.py`](../../../tests/integration/test_household.py). Profile refusal and `--sign-out` tests arrive with the #54 profile. |
 | Reading and source-only study after the personal route is switched off. | [`personal_passage.py`](../../../tests/integration/personal_passage.py) after-disconnect run, [`intelligence_demo.py --trial`](../../../tests/integration/intelligence_demo.py) |
 
-**Not automated.** The Android `accounts()` gate for release builds and TV, and the browser offer check in [`WebAccounts.kt`](../../../ui/screens/src/wasmJsMain/kotlin/wordperch/ui/screens/WebAccounts.kt), are enforced in code and covered by the [dashboard checks](personal-accounts.md#dashboard-checks). Neither has a dedicated unit test.
+**Not automated.** The Android `accounts()` gate for release builds and TV, and the browser offer check in [`WebAccounts.kt`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/src/wasmJsMain/kotlin/wordperch/ui/screens/WebAccounts.kt), are enforced in code and covered by the [dashboard checks](personal-accounts.md#dashboard-checks). Neither has a dedicated unit test.
 
 ## Needs provider clarification
 

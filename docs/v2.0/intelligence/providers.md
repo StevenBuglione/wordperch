@@ -161,7 +161,7 @@ The developer lab for it is a separate `src/lab` run.
 - latency from the phone through the server;
 - each device's microphone and speaker on real hardware.
 
-**On the devices.** The reader's own Talk panel ([#55](https://github.com/StevenBuglione/wordperch/issues/55)) shows Talk only while `GET /api/v2/me/voice` says this reader may use it, and never on a TV. [`ServerVoice`](../../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/voice/ServerVoice.kt) turns its Speak, Stop, text-only and End into the session's frames, with the apps' own client (`WordPerchClient.talk`). The microphone is opened only for a listening window and closed when the sentence is heard, on Stop or End, and the panel shows “Microphone on” while it is live. Each device supplies 24 kHz 16-bit mono audio:
+**On the devices.** The reader's own Talk panel ([#55](https://github.com/StevenBuglione/wordperch/issues/55)) shows Talk only while `GET /api/v2/me/voice` says this reader may use it, and never on a TV. [`ServerVoice`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/src/commonMain/kotlin/wordperch/ui/screens/voice/ServerVoice.kt) turns its Speak, Stop, text-only and End into the session's frames, with the apps' own client (`WordPerchClient.talk`). The microphone is opened only for a listening window and closed when the sentence is heard, on Stop or End, and the panel shows “Microphone on” while it is live. Each device supplies 24 kHz 16-bit mono audio:
 
 - iPhone and iPad: AVAudioEngine in the voice-chat mode, with iOS's microphone permission and its explanation;
 - Android phones and tablets: `AudioRecord` at 48 kHz, halved to 24 kHz, and `AudioTrack`, with the microphone permission asked for on the first Speak;

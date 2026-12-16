@@ -14,7 +14,7 @@ Run `./tools/dev/setup-hooks` once per clone with Lefthook 2.1+ and Python 3 ins
 
 ## Work in parallel
 
-Run each backlog item in its own worktree with `tools/dev/task start <issue> --claim`, and remove it with `tools/dev/task finish <issue>` once its commits are on `main`. Skip issues already In progress. Hold `tools/dev/lock <name>` for any command that uses an emulator, the paired TV or iPhone, the Mac or the household install. Use `:ui:catalog:renderParallel` for full screen renders. Send builds to other machines only through `tools/dev/remote` and the private inventory it reads, and never commit that inventory's hostnames or addresses. Start authorized household releases with `tools/release/household-detached`, never from a development checkout. See [Working on several items at once](docs/contributing/parallel-work.md).
+Run each backlog item in its own worktree with `tools/dev/task start <issue> --claim`, and remove it with `tools/dev/task finish <issue>` once its commits are on `main`. Skip issues already In progress. Hold `tools/dev/lock <name>` for any command that uses an emulator, the paired TV or iPhone, the Mac or the household install. For comparisons, run `tools/dev/flutter-review build`. It runs `:ui:catalog:renderParallel` on the frozen Kotlin reference. Send builds to other machines only through `tools/dev/remote` and the private inventory it reads, and never commit that inventory's hostnames or addresses. Start authorized household releases with `tools/release/household-detached`, never from a development checkout. See [Working on several items at once](docs/contributing/parallel-work.md).
 
 ## Finish and publish completed work
 
@@ -31,18 +31,18 @@ For WordPerch Intelligence, read the [current implementation and verification re
 
 Automated tests never use a real account. Every Gradle `Test` task and every Python test runs in a sealed temporary home. Keys, keyring access and real lab profiles are removed. Labs refuse to start inside a test. Keep this isolation, and import `sealed_tests` first in every new `test_*.py`. Live labs are manual and need the owner's approval for each run. They run outside the test tasks. See [Tests never use a real account](docs/v2.0/intelligence/provider-lab.md#tests-never-use-a-real-account).
 
-For reader changes, start with the [UI handoff](docs/tv-redesign/ux-lockdown-handoff.md) and [Compose packages](ui/screens/README.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
+For reader changes, start with the [Flutter code map](docs/contributing/README.md#find-the-code) and [Kotlin behavior reference](docs/tv-redesign/ux-lockdown-handoff.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
 ## WordPerch UI and web ownership
 
 The owner approved the [Flutter migration](docs/contributing/flutter-migration.md) beyond the #250 comparison. Implement the replacement UI in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Keep the Kotlin design baseline pinned at `0fc2f152` and use main for production behavior. Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the comparison. Keep the Playground synthetic. Preserve the Kotlin service and database migrations.
 
-The only supported production web client is [`apps/web-kmp`](apps/web-kmp), built with Kotlin/Wasm and Compose Multiplatform. This includes the reader, setup, administration and Intelligence. The server serves it at `/reader/`. Use this rule whenever an older plan, audit or generated instruction disagrees.
+The shipping Kotlin reader remains the production reference until the owner accepts the migration. Preserve its rollback builds. The Kotlin server continues to serve `/reader/`. Keep distribution, live provider qualification and device installation separate from port work.
 
-- Implement shared screens in `ui/screens`, reusable controls in `ui/kit`, design tokens in `ui/tokens` and client behavior in `shared/client`. The browser, Android phone/tablet/TV and iPhone/iPad share the Compose UI. Keep browser integration in the Wasm source sets and web host.
-- Use `ui/catalog` for the desktop Playground and screenshot review. Verify browser-specific behavior in the production Wasm build as well.
-- Keep reading and study rules in `shared/core`. The Kotlin server in `services/server` owns durable state. Keep previously applied database migrations intact so existing libraries can upgrade. Keep prior applications, gateways and their build tooling in Git history.
-- Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
-- Build and check the browser distribution with `./gradlew :apps:web-kmp:verifyWebDistribution`. Use `tools/dev/gradlew` on the NixOS workstation. For shared UI changes run `:ui:kit:desktopTest`, `:ui:screens:desktopTest` and the relevant [Playground checks](docs/tv-redesign/ux-lockdown-handoff.md).
+- Port existing functionality only. Keep simulated behavior in the Playground. Use AppFlowy Editor for the existing Notebook editor.
+- Put reader screens in `apps/flutter/lib/reader`, reusable widgets in the Flutter kit and `lib/ui`, deterministic rules in `lib/domain` and API adapters in `lib/data`. Use `apps/flutter/web_reader` for browser integration and the native hosts for platform bridges.
+- Keep the Kotlin server, shared contracts, API formats, account boundaries and database migrations intact. Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
+- Build the reader with `tools/dev/flutter-reader`. Exercise it against an isolated server with `./tools/verify household --flutter` after the [sample build](docs/contributing/README.md#run-a-sample-library). Follow the [client verification guide](docs/contributing/flutter-client.md) for browser, accessibility, native device and upgrade tests.
+- Use `tools/dev/gradlew` on the NixOS workstation. While the old hosts are present, `-Pwordperch.serverOnly=true` omits the Kotlin UI projects. Use `:apps:web-kmp:verifyWebDistribution` only for the original Kotlin distribution. Keep the frozen Kotlin Playground in its separate checkout.
 
 See [the contributor guide](docs/contributing/README.md#wordperch-20) for the production output, local server and other platform checks.
