@@ -17,7 +17,10 @@ def verify(browser, fixture, count, width, height):
             comic = fixture.startswith("comics/")
             if text:
                 click(page, "Display")
-                click(page, "Original pages")
+                # The decoded PDF image and its text hit boxes arrive independently.
+                with page.expect_response(lambda r: r.url.endswith("/words")) as words:
+                    click(page, "Original pages")
+                assert words.value.ok and words.value.json()["words"]
                 expect(button(page, "Text view")).to_be_visible()
             expect(page.get_by_role("img", name=f"Page 1 of {count}", exact=True)).to_be_visible()
             if text:

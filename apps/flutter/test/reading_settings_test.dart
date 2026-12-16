@@ -61,7 +61,16 @@ void main() {
       expect(c.get('theme'), 'graphite');
       expect(c.scale, 1.25);
       expect(c.customized, isFalse);
-      expect(values['reader.layout@a'], 'scroll');
+      expect(values['reader.layout'], 'scroll');
+      expect(values.containsKey('reader.layout@a'), isFalse);
+      expect(c.paged, isFalse);
+      expect(c.columns, 2);
+      a.set('columns', '1');
+      a.set('layout', 'pages');
+      final grid = await open('a');
+      expect(grid.columns, 1);
+      expect(grid.paged, isTrue);
+      expect((await open('b')).paged, isFalse);
       expect(values.containsKey('reader.theme@a'), isFalse);
       final other = await open('b');
       expect(other.get('theme'), 'paper');

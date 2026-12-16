@@ -3,6 +3,7 @@ import 'i18n/language.dart';
 import 'passage_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'chapter_surface.dart';
+import 'chapter_scroll.dart';
 import '../data/word_lookup.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -46,6 +47,27 @@ class _PageBody extends State<PageBody> {
   TextSelection? selection;
   (String, int, int)? selectedPage;
   Timer? _visible;
+  (String, int, int)? _seen;
+  void expose(ReadingSession r, ReadRange visible) {
+    r.visiblePage = visible;
+    final target = (r.href, visible.start, visible.end);
+    if (_seen == target) return;
+    _seen = target;
+    _visible?.cancel();
+    _visible = Timer(const Duration(milliseconds: 650), () {
+      if (!mounted ||
+          r.focus ||
+          r.href != target.$1 ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      if (r.offset >= visible.start && r.offset < visible.end) {
+        unawaited(r.journal.observe(r.href, r.text, r.offset, visible.end));
+      }
+    });
+  }
+
   double drag = 0;
   int origin = 0;
   @override
@@ -61,6 +83,7 @@ class _PageBody extends State<PageBody> {
       r.visiblePage = wordAt(r.text, r.offset)?.sentence;
       _visible?.cancel();
       selectedPage = null;
+      _seen = null;
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: r.toggle,
@@ -87,17 +110,33 @@ class _PageBody extends State<PageBody> {
       );
     }
     final look = r.look, ink = pageInk(r);
+    final continuous = !d.couch && !look.paged;
+    final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2
+        ? 2
+        : 1;
+    const gutter = 64.0;
+    final inset = d.couch
+        ? look.inset(38)
+        : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final normal = type(
       (d.couch
               ? 34.0
               : d.mobile
+              ? 19.0
+              : d.w >= 1100
               ? 21.0
-              : 25.0) *
+              : 22.0) *
           look.scale,
       book: look.serif,
       bold: MediaQuery.boldTextOf(context),
       color: ink,
-      height: 1.47 * look.spacing,
+      height:
+          (d.couch
+              ? 1.47
+              : d.mobile
+              ? 31 / 19
+              : 1.6) *
+          look.spacing,
     );
     final style = normal.copyWith(
       fontFamily: r.pageFamily,
@@ -107,21 +146,29 @@ class _PageBody extends State<PageBody> {
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: d.couch ? 1250 : 798),
+        constraints: BoxConstraints(
+          maxWidth: d.couch
+              ? 1250
+              : look.measure(d.mobile) * columns +
+                    (columns - 1) * gutter +
+                    2 * inset,
+        ),
         child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: look.inset(d.mobile ? 21 : 38).clamp(8, d.w * .22),
-          ),
+          padding: EdgeInsets.symmetric(horizontal: inset),
           child: LayoutBuilder(
             builder: (c, b) {
               if (b.maxHeight < 50 || b.maxWidth < 30) {
                 return const SizedBox.shrink();
               }
+              final size = Size(
+                (b.maxWidth - (columns - 1) * gutter) / columns,
+                b.maxHeight - 48,
+              );
               final old = layout;
               if (old == null ||
                   old.style != style ||
                   old.scaler != scaler ||
-                  old.size != Size(b.maxWidth, b.maxHeight - 48) ||
+                  old.size != size ||
                   old.markup != r.markup ||
                   old.dropCaps != look.dropCaps ||
                   old.justify != look.justify ||
@@ -130,38 +177,26 @@ class _PageBody extends State<PageBody> {
                   r.text,
                   style,
                   scaler,
-                  Size(b.maxWidth, b.maxHeight - 48),
+                  size,
                   markup: r.markup,
                   dropCaps: look.dropCaps,
                   justify: look.justify,
                 );
               }
-              final page = layout!.page(r.offset);
-              r.visiblePage = (start: page.start, end: page.end);
-              // Late markup or highlight responses can rebuild the layout while
-              // the same selectable page is still mounted. Keep its actions for
-              // as long as the underlying text range survives.
-              final visible = (r.href, page.start, page.end);
+              final current = layout!;
+              final page = current.page(r.offset, columns: columns);
+              final selectionBase = continuous ? 0 : page.start;
+              final selectionEnd = continuous ? r.text.length : page.end;
+              // Selections are relative to a spread, or to the entire chapter
+              // while scrolling. Late markup must not change their anchors.
+              final visible = (r.href, selectionBase, selectionEnd);
               if (selectedPage != visible) {
                 selection = null;
                 selectedPage = visible;
-                _visible?.cancel();
-                _visible = Timer(const Duration(milliseconds: 650), () {
-                  if (!mounted ||
-                      r.focus ||
-                      ModalRoute.of(context)?.isCurrent != true ||
-                      WidgetsBinding.instance.lifecycleState !=
-                          AppLifecycleState.resumed) {
-                    return;
-                  }
-                  if (r.offset >= page.start && r.offset < page.end) {
-                    unawaited(
-                      r.journal.observe(r.href, r.text, r.offset, page.end),
-                    );
-                  }
-                });
               }
+              if (!continuous) expose(r, (start: page.start, end: page.end));
               void turn(bool next) {
+                if (selection != null) setState(() => selection = null);
                 if (next) {
                   if (page.end < r.text.length) {
                     r.seek(page.end);
@@ -200,8 +235,8 @@ class _PageBody extends State<PageBody> {
                   return null;
                 }
                 return PickedWord.from(r.text, (
-                  start: page.start + s.start,
-                  end: page.start + s.end,
+                  start: selectionBase + s.start,
+                  end: selectionBase + s.end,
                 ));
               }
 
@@ -212,11 +247,11 @@ class _PageBody extends State<PageBody> {
                     selected.isValid &&
                     !selected.isCollapsed) {
                   widget.note((
-                    start: page.start + selected.start,
-                    end: page.start + selected.end,
+                    start: selectionBase + selected.start,
+                    end: selectionBase + selected.end,
                   ));
                 } else {
-                  widget.note((start: page.start, end: page.end));
+                  widget.note((start: selectionBase, end: selectionEnd));
                 }
               }
 
@@ -224,12 +259,12 @@ class _PageBody extends State<PageBody> {
                 if (value == null ||
                     !value.isValid ||
                     value.isCollapsed ||
-                    value.end > page.end - page.start) {
+                    value.end > selectionEnd - selectionBase) {
                   return [];
                 }
                 final range = (
-                  start: page.start + value.start,
-                  end: page.start + value.end,
+                  start: selectionBase + value.start,
+                  end: selectionBase + value.end,
                 );
                 if (!validOffsets(r.text, range.start, range.end)) return [];
                 final existing = r.markup?.overlap(range.start, range.end);
@@ -273,20 +308,21 @@ class _PageBody extends State<PageBody> {
               final tools = kIsWeb && !d.couch
                   ? actions(selected)
                   : const <PassageAction>[];
-              final surface = SizedBox(
+              Widget render(int start, int end) => SizedBox(
                 width: double.infinity,
                 child: ClipRect(
                   child: ChapterSurface(
                     reader: r,
-                    layout: layout!,
-                    start: page.start,
-                    end: page.end,
+                    layout: current,
+                    start: start,
+                    end: end,
                     buildText: (from, to) {
                       TextSelection relative(TextSelection s) => !s.isValid
                           ? s
                           : s.copyWith(
-                              baseOffset: s.baseOffset + from - page.start,
-                              extentOffset: s.extentOffset + from - page.start,
+                              baseOffset: s.baseOffset + from - selectionBase,
+                              extentOffset:
+                                  s.extentOffset + from - selectionBase,
                             );
                       final hint = r.markup?.highlighted(
                         from,
@@ -294,7 +330,7 @@ class _PageBody extends State<PageBody> {
                         full: r.look.enabled('detail'),
                       );
                       final passage = SelectableText.rich(
-                        layout!.span(from, to),
+                        current.span(from, to),
                         key: ValueKey((r.href, from, to)),
                         style: style,
                         textAlign: look.justify
@@ -331,6 +367,39 @@ class _PageBody extends State<PageBody> {
                   ),
                 ),
               );
+              Widget spread() {
+                if (columns == 1) return render(page.start, page.end);
+                final cut = current.page(page.start).end;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: render(page.start, cut)),
+                    const SizedBox(width: gutter),
+                    Expanded(
+                      child: cut < page.end
+                          ? render(cut, page.end)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                );
+              }
+
+              final tailContent = KeyedSubtree(key: tail, child: widget.end);
+              final surface = continuous
+                  ? ChapterScroll(current, r.offset, render, tailContent, (
+                      range,
+                      moved,
+                    ) {
+                      final highlighted = selection;
+                      if (highlighted != null &&
+                          (highlighted.end <= range.start ||
+                              highlighted.start >= range.end)) {
+                        setState(() => selection = null);
+                      }
+                      if (moved && r.offset != range.start) r.seek(range.start);
+                      expose(r, range);
+                    }, key: ValueKey((r.href, current)))
+                  : spread();
               final content = GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: (s) {
@@ -341,7 +410,7 @@ class _PageBody extends State<PageBody> {
                 child: Column(
                   children: [
                     Expanded(
-                      child: page.end == r.text.length
+                      child: !continuous && page.end == r.text.length
                           ? SingleChildScrollView(
                               key: ValueKey((r.href, page.start)),
                               primary: false,
@@ -353,7 +422,7 @@ class _PageBody extends State<PageBody> {
                                     ),
                                     child: surface,
                                   ),
-                                  KeyedSubtree(key: tail, child: widget.end),
+                                  tailContent,
                                 ],
                               ),
                             )

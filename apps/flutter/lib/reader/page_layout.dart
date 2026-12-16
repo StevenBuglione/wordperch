@@ -104,16 +104,23 @@ class PageLayout {
     textScaler: scaler,
   )..layout(maxWidth: math.max(1, size.width - 1));
 
-  ({int start, int end, int previous}) page(int position) {
+  ({int start, int end, int previous}) page(int position, {int columns = 1}) {
+    assert(columns == 1 || columns == 2);
     if (source.isEmpty) return (start: 0, end: 0, previous: 0);
     while (_breaks.last <= position && _breaks.last < source.length) {
       _breaks.add(_next(_breaks.last));
     }
-    final i = _breaks.lastIndexWhere((v) => v <= position && v < source.length);
+    final index = _breaks.lastIndexWhere(
+      (v) => v <= position && v < source.length,
+    );
+    final i = index - index % columns;
+    while (_breaks.length <= i + columns && _breaks.last < source.length) {
+      _breaks.add(_next(_breaks.last));
+    }
     return (
       start: _breaks[i],
-      end: _breaks[i + 1],
-      previous: _breaks[math.max(0, i - 1)],
+      end: _breaks[math.min(i + columns, _breaks.length - 1)],
+      previous: _breaks[math.max(0, i - columns)],
     );
   }
 }

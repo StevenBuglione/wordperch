@@ -273,6 +273,10 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 ## Ebook layout
 
+The reader uses the existing `reader.layout` and `reader.columns` preferences and their book overrides. Scroll is the default. Pages uses a single column below 980 logical pixels and can show two at or above that threshold, separated by 64 logical pixels. The paired TV keeps remote-driven pages. Layout changes remeasure text without rewriting the UTF-16 position. Scrolling stops at the end of the chapter.
+
+Run `python3 tests/integration/flutter_layout.py` against the isolated release build. It drives the mouse wheel, switches to Pages, rotates the viewport, selects one column and returns to Scroll in Chromium and WebKit. The widget tests exercise all twelve presets and check the exact offsets on either side of the breakpoint. Browser rotation is a resize check. Physical gestures, large-book performance and assistive technologies still need device testing.
+
 `python3 tests/integration/flutter_markup.py` opens the checked-in EPUB, Kobo EPUB, FB2 and zipped FB2 fixtures. It follows footnotes and checks the illustrations served with the edition. The same source spans drive Flutter text measurement and selection. Footnote markers, emphasis, headings, chapter openings and saved highlights retain their original UTF-16 positions. Image requests stay on the reader or paired-display route for the current edition. The Kindle fixtures contain headers only and are not readable books.
 
 ## Finding a passage and X-Ray

@@ -176,6 +176,17 @@ class DisplayOptions extends StatelessWidget {
                   }, 'newsreader'),
             ),
           if (!r.focus) ...[
+            if (!displayOf(context).couch) ...[
+              choices(context.words.readerPageLayout, 'layout', {
+                'scroll': context.words.readerScroll,
+                'pages': context.words.readerPages,
+              }, 'scroll'),
+              if (look.paged && !displayOf(context).mobile)
+                choices(context.words.readerPages, 'columns', {
+                  '1': context.words.readerOne,
+                  '2': context.words.readerTwoSideBySide,
+                }, '2'),
+            ],
             SpacingOptions(look, r.adjust),
             choices(context.words.readerLayoutMargins, 'margins', const {
               'narrow': 'Narrow',

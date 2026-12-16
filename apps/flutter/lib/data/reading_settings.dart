@@ -51,6 +51,8 @@ class ReadingSettings {
     'font',
     'spacing',
     'margins',
+    'layout',
+    'columns',
     'justify',
     'dropCaps',
     'letters',
@@ -285,6 +287,20 @@ class ReadingSettings {
     return n != null && n >= low && n <= high ? n : fallback;
   }
 
+  bool get paged => get('layout') == 'pages';
+  int get columns => _number('columns', 1, 2, 2);
+  double measure(bool phone) => switch (get('margins')) {
+    'wide' => 520,
+    'narrow' => 760,
+    final value when double.tryParse(value ?? '')?.isFinite == true =>
+      (800 - 4 * inset(40)).clamp(480.0, 760.0),
+    _ => phone ? 680 : 600,
+  };
+  double pageMargin(bool phone) => switch (get('margins')) {
+    'wide' => phone ? 40 : 72,
+    'narrow' => phone ? 16 : 24,
+    _ => inset(phone ? 26 : 40),
+  };
   double get scale => _decimal('textScale', .5, 2, 1);
   double get spacing => switch (get('spacing')) {
     'compact' => .88,
