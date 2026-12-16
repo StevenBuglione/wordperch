@@ -49,7 +49,8 @@ def verify(browser, allow):
             expect(button(page, "Allow once")).to_have_count(0)
 
             @contextmanager
-            def interact(browser, request, live, highlight):
+            def interact(browser, request, live, highlight, *, flutter):
+                assert flutter
                 assert not live and not highlight and review == request
                 with review_window(browser, request, False, flutter=True) as dialog:
                     dialog.on("pageerror", lambda e: errors.append(e.name))
@@ -69,7 +70,7 @@ def verify(browser, allow):
                     yield dialog
 
             with patch.object(lab, "review_window", interact):
-                lab.prompt(browser, page, host, wp, reader, device, review)
+                lab.prompt(browser, page, host, wp, reader, device, review, flutter=True)
             assert host.receive() == "FINISHED"
             op = wp.request("intelligence/operations/" + body["operation"], session=reader)[0]
             if allow:

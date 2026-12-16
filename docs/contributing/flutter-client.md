@@ -108,6 +108,12 @@ python3 -I tools/dev/codex_voice_suite.py --offline --flutter
 
 The 13 offline cases use an empty account, a local media peer, synthetic speech and a disposable server. This verifies the UI and action contract. It cannot establish live recognition, account access, entitlement or cost. For private layout captures add an output directory to `python3 -I tools/dev/codex_voice_lab.py --flutter --offline`. Keep these outside Git. The separately packaged desktop voice launcher is an opt-in plan trial. Opening it is outside this offline procedure.
 
+### Desktop practice launchers
+
+`tools/dev/package-reader-preview --flutter` builds the isolated reader and confirmation window, prepares the existing JVM connector and writes four practice launchers under `apps/flutter/build/reader-preview`. They cover a highlight, a model choice, a second reader and a sample note. Both the launcher and the review window refuse live Flutter plan requests. Leave the Kotlin live qualification path in place.
+
+Use `tests/integration/flutter_approval.py`, `flutter_note_review.py`, `flutter_companion.py` and `flutter_companion_review.py` with Chromium and WebKit. The last check uses a separate cookie and window to request the sample. It verifies that only the requester receives the answer and that a late approval after cancellation cannot release it.
+
 ## Activity and book privacy
 
 The signed-in reader’s activity stream drives the badge in navigation or on phone Home and Chats. Preview tasks do not light it. Opening and dismissing Activity acknowledges finished work for this session. The panel offers only actions the task supports. A shared display uses its own cancellation route and cannot change private settings.
