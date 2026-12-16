@@ -10,7 +10,8 @@ from flutter_reader import accessible, button, click
 
 def open_note(page):
     page.get_by_role("button", name=re.compile("^Chapter 1 ")).first.click()
-    expect(button(page, "Close")).to_be_visible()
+    expect(button(page, "Read passage")).to_be_visible()
+    expect(button(page, "Practice")).to_be_visible()
     with page.expect_response("**/books/*/intelligence/run") as first:
         click(page, "Explain")
     assert first.value.ok
@@ -23,6 +24,8 @@ def verify(browser, models):
         page.on("pageerror", lambda e: errors.append(e.name))
         page.on("request", lambda r: writes.append(r.url.split("/")[-1])
                 if r.method == "POST" and "/intelligence/" in r.url else None)
+        if not models:
+            page.set_viewport_size({"width": 402, "height": 874})
         accessible(page)
         try:
             if models:
@@ -69,7 +72,7 @@ def verify(browser, models):
             expect(page.get_by_text("Saved", exact=True).last).to_be_visible()
             assert writes == ["prepare", "run"] * 2 + ["save", "restore", "restore"], writes
             click(page, "Done")
-            expect(button(page, "Test myself")).to_be_visible()
+            expect(button(page, "Practice")).to_be_visible()
             assert not errors
             print(browser.browser_type.name, review["model"], "approved, saved, cited, reopened without regeneration", flush=True)
         except Exception:
