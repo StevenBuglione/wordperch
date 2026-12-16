@@ -108,6 +108,7 @@ class VaultRow extends StatelessWidget {
               if (await showPage<bool>(
                     context,
                     _Detail(
+                      session,
                       ReaderVault(session.api, session.reader.id),
                       entry,
                       list,
@@ -122,7 +123,8 @@ class VaultRow extends StatelessWidget {
 }
 
 class _Detail extends StatefulWidget {
-  const _Detail(this.vault, this.entry, this.list);
+  const _Detail(this.session, this.vault, this.entry, this.list);
+  final LibrarySession session;
   final ReaderVault vault;
   final VaultEntry entry;
   final VaultList? list;
@@ -154,6 +156,7 @@ class _DetailState extends State<_Detail> {
       await widget.vault.remove(entry);
       if (kavita) {
         try {
+          await widget.session.alerts.forget(revoked: true);
           if (platformStore() case final store?) {
             await rememberOwner(store, null);
           }

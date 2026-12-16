@@ -96,6 +96,14 @@ The Notes and Highlights switch selects the reader’s notebook or the server’
 
 Run `tests/integration/flutter_highlights.py` for both browser engines, and the disposable TV check below for D-pad selection, passage opening and Back. The native share sheets require device interaction.
 
+## Device notifications
+
+Alerts on this device is separate from the account’s choices for new books, X-Ray guides and administrator replies. Changing the route alone never opens a permission prompt. The reader asks on the switch gesture, observes the previous device ID and last notification time, and registers only for routes that reach this device. Opening a book holds alerts unless the reader chose otherwise. Outside quiet hours, the latest three fresh items may alert. A paired TV never registers.
+
+The browser keeps the earlier worker’s Inbox target. Sign-out removes the server registration and browser subscription before clearing the session. A browser that never received permission skips subscription lookup. The local worker and offline shell stay under the existing reader origin.
+
+Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable Kotlin server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
+
 ## Connected accounts
 
 Settings → Connected accounts shows Kavita status for the active reader. The vault returns metadata. It never fills the password field. The server decides which slots accept a replacement and verifies Kavita account identity. Library removal requires confirmation and signs the reader out on all devices. Paired displays have a separate read-only endpoint.

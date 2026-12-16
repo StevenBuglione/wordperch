@@ -1,3 +1,4 @@
+import '../data/alerts/alerts.dart';
 import '../data/conversations.dart';
 import '../data/task_feed.dart';
 import '../data/reader_fonts.dart';
@@ -100,6 +101,7 @@ class LibrarySession extends ChangeNotifier {
   }
 
   late final account = ReaderAccount(api);
+  late final alerts = DeviceAlerts(account, reader.id);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
@@ -144,6 +146,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    alerts.dispose();
     _feed?.dispose();
     cancelReconnect?.call();
     downloads?.dispose();

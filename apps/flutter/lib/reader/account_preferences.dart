@@ -1,3 +1,4 @@
+import 'alert_controls.dart';
 import 'archive_actions.dart';
 import 'forget_book.dart';
 import 'package:flutter/material.dart';
@@ -84,6 +85,9 @@ class SyncedPreferences extends StatelessWidget {
             }
             await update(() async {
               final changed = await account.change(key, next);
+              if (key.startsWith('notify.')) {
+                await session.alerts.changed(changed);
+              }
               if (key == 'library.missingVolumes') session.refresh();
               return changed;
             });
@@ -122,11 +126,7 @@ class SyncedPreferences extends StatelessWidget {
               '22:00': '10 PM',
             }),
           ]),
-          text(
-            'These choices follow your account. Alerts and reminders require a device with notifications enabled. This preview doesn’t schedule them.',
-            15,
-            color: muted,
-          ),
+          AlertControls(session.alerts),
         ],
       );
     });

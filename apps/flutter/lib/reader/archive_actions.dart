@@ -65,6 +65,7 @@ class _ArchiveActions extends State<ArchiveActions> {
     setState(() => busy = true);
     try {
       await widget.session.api.deleteProfile();
+      await widget.session.alerts.forget(revoked: true);
       if (platformStore() case final store?) await rememberOwner(store, null);
       if (mounted) SessionHost.finish(context);
     } catch (e) {

@@ -55,6 +55,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     super.initState();
     places = Places(Bookmarks(widget.session.api, widget.book.id));
     WidgetsBinding.instance.addObserver(this);
+    if (!widget.session.offline && !widget.session.api.isDisplay) {
+      unawaited(widget.session.alerts.opened(widget.book.title));
+    }
     opened = open();
   }
 
@@ -108,6 +111,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.session.alerts.reading = false;
     tvPlaces?.dispose();
     widget.session.tv?.detach(reader);
     places.dispose();

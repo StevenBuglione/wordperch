@@ -206,6 +206,7 @@ class _Workspace extends State<Workspace> {
   @override
   void initState() {
     super.initState();
+    if (!session.api.isDisplay) unawaited(session.alerts.start());
     session.resumePending((message) {
       if (mounted) toast(context, message);
     });
@@ -354,12 +355,14 @@ class _Workspace extends State<Workspace> {
     }
     if (item == 'exit') {
       try {
+        await session.alerts.forget();
         await session.api.signOut();
         if (platformStore() case final store?) {
           await rememberOwner(store, null);
         }
         if (mounted) widget.exit();
       } catch (e) {
+        if (mounted) unawaited(session.alerts.retryAfterFailedExit());
         if (mounted) toast(context, humanError(e));
       }
     }

@@ -30,52 +30,58 @@ class Inbox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = session.account;
-    return AccountPanel<List<News>>('Inbox', account.inbox, (
-      c,
-      entries,
-      update,
-    ) {
-      if (entries.isEmpty) return const Notice('You’re caught up.');
-      return ListView.builder(
-        padding: const EdgeInsets.all(18),
-        itemCount: entries.length + 1,
-        itemBuilder: (c, i) {
-          if (i == 0) {
-            return entries.any((v) => v.unread)
-                ? Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => update(() async {
-                        await account.seen();
-                        return account.inbox();
-                      }),
-                      child: const Text('Mark all as read'),
-                    ),
-                  )
-                : const SizedBox.shrink();
-          }
-          final row = entries[i - 1], id = row.book;
-          return ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              vertical: 8,
-              horizontal: 6,
-            ),
-            leading: row.unread
-                ? const Icon(
-                    Icons.circle,
-                    size: 10,
-                    color: gold,
-                    semanticLabel: 'Unread',
-                  )
-                : const SizedBox(width: 10),
-            title: Text(row.title),
-            subtitle: Text(row.body),
-            trailing: id != null ? const Icon(Icons.chevron_right) : null,
-            onTap: id == null ? null : () => fromAccount(c, session, id, open),
-          );
-        },
-      );
-    });
+    return AccountPanel<List<News>>(
+      'Inbox',
+      () async {
+        final items = await account.inbox();
+        await session.alerts.raise(items);
+        return items;
+      },
+      (c, entries, update) {
+        if (entries.isEmpty) return const Notice('You’re caught up.');
+        return ListView.builder(
+          padding: const EdgeInsets.all(18),
+          itemCount: entries.length + 1,
+          itemBuilder: (c, i) {
+            if (i == 0) {
+              return entries.any((v) => v.unread)
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => update(() async {
+                          await account.seen();
+                          return account.inbox();
+                        }),
+                        child: const Text('Mark all as read'),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            }
+            final row = entries[i - 1], id = row.book;
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 8,
+                horizontal: 6,
+              ),
+              leading: row.unread
+                  ? const Icon(
+                      Icons.circle,
+                      size: 10,
+                      color: gold,
+                      semanticLabel: 'Unread',
+                    )
+                  : const SizedBox(width: 10),
+              title: Text(row.title),
+              subtitle: Text(row.body),
+              trailing: id != null ? const Icon(Icons.chevron_right) : null,
+              onTap: id == null
+                  ? null
+                  : () => fromAccount(c, session, id, open),
+            );
+          },
+        );
+      },
+    );
   }
 }
 

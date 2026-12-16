@@ -7,7 +7,7 @@ import sys
 root = Path(sys.argv[1])
 worker = root / "sw.js"
 paths = {
-    "index.html", "startup.js", "offline.js", "books.js", "voice.js",
+    "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js",
     "flutter_bootstrap.js", "main.dart.js",
 }
 paths.update(

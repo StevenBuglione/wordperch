@@ -5,13 +5,16 @@ typedef Values = Map<String, String>;
 class News {
   News.fromJson(Json json)
     : id = json['id'] as String,
+      at = json['at'] as int? ?? 0,
+      kind = json['kind'] as String? ?? '',
       title = json['title'] as String,
       book = json['bookId'] as String?,
       unread = json['unread'] == true,
       body = json['waitsFor'] == null
           ? json['body'] as String
           : 'Available after chapter ${json['waitsFor']}';
-  final String id, title, body;
+  final String id, title, body, kind;
+  final int at;
   final String? book;
   final bool unread;
 }
