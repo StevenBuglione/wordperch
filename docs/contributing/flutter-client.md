@@ -18,6 +18,12 @@ Reading speed changes time estimates. The Focus pace, Listen speed and player pr
 
 Run `flutter test test/reader_settings_test.dart` in `apps/flutter` for the twelve layout presets, speed isolation and TV focus. Use the release browser tests in `tests/integration` for sign-out, language, notifications, archives and credential boundaries.
 
+## Mobile browser startup
+
+After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_startup.py --flutter` with Playwright WebKit and repeat with `--chromium`. Set `CHROME_BIN` to the system Chromium executable when comparing with the original reader on a host without headless WebGL 2. Omit `--flutter` for that comparison.
+
+The Flutter host uses the existing light, dark and contrast preferences while it loads. It respects reduced motion. The recovery dialog covers missing WebAssembly, a lost graphics context and failed downloads of the guard, bootstrap or main script. A slow load can complete while the reader waits. A failed load requires an explicit retry. The test checks accessible focus, saved storage and painted pixels at phone sizes. An unrelated error after startup must leave the active book alone.
+
 ## First use and reading modes
 
 The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reader.textScale` in the original device store. Setup offers Page, Focus and Listen, three appearances and four text sizes. Paired TV sessions skip first use. The same choices are available under Settings → Reading.
