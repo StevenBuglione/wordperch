@@ -108,54 +108,6 @@ class ReadingTools extends StatelessWidget {
         ),
       ),
     );
-    final speed = Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        circle(
-          context.words.clientSlower,
-          Icons.remove,
-          () => r.paceStep(r.look.speedIndex - 1),
-          flat: true,
-        ),
-        action('${r.wpm} wpm', null, () => display(context), flat: true),
-        circle(
-          context.words.clientFaster,
-          Icons.add,
-          () => r.paceStep(r.look.speedIndex + 1),
-          flat: true,
-        ),
-      ],
-    );
-    final play = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        circle(
-          context.words.clientPreviousSentence,
-          Icons.skip_previous,
-          () => r.sentence(-1),
-          size: side,
-          flat: true,
-        ),
-        gap(12),
-        circle(
-          context.words.settingsPlay,
-          Icons.play_arrow_rounded,
-          r.toggle,
-          size: side + 14,
-          first: d.couch,
-          primary: true,
-        ),
-        gap(12),
-        circle(
-          context.words.clientNextSentence,
-          Icons.skip_next,
-          () => r.sentence(1),
-          size: side,
-          flat: true,
-        ),
-      ],
-    );
     return Padding(
       padding: EdgeInsets.only(bottom: d.short ? 4 : 12),
       child: Column(
@@ -171,22 +123,7 @@ class ReadingTools extends StatelessWidget {
                 lines: 1,
               ),
             ),
-          if (r.focus) ...[
-            if (!d.short || d.w < 620) ...[
-              play,
-              gap(8),
-              speed,
-              gap(10),
-            ] else
-              Row(
-                children: [
-                  Expanded(child: Center(child: speed)),
-                  play,
-                  Expanded(child: Center(child: tools)),
-                ],
-              ),
-          ],
-          if (!r.focus || !d.short || d.w < 620) tools,
+          tools,
         ],
       ),
     );

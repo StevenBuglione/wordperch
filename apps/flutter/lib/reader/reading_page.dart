@@ -363,6 +363,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !(askHost.currentState?.dismiss() ?? false)) {
+        final cancel = reader?.cancelSeek;
+        if (cancel != null) {
+          cancel();
+          return;
+        }
         if (controls) {
           hide();
           return;

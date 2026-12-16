@@ -36,6 +36,9 @@ class FocusPlayback {
   int get position => _line.length == 0 ? 0 : _line[_index].start;
   String get word => _line.sample(_index, count);
   String get context => _line.context(_index);
+  String contextAt(double? preview) => preview == null
+      ? context
+      : _line.context(_line.wordAt((_line.text.length * preview).round()));
   String preview(double fraction) =>
       _line.sample(_line.wordAt((_line.text.length * fraction).round()), count);
 

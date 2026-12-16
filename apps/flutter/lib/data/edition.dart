@@ -65,6 +65,12 @@ class Edition {
     chapters = List.unmodifiable(
       (data['sections'] as List).cast<Json>().map((s) => s['href'] as String),
     );
+    for (final s in (data['sections'] as List).cast<Json>()) {
+      final length = s['length'];
+      if (length is int && length >= 0) {
+        _displayLengths[s['href'] as String] = length;
+      }
+    }
     final section = data['href'] as String;
     if (!chapters.contains(section)) {
       throw const ApiFailure(409, 'edition_changed');
@@ -76,6 +82,9 @@ class Edition {
   final String id, title;
   final String? layout, placeNotice;
   final _sections = <String, List<Block>>{};
+  final _displayLengths = <String, int>{};
+  int? lengthOf(String href) =>
+      _sections[href]?.last.end ?? _displayLengths[href];
   late final List<String> chapters;
   List<Block> blocks(String href) => List.unmodifiable(_sections[href]!);
 }

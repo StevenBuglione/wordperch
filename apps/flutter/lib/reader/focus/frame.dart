@@ -1,3 +1,5 @@
+import 'progress.dart';
+import 'light.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -146,63 +148,71 @@ class _FocusFrameState extends State<FocusFrame> {
             slim: slim,
             stacked: stacked,
           );
-          final controls = Column(
-            key: lower,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (sentence && !accessible && height >= (stacked ? 740 : 620))
-                Padding(
-                  padding: EdgeInsets.only(bottom: compact ? 20 : 32),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 610),
-                    child: Text(
-                      r.playback.context,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: type(
-                        compact ? 17 : 21,
-                        book: true,
-                        color: muted,
-                        height: 1.35,
-                      ).copyWith(fontStyle: FontStyle.italic),
-                    ),
-                  ),
-                ),
-              if (stacked || width < 470) ...[
-                OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  spacing: slim ? 6 : 12,
-                  overflowSpacing: slim ? 6 : 12,
-                  children: [
-                    IntrinsicWidth(child: heading),
-                    tools,
-                  ],
-                ),
-                if (!stacked) transport,
-              ] else
-                Row(
-                  children: [
-                    Expanded(child: heading),
-                    gap(slim ? 6 : 12),
-                    transport,
-                    gap(slim ? 6 : 12),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: tools,
+          final controls = ProgressControls(
+            r,
+            (toggle, hide) => Column(
+              key: lower,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (sentence && !accessible && height >= (stacked ? 740 : 620))
+                  Padding(
+                    padding: EdgeInsets.only(bottom: compact ? 20 : 32),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 610),
+                      child: ValueListenableBuilder<double?>(
+                        valueListenable: preview,
+                        builder: (c, point, _) => Text(
+                          r.playback.contextAt(point),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: type(
+                            compact ? 17 : 21,
+                            book: true,
+                            color: muted,
+                            height: 1.35,
+                          ).copyWith(fontStyle: FontStyle.italic),
+                        ),
                       ),
                     ),
-                  ],
+                  ),
+                if (stacked || width < 470) ...[
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: slim ? 6 : 12,
+                    overflowSpacing: slim ? 6 : 12,
+                    children: [
+                      IntrinsicWidth(child: heading),
+                      tools,
+                    ],
+                  ),
+                  if (!stacked) transport,
+                ] else
+                  Row(
+                    children: [
+                      Expanded(child: heading),
+                      gap(slim ? 6 : 12),
+                      transport,
+                      gap(slim ? 6 : 12),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: tools,
+                        ),
+                      ),
+                    ],
+                  ),
+                PageTimeline(
+                  r,
+                  showLabel: elapsed,
+                  toggleInfo: toggle,
+                  hideInfo: hide,
+                  onPreview: (v) => preview.value = v,
                 ),
-              PageTimeline(
-                r,
-                showLabel: elapsed,
-                onPreview: (v) => preview.value = v,
-              ),
-              if (stacked) ...[gap(slim ? 6 : 16), transport],
-            ],
+                if (stacked) ...[gap(slim ? 6 : 16), transport],
+              ],
+            ),
           );
           return Stack(
             fit: StackFit.expand,
@@ -229,6 +239,9 @@ class _FocusFrameState extends State<FocusFrame> {
                       duration: visible ? Duration.zero : motion(context, 140),
                       child: Stack(
                         children: [
+                          Positioned.fill(
+                            child: PlayerLight(widget.session, widget.book.id),
+                          ),
                           Positioned(
                             left: side,
                             right: side,

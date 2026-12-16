@@ -11,12 +11,14 @@ class PageTimeline extends StatefulWidget {
   const PageTimeline(
     this.reader, {
     this.open,
+    this.toggleInfo,
+    this.hideInfo,
     this.onPreview,
     required this.showLabel,
     super.key,
   });
   final ReadingSession reader;
-  final VoidCallback? open;
+  final VoidCallback? open, toggleInfo, hideInfo;
   final ValueChanged<double?>? onPreview;
   final bool showLabel;
   @override
@@ -25,7 +27,6 @@ class PageTimeline extends StatefulWidget {
 
 class _PageTimeline extends State<PageTimeline> {
   double? preview;
-  bool info = false;
   void commit(double fraction) {
     final r = widget.reader;
     var at = (fraction * r.text.length).round().clamp(0, r.text.length);
@@ -34,7 +35,7 @@ class _PageTimeline extends State<PageTimeline> {
     widget.onPreview?.call(null);
     setState(() {
       preview = null;
-      info = false;
+      widget.hideInfo?.call();
     });
   }
 
@@ -94,32 +95,11 @@ class _PageTimeline extends State<PageTimeline> {
         void move(double x) => setState(() {
           preview = (x / box.maxWidth).clamp(0.0, 1.0);
           widget.onPreview?.call(preview);
-          info = false;
+          widget.hideInfo?.call();
         });
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (info && preview == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 22,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      left.chapter == null
-                          ? words.readerChapterLine(percent)
-                          : words.readerChapterLineMinutesLeft(
-                              percent,
-                              left.chapter,
-                            ),
-                    ),
-                    if (left.book != null)
-                      Text(words.readerDurationMinutes(left.book)),
-                  ],
-                ),
-              ),
             Semantics(
               container: true,
               slider: true,
@@ -131,7 +111,7 @@ class _PageTimeline extends State<PageTimeline> {
                   : words.clientChapterProgress,
               onIncrease: () => commit(fraction + .05),
               onDecrease: () => commit(fraction - .05),
-              onTap: () => setState(() => info = !info),
+              onTap: widget.toggleInfo,
               child: ExcludeSemantics(
                 child: Listener(
                   onPointerCancel: (_) {
@@ -142,7 +122,7 @@ class _PageTimeline extends State<PageTimeline> {
                   },
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => info = !info),
+                    onTap: widget.toggleInfo,
                     onHorizontalDragStart: (s) => move(s.localPosition.dx),
                     onHorizontalDragUpdate: (e) => move(e.localPosition.dx),
                     onHorizontalDragEnd: (_) {

@@ -1,15 +1,14 @@
+import '../data/word_lookup.dart';
 import '../speech/dictation.dart';
 import 'i18n/language.dart';
 import 'passage_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'chapter_surface.dart';
 import 'chapter_scroll.dart';
-import '../data/word_lookup.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../domain/text_anchor.dart';
-import '../features/reader/word_stage.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'display_options.dart';
@@ -89,8 +88,6 @@ class _PageBody extends State<PageBody> {
     });
   }
 
-  double drag = 0;
-  int origin = 0;
   // Browser text shortcuts expect a native editable field. The chapter
   // is painted on a canvas, with a selection local to this text run.
   Future<void> copy(int from, int to, int base) async {
@@ -120,36 +117,6 @@ class _PageBody extends State<PageBody> {
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
-    if (r.focus) {
-      r.visiblePage = wordAt(r.text, r.offset)?.sentence;
-      _visible?.cancel();
-      selectedPage = null;
-      _seen = null;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: r.toggle,
-        onVerticalDragStart: (e) {
-          origin = e.localPosition.dx >= context.size!.width - 60
-              ? r.look.speedIndex
-              : -1;
-          drag = 0;
-        },
-        onVerticalDragUpdate: (e) {
-          drag += e.delta.dy;
-          if (origin >= 0 && drag.abs() > 20) {
-            r.paceStep(origin - (drag / 42).round());
-          }
-        },
-        onHorizontalDragEnd: (s) =>
-            r.sentence((s.primaryVelocity ?? 0) < 0 ? 1 : -1),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: PivotWord(d, r.word, r.prefs, serif: r.look.focusSerif),
-          ),
-        ),
-      );
-    }
     final look = r.look, ink = pageInk(r);
     final continuous = !d.couch && !look.paged;
     final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2

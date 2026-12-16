@@ -1,3 +1,4 @@
+import 'focus/progress.dart';
 import 'page_icons.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
@@ -299,37 +300,45 @@ class PageControls extends StatelessWidget {
                       },
                       child: SingleChildScrollView(
                         primary: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: PageHeading(
-                                    session,
-                                    book,
-                                    r,
-                                    quiet: false,
-                                  ),
-                                ),
-                                if (!below) ...[
+                        child: ProgressControls(
+                          r,
+                          (toggle, hideInfo) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
                                   Expanded(
-                                    child: Align(
-                                      alignment: Alignment.centerRight,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: actions,
-                                      ),
+                                    child: PageHeading(
+                                      session,
+                                      book,
+                                      r,
+                                      quiet: false,
                                     ),
                                   ),
-                                  gap(12),
+                                  if (!below) ...[
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: actions,
+                                        ),
+                                      ),
+                                    ),
+                                    gap(12),
+                                  ],
+                                  display(quiet: false),
                                 ],
-                                display(quiet: false),
-                              ],
-                            ),
-                            PageTimeline(r, showLabel: progress),
-                            if (below) ...[gap(slim ? 6 : 16), actions],
-                          ],
+                              ),
+                              PageTimeline(
+                                r,
+                                showLabel: progress,
+                                toggleInfo: toggle,
+                                hideInfo: hideInfo,
+                              ),
+                              if (below) ...[gap(slim ? 6 : 16), actions],
+                            ],
+                          ),
                         ),
                       ),
                     ),

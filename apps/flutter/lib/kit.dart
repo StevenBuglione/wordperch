@@ -76,11 +76,13 @@ class Press extends StatefulWidget {
     this.first = false,
     this.radius = 100,
     this.focusNode,
+    this.solidFocus = false,
   });
   final String name;
   final Widget child;
   final VoidCallback run;
   final FocusNode? focusNode;
+  final bool solidFocus;
   final double radius;
   final bool first;
   @override
@@ -144,7 +146,10 @@ class _PressState extends State<Press> {
               decoration: BoxDecoration(
                 color: over ? const Color(0x11ffffff) : null,
                 borderRadius: BorderRadius.circular(widget.radius),
-                border: focus
+                border:
+                    focus &&
+                        (!widget.solidFocus ||
+                            AccessScope.of(context)?.boldRing == true)
                     ? Border.all(
                         color: Tones.of(context).accent,
                         width: AccessScope.of(context)?.boldRing == true

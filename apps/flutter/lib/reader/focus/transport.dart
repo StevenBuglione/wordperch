@@ -35,7 +35,7 @@ class FocusTransport extends StatelessWidget {
             dimension: play,
             child: Center(
               child: CustomPaint(
-                painter: const _Play(),
+                painter: const PlayGlyph(),
                 size: Size.square(play * .65),
               ),
             ),
@@ -48,8 +48,9 @@ class FocusTransport extends StatelessWidget {
   }
 }
 
-class _Play extends CustomPainter {
-  const _Play();
+class PlayGlyph extends CustomPainter {
+  const PlayGlyph([this.color = white]);
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) {
     final d = size.shortestSide;
@@ -63,10 +64,10 @@ class _Play extends CustomPainter {
         ..lineTo(.33, .92)
         ..quadraticBezierTo(.18, 1, .18, .84)
         ..close(),
-      Paint()..color = white,
+      Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_Play oldDelegate) => false;
+  bool shouldRepaint(PlayGlyph oldDelegate) => color != oldDelegate.color;
 }

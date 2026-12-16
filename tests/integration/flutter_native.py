@@ -274,6 +274,49 @@ class Device:
             time.sleep(.5)
         raise AssertionError("Review stayed queued after restart")
 
+    def focus(self, reported):
+        self.tap("Reading mode")
+        self.tap("Focus")
+        self.wait("Play")
+        self.wait("Reading position", r"(?s).*Reading position.*")
+        reported(lambda n: n.get("mode") == "focus" and not n.get("playing"))
+
+        def capture(name):
+            path = NATIVE / "emulator" / ("focus-" + name + ".png")
+            path.write_bytes(self.adb("exec-out", "screencap", "-p"))
+
+        capture("paused")
+        self.keys("DPAD_CENTER")
+        reported(lambda n: n.get("mode") == "focus" and n.get("playing"))
+        capture("playing")
+        self.keys("DPAD_DOWN")
+        self.wait("Play")
+
+        def position():
+            value, item = self.wait("Reading position", r"(?s).*Reading position.*")
+            match = re.search(r"(\d+)%", item.get("text") or value)
+            if not match:
+                raise AssertionError("Missing chapter percent on TV position")
+            return int(match.group(1))
+
+        paused = position()
+        self.keys("DPAD_DOWN", "DPAD_RIGHT")
+        capture("seek")
+        pending = position()
+        self.keys("BACK")
+        capture("returned")
+        self.wait("Play")
+        restored = position()
+        if pending - paused not in (2, 3) or restored != paused:
+            raise AssertionError(("TV seek preview or cancellation", paused, pending, restored))
+        self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
+        self.wait("Speed, 350 wpm")
+        capture("more")
+        self.keys("BACK", "DPAD_DOWN", "DPAD_DOWN", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
+        self.wait("Close book")
+        reported(lambda n: n.get("mode") == "pages")
+        print("Verified TV Focus playback, remote seek cancellation, menu and page return", flush=True)
+
     def pair(self, book):
         self.launch()
         self.wait("Connect to your library")
@@ -349,6 +392,7 @@ class Device:
         self.wait("Book actions")
         self.keys("DPAD_CENTER")
         self.wait("Close book")
+        self.focus(reported)
         self.keys("BACK")
         self.wait("Book actions")
         print("Verified TV remote Library, details, cover return and reading", flush=True)

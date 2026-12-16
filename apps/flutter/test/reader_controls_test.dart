@@ -51,9 +51,14 @@ void main() {
         expect(t.getCenter(button('Display')).dx, greaterThan(d.w * .82));
         expect(t.getRect(body), origin);
         final timeline = find.byType(PageTimeline);
+        final originalTrack = t.getRect(timeline);
         await t.tap(timeline);
         await t.pumpAndSettle();
         expect(r.offset, 0);
+        expect(find.text('Book 0%'), findsOneWidget);
+        expect(t.getRect(timeline), originalTrack);
+        await t.pump(const Duration(seconds: 3));
+        expect(find.text('Book 0%'), findsNothing);
         final box = t.getRect(timeline);
         await t.dragFrom(
           Offset(box.left + 10, box.bottom - 22),

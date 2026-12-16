@@ -10,6 +10,7 @@ Future<void> focusMenu(
   BuildContext context,
   ReadingSession reader, {
   required bool more,
+  bool tv = false,
   required EdgeInsets inset,
 }) {
   final solid = AccessScope.opaque(context);
@@ -27,7 +28,7 @@ Future<void> focusMenu(
           begin: .78,
           end: 1.0,
         ).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-        alignment: more ? Alignment.topRight : Alignment.bottomRight,
+        alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
         child: child,
       ),
     ),
@@ -39,10 +40,10 @@ Future<void> focusMenu(
         child: Padding(
           padding: inset,
           child: Align(
-            alignment: more ? Alignment.topRight : Alignment.bottomRight,
+            alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
             child: ToneScope(
               Tones.dark,
-              child: _Menu(reader, more, solid, duration),
+              child: _Menu(reader, more, solid, duration, tv),
             ),
           ),
         ),
@@ -59,7 +60,8 @@ typedef _Row = ({
 });
 
 class _Menu extends StatefulWidget {
-  const _Menu(this.reader, this.more, this.solid, this.duration);
+  const _Menu(this.reader, this.more, this.solid, this.duration, this.tv);
+  final bool tv;
   final ReadingSession reader;
   final bool more, solid;
   final Duration duration;
@@ -68,7 +70,7 @@ class _Menu extends StatefulWidget {
 }
 
 class _MenuState extends State<_Menu> {
-  String? open;
+  String? open, last;
   double pull = 0;
   @override
   Widget build(BuildContext context) {
@@ -137,7 +139,9 @@ class _MenuState extends State<_Menu> {
               for (final entry in rows.entries)
                 _Line(
                   entry.value.title,
-                  () => setState(() => open = entry.key),
+                  () => setState(() => open = last = entry.key),
+                  tv: widget.tv,
+                  first: entry.key == (last ?? rows.keys.first),
                   value: entry.value.value,
                 )
             else ...[
@@ -145,12 +149,15 @@ class _MenuState extends State<_Menu> {
                 active.title,
                 () => setState(() => open = null),
                 back: true,
+                tv: widget.tv,
+                first: true,
               ),
               const Divider(height: 1, color: glass, indent: 14, endIndent: 14),
               for (final choice in active.options.entries)
                 _Line(
                   choice.value,
                   () => r.adjust(key!, choice.key),
+                  tv: widget.tv,
                   checked: active.selected == choice.key,
                 ),
             ],
@@ -178,12 +185,15 @@ class _MenuState extends State<_Menu> {
                       ? Tones.dark.raised
                       : const Color(0xd9272729),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: 320,
-                      maxHeight: 490,
+                    constraints: BoxConstraints(
+                      maxWidth: widget.tv ? 550 : 320,
+                      maxHeight: widget.tv ? 610 : 490,
                     ),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(6),
+                      padding: EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: widget.tv ? 14 : 6,
+                      ),
                       child: AnimatedSize(
                         duration: widget.duration,
                         child: AnimatedSwitcher(
@@ -210,47 +220,98 @@ class _Line extends StatelessWidget {
     this.value,
     this.back = false,
     this.checked,
+    this.tv = false,
+    this.first = false,
   });
   final String title;
   final VoidCallback run;
   final String? value;
-  final bool back;
+  final bool back, tv, first;
   final bool? checked;
   @override
   Widget build(BuildContext context) => Semantics(
     selected: checked,
-    child: Press(
-      value == null ? title : '$title, $value',
-      run,
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              if (back || checked != null) ...[
-                SizedBox(
-                  width: 22,
-                  child: back
-                      ? const Icon(Icons.chevron_left, color: white)
-                      : checked == true
-                      ? const Icon(Icons.check, color: white, size: 20)
-                      : null,
+    child: Padding(
+      padding: EdgeInsets.symmetric(vertical: tv ? 3 : 0),
+      child: Press(
+        value == null ? title : '$title, $value',
+        run,
+        Builder(
+          builder: (c) {
+            final filled = tv && Focus.of(c).hasPrimaryFocus;
+            final ink = filled ? base : white;
+            final secondary = filled ? base : muted;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: filled ? white : Colors.transparent,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: tv ? 64 : 48),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tv ? 22 : 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      if (back || checked != null) ...[
+                        SizedBox(
+                          width: tv ? 31 : 22,
+                          child: back
+                              ? Icon(
+                                  Icons.chevron_left,
+                                  color: ink,
+                                  size: tv ? 30 : 24,
+                                )
+                              : checked == true
+                              ? Icon(
+                                  Icons.check,
+                                  color: ink,
+                                  size: tv ? 28 : 20,
+                                )
+                              : null,
+                        ),
+                        gap(6),
+                      ],
+                      Expanded(
+                        child: text(
+                          title,
+                          tv ? 28 : 16,
+                          color: ink,
+                          bold: back || filled,
+                          lines: 2,
+                        ),
+                      ),
+                      if (value != null) ...[
+                        gap(8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: tv ? 190 : 126),
+                          child: text(
+                            value!,
+                            tv ? 28 : 15,
+                            color: secondary,
+                            lines: 1,
+                          ),
+                        ),
+                        gap(4),
+                        Icon(
+                          Icons.chevron_right,
+                          color: secondary,
+                          size: tv ? 28 : 19,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                gap(6),
-              ],
-              Expanded(child: text(title, 16, bold: back, lines: 2)),
-              if (value != null) ...[
-                gap(8),
-                Flexible(child: text(value!, 15, color: muted, lines: 2)),
-                gap(4),
-                const Icon(Icons.chevron_right, color: muted, size: 19),
-              ],
-            ],
-          ),
+              ),
+            );
+          },
         ),
+        radius: 16,
+        solidFocus: tv,
+        first: tv && first,
       ),
-      radius: 16,
     ),
   );
 }

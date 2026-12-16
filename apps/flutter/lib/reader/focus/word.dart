@@ -71,30 +71,36 @@ class WordMetrics {
 }
 
 class FocusWord extends StatelessWidget {
-  const FocusWord(this.metrics, this.value, {required this.phrase, super.key});
+  const FocusWord(
+    this.metrics,
+    this.value, {
+    required this.phrase,
+    this.tv = false,
+    super.key,
+  });
   final WordMetrics metrics;
   final String value;
-  final bool phrase;
+  final bool phrase, tv;
   @override
   Widget build(BuildContext context) {
     final at = metrics.at;
-    const tick = SizedBox(
-      width: 2,
-      height: 18,
-      child: ColoredBox(color: Colors.white38),
+    final tick = SizedBox(
+      width: tv ? 3 : 2,
+      height: tv ? 36 : 18,
+      child: const ColoredBox(color: Colors.white38),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: EdgeInsets.symmetric(horizontal: tv ? 120 : 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Align(alignment: Alignment(at * 2 - 1, 0), child: tick),
           SizedBox(
-            height: metrics.size * 1.5,
+            height: tv ? 168 : metrics.size * 1.5,
             child: LayoutBuilder(
               builder: (c, box) {
                 if (value.isEmpty) return const SizedBox.expand();
-                final points = metrics.size * (phrase ? .75 : 1);
+                final points = metrics.size * (phrase && !tv ? .75 : 1);
                 final m = metrics.measure(value, points, phrase: phrase);
                 final room = math.max(box.maxWidth - 4, 1.0);
                 final scale = [

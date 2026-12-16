@@ -58,7 +58,15 @@ class _FocusStageState extends State<FocusStage> {
       builder: (c, box) {
         final wide = box.maxWidth > box.maxHeight && box.maxHeight < 560;
         final upright = d.mobile && !wide;
-        final size = d.mobile ? (wide ? 52.0 : 48.0) : 64.0;
+        final size = d.couch
+            ? switch (p.count) {
+                2 => 96.0,
+                3 => 80.0,
+                _ => 112.0,
+              }
+            : d.mobile
+            ? (wide ? 52.0 : 48.0)
+            : 64.0;
         final metrics = WordMetrics(
           size,
           scaler,
@@ -113,12 +121,18 @@ class _FocusStageState extends State<FocusStage> {
                   if (accessible) {
                     return Center(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: d.couch ? 160 : 24,
+                        ),
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
                             value,
-                            style: type(26, book: true, height: 1.45),
+                            style: type(
+                              d.couch ? 44 : 26,
+                              book: true,
+                              height: 1.45,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -128,13 +142,20 @@ class _FocusStageState extends State<FocusStage> {
                   return Align(
                     alignment: Alignment(
                       0,
-                      wide
+                      d.couch
+                          ? -.1
+                          : wide
                           ? -.18
                           : box.maxHeight < 720
                           ? -.23
                           : -.14,
                     ),
-                    child: FocusWord(metrics, value, phrase: p.count > 1),
+                    child: FocusWord(
+                      metrics,
+                      value,
+                      phrase: p.count > 1,
+                      tv: d.couch,
+                    ),
                   );
                 },
               ),

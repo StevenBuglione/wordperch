@@ -236,7 +236,7 @@ Api fixture({
           'title': 'The Lantern',
           'href': 'a',
           'sections': [
-            {'href': 'a'},
+            {'href': 'a', 'length': text.length},
             ...extra,
           ],
           'text': text,

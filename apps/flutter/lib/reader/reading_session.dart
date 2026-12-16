@@ -82,7 +82,10 @@ class ReadingSession extends ChangeNotifier {
     }
   }
 
-  ReadRange? visiblePage;
+  ReadRange? _visiblePage;
+  ReadRange? get visiblePage =>
+      focus ? wordAt(text, offset)?.sentence : _visiblePage;
+  set visiblePage(ReadRange? value) => _visiblePage = value;
   ValueChanged<bool>? turnPage, setNarration;
   bool Function()? narrating;
   Future<void> Function(CatalogBook)? openAnother;
@@ -215,7 +218,7 @@ class ReadingSession extends ChangeNotifier {
   String text = '';
   String get href => edition.chapters[section];
   Timer? _pulse;
-  VoidCallback? onFocusBoundary;
+  VoidCallback? onFocusBoundary, cancelSeek;
   late final playback = FocusPlayback(
     look,
     changed: notifyListeners,
@@ -234,6 +237,17 @@ class ReadingSession extends ChangeNotifier {
   );
   String get word => playback.word;
   bool get playing => playback.playing;
+  double? get bookFraction {
+    var before = 0, total = 0;
+    for (final chapter in edition.chapters) {
+      if (chapter == href) before = total;
+      final length = edition.lengthOf(chapter);
+      if (length == null) return null;
+      total += length;
+    }
+    return total == 0 ? null : ((before + offset) / total).clamp(0.0, 1.0);
+  }
+
   double get fraction => text.isEmpty
       ? 0
       : (focus && offset < text.length ? playback.position : offset) /

@@ -1,3 +1,4 @@
+import 'focus/remote.dart';
 import 'focus/frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -90,9 +91,11 @@ class ReadingFrame extends StatelessWidget {
       child: Focus(
         autofocus: !d.couch || r.focus,
         child: ColoredBox(
-          color: r.focus && !d.couch ? base : pageColor(r),
+          color: r.focus ? base : pageColor(r),
           child: SafeArea(
-            child: r.focus && !d.couch
+            child: r.focus && d.couch
+                ? RemoteFocus(session, book, r)
+                : r.focus
                 ? FocusFrame(session, book, r, close: close, busy: busy)
                 : pageMode
                 ? page!
