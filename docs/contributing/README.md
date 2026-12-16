@@ -8,7 +8,7 @@ Start with the [sample app](#run-a-sample-library) to work on a feature, or the 
 
 ### Find the code
 
-The [Flutter comparison](../../apps/flutter/README.md) is an isolated design review. Follow the [client migration and retirement plan](flutter-migration.md) for scope, evidence and owner approval.
+The [Flutter comparison](../../apps/flutter/README.md) is an isolated design review. Follow the [client migration and retirement plan](flutter-migration.md) for scope, evidence and owner approval. See the [Flutter client boundary and local checks](flutter-client.md) for the server integration.
 
 One [Gradle build](../../settings.gradle.kts) connects the clients and server. Follow a book from [Home](../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/library/Home.kt) to the [reader](../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/reader/Reader.kt), through [WordPerchClient](../../shared/client/src/commonMain/kotlin/wordperch/client/WordPerchClient.kt) to the [reading routes](../../services/server/src/main/kotlin/wordperch/server/reading/ReadingRoutes.kt).
 

@@ -1,0 +1,239 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'operation.g.dart';
+export 'operation.g.dart';
+
+typedef Json = Map<String, dynamic>;
+String operationId() {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final rng = Random.secure();
+  return List.generate(
+    24,
+    (_) => alphabet[rng.nextInt(alphabet.length)],
+  ).join();
+}
+
+/// Native clients supply an origin-bound cookie store. On the web, the
+/// browser alone owns HttpOnly cookies and sends the request origin.
+abstract interface class SessionCookies {
+  Future<String?> load(Uri address);
+  Future<void> accept(Uri address, List<String> cookies);
+  Future<void> clear();
+}
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.status, this.code);
+  final int status;
+  final String code;
+  bool get signedOut => status == 401;
+  bool get unavailable => status == 0 || status >= 500;
+  @override
+  String toString() => 'WordPerch request failed ($status)';
+}
+
+class Reply {
+  const Reply(this.status, this.bytes);
+  final int status;
+  final Uint8List bytes;
+  Json get object {
+    try {
+      final value = jsonDecode(utf8.decode(bytes));
+      if (value is Json) return value;
+    } on FormatException {
+      /* the proxy may have returned an HTML error */
+    }
+    throw const ApiFailure(502, 'invalid_response');
+  }
+}
+
+class Api {
+  Api(
+    this.server, {
+    required http.Client client,
+    SessionCookies? cookies,
+    this.timeout = const Duration(seconds: 30),
+  }) : _client = client,
+       _cookies = cookies {
+    if (!server.hasAuthority ||
+        server.host.isEmpty ||
+        !{'https', 'http'}.contains(server.scheme) ||
+        server.userInfo.isNotEmpty ||
+        server.hasQuery ||
+        server.hasFragment) {
+      throw ArgumentError('Choose a WordPerch server address.');
+    }
+  }
+  final Uri server;
+  final http.Client _client;
+  final SessionCookies? _cookies;
+  final Duration timeout;
+  bool _closed = false;
+  final _inFlight = <Completer<void>>{};
+
+  Uri address(
+    Operation op, {
+    Map<String, String> path = const {},
+    Map<String, String> query = const {},
+  }) {
+    final used = <String>{};
+    final segments = op.path.substring(1).split('/').map((segment) {
+      if (!segment.startsWith('{')) return segment;
+      final name = segment.substring(1, segment.length - 1);
+      final value = path[name];
+      if (value == null ||
+          value.trim().isEmpty ||
+          value == '.' ||
+          value == '..' ||
+          value.contains(RegExp(r'[\x00-\x1f]'))) {
+        throw ArgumentError('Invalid path parameter $name');
+      }
+      used.add(name);
+      return value;
+    }).toList();
+    if (used.length != path.length) {
+      throw ArgumentError('Unexpected path parameter');
+    }
+    return server.replace(
+      pathSegments: [
+        ...server.pathSegments.where((s) => s.isNotEmpty),
+        ...segments,
+      ],
+      queryParameters: query.isEmpty ? null : query,
+    );
+  }
+
+  Future<Json> get(
+    Operation op, {
+    Map<String, String> path = const {},
+    Map<String, String> query = const {},
+    Json? body,
+    String? reader,
+  }) async => (await call(
+    op,
+    path: path,
+    query: query,
+    body: body,
+    reader: reader,
+  )).object;
+
+  Future<Reply> call(
+    Operation op, {
+    Map<String, String> path = const {},
+    Map<String, String> query = const {},
+    Json? body,
+    String? reader,
+    String? display,
+    String? surface,
+    String? idempotencyKey,
+    int? revision,
+    Set<int> allow = const {},
+    int limit = 32 * 1024 * 1024,
+  }) async {
+    if (_closed) throw const ApiFailure(0, 'cancelled');
+    final uri = address(op, path: path, query: query);
+    final abort = Completer<void>();
+    _inFlight.add(abort);
+    final request = http.AbortableRequest(
+      op.method,
+      uri,
+      abortTrigger: abort.future,
+    )..followRedirects = false;
+    final headers = request.headers;
+    if (body != null) {
+      headers['content-type'] = 'application/json; charset=utf-8';
+      request.bodyBytes = utf8.encode(jsonEncode(body));
+    }
+    if (reader != null) {
+      headers[op == Operation.saveCheckpoint
+              ? 'WordPerch-Reader'
+              : 'X-WordPerch-Reader'] =
+          reader;
+    }
+    if (display != null) headers['X-WordPerch-Display'] = display;
+    if (surface != null) headers['X-WordPerch-Surface'] = surface;
+    if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
+    if (revision != null) {
+      headers[revision == 0 ? 'If-None-Match' : 'If-Match'] = revision == 0
+          ? '*'
+          : '"$revision"';
+    }
+    Future<Reply> send() async {
+      final cookies = _cookies;
+      if (cookies != null) {
+        if (op.method != 'GET' && op.method != 'HEAD') {
+          headers['Origin'] = server.origin;
+        }
+        final previous = await cookies.load(uri);
+        if (previous != null && previous.isNotEmpty) {
+          headers['Cookie'] = previous;
+        }
+      }
+      void check() {
+        if (_closed || abort.isCompleted) {
+          throw const ApiFailure(0, 'cancelled');
+        }
+      }
+
+      check();
+      final response = await _client.send(request);
+      check();
+      if (cookies != null) {
+        final values = response.headersSplitValues['set-cookie'];
+        if (values != null) await cookies.accept(uri, values);
+      }
+      final out = BytesBuilder(copy: false);
+      await for (final chunk in response.stream) {
+        check();
+        if (out.length + chunk.length > limit) {
+          throw const ApiFailure(502, 'response_too_large');
+        }
+        out.add(chunk);
+      }
+      check();
+      final reply = Reply(response.statusCode, out.takeBytes());
+      if (reply.status >= 200 && reply.status < 300 ||
+          allow.contains(reply.status)) {
+        return reply;
+      }
+      String code = 'http_${reply.status}';
+      try {
+        final value = reply.object['code'];
+        if (value is String && RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(value)) {
+          code = value;
+        }
+      } on ApiFailure {
+        /* use the status for a non-JSON response */
+      }
+      throw ApiFailure(reply.status, code);
+    }
+
+    try {
+      return await send().timeout(timeout);
+    } on TimeoutException {
+      if (!abort.isCompleted) abort.complete();
+      throw const ApiFailure(0, 'timeout');
+    } on http.ClientException {
+      throw ApiFailure(0, _closed ? 'cancelled' : 'network');
+    } finally {
+      _inFlight.remove(abort);
+    }
+  }
+
+  Future<void> signOut() async {
+    await call(Operation.signOut);
+    await _cookies?.clear();
+  }
+
+  void close() {
+    _closed = true;
+    for (final token in _inFlight) {
+      if (!token.isCompleted) token.complete();
+    }
+    _client.close();
+  }
+}

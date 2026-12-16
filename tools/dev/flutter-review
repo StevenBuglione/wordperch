@@ -79,7 +79,7 @@ PY
 }
 case "${1:-help}" in
   prepare) prepare ;;
-  check) prepare; dart format --output=none --set-exit-if-changed lib tool test; flutter analyze --no-pub; flutter test --no-pub ;;
+  check) prepare; dart run tool/generate_routes.dart --check; dart format --output=none --set-exit-if-changed lib tool test; flutter analyze --no-pub; flutter test --no-pub ;;
   build|rebuild)
     prepare
     if [[ $1 == build ]]; then baseline; fi

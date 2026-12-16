@@ -1,0 +1,34 @@
+"""Exercise the Dart repositories against the packaged Kotlin server on loopback."""
+from pathlib import Path
+import subprocess
+
+from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
+
+
+def run():
+    root = Path(__file__).resolve().parents[2]
+    with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
+        books.epub = sample_publication(
+            ["The lantern by the quay glowed steadily. " * 260, STORY, "A last ferry crossed."]
+        )
+
+        def admin(task):
+            return subprocess.check_output([server, "admin", task], env=env, stderr=subprocess.DEVNULL, text=True).strip()
+
+        admin("init-key")
+        claim = admin("claim")
+        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            wait_for_server(wp, process)
+            wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            book = synthetic_reading(tmp / "db", in_context=True,
+                                     open_book=lambda b: wp.request(f"books/{b}/prepare", method="POST", session=reader)[0])
+            subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
+                           check=True, timeout=90)
+        finally:
+            stop(process)
+
+
+if __name__ == "__main__":
+    run()

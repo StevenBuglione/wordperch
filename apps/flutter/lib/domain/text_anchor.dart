@@ -1,0 +1,86 @@
+import 'dart:math' as math;
+
+/// Offsets in an edition are half-open UTF-16 code unit ranges. Never derive
+/// them from visible pages, reflowed whitespace, glyphs or the RSVP word index.
+typedef ReadRange = ({int start, int end});
+
+bool validOffsets(String text, int start, int end) {
+  bool boundary(int at) =>
+      at == 0 ||
+      at == text.length ||
+      !(text.codeUnitAt(at - 1) & 0xfc00 == 0xd800 &&
+          text.codeUnitAt(at) & 0xfc00 == 0xdc00);
+  return start >= 0 &&
+      end >= start &&
+      end <= text.length &&
+      boundary(start) &&
+      boundary(end);
+}
+
+String? anchorQuote(String text, num start, num end) {
+  if (!start.isFinite || !end.isFinite || start % 1 != 0 || end % 1 != 0) {
+    return null;
+  }
+  final a = start.toInt(), b = end.toInt();
+  return validOffsets(text, a, b) ? text.substring(a, b) : null;
+}
+
+List<ReadRange>? mergeReadRanges(String text, Iterable<ReadRange> spans) {
+  final ordered = spans.toList()..sort((a, b) => a.start.compareTo(b.start));
+  final out = <ReadRange>[];
+  for (final span in ordered) {
+    if (span.start == span.end || !validOffsets(text, span.start, span.end)) {
+      return null;
+    }
+    if (out.isEmpty || span.start > out.last.end) {
+      out.add(span);
+    } else {
+      out.last = (start: out.last.start, end: math.max(out.last.end, span.end));
+    }
+  }
+  return out;
+}
+
+/// Spoilers are bounded by the contiguous acknowledged prefix. A jump alone
+/// supplies no evidence that any of the skipped content has been read.
+int confirmedPrefixEnd(String text, List<int> pairs) {
+  if (pairs.length.isOdd) return -1;
+  final ranges = mergeReadRanges(text, [
+    for (var i = 0; i < pairs.length; i += 2)
+      (start: pairs[i], end: pairs[i + 1]),
+  ]);
+  if (ranges == null) return -1;
+  return ranges.isNotEmpty && ranges.first.start == 0 ? ranges.first.end : 0;
+}
+
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _part = RegExp(r"[\p{L}\p{Nd}'’-]", unicode: true);
+const _terminators = '.!?\n';
+({ReadRange word, ReadRange sentence})? wordAt(String text, int at) {
+  if (text.isEmpty) return null;
+  int a = at.clamp(0, text.length - 1), b = a;
+  if (!_letter.hasMatch(text[a])) return null;
+  while (a > 0 && _part.hasMatch(text[a - 1])) {
+    a--;
+  }
+  while (b + 1 < text.length && _part.hasMatch(text[b + 1])) {
+    b++;
+  }
+  while (a < b && !_letter.hasMatch(text[a])) {
+    a++;
+  }
+  while (b > a && !_letter.hasMatch(text[b])) {
+    b--;
+  }
+  int start = a, end = b;
+  while (start > 0 && !_terminators.contains(text[start - 1])) {
+    start--;
+  }
+  while (end < text.length && !_terminators.contains(text[end])) {
+    end++;
+  }
+  return (
+    word: (start: a, end: b + 1),
+    sentence: (start: start, end: math.min(text.length, end + 1)),
+  );
+}

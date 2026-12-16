@@ -9,12 +9,15 @@ dependencies:
       url: https://github.com/AppFlowy-IO/appflowy-editor.git
       ref: 81427fbf5bb9a744bf59d5559a1dd57c8902ecc6
   collection: ^1.19.1
+  crypto: ^3.0.8
   cupertino_icons: ^2.0.0
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  http: ^1.7.0
   provider: ^6.1.6
+  uuid: ^4.7.0
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
