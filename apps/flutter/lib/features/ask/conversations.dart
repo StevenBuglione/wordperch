@@ -1,3 +1,5 @@
+import 'exchange.dart';
+export 'exchange.dart';
 import 'package:flutter/foundation.dart';
 
 const assistantModels = [
@@ -48,7 +50,6 @@ const _responses = [
   variants,
   [_mapAnswer],
 ];
-typedef Turn = ({String prompt, String answer});
 
 class Thread {
   Thread(this.title, this.book, this.turns, {this.study = false});
@@ -57,8 +58,9 @@ class Thread {
   final List<Turn> turns;
   bool pinned = false, archived = false, unread = false;
   final bool study;
-  Thread copy(String suffix) =>
-      Thread('$title · $suffix', book, List.of(turns), study: study);
+  Thread copy(String suffix) => Thread('$title · $suffix', book, [
+    for (final t in turns) t.copy(),
+  ], study: study);
 }
 
 enum HistoryGroup { recent, pinned, study, archive }
@@ -67,9 +69,15 @@ class Conversations extends ChangeNotifier {
   final _threads = [
     for (final (i, title) in _titles.indexed)
       Thread(title, 0, [
-        (prompt: _questions[i], answer: _responses[i].first),
+        Turn(_questions[i], _responses[i].first, ReadingScope.from(0)),
       ], study: i >= 2),
   ];
+  final _links = <Object, Thread>{};
+  void link(Object note) {
+    if (active != null) _links[note] = active!;
+  }
+
+  Thread? threadFor(Object note) => _links[note];
   final _attachments = <String>{};
   Set<String> get attachments => Set.unmodifiable(_attachments);
   void attach(String item) {
@@ -124,6 +132,7 @@ class Conversations extends ChangeNotifier {
   }
 
   void remove() {
+    _links.removeWhere((_, t) => t == current);
     _threads.remove(current);
     active = null;
     if (_threads.isEmpty) _threads.add(Thread('New chat', null, []));
@@ -131,19 +140,70 @@ class Conversations extends ChangeNotifier {
   }
 
   void start() {
+    stopped = retrySample = false;
     active = null;
     _attachments.clear();
     notifyListeners();
   }
 
+  Turn? get latest => active?.turns.lastOrNull;
+  bool retrySample = false;
+  bool stopped = false;
+  bool rewind() {
+    if ((active?.turns.length ?? 0) < 2) return false;
+    active!.turns.removeLast();
+    notifyListeners();
+    return true;
+  }
+
   void record(int? book, String prompt, String answer, {bool follow = false}) {
+    submit(Turn(prompt, answer, ReadingScope.from(book)), follow: follow);
+  }
+
+  void advance(
+    Example example,
+    ReadingScope scope,
+    String model, {
+    String? prompt,
+    bool follow = true,
+    bool fromRemote = false,
+  }) {
+    final prior = follow ? latest : null;
+    final resume =
+        prior != null &&
+        prior.example?.pending == true &&
+        [Example.offline, Example.result].contains(example);
+    final turn = Turn.sample(
+      example,
+      resume ? prior.scope : scope,
+      resume ? prior.model : model,
+      resume
+          ? prior.clips
+          : fromRemote
+          ? const []
+          : attachments,
+      prompt: resume ? prior.prompt : prompt,
+    );
+    if (example == Example.time && prior != null) {
+      turn.event = prior.event.clamp(0, 2);
+    }
+    if (!fromRemote && !example.pending) {
+      _attachments.removeAll(turn.clips);
+    }
+    retrySample = false;
+    if (example != Example.offline) stopped = false;
+    submit(turn, follow: follow);
+  }
+
+  void submit(Turn turn, {bool follow = true}) {
     final t = active;
-    if (!follow || t == null || t.book != book) {
-      active = Thread(prompt, book, []);
+    if (!follow || t == null) {
+      active = Thread(turn.prompt, turn.scope.book, []);
     } else {
       _threads.remove(t);
+      if (t.turns.lastOrNull?.example?.pending == true) t.turns.removeLast();
     }
-    active!.turns.add((prompt: prompt, answer: answer));
+    active!.turns.add(turn);
     _threads.insert(0, active!);
     notifyListeners();
   }

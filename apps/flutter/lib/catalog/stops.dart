@@ -884,4 +884,69 @@ const stops = <Destination, (String, String, String)>{
     "anchor_idea",
     "Start from the selected book.",
   ),
+  Destination.sceneHandoff: (
+    "TV + phone study",
+    "scene_handoff",
+    "Start a companion quiz from TV.",
+  ),
+  Destination.sceneExplain: (
+    "Explain a passage",
+    "scene_explain",
+    "Expand the answer, keep a note or return to reading.",
+  ),
+  Destination.sceneSource: (
+    "View source",
+    "scene_source",
+    "Check a passage and open it in the reader.",
+  ),
+  Destination.sceneVoice: (
+    "Voice",
+    "scene_voice",
+    "Try the simulated voice session. No microphone is active.",
+  ),
+  Destination.sceneListen: (
+    "Listening",
+    "scene_listen",
+    "Interrupt, check the passage or finish the turn.",
+  ),
+  Destination.sceneModels: (
+    "Model picker",
+    "scene_models",
+    "Choose a sample model and set thinking effort.",
+  ),
+  Destination.sceneCatalog: (
+    "All models",
+    "scene_catalog",
+    "Search across model names and providers.",
+  ),
+  Destination.sceneHistory: (
+    "Recent chats",
+    "scene_history",
+    "Search and open an earlier chat.",
+  ),
+  Destination.sceneAdd: (
+    "Add context",
+    "scene_add",
+    "Choose a book or attach a passage.",
+  ),
+  Destination.sceneDraft: (
+    "Draft with a note",
+    "scene_draft",
+    "Send a question with your note attached.",
+  ),
+  Destination.sceneNote: (
+    "Saved note",
+    "scene_note",
+    "Edit the saved text and choose a destination.",
+  ),
+  Destination.scenePair: (
+    "Connect phone",
+    "scene_pair",
+    "Preview the TV connection without a real device.",
+  ),
+  Destination.sceneRemote: (
+    "Phone remote",
+    "scene_remote",
+    "Ask with a remote or try voice from a paired phone.",
+  ),
 };

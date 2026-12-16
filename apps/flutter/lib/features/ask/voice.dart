@@ -5,7 +5,16 @@ import '../../presets.dart';
 import 'dart:math' as math;
 
 class VoiceSample extends StatefulWidget {
-  const VoiceSample(this.d, this.close, this.hear, {super.key});
+  const VoiceSample(
+    this.d,
+    this.close,
+    this.hear, {
+    super.key,
+    this.prompt = question,
+    this.muted = false,
+  });
+  final String prompt;
+  final bool muted;
   final Display d;
   final VoidCallback close, hear;
   @override
@@ -46,7 +55,12 @@ class _VoiceSampleState extends State<VoiceSample>
             children: [
               text('Voice sample  ·  Mic off', tv ? 25 : 16, color: gold),
               gap(20),
-              text(question, tv ? 58 : 31, book: true, align: TextAlign.center),
+              text(
+                widget.prompt,
+                tv ? 58 : 31,
+                book: true,
+                align: TextAlign.center,
+              ),
               gap(36),
               AnimatedBuilder(
                 animation: phase,
@@ -85,14 +99,15 @@ class _VoiceSampleState extends State<VoiceSample>
                     size: tv ? 70 : 46,
                   ),
                   gap(12),
-                  action(
-                    'Show answer',
-                    Icons.graphic_eq,
-                    widget.hear,
-                    primary: true,
-                    tv: tv,
-                    first: true,
-                  ),
+                  if (!widget.muted)
+                    action(
+                      'Show answer',
+                      Icons.graphic_eq,
+                      widget.hear,
+                      primary: true,
+                      tv: tv,
+                      first: true,
+                    ),
                 ],
               ),
             ],

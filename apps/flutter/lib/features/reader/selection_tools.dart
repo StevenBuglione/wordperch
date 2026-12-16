@@ -46,7 +46,7 @@ class _Selection extends StatelessWidget {
             s.answer = sample
                 ? 'The tide lines measure the time Mara has left before the gate closes.'
                 : s.current.summary;
-            nav.open(Scene.answer);
+            nav.go(Destination.sceneExplain);
           },
           icon: Icons.auto_awesome_outlined,
           first: true,

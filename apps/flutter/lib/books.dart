@@ -1,3 +1,4 @@
+import 'features/ask/exchange.dart';
 import 'features/ideas/discovery.dart';
 import 'features/notebook/note.dart';
 export 'features/notebook/note.dart';
@@ -80,7 +81,9 @@ class Session {
   }
 
   String prompt = question, answer = reply, model = 'Sonnet 5.5';
-  int? contextBook = 0;
+  ReadingScope scope = ReadingScope.from(0);
+  int? get contextBook => scope.book;
+  set contextBook(int? value) => scope = ReadingScope.from(value);
   final notes = [
     Note('A promise kept', insight, 0, 6, quote)..favorite = true,
     Note(

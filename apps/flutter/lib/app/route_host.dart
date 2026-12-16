@@ -1,3 +1,6 @@
+import '../features/ask/companion.dart';
+import '../features/ask/reading_reply.dart';
+import '../features/ask/preview_voice.dart';
 import '../features/ideas/discovery.dart';
 import '../features/ideas/discussion.dart';
 import '../features/notebook/note_tools.dart';
@@ -41,7 +44,7 @@ final reviewLinks = {
     ...Destination.values.where((p) => p.area == Area.practise),
     ...libraryTools,
     ...agentTools,
-    Destination.sceneHistory,
+    ...Destination.values.where((p) => p.area == Area.chat),
     Destination.chats,
     ...explorerRoutes,
     ...readingTools,
@@ -270,6 +273,31 @@ class _VisitBody extends StatelessWidget {
       Destination.along ||
       Destination.page => Reader(d, v),
       final dest when agentTools.contains(dest) => AgentTools(d, dest),
+      Destination.sceneExplain => ReadingReply(d, v),
+      Destination.sceneVoice || Destination.sceneListen => PreviewVoice(
+        d,
+        v.target == Destination.sceneListen
+            ? VoiceStage.speaking
+            : v.key == "end"
+            ? VoiceStage.review
+            : VoiceStage.listening,
+      ),
+      Destination.scenePair ||
+      Destination.sceneRemote ||
+      Destination.sceneHandoff => Companion(
+        d,
+        v.target == Destination.sceneHandoff
+            ? RemoteView.study
+            : switch (v.key) {
+                'consent' => RemoteView.consent,
+                'preview' => RemoteView.confirm,
+                'passage' => RemoteView.passage,
+                _ =>
+                  v.target == Destination.sceneRemote
+                      ? RemoteView.connected
+                      : RemoteView.invite,
+              },
+      ),
       Destination.sceneHistory => Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
@@ -290,13 +318,22 @@ class _VisitBody extends StatelessWidget {
           ),
         ),
       ),
-      Destination.chats || Destination.sceneAsk || Destination.sceneChat => Ask(
-        d,
-        data,
-        nav.open,
-        nav.back,
-        answered: v.scene == Scene.answer,
-      ),
+      final dest when dest == Destination.chats || dest.area == Area.chat =>
+        Ask(
+          d,
+          data,
+          nav.open,
+          nav.back,
+          panel: v.target,
+          sample: v.key,
+          answered: {
+            Destination.sceneChat,
+            Destination.sceneModels,
+            Destination.sceneCatalog,
+            Destination.sceneSource,
+            Destination.sceneNote,
+          }.contains(v.target),
+        ),
       Destination.books || Destination.editor => Notebook(
         d,
         data,

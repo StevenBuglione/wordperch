@@ -1,3 +1,4 @@
+import '../../app/destination.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -44,7 +45,7 @@ class AskWelcome extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!d.short && id != null) ...[
-          Jacket(id < 0 ? 0 : id, w),
+          if (id < 0) _SelectedCovers(data.scope.matches, w) else Jacket(id, w),
           gap(d.h < 700 ? 14 : 25),
         ],
         text(
@@ -97,19 +98,7 @@ class AskWelcome extends StatelessWidget {
               action(
                 'Use phone',
                 Icons.phone_iphone,
-                () => sheet(
-                  context,
-                  'Phone preview',
-                  option(
-                    context,
-                    'Write a private note on phone',
-                    Icons.edit_outlined,
-                    () {
-                      data.create();
-                      nav.open(Scene.blank);
-                    },
-                  ),
-                ),
+                () => nav.go(Destination.scenePair),
                 tv: true,
               ),
             ],
@@ -129,20 +118,46 @@ class AskWelcome extends StatelessWidget {
           alignment: WrapAlignment.center,
           spacing: 10,
           children: [
-            action(
-              'Catch me up',
-              Icons.history,
-              () => send('Catch me up'),
-              flat: true,
-              tv: tv,
-            ),
-            action(
-              tv ? question : 'Who’s who',
-              Icons.people_outline,
-              () => send(question),
-              flat: true,
-              tv: tv,
-            ),
+            if (id == null)
+              action(
+                'Help me remember',
+                Icons.lightbulb_outline,
+                () => send('Help me remember more of what I read.'),
+                tv: tv,
+                flat: true,
+              )
+            else if (id < 0)
+              action(
+                'Find a theme across books',
+                Icons.menu_book_outlined,
+                () => send('How does the sea shape the stories in my library?'),
+                tv: tv,
+                flat: true,
+              )
+            else if (id > 0)
+              action(
+                'What is this book about?',
+                Icons.menu_book_outlined,
+                () => send('What is this book about?'),
+                tv: tv,
+                flat: true,
+              )
+            else ...[
+              action(
+                'Catch me up',
+                Icons.history,
+                () => send('Catch me up'),
+                flat: true,
+                tv: tv,
+              ),
+              action(
+                tv ? question : 'Who’s who',
+                Icons.people_outline,
+                () => send(question),
+                flat: true,
+                tv: tv,
+              ),
+            ],
             if (tv)
               action(
                 'My library',
@@ -153,6 +168,33 @@ class AskWelcome extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _SelectedCovers extends StatelessWidget {
+  const _SelectedCovers(this.ids, this.width);
+  final List<int> ids;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final shown = ids.take(3).toList();
+    return SizedBox(
+      width: width * 2.4,
+      height: width * 1.6,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final (i, id) in shown.indexed)
+            Transform.translate(
+              offset: Offset((i - (shown.length - 1) / 2) * width * .59, 0),
+              child: Transform.rotate(
+                angle: (i - (shown.length - 1) / 2) * .12,
+                child: Jacket(id, width * .94),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

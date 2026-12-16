@@ -53,7 +53,8 @@ function show(navigate = false, restart = false) {
   const still = $('#still').checked;
   const [label, file, hint] = model.scenes[scene];
   $('#reference').alt = 'Kotlin · ' + model.displays[display][0] + ' · ' + label;
-  const handoff = model.frames[display][scene] !== display;
+  const preview = model.frames[display][scene];
+  const handoff = preview !== display && preview === 'phone';
   history.replaceState(null, '', '#' + new URLSearchParams({display, scene, view, still: +still}));
   document.body.dataset.view = view;
   for (const button of document.querySelectorAll('[data-view]')) {
@@ -61,9 +62,9 @@ function show(navigate = false, restart = false) {
   }
   $('#kotlin').hidden = view === 'flutter';
   $('#flutter').hidden = view === 'kotlin';
-  $('#kind').textContent = handoff ? 'Private phone preview' : 'Interactive';
+  $('#kind').textContent = handoff ? 'Private phone preview' : preview !== display ? model.displays[preview][0] + ' preview' : 'Interactive';
   $('#hint').textContent = view === 'kotlin' ? 'Frozen reference. Choose Flutter to interact.' :
-    handoff ? 'On TV, the editor opens privately on your phone. This handoff is simulated.' :
+    handoff ? 'This step continues privately on the phone. The handoff is simulated.' :
     scene === 'answer' && display === 'tv' ? 'Inspect the passage or follow up by voice.' :
     scene === 'notes' && display === 'tv' ? 'Select Open privately for the phone editor.' : hint;
   $('#count').textContent = ($('#scene').selectedIndex + 1) + ' / ' + $('#scene').length;

@@ -1,3 +1,4 @@
+import 'features/ask/conversations.dart';
 import 'package:provider/provider.dart';
 import 'app/destination.dart';
 import 'app/navigation.dart';
@@ -125,6 +126,16 @@ class _NotebookState extends State<Notebook> {
     ),
   );
   void ask() {
+    final chats = context.read<Conversations>();
+    final thread = chats.threadFor(note);
+    if (thread != null && thread.turns.isNotEmpty) {
+      chats.open(thread);
+      data.scope = thread.turns.last.scope;
+      data.prompt = thread.turns.last.prompt;
+      data.answer = thread.turns.last.answer;
+      widget.open(Scene.answer);
+      return;
+    }
     data.contextBook = note.book;
     widget.open(Scene.ask);
   }
@@ -177,7 +188,12 @@ class _NotebookState extends State<Notebook> {
     return Column(
       children: [
         between([
-          text('Notebook', compact ? 23 : 36, book: true),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: text('Notebook', compact ? 23 : 36, book: true),
+            ),
+          ),
           Row(
             children: [
               circle(
@@ -355,25 +371,27 @@ class _NotebookState extends State<Notebook> {
         ),
         const Divider(height: 1, color: glass),
         between([
-          action(
-            'Review cards',
-            Icons.history,
-            () => sheet(
-              context,
-              'Study question',
-              Column(
-                children: [
-                  text(question, 22, book: true),
-                  option(
-                    context,
-                    'Read explanation',
-                    Icons.menu_book,
-                    () => widget.open(Scene.answer),
-                  ),
-                ],
+          Flexible(
+            child: action(
+              'Review cards',
+              Icons.history,
+              () => sheet(
+                context,
+                'Study question',
+                Column(
+                  children: [
+                    text(question, 22, book: true),
+                    option(
+                      context,
+                      'Read explanation',
+                      Icons.menu_book,
+                      () => widget.open(Scene.answer),
+                    ),
+                  ],
+                ),
               ),
+              flat: true,
             ),
-            flat: true,
           ),
           text('2 due  ›', 15, color: gold),
         ]),

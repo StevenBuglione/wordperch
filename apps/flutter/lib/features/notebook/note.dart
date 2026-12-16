@@ -28,6 +28,7 @@ class Note {
   final TextEditingController title, body;
   final int book, chapter;
   final String source;
+  bool comparison = false;
   bool favorite = false, dismissed = false, synced = false;
   late Draft _snapshot;
   final _revisions = <Draft>[];

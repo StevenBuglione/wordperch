@@ -1,3 +1,5 @@
+import 'catalog/ask_tour.dart';
+import 'catalog/tours.dart';
 import 'features/accounts/profile.dart';
 import 'features/reader/narration.dart';
 
@@ -20,6 +22,7 @@ void main() {
       still: q['still'] == '1',
       tv: q['tv'] == '1',
       target: reviewLinks[q['route'] ?? q['scene']],
+      checkpoint: q['scene'],
       item: int.tryParse(q['id'] ?? '') ?? 0,
     ),
   );
@@ -34,12 +37,14 @@ class Playground extends StatefulWidget {
     this.tv = false,
     this.target,
     this.item = 0,
+    this.checkpoint,
   });
   final Display? display;
   final Scene start;
   final bool still, tv;
   final Destination? target;
   final int item;
+  final String? checkpoint;
   @override
   State<Playground> createState() => _PlaygroundState();
 }
@@ -86,18 +91,27 @@ class _ActiveReaderState extends State<_ActiveReader> {
   late final nav = AppNavigation(
     data,
     onLeave: audio.pause,
+    messages: widget.profile.chats,
     report: (name) {
+      final label = initialReport ?? name;
+      initialReport = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) report(name);
+        if (mounted) report(label);
       });
     },
   );
+  late String? initialReport = widget.config.checkpoint;
+  late Display? frame = widget.config.display;
   late bool still = widget.config.still;
   @override
   void initState() {
     super.initState();
+    final requested = widget.config.checkpoint;
+    if (requested != null && frame != null) frame = frameFor(frame!, requested);
     if (widget.switched) {
       nav.select(Branch.home);
+    } else if (requested != null && tours.containsKey(requested)) {
+      seekAsk(int.parse(requested.split('-').last), nav);
     } else {
       nav.reset(
         widget.config.start,
@@ -107,6 +121,26 @@ class _ActiveReaderState extends State<_ActiveReader> {
     }
     connect((name, reduce) {
       if (!mounted) return;
+      final base = widget.config.display;
+      if (tours.containsKey(name) ||
+          tours.containsKey(widget.config.checkpoint)) {
+        // Each checkpoint gets an isolated profile. Manual interaction after
+        // seeking uses normal app controls until a different stop is chosen.
+        final scene = Scene.values.where((e) => e.name == name).firstOrNull;
+        runApp(
+          Playground(
+            base,
+            scene ?? Scene.home,
+            still: reduce,
+            tv: widget.config.tv,
+            checkpoint: name,
+            target: reviewLinks[name],
+            key: UniqueKey(),
+          ),
+        );
+        return;
+      }
+      if (base != null) frame = frameFor(base, name);
       final target = Scene.values.where((e) => e.name == name).firstOrNull;
       if (target == null) {
         final stop = reviewLinks[name];
@@ -173,7 +207,7 @@ class _ActiveReaderState extends State<_ActiveReader> {
         ),
         child: child!,
       ),
-      home: RouteHost(widget.config.display, tv: widget.config.tv),
+      home: RouteHost(frame, tv: widget.config.tv),
     ),
   );
 }

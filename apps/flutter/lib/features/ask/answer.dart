@@ -26,7 +26,8 @@ class AskAnswer extends StatelessWidget {
     final tv = d.couch;
     final nav = context.read<AppNavigation>();
     final data = nav.data;
-    final id = data.contextBook;
+    final turn = context.watch<Conversations>().latest;
+    final id = turn == null ? data.contextBook : turn.scope.book;
     final previous = context.watch<Conversations>().active?.turns ?? [];
     final personal = !context.select<Profile, bool>(
       (p) => p.on('Keep notes out of answers'),
@@ -123,7 +124,7 @@ class AskAnswer extends StatelessWidget {
             ],
           ),
           action(
-            '${data.model}   ·   Sources & steps',
+            '${turn?.model ?? data.model}   ·   Sources & steps',
             Icons.expand_more,
             () => nav.go(Destination.trace),
             flat: true,

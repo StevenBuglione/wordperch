@@ -18,7 +18,14 @@ class AppChrome extends StatelessWidget {
     final editor = visit.target == Destination.editor && !d.split;
     final visible = tab != null && !editor;
     final browse = tab == Branch.home || tab == Branch.library;
-    final answer = visit.scene == Scene.answer;
+    final answer =
+        visit.scene == Scene.answer ||
+        {
+          Destination.sceneModels,
+          Destination.sceneCatalog,
+          Destination.sceneSource,
+          Destination.sceneNote,
+        }.contains(visit.target);
     final shortChat = d.short && tab == Branch.ask;
     return Scaffold(
       backgroundColor: base,

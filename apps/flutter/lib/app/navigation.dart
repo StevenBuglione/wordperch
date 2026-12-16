@@ -1,3 +1,4 @@
+import '../features/ask/conversations.dart';
 import '../features/ideas/discovery.dart';
 import 'package:flutter/foundation.dart';
 import '../books.dart';
@@ -38,6 +39,12 @@ class Visit {
     Destination.libraryPage => Branch.library,
     Destination.chats ||
     Destination.sceneAsk ||
+    Destination.sceneSource ||
+    Destination.sceneModels ||
+    Destination.sceneCatalog ||
+    Destination.sceneNote ||
+    Destination.sceneAdd ||
+    Destination.sceneDraft ||
     Destination.sceneChat => Branch.ask,
     Destination.books || Destination.editor => Branch.notes,
     _ => null,
@@ -45,7 +52,8 @@ class Visit {
 }
 
 class AppNavigation extends ChangeNotifier {
-  AppNavigation(this.data, {required this.report, this.onLeave});
+  AppNavigation(this.data, {required this.report, this.onLeave, this.messages});
+  final Conversations? messages;
   final Session data;
   final VoidCallback? onLeave;
   final ValueChanged<String> report;
@@ -101,6 +109,14 @@ class AppNavigation extends ChangeNotifier {
   }
 
   void back() {
+    if (current.scene == Scene.answer && messages?.rewind() == true) {
+      final t = messages!.latest!;
+      data.scope = t.scope;
+      data.prompt = t.prompt;
+      data.answer = t.answer;
+      _changed();
+      return;
+    }
     final path = _path(active);
     if (path.length > 1) {
       path.removeLast();
@@ -238,8 +254,9 @@ class AppNavigation extends ChangeNotifier {
     _changed();
   }
 
-  void reset(Scene scene, {Destination? target, int id = 0}) {
+  void reset(Scene scene, {Destination? target, int id = 0, String? sample}) {
     _revision++;
+    messages?.start();
     data.quiz.sample(target ?? Destination.home);
     if (target == Destination.series && id == 0) id = 15;
     if (target == Destination.podcast && id == 0) id = 3;
@@ -254,6 +271,7 @@ class AppNavigation extends ChangeNotifier {
       Scene.notes || Scene.blank => Branch.notes,
       _ => Branch.home,
     };
+    if (target == Destination.sceneDraft) messages?.attach(contexts[3]);
     if (target == Destination.libraryPage) _active = Branch.library;
     data.choose(id);
     data.prompt = question;
@@ -287,7 +305,7 @@ class AppNavigation extends ChangeNotifier {
               Destination.scenePerson || Destination.sceneLore => 1,
               _ => id,
             };
-      go(target, id: reviewId);
+      go(target, id: reviewId, key: sample);
     } else if (root.scene != scene && target == null) {
       open(scene);
     } else {

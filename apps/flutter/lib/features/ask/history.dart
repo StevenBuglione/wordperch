@@ -38,7 +38,7 @@ class HistoryList extends StatelessWidget {
     void resume(Thread t) {
       close?.call();
       store.open(t);
-      nav.data.contextBook = t.book;
+      nav.data.scope = t.turns.lastOrNull?.scope ?? ReadingScope.from(t.book);
       if (t.turns.isEmpty) {
         nav.open(Scene.ask);
         return;
