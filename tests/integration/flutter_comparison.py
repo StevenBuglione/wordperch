@@ -26,6 +26,19 @@ def inspect(page, origin, output, devices, scenes=None):
     page.goto(origin + "#display=phone&view=compare&still=1")
     expect(page.locator("#device option")).to_have_count(12)
     expect(page.locator("#status")).to_be_hidden(timeout=18000)
+    # Queue a genuine scene report just before changing displays. It belongs
+    # to the old app and must not acknowledge or redirect the TV launch.
+    page.evaluate("""() => {
+        const display = document.querySelector('#device');
+        document.querySelector('iframe').contentWindow.wpReport('details');
+        display.value = 'tv';
+        display.dispatchEvent(new Event('change'));
+    }""")
+    expect(page.locator("#status")).to_be_hidden(timeout=18000)
+    expect(page.locator("#scene")).to_have_value("home")
+    expect(page.locator("#device")).to_have_value("tv")
+    expect(page.frame_locator("iframe").locator("flt-glass-pane")).to_be_attached()
+    assert not errors, errors
     model = page.evaluate("model")
     assert len(model["displays"]) == 12 and set(model["scenes"]) >= {
         "home", "details", "reader", "playing", "ask", "answer", "notes", "blank",
