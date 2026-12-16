@@ -8,8 +8,9 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 
 @contextmanager
-def reading_server(*, flutter=False, publication=None, owner=False):
+def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+        books.separate_libraries = separate_libraries
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
         )

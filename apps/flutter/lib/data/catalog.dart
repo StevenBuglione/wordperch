@@ -1,3 +1,4 @@
+import 'lending.dart';
 import 'dart:typed_data';
 import 'api.dart';
 
@@ -44,6 +45,7 @@ class CatalogBook {
   CatalogBook.fromJson(Json book)
     : id = book['id'] as String,
       title = book['title'] as String,
+      loan = BorrowedCopy.read(book['loan']),
       chapter = book['chapter'] as int?,
       chapters = book['chapters'] as int?,
       minutes = book['minutes'] as int?,
@@ -58,6 +60,7 @@ class CatalogBook {
       year = book['year'] as int?,
       status = book['status'] as String? ?? 'unread',
       percent = book['progressPercent'] as int? ?? 0;
+  final BorrowedCopy? loan;
   final String id, title, library, status;
   final String? author, series, seriesId;
   final num? number;

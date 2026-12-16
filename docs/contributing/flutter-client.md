@@ -22,6 +22,12 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
+## Lending and original files
+
+Book actions uses the server’s loan state and household list. The borrower can renew once or give the book back. The lender can recall each loan. A paired display has no loan actions. The book page shows the owner and due date. Original files open with a short-lived single-use link. The client validates the route and reconstructs the address on the current server. Both manual and automatic offline downloads recheck the book’s detail because shelf summaries can omit the loan.
+
+Run `tests/integration/flutter_loans.py` with the browser test environment. It uses two disposable accounts with disjoint libraries and a synthetic cover. A missing cover is a known Kotlin server edge case. With this fixture serving JSON instead of an image, calling the cover endpoint on a borrowed book ended the loan as though the lender had lost access. This reproduces with the API alone. The Flutter port leaves the server unchanged.
+
 ## Reader fonts
 
 Settings → Fonts manages the signed-in reader’s typefaces. The book’s Display menu applies the same family to that book. Flutter resolves the existing family and file IDs after a rename and uses Newsreader when the selected face is gone. Paired displays can read the linked account’s fonts, with no upload or local retention. Personal devices verify the byte count and digest before using a server or saved face.

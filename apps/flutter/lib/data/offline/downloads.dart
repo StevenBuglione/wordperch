@@ -24,7 +24,7 @@ class Downloads {
   }
 
   Future<void> save(CatalogBook book, double pixels, Fraction progress) async {
-    if (!allowed || api.isDisplay || !_active) {
+    if (book.loan != null || !allowed || api.isDisplay || !_active) {
       throw const ApiFailure(403, 'download_disabled');
     }
     if (!_saving.add(book.id)) return;
@@ -47,16 +47,21 @@ class Downloads {
     Edition edition,
     Checkpoint? place,
   ) async {
-    final details = await _optional(() => Catalog(api).details(book.id));
+    // Shelf and deep-link summaries omit loan ownership. Recheck the
+    // current server detail before writing either kind of saved copy.
+    final details = await Catalog(api).details(book.id);
+    if (details['book'] is! Json || details['book']['loan'] != null) {
+      throw const ApiFailure(403, 'download_disabled');
+    }
     return {
       'bookId': book.id,
       'title': book.title,
-      'author': ?book.author ?? (details?['book'] as Json?)?['author'],
+      'author': ?book.author ?? details['book']['author'],
       'editionId': edition.id,
       'manifest': edition.manifest!,
       'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
       if (place != null) 'place': encodePlace(place),
-      'detail': ?details,
+      'detail': details,
     };
   }
 
@@ -143,7 +148,8 @@ class Downloads {
     Edition edition,
     Checkpoint place,
   ) async {
-    if (!allowed ||
+    if (book.loan != null ||
+        !allowed ||
         !_active ||
         _keeping ||
         _saving.contains(book.id) ||

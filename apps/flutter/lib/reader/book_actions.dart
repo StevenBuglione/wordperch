@@ -1,6 +1,6 @@
+import 'loan_actions.dart';
 import 'collections/membership.dart';
 import '../data/remote.dart';
-import 'download_controls.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -10,7 +10,7 @@ import 'components.dart';
 import 'inbox.dart';
 import 'library_session.dart';
 
-enum BookMenuResult { finish }
+enum BookMenuResult { finish, returned }
 
 class BookActions extends StatefulWidget {
   const BookActions(this.session, this.book, {super.key});
@@ -156,8 +156,14 @@ class _BookActions extends State<BookActions> {
             'Mark as finished',
             'Mark as unfinished',
           ),
-          if (widget.session.downloads case final downloads?)
-            KeepBook(downloads, widget.book),
+          if (!widget.session.api.isDisplay)
+            LoanActions(
+              widget.session,
+              widget.book,
+              onReturned: () {
+                if (mounted) Navigator.pop(context, BookMenuResult.returned);
+              },
+            ),
           toggle(
             'hidden',
             Icons.visibility_off_outlined,

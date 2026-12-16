@@ -1,6 +1,6 @@
 """Packaged synthetic trial on loopback. Build the packaged server, connector and production Wasm app first."""
 import argparse
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -64,14 +64,23 @@ class Books(BaseHTTPRequestHandler):
 
     def do_GET(self):
         body = []
+        other = self.headers.get("x-api-key") == "synthetic-other"
+        archive = other and getattr(self.server, "separate_libraries", False)
+        if getattr(self.server, "separate_libraries", False) and self.path.startswith("/api/Image/"):
+            image = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFUlEQVQI12P8//8/AwMDEwMDA4ICADkbAwPRhX8nAAAAAElFTkSuQmCC")
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(image)))
+            self.end_headers()
+            self.wfile.write(image)
+            return
         if self.path == "/api/Account":
-            other = self.headers.get("x-api-key") == "synthetic-other"
             body = dict(id=2 if other else 1, username="other" if other else "reader",
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
         elif self.path == "/api/Library/libraries":
-            body = [dict(id=1, name="Stories")]
+            body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):
-            body = [dict(id=1, libraryId=1, name="The Lantern")]
+            body = [] if archive else [dict(id=1, libraryId=1, name="The Lantern")]
         elif self.path == "/api/Series/1":
             body = dict(id=1, libraryId=1, name="The Lantern")
         elif self.path == "/api/Series/volumes?seriesId=1" and getattr(self.server, "epub", None):

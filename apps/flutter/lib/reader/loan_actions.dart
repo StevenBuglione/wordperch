@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import '../data/catalog.dart';
+import '../data/lending.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'download_controls.dart';
+import 'library_session.dart';
+
+String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
+  context,
+).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
+
+class LoanLine extends StatelessWidget {
+  const LoanLine(this.loan, {super.key});
+  final BorrowedCopy loan;
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.people_outline),
+    title: Text(
+      'Borrowed from ${loan.lender} until ${_date(context, loan.dueAt)}',
+    ),
+  );
+}
+
+/// Recheck access on each opening, including when the originating shelf is stale.
+class LoanActions extends StatefulWidget {
+  const LoanActions(
+    this.session,
+    this.book, {
+    required this.onReturned,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final VoidCallback onReturned;
+  @override
+  State<LoanActions> createState() => _LoanActions();
+}
+
+class _LoanActions extends State<LoanActions> {
+  late final lending = Lending(widget.session.api, widget.book.id);
+  late var request = lending.load();
+
+  Future<void> open(BookLoans loans) async {
+    final result = await showPage<bool>(
+      context,
+      _Loans(lending, loans, widget.session.refresh),
+    );
+    if (!mounted) return;
+    if (result == true) {
+      widget.onReturned();
+    } else {
+      setState(() => request = lending.load());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: request,
+    builder: (context, snapshot) {
+      final loans = snapshot.data;
+      final borrowed = loans?.borrowed ?? widget.book.loan;
+      return Column(
+        children: [
+          if (loans != null &&
+              (loans.borrowed != null ||
+                  loans.enabled ||
+                  loans.lent.isNotEmpty))
+            ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: Text(
+                loans.borrowed != null
+                    ? 'Borrowed from ${loans.borrowed!.lender}'
+                    : loans.lent.isEmpty
+                    ? 'Lend'
+                    : 'Lent to ${loans.lent.map((l) => l.borrower).join(', ')}',
+              ),
+              onTap: () => open(loans),
+            ),
+          if (snapshot.connectionState == ConnectionState.done &&
+              borrowed == null &&
+              widget.session.downloads != null)
+            KeepBook(widget.session.downloads!, widget.book),
+        ],
+      );
+    },
+  );
+}
+
+class _Loans extends StatefulWidget {
+  const _Loans(this.lending, this.initial, this.changed);
+  final Lending lending;
+  final BookLoans initial;
+  final VoidCallback changed;
+  @override
+  State<_Loans> createState() => _LoanPage();
+}
+
+class _LoanPage extends State<_Loans> {
+  late var data = widget.initial;
+  late var borrowed = data.borrowed;
+  bool busy = false;
+  String? message;
+
+  Future<void> change(Future<String?> Function() write) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = null;
+    });
+    try {
+      message = await write();
+      if (message == null) {
+        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.pop(context, true);
+        } else {
+          widget.changed();
+        }
+      } else {
+        widget.changed();
+      }
+    } catch (e) {
+      message = humanError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Widget row(IconData icon, String label, Future<String?> Function() write) =>
+      ListTile(
+        leading: Icon(icon),
+        title: Text(label),
+        onTap: busy ? null : () => change(write),
+      );
+
+  @override
+  Widget build(BuildContext context) => Subpage(
+    borrowed == null ? 'Lend' : 'Borrowed',
+    Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 700),
+        child: ListView(
+          padding: const EdgeInsets.all(22),
+          children: [
+            if (borrowed case final loan?) ...[
+              text(
+                '${loan.lender} lent you this book until ${_date(context, loan.dueAt)}. Your place, notes and highlights stay yours after you give it back.',
+                17,
+                height: 1.5,
+              ),
+              gap(16),
+              if (loan.canRenew)
+                row(Icons.update, 'Renew for 21 more days', () async {
+                  final next = await widget.lending.renew(loan.id);
+                  borrowed = next;
+                  return mounted
+                      ? 'Renewed until ${_date(this.context, next.dueAt)}.'
+                      : 'Renewed.';
+                })
+              else
+                text('You’ve renewed it once already.', 15, color: muted),
+              row(Icons.undo, 'Give it back to ${loan.lender}', () async {
+                await widget.lending.end(loan.id);
+                return null;
+              }),
+            ] else ...[
+              text(
+                data.enabled
+                    ? 'Lend it to someone in your household for 21 days. They read it here and can’t download it. They can renew once and keep their own notes. You can ask for it back at any time.'
+                    : 'Your server’s owner has turned lending off.',
+                17,
+                height: 1.5,
+              ),
+              gap(16),
+              for (final copy in data.lent)
+                row(
+                  Icons.person_outline,
+                  'Ask ${copy.borrower} for it back, due ${_date(context, copy.dueAt)}',
+                  () async {
+                    await widget.lending.end(copy.id);
+                    data = await widget.lending.load();
+                    return 'Asked ${copy.borrower} for it back.';
+                  },
+                ),
+              if (data.enabled)
+                for (final reader in data.candidates)
+                  row(Icons.people_outline, 'Lend to ${reader.name}', () async {
+                    data = await widget.lending.lend(reader.id);
+                    final copy = data.lent
+                        .where((c) => c.borrower == reader.name)
+                        .firstOrNull;
+                    if (copy == null || !mounted) {
+                      return 'Lent to ${reader.name}.';
+                    }
+                    return 'Lent to ${reader.name} until ${_date(this.context, copy.dueAt)}.';
+                  }),
+              if (data.enabled && data.lent.isEmpty && data.candidates.isEmpty)
+                text(
+                  'There’s no one else in your household to lend it to.',
+                  15,
+                  color: muted,
+                ),
+            ],
+            if (busy) const LinearProgressIndicator(),
+            if (message != null)
+              Semantics(liveRegion: true, child: Text(message!)),
+          ],
+        ),
+      ),
+    ),
+  );
+}

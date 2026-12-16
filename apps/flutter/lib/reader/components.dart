@@ -27,6 +27,11 @@ String humanError(Object e) {
     return 'Couldn’t save this change. Check device storage and try again.';
   }
   if (e is ApiFailure) {
+    if (e.code == 'borrower_has_book') return 'They can already open it.';
+    if (e.code == 'loan_age_limit') return 'It’s outside their age limit.';
+    if (e.code == 'lending_off') {
+      return 'Your server’s owner has turned lending off.';
+    }
     if (e.signedOut) return 'Sign in again to continue.';
     if (e.status == 403) return 'This account doesn’t have access.';
     if (e.status == 429) return 'Please wait a moment before trying again.';

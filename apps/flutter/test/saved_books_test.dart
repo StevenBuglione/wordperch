@@ -54,6 +54,66 @@ void main() {
     shelf = SavedBooks(store, files, owner);
   });
 
+  test(
+    'borrowed books permit neither manual nor automatic saved copies',
+    () async {
+      final borrowed = CatalogBook.fromJson({
+        'id': 'test',
+        'library': 'Stories',
+        'title': 'The Lantern',
+        'loan': {
+          'id': 'loan',
+          'lender': 'Gale',
+          'dueAt': 34567,
+          'canRenew': false,
+        },
+      });
+      final edition = await Editions(fixture()).prepare('test');
+      final network = <String>[];
+      final client = downloads(
+        fixture(
+          intercept: (r) async {
+            network.add(r.url.path);
+            return null;
+          },
+        ),
+      );
+      await expectLater(
+        client.save(borrowed, 700, (_) {}),
+        throwsA(isA<ApiFailure>()),
+      );
+      await client.keepCurrent(borrowed, edition, at(10));
+      expect(network, isEmpty);
+      expect(files.data, isEmpty);
+      expect(await shelf.list(), isEmpty);
+    },
+  );
+
+  test(
+    'shelf book without loan metadata cannot cache a borrowed edition',
+    () async {
+      final api = fixture(
+        intercept: (r) async {
+          if (r.url.path.endsWith('/detail')) {
+            return http.Response(
+              jsonEncode({
+                'book': {
+                  'loan': {'id': 'l'},
+                },
+              }),
+              200,
+            );
+          }
+          return null;
+        },
+      );
+      await expectLater(save(api), throwsA(isA<ApiFailure>()));
+      await downloads(
+        api,
+      ).keepCurrent(book, await Editions(api).prepare(book.id), at(0));
+      expect(files.data, isEmpty);
+    },
+  );
   test('native files replace only inside the Kotlin saved folder', () async {
     final root = await Directory.systemTemp.createTemp();
     addTearDown(() => root.delete(recursive: true));

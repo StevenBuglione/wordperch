@@ -1,3 +1,5 @@
+import 'original_file.dart';
+import 'loan_actions.dart';
 import 'finished_book.dart';
 import 'device_style.dart';
 import 'remote_screen.dart';
@@ -111,7 +113,13 @@ class _BookDetails extends State<BookDetails> {
                     );
                     if (!mounted) return;
                     setState(() => menuRevision++);
-                    if (tv == BookMenuResult.finish) {
+                    if (tv == BookMenuResult.returned) {
+                      // The loan just ended. Drop this listener before refreshing
+                      // Home so a closing route can't request the lost book.
+                      widget.session.removeListener(refresh);
+                      Navigator.pop(this.context);
+                      widget.session.refresh();
+                    } else if (tv == BookMenuResult.finish) {
                       await finishBook(
                         this.context,
                         widget.session,
@@ -210,13 +218,26 @@ class _BookDetails extends State<BookDetails> {
                                     height: 1.45,
                                   ),
                                 ],
+                                if (v.book.loan case final loan?)
+                                  LoanLine(loan),
                                 if (v.canRead &&
+                                    v.book.loan == null &&
                                     widget.session.downloads != null)
                                   KeepBook(
                                     widget.session.downloads!,
                                     v.book,
                                     key: ValueKey((v.book.id, menuRevision)),
                                   ),
+                                if (!d.couch &&
+                                    !widget.session.api.isDisplay &&
+                                    !widget.session.offline &&
+                                    v.book.loan == null &&
+                                    widget
+                                            .session
+                                            .reader
+                                            .permissions['download'] !=
+                                        false)
+                                  OriginalFile(widget.session.api, v.book),
                                 if (v.sections.isNotEmpty) ...[
                                   gap(18),
                                   ExpansionTile(
