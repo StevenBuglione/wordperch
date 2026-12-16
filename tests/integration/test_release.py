@@ -49,6 +49,7 @@ class ReleaseTests(unittest.TestCase):
             command = (ROOT / "tools/dev" / script).read_text()
             self.assertIn("gradle/wordperch-version.txt", command)
             if script == "flutter-native":
+                self.assertIn("args+=(--no-android-gradle-daemon)", command)
                 self.assertIn('source "$root/tools/dev/flutter-stage.sh"', command)
                 command = (ROOT / "tools/dev/flutter-stage.sh").read_text()
             self.assertIn('--dart-define="WORDPERCH_VERSION=$version"', command)

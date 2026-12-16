@@ -10,7 +10,7 @@ fi
 export CI=true FLUTTER_SUPPRESS_ANALYTICS=true
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
-tools/dev/gradlew -Pwordperch.serverOnly=true --continue check \
+tools/dev/gradlew --no-daemon -Pwordperch.serverOnly=true --continue check \
   :services:server:distZip :apps:connector:distZip "$@" | tee "$log"
 grep -q '^BUILD SUCCESSFUL' "$log"
 tools/dev/flutter-review check
