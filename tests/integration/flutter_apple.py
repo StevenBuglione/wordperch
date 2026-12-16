@@ -55,6 +55,8 @@ class Fixture(BaseHTTPRequestHandler):
             body = {"href": "one", "offset": 8, "revision": 2}
         elif path in ("/api/v2/home", "/api/v2/books"):
             body = {"books": [book], "libraries": ["Stories"], "canRead": True}
+            if path == "/api/v2/home":
+                body["featured"] = book
         else:
             self.send_error(404)
             return
@@ -100,6 +102,7 @@ def exercise(port, runtime, kind, name):
             "wordperch.server": f"http://{HOST}:{port}",
             "wordperch.session.cookies": json.dumps([old]),
             "wordperch.welcomed": "1",
+            "wordperch.appearance.v1": json.dumps({"order": ["library", "home", "chats", "notebook"]}),
             "wordperch.alerts.device": "on",
             "wordperch.alerts.seen": "1",
         }))
@@ -108,7 +111,7 @@ def exercise(port, runtime, kind, name):
             sim("launch", identifier, BUNDLE)
             try:
                 if not READY.wait(25):
-                    raise AssertionError(f"{name} did not authenticate during {stage}")
+                    raise AssertionError(f"{name} did not reach authenticated Home during {stage}")
                 # Preferences reach the file asynchronously. Verify the actual
                 # file before terminating, so launch two cannot re-import it.
                 deadline = time.monotonic() + 18
