@@ -949,4 +949,14 @@ const stops = <Destination, (String, String, String)>{
     "scene_remote",
     "Ask with a remote or try voice from a paired phone.",
   ),
+  Destination.outline: (
+    "Structured document",
+    "outline",
+    "Reorder a section or jump to a block.",
+  ),
+  Destination.block: (
+    "Insert a block",
+    "block",
+    "Insert a passage, a table or a linked character.",
+  ),
 };

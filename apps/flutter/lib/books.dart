@@ -116,6 +116,8 @@ class Session {
   ];
   Session() {
     original = notes.first;
+    original.tags.add('Trust');
+    original.links.add(notes[1]);
   }
   late final Note original;
   late Note selected = original;
@@ -141,6 +143,7 @@ class Session {
 
   void create([String name = '', String body = '']) {
     selected = Note(name, body, (contextBook ?? 0).clamp(0, books.length - 1));
+    selected.inbox = name.isEmpty;
     notes.insert(0, selected);
   }
 

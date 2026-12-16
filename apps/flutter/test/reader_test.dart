@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/features/notebook/document_view.dart';
 import 'package:wordperch_playground/app/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -126,7 +127,7 @@ void main() {
     await click(t, 'Back');
     await click(t, 'Add note');
     expect(
-      t.widget<TextField>(find.byType(TextField).last).controller!.text,
+      t.widget<DocumentView>(find.byType(DocumentView)).note.body.text,
       contains(passage),
     );
   });

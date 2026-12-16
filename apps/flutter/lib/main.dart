@@ -1,3 +1,6 @@
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:appflowy_editor/appflowy_editor.dart'
+    show AppFlowyEditorLocalizations;
 import 'catalog/ask_tour.dart';
 import 'catalog/tours.dart';
 import 'features/accounts/profile.dart';
@@ -184,6 +187,12 @@ class _ActiveReaderState extends State<_ActiveReader> {
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        AppFlowyEditorLocalizations.delegate,
+      ],
       theme: ThemeData(
         brightness: Brightness.dark,
         fontFamily: 'Inter',

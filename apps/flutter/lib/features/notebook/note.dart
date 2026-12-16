@@ -1,3 +1,5 @@
+import 'manuscript.dart';
+import 'paper.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
@@ -10,7 +12,7 @@ enum OutputFormat {
   final String label;
 }
 
-typedef Draft = ({String title, String text});
+typedef Draft = ({String title, String text, String document});
 
 class Note {
   Note(
@@ -26,16 +28,51 @@ class Note {
     _snapshot = current;
   }
   final TextEditingController title, body;
+  Manuscript? _manuscript;
+  Manuscript get manuscript =>
+      _manuscript ??= Manuscript(body)..addListener(_dirty);
+  String get document =>
+      (_manuscript?.content ?? Paper.text(body.text)).encode();
+  static int _next = 0;
+  final String id = 'draft-${_next++}';
+  final tags = <String>{};
+  final links = <Note>{};
+  Iterable<String> get references sync* {
+    for (final block in _manuscript?.content.parts ?? const <Piece>[]) {
+      if (block.kind == BlockKind.link) yield block.meta['id'] as String;
+      if (block.kind == BlockKind.research) {
+        for (final item in block.meta['sources'] as List) {
+          yield item['id'] as String;
+        }
+      }
+    }
+  }
+
+  Set<Note> related(Iterable<Note> notes) {
+    final ids = references.toSet();
+    return {
+      ...links,
+      for (final other in notes)
+        if (other != this &&
+            (ids.contains(other.id) ||
+                other.links.contains(this) ||
+                other.references.contains(id)))
+          other,
+    };
+  }
+
+  bool inbox = false;
+  String get name => title.text.trim().isEmpty ? 'Untitled' : title.text.trim();
   final int book, chapter;
   final String source;
   bool comparison = false;
   bool favorite = false, dismissed = false, synced = false;
   late Draft _snapshot;
   final _revisions = <Draft>[];
-  Draft get current => (title: title.text, text: body.text);
+  Draft get current => (title: title.text, text: body.text, document: document);
   Draft? get previous => _revisions.lastOrNull;
   void _dirty() {
-    if (current != _snapshot) synced = false;
+    if (synced && current != _snapshot) synced = false;
   }
 
   void checkpoint() {
@@ -53,7 +90,11 @@ class Note {
 
   void restore() {
     final old = previous;
-    if (old != null) revise(old.text, name: old.title);
+    if (old == null) return;
+    checkpoint();
+    title.text = old.title;
+    manuscript.replace(Paper.decode(old.document));
+    checkpoint();
   }
 
   String proposal({bool conflict = false}) {
@@ -103,6 +144,7 @@ class Note {
   }
 
   void dispose() {
+    _manuscript?.dispose();
     title.dispose();
     body.dispose();
   }

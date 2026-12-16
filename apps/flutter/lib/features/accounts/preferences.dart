@@ -10,6 +10,8 @@ import 'settings.dart' show SectionList;
 import '../../books.dart';
 import '../reader/reading_controller.dart';
 
+const editorNotice =
+    'AppFlowy Editor is included under MPL 2.0. Source and license available at https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6';
 const leaveActions = ['Sign out', 'Change server', 'Delete profile'];
 
 class Preferences extends StatelessWidget {
@@ -166,6 +168,15 @@ class Preferences extends StatelessWidget {
       ],
       Destination.about => [
         c.note('Beta   ·   Design preview'),
+        c.button(
+          'Open source licenses',
+          () => showLicensePage(
+            context: context,
+            applicationName: 'WordPerch',
+            applicationLegalese: editorNotice,
+          ),
+          Icons.description_outlined,
+        ),
         link(Destination.welcome, 'Get started', Icons.menu_book),
         link(Destination.fix, 'Troubleshoot a connection', Icons.info_outline),
         link(Destination.access),

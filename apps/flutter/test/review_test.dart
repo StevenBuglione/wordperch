@@ -1,3 +1,6 @@
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:wordperch_playground/features/notebook/document_view.dart';
+import 'package:wordperch_playground/features/notebook/paper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,15 +73,29 @@ void main() {
       await start(t, d, Scene.blank, still: true);
       final fields = find.byType(TextField);
       await t.enterText(fields.first, 'Crossing');
-      await t.enterText(fields.last, 'one\ntwo\nthree');
-      await t.pump();
-      expect(find.text('one\ntwo\nthree'), findsOneWidget);
+      final doc = t.widget<DocumentView>(find.byType(DocumentView)).note;
+      final state = t
+          .widget<af.AppFlowyEditor>(find.byType(af.AppFlowyEditor))
+          .editorState;
+      await state.apply(
+        state.transaction
+          ..insertText(state.document.root.children.first, 0, 'one')
+          ..insertNodes(
+            [1],
+            [af.paragraphNode(text: 'two'), af.paragraphNode(text: 'three')],
+          ),
+      );
+      await t.pumpAndSettle();
+      expect(doc.body.text, 'one\ntwo\nthree');
+      expect(find.text('three', findRichText: true), findsWidgets);
       await t.tap(button('Insert'));
       await t.pumpAndSettle();
       await t.tap(button('Book passage'));
       await t.pumpAndSettle();
       expect(
-        t.widget<TextField>(fields.last).controller!.text,
+        doc.manuscript.content.parts
+            .singleWhere((b) => b.kind == BlockKind.passage)
+            .content,
         contains('Mara traced'),
       );
     });

@@ -74,6 +74,8 @@ final reviewLinks = {
     Destination.sceneChat,
     Destination.books,
     Destination.editor,
+    Destination.outline,
+    Destination.block,
   ])
     d.name: d,
 };
@@ -334,12 +336,17 @@ class _VisitBody extends StatelessWidget {
             Destination.sceneNote,
           }.contains(v.target),
         ),
-      Destination.books || Destination.editor => Notebook(
+      Destination.books ||
+      Destination.editor ||
+      Destination.outline ||
+      Destination.block => Notebook(
         d,
         data,
         nav.open,
         nav.back,
         blank: v.scene == Scene.blank,
+        panel: v.target,
+        present: context.select<AppNavigation, bool>((n) => n.current == v),
       ),
       final dest when quizRoutes.contains(dest) => Quiz(d, dest),
       final dest when recapRoutes.contains(dest) => Recap(d, v),

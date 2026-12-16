@@ -8,6 +8,7 @@ import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
 import '../library/covers.dart';
 import '../../books.dart';
+import 'paper.dart';
 
 class NoteReview extends StatefulWidget {
   const NoteReview(this.d, {super.key, required this.conflict});
@@ -121,6 +122,9 @@ class _Activity extends State<NoteActivity> {
             ? (
                 title: p.title.text,
                 text: 'Jory waited, even after his watch ended.',
+                document: Paper.text(
+                  'Jory waited, even after his watch ended.',
+                ).encode(),
               )
             : null);
     void editor() {
@@ -162,7 +166,11 @@ class _Activity extends State<NoteActivity> {
           if (old != null) ...[
             c.quote('Previous draft', old.text),
             c.button('Restore earlier draft', () {
-              p.revise(old.text, name: old.title);
+              if (p.previous != null) {
+                p.restore();
+              } else {
+                p.revise(old.text, name: old.title);
+              }
               editor();
             }, Icons.undo),
           ] else

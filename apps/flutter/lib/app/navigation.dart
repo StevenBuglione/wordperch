@@ -31,7 +31,9 @@ class Visit {
     Destination.sceneAsk => Scene.ask,
     Destination.sceneChat => Scene.answer,
     Destination.books => Scene.notes,
-    Destination.editor => Scene.blank,
+    Destination.editor ||
+    Destination.block ||
+    Destination.outline => Scene.blank,
     _ => null,
   };
   Branch? get chrome => switch (target) {
@@ -46,7 +48,10 @@ class Visit {
     Destination.sceneAdd ||
     Destination.sceneDraft ||
     Destination.sceneChat => Branch.ask,
-    Destination.books || Destination.editor => Branch.notes,
+    Destination.books ||
+    Destination.editor ||
+    Destination.block ||
+    Destination.outline => Branch.notes,
     _ => null,
   };
 }
@@ -271,6 +276,10 @@ class AppNavigation extends ChangeNotifier {
       Scene.notes || Scene.blank => Branch.notes,
       _ => Branch.home,
     };
+    if (target == Destination.outline || target == Destination.block) {
+      _active = Branch.notes;
+      data.selected = data.original;
+    }
     if (target == Destination.sceneDraft) messages?.attach(contexts[3]);
     if (target == Destination.libraryPage) _active = Branch.library;
     data.choose(id);

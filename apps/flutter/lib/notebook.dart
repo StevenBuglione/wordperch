@@ -1,3 +1,5 @@
+import 'features/notebook/document_view.dart';
+import 'features/notebook/editing.dart';
 import 'features/ask/conversations.dart';
 import 'package:provider/provider.dart';
 import 'app/destination.dart';
@@ -15,12 +17,15 @@ class Notebook extends StatefulWidget {
     this.back, {
     super.key,
     this.blank = false,
+    this.present = true,
+    this.panel,
   });
   final Display d;
+  final Destination? panel;
   final Session data;
   final Open open;
   final VoidCallback back;
-  final bool blank;
+  final bool blank, present;
   @override
   State<Notebook> createState() => _NotebookState();
 }
@@ -31,10 +36,26 @@ class _NotebookState extends State<Notebook> {
   late bool rail = !widget.blank;
   int? book;
   String query = '';
-  bool find = false, bold = false, large = false;
+  bool find = false, large = false;
   final bodyFocus = FocusNode();
   @override
+  void initState() {
+    super.initState();
+    final panel = widget.panel;
+    if (panel != Destination.outline && panel != Destination.block) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.present || widget.d.couch) return;
+      if (panel == Destination.block) {
+        editing.blocks();
+      } else {
+        editing.outline();
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    jump.dispose();
     bodyFocus.dispose();
     super.dispose();
   }
@@ -49,82 +70,9 @@ class _NotebookState extends State<Notebook> {
     if (!widget.d.split) widget.open(Scene.blank);
   }
 
-  void insert(String value) {
-    final c = note.body;
-    final selection = c.selection;
-    final a = selection.isValid ? selection.start : c.text.length;
-    final b = selection.isValid ? selection.end : a;
-    c.value = TextEditingValue(
-      text: c.text.replaceRange(a, b, value),
-      selection: TextSelection.collapsed(offset: a + value.length),
-    );
-    bodyFocus.requestFocus();
-  }
-
-  void blocks() => sheet(
-    context,
-    'Insert',
-    Column(
-      children: [
-        option(
-          context,
-          'Book passage',
-          Icons.format_quote,
-          () => insert(
-            '${note.body.text.isEmpty ? "" : "\n"}“${books[note.book].line.split(".").first}.”\n— ${books[note.book].title}\n',
-          ),
-        ),
-        option(
-          context,
-          'Study outline',
-          Icons.checklist,
-          () => insert('Question\n\nNotes\n\nSummary\n'),
-        ),
-        option(
-          context,
-          'Link a note',
-          Icons.link,
-          () => insert(
-            '[[${data.notes.firstWhere((n) => n != note).title.text}]]',
-          ),
-        ),
-      ],
-    ),
-  );
-  void style() => sheet(
-    context,
-    'Note style',
-    Column(
-      children: [
-        option(
-          context,
-          'Strong',
-          Icons.format_bold,
-          () => setState(() => bold = !bold),
-          selected: bold,
-        ),
-        option(
-          context,
-          'Review suggestions',
-          Icons.auto_awesome_outlined,
-          () => context.read<AppNavigation>().go(Destination.suggestions),
-        ),
-        option(
-          context,
-          'Earlier drafts',
-          Icons.history,
-          () => context.read<AppNavigation>().go(Destination.revisions),
-        ),
-        option(
-          context,
-          'Larger body',
-          Icons.text_fields,
-          () => setState(() => large = !large),
-          selected: large,
-        ),
-      ],
-    ),
-  );
+  final jump = ValueNotifier(-1);
+  Editing get editing =>
+      Editing(context, note, jump, () => setState(() => large = !large));
   void ask() {
     final chats = context.read<Conversations>();
     final thread = chats.threadFor(note);
@@ -400,8 +348,11 @@ class _NotebookState extends State<Notebook> {
   }
 
   Widget editor(Display d) {
+    // The active visit owns the buffer's selection, scroll and keyboard
+    // services. Retained history pages must not mount a second editor.
+    if (!widget.present) return const SizedBox.shrink();
     final compact = !d.split;
-    final sample = note == data.original;
+    final blocks = editing.blocks, style = editing.format;
     void toggleRail() {
       if (compact) {
         widget.back();
@@ -421,18 +372,18 @@ class _NotebookState extends State<Notebook> {
           circle('Format', Icons.text_fields, style, flat: true)
         else
           action('Format', Icons.text_fields, style, flat: true),
-        circle('Link note', Icons.link, blocks, flat: true),
+        circle('Link note', Icons.link, editing.link, flat: true),
         circle(
-          'Study outline',
+          'Research view',
           Icons.lightbulb_outline,
-          () => insert('Question\n\nNotes\n\nSummary\n'),
+          editing.addResearch,
           flat: true,
         ),
         if (!compact)
           circle(
-            'Bullet list',
+            'Outline',
             Icons.format_list_bulleted,
-            () => insert('\n• '),
+            editing.outline,
             flat: true,
           ),
         action('Ask', Icons.graphic_eq, ask, tint: gold, flat: true),
@@ -453,7 +404,7 @@ class _NotebookState extends State<Notebook> {
               data.choose(note.book);
               widget.open(Scene.details);
             }, flat: true),
-            circle('More options', Icons.more_horiz, blocks, flat: true),
+            circle('More options', Icons.more_horiz, editing.more, flat: true),
             if (compact)
               circle('Done', Icons.check, widget.back, primary: true, size: 38)
             else
@@ -473,137 +424,15 @@ class _NotebookState extends State<Notebook> {
           const Divider(color: glass),
         ],
         Expanded(
-          child: ListView(
+          child: DocumentView(
+            note,
+            d,
+            select,
+            blocks,
+            large: large,
+            focus: bodyFocus,
+            jump: jump,
             key: ObjectKey(note),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            children: [
-              Row(
-                children: [
-                  if (sample)
-                    Jacket(note.book, 30)
-                  else
-                    const Icon(Icons.edit_note_outlined, color: gold),
-                  gap(10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        text(
-                          sample ? 'The River Gate  ·  Ch. 6' : 'Inbox',
-                          15,
-                          color: gold,
-                        ),
-                        text(
-                          sample ? 'You  ·  Trust' : 'You',
-                          14,
-                          color: muted,
-                        ),
-                      ],
-                    ),
-                  ),
-                  circle(
-                    'Favorite',
-                    note.favorite ? Icons.star : Icons.star_border,
-                    () => setState(() => note.favorite = !note.favorite),
-                    flat: true,
-                    tint: note.favorite ? gold : white,
-                  ),
-                ],
-              ),
-              TextField(
-                controller: note.title,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => bodyFocus.requestFocus(),
-                style: type(compact ? 35 : 40, book: true),
-                decoration: const InputDecoration(
-                  hintText: 'Untitled',
-                  border: InputBorder.none,
-                ),
-              ),
-              if (sample)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 8,
-                  ),
-                  decoration: const BoxDecoration(
-                    border: Border(left: BorderSide(color: gold, width: 3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      text('Chapter 6    ·    The River Gate', 16, color: gold),
-                      gap(6),
-                      text(quote, 21, book: true, height: 1.38),
-                    ],
-                  ),
-                ),
-              TextField(
-                controller: note.body,
-                focusNode: bodyFocus,
-                maxLines: null,
-                minLines: 1,
-                keyboardType: TextInputType.multiline,
-                style: type(large ? 25 : 19, height: 1.5, bold: bold),
-                decoration: const InputDecoration(
-                  hintText: 'Write a thought…',
-                  border: InputBorder.none,
-                ),
-              ),
-              if (sample) ...[
-                gap(8),
-                const DisclosureLabel(
-                  'An hour after the bell',
-                  25,
-                  leading: true,
-                ),
-                gap(12),
-                text(
-                  'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
-                  19,
-                  height: 1.5,
-                ),
-                gap(16),
-                between([
-                  text('Related', 15),
-                  action(
-                    'Explore links',
-                    Icons.link,
-                    ask,
-                    flat: true,
-                    tint: gold,
-                  ),
-                ]),
-                Press(
-                  'A map that tells time',
-                  () => select(
-                    data.notes.firstWhere((n) => n.book == 0 && n != note),
-                  ),
-                  Row(
-                    children: [
-                      Jacket(0, 36),
-                      gap(12),
-                      Expanded(child: text('A map that tells time', 18)),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                ),
-              ] else
-                ValueListenableBuilder(
-                  valueListenable: note.body,
-                  builder: (ctx, v, _) => v.text.isEmpty
-                      ? Align(
-                          alignment: Alignment.centerLeft,
-                          child: action(
-                            'Start from a template',
-                            Icons.note_add_outlined,
-                            blocks,
-                            flat: true,
-                          ),
-                        )
-                      : const SizedBox(),
-                ),
-            ],
           ),
         ),
         if (compact)

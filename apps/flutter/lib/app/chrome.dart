@@ -15,7 +15,7 @@ class AppChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tab = visit.chrome;
-    final editor = visit.target == Destination.editor && !d.split;
+    final editor = visit.scene == Scene.blank && !d.split;
     final visible = tab != null && !editor;
     final browse = tab == Branch.home || tab == Branch.library;
     final answer =

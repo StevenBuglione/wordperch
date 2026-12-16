@@ -1,3 +1,4 @@
+import '../notebook/references.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -106,7 +107,17 @@ class _KeepAnswer extends State<KeepAnswer> {
                 note.revise('${note.body.text}\n\n${title.text}\n${body.text}');
               }
               data.selected = note;
-              if (guide && full) note.comparison = true;
+              if (guide && full) {
+                note.comparison = true;
+                final pages = [
+                  data.original,
+                  data.notes.firstWhere((n) => n.book == 3),
+                ];
+
+                note.manuscript.insert([
+                  ResearchMap.of(pages, title: 'Reading the tide').block,
+                ]);
+              }
               store.link(note);
               Navigator.pop(context);
               widget.onSaved();
