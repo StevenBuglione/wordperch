@@ -86,6 +86,21 @@ class ReadingSession extends ChangeNotifier {
   final ReadingJournal journal;
   final prefs = ReaderPreferences();
   int section = 0, offset = 0, wpm = 300;
+  bool listening = false;
+  VoidCallback? stopVoice;
+  void spoken(int offset) {
+    if (_closed || !validOffsets(text, offset, offset)) return;
+    this.offset = offset;
+    changed = true;
+  }
+
+  void listen() {
+    pause();
+    focus = false;
+    listening = true;
+    notifyListeners();
+  }
+
   bool focus = false, changed = false, _closed = false;
   String text = '';
   String get href => edition.chapters[section];
@@ -197,10 +212,14 @@ class ReadingSession extends ChangeNotifier {
     pause();
     if (!validOffsets(text, at, at)) return;
     offset = at;
-    final index = _words.indexWhere((w) => w.end > at);
-    _word = index < 0 ? (_words.length - 1).clamp(0, _words.length) : index;
+    _selectWord(at);
     changed = true;
     notifyListeners();
+  }
+
+  void _selectWord(int at) {
+    final index = _words.indexWhere((w) => w.end > at);
+    _word = index < 0 ? (_words.length - 1).clamp(0, _words.length) : index;
   }
 
   void pace(int next) {
@@ -228,6 +247,9 @@ class ReadingSession extends ChangeNotifier {
 
   void mode(bool next) {
     pause();
+    stopVoice?.call();
+    listening = false;
+    _selectWord(offset);
     focus = next;
     notifyListeners();
   }

@@ -88,6 +88,17 @@ class Device:
             self.tap("The Lantern")
             self.tap("Read")
             self.tap("Reading mode")
+            self.tap("Listen")
+            self.wait("Next sentence")
+            self.wait("Play")
+            if step == "upgrade":
+                self.tap("1.0×")
+                self.tap("1.5×")
+            self.wait("1.5×")
+            self.tap("Voice")
+            self.wait("Device default")
+            self.keys("BACK")
+            self.tap("Reading mode")
             self.tap("Focus")
             self.wait("Play")
             if step == "upgrade":
@@ -97,6 +108,8 @@ class Device:
             prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
             if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "325":
                 raise AssertionError("Focus speed was not stored for rollback")
+            if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":
+                raise AssertionError("Listen speed was not stored for rollback")
             self.launch()
             self.wait("The Lantern")
             print("Verified " + step, flush=True)

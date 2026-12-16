@@ -3,6 +3,8 @@ import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var speech: SpeechBridge?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -11,6 +13,7 @@ import UIKit
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    speech = SpeechBridge(engineBridge.applicationRegistrar.messenger())
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let channel = FlutterMethodChannel(
       name: "wordperch/installation",
@@ -21,7 +24,7 @@ import UIKit
       let server = defaults.string(forKey: "wordperch.server")
       let cookies = defaults.string(forKey: "wordperch.session.cookies")
       func displayKey(_ key: String) -> Bool {
-        key.range(of: "^(reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
+        key.range(of: "^(listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$", options: .regularExpression) != nil
       }
       switch call.method {
       case "readDisplay":

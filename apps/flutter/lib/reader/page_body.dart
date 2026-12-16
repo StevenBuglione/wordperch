@@ -24,7 +24,7 @@ class PageBody extends StatefulWidget {
 class _PageBody extends State<PageBody> {
   PageLayout? layout;
   TextSelection? selection;
-  (String, int)? selectedPage;
+  (String, int, int)? selectedPage;
   Timer? _visible;
   double drag = 0;
   int origin = 0;
@@ -105,14 +105,16 @@ class _PageBody extends State<PageBody> {
                   dropCaps: look.dropCaps,
                   justify: look.justify,
                 );
-                selection = null;
-                selectedPage = null;
               }
               final page = layout!.page(r.offset);
               r.visiblePage = (start: page.start, end: page.end);
-              if (selectedPage != (r.href, page.start)) {
+              // Late markup or highlight responses can rebuild the layout while
+              // the same selectable page is still mounted. Keep its actions for
+              // as long as the underlying text range survives.
+              final visible = (r.href, page.start, page.end);
+              if (selectedPage != visible) {
                 selection = null;
-                selectedPage = (r.href, page.start);
+                selectedPage = visible;
                 _visible?.cancel();
                 _visible = Timer(const Duration(milliseconds: 650), () {
                   if (!mounted ||

@@ -23,13 +23,26 @@ class ReadingTools extends StatelessWidget {
               next ? Icons.center_focus_strong : Icons.menu_book_outlined,
             ),
             title: Text(next ? 'Focus' : 'Page'),
-            autofocus: displayOf(context).couch && r.focus == next,
-            trailing: r.focus == next ? const Icon(Icons.check) : null,
+            autofocus:
+                displayOf(context).couch && !r.listening && r.focus == next,
+            trailing: !r.listening && r.focus == next
+                ? const Icon(Icons.check)
+                : null,
             onTap: () {
               r.mode(next);
               Navigator.pop(context);
             },
           ),
+        ListTile(
+          leading: const Icon(Icons.headphones),
+          title: const Text('Listen'),
+          autofocus: displayOf(context).couch && r.listening,
+          trailing: r.listening ? const Icon(Icons.check) : null,
+          onTap: () {
+            r.listen();
+            Navigator.pop(context);
+          },
+        ),
       ],
     ),
   );

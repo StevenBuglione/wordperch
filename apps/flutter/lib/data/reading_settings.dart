@@ -49,6 +49,8 @@ class ReadingSettings {
       return ReadingSettings._(
         book,
         await read([
+          'listen.voice',
+          'listen.rate',
           'reader.translateTo',
           if (book != null) 'reader.pdfView.$book',
           if (series != null) ...[
@@ -68,6 +70,10 @@ class ReadingSettings {
     }
   }
 
+  String? get voice => _values['listen.voice'];
+  double? get rate => double.tryParse(_values['listen.rate'] ?? '');
+  void setVoice(String? voice) => _apply({'listen.voice': voice});
+  void setRate(double rate) => _apply({'listen.rate': rate.toStringAsFixed(1)});
   String? get translateTo => _values['reader.translateTo'];
   void setTranslateTo(String code) => _apply({'reader.translateTo': code});
   bool get original => _values['reader.pdfView.$book'] == 'original';

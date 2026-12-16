@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -257,6 +258,32 @@ Api fixture({
 }
 
 void main() {
+  testWidgets('late annotations leave a selected word actionable', (t) async {
+    final loaded = Completer<void>();
+    final api = fixture(
+      intercept: (request) async {
+        if (request.url.path.endsWith('/markup')) await loaded.future;
+        return null;
+      },
+    );
+    await t.pumpWidget(ReaderApplication(api));
+    await t.pumpAndSettle();
+    await click(t, 'Resume reading');
+    final page = t.widget<SelectableText>(find.byType(SelectableText).first);
+    page.onSelectionChanged!(
+      const TextSelection(baseOffset: 2, extentOffset: 6),
+      SelectionChangedCause.doubleTap,
+    );
+    await t.pump();
+    expect(button('Look up'), findsOneWidget);
+    loaded.complete();
+    await t.pumpAndSettle();
+    expect(button('Look up'), findsOneWidget);
+    await click(t, 'Next page');
+    expect(button('Look up'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
   for (final density in [1.0, 2.0]) {
     testWidgets('TV remote reads at density $density', (t) async {
       t.view.devicePixelRatio = density;

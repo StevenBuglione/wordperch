@@ -1,3 +1,4 @@
+import 'listen_view.dart';
 import 'word_sheet.dart';
 import 'book_search.dart';
 import 'printed_reader.dart';
@@ -78,6 +79,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       Navigator.pop(context);
       return;
     }
+    r.stopVoice?.call();
     r.pause();
     setState(() => busy = true);
     try {
@@ -198,6 +200,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
               listenable: r,
               builder: (c, _) {
                 final d = displayOf(c);
+                if (r.listening) {
+                  return SafeArea(
+                    child: ListenView(
+                      r,
+                      widget.book.title,
+                      close,
+                      () => ReadingTools(
+                        widget.session,
+                        widget.book,
+                        r,
+                      ).mode(context),
+                    ),
+                  );
+                }
                 if (r.original) {
                   return SafeArea(
                     child: PrintedReader(

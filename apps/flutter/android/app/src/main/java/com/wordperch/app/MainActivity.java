@@ -11,13 +11,23 @@ import java.util.Map;
 import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
+    private SpeechBridge speech;
+
+    @Override
+    public void cleanUpFlutterEngine(@NonNull FlutterEngine engine) {
+        if (speech != null) speech.dispose();
+        speech = null;
+        super.cleanUpFlutterEngine(engine);
+    }
+
     private static boolean displayKey(Object key) {
-        return key instanceof String && ((String) key).matches("^(reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
+        return key instanceof String && ((String) key).matches("^(listen[.](voice|rate)|reader[.](theme|textScale|font|spacing|margins|justify|dropCaps|focusWpm|focusTop|focusWords|focusPause|focusFont)(@.{1,512})?|reader[.]translateTo|reader[.]pdfView[.].{1,512}|comic[.](direction|layout)@(book|series):.{1,512})$");
     }
 
     @Override
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")
             .setMethodCallHandler((call, result) -> {

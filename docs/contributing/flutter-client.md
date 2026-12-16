@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Listen
+
+The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.
+
+Run `python3 tests/integration/flutter_listen.py` against the release browser bundle. It replaces the speech engine with deterministic callbacks, pauses, injects a late event and checks the saved UTF-16 offset against the Kotlin server. The Android upgrade check opens voice selection and preserves Listen speed across a rollback. Neither proves that speech is audible. Verify playback, interruptions and voice availability on real hardware before cutover.
+
 ## Ebook layout
 
 `python3 tests/integration/flutter_markup.py` opens the checked-in EPUB, Kobo EPUB, FB2 and zipped FB2 fixtures. It follows footnotes and checks the illustrations served with the edition. The same source spans drive Flutter text measurement and selection. Footnote markers, emphasis, headings, chapter openings and saved highlights retain their original UTF-16 positions. Image requests stay on the reader or paired-display route for the current edition. The Kindle fixtures contain headers only and are not readable books.
