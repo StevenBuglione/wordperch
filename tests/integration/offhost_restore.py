@@ -3,6 +3,12 @@
     tools/dev/gradlew :services:server:installDist :apps:web-kmp:verifyWebDistribution
     python3 -I tests/integration/offhost_restore.py rehearse --host NAME
 
+For a Flutter recovery rehearsal on the same Linux host, with the pinned image already local:
+
+    tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist
+    tools/dev/flutter-reader
+    python3 -I tests/integration/offhost_restore.py local --flutter
+
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
 separate fixture libraries, and the built WordPerch server with an owner, two admitted readers, saved
 positions, notes, bookmarks and a paired display. It then takes the recovery set:
@@ -293,16 +299,16 @@ def docker(*args, **kwargs):
     return subprocess.check_output(["docker", *args], text=True, **kwargs).strip()
 
 
-def build_source(work, bundle, kavita_port, media_path):
+def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
     """[media_path] is where the target will keep the media. Kavita records absolute folders, and a Docker
     recovery mounts the media where it was before, so the source container mounts it at that path too."""
     sys.path.insert(0, str(HERE))
     import kavita_contract as fixture  # noqa: E402 (Docker helpers and the pinned image, source side only)
 
     install = ROOT / "services/server/build/install/wordperch"
-    web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-    if not (install / "bin/wordperch").exists() or not (web / "wordperch.js").exists():
-        sys.exit("Build first: tools/dev/gradlew :services:server:installDist :apps:web-kmp:verifyWebDistribution")
+    web = fixture.reader_distribution(flutter=flutter)
+    if not (install / "bin/wordperch").exists():
+        sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
     if not os.environ.get("JAVA_HOME") and not shutil.which("java"):
         sys.exit("The server needs Java 17: set JAVA_HOME, or on NixOS run under `nix shell nixpkgs#jdk17 -c`.")
     started = time.monotonic()
@@ -312,7 +318,8 @@ def build_source(work, bundle, kavita_port, media_path):
     docker("volume", "create", volume)
     container = None
     server = None
-    expected = {"kavitaPort": kavita_port, "mediaPath": media_path, "readers": {}}
+    expected = {"kavitaPort": kavita_port, "mediaPath": media_path, "readers": {},
+                "reader": "flutter" if flutter else "kotlin"}
     try:
         container = docker("run", "-d", "--pull", "never", "--name", volume, "-p", f"127.0.0.1:{kavita_port}:5000",
                            "--mount", f"type=bind,source={media},target={media_path},readonly",
@@ -567,6 +574,17 @@ def restore_wordperch(bundle, root, expected, timings):
 
 def verify_readers(wp, install, env, expected):
     checks = {}
+    web = Path(env["WORDPERCH_WEB_DIR"])
+    files = ["index.html", "manifest.webmanifest", "sw.js"]
+    if expected.get("reader") == "flutter":
+        files += ["startup.js", "flutter_bootstrap.js", "main.dart.js", "canvaskit/canvaskit.wasm"]
+    else:
+        files += ["wordperch.js"]
+    for name in files:
+        url = wp.origin + "/reader/" + ("" if name == "index.html" else name)
+        with OPEN(url, timeout=20) as response:
+            assert response.status == 200 and response.read() == (web / name).read_bytes(), name
+    checks["readerFilesRestored"] = len(files)
     # Restore ends every old session: owners use the recovery command, readers sign in again.
     code = cli(install, env, "admin", "recover").stdout.strip()
     _, owner = wp.request("setup/claim", body={"code": code, "name": "Rehearsal owner"}, status=201)
@@ -740,7 +758,22 @@ def remote_ports(target):
     return {int(row.split()[1].rsplit(":", 1)[1], 16) for row in tables.splitlines() if row.split()[3:4] == ["0A"]}
 
 
-def rehearse(name, keep_local):
+def local_rehearsal(*, flutter):
+    with tempfile.TemporaryDirectory(prefix="wordperch-restore-") as scratch:
+        root = Path(scratch)
+        bundle = root / "bundle"
+        target = root / "work"
+        bundle.mkdir(mode=0o700)
+        target.mkdir(mode=0o700)
+        expected = build_source(root / "source", bundle, free_port(), str(target / "kavita/media"),
+                                flutter=flutter)
+        report = run_target(bundle, target)
+        print(json.dumps({"reader": expected["reader"], "checks": report["checks"],
+                          "wordperch": report["wordperch"], "failureCases": sorted(report["incompleteBackups"])},
+                         indent=2))
+
+
+def rehearse(name, keep_local, *, flutter=False):
     target = inventory(name)
     busy = remote_ports(target)
     for _ in range(50):
@@ -758,7 +791,7 @@ def rehearse(name, keep_local):
         os.chmod(scratch, 0o700)
         bundle = scratch / "bundle"
         bundle.mkdir(mode=0o700)
-        expected = build_source(scratch / "source", bundle, port, f"{remote}/work/kavita/media")
+        expected = build_source(scratch / "source", bundle, port, f"{remote}/work/kavita/media", flutter=flutter)
         report["source"] = expected["source"]
         report["image"] = {"reference": expected["image"], "platform": expected["imagePlatform"]}
         report["snapshot"] = expected["snapshot"]
@@ -800,6 +833,9 @@ def main():
     r = sub.add_parser("rehearse", help="Build the source here, restore on another host, then clean up")
     r.add_argument("--host", required=True, help="Machine name in the private inventory")
     r.add_argument("--keep", action="store_true", help="Leave the target directory in place for inspection")
+    local = sub.add_parser("local", help="Restore into a new temporary folder without contacting a second host")
+    for action in (r, local):
+        action.add_argument("--flutter", action="store_true", help="recover the verified Flutter release reader")
     t = sub.add_parser("target", help="Restore a copied recovery set (runs on the target host)")
     t.add_argument("bundle", type=Path)
     t.add_argument("work", type=Path)
@@ -810,7 +846,9 @@ def main():
             os.environ["WORDPERCH_OFFHOST_LOCKED"] = "1"
             os.execv(str(ROOT / "tools/dev/lock"), [str(ROOT / "tools/dev/lock"), f"machine-{arg.host}", "--",
                                                     sys.executable, "-I", *sys.argv])
-        rehearse(arg.host, arg.keep)
+        rehearse(arg.host, arg.keep, flutter=arg.flutter)
+    elif arg.action == "local":
+        local_rehearsal(flutter=arg.flutter)
     else:
         bundle, work = arg.bundle.resolve(), arg.work.resolve()
         work.mkdir(mode=0o700)

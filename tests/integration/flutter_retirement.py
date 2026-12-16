@@ -58,6 +58,7 @@ def run(directory):
     check(sys.executable, "tests/integration/flutter_install.py")
     check(sys.executable, "tests/integration/flutter_reader.py")
     check(sys.executable, "tests/integration/flutter_kavita.py")
+    check(sys.executable, "tests/integration/kavita_contract.py", "--wordperch", "--flutter", "--subpath")
     print("Server, contract tests, reader and native builds passed without Compose.", flush=True)
 
 

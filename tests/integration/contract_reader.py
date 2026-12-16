@@ -1,4 +1,4 @@
-"""Open a private fixture book through the production Kotlin/Wasm client."""
+"""Open a private fixture book through the selected production reader."""
 
 import os
 import shutil
@@ -6,7 +6,7 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 
-def verify_reader(origin, reader_cookie, book, edition):
+def verify_reader(origin, reader_cookie, book, edition, *, flutter=False):
     with sync_playwright() as play:
         browser = play.chromium.launch(
             executable_path=os.getenv("CHROME_BIN") or shutil.which("chromium") or shutil.which("google-chrome"),
@@ -28,6 +28,15 @@ def verify_reader(origin, reader_cookie, book, edition):
         assert copy.value.ok and copy.value.json()["editionId"] == edition
         assert manifest.value.ok and bookmark.value.ok
         assert bookmark.value.json()["offset"] == 4
-        page.locator("canvas").first.wait_for()
+        if flutter:
+            from flutter_reader import accessible, button
+            assert page.locator('meta[name="wordperch-flutter-reader"]').get_attribute("content") == "1"
+            accessible(page)
+            button(page, "Display").wait_for()
+            button(page, "Reading mode").wait_for()
+            button(page, "The Glass Harbor, About the book").wait_for()
+            assert "A📖 red bird The bell rang. Don’t turn." in page.locator("body").aria_snapshot()
+        else:
+            page.locator("canvas").first.wait_for()
         assert not errors, errors
         browser.close()

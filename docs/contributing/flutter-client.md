@@ -16,6 +16,19 @@ The check verifies the files in the image, opens the owner setup page under `/pr
 
 ## Disposable stock library
 
+Build the Kotlin server with `tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist` and the browser distribution with `tools/dev/flutter-reader`. Run the following from the repository root with Docker, Java 17 and Python Playwright available.
+
+```sh
+tools/verify household --flutter --subpath
+tools/verify household --flutter --private-ca
+tools/verify household --flutter --same-origin-replacement
+python3 -I tests/integration/offhost_restore.py local --flutter
+```
+
+Despite its name, `tools/verify household` provisions a temporary stock Kavita and a disposable server. It never uses household settings. The first two cases open a private synthetic EPUB at a saved offset in Chromium and check the visible title, passage and reader controls. The private CA check needs OpenSSL. The replacement case checks that only the new library is active, and that a reader can explicitly restore the matching checkpoint without inheriting a different account’s access. Omit `--flutter` for the Kotlin reference.
+
+The local restore check uses the same recovery set as the second-host rehearsal, entirely in a temporary folder. It needs the pinned stock image already present and a Linux host able to run that image’s Kavita binary, including ICU and OpenSSL. It verifies the restored release files served over loopback, two independent readers, positions, originals, notes, bookmarks, session revocation, display reapproval, new writes and incomplete recovery sets. No device or deployed state is involved.
+
 Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
 
 For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. Without the flag the existing development command still selects the Kotlin reader.
@@ -663,6 +676,6 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and uses the same Gradle server-only project selection as the image. The rehearsal also strips the unused Compose plugin declarations from the exported copy. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
 
-The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit startup, reader and stock Kavita checks. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
+The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab and both approval windows. It checks browser installation assets on three engines and runs the Chromium and WebKit startup, reader and stock Kavita checks. It also runs the Flutter private-book contract with a nested upstream URL. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 
 The expanded rehearsal passed on `0d18bfc1` with the pinned stock Kavita sample and all three browser engines for install assets. The added startup checks passed separately on the replacement bundle with Chromium and WebKit. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
