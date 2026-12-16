@@ -26,6 +26,7 @@ import 'inbox.dart';
 import 'library_session.dart';
 import 'note_history.dart';
 import 'note_suggestions.dart';
+import 'notes/passage_review.dart';
 import 'owner_page.dart';
 import 'pairing.dart';
 import 'shelves.dart';
@@ -217,10 +218,12 @@ class WorkspaceLinks {
         case 'export':
           if (!session.api.isDisplay) page(ExportPage(session.api), 'Export');
         case 'note-suggestions':
-          page(NoteSuggestions(session.notebook), 'Suggestions');
+          if (!session.api.isDisplay && active() && !displayOf(context).couch) {
+            page(NoteSuggestions(session.notebook), 'Suggestions');
+          }
         case 'place-notes':
-          if (id != null) {
-            page(NoteSuggestions(session.notebook, book: id), 'Place notes');
+          if (id != null && !session.api.isDisplay) {
+            page(PassageReview(session.notebook, book: id), 'Place notes');
           }
         case 'finish-note':
           if (id == null || session.api.isDisplay) return;

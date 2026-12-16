@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/book_overview.dart';
 import 'package:wordperch_playground/reader/book_sections.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
@@ -186,13 +187,18 @@ void main() {
         d.couch ? find.text('Select for controls') : button('Reading mode'),
         findsOneWidget,
       );
+      expect(t.widget<PageBody>(find.byType(PageBody)).reader.offset, 2);
       if (d.couch) {
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
       } else {
         await click(t, 'Close book');
       }
-      expect(saved, 2);
+      expect(
+        saved,
+        isNull,
+        reason: 'Previewing a note must not move the bookmark',
+      );
       if (d.couch) {
         await click(t, 'Book guide');
         expect(find.text('A crossing'), findsOneWidget);
@@ -209,6 +215,17 @@ void main() {
         d.couch ? find.text('Select for controls') : button('Reading mode'),
         findsOneWidget,
       );
+      final reading = t.widget<PageBody>(find.byType(PageBody)).reader;
+      expect(reading.offset, 0);
+      reading.seek(2);
+      await t.pumpAndSettle();
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Close book');
+      }
+      expect(saved, 2);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

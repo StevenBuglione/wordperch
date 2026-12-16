@@ -11,6 +11,8 @@ class StudyPlace {
   ReadRange? word;
   double? rate;
   bool ended = false;
+  bool paused = false;
+  bool returnToEvidence = false;
   String category = 'source';
   int person = 0;
   final offsets = <(String, int), int>{};

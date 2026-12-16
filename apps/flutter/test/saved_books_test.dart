@@ -128,6 +128,37 @@ void main() {
   });
 
   test(
+    'an offline passage visit keeps the previous position until a move',
+    () async {
+      await save();
+      final api = fixture(
+        intercept: (r) async => throw http.ClientException('offline'),
+      );
+      final original = (await shelf.open('test'))!;
+      final session = await ReadingSession.open(
+        api,
+        'u',
+        'test',
+        'a#14',
+        downloads: downloads(api),
+        book: book,
+      );
+      addTearDown(session.dispose);
+      expect(session.offset, 14);
+      expect(session.changed, isFalse);
+      expect(await session.save(), isTrue);
+      final after = (await shelf.open('test'))!;
+      expect(after.place, original.place);
+      expect(after.waiting, original.waiting);
+      session.seek(20);
+      expect(await session.save(), isTrue);
+      final moved = (await shelf.open('test'))!;
+      expect(moved.place?.offset, 20);
+      expect(moved.waiting, isTrue);
+    },
+  );
+
+  test(
     'offline reader resumes local place and keeps positions without read ranges',
     () async {
       await save();

@@ -1,68 +1,92 @@
-import 'i18n/language.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/api.dart';
 import '../data/notebook.dart';
 import '../kit.dart';
 import 'components.dart';
-import 'note_history.dart';
+import 'i18n/language.dart';
+import 'notes/suggestion_preview.dart';
 
+/// Suggestions calculated by the server from the reader's own notes. The
+/// separate, selection-based proposal editor never calls these endpoints.
 class NoteSuggestions extends StatefulWidget {
-  const NoteSuggestions(this.repository, {this.book, super.key});
+  const NoteSuggestions(
+    this.repository, {
+    this.fromNotebook = false,
+    super.key,
+  });
   final Notebook repository;
-  final String? book;
+  final bool fromNotebook;
+
   @override
   State<NoteSuggestions> createState() => _NoteSuggestions();
 }
 
 class _NoteSuggestions extends State<NoteSuggestions> {
-  late var suggestions = load();
+  late Future<List<Json>> pending = widget.repository.suggestions();
   final operations = <String, String>{};
   bool busy = false;
-  Future<List<Json>> load() => widget.book == null
-      ? widget.repository.suggestions()
-      : widget.repository.placements(widget.book!);
-  void refresh() => setState(() {
-    suggestions = load();
+
+  void reload() => setState(() {
+    pending = widget.repository.suggestions();
   });
-  Future<void> apply(Json entry, bool accept) async {
+
+  Future<void> decide(
+    List<Json> current, {
+    List<String>? ids,
+    String? skip,
+  }) async {
     if (busy) return;
-    final placing = widget.book != null;
-    final id = (placing ? (entry['note'] as Json) : entry)['id'] as String;
-    if (accept &&
-        entry['other'] != null &&
-        !await confirmNote(
-          context,
-          context.words.clientMergeTheseNotes,
-          context.words.clientTheNewVersionWillIncludeBothNotes,
-          context.words.clientMerge,
-        )) {
-      return;
-    }
-    if (!mounted) return;
     setState(() => busy = true);
     try {
-      if (placing) {
-        await widget.repository.place(
-          id,
-          accept ? entry['spot'] as Json : null,
-        );
-      } else if (accept) {
-        final result = await widget.repository.accept([
-          id,
-        ], operations.putIfAbsent(id, () => const Uuid().v4()));
-        if (mounted && (result['stale'] as List? ?? []).isNotEmpty) {
-          toast(
-            context,
-            context.words.clientTheOriginalNoteChangedReviewTheLatest,
-          );
-        }
+      final done = <String>{};
+      if (skip != null) {
+        await widget.repository.skip(skip);
+        done.add(skip);
       } else {
-        await widget.repository.skip(id);
+        // Reuse an operation after a lost reply only for the exact same set.
+        final key = jsonEncode(ids!);
+        final result = await widget.repository.accept(
+          ids,
+          operations.putIfAbsent(key, () => const Uuid().v4()),
+        );
+        if (!mounted) return;
+        operations.remove(key);
+        final changed = (result['changed'] as List).length;
+        final stale = (result['stale'] as List? ?? []).length;
+        final w = context.words;
+        toast(
+          context,
+          [
+            w.notesSuggestionsChanged(changed, changed),
+            if (stale > 0) w.notesSuggestionsStale(stale, stale),
+          ].join(' '),
+        );
+        if (stale > 0) {
+          reload();
+          return;
+        }
+        done.addAll((result['accepted'] as List).cast<String>());
       }
-      if (mounted) refresh();
-    } catch (e) {
-      if (mounted) toast(context, humanError(e));
+      if (!mounted) return;
+      setState(() {
+        pending = Future.value(
+          current.where((item) => !done.contains(item['id'])).toList(),
+        );
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final w = context.words;
+      final message = humanError(error);
+      toast(
+        context,
+        skip != null
+            ? w.notesSkipFailed(message)
+            : w.notesSuggestionsFailed(message),
+      );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -70,107 +94,102 @@ class _NoteSuggestions extends State<NoteSuggestions> {
 
   @override
   Widget build(BuildContext context) {
-    final placing = widget.book != null;
-    return Subpage(
-      placing
-          ? context.words.clientReviewPassages
-          : context.words.clientSuggestions,
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 790),
-          child: Pending(suggestions, (items) {
-            if (items.isEmpty) {
-              return Notice(
-                placing
-                    ? context.words.clientNoPassagesNeedReview
-                    : context.words.clientNoSuggestionsRightNow,
-              );
-            }
-            return ListView.separated(
-              itemCount: items.length,
-              padding: const EdgeInsets.all(22),
-              separatorBuilder: (_, _) => const Divider(height: 40),
-              itemBuilder: (c, i) {
-                final item = items[i],
-                    before = item['note'] as Json,
-                    spot = item['spot'] as Json?;
-                final next = placing
-                    ? (spot?['text'])
-                    : (item['after'] as Json)['body'];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final w = context.words;
+    final phone = displayOf(context).mobile;
+    final back = widget.fromNotebook ? w.appBackNotebook : w.commonBack;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            phone ? 20 : 40,
+            phone ? 2 : 32,
+            phone ? 20 : 40,
+            phone ? 12 : 28,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: SingleChildScrollView(
+                child: Column(
+                  spacing: 18,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    text(
-                      item['reason'] as String? ?? 'The book changed',
-                      18,
-                      bold: true,
-                      lines: 6,
-                    ),
-                    gap(16),
-                    text(
-                      (placing ? before['quote'] : before['body']) as String,
-                      18,
-                      lines: 200,
-                      color: muted,
-                      height: 1.52,
-                    ),
-                    if (item['other'] case final Json other) ...[
-                      gap(10),
-                      text(
-                        other['body'] as String,
-                        18,
-                        color: muted,
-                        lines: 200,
-                      ),
-                    ],
-                    gap(22),
-                    text(
-                      placing
-                          ? context.words.clientClosestPassage
-                          : context.words.clientAfterThisChange,
-                      15,
-                      color: gold,
-                    ),
-                    gap(10),
-                    SelectableText(
-                      next as String? ?? 'No matching passage found.',
-                      style: type(
-                        20,
-                        height: 1.45,
-                        color: Tones.of(context).ink,
-                      ),
-                    ),
-                    gap(22),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        if (next != null)
-                          FilledButton(
-                            onPressed: busy ? null : () => apply(item, true),
-                            child: Text(
-                              placing
-                                  ? context.words.clientUseThisPassage
-                                  : context.words.notesAccept,
-                            ),
-                          ),
-                        TextButton(
-                          onPressed: busy ? null : () => apply(item, false),
-                          child: Text(
-                            placing
-                                ? context.words.clientKeepUnplaced
-                                : context.words.notesSkip,
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Press(
+                        back,
+                        () => Navigator.maybePop(context),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              const Icon(Icons.chevron_left, size: 20),
+                              Flexible(child: text(back, 17)),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
+                    Semantics(
+                      container: true,
+                      header: true,
+                      headingLevel: 2,
+                      child: text(
+                        w.notesSuggestionsTitle,
+                        phone ? 30 : 28,
+                        bold: true,
+                      ),
+                    ),
+                    text(
+                      w.notesSuggestionsIntro,
+                      16,
+                      color: muted,
+                      height: 1.45,
+                    ),
+                    Pending(pending, comparisons, retry: reload),
                   ],
-                );
-              },
-            );
-          }, retry: refresh),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget comparisons(List<Json> items) {
+    final w = context.words;
+    if (items.isEmpty) {
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        child: text(w.notesSuggestionsNone, 17, color: muted),
+      );
+    }
+    final ids = items.map((item) => item['id'] as String).toList();
+    return Column(
+      spacing: 18,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (items.length > 1)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SuggestionAction(
+              w.notesSuggestionsAcceptAll(items.length),
+              busy ? null : () => decide(items, ids: ids),
+            ),
+          ),
+        for (final (i, id) in ids.indexed)
+          SuggestionPreview(
+            items[i],
+            key: ValueKey(id),
+            accept: busy ? null : () => decide(items, ids: [id]),
+            skip: busy ? null : () => decide(items, skip: id),
+          ),
+      ],
     );
   }
 }

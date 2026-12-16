@@ -67,10 +67,6 @@
     "en": "Administration",
     "es": "Administración"
   },
-  "clientAfterThisChange": {
-    "en": "After this change",
-    "es": "Tras este cambio"
-  },
   "clientAllow": {
     "en": "Allow",
     "es": "Permitir"
@@ -310,6 +306,10 @@
   "clientEarlierEdition": {
     "en": "Earlier edition",
     "es": "Edición anterior"
+  },
+  "clientEarlierPassages": {
+    "en": "Earlier passages",
+    "es": "Pasajes anteriores"
   },
   "clientEditProvider": {
     "en": "Edit provider",
@@ -579,14 +579,6 @@
     "en": "Markdown",
     "es": "Markdown"
   },
-  "clientMerge": {
-    "en": "Merge",
-    "es": "Combinar"
-  },
-  "clientMergeTheseNotes": {
-    "en": "Merge these notes?",
-    "es": "¿Combinar estas notas?"
-  },
   "clientMonth": {
     "en": "Month",
     "es": "Mes"
@@ -602,10 +594,6 @@
   "clientNewAdministratorKey": {
     "en": "New administrator key",
     "es": "Nueva clave de administrador"
-  },
-  "clientNextPassage": {
-    "en": "Next passage",
-    "es": "Pasaje siguiente"
   },
   "clientNextSentence": {
     "en": "Next sentence",
@@ -690,10 +678,6 @@
   "clientNoSavedBooksTurnOnKeepOn": {
     "en": "No saved books. Turn on Keep on this device in a book's Details to read it offline.",
     "es": "No hay libros guardados. Activa Conservar en este dispositivo en los detalles del libro para leerlo sin conexión."
-  },
-  "clientNoSuggestionsRightNow": {
-    "en": "No suggestions right now.",
-    "es": "No hay sugerencias por ahora."
   },
   "clientNoTVIsWaitingWithThatCode": {
     "en": "No TV is waiting with that code. Check the code on your TV.",
@@ -806,10 +790,6 @@
   "clientPreparationStarted": {
     "en": "Preparation started",
     "es": "Preparación iniciada"
-  },
-  "clientPreviousPassage": {
-    "en": "Previous passage",
-    "es": "Pasaje anterior"
   },
   "clientPreviousSentence": {
     "en": "Previous sentence",
@@ -1055,10 +1035,6 @@
     "en": "Storage is nearly full. Check the disk on your server.",
     "es": "El almacenamiento está casi lleno. Revisa el disco del servidor."
   },
-  "clientSuggestions": {
-    "en": "Suggestions",
-    "es": "Sugerencias"
-  },
   "clientSystemHealth": {
     "en": "System health",
     "es": "Estado del sistema"
@@ -1095,17 +1071,9 @@
     "en": "The highlight and its revisions will also be removed.",
     "es": "También se eliminarán el resaltado y sus revisiones."
   },
-  "clientTheNewVersionWillIncludeBothNotes": {
-    "en": "The new version will include both notes.",
-    "es": "La nueva versión incluirá ambas notas."
-  },
   "clientTheOriginalBookPassageWillStayIn": {
     "en": "The original book passage will stay in place.",
     "es": "Se conservará el pasaje original del libro."
-  },
-  "clientTheOriginalNoteChangedReviewTheLatest": {
-    "en": "The original note changed. Review the latest version.",
-    "es": "La nota original cambió. Revisa la versión más reciente."
   },
   "clientThePluginAndItsDataWillBe": {
     "en": "The plugin and its data will be removed.",

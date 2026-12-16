@@ -11,34 +11,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import intelligence_demo as demo
-
-
-SILENT_SPEECH = """
-localStorage.setItem('wordperch.welcomed', '1');
-const remote = {name:'Network',lang:'en-US',voiceURI:'network',localService:false,default:true};
-const local = {name:'Installed',lang:'en-US',voiceURI:'device',localService:true,default:false};
-window.events = [];
-window.spoken = [];
-window.voicesForTest = [remote, local];
-window.installed = window.voicesForTest;
-Object.defineProperty(window, 'SpeechSynthesisUtterance', {value:class extends EventTarget {
-    constructor(text) { super(); this.text = text; }
-}});
-Object.defineProperty(window, 'speechSynthesis', {value:{
-    getVoices: () => window.installed,
-    speak: u => {
-        window.spoken.push(u);
-        window.events.push([u.voice?.voiceURI, u.text, u.rate]);
-        u.onstart();
-    },
-    cancel: () => window.events.push(['cancel'])
-}});
-"""
-
-
-EVIDENCE = ("At first light Mara crossed the river alone.", "At the bridge Jory hung a bell above the door.",
-            demo.STORY, "On the hillside Mara waited until she heard the bell.",
-            "Before noon Jory lit the lantern beside the water.")
+from study_fixture import EVIDENCE, SILENT_SPEECH
 
 
 def check_evidence(page, wp, book, operations, tap, capture):

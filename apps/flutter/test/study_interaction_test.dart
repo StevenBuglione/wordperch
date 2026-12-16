@@ -7,6 +7,7 @@ import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/study/evidence_people.dart';
 import 'package:wordperch_playground/reader/study/narration.dart';
 import 'package:wordperch_playground/reader/study/note_tabs.dart';
 import 'package:wordperch_playground/reader/study/surface.dart';
@@ -128,11 +129,14 @@ void main() {
       expect(audio.word, (start: 2, end: 4));
       audio.pause();
       expect(speech.disposed, isTrue);
+      expect(audio.paused, isTrue);
       speech.completion.complete(true);
       await playing;
       expect(audio.cursor, 0);
       expect(audio.playing, isFalse);
       expect(speech.said, ['A book.']);
+      audio.move(1);
+      expect(audio.paused, isFalse);
       audio.dispose();
     },
   );
@@ -151,6 +155,50 @@ void main() {
     },
   );
   for (final display in Display.values) {
+    testWidgets('Evidence names and restored selection ${display.name}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(display.w, display.h);
+      addTearDown(t.view.reset);
+      final people = {
+        for (var i = 0; i < 8; ++i) 'Reader $i': [0, 1],
+      };
+      var selected = 0;
+      Future<void> show() async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: DisplayScope(
+                display.couch,
+                child: SingleChildScrollView(
+                  child: EvidencePeople(
+                    people,
+                    'Reader $selected',
+                    (i) => selected = i,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await show();
+      expect(find.text('Reader 6'), findsNothing);
+      await click(t, 'Show all 8');
+      final last = find.text('Reader 7');
+      await t.ensureVisible(last);
+      await t.pumpAndSettle();
+      await t.tap(last);
+      expect(selected, 7);
+      await t.pumpWidget(const SizedBox.shrink());
+      await show();
+      expect(find.text('Show all 8'), findsNothing);
+      expect(last, findsOneWidget);
+    });
+
     testWidgets('Notebook study and recap ${display.name}', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(display.w, display.h);

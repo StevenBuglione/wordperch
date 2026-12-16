@@ -94,6 +94,11 @@ class Press extends StatefulWidget {
 class _PressState extends State<Press> {
   bool focus = false, over = false, down = false;
   bool _focused = false;
+  Object? _activate(Intent _) {
+    widget.run();
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tv = MediaQuery.sizeOf(context).width >= 1800;
@@ -131,11 +136,11 @@ class _PressState extends State<Press> {
         },
         onShowHoverHighlight: (v) => setState(() => over = v),
         actions: {
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.run();
-              return null;
-            },
+          // Flutter web maps Enter to ButtonActivateIntent and Space to
+          // ActivateIntent. Both should act on the focused control once.
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: _activate),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: _activate,
           ),
         },
         child: GestureDetector(

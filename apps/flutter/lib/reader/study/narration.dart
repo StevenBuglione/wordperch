@@ -15,7 +15,7 @@ class StudyNarration extends ChangeNotifier {
   Speaker? _speaker;
   int cursor, _turn = 0, offset = 0;
   ReadRange? word;
-  bool playing = false, ended = false, interrupted = false;
+  bool playing = false, ended = false, interrupted = false, paused = false;
   double rate = 1;
   String? voice;
   void _release() {
@@ -27,6 +27,7 @@ class StudyNarration extends ChangeNotifier {
 
   void pause() {
     if (!playing) return;
+    paused = true;
     _release();
     notifyListeners();
   }
@@ -41,6 +42,7 @@ class StudyNarration extends ChangeNotifier {
     cursor = to;
     word = null;
     ended = false;
+    paused = false;
     offset = 0;
     interrupted = false;
     notifyListeners();
@@ -65,6 +67,7 @@ class StudyNarration extends ChangeNotifier {
     if (ended) move(0);
     final token = ++_turn;
     playing = true;
+    paused = false;
     interrupted = false;
     notifyListeners();
     try {

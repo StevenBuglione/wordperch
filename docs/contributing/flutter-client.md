@@ -260,6 +260,8 @@ Reading a citation leaves a one-hop return in memory. The client reloads the exa
 
 Run `tests/integration/flutter_study.py` after building the release reader. It opens a saved synthetic flashcard, types a draft, practices, explains, returns from citations in the explanation and graded quiz, then verifies both restore payloads and the unsaved draft. `tests/integration/flutter_contract.py` checks source-only explanation, recap and restoration, plus quiz grading through the paired API. The 12-size widget checks in `test/study_interaction_test.dart` also mount the scoped recap directly. They do not establish production entry-point parity, physical TV navigation, installed speech support or live provider behavior.
 
+Run `tests/integration/flutter_citation.py` and `tests/integration/flutter_evidence.py` with the same release build, a packaged server, Chromium and WebKit. Both scripts use isolated synthetic libraries. The first opens saved answers on a second device and checks that the existing checkpoint, notes and study state survive. The second checks that returning from Timeline and People restores the passage, keyboard focus and paused word through window rotation. It uses a silent speech fixture and refuses a network-only voice. Opening a passage by itself must leave progress unchanged. A subsequent reading action still saves normally.
+
 ### Earlier servers
 
 An existing saved Notebook passage can still use the original book explanation when both Study routes are absent. A prepared request, partial response, denial, timeout or restore failure cannot take that path. The app sends the fixed question and note ID. The draft stays in the editor.
@@ -267,6 +269,14 @@ An existing saved Notebook passage can still use the original book explanation w
 The answer accepts only Kotlin’s closed set of component names and evidence layouts. Unknown arrangements fall back to summary and sources. TV sessions read through the display route and cannot save an answer. On a personal device, a repeated save for the same book, passage and text reuses the same annotation ID for the lifetime of the reader session.
 
 Run `tests/integration/flutter_book_answer.py` with the release reader to exercise the original answer handler and return to an unsaved draft. `tests/integration/flutter_study.py` checks the current server path.
+
+## Suggested changes
+
+On a reader's device, a nonempty Notebook shows the server's suggested changes above the note list when there are any. The paired TV never requests this feed. Merge previews compare the originals vertically on a phone and side by side on a larger screen. A tag shows both versions. A filing change shows the source passage and destination chapter. These existing server suggestions are independent of the on-device tools for a selection of notes. They require no AI provider.
+
+Accept and Accept all submit only the reviewed IDs. A failed request keeps its operation ID for a retry of the same set. Stale notes refresh the list for another review. Skipping dismisses a suggestion without revising any notes. Newly suggested merges require their own review, even when a batch just combined notes on the same passage.
+
+Run `tests/integration/note_suggestions.py --flutter` with the release reader, packaged server and Playwright. The same check without the flag uses the Kotlin reference. Both verify the painted merge preview and Skip on phones and tablets in Chromium and WebKit. `tests/integration/flutter_suggestion_retry.py` discards a successful batch response and checks the second response, revisions, subsequent proposal, saved flashcard and provider usage.
 
 ## Notebook highlights
 

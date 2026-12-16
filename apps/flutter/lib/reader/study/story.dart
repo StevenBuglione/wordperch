@@ -81,6 +81,21 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
   late int cursor = widget.place.cursor < parts.length
       ? widget.place.cursor
       : 0;
+  final evidence = GlobalKey<EvidenceState>();
+
+  // The model selector resolves asynchronously above the citation. Its height
+  // can change even when the viewport stays the same after a rotation.
+  Widget _columns(Widget main, Widget side) =>
+      NotificationListener<SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          if (widget.place.category != 'source') {
+            evidence.currentState?.reveal();
+          }
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(child: StudyColumns(main, side)),
+      );
+
   late final audio = StudyNarration(
     parts.map((e) => line(e.$2)).toList(),
     cursor,
@@ -96,6 +111,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       if (at < line.length && validOffsets(line, at, at)) {
         audio.offset = at;
         audio.ended = place.ended;
+        audio.paused = place.paused;
         final word = place.word;
         if (word != null && validOffsets(line, word.start, word.end)) {
           audio.word = word;
@@ -127,6 +143,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       ..wordOffset = audio.offset
       ..word = audio.word
       ..rate = audio.rate
+      ..paused = audio.paused
       ..ended = audio.ended;
     if (audio.cursor != cursor) {
       cursor = audio.cursor;
@@ -144,6 +161,22 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     audio.dispose();
     super.dispose();
+  }
+
+  String _playbackLabel(ReaderStrings w, bool explanation) {
+    if (audio.playing) {
+      return explanation ? w.studyPauseExplanation : w.studyPauseRecap;
+    }
+    if (audio.ended) {
+      return explanation ? w.studyReplayExplanation : w.studyReplayRecap;
+    }
+    if (audio.interrupted) {
+      return explanation ? w.studyRetryExplanation : w.studyRetryRecap;
+    }
+    if (audio.paused) {
+      return explanation ? w.studyResumeExplanation : w.studyResumeRecap;
+    }
+    return explanation ? w.studyListenExplanation : w.studyListenRecap;
   }
 
   void read(Json source) {
@@ -257,7 +290,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             ? 'Source passage'
             : 'From your reading';
         final mark = audio.word;
-        return StudyColumns(
+        return _columns(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -403,13 +436,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       icon: const Icon(Icons.skip_previous_rounded),
                     ),
                   circle(
-                    audio.playing
-                        ? context.words.readerPlaybackPause
-                        : audio.ended
-                        ? context.words.clientReplay
-                        : explain
-                        ? context.words.studyListenExplanation
-                        : context.words.studyListenRecap,
+                    _playbackLabel(context.words, explain),
                     audio.playing
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
@@ -494,7 +521,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Evidence(page, source, read, widget.place),
+              Evidence(page, source, read, widget.place, key: evidence),
               if (prompt != null) ...[
                 gap(18),
                 text(context.words.studyThinkAbout, tv ? 22 : 15, color: muted),
