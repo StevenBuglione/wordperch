@@ -1,3 +1,4 @@
+import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'spacing_options.dart';
 import '../data/reading_settings.dart';
@@ -188,6 +189,12 @@ class DisplayOptions extends StatelessWidget {
                 }, '2'),
             ],
             SpacingOptions(look, r.adjust),
+            if (androidHyphenation)
+              SwitchListTile(
+                title: Text(context.words.readerHyphenation),
+                value: look.hyphens,
+                onChanged: (v) => r.adjust('hyphens', v ? 'on' : 'off'),
+              ),
             SwitchListTile(
               title: Text(context.words.clientDropCaps),
               value: look.dropCaps,

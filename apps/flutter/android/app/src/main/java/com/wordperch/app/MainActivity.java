@@ -14,6 +14,7 @@ import java.util.Objects;
 public class MainActivity extends FlutterActivity {
     private DictationBridge dictation;
     private SpeechBridge speech;
+    private ParagraphBridge paragraphs;
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
@@ -57,6 +58,8 @@ public class MainActivity extends FlutterActivity {
         dictation = null;
         if (speech != null) speech.dispose();
         speech = null;
+        if (paragraphs != null) paragraphs.dispose();
+        paragraphs = null;
         if (voice != null) voice.dispose();
         voice = null;
         if (alerts != null) alerts.dispose();
@@ -87,6 +90,7 @@ public class MainActivity extends FlutterActivity {
             result.success(requested);
         });
         voice = new VoiceBridge(this, engine.getDartExecutor().getBinaryMessenger());
+        paragraphs = new ParagraphBridge(getAssets(), engine.getDartExecutor().getBinaryMessenger());
         speech = new SpeechBridge(this, engine.getDartExecutor().getBinaryMessenger());
         SharedPreferences prefs = getSharedPreferences("wordperch", MODE_PRIVATE);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/installation")

@@ -46,18 +46,19 @@ class ParagraphRun {
     required double indent,
     required bool dropCaps,
     required int opening,
+    List<int> hyphens = const [],
   }) {
     TextSpan original(int from, int to) =>
         markup?.span(from, to, base, dropCaps) ??
         TextSpan(text: source.substring(from, to), style: base);
-    if (gap == null && indent == 0 || start >= end) {
+    if (gap == null && indent == 0 && hyphens.isEmpty || start >= end) {
       return ParagraphRun._(original(start, end), const []);
     }
     final pieces = <TextSpan>[];
     final changes = <_Change>[];
     final size = base.fontSize!;
     var cursor = start, shown = 0;
-    void keep(int to) {
+    void append(int to) {
       if (to <= cursor) return;
       pieces.add(original(cursor, to));
       shown += to - cursor;
@@ -76,6 +77,17 @@ class ParagraphRun {
       if (text.isNotEmpty) pieces.add(TextSpan(text: text, style: style));
       shown += text.length;
       cursor = to;
+    }
+
+    var next = 0;
+    void keep(int to) {
+      while (next < hyphens.length && hyphens[next] <= to) {
+        final at = hyphens[next++];
+        if (at <= cursor) continue;
+        append(at);
+        replace(at, '\u2010', base);
+      }
+      append(to);
     }
 
     void pad(int at) {

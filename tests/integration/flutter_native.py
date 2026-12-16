@@ -86,6 +86,7 @@ class Device:
         preset = (b'<map><string name="a11y.solid">on</string>'
                   b'<string name="reader.focusVoice">on</string>'
                   b'<string name="reader.indent">medium</string>'
+                  b'<string name="reader.hyphens">on</string>'
                   b'<string name="reader.paragraphs">0.7</string>'
                   b'<string name="alerts.device">on</string><string name="alerts.seen">1</string></map>')
         self.shell("run-as", self.app, "mkdir", "-p", "shared_prefs")
@@ -174,7 +175,8 @@ class Device:
                 raise AssertionError("Focus speed was not stored for rollback")
             if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusVoice']") != "on":
                 raise AssertionError("Focus read-aloud preference was lost")
-            for setting, expected in (("reader.indent", "medium"), ("reader.paragraphs", "0.7")):
+            for setting, expected in (("reader.indent", "medium"), ("reader.paragraphs", "0.7"),
+                                      ("reader.hyphens", "on")):
                 if ElementTree.fromstring(prefs).findtext(f"string[@name='{setting}']") != expected:
                     raise AssertionError(f"{setting} changed across {step}")
             if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":

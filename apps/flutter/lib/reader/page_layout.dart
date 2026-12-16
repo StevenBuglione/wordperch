@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+import 'hyphenation.dart';
 import 'paragraph_run.dart';
 import 'chapter_style.dart';
 import 'dart:math' as math;
@@ -17,7 +19,12 @@ class PageLayout {
     this.justify = false,
     this.gap,
     this.indent = 0,
+    this.hyphens = const [],
+    this.autoHyphens = false,
   });
+  final List<int> hyphens;
+  final bool autoHyphens;
+  final _runs = <(int, int), ParagraphRun>{};
   final double? gap;
   final double indent;
   final ChapterStyle? markup;
@@ -28,17 +35,36 @@ class PageLayout {
       if (f.at >= start && (f.at < end || end == source.length && f.at == end))
         f,
   ];
-  ParagraphRun run(int start, int end) => ParagraphRun(
-    source,
-    start,
-    end,
-    style,
-    markup,
-    gap: gap,
-    indent: indent,
-    dropCaps: dropCaps,
-    opening: markup?.firstBody ?? 0,
-  );
+  ParagraphRun run(int start, int end) {
+    ParagraphRun compose(List<int> points) => ParagraphRun(
+      source,
+      start,
+      end,
+      style,
+      markup,
+      gap: gap,
+      indent: indent,
+      dropCaps: dropCaps,
+      opening: markup?.firstBody ?? 0,
+      hyphens: points,
+    );
+    if (hyphens.isEmpty) return compose(const []);
+    final key = (start, end);
+    final cached = _runs[key];
+    if (cached != null) return cached;
+    final first = lowerBound(hyphens, start + 1),
+        last = lowerBound(hyphens, end + 1);
+    if (first >= last) return compose(const []);
+    if (_runs.length >= 12) _runs.remove(_runs.keys.first);
+    return _runs[key] = wrapWithBreaks(
+      start,
+      hyphens.sublist(first, last),
+      compose,
+      (run) => measure(start, end, run),
+      size.width,
+    );
+  }
+
   TextSpan span(int start, int end) => run(start, end).span;
   TextAlign get alignment => justify ? TextAlign.justify : TextAlign.start;
   final String source;

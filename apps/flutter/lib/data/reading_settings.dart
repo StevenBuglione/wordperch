@@ -300,6 +300,7 @@ class ReadingSettings {
   bool get focusVoice => get('focusVoice') == 'on';
   bool get focusSerif => get('focusFont') == 'serif';
   bool get dropCaps => get('dropCaps') != 'off';
+  bool get hyphens => get('hyphens') == 'on';
   bool get justify => get('justify') == 'on';
   double _decimal(String k, double low, double high, double fallback) =>
       _optionalDecimal(k, low, high) ?? fallback;

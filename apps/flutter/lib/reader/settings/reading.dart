@@ -1,3 +1,4 @@
+import '../hyphenation.dart';
 import 'package:flutter/material.dart';
 import '../../data/offline/downloads.dart';
 import '../../data/reader_fonts.dart';
@@ -171,6 +172,15 @@ class ReadingSettingsPage extends StatelessWidget {
                 (v) => adjust('justify', v ? 'on' : 'off'),
               ),
             ),
+            if (androidHyphenation)
+              Option(
+                w.settingsHyphenation,
+                hint: w.settingsHyphenationNote,
+                trailing: Switch(
+                  value: look.hyphens,
+                  onChanged: (v) => adjust('hyphens', v ? 'on' : 'off'),
+                ),
+              ),
           ]),
           if (fonts case final readerFonts?)
             OptionGroup(title: w.settingsFonts, note: w.settingsFontsNote, [

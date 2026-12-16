@@ -1,3 +1,4 @@
+import 'hyphenation.dart';
 import '../data/word_lookup.dart';
 import 'i18n/language.dart';
 import 'passage_tools.dart';
@@ -38,6 +39,20 @@ class PageBody extends StatefulWidget {
 
 class _PageBody extends State<PageBody> {
   PageLayout? layout;
+  List<int>? _pendingBreaks;
+  Future<void> _hyphenate(PageLayout page) async {
+    bool current() => mounted && identical(layout, page);
+    final points = await paragraphBreaks(
+      page.source,
+      page.style,
+      page.scaler,
+      page.size.width - 1,
+      page.markup,
+      current: current,
+    );
+    if (current() && points.isNotEmpty) setState(() => _pendingBreaks = points);
+  }
+
   final tail = GlobalKey();
   TextSelection? selection;
   (String, int, int)? selectedPage;
@@ -174,7 +189,9 @@ class _PageBody extends State<PageBody> {
                 b.maxHeight,
               );
               final old = layout;
+              final auto = androidHyphenation && look.hyphens;
               if (old == null ||
+                  old.autoHyphens != auto ||
                   old.style != style ||
                   old.scaler != scaler ||
                   old.size != size ||
@@ -184,6 +201,13 @@ class _PageBody extends State<PageBody> {
                   old.gap != paragraphGap ||
                   old.indent != look.indent ||
                   old.source != r.text) {
+                _pendingBreaks = null;
+                layout = null;
+              }
+              // A dictionary response must not move a live text selection.
+              if (layout == null ||
+                  _pendingBreaks != null && selection?.isCollapsed != false) {
+                final initial = layout == null;
                 layout = PageLayout(
                   r.text,
                   style,
@@ -194,7 +218,11 @@ class _PageBody extends State<PageBody> {
                   justify: look.justify,
                   gap: paragraphGap,
                   indent: look.indent,
+                  autoHyphens: auto,
+                  hyphens: _pendingBreaks ?? const [],
                 );
+                _pendingBreaks = null;
+                if (initial && auto) unawaited(_hyphenate(layout!));
               }
               final current = layout!;
               final page = current.page(r.offset, columns: columns);
