@@ -1,3 +1,4 @@
+import 'speech_prompt.dart';
 import 'i18n/language.dart';
 import '../domain/reading_pace.dart';
 import 'components.dart';
@@ -88,7 +89,12 @@ class ReadingSettingsPage extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: const Column(
-            children: [ReadingChoices(), SizedBox(height: 24), _PaceChoice()],
+            children: [
+              ReadingChoices(),
+              SizedBox(height: 24),
+              _PaceChoice(),
+              SpeechAvailability(),
+            ],
           ),
         ),
       ),

@@ -1,6 +1,7 @@
+import '../speech/dictation.dart';
+import 'tv_note.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../kit.dart';
@@ -125,25 +126,21 @@ Future<void> handOff(
   String href,
   int chapter,
   int start,
-  int end,
-  String quote,
-) async {
-  final id = const Uuid().v4();
-  if (!await confirmNote(
-        context,
-        context.words.clientFinishOnAnotherDevice,
-        context.words.clientKeepThisPassageInNotebookUnderFrom,
-        context.words.clientSendPassage,
-      ) ||
-      !context.mounted) {
-    return;
-  }
-  try {
-    await notebook.handOff(book, href, chapter, start, end, quote, '', id);
-    if (context.mounted) {
-      toast(context, context.words.clientPassageSentToNotebook);
-    }
-  } catch (e) {
-    if (context.mounted) toast(context, humanError(e));
-  }
+  String quote, {
+  bool speak = false,
+}) async {
+  final reply = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => TvNote(
+      notebook,
+      book,
+      href,
+      chapter,
+      start,
+      quote,
+      speech: speak ? Dictation() : null,
+    ),
+  );
+  if (reply != null && context.mounted) toast(context, reply);
 }

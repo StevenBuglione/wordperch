@@ -1,0 +1,76 @@
+import 'dart:async';
+import 'dart:js_interop';
+import 'package:web/web.dart' as web;
+import 'dictation.dart';
+
+@JS('SpeechRecognition')
+external JSAny? get _recognition;
+@JS('webkitSpeechRecognition')
+external JSAny? get _prefixed;
+
+@JS('webkitSpeechRecognition')
+extension type _WebKit._(JSObject _) implements web.SpeechRecognition {
+  external factory _WebKit();
+}
+
+Dictation create() => _SpeechPrompt();
+
+class _SpeechPrompt implements Dictation {
+  web.SpeechRecognition? _current;
+  Completer<String?>? _pending;
+  @override
+  Future<bool> available() async =>
+      _recognition.typeofEquals('function') ||
+      _prefixed.typeofEquals('function');
+
+  @override
+  Future<String?> listen() {
+    cancel();
+    final pending = _pending = Completer<String?>();
+    String? heard;
+    void finish(String? result) {
+      if (pending != _pending) return;
+      _pending = null;
+      _current = null;
+      pending.complete(result);
+    }
+
+    try {
+      final web.SpeechRecognition speech = _recognition.typeofEquals('function')
+          ? web.SpeechRecognition()
+          : _WebKit();
+      _current = speech;
+      speech.lang = web.window.navigator.language.isEmpty
+          ? 'en-US'
+          : web.window.navigator.language;
+      speech.interimResults = false;
+      speech.maxAlternatives = 1;
+      speech.onresult = ((web.SpeechRecognitionEvent event) {
+        if (pending != _pending) return;
+        final lines = event.results;
+        if (lines.length > 0 && lines.item(0).length > 0) {
+          heard = lines.item(0).item(0).transcript;
+        }
+      }).toJS;
+      speech.onend = ((web.Event e) => finish(heard)).toJS;
+      speech.onerror = ((web.Event e) => finish(null)).toJS;
+      speech.start();
+    } catch (_) {
+      finish(null);
+    }
+    return pending.future;
+  }
+
+  @override
+  void cancel() {
+    final active = _current;
+    _current = null;
+    _pending?.complete(null);
+    _pending = null;
+    try {
+      active?.abort();
+    } catch (_) {
+      /* The system prompt may already be closed. */
+    }
+  }
+}

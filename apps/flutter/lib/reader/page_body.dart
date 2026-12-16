@@ -1,3 +1,4 @@
+import '../speech/dictation.dart';
 import 'i18n/language.dart';
 import 'passage_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -20,6 +21,7 @@ class PageBody extends StatefulWidget {
     this.note,
     this.load, {
     this.lookup,
+    this.speak,
     this.ask,
     this.highlight,
     required this.end,
@@ -30,6 +32,7 @@ class PageBody extends StatefulWidget {
   final ValueChanged<PickedWord>? lookup;
   final void Function(String quote, bool explain)? ask;
   final ValueChanged<ReadRange> note;
+  final ValueChanged<ReadRange>? speak;
   final ValueChanged<ReadRange>? highlight;
   final void Function(int chapter, int offset) load;
   @override
@@ -37,6 +40,7 @@ class PageBody extends StatefulWidget {
 }
 
 class _PageBody extends State<PageBody> {
+  late final mic = Dictation().available();
   PageLayout? layout;
   final tail = GlobalKey();
   TextSelection? selection;
@@ -372,13 +376,27 @@ class _PageBody extends State<PageBody> {
                             tint: ink,
                           ),
                           if (d.couch)
-                            action(
-                              context.words.clientFinishOnPhone,
-                              Icons.send_to_mobile,
-                              annotate,
-                              flat: true,
-                              tint: ink,
-                              tv: true,
+                            FutureBuilder<bool>(
+                              future: mic,
+                              builder: (context, ready) {
+                                final prompt =
+                                    widget.speak != null && ready.data == true;
+                                return action(
+                                  prompt
+                                      ? context.words.tvReaderSpeakNote
+                                      : context.words.tvReaderNote,
+                                  Icons.edit_note,
+                                  prompt
+                                      ? () => widget.speak!((
+                                          start: page.start,
+                                          end: page.end,
+                                        ))
+                                      : annotate,
+                                  flat: true,
+                                  tint: ink,
+                                  tv: true,
+                                );
+                              },
                             ),
                           if (pickedWord != null)
                             circle(

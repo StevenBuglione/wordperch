@@ -1,3 +1,4 @@
+import 'speech_prompt.dart';
 import 'i18n/language.dart';
 import '../data/api.dart';
 import 'collections/shelf_index.dart';
@@ -268,7 +269,15 @@ class _LibraryGrid extends State<LibraryGrid> {
                                 icon: const Icon(Icons.close),
                                 onPressed: () => suggest(''),
                               ),
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: d.couch
+                            ? SpeechPrompt(
+                                context.words.tvSearchVoice,
+                                (line) => suggest(
+                                  line.characters.take(100).toString(),
+                                ),
+                                tv: true,
+                              )
+                            : const Icon(Icons.search),
                         hintText: context.words.librarySearchYourLibrary,
                       ),
                     ),

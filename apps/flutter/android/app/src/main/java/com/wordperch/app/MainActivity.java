@@ -12,7 +12,14 @@ import java.util.Map;
 import java.util.Objects;
 
 public class MainActivity extends FlutterActivity {
+    private DictationBridge dictation;
     private SpeechBridge speech;
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (dictation != null && dictation.handle(request, result, data)) return;
+        super.onActivityResult(request, result, data);
+    }
     private VoiceBridge voice;
     private AlertBridge alerts;
     private MethodChannel inbox;
@@ -46,6 +53,8 @@ public class MainActivity extends FlutterActivity {
 
     @Override
     public void cleanUpFlutterEngine(@NonNull FlutterEngine engine) {
+        if (dictation != null) dictation.dispose();
+        dictation = null;
         if (speech != null) speech.dispose();
         speech = null;
         if (voice != null) voice.dispose();
@@ -67,6 +76,7 @@ public class MainActivity extends FlutterActivity {
     public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
         detachAccounts = AccountPreview.attach(getApplicationContext(), engine.getDartExecutor().getBinaryMessenger());
+        dictation = new DictationBridge(this, engine.getDartExecutor().getBinaryMessenger());
         alerts = new AlertBridge(this, engine.getDartExecutor().getBinaryMessenger());
         inbox = new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "wordperch/inbox");
         inbox.setMethodCallHandler((call, result) -> {

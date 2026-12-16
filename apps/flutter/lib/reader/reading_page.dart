@@ -229,7 +229,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> note(ReadRange range) async {
+  Future<void> note(ReadRange range, {bool speak = false}) async {
     final r = reader!..pause();
     if (widget.session.api.isDisplay) {
       await handOff(
@@ -239,8 +239,8 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         r.href,
         r.section + 1,
         range.start,
-        range.end,
         r.text.substring(range.start, range.end),
+        speak: speak,
       );
       return;
     }
@@ -442,6 +442,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                   r,
                                   note,
                                   load,
+                                  speak: widget.session.api.isDisplay
+                                      ? (range) => note(range, speak: true)
+                                      : null,
                                   end: ChapterEnd(
                                     widget.session,
                                     widget.book,

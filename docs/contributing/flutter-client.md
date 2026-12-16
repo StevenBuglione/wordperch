@@ -52,6 +52,12 @@ Each submitted book question gets its own operation ID. A manual retry keeps tha
 
 Run `tests/integration/flutter_book_ask.py` to exercise the book route and its original server response, pin storage and follow-ups in release browsers. `test/book_ask_test.dart` also covers all 12 display sizes, stopping a request, sorting, choice lifetime and existing pin data.
 
+### System speech prompt and TV notes
+
+The existing browser and Android one-shot speech prompt is independent of provider voice. Ask shows the mic with an empty field on supported devices. A successful transcript submits one question. A denial, cancellation or late event cannot send a second one. TV search accepts the same one-shot system input. A paired display can dictate a note, review it and choose Save note or Finish on my phone. Without recognition the handoff is still available. A retry reuses the original note ID.
+
+`tests/integration/flutter_dictation.py` supplies synthetic browser recognition events and does not open a microphone. `test/tv_dictation_test.dart` exercises saving, retry, Back during delivery, cancelling, handoff and the unavailable state. Physical system recognizers and acoustic quality need device testing.
+
 ## Talk about this passage
 
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.

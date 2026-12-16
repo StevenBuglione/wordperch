@@ -1,3 +1,4 @@
+import '../speech_prompt.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/answer_pins.dart';
@@ -248,9 +249,10 @@ class _BookAskPageState extends State<BookAskPage> {
                   vertical: d.short ? 4 : 12,
                 ),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 820),
+                  constraints: const BoxConstraints(maxWidth: 720),
                   child: TextField(
                     controller: field,
+                    autofocus: d.name == 'web',
                     onSubmitted: ask,
                     textInputAction: TextInputAction.send,
                     decoration: InputDecoration(
@@ -262,11 +264,17 @@ class _BookAskPageState extends State<BookAskPage> {
                         borderRadius: BorderRadius.circular(26),
                         borderSide: BorderSide.none,
                       ),
-                      suffixIcon: circle(
-                        w.studySendQuestion,
-                        Icons.arrow_upward,
-                        () => ask(field.text),
-                        flat: true,
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: field,
+                        builder: (context, value, _) =>
+                            value.text.trim().isEmpty
+                            ? SpeechPrompt(w.studyAskByVoice, ask)
+                            : circle(
+                                w.studySendQuestion,
+                                Icons.arrow_upward,
+                                () => ask(field.text),
+                                flat: true,
+                              ),
                       ),
                     ),
                   ),
