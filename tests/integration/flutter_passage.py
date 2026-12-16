@@ -22,7 +22,7 @@ def rollback(wp, original, book):
     assert len(usage) == 1 and usage[0]["state"] == "completed"
 
 
-def verify(browser, wp, reader, host):
+def verify(browser, wp, reader, host, decide=None):
     launch = signal(host)
     assert launch.endswith(".reader")
     bridge = "http://127.0.0.1:" + launch.split("?personal=")[1].split(".")[0]
@@ -57,6 +57,8 @@ def verify(browser, wp, reader, host):
         assert signal(host) == "review"
         host.stdin.write("allow\n" if allow else "decline\n")
         host.stdin.flush()
+        if decide:
+            decide(allow)
         return request["operationId"]
 
     def open_account():

@@ -1,3 +1,4 @@
+import '../../approval/provider_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -6,6 +7,7 @@ import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
 import 'profile.dart';
+import '../library/covers.dart' show BrowseLayout;
 import '../../ui/controls.dart';
 import '../../books.dart' show passage;
 
@@ -211,6 +213,13 @@ class _ConnectorRow extends StatelessWidget {
         );
       },
       first: item.index == 0,
+      leading: (switch (item) {
+        Connector.chatGPT => ProviderMark.openai,
+        Connector.claude => ProviderMark.claude,
+        Connector.antigravity => ProviderMark.antigravity,
+        Connector.openRouter => ProviderMark.openrouter,
+        Connector.copilot => null,
+      })?.glyph(d.meta * 1.33),
       icon: Icons.power_outlined,
       subtitle: switch (state) {
         LinkState.linked => 'Connected in preview',

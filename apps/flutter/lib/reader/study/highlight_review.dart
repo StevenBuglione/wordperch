@@ -1,3 +1,4 @@
+import '../../approval/provider_mark.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -353,6 +354,10 @@ class _HighlightReviewState extends State<HighlightReview> {
         children: [
           Row(
             children: [
+              if (target == HighlightTarget.personal) ...[
+                ProviderMark.openai.glyph(20),
+                const SizedBox(width: 10),
+              ],
               Expanded(child: text(name, 15, color: muted)),
               action(
                 pending

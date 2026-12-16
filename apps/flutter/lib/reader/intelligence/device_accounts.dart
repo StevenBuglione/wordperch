@@ -1,3 +1,4 @@
+import '../../approval/provider_mark.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
@@ -80,6 +81,10 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
       return Semantics(
         container: true,
         child: ListTile(
+          leading: switch (widget.provider) {
+            PersonalProvider.chatgpt => ProviderMark.openai.badge,
+            PersonalProvider.openrouter => ProviderMark.openrouter.badge,
+          },
           title: Text(widget.provider.label),
           subtitle: Text('On this device · ${summary?.label ?? "Checking…"}'),
           trailing: const Icon(Icons.chevron_right),

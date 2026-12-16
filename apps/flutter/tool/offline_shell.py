@@ -25,7 +25,7 @@ def assets(root):
     paths.update(
         p.relative_to(root).as_posix()
         for p in (root / "assets").rglob("*")
-        if p.is_file() and p.suffix in {".ttf", ".otf", ".bin", ".json", ".frag"}
+        if p.is_file() and p.suffix in {".ttf", ".otf", ".bin", ".json", ".frag", ".svg"}
     )
     for variant in ("chromium", "webparagraph"):
         for extension in ("js", "wasm"):

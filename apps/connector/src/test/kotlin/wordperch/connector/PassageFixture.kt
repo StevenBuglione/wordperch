@@ -17,6 +17,7 @@ internal object PassageFixture {
         // Keep native renderer diagnostics out of the three-message test protocol.
         val events = System.out
         System.setOut(System.err)
+        val flutter = System.getProperty("wp.fixture.flutter")?.let { PassageWindow(java.nio.file.Path.of(it)) }
         val window = System.getProperty("wp.fixture.display")?.let { display ->
             check(display == System.getenv("DISPLAY") && display.matches(Regex(":[0-9]+")))
             // Optional desktop classpath. The real launcher depends on the connector,
@@ -42,7 +43,9 @@ internal object PassageFixture {
             check(slot == 1 && model == "Birch" && passage == text)
             events.println("review")
             val allow = readln() == "allow"
-            if (window == null) allow else {
+            if (flutter != null) {
+                flutter.allowOnce(slot, model, passage, expires).also { check(it == allow) }
+            } else if (window == null) allow else {
                 val keys = java.util.concurrent.CompletableFuture.runAsync { reviewKeys(allow) }
                 val decision = window.allowOnce(slot, model, passage, expires)
                 keys.get(10, TimeUnit.SECONDS)

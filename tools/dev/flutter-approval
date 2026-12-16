@@ -14,7 +14,7 @@ cp -R lib/approval "$stage/lib"
 cp -R web_approval "$stage/web"
 cp web_reader/flutter_bootstrap.js "$stage/web/"
 mkdir "$stage/assets"
-cp assets/{inter,newsreader}.ttf "$stage/assets/"
+cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,mark-openai.svg} "$stage/assets/"
 (
   cd "$stage"
   flutter pub get --enforce-lockfile
