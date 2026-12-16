@@ -23,6 +23,7 @@ def verify(engine, width, height):
             click(page, "Back")
             click(page, "Notebook")
             click(page, "Chapter 1 The Lantern")
+            click(page, "Edit note")
             field = page.get_by_role("textbox", name="Answer")
             focus_field(page, field)
             page.keyboard.press("ControlOrMeta+Home")

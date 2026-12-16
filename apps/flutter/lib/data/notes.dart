@@ -112,18 +112,19 @@ class Annotations {
     required String text,
     required int start,
     required int end,
+    int sectionBase = 0,
     required String body,
     int? chapter,
     String? id,
   }) async {
     final quote = anchorQuote(text, start, end);
-    if (quote == null || quote.isEmpty) {
+    if (sectionBase < 0 || quote == null || quote.isEmpty) {
       throw ArgumentError('Choose a complete passage');
     }
     return add(bookId, {
       'href': href,
-      'start': start,
-      'end': end,
+      'start': sectionBase + start,
+      'end': sectionBase + end,
       'quote': quote,
       'body': body,
       'chapter': ?chapter,

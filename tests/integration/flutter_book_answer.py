@@ -21,7 +21,7 @@ def verify(engine, width, height):
         for path in ("intelligence/prepare", "study", "ask"):
             page.route("**/books/*/" + path, old_server)
         try:
-            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
+            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern", "Edit note"):
                 click(page, label)
             field = page.get_by_role("textbox", name="Answer")
             focus_field(page, field)

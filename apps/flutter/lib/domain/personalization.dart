@@ -31,6 +31,7 @@ class Personalization {
   String get stored => jsonEncode(_fields);
   bool enabled(String name, {bool fallback = true}) =>
       _fields[name] is bool ? _fields[name] as bool : fallback;
+  Object? get noteOrder => _fields['noteOrder'];
   String get start =>
       starts.contains(_fields['start']) ? _fields['start'] as String : 'home';
   Personalization change(String name, Object value) =>

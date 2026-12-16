@@ -1,0 +1,381 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../domain/note_facts.dart';
+import '../../domain/study_entry.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../device_style.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../note_list.dart';
+import '../notebook_index.dart';
+import '../study/note_tabs.dart';
+
+class NoteDetail extends StatelessWidget {
+  const NoteDetail(
+    this.session,
+    this.index,
+    this.note, {
+    required this.back,
+    required this.edit,
+    required this.history,
+    required this.read,
+    required this.ask,
+    required this.tag,
+    required this.related,
+    super.key,
+  });
+  final LibrarySession session;
+  final NotebookIndex index;
+  final NoteFacts note;
+  final VoidCallback? back, edit, history, read;
+  final ValueChanged<String?>? ask;
+  final ValueChanged<String> tag;
+  final ValueChanged<Json> related;
+
+  Future<void> pin(BuildContext context) async {
+    try {
+      await index.togglePin(note.id);
+    } catch (e) {
+      if (context.mounted) toast(context, humanError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context),
+        tv = d.couch,
+        t = Tones.of(context),
+        w = context.words;
+    final pinned = index.pins.ids.contains(note.id);
+    final split = back == null;
+    final kind = note.entry.format != EntryFormat.note
+        ? note.entry.format.label
+        : switch (note.category) {
+            NoteCategory.highlight => w.notesKindHighlight,
+            NoteCategory.note => w.notesKindNote,
+            NoteCategory.question => w.notesKindQuestion,
+            NoteCategory.quote => w.notesKindQuote,
+          };
+    final pad = tv
+        ? 42.0
+        : split
+        ? 30.0
+        : d.short
+        ? 14.0
+        : 18.0;
+    final size = tv ? 64.0 : 44.0;
+    final preview = NoteContent(
+      note,
+      index.catalog,
+      read: read,
+      ask: ask,
+      tag: tag,
+      related: related,
+      split: split,
+    );
+    final paper = split ? t.raised : t.canvas;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.alphaBlend(t.ink.withValues(alpha: .045), paper),
+            paper,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(
+          tv
+              ? 36
+              : split
+              ? 28
+              : 0,
+        ),
+        border: split ? Border.all(color: t.ink.withValues(alpha: .075)) : null,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final tiny = box.maxHeight < 120;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!tiny)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    pad,
+                    d.short
+                        ? 4
+                        : split
+                        ? 30
+                        : 10,
+                    pad,
+                    d.short ? 2 : 10,
+                  ),
+                  child: Row(
+                    spacing: tv
+                        ? 18
+                        : box.maxWidth < 390
+                        ? 4
+                        : 10,
+                    children: [
+                      if (back != null)
+                        circle(w.notesBackToList, Icons.chevron_left, back!),
+                      if (split && note.note['bookId'] != null)
+                        NoteCover(session, note, tv ? 48 : 42),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            text(
+                              note.book,
+                              tv ? 25 : 17,
+                              bold: true,
+                              lines: d.short ? 1 : 2,
+                            ),
+                            text(
+                              [
+                                if (note.location.isNotEmpty) note.location,
+                                kind,
+                              ].join('  ·  '),
+                              tv ? 21 : 14,
+                              color: muted,
+                              lines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      circle(
+                        pinned ? w.notesUnpin : w.notesPin,
+                        pinned ? Icons.bookmark : Icons.bookmark_add_outlined,
+                        () => pin(context),
+                        primary: pinned,
+                        size: size,
+                      ),
+                      if (history != null)
+                        circle(
+                          w.notesHistory,
+                          Icons.history,
+                          history!,
+                          size: size,
+                        ),
+                      if (edit != null)
+                        circle(
+                          w.notesEditNote,
+                          Icons.edit_outlined,
+                          edit!,
+                          size: size,
+                        ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: NoteTabs(session, note.note, preview, inset: pad),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class NoteContent extends StatelessWidget {
+  const NoteContent(
+    this.n,
+    this.catalog, {
+    required this.read,
+    required this.ask,
+    required this.tag,
+    required this.related,
+    required this.split,
+    super.key,
+  });
+  final NoteFacts n;
+  final NoteCatalog catalog;
+  final VoidCallback? read;
+  final ValueChanged<String?>? ask;
+  final ValueChanged<String> tag;
+  final ValueChanged<Json> related;
+  final bool split;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context),
+        tv = d.couch,
+        t = Tones.of(context),
+        w = context.words;
+    final k = tv ? 1.48 : 1.0;
+    final title = n.headline.trim();
+    final emphasis =
+        n.category == NoteCategory.quote ||
+        n.category == NoteCategory.highlight;
+    final body = n.entry.format != EntryFormat.note
+        ? readingCopy(n.entry.back)
+        : n.prose;
+    final quote = n.quote.trim();
+    final excerpt = quote.replaceAll(RegExp(r'^“|”$'), '');
+    final marker = n.entry.format == EntryFormat.note
+        ? null
+        : n.entry.format.name;
+    final labels = n.tags.where((v) => v != marker);
+    final question =
+        title.endsWith('?') &&
+            title.length >= 2 &&
+            title.length <= 300 &&
+            n.entry.format != EntryFormat.flashcard
+        ? title
+        : null;
+    final connections =
+        StyleScope.of(context)?.settings.chrome.enabled('connections') ?? true;
+    final exact = connections ? catalog.onPassage(n) : const <NoteFacts>[];
+    final links = connections ? catalog.related(n) : const <Connection>[];
+    Widget link(NoteFacts other, [String? reason]) => Press(
+      other.headline,
+      () => related(other.note),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  text(
+                    [
+                      other.location.isEmpty ? other.book : other.location,
+                      ?reason,
+                    ].join('  ·  '),
+                    14 * k,
+                    lines: 1,
+                    color: muted,
+                  ),
+                  text(other.headline, 18 * k, book: true, lines: 2),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, size: 18 * k),
+          ],
+        ),
+      ),
+      radius: 14,
+    );
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        tv
+            ? 42
+            : split
+            ? 30
+            : 18,
+        d.short ? 10 : 18,
+        tv
+            ? 42
+            : split
+            ? 30
+            : 18,
+        split ? 32 : 60,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: tv ? 26 : 18,
+        children: [
+          Semantics(
+            header: true,
+            child: SelectableText(
+              title,
+              style: type(
+                (title.length > 180
+                        ? 21
+                        : split
+                        ? 30
+                        : 27) *
+                    k,
+                book: true,
+                height: 1.28,
+                color: t.ink,
+              ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),
+            ),
+          ),
+          if (body.isNotEmpty && body != title)
+            SelectableText(
+              body,
+              style: type(18 * k, height: 1.48, color: t.secondary),
+            ),
+          if (quote.isNotEmpty &&
+              quote != title &&
+              quote != body &&
+              !title.contains(excerpt.characters.take(60).toString()))
+            Container(
+              padding: const EdgeInsetsDirectional.only(start: 16),
+              decoration: BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(color: t.secondary, width: 3),
+                ),
+              ),
+              child: SelectableText(
+                quote,
+                style: type(
+                  19 * k,
+                  book: true,
+                  height: 1.45,
+                  color: t.secondary,
+                ).copyWith(fontStyle: FontStyle.italic),
+              ),
+            ),
+          if (labels.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final label in labels)
+                  action('#$label', null, () => tag(label), tv: tv),
+              ],
+            ),
+          if (read != null || ask != null)
+            Wrap(
+              spacing: 9,
+              runSpacing: 10,
+              children: [
+                if (read != null)
+                  action(
+                    n.unplaced
+                        ? w.notesPlaceIt
+                        : n.note['href'] == null
+                        ? w.notesOpenBook
+                        : w.notesReadPassage,
+                    Icons.menu_book_outlined,
+                    read!,
+                    primary: true,
+                    tv: tv,
+                  ),
+                if (ask != null)
+                  action(
+                    question == null ? w.notesAsk : w.notesAskQuestion,
+                    Icons.auto_awesome_outlined,
+                    () => ask!(question),
+                    tv: tv,
+                  ),
+              ],
+            ),
+          if (exact.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: text(w.notesOnPassage, 16 * k, bold: true),
+            ),
+            for (final other in exact) link(other),
+          ],
+          if (links.isNotEmpty) ...[
+            Semantics(
+              header: true,
+              child: text(w.notesRelated, 16 * k, bold: true),
+            ),
+            for (final other in links)
+              link(catalog.byId[other.note['id']]!, other.reason),
+          ],
+        ],
+      ),
+    );
+  }
+}

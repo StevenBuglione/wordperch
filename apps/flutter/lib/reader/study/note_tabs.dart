@@ -1,3 +1,4 @@
+import '../notes/strip.dart';
 import '../i18n/language.dart';
 import '../../domain/study_shortcuts.dart';
 import 'package:flutter/material.dart';
@@ -12,10 +13,11 @@ import 'surface.dart';
 /// Leave the editor mounted, including its undo stack and unsaved draft.
 /// Only the persisted note id is used by the Explain tab.
 class NoteTabs extends StatefulWidget {
-  const NoteTabs(this.session, this.item, this.child, {super.key});
+  const NoteTabs(this.session, this.item, this.child, {this.inset, super.key});
   final LibrarySession session;
   final Json item;
   final Widget child;
+  final double? inset;
   @override
   State<NoteTabs> createState() => _NoteTabsState();
 }
@@ -39,26 +41,26 @@ class _NoteTabsState extends State<NoteTabs> {
       setState(() => tab = name);
     }
 
+    final names = ['Note', if (allowed) 'Explain', 'Practice'];
+    final w = context.words;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(tv ? 38 : 16, 8, tv ? 38 : 16, 6),
-          child: SegmentedButton<String>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              textStyle: TextStyle(fontSize: tv ? 23 : 15),
-              padding: EdgeInsets.symmetric(
-                vertical: tv ? 20 : 10,
-                horizontal: 4,
-              ),
-            ),
-            segments: [
-              for (final name in ['Note', if (allowed) 'Explain', 'Practice'])
-                ButtonSegment(value: name, label: Text(name)),
+          padding: EdgeInsets.fromLTRB(
+            widget.inset ?? (tv ? 38 : 16),
+            8,
+            widget.inset ?? (tv ? 38 : 16),
+            6,
+          ),
+          child: NoteStrip(
+            [
+              w.notesTabNote,
+              if (allowed) w.notesTabExplain,
+              w.notesTabPractice,
             ],
-            selected: {active},
-            onSelectionChanged: (v) => choose(v.single),
+            names.indexOf(active),
+            (i) => choose(names[i]),
           ),
         ),
         Expanded(

@@ -380,14 +380,24 @@ The account menu opens Inbox and Reading activity directly. Inbox never displays
 
 Settings opens the server-backed preferences, data counts, AI reading log, administrator feedback, library accounts and device list. Each preference update sends only one choice. The server stores alert routing and reminder choices. Only a reader session offers linking additional libraries, clearing Ask history and editing goals or finish dates. TV uses the paired display endpoints.
 
+## Connected Notebook
+
+The app loads the reader’s own cursor pages and projects pending edits over them. Search accepts ordinary words and exact tags. Filtering by book uses its ID when available. The reader can pin entries, change the sort order, follow a saved passage, inspect history or open the editor. On a paired display, focus previews the note and Select opens its passage. Only a personal reader can start a new note. The selected book’s checkpoint identifies the paragraph. The editor saves its absolute UTF-16 position and the original quote.
+
+Practice uses a temporary list. Again puts a prompt at the end. Only the separate due-card review writes grades. Opening a note or changing its pin requests no explanation.
+
+- Compare Kotlin and Flutter with `tests/integration/flutter_home.py --notebook --screens <new-directory>` on the two local browser builds.
+- Run `tests/integration/flutter_notebook.py` on the isolated Flutter distribution to check pin persistence, passage offsets, an exact tag and a single note write in Chromium and WebKit.
+- Run `test/notebook_workflows_test.dart`, `test/notebook_connected_test.dart` and `test/note_facts_test.dart` for the twelve layouts, AppFlowy and accessible editing, rotation, shortcuts and data rules.
+
 ## Code map
 
 - `lib/reader/application.dart` scopes presentation state to a session. The browser keeps the owner cookie separate. A reader’s permissions determine available tabs.
 - `lib/reader/workspace.dart` and `library_session.dart` hold the active destinations and scoped image cache. Discovery ignores unread recommendations when choosing a resume hero.
 - `reading_session.dart`, `page_layout.dart` and `lib/data/reading_journal.dart` separate layout, explicit playback, UTF-16 anchors, minimum reading time and serialized writes. A conflicting save asks which location to keep.
 - `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Keep the simulated rich documents confined to the Playground.
-- `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. A wide screen can hide the note list during browsing or writing. The TV can send a passage to the signed-in reader’s drafts.
-- `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. Offline persistence of grades is still outstanding.
+- `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. Wide screens keep the preview beside the list. The editor can hide its sidebar. Narrow screens show one selected note and return to the filtered list. The TV can send a passage to the signed-in reader’s drafts.
+- `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. The offline queue holds grades through disconnection.
 - `data/notebook.dart` provides draft handoff, history restoration, review, suggestions and placement. The synthetic contract probe verifies a paired TV draft completed on the phone, revision conflicts, stale grades and device revocation. The two editor paths have layout and input tests including the landscape keyboard.
 - `ask_controller.dart` uses the server’s conversation service. An unprompted page open requests no generation. Qualification of provider sign-in, model execution, voice and rich answers remains separate.
 

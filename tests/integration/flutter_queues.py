@@ -47,6 +47,7 @@ def grade(page):
 def compare_edits(page, wp, book):
     _, other = wp.request("auth/kavita", body={"key": "synthetic-reader"})
     click(page, "Chapter 1 The Lantern")
+    click(page, "Edit note")
     field = page.get_by_role("textbox", name="Answer")
     field.click()
     expect(field).to_have_value(re.compile("Jory promised"))
@@ -74,6 +75,7 @@ def compare_edits(page, wp, book):
     assert conflict.value.status == 409
     page.wait_for_function("key => JSON.parse(localStorage.getItem(key))[0].conflict", arg=key)
     click(page, "Chapter 1 The Lantern")
+    click(page, "Edit note")
     expect(page.get_by_text("From the other device.").last).to_be_visible()
     expect(page.get_by_text(re.compile("On this device")).last).to_be_visible()
     with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith(path)) as saved:

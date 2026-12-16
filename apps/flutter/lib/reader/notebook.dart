@@ -1,3 +1,14 @@
+import 'notes/empty.dart';
+import 'package:flutter/services.dart';
+import '../domain/note_facts.dart';
+import 'device_style.dart';
+import 'note_history.dart';
+import 'notes/detail.dart';
+import 'notes/practice.dart';
+import 'notes/toolbar.dart';
+import 'notes/create.dart';
+import '../data/catalog.dart';
+import 'shelves.dart';
 import 'i18n/language.dart';
 import '../domain/study_shortcuts.dart';
 import 'study/note_tabs.dart';
@@ -16,7 +27,23 @@ import 'note_suggestions.dart';
 import 'notebook_index.dart';
 
 class NotebookPage extends StatefulWidget {
-  const NotebookPage(this.session, {super.key});
+  const NotebookPage(
+    this.session, {
+    this.read,
+    this.visit,
+    this.ask,
+    this.details,
+    this.inspect,
+    this.library,
+    this.hasBook = false,
+    super.key,
+  });
+  final BookAction? read, details;
+  final ValueChanged<bool>? inspect;
+  final VoidCallback? library;
+  final bool hasBook;
+  final void Function(CatalogBook, String, String?)? visit;
+  final void Function(CatalogBook, String?)? ask;
   final LibrarySession session;
   @override
   State<NotebookPage> createState() => NotebookPageState();
@@ -25,27 +52,76 @@ class NotebookPage extends StatefulWidget {
 class NotebookPageState extends State<NotebookPage> {
   late final index = NotebookIndex(widget.session.notebook);
   final search = TextEditingController();
-  Json? selected;
-  bool opening = false, collapsed = false;
+  final find = FocusNode(debugLabel: 'Find notes');
+  String? selected;
+  bool _inspect = false;
+
+  void updateChrome(bool value) {
+    if (value == _inspect) return;
+    _inspect = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _inspect == value) widget.inspect?.call(value);
+    });
+  }
+
+  SavedTarget? shortcutTarget;
+  bool opening = false, expanded = false;
   bool get display => widget.session.api.isDisplay;
   @override
   void initState() {
     super.initState();
     widget.session.addListener(refresh);
+    FocusManager.instance.addEarlyKeyEventHandler(_shortcut);
+    index.restorePins();
     index.reset();
+    index.load(all: true);
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_shortcut);
     widget.session.removeListener(refresh);
     index.dispose();
+    find.dispose();
     search.dispose();
     super.dispose();
   }
 
   void refresh() {
-    selected = null;
     index.reset();
+    index.load(all: true);
+  }
+
+  // Tab navigation can own the focus even while the note list is visible.
+  // Never intercept a field in another tab, menu, or editor route.
+  KeyEventResult _shortcut(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyF ||
+        !mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true ||
+        index.catalog.entries.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (!const SingleActivator(
+          LogicalKeyboardKey.keyF,
+          control: true,
+        ).accepts(event, keyboard) &&
+        !const SingleActivator(
+          LogicalKeyboardKey.keyF,
+          meta: true,
+        ).accepts(event, keyboard)) {
+      return KeyEventResult.ignored;
+    }
+    if (back()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) find.requestFocus();
+      });
+    } else {
+      find.requestFocus();
+    }
+    return KeyEventResult.handled;
   }
 
   Future<void> shortcut({required bool due, SavedTarget? saved}) async {
@@ -66,27 +142,124 @@ class NotebookPageState extends State<NotebookPage> {
       toast(context, context.words.notesSavedNoteGone);
       return;
     }
-    setState(() => selected = found);
-    if (!displayOf(context).split) {
-      await showPage<void>(
-        context,
-        Subpage(
-          context.words.appTabNotes,
-          NoteTabs(
-            widget.session,
-            found,
-            NotePreview(
-              found,
-              open: display ? null : () => open(found, expected: saved),
-            ),
-          ),
-        ),
+    select(found, expected: saved);
+  }
+
+  void select(Json item, {SavedTarget? expected}) {
+    if (!mounted) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      selected = item['id'] as String;
+      shortcutTarget = expected;
+      expanded = true;
+    });
+  }
+
+  void tag(String name) {
+    setState(() => expanded = false);
+    index.narrow(NoteFilter.all, null);
+    search.text = '#$name';
+    index.query(search.text);
+  }
+
+  bool get split {
+    final d = displayOf(context);
+    return d.couch || (d.w >= 845 && d.h >= 525);
+  }
+
+  bool back() {
+    if (split || !expanded) return false;
+    setState(() => expanded = false);
+    return true;
+  }
+
+  void link(Json other) {
+    if (!index.visible.any((n) => n['id'] == other['id'])) {
+      search.clear();
+      index.narrow(NoteFilter.all, null);
+      index.query('');
+    }
+    select(other);
+  }
+
+  Future<void> route(Json n, {bool ask = false, String? question}) async {
+    final id = n['bookId'] as String?;
+    if (opening || id == null) return;
+    if (!ask && n['placement'] == 'review') {
+      if (!display) await open(n);
+      return;
+    }
+    setState(() => opening = true);
+    try {
+      final book = CatalogBook.fromJson(
+        (await widget.session.catalog.details(id))['book'] as Json,
       );
+      if (!mounted || book.id != id || !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      final href = n['href'] as String?;
+      if (ask) {
+        widget.ask?.call(book, question);
+      } else if (href != null) {
+        widget.visit?.call(book, href, n['quote'] as String?);
+      } else {
+        widget.details?.call(book);
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => opening = false);
+    }
+  }
+
+  Future<void> createNote() async {
+    if (display || opening) return;
+    CatalogBook? read;
+    String? id;
+    final saved = await showPage<bool>(
+      context,
+      CreateNote(
+        widget.session,
+        index.exportBook,
+        (v) => id = v,
+        (book) => read = book,
+      ),
+    );
+    if (!mounted) return;
+    if (read != null) widget.read?.call(read!);
+    if (saved == true && id != null) {
+      search.clear();
+      index.narrow(NoteFilter.all, null);
+      index.query('');
+      widget.session.refresh();
+      select({'id': id});
     }
   }
 
   Future<void> tool(String choice) async {
     final repo = widget.session.notebook;
+    if (choice == 'reload') {
+      refresh();
+      return;
+    }
+    final style = StyleScope.of(context);
+    if (choice == 'compactNotes' || choice == 'connections') {
+      style?.change(
+        (s) => s.setChrome(
+          s.chrome.change(
+            choice,
+            !s.chrome.enabled(choice, fallback: choice == 'connections'),
+          ),
+        ),
+      );
+      return;
+    }
+    if (NoteOrder.values.any((v) => v.name == choice)) {
+      final name = choice.toUpperCase();
+      setState(() => index.order = NoteOrder.parse(name));
+      style?.change((s) => s.setChrome(s.chrome.change('noteOrder', name)));
+      return;
+    }
     if (choice == 'export' && !display) {
       final id = index.exportBook;
       if (index.book != null && id == null) return;
@@ -97,13 +270,19 @@ class NotebookPageState extends State<NotebookPage> {
       );
       return;
     }
-    if (choice == 'review') {
+    if (choice == 'review' || choice == 'practice') {
       await index.load(all: true);
       if (!mounted) return;
       if (index.error != null || index.more) {
         toast(context, context.words.clientStillLoadingYourCardsTryAgainIn);
         return;
       }
+    }
+    if (choice == 'practice') {
+      if (index.visible.isEmpty) return;
+      final next = await showPage<Json>(context, PracticeNotes(index.visible));
+      if (mounted && next != null) link(next);
+      return;
     }
     final page = switch (choice) {
       'review' => CardRound(repo, index.due),
@@ -120,22 +299,15 @@ class NotebookPageState extends State<NotebookPage> {
     if (mounted) widget.session.refresh();
   }
 
-  Future<void> open(Json item, {SavedTarget? expected}) async {
+  Future<void> open(
+    Json item, {
+    SavedTarget? expected,
+    bool history = false,
+  }) async {
     if (opening) return;
-    setState(() => selected = item);
+    setState(() => selected = item['id'] as String);
     final book = item['bookId'] as String?;
-    if (book == null || display) {
-      if (!displayOf(context).split) {
-        await showPage<void>(
-          context,
-          Subpage(
-            context.words.appTabNotes,
-            NoteTabs(widget.session, item, NotePreview(item)),
-          ),
-        );
-      }
-      return;
-    }
+    if (book == null || display) return;
     if (item['placement'] == 'review') {
       await showPage<void>(
         context,
@@ -162,6 +334,14 @@ class NotebookPageState extends State<NotebookPage> {
       }
       if (original == null) {
         refresh();
+        return;
+      }
+      if (history) {
+        final restored = await showPage<bool>(
+          context,
+          NoteHistory(notes, original),
+        );
+        if (restored == true && mounted) widget.session.refresh();
         return;
       }
       final saved = await showPage<bool>(
@@ -228,89 +408,157 @@ class NotebookPageState extends State<NotebookPage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: index,
     builder: (c, _) {
-      final d = displayOf(c), tv = d.couch;
+      final d = displayOf(c), tv = d.couch, short = d.short;
+      final style = StyleScope.of(context);
+      if (style != null) {
+        index.order = NoteOrder.parse(style.settings.chrome.noteOrder);
+      }
       final list = index.visible;
-      final focus =
-          list.where((n) => n['id'] == selected?['id']).firstOrNull ??
-          list.firstOrNull;
-      final split = d.split;
+      final chosen = list.where((n) => n['id'] == selected).firstOrNull;
+      final focus = chosen ?? (split ? list.firstOrNull : null);
+      final detail = split || (expanded && chosen != null);
+      final single = !split && detail;
+      updateChrome(single);
+      final empty =
+          index.catalog.entries.isEmpty &&
+          !index.loading &&
+          index.error == null;
+      final field = NoteSearch(index, search, find);
       final browse = NoteBrowser(
-        index: index,
-        search: search,
-        display: display,
-        opening: opening,
+        widget.session,
+        index,
+        search: short ? null : field,
         split: split,
         focus: focus,
-        hide: () => setState(() => collapsed = true),
-        open: open,
-        peek: (note) {
-          if (mounted) setState(() => selected = note);
+        tag: tag,
+        open: (n) {
+          select(n);
+          if (tv && n['href'] != null) route(n);
         },
-        tool: tool,
+        peek: (n) {
+          if (mounted && n['id'] != selected) {
+            setState(() => selected = n['id'] as String);
+          }
+        },
       );
-      return Padding(
-        padding: EdgeInsets.fromLTRB(d.inset, tv ? 36 : 14, d.inset, 0),
-        child: split
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!collapsed || tv) ...[
-                    SizedBox(
-                      width: tv
-                          ? 570
-                          : d.w >= 1100
-                          ? 360
-                          : 285,
-                      child: browse,
-                    ),
-                    VerticalDivider(
-                      width: tv ? 52 : 26,
-                      color: Tones.of(context).surface(context),
-                    ),
-                  ] else
-                    IconButton(
-                      tooltip: context.words.clientShowNotes,
-                      onPressed: () => setState(() => collapsed = false),
-                      icon: const Icon(Icons.view_sidebar_outlined),
-                    ),
-                  Expanded(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: tv ? 1040 : 820),
-                        child: focus == null
-                            ? Center(
-                                child: Icon(
-                                  Icons.edit_note,
-                                  size: 52,
-                                  color: Tones.of(context).surface(context),
-                                ),
-                              )
-                            : NoteTabs(
-                                widget.session,
-                                focus,
-                                NotePreview(
-                                  focus,
-                                  review: index.isDue(focus)
-                                      ? () => tool('review')
-                                      : null,
-                                  open: !display && focus['bookId'] != null
-                                      ? () => open(focus)
-                                      : null,
-                                ),
-                                key: ValueKey(focus['id']),
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 745),
-                  child: browse,
-                ),
+      final side = single
+          ? 0.0
+          : tv
+          ? 96.0
+          : short
+          ? 14.0
+          : d.mobile
+          ? 20.0
+          : 40.0;
+      return CallbackShortcuts(
+        bindings: {
+          if (!split && detail)
+            const SingleActivator(LogicalKeyboardKey.escape): back,
+        },
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: tv ? 1920 : 1500),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side).copyWith(
+                bottom: single || short || d.mobile
+                    ? 0
+                    : tv
+                    ? 42
+                    : 30,
               ),
+              child: LayoutBuilder(
+                builder: (c, box) {
+                  final small = box.maxHeight < (tv ? 290 : 152);
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!single &&
+                          (!small || short && box.maxHeight >= 62)) ...[
+                        NotesToolbar(
+                          index,
+                          create: display || tv ? null : createNote,
+                          tool: tool,
+                          opening: opening,
+                          split: split,
+                          inline: short && !empty ? field : null,
+                        ),
+                        gap(
+                          tv
+                              ? 24
+                              : short
+                              ? 4
+                              : 14,
+                        ),
+                      ],
+                      if (empty)
+                        Expanded(
+                          child: EmptyNotebook(
+                            widget.session,
+                            create: display || tv ? null : createNote,
+                            library: widget.library,
+                            hasBook: widget.hasBook,
+                          ),
+                        )
+                      else
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!single)
+                                Expanded(flex: tv ? 94 : 88, child: browse),
+                              if (split) gap(tv ? 52 : 30),
+                              if (detail)
+                                Expanded(
+                                  key: const ValueKey('detail'),
+                                  flex: 123,
+                                  child: focus == null
+                                      ? const SizedBox.shrink()
+                                      : preview(focus),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
       );
     },
   );
+
+  Widget preview(Json item) {
+    final facts = index.catalog.byId[item['id']]!;
+    final editable =
+        !display &&
+        !displayOf(context).couch &&
+        item['bookId'] != null &&
+        item['revision'] != null;
+    final saved = shortcutTarget?.id == facts.id ? shortcutTarget : null;
+    return NoteDetail(
+      widget.session,
+      index,
+      facts,
+      key: ValueKey(facts.id),
+      back: split ? null : back,
+      edit: editable ? () => open(item, expected: saved) : null,
+      history: editable && !facts.unplaced
+          ? () => open(item, expected: saved, history: true)
+          : null,
+      read: item['bookId'] != null && (!display || !facts.unplaced)
+          ? () => route(item)
+          : null,
+      ask:
+          widget.session.reader.canAsk &&
+              widget.ask != null &&
+              item['bookId'] != null
+          ? (q) => route(item, ask: true, question: q)
+          : null,
+      tag: tag,
+      related: link,
+    );
+  }
 }

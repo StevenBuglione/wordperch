@@ -128,7 +128,9 @@ void main() {
       expect(saves, 1);
       expect(find.byType(PageBody), findsNothing);
       expect(
-        name == 'Notebook' ? find.text('Search notes') : button('Book actions'),
+        name == 'Notebook'
+            ? find.text('Keep a passage')
+            : button('Book actions'),
         findsOneWidget,
       );
       await t.pumpWidget(const SizedBox.shrink());

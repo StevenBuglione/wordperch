@@ -28,6 +28,10 @@ class AnnotationEditor extends StatefulWidget {
     this.notes, {
     this.original,
     this.passage,
+    this.sectionBase = 0,
+    this.onSaved,
+    this.bookTitle,
+    this.changeBook,
     this.draft,
     this.sidebar,
     this.wrap,
@@ -42,6 +46,10 @@ class AnnotationEditor extends StatefulWidget {
   final Annotation? original, draft;
   final Widget Function(Future<bool> Function() allow)? sidebar;
   final Passage? passage;
+  final int sectionBase;
+  final ValueChanged<String>? onSaved;
+  final String? bookTitle;
+  final VoidCallback? changeBook;
   final Widget Function(Widget child)? wrap;
   @override
   State<AnnotationEditor> createState() => _AnnotationEditor();
@@ -122,6 +130,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               start: p.start,
               end: p.end,
               chapter: p.chapter,
+              sectionBase: widget.sectionBase,
               body: body,
               id: id,
             );
@@ -133,6 +142,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       if (saved.body != current.body && saved.body != current.body.trim()) {
         toast(context, context.words.clientAnEarlierVersionWasSavedYourCurrent);
       } else {
+        widget.onSaved?.call(saved.id);
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -216,6 +226,20 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       gap(14),
+      if (widget.changeBook case final VoidCallback change)
+        TextButton.icon(
+          onPressed: saving
+              ? null
+              : () async {
+                  if (await canLeave() && mounted) change();
+                },
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text(
+            '${widget.bookTitle} · ${context.words.notesChangeBook}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       text('“$quote”', 20, book: true, color: muted, lines: 3, height: 1.32),
       gap(16),
       if (format != EntryFormat.note) ...[

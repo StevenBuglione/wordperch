@@ -123,6 +123,7 @@ class _Workspace extends State<Workspace> {
   );
 
   final pageStack = GlobalKey();
+  bool inspectingNote = false;
   final notebookKey = GlobalKey<NotebookPageState>();
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
@@ -138,6 +139,7 @@ class _Workspace extends State<Workspace> {
   final highlightView = GlobalKey<HighlightViewState>();
   void setHighlights(bool value) {
     if (value == highlights) return;
+    inspectingNote = false;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => highlights = value);
     routes?.root(address(Destination.notebook));
@@ -581,10 +583,36 @@ class _Workspace extends State<Workspace> {
     Destination.notebook => NotebookViews(
       highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
       highlights: highlights,
+      inspect: inspectingNote && !highlights,
       switchTo: setHighlights,
       child: highlights
           ? HighlightView(session, openHighlight, key: highlightView)
-          : NotebookPage(session, key: notebookKey),
+          : NotebookPage(
+              session,
+              read: read,
+              key: notebookKey,
+              inspect: (value) {
+                if (mounted && value != inspectingNote) {
+                  setState(() => inspectingNote = value);
+                }
+              },
+              library: () => tab(Destination.library),
+              hasBook: lastBook != null,
+              details: open,
+              visit: (book, href, quote) => read(
+                book,
+                href,
+                session.api.isDisplay && quote != null
+                    ? ReaderCitation(book.id, href, quote)
+                    : null,
+              ),
+              ask: (book, question) => openChat(
+                null,
+                book: book,
+                question: question,
+                askNow: question != null,
+              ),
+            ),
     ),
   };
   @override
@@ -593,6 +621,8 @@ class _Workspace extends State<Workspace> {
     final prefs =
         StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
     final chats = widget.reader.canAsk;
+    final expandedNote =
+        selected == Destination.notebook && inspectingNote && !highlights;
     final showResume =
         d.mobile &&
         !d.short &&
@@ -692,19 +722,22 @@ class _Workspace extends State<Workspace> {
           if (highlightView.currentState?.clear() != true) setHighlights(false);
           return;
         }
+        if (selected == Destination.notebook &&
+            notebookKey.currentState?.back() == true) {
+          return;
+        }
         tab(Destination.home);
       },
       child: d.short
           ? Row(
               children: [
-                gap(6),
-                nav,
+                if (!expandedNote) ...[gap(6), nav],
                 Expanded(child: phone),
               ],
             )
           : Column(
               children: [
-                if (!d.mobile)
+                if (!d.mobile && !expandedNote)
                   SizedBox(
                     height: d.couch ? 102 : 78,
                     child: LayoutBuilder(
@@ -751,7 +784,7 @@ class _Workspace extends State<Workspace> {
                     ),
                   ),
                 Expanded(child: d.mobile ? phone : body),
-                if (d.mobile) nav,
+                if (d.mobile && !expandedNote) nav,
               ],
             ),
     );

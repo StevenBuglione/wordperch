@@ -1,7 +1,9 @@
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
-import '../domain/study_entry.dart';
+import '../domain/note_facts.dart';
+import 'device_style.dart';
+import 'library_session.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'notebook_index.dart';
@@ -11,11 +13,13 @@ class NoteList extends StatelessWidget {
     this.index,
     this.open, {
     this.selected,
+    this.session,
     this.compact = false,
     this.onHover,
     super.key,
   });
   final NotebookIndex index;
+  final LibrarySession? session;
   final ValueChanged<Json> open;
   final ValueChanged<Json>? onHover;
   final Json? selected;
@@ -24,8 +28,20 @@ class NoteList extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = index.visible;
     final tv = displayOf(context).couch;
+    final dense =
+        compact ||
+        StyleScope.of(
+              context,
+            )?.settings.chrome.enabled('compactNotes', fallback: false) ==
+            true;
     return ListView.builder(
-      key: PageStorageKey(('notes', compact, index.book, index.filter)),
+      key: PageStorageKey((
+        'notes',
+        compact,
+        index.source,
+        index.filter,
+        index.search,
+      )),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: list.length + 1,
       itemBuilder: (c, i) {
@@ -57,78 +73,30 @@ class NoteList extends StatelessWidget {
                 )
               : gap(32);
         }
-        final n = list[i],
-            book = n['bookTitle'] as String,
-            title = n['title'] as String;
-        final entry = StudyEntry.parse(n['body'] as String);
-        final excerpt = entry.front.isEmpty
-            ? n['quote'] as String? ?? title
-            : entry.front;
-        final hint =
-            index.repository.notes.queue?.conflict(n['id'] as String) != null
-            ? 'Needs a choice'
-            : n['placement'] == 'review'
-            ? 'Review passage'
-            : index.isDue(n)
-            ? 'Due'
-            : entry.format != EntryFormat.note
-            ? entry.format.label
-            : null;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Focus(
-            canRequestFocus: false,
-            onFocusChange: (focus) {
-              if (focus) onHover?.call(n);
-            },
+        final n = list[i];
+        final note = index.catalog.byId[n['id']]!;
+        final same = i > 0 && list[i - 1]['bookId'] == n['bookId'];
+        final active = selected?['id'] == note.id;
+        return Focus(
+          key: ValueKey(note.id),
+          canRequestFocus: false,
+          onFocusChange: (focus) {
+            if (focus) onHover?.call(n);
+          },
+          child: Semantics(
+            selected: active,
             child: Press(
-              '$title $book',
+              '${note.title} ${note.book}',
               () => open(n),
-              Container(
-                padding: EdgeInsets.all(tv ? 24 : 15),
-                decoration: pane(
-                  radius: 18,
-                  fill: selected?['id'] == n['id']
-                      ? Tones.of(context).surface(context)
-                      : Colors.transparent,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: text(
-                            book,
-                            tv ? 24 : 14,
-                            color: gold,
-                            lines: 1,
-                          ),
-                        ),
-                        if (hint != null) ...[
-                          gap(8),
-                          text(hint, tv ? 21 : 12, color: muted),
-                        ],
-                      ],
-                    ),
-                    gap(7),
-                    text(
-                      excerpt,
-                      tv
-                          ? 29
-                          : compact
-                          ? 17
-                          : 20,
-                      lines: compact ? 2 : 3,
-                      book: n['kind'] == 'highlight',
-                      height: 1.36,
-                    ),
-                    gap(9),
-                    text(title, tv ? 20 : 14, color: muted, lines: 1),
-                  ],
-                ),
+              _NoteRow(
+                note,
+                session,
+                dense: dense,
+                same: same,
+                active: active,
+                pinned: index.pins.ids.contains(note.id),
               ),
-              radius: 18,
+              radius: tv ? 24 : 18,
             ),
           ),
         );
@@ -137,102 +105,150 @@ class NoteList extends StatelessWidget {
   }
 }
 
-class NotePreview extends StatelessWidget {
-  const NotePreview(this.item, {this.open, this.review, super.key});
-  final Json item;
-  final VoidCallback? open, review;
+class NoteCover extends StatelessWidget {
+  const NoteCover(this.session, this.note, this.width, {super.key});
+  final LibrarySession session;
+  final NoteFacts note;
+  final double width;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
-    final entry = StudyEntry.parse(item['body'] as String);
-    return ListView(
-      key: ValueKey(item['id']),
-      padding: EdgeInsets.symmetric(horizontal: tv ? 52 : 28, vertical: 28),
-      children: [
-        text(
-          '${item["bookTitle"]}   ·   ${item["title"]}',
-          tv ? 27 : 16,
-          color: gold,
-          lines: 3,
+    return SizedBox(
+      width: width,
+      height: width * 1.5,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: FutureBuilder<MemoryImage?>(
+          key: ValueKey(note.source),
+          future: session.cover(note.source),
+          builder: (c, s) => s.data == null
+              ? ColoredBox(
+                  color: Tones.of(c).surface(c),
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: text(note.book, width * .15, lines: 3, book: true),
+                    ),
+                  ),
+                )
+              : Image(
+                  image: s.data!,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                ),
         ),
-        gap(tv ? 42 : 30),
-        if (entry.format != EntryFormat.note) ...[
-          text(entry.format.label, tv ? 23 : 15, color: muted, bold: true),
-          gap(12),
-          SelectableText(
-            entry.front,
-            style: type(
-              tv ? 56 : 38,
-              book: true,
-              height: 1.16,
-              color: Tones.of(context).ink,
-            ),
-          ),
-          gap(22),
-          SelectableText(
-            entry.back,
-            style: type(
-              tv ? 33 : 22,
-              height: 1.54,
-              color: Tones.of(context).ink,
-            ),
-          ),
-        ] else if (entry.front.trim().isNotEmpty)
-          SelectableText(
-            entry.front,
-            style: type(
-              tv ? 38 : 24,
-              height: 1.48,
-              color: Tones.of(context).ink,
-            ),
-          ),
-        if (item['quote'] case final String quote) ...[
-          gap(32),
-          Container(
-            padding: const EdgeInsets.only(left: 19),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: Tones.of(context).accent, width: 2),
-              ),
-            ),
-            child: SelectableText(
-              '“$quote”',
-              style: type(
-                tv ? 31 : 21,
-                book: true,
-                color: Tones.of(context).secondary,
-                height: 1.44,
-              ),
-            ),
-          ),
-        ],
-        if (open != null || review != null) ...[
-          gap(34),
-          Wrap(
-            spacing: 14,
-            runSpacing: 12,
-            children: [
-              if (review != null)
-                action(
-                  context.words.clientReviewCards,
-                  Icons.style_outlined,
-                  review!,
-                  primary: true,
-                  tv: tv,
+      ),
+    );
+  }
+}
+
+class _NoteRow extends StatelessWidget {
+  const _NoteRow(
+    this.n,
+    this.session, {
+    required this.dense,
+    required this.same,
+    required this.active,
+    required this.pinned,
+  });
+  final NoteFacts n;
+  final LibrarySession? session;
+  final bool dense, same, active, pinned;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch, t = Tones.of(context);
+    final hasCover = !dense && session != null && n.note['bookId'] != null;
+    final width = tv ? 64.0 : 45.0;
+    final icon = switch (n.category) {
+      NoteCategory.highlight => Icons.border_color_outlined,
+      NoteCategory.note => Icons.sticky_note_2_outlined,
+      NoteCategory.question => Icons.help_outline_rounded,
+      NoteCategory.quote => Icons.format_quote,
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: tv
+            ? 20
+            : d.mobile
+            ? 3
+            : 15,
+        vertical: dense
+            ? 9
+            : tv
+            ? 21
+            : 15,
+      ),
+      decoration: BoxDecoration(
+        color: active ? t.ink.withValues(alpha: .165) : null,
+        borderRadius: BorderRadius.circular(tv ? 24 : 18),
+      ),
+      child: Row(
+        spacing: tv ? 22 : 15,
+        children: [
+          if (hasCover)
+            same
+                ? SizedBox(
+                    width: width,
+                    child: Icon(icon, size: tv ? 28 : 20, color: t.secondary),
+                  )
+                : NoteCover(session!, n, width),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: tv ? 10 : 6,
+              children: [
+                Row(
+                  spacing: tv ? 10 : 6,
+                  children: [
+                    if (!same || !hasCover)
+                      Icon(icon, size: tv ? 24 : 15, color: t.secondary),
+                    Expanded(
+                      child: text(
+                        [
+                          n.book,
+                          if (n.location.isNotEmpty) n.location,
+                        ].join('  ·  '),
+                        tv ? 22 : 13,
+                        lines: 1,
+                        color: muted,
+                      ),
+                    ),
+                    if (pinned)
+                      Icon(
+                        Icons.bookmark,
+                        size: tv ? 25 : 15,
+                        semanticLabel: context.words.notesPinned,
+                      ),
+                  ],
                 ),
-              if (open != null)
-                action(
-                  item['placement'] == 'review'
-                      ? context.words.clientReviewPassage
-                      : context.words.notesEditNote,
-                  Icons.edit_outlined,
-                  open!,
-                  primary: review == null,
+                Text(
+                  n.headline,
+                  style:
+                      type(
+                        tv
+                            ? 29
+                            : dense
+                            ? 16
+                            : 18,
+                        color: t.ink,
+                        book: !dense,
+                        height: 1.28,
+                      ).copyWith(
+                        fontStyle: n.category == NoteCategory.highlight
+                            ? FontStyle.italic
+                            : null,
+                      ),
+                  maxLines: dense ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-            ],
+              ],
+            ),
           ),
+          if (d.mobile && !dense)
+            Icon(Icons.chevron_right, size: 16, color: t.secondary),
         ],
-      ],
+      ),
     );
   }
 }

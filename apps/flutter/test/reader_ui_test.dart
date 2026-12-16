@@ -363,7 +363,7 @@ void main() {
       expect(button('Send'), findsOneWidget);
       await click(t, 'Back');
       await click(t, 'Notebook');
-      expect(find.text('Search notes'), findsOneWidget);
+      expect(find.text('Keep a passage'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

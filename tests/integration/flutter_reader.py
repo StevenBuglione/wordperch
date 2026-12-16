@@ -124,6 +124,7 @@ def verify():
             click(page, "Back")
             click(page, "Notebook")
             click(page, "Chapter 1 The Lantern")
+            click(page, "Edit note")
             question = page.get_by_role("textbox", name="Question")
             question.click()
             expect(question).to_have_value(re.compile("Who agreed"))
@@ -136,6 +137,7 @@ def verify():
                 page.keyboard.type("Remember this. ")
                 expect(field).to_have_value(re.compile("Remember this"))
                 click(page, "Save")
+                click(page, "Back to notes")
                 expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             else:
                 field.click()

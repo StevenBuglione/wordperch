@@ -1,72 +1,162 @@
-import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
 import 'note_list.dart';
 import 'notebook_index.dart';
 
-class NoteBrowser extends StatelessWidget {
-  const NoteBrowser({
-    required this.index,
-    required this.search,
-    required this.display,
-    required this.opening,
-    required this.split,
-    required this.focus,
-    required this.hide,
-    required this.open,
-    required this.peek,
-    required this.tool,
-    super.key,
-  });
+class NoteSearch extends StatelessWidget {
+  const NoteSearch(this.index, this.search, this.find, {super.key});
   final NotebookIndex index;
   final TextEditingController search;
-  final bool display, opening, split;
+  final FocusNode find;
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words,
+        tv = displayOf(context).couch,
+        ink = Tones.of(context).ink;
+    return Row(
+      spacing: 6,
+      children: [
+        Expanded(
+          child: TextField(
+            controller: search,
+            focusNode: find,
+            onChanged: index.query,
+            style: type(tv ? 24 : 15, color: ink),
+            autocorrect: false,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              hintText: w.notesSearch,
+              filled: true,
+              fillColor: ink.withValues(alpha: .06),
+              isDense: true,
+              hintStyle: type(tv ? 24 : 15, color: ink.withValues(alpha: .65)),
+              prefixIcon: Icon(Icons.search, size: tv ? 30 : 18),
+              prefixIconConstraints: BoxConstraints(
+                minHeight: tv ? 68 : 48,
+                minWidth: tv ? 68 : 44,
+              ),
+              contentPadding: const EdgeInsets.only(right: 8),
+              border: OutlineInputBorder(
+                borderSide: BorderSide.none,
+                borderRadius: BorderRadius.circular(tv ? 34 : 24),
+              ),
+            ),
+          ),
+        ),
+        if (search.text.isNotEmpty)
+          circle(w.notesClearSearch, Icons.close, () {
+            search.clear();
+            index.query('');
+          }, size: tv ? 64 : 44),
+      ],
+    );
+  }
+}
+
+String filterLabel(ReaderStrings w, NoteFilter filter) => switch (filter) {
+  NoteFilter.all => w.notesAllTypes,
+  NoteFilter.highlight => w.notesKindHighlights,
+  NoteFilter.note => w.notesKindNotes,
+  NoteFilter.quote => w.notesKindQuotes,
+  NoteFilter.question => w.notesKindQuestions,
+  NoteFilter.pinned => w.notesPinned,
+  _ => filter.label,
+};
+
+class NoteBrowser extends StatelessWidget {
+  const NoteBrowser(
+    this.session,
+    this.index, {
+    required this.search,
+    required this.split,
+    required this.focus,
+    required this.open,
+    required this.peek,
+    required this.tag,
+    super.key,
+  });
+  final LibrarySession session;
+  final NotebookIndex index;
+  final NoteSearch? search;
+  final bool split;
   final Json? focus;
-  final VoidCallback hide;
   final ValueChanged<Json> open, peek;
-  final ValueChanged<String> tool;
-  Future<void> filters(BuildContext context) async {
+  final ValueChanged<String> tag;
+
+  Future<void> filters(BuildContext context, bool books) async {
     unawaited(index.load(all: true));
     await showPanel<void>(
       context,
       ListenableBuilder(
         listenable: index,
         builder: (c, _) {
-          void choose(NoteFilter filter, String? book) {
-            index.narrow(filter, book);
+          final w = c.words;
+          void choose(NoteFilter value, String? source) {
+            index.narrow(value, source);
             Navigator.pop(c);
           }
 
+          final rows = index.base;
+          final kinds = {for (final e in rows) e.category.name};
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              text(context.words.notesShow, 22, bold: true),
+              text(books ? w.notesAllBooks : w.notesShow, 22, bold: true),
               gap(12),
-              for (final item in NoteFilter.values)
+              if (books) ...[
                 ListTile(
-                  title: Text(item.label),
-                  selected: index.filter == item,
-                  trailing: item == index.filter
-                      ? const Icon(Icons.check)
-                      : null,
-                  onTap: () => choose(item, index.book),
+                  title: Text(w.notesAllBooks),
+                  selected: index.source == null,
+                  onTap: () => choose(NoteFilter.all, null),
                 ),
-              const Divider(),
-              ListTile(
-                title: Text(context.words.notesAllBooks),
-                selected: index.book == null,
-                onTap: () => choose(index.filter, null),
-              ),
-              for (final book in index.books)
-                ListTile(
-                  title: Text(book),
-                  selected: index.book == book,
-                  onTap: () => choose(index.filter, book),
-                ),
+                for (final book in index.sources)
+                  ListTile(
+                    title: Text(book.book),
+                    subtitle: Text(
+                      w.notesEntriesCount(
+                        index.catalog.sources[book.source]!.length,
+                        index.catalog.sources[book.source]!.length,
+                      ),
+                    ),
+                    selected: index.source == book.source,
+                    onTap: () => choose(NoteFilter.all, book.source),
+                  ),
+              ] else ...[
+                for (final item in NoteFilter.values)
+                  if (item == NoteFilter.all ||
+                      item == index.filter ||
+                      kinds.contains(item.name))
+                    ListTile(
+                      title: Text(filterLabel(w, item)),
+                      trailing: Text(
+                        '${item == NoteFilter.all ? rows.length : rows.where((n) => n.category.name == item.name).length}',
+                      ),
+                      selected: index.filter == item,
+                      onTap: () => choose(item, index.source),
+                    ),
+                if (index.catalog.tags.isNotEmpty) ...[
+                  gap(12),
+                  text(w.notesTagsEverywhere, 16, bold: true),
+                  gap(10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final name in index.catalog.tags)
+                        action('#$name', null, () {
+                          Navigator.pop(c);
+                          tag(name);
+                        }),
+                    ],
+                  ),
+                ],
+              ],
               if (index.loading) const LinearProgressIndicator(),
             ],
           );
@@ -77,102 +167,92 @@ class NoteBrowser extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    final d = displayOf(context), tv = d.couch, w = context.words;
+    final count = index.visible.length,
+        multiple = index.catalog.sources.length > 1;
+    Widget filter(String label, bool books, bool on) => Expanded(
+      child: Press(
+        label,
+        () => filters(context, books),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
+          alignment: Alignment.centerLeft,
+          constraints: BoxConstraints(minHeight: tv ? 68 : 46),
+          decoration: pane(
+            fill: Tones.of(context).ink.withValues(alpha: on ? .16 : .055),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: text(label, tv ? 24 : 15, lines: 1)),
+              Icon(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
+            ],
+          ),
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final small = box.maxHeight < (tv ? 320 : 185);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: tv ? 14 : 8,
           children: [
-            Expanded(
-              child: text(
-                context.words.appTabNotes,
-                tv
-                    ? 48
-                    : d.mobile
-                    ? 31
-                    : 33,
-                book: true,
-                lines: 1,
-              ),
-            ),
-            if (index.loading || opening)
-              const SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            PopupMenuButton<String>(
-              tooltip: context.words.clientNotebookTools,
-              onSelected: tool,
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'review',
-                  child: Text(context.words.clientReviewCards),
-                ),
-                if (!display) ...[
-                  if (index.book == null || index.exportBook != null)
-                    PopupMenuItem(
-                      value: 'export',
-                      child: Text(
-                        index.book == null
-                            ? context.words.notesExportAll
-                            : context.words.notesExportBook,
+            if (search != null && box.maxHeight >= 66) search!,
+            if (!small)
+              Row(
+                spacing: tv ? 14 : 8,
+                children: [
+                  if (multiple)
+                    filter(
+                      index.book ?? w.notesAllBooks,
+                      true,
+                      index.source != null,
+                    ),
+                  filter(
+                    filterLabel(w, index.filter),
+                    false,
+                    index.filter != NoteFilter.all,
+                  ),
+                  if (index.pins.ids.isNotEmpty ||
+                      index.filter == NoteFilter.pinned)
+                    circle(
+                      index.filter == NoteFilter.pinned
+                          ? w.notesShowAll
+                          : w.notesShowPinned,
+                      Icons.bookmark_border,
+                      () => index.narrow(
+                        index.filter == NoteFilter.pinned
+                            ? NoteFilter.all
+                            : NoteFilter.pinned,
+                        index.source,
+                      ),
+                      primary: index.filter == NoteFilter.pinned,
+                      size: tv ? 62 : 44,
+                    )
+                  else if (!multiple)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: text(
+                        w.notesResultsCount(count, count),
+                        tv ? 24 : 15,
+                        color: muted,
+                        lines: 1,
                       ),
                     ),
-                  PopupMenuItem(
-                    value: 'drafts',
-                    child: Text(context.words.clientFromYourTV),
-                  ),
-                  PopupMenuItem(
-                    value: 'suggestions',
-                    child: Text(context.words.clientSuggestions),
-                  ),
                 ],
-              ],
-            ),
-            if (split && !tv)
-              IconButton(
-                tooltip: context.words.clientHideNotes,
-                onPressed: hide,
-                icon: const Icon(Icons.view_sidebar_outlined),
               ),
+            Expanded(
+              child: NoteList(
+                index,
+                open,
+                session: session,
+                selected: split ? focus : null,
+                onHover: tv ? peek : null,
+              ),
+            ),
           ],
-        ),
-        gap(14),
-        TextField(
-          controller: search,
-          onChanged: index.query,
-          style: type(tv ? 24 : 16, color: Tones.of(context).ink),
-          decoration: InputDecoration(
-            hintText: context.words.clientSearchNotes,
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.tune),
-              tooltip: context.words.clientFilterNotes,
-              onPressed: () => filters(context),
-            ),
-          ),
-        ),
-        gap(10),
-        if (index.book != null || index.filter != NoteFilter.all)
-          TextButton.icon(
-            icon: const Icon(Icons.close),
-            onPressed: () => index.narrow(NoteFilter.all, null),
-            label: text(
-              [?index.book, index.filter.label].join('  ·  '),
-              14,
-              lines: 1,
-            ),
-          ),
-        Expanded(
-          child: NoteList(
-            index,
-            open,
-            selected: split ? focus : null,
-            compact: split,
-            onHover: tv ? peek : null,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

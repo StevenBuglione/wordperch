@@ -21,7 +21,7 @@ class Discovery {
       catchUp = items(result, 'catchUp'),
       passageChapter = (result['passage'] as Json?)?['chapter'] as int?,
       passage = (result['passage'] as Json?)?['text'] as String? {
-    final reading = booksIn(result, 'reading');
+    reading = booksIn(result, 'reading');
     titles = booksIn(result, 'books');
     // An unread recommendation has no checkpoint. Only a book in progress
     // can become the implicit Ask context.
@@ -78,7 +78,7 @@ class Discovery {
   final List<Json> notes, catchUp;
   final String? passage;
   final int? passageChapter;
-  late final List<CatalogBook> upNext, titles;
+  late final List<CatalogBook> upNext, titles, reading;
   late final CatalogBook? featured, askBook;
   final groups = <String, List<BookRow>>{};
 

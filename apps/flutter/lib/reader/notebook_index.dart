@@ -1,3 +1,7 @@
+import '../domain/note_facts.dart';
+import '../data/note_pins.dart';
+import '../data/offline/storage.dart';
+import '../data/offline/platform_store.dart';
 import '../data/offline/note_overlay.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -7,7 +11,11 @@ import '../domain/study_entry.dart';
 
 enum NoteFilter {
   all('All notes'),
+  note('Notes'),
   highlight('Highlights'),
+  question('Questions'),
+  quote('Quotes'),
+  pinned('Pinned'),
   study('Study'),
   due('Due for review'),
   unplaced('Needs a passage');
@@ -23,52 +31,65 @@ class NotebookIndex extends ChangeNotifier {
     _notesEvents = repository.notes.queue?.events.listen((_) => _project());
   }
   final Notebook repository;
+  late final pins = NotePins(
+    platformStore(),
+    ownerKey(
+      repository.api.server,
+      repository.notes.reader,
+      display: repository.api.isDisplay,
+    ),
+  );
+  var catalog = NoteCatalog([]);
+  NoteOrder order = NoteOrder.recent;
+  bool _closed = false;
+  Future<void> restorePins() async {
+    try {
+      await pins.load();
+      if (!_closed) notifyListeners();
+    } catch (_) {
+      // An unavailable or damaged pin list must not hide the reader's notes.
+    }
+  }
+
+  Future<void> togglePin(String id) async {
+    if (!catalog.byId.containsKey(id)) return;
+    await pins.toggle(id);
+    if (!_closed) notifyListeners();
+  }
+
   final _remote = <String, Json>{};
   void _project() {
-    _notes.clear();
-    _search.clear();
     final visible =
         repository.notes.queue?.overNotebook(_remote.values) ?? _remote.values;
-    for (final n in visible) {
-      final id = n['id'] as String;
-      _notes[id] = n;
-      _search[id] = [
-        n['title'],
-        n['bookTitle'],
-        n['chapter'],
-        n['quote'],
-        n['body'],
-      ].whereType<String>().join(' ').toLowerCase();
-    }
+    catalog = NoteCatalog(visible);
     notifyListeners();
   }
 
-  final _notes = <String, Json>{};
-  final _search = <String, String>{};
   Json? _cursor;
   bool more = true, loading = false;
   Object? error;
   int _generation = 0;
   Timer? _debounce;
+  String get search => _query;
   String _query = '';
   NoteFilter filter = NoteFilter.all;
-  String? book;
+  String? source;
+  String? get book => catalog.sources[source]?.first.book;
   bool get filtering =>
-      _query.isNotEmpty || filter != NoteFilter.all || book != null;
-  List<String> get books =>
-      _notes.values.map((e) => e['bookTitle'] as String).toSet().toList()
-        ..sort();
+      _query.isNotEmpty ||
+      filter != NoteFilter.all ||
+      source != null ||
+      order != NoteOrder.recent;
+  List<NoteFacts> get sources =>
+      catalog.sources.values.map((items) => items.first).toList()
+        ..sort((a, b) => a.book.toLowerCase().compareTo(b.book.toLowerCase()));
   String? get exportBook {
-    if (book == null || more || error != null) return null;
-    final ids = _notes.values
-        .where((n) => n['bookTitle'] == book)
-        .map((n) => n['bookId'])
-        .toSet();
-    return ids.length == 1 ? ids.single as String? : null;
+    if (source == null || more || error != null) return null;
+    return catalog.sources[source]?.first.note['bookId'] as String?;
   }
 
   List<Json> get due =>
-      _notes.values.where(isDue).toList()
+      visible.where(isDue).toList()
         ..sort((a, b) => _dueAt(a).compareTo(_dueAt(b)));
   int _dueAt(Json n) {
     final at = (n["review"] as Json)["dueAt"] as int? ?? 0;
@@ -80,22 +101,29 @@ class NotebookIndex extends ChangeNotifier {
       (n['review'] as Json?)?['due'] == true &&
       (repository.reviews?.available(n['review'] as Json) ?? true) &&
       StudyEntry.parse(n['body'] as String).format == EntryFormat.flashcard;
+  List<NoteFacts> get base =>
+      catalog.filter(_query, source: source, order: order);
   List<Json> get visible {
-    final words = _query.split(RegExp(r'\s+'));
-    return _notes.values.where((n) {
-      if (book != null && n['bookTitle'] != book) return false;
-      if (!words.every(_search[n['id']]!.contains)) return false;
-      return switch (filter) {
-        NoteFilter.all => true,
-        NoteFilter.highlight => n['kind'] == 'highlight',
-        NoteFilter.study =>
-          n['kind'] == null ||
-              n['kind'] == 'study' ||
-              StudyEntry.parse(n['body'] as String).format != EntryFormat.note,
-        NoteFilter.due => isDue(n),
-        NoteFilter.unplaced => n['placement'] == 'review',
-      };
-    }).toList();
+    return base
+        .where((entry) {
+          final n = entry.note;
+          return switch (filter) {
+            NoteFilter.all => true,
+            NoteFilter.note => entry.category == NoteCategory.note,
+            NoteFilter.question => entry.category == NoteCategory.question,
+            NoteFilter.quote => entry.category == NoteCategory.quote,
+            NoteFilter.highlight => entry.category == NoteCategory.highlight,
+            NoteFilter.pinned => pins.ids.contains(entry.id),
+            NoteFilter.study =>
+              n['kind'] == null ||
+                  n['kind'] == 'study' ||
+                  entry.entry.format != EntryFormat.note,
+            NoteFilter.due => isDue(n),
+            NoteFilter.unplaced => entry.unplaced,
+          };
+        })
+        .map((item) => item.note)
+        .toList();
   }
 
   void query(String input) {
@@ -110,9 +138,9 @@ class NotebookIndex extends ChangeNotifier {
     }
   }
 
-  void narrow(NoteFilter kind, String? title) {
+  void narrow(NoteFilter kind, String? sourceKey) {
     filter = kind;
-    book = title;
+    source = sourceKey;
     notifyListeners();
     if (filtering) unawaited(load(all: true));
   }
@@ -166,6 +194,7 @@ class NotebookIndex extends ChangeNotifier {
 
   @override
   void dispose() {
+    _closed = true;
     _generation++;
     _debounce?.cancel();
     _notesEvents?.cancel();

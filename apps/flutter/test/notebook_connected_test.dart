@@ -83,7 +83,7 @@ void main() {
       await index.load(all: true);
       expect(index.visible.single['id'], 'second');
       index.query('');
-      index.narrow(NoteFilter.due, 'The Lantern');
+      index.narrow(NoteFilter.due, 'test');
       expect(index.visible.single['id'], 'second');
       index.narrow(NoteFilter.highlight, null);
       expect(index.visible, isEmpty);
@@ -101,6 +101,20 @@ void main() {
             ReaderApplication(
               fixture(
                 tv: d.couch,
+                intercept: (r) async {
+                  if (d.couch &&
+                      r.url.path.endsWith('/progress') &&
+                      r.method == 'PUT') {
+                    return http.Response(
+                      jsonEncode({
+                        'saved': true,
+                        'checkpoint': {'href': 'a', 'offset': 0, 'revision': 1},
+                      }),
+                      200,
+                    );
+                  }
+                  return null;
+                },
                 entries: [
                   entry,
                   {
@@ -117,9 +131,11 @@ void main() {
           await click(t, 'Notebook');
           await click(t, 'Chapter 1 The Lantern');
           if (d.couch) {
+            await click(t, 'Close book');
             expect(find.byTooltip('Note options'), findsNothing);
             expect(find.text('A good thought'), findsWidgets);
           } else {
+            await click(t, 'Edit note');
             expect(find.byTooltip('Note options'), findsOneWidget);
             if (d.split) {
               await t.tap(find.byTooltip('Hide notes'));
@@ -149,6 +165,9 @@ void main() {
             await t.pumpAndSettle();
             await t.tap(find.text('Discard'));
             await t.pumpAndSettle();
+          }
+          if (button('Back to notes').evaluate().isNotEmpty) {
+            await click(t, 'Back to notes');
           }
           await t.tap(find.byTooltip('Notebook tools'));
           await t.pumpAndSettle();
