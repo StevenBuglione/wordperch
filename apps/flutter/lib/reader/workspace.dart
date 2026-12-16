@@ -30,10 +30,17 @@ enum Destination {
 }
 
 class Workspace extends StatefulWidget {
-  const Workspace(this.access, this.reader, this.exit, {super.key});
+  const Workspace(
+    this.access,
+    this.reader,
+    this.exit, {
+    super.key,
+    this.takePair,
+  });
   final Access access;
   final ReaderIdentity reader;
   final VoidCallback exit;
+  final String? Function()? takePair;
   @override
   State<Workspace> createState() => _Workspace();
 }
@@ -44,6 +51,15 @@ class _Workspace extends State<Workspace> {
   @override
   void initState() {
     super.initState();
+    if (widget.takePair != null && !widget.access.api.isDisplay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final code = widget.takePair!();
+        if (code != null) {
+          showPage<void>(context, DevicesPage(session.api, initialCode: code));
+        }
+      });
+    }
     if (widget.access.api.isDisplay) {
       watcher = Timer.periodic(const Duration(minutes: 1), (_) async {
         try {

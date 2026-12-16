@@ -147,7 +147,7 @@ class Device:
         device, = devices
         wp.request("devices/" + device["id"], method="DELETE", session=reader, status=204)
         self.launch()
-        self.wait("Connect this TV")
+        self.wait("Scan to sign in")
         print("Verified pairing, remote reading, restore and revocation", flush=True)
 
 

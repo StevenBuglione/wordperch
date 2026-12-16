@@ -1,3 +1,6 @@
+import 'session_host.dart';
+import 'setup_page.dart';
+import '../data/setup.dart';
 import 'admin/intelligence.dart';
 import 'admin/plugins.dart';
 import 'admin/settings.dart';
@@ -32,16 +35,35 @@ enum _Place {
 }
 
 class OwnerPage extends StatefulWidget {
-  const OwnerPage(this.access, {super.key, this.reader = false});
+  const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
   final Access access;
   final bool reader;
+  final String? initial;
   @override
   State<OwnerPage> createState() => _OwnerPage();
 }
 
 class _OwnerPage extends State<OwnerPage> {
   late var check = widget.access.owner();
-  var place = _Place.overview;
+  late var place = switch (widget.initial) {
+    'sign-in' => _Place.identity,
+    'ai' => _Place.intelligence,
+    final name =>
+      _Place.values.where((p) => p.name == name).firstOrNull ?? _Place.overview,
+  };
+  Future<void> continueSetup() async {
+    await showPage<void>(
+      context,
+      SetupPage(
+        widget.access,
+        reading: widget.reader,
+        done: (reader) => SessionHost.finish(context, reader),
+        openAdmin: () => Navigator.pop(context),
+      ),
+    );
+    if (mounted) move(_Place.overview);
+  }
+
   int revision = 0;
   void move(_Place next) => setState(() {
     place = next;
@@ -58,7 +80,41 @@ class _OwnerPage extends State<OwnerPage> {
   Widget content() {
     final api = widget.access.api;
     return switch (place) {
-      _Place.overview => OwnerOverview(api, () => move(_Place.libraries)),
+      _Place.overview => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OwnerSection(api, Operation.setupProgress, (c, data, p) {
+            final left = items(data, 'steps')
+                .where((step) => step['state'] != 'done')
+                .map((step) => setupSteps[step['id']])
+                .nonNulls;
+            if (data['dismissed'] == true ||
+                data['finished'] == true ||
+                left.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return panel([
+              text('Finish setting up', 17, bold: true),
+              Text(left.join(', ')),
+              actions([
+                TextButton(
+                  onPressed: continueSetup,
+                  child: const Text('Continue setup'),
+                ),
+                if (MediaQuery.sizeOf(c).width >= 600)
+                  TextButton(
+                    onPressed: () => p.send(
+                      Operation.changeSetup,
+                      body: {'action': 'dismiss'},
+                    ),
+                    child: const Text('I’m done'),
+                  ),
+              ]),
+            ]);
+          }),
+          OwnerOverview(api, () => move(_Place.libraries)),
+        ],
+      ),
       _Place.libraries => OwnerLibraries(api),
       _Place.readers => OwnerReaders(api),
       _Place.identity => OwnerIdentity(api),
@@ -167,5 +223,13 @@ class _OwnerPage extends State<OwnerPage> {
         },
       );
     }, retry: () => setState(() => check = widget.access.owner())),
+    actions: [
+      if (!Navigator.canPop(context))
+        IconButton(
+          tooltip: 'Close administration',
+          onPressed: () => SessionHost.finish(context),
+          icon: const Icon(Icons.close),
+        ),
+    ],
   );
 }

@@ -1,3 +1,8 @@
+import '../data/reader_link.dart';
+import 'session_host.dart';
+import 'setup_page.dart';
+import 'cover_wall.dart';
+import '../ui/scan_code.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
 import '../data/api.dart';
@@ -15,8 +20,12 @@ class AccessPage extends StatefulWidget {
     this.navigate,
     this.invitation,
     this.changeServer,
+    this.retrySetup,
+    this.setupMessage,
   });
   final VoidCallback? changeServer;
+  final VoidCallback? retrySetup;
+  final String? setupMessage;
   final Access access;
   final Entrance entry;
   final String? invitation;
@@ -45,7 +54,7 @@ class _AccessPage extends State<AccessPage> {
 
   String? problem;
   bool get signingIn => [AccessForm.password, AccessForm.key].contains(form);
-  bool get owner => [AccessForm.claim, AccessForm.recover].contains(form);
+
   @override
   void dispose() {
     label.dispose();
@@ -83,10 +92,6 @@ class _AccessPage extends State<AccessPage> {
         if (mounted) widget.open(reader);
         return;
       }
-      if (owner) await widget.access.claim(label.text, secret.text);
-      if (form == AccessForm.connect) {
-        await widget.access.linkLibrary(label.text, secret.text);
-      }
       final result = await widget.access.entrance();
       if (mounted) {
         entry = result;
@@ -107,171 +112,208 @@ class _AccessPage extends State<AccessPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = switch (form) {
-      AccessForm.claim => 'Set up your library',
-      AccessForm.recover => 'Owner sign-in',
-      AccessForm.connect => 'Connect Kavita',
-      AccessForm.wait => 'Waiting for your library',
-      _ => 'Welcome back',
-    };
-    final provider = entry.oidc;
-    final waiting = form == AccessForm.wait;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 390),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                text(title, 38, book: true, align: TextAlign.center),
-                gap(10),
-                text(
-                  waiting
-                      ? 'Finish setting up the server in a browser.'
-                      : signingIn || form == AccessForm.external
-                      ? 'Sign in to your reading account.'
-                      : owner
-                      ? 'Use the code from your server.'
-                      : 'Use the address and authentication key from your library.',
-                  16,
-                  color: muted,
-                  align: TextAlign.center,
+    if (form == AccessForm.wait) {
+      final link = readerLink(widget.access.api, fragment: '/setup').toString();
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            children: [
+              text('Finish setting up on the web', 26, bold: true),
+              gap(20),
+              const Text(
+                'Open the setup address in a browser or scan this code with another device.',
+              ),
+              gap(14),
+              ScanCode(link, 'Open server setup'),
+              gap(12),
+              SelectableText(link),
+              if (widget.setupMessage case final message?)
+                Semantics(liveRegion: true, child: Text(message)),
+              if (problem != null) Text(problem!),
+              gap(12),
+              if (!busy)
+                action(
+                  'Check again',
+                  Icons.refresh,
+                  widget.retrySetup ?? submit,
+                  first: true,
                 ),
-                gap(34),
-                if (!waiting && form != AccessForm.external) ...[
-                  if (form != AccessForm.key) ...[
-                    TextField(
-                      controller: label,
-                      enabled: !busy,
-                      textInputAction: TextInputAction.next,
-                      autocorrect: false,
-                      keyboardType: form == AccessForm.connect
-                          ? TextInputType.url
-                          : TextInputType.text,
-                      autofillHints: signingIn
-                          ? const [AutofillHints.username]
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: owner
-                            ? 'Owner name'
-                            : form == AccessForm.connect
-                            ? 'Kavita address'
-                            : 'Username',
-                      ),
+              if (widget.changeServer != null)
+                TextButton(
+                  onPressed: widget.changeServer,
+                  child: const Text('Change server'),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    final provider = entry.oidc;
+    final width = MediaQuery.sizeOf(context).width;
+    final short = MediaQuery.sizeOf(context).height < 540;
+    final split = short && width >= 660;
+    final withKey = form == AccessForm.key;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!short || split) ...[
+          text('WordPerch', 15, bold: true, color: muted),
+          gap(10),
+        ],
+        Semantics(
+          header: true,
+          child: text(
+            'Sign in to your library',
+            short
+                ? 24
+                : width < 600
+                ? 28
+                : 31,
+            bold: true,
+          ),
+        ),
+        if (width >= 600 && !short) ...[
+          gap(12),
+          Text(
+            !signingIn
+                ? 'Sign in with your $provider account.'
+                : withKey
+                ? 'Use the API key from your Kavita account settings.'
+                : 'Sign in with your Kavita account.',
+          ),
+        ],
+      ],
+    );
+    final fields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (signingIn) ...[
+          if (!withKey) ...[
+            TextField(
+              controller: label,
+              enabled: !busy,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.username],
+              decoration: const InputDecoration(labelText: 'Username'),
+            ),
+            gap(short ? 9 : 14),
+          ],
+          TextField(
+            controller: secret,
+            enabled: !busy,
+            autocorrect: false,
+            enableSuggestions: false,
+            obscureText: true,
+            autofillHints: withKey ? null : const [AutofillHints.password],
+            onSubmitted: (_) => submit(),
+            decoration: InputDecoration(
+              labelText: withKey ? 'Kavita API key' : 'Password',
+            ),
+          ),
+          if (invite) ...[
+            gap(14),
+            TextField(
+              controller: invitation,
+              enabled: !busy,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Invitation code'),
+              onSubmitted: (_) => submit(),
+            ),
+          ],
+          gap(short ? 9 : 16),
+        ],
+        if (problem != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(problem!, style: const TextStyle(color: gold)),
+          ),
+        if (busy)
+          const Center(child: CircularProgressIndicator.adaptive())
+        else ...[
+          if (signingIn) action('Sign in', null, submit, primary: true),
+          if (provider != null && widget.navigate != null) ...[
+            gap(12),
+            action(
+              'Continue with $provider',
+              null,
+              () => widget.navigate!(widget.access.provider),
+            ),
+          ],
+          if (entry.kavita || invite)
+            TextButton(
+              onPressed: () =>
+                  choose(withKey ? AccessForm.password : AccessForm.key),
+              child: Text(withKey ? 'Use a password' : 'Use a Kavita API key'),
+            ),
+          if (!invite)
+            TextButton(
+              onPressed: () => setState(() {
+                invite = true;
+                if (form == AccessForm.external) form = AccessForm.password;
+              }),
+              child: const Text('I have an invitation'),
+            ),
+          if (widget.changeServer != null)
+            TextButton(
+              onPressed: widget.changeServer,
+              child: const Text('Change server'),
+            ),
+          if (widget.access.browser)
+            TextButton(
+              onPressed: () async {
+                if (entry.admin) {
+                  await showPage<void>(context, OwnerPage(widget.access));
+                } else {
+                  await showPage<void>(
+                    context,
+                    SetupPage(
+                      widget.access,
+                      reading: false,
+                      done: (reader) => SessionHost.finish(context, reader),
+                      openAdmin: () =>
+                          showPage<void>(context, OwnerPage(widget.access)),
                     ),
-                    gap(14),
-                  ],
-                  TextField(
-                    controller: secret,
-                    enabled: !busy,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    obscureText: true,
-                    autofillHints: form == AccessForm.password
-                        ? const [AutofillHints.password]
-                        : null,
-                    onSubmitted: (_) => submit(),
-                    decoration: InputDecoration(
-                      labelText: owner
-                          ? 'Server code'
-                          : form == AccessForm.password
-                          ? 'Password'
-                          : form == AccessForm.connect
-                          ? 'Authentication key'
-                          : 'Kavita API key',
+                  );
+                  if (context.mounted) SessionHost.finish(context);
+                }
+              },
+              child: Text(entry.admin ? 'Administration' : 'Owner sign-in'),
+            ),
+        ],
+      ],
+    );
+    return CoverWall(
+      widget.access.api,
+      Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: short ? 12 : 32,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: split
+                  ? 750
+                  : width < 600
+                  ? 362
+                  : 400,
+            ),
+            child: AutofillGroup(
+              child: split
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 86, child: heading),
+                        gap(24),
+                        Expanded(flex: 100, child: fields),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [heading, gap(short ? 12 : 26), fields],
                     ),
-                  ),
-                  if (signingIn && invite) ...[
-                    gap(14),
-                    TextField(
-                      controller: invitation,
-                      enabled: !busy,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Invitation code',
-                      ),
-                      onSubmitted: (_) => submit(),
-                    ),
-                  ],
-                  gap(20),
-                ],
-                if (problem != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: text(problem!, 15, color: gold),
-                  ),
-                  gap(14),
-                ],
-                if (busy)
-                  const Center(child: CircularProgressIndicator.adaptive())
-                else ...[
-                  if (form != AccessForm.external)
-                    action(
-                      signingIn
-                          ? 'Sign in'
-                          : waiting
-                          ? 'Check again'
-                          : 'Continue',
-                      null,
-                      submit,
-                      primary: true,
-                    ),
-                  if (signingIn || form == AccessForm.external) ...[
-                    if (provider != null && widget.navigate != null) ...[
-                      gap(12),
-                      action(
-                        'Continue with $provider',
-                        null,
-                        () => widget.navigate!(widget.access.provider),
-                      ),
-                    ],
-                    if (entry.kavita)
-                      TextButton(
-                        onPressed: () => choose(
-                          form == AccessForm.password
-                              ? AccessForm.key
-                              : AccessForm.password,
-                        ),
-                        child: Text(
-                          form == AccessForm.password
-                              ? 'Use a Kavita API key'
-                              : 'Use a password',
-                        ),
-                      ),
-                    if (!invite)
-                      TextButton(
-                        onPressed: () => setState(() {
-                          invite = true;
-                          if (form == AccessForm.external) {
-                            form = AccessForm.password;
-                          }
-                        }),
-                        child: const Text('I have an invitation'),
-                      ),
-                    if (widget.changeServer != null)
-                      TextButton(
-                        onPressed: widget.changeServer,
-                        child: const Text('Change server'),
-                      ),
-                    if (widget.access.browser)
-                      TextButton(
-                        onPressed: () => entry.admin
-                            ? showPage<void>(context, OwnerPage(widget.access))
-                            : choose(AccessForm.recover),
-                        child: Text(
-                          entry.admin ? 'Administration' : 'Owner sign-in',
-                        ),
-                      ),
-                  ],
-                  if (form == AccessForm.recover && entry.form != form)
-                    TextButton(
-                      onPressed: () => choose(entry.form),
-                      child: const Text('Back to sign in'),
-                    ),
-                ],
-              ],
             ),
           ),
         ),

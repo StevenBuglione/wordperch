@@ -1,3 +1,4 @@
+import 'data/reader_link.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
@@ -9,16 +10,32 @@ void main() {
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');
   final server = Uri.parse('${here.origin}/$path');
   final invitation = invitationFrom(here);
-  if (invitation != null) {
+  const pending = 'wordperch.pair.pending';
+  final link = PairLink(
+    read: () => web.window.localStorage.getItem(pending),
+    write: (v) => v == null
+        ? web.window.localStorage.removeItem(pending)
+        : web.window.localStorage.setItem(pending, v),
+    clock: () => DateTime.now().millisecondsSinceEpoch ~/ 1000,
+  );
+  final scan = here.queryParameters['pair'];
+  final review = link.receive(invitation == null ? scan : null);
+  if (invitation != null || scan != null) {
     web.window.history.replaceState(
       web.window.history.state,
       '',
-      '${here.path}#/',
+      review ? '${here.path}#/settings/devices' : '${here.path}#/',
     );
   }
   runApp(
     ReaderApplication(
       Api(server, client: http.Client()),
+      takePair: review ? link.take : null,
+      startPath: review
+          ? const ["settings", "devices"]
+          : invitation == null
+          ? Uri.tryParse(here.fragment)?.pathSegments ?? const []
+          : const [],
       invitation: invitation,
       navigate: (target) => web.window.location.assign(target.toString()),
     ),

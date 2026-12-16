@@ -32,13 +32,6 @@ class Access {
     );
   }
 
-  Future<void> linkLibrary(String address, String key) async {
-    await api.call(
-      Operation.connectKavita,
-      body: {'origin': address.trim(), 'authKey': key.trim()},
-    );
-  }
-
   Future<Entrance> entrance() async {
     final needsOwner = await Accounts(api).status() == 'claim_required';
     if (needsOwner) {

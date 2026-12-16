@@ -1,5 +1,8 @@
+import 'owner_page.dart';
+import 'setup_page.dart';
+import 'session_host.dart';
 import 'television.dart';
-import 'pairing.dart';
+import 'pair_screen.dart';
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
 import 'package:flutter/foundation.dart';
@@ -26,11 +29,15 @@ class ReaderApplication extends StatefulWidget {
     super.key,
     this.navigate,
     this.invitation,
+    this.takePair,
+    this.startPath = const [],
     this.changeServer,
     this.browser = kIsWeb,
   });
   final Api api;
   final String? invitation;
+  final String? Function()? takePair;
+  final List<String> startPath;
   final ValueChanged<Uri>? navigate;
   final bool browser;
   final VoidCallback? changeServer;
@@ -84,8 +91,24 @@ class _ReaderApplication extends State<ReaderApplication> {
   Widget build(BuildContext context) => MaterialApp(
     key: ValueKey(generation),
     debugShowCheckedModeBanner: false,
-    builder: (c, child) =>
-        widget.api.isDisplay ? Television(child: child!) : child!,
+    onGenerateInitialRoutes: (_) {
+      final path = widget.browser && generation == 0
+          ? widget.startPath
+          : const <String>[];
+      return [
+        MaterialPageRoute<void>(
+          settings: RouteSettings(
+            name: '/${path.map(Uri.encodeComponent).join('/')}',
+          ),
+          builder: _entry,
+        ),
+      ];
+    },
+    onGenerateRoute: (_) => null,
+    builder: (c, child) => SessionHost(
+      reset,
+      child: widget.api.isDisplay ? Television(child: child!) : child!,
+    ),
     title: 'WordPerch',
     localizationsDelegates: const [
       AppFlowyEditorLocalizations.delegate,
@@ -123,14 +146,56 @@ class _ReaderApplication extends State<ReaderApplication> {
         ),
       ),
     ),
-    home: Scaffold(
-      body: SafeArea(
-        child: Pending(
-          start,
-          (s) {
+  );
+
+  Widget _entry(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Pending(
+        start,
+        (s) => Builder(
+          builder: (context) {
+            if (widget.browser && !widget.api.isDisplay) {
+              final route = generation == 0
+                  ? widget.startPath
+                  : const <String>[];
+              final ownerPath = route.firstOrNull == 'admin';
+              final setup =
+                  route.firstOrNull == 'setup' ||
+                  [
+                    AccessForm.claim,
+                    AccessForm.recover,
+                    AccessForm.connect,
+                  ].contains(s.entrance?.form);
+              if (setup ||
+                  (ownerPath &&
+                      s.reader == null &&
+                      s.entrance?.admin != true)) {
+                return SetupPage(
+                  access,
+                  reading: s.reader != null,
+                  done: reset,
+                  openAdmin: () => showPage<void>(
+                    context,
+                    OwnerPage(access, reader: s.reader != null),
+                  ),
+                );
+              }
+              if (ownerPath) {
+                return OwnerPage(
+                  access,
+                  reader: s.reader != null,
+                  initial: route.elementAtOrNull(1),
+                );
+              }
+            }
             if (s.reader case final reader?) {
               widget.api.onUnauthorized = reset;
-              return Workspace(access, reader, reset);
+              return Workspace(
+                access,
+                reader,
+                reset,
+                takePair: widget.browser ? widget.takePair : null,
+              );
             }
             if (widget.api.isDisplay) {
               return PairScreen(widget.api, reset, widget.changeServer);
@@ -144,9 +209,9 @@ class _ReaderApplication extends State<ReaderApplication> {
               changeServer: widget.changeServer,
             );
           },
-          retry: reset,
-          alternative: widget.changeServer,
         ),
+        retry: reset,
+        alternative: widget.changeServer,
       ),
     ),
   );

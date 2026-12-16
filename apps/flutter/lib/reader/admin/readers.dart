@@ -1,17 +1,8 @@
+import '../../data/reader_link.dart';
+export '../../data/reader_link.dart' show invitationUrl;
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'permissions.dart';
-
-String invitationUrl(Api api, String code) => api.server
-    .replace(
-      pathSegments: [
-        ...api.server.pathSegments.where((e) => e.isNotEmpty),
-        'reader',
-        '',
-      ],
-      queryParameters: {'invite': code},
-    )
-    .toString();
 
 Future<void> invite(BuildContext context, Api api) async {
   bool again = true;

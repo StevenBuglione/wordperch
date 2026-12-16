@@ -2,6 +2,14 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Setup and pairing
+
+Open `/reader/#/setup` in a browser. The first-run flow uses the server’s existing five setup steps. Skipped steps remain available from administration. Reloading retains the step and drops the temporary Kavita key. A reader on a phone or TV with an unconfigured server gets the browser setup address. The sign-in wall fetches only public numbered showcase slots.
+
+A TV requests its own code and keeps the exchange proof on the device. Scanning opens the browser on the same server and preserves the pending code for up to ten minutes across sign-in. The reader has to review and approve the TV by name. Replacing a code cancels the previous offer.
+
+Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/flutter_pair.py` after building the release web bundle and server. Both run on loopback in Chromium and WebKit with disposable data. The second test exercises a QR link directly. It does not measure camera readability.
+
 ## Browser administration
 
 `reader/owner_page.dart` checks access before presenting the owner navigation. Its eleven destinations use the existing v2 routes. The server decides which operations the account may perform. Native readers and paired displays never ask for an owner session. A reader who is also signed in as owner can use the reader’s existing preparation permissions. Provider questions, operator-only controls and environment overrides come from the Kotlin settings flow. Personal providers stay disabled for qualification.

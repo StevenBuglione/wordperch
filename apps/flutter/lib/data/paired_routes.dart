@@ -10,6 +10,8 @@ Operation forDisplay(Operation operation) {
     Operation.requestDisplayPairing ||
     Operation.cancelDisplayPairing ||
     Operation.exchangeDisplayPairing ||
+    Operation.showcase ||
+    Operation.showcaseCover ||
     Operation.capabilities => operation,
     Operation.readerHome => Operation.displayHome,
     Operation.readerShelf => Operation.displayShelf,

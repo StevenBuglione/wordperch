@@ -1,3 +1,5 @@
+import 'data/access.dart';
+import 'reader/access_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +25,7 @@ class NativeReader extends StatefulWidget {
 class _NativeReader extends State<NativeReader> {
   final installations = Installations(Vault(), allowLoopback: kDebugMode);
   final server = TextEditingController();
-  Api? api;
+  Api? api, waiting;
   bool tv = false, busy = true, locked = false;
   String? error;
   @override
@@ -34,6 +36,7 @@ class _NativeReader extends State<NativeReader> {
 
   @override
   void dispose() {
+    waiting?.close();
     server.dispose();
     super.dispose();
   }
@@ -92,6 +95,14 @@ class _NativeReader extends State<NativeReader> {
           'This server needs a compatible WordPerch version.',
         );
       }
+      waiting?.close();
+      waiting = null;
+      if (caps['libraryConfigured'] != true) {
+        error = 'Setup isn’t finished yet.';
+        waiting = pending;
+        pending = null;
+        return;
+      }
       await installations.remember(address);
       api = pending;
       pending = null;
@@ -131,6 +142,29 @@ class _NativeReader extends State<NativeReader> {
   Widget build(BuildContext context) {
     if (api case final client?) {
       return ReaderApplication(client, changeServer: change);
+    }
+    if (waiting case final client?) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: base),
+        home: Scaffold(
+          body: SafeArea(
+            child: AccessPage(
+              Access(client, browser: false),
+              const Entrance(form: AccessForm.wait),
+              (_) {},
+              retrySetup: connect,
+              setupMessage: busy ? null : error,
+              changeServer: busy
+                  ? null
+                  : () {
+                      client.close();
+                      setState(() => waiting = null);
+                    },
+            ),
+          ),
+        ),
+      );
     }
     return MaterialApp(
       debugShowCheckedModeBanner: false,
