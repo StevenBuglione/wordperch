@@ -84,6 +84,25 @@ class ReaderNavigation extends NavigatorObserver {
     web.replace(_depth, addresses.last);
   }
 
+  // PopScope can finish asynchronously after saving a checkpoint or
+  // resolving a conflict. Wait for that decision before unwinding another
+  // route. A veto or an editor which only dismissed a panel stops the walk.
+  Future<void>? _pendingClose;
+  void deferClose(Future<void> operation) {
+    if (_handling) _pendingClose = operation;
+  }
+
+  Future<bool> _attemptPop(NavigatorState nav) async {
+    _pendingClose = null;
+    try {
+      final handled = await nav.maybePop();
+      await _pendingClose;
+      return handled;
+    } finally {
+      _pendingClose = null;
+    }
+  }
+
   Future<void> _pop(int? target, ReaderLocation requested) async {
     final nav = navigator;
     if (_closed || nav == null) return;
@@ -100,7 +119,7 @@ class ReaderNavigation extends NavigatorObserver {
         _depth = target;
         while (!_closed && _addresses.length > target) {
           final before = _addresses.length;
-          final popped = await nav.maybePop();
+          final popped = await _attemptPop(nav);
           if (!popped || before == _addresses.length) break;
         }
         if (!_closed && _addresses.length > target) {
@@ -112,15 +131,18 @@ class ReaderNavigation extends NavigatorObserver {
           // A root link changes the workspace underneath routes without
           // addresses too. Let each route handle unsaved edits or veto Back.
           if (const {
-            'home',
-            'library',
-            'notebook',
-            'highlights',
-            'search',
-          }.contains(requested.key)) {
+                'home',
+                'library',
+                'notebook',
+                'highlights',
+                'search',
+                'series',
+                'authors',
+              }.contains(requested.key) ||
+              (requested.key == 'chats' && requested.id == null)) {
             while (!_closed && nav.canPop()) {
               final before = _pops;
-              if (!await nav.maybePop() || before == _pops) return;
+              if (!await _attemptPop(nav) || before == _pops) return;
             }
           }
           if (!_closed) await visit?.call(requested);

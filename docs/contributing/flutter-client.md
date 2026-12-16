@@ -18,6 +18,12 @@ Opening a book normally prefers the reader’s previous mode for that book (`rea
 
 ## Library and Home
 
+Home uses the server’s featured book even without a checkpoint. Only a book already in progress becomes implicit reading context. A phone shows the account, Inbox and Ask actions above the cover. Tablets and wider displays keep a centered tab bar. Series and Authors retain their own search state across width changes. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+
+Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Ask shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
+
+Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building both browser distributions. It captures both versions using identical synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
+
 Library’s filter opens Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
 
 Settings → Home reads and writes the existing device key `home.rows`. A leading themed row follows the reading rows. A reader’s own rows follow Up next, or precede Recently added when Up next is hidden. Settings → Reading uses `reader.wpm` for times and smart shelf filtering. Focus speed and speech rate remain independent.
@@ -225,7 +231,7 @@ Run `tests/integration/flutter_fonts.py` against the browser build with the same
 
 The release entry point uses the existing `#/…` addresses. `data/location.dart` parses Kotlin links, `reader/navigation.dart` keeps browser history aligned with Navigator, and `reader/workspace_links.dart` looks up books and notes as the signed-in reader. Reader links, book details, search, authors, series, Notebook, drafts, note history, chats and device settings have destinations. Some parsed addresses still need their corresponding screens, including remote control, export and chapter debrief.
 
-Run `python3 tests/integration/flutter_history.py` against the release bundle. It covers a returned sign-in error, a book link through sign-in, closing a reader panel with Back, moving backward and forward between pages, restoring Notebook and the original query-string form of search. Provider link and unlink use a synthetic response in `test/browser_navigation_test.dart`. The release check never contacts an identity provider.
+Run `python3 tests/integration/flutter_history.py` against the release bundle. It covers a returned sign-in error, a book link through sign-in, closing a reader panel with Back, moving backward and forward between pages, opening Notebook while a checkpoint is being saved, restoring it after reload and handling the original query-string form of search. Provider link and unlink use a synthetic response in `test/browser_navigation_test.dart`. The release check never contacts an identity provider.
 
 ## Setup and pairing
 

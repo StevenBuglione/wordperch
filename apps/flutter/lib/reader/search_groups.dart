@@ -54,7 +54,14 @@ class GroupRow extends StatelessWidget {
 }
 
 class GroupIndex extends StatefulWidget {
-  const GroupIndex(this.session, this.open, this.type, {super.key});
+  const GroupIndex(
+    this.session,
+    this.open,
+    this.type, {
+    this.tab = false,
+    super.key,
+  });
+  final bool tab;
   final LibrarySession session;
   final BookAction open;
   final GroupType type;
@@ -68,11 +75,8 @@ class _GroupIndex extends State<GroupIndex> {
   );
   String query = '';
   @override
-  Widget build(BuildContext context) => Subpage(
-    widget.type == GroupType.author
-        ? context.words.appTabAuthors
-        : context.words.appTabSeries,
-    Align(
+  Widget build(BuildContext context) {
+    final body = Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 840),
@@ -115,8 +119,15 @@ class _GroupIndex extends State<GroupIndex> {
           }),
         ),
       ),
-    ),
-  );
+    );
+    if (widget.tab) return body;
+    return Subpage(
+      widget.type == GroupType.author
+          ? context.words.appTabAuthors
+          : context.words.appTabSeries,
+      body,
+    );
+  }
 }
 
 class RelatedMatches extends StatelessWidget {

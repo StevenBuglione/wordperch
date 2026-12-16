@@ -9,8 +9,10 @@ class NotebookViews extends StatelessWidget {
     required this.highlights,
     required this.switchTo,
     required this.child,
+    this.highlightsFocus,
     super.key,
   });
+  final FocusNode? highlightsFocus;
   final bool highlights;
   final ValueChanged<bool> switchTo;
   final Widget child;
@@ -36,6 +38,7 @@ class NotebookViews extends StatelessWidget {
                             ? context.words.notesKindHighlights
                             : context.words.notesKindNotes,
                         () => switchTo(marked),
+                        focusNode: marked ? highlightsFocus : null,
                         Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: tv ? 34 : 18,

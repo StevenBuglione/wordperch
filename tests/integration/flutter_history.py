@@ -71,8 +71,14 @@ def verify(browser, width, height):
             at("#/")
             forward()
             at("#/library")
-            click(page, "Notebook")
+            # Enter a fresh hash while the reader is saving its checkpoint.
+            # The tab must appear even with a detail route beneath the reader.
+            click(page, "The Lantern")
+            click(page, "Read")
+            expect(button(page, "Next page")).to_be_visible()
+            page.goto(reader + "#/notebook")
             at("#/notebook")
+            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
             page.reload()
             accessible(page)
             expect(button(page, "Chapter 1 The Lantern")).to_be_visible()

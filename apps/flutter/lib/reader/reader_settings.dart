@@ -1,3 +1,4 @@
+import 'tab_settings.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
 import 'reader_exit.dart';
@@ -51,6 +52,15 @@ class ReaderSettings extends StatelessWidget {
                     ),
             ),
             LanguagePicker(session.account),
+            if (StyleScope.of(context) != null)
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: Text(context.words.settingsSectionPersonalize),
+                onTap: () => showPage<void>(
+                  context,
+                  TabSettings(chats: session.reader.canAsk),
+                ),
+              ),
             if (session.downloads case final downloads?)
               ListTile(
                 leading: const Icon(Icons.download_outlined),

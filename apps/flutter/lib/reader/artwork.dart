@@ -1,3 +1,4 @@
+import 'device_style.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
@@ -110,7 +111,9 @@ class BookLight extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       ColoredBox(color: Tones.of(context).canvas),
-      if (book != null && Tones.of(context) == Tones.dark)
+      if (book != null &&
+          Tones.of(context) == Tones.dark &&
+          (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))
         FutureBuilder(
           key: ValueKey(book!.id),
           future: session.cover(book!.id),

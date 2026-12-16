@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import '../domain/personalization.dart';
+import 'components.dart';
+import 'destinations.dart';
+import 'device_style.dart';
+import 'i18n/language.dart';
+
+class TabSettings extends StatelessWidget {
+  const TabSettings({required this.chats, super.key});
+  final bool chats;
+  @override
+  Widget build(BuildContext context) {
+    final style = StyleScope.of(context)!;
+    final words = context.words;
+    final prefs = style.settings.chrome;
+    final phone = displayOf(context).mobile;
+    void save(String key, Object value) =>
+        style.change((s) => s.setChrome(s.chrome.change(key, value)));
+    Widget toggle(String field, String label) => SwitchListTile(
+      value: prefs.enabled(field),
+      title: Text(label),
+      onChanged: (v) => save(field, v),
+    );
+    final start = Destination.byId(prefs.start);
+    return Subpage(
+      words.settingsSectionPersonalize,
+      ListView(
+        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+        children: [
+          ListTile(
+            title: Text(
+              words.settingsNavigation,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          ListTile(
+            title: Text(words.settingsOpenOn),
+            subtitle: Text(start.title(words)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final selected = await showPanel<String>(
+                context,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final key in Personalization.starts)
+                      ListTile(
+                        title: Text(Destination.byId(key).title(words)),
+                        trailing: key == prefs.start
+                            ? const Icon(Icons.check)
+                            : null,
+                        onTap: () => Navigator.pop(context, key),
+                      ),
+                  ],
+                ),
+              );
+              if (selected != null && context.mounted) save('start', selected);
+            },
+          ),
+          toggle('labels', words.settingsShowLabels),
+          ListTile(
+            title: Text(words.settingsArrangeTabs),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => showPage<void>(context, _ArrangeTabs(chats)),
+          ),
+          if (phone) ...[
+            toggle('resume', words.settingsResumeTab),
+            if (prefs.enabled('resume') && chats)
+              toggle('ask', words.settingsAskBesideResume),
+          ] else ...[
+            toggle('libraryTabs', words.settingsSeriesAuthorsTabs),
+            if (chats) toggle('ask', words.settingsAskShortcut),
+          ],
+          toggle('ambient', words.settingsAmbientColors),
+        ],
+      ),
+    );
+  }
+}
+
+class _ArrangeTabs extends StatelessWidget {
+  const _ArrangeTabs(this.chats);
+  final bool chats;
+  @override
+  Widget build(BuildContext context) {
+    final style = StyleScope.of(context)!;
+    final phone = displayOf(context).mobile;
+    final words = context.words;
+    final tabs = Destination.visible(
+      style.settings.chrome,
+      phone: phone,
+      chats: chats,
+    );
+    void move(int index, int by) => style.change(
+      (s) => s.setChrome(s.chrome.move(index, by, phone: phone, chats: chats)),
+    );
+    return Subpage(
+      words.settingsArrangeTabs,
+      ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        children: [
+          for (final (i, tab) in tabs.indexed)
+            ListTile(
+              key: ValueKey(tab),
+              leading: Icon(tab.icon),
+              title: Text(tab.title(words)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: words.settingsMoveTabLeft(tab.title(words)),
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: i > 0 ? () => move(i, -1) : null,
+                  ),
+                  IconButton(
+                    tooltip: words.settingsMoveTabRight(tab.title(words)),
+                    icon: const Icon(Icons.arrow_forward),
+                    onPressed: i < tabs.length - 1 ? () => move(i, 1) : null,
+                  ),
+                ],
+              ),
+            ),
+          TextButton(
+            onPressed: () => style.change(
+              (s) => s.setChrome(s.chrome.change('order', <String>[])),
+            ),
+            child: Text(words.settingsRestoreTabOrder),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -273,7 +273,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   Widget _body(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && !(askHost.currentState?.dismiss() ?? false)) close();
+      if (!popped && !(askHost.currentState?.dismiss() ?? false)) {
+        final observer = ReaderNavigation.of(context);
+        final finishing = close();
+        observer?.deferClose(finishing);
+      }
     },
     child: Scaffold(
       resizeToAvoidBottomInset:

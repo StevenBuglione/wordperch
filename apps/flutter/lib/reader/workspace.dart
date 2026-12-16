@@ -1,3 +1,11 @@
+import '../data/browse.dart';
+import '../domain/personalization.dart';
+import 'destinations.dart';
+import 'device_style.dart';
+import 'primary_bar.dart';
+import 'navigation_ask.dart';
+import 'resume_strip.dart';
+import 'search_groups.dart';
 import 'book_ask/page.dart';
 import 'i18n/language.dart';
 import 'package:flutter/foundation.dart';
@@ -30,23 +38,6 @@ import 'library_session.dart';
 import 'notebook.dart';
 import 'reading_page.dart';
 import 'shelves.dart';
-
-enum Destination {
-  home('Home', Icons.home_rounded),
-  library('Library', Icons.auto_stories_outlined),
-  ask('Chats', Icons.forum_outlined),
-  notebook('Notebook', Icons.edit_note_rounded);
-
-  const Destination(this.label, this.icon);
-  String title(ReaderStrings words) => switch (this) {
-    Destination.home => words.appTabHome,
-    Destination.library => words.appTabLibrary,
-    Destination.ask => words.appTabChats,
-    Destination.notebook => words.appTabNotes,
-  };
-  final String label;
-  final IconData icon;
-}
 
 class Workspace extends StatefulWidget {
   const Workspace(
@@ -114,6 +105,23 @@ class _Workspace extends State<Workspace> {
       return KeyEventResult.handled;
     },
   );
+  final highlightsFocus = FocusNode(debugLabel: 'Notebook highlights');
+  late final notebookTab = FocusNode(
+    debugLabel: 'Notebook tab',
+    onKeyEvent: (node, event) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.arrowDown &&
+          selected == Destination.notebook &&
+          highlightsFocus.context != null &&
+          highlightsFocus.canRequestFocus) {
+        highlightsFocus.requestFocus();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  );
+
+  final pageStack = GlobalKey();
   final notebookKey = GlobalKey<NotebookPageState>();
   void openStudyNote({bool due = false, SavedTarget? saved}) {
     setHighlights(false);
@@ -158,6 +166,9 @@ class _Workspace extends State<Workspace> {
   int libraryEpoch = 0;
   void selectLink(ReaderLocation link) {
     switch (link.key) {
+      case 'authors':
+      case 'series':
+        tab(Destination.byId(link.key), reopen: true);
       case 'library':
       case 'search':
         if (link.key == 'search') {
@@ -242,6 +253,9 @@ class _Workspace extends State<Workspace> {
 
   ReaderLocation address(Destination value) => switch (value) {
     Destination.home => ReaderLocation.home,
+    Destination.series || Destination.authors => ReaderLocation([
+      value.id,
+    ], value.title(context.words)),
     Destination.library =>
       query == null
           ? const ReaderLocation(['library'], 'Library')
@@ -269,8 +283,15 @@ class _Workspace extends State<Workspace> {
         });
         unawaited(takeInbox());
       }
+      final prefs = StyleScope.of(context)?.settings.chrome;
+      if (widget.initial.key == 'home' &&
+          prefs != null &&
+          prefs.start != 'home' &&
+          !session.offline) {
+        tab(Destination.byId(prefs.start));
+      }
       if (!widget.access.browser) return;
-      routes?.root(ReaderLocation.home);
+      routes?.root(address(selected));
       final scan = widget.takePair?.call();
       final handoff = widget.takeHandoff?.call();
       if (handoff != null && widget.reader.canAsk) {
@@ -313,6 +334,8 @@ class _Workspace extends State<Workspace> {
   void dispose() {
     resume.dispose();
     homeTab.dispose();
+    notebookTab.dispose();
+    highlightsFocus.dispose();
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
@@ -332,6 +355,7 @@ class _Workspace extends State<Workspace> {
   ]) async {
     CatalogBook? current = book;
     while (mounted && current != null) {
+      lastBook = current;
       current = await showPage<CatalogBook>(
         context,
         ReadingPage(session, current, href, citation: citation),
@@ -347,8 +371,9 @@ class _Workspace extends State<Workspace> {
     if (selected == next && !reopen) return;
     if (widget.access.browser) links.cancel();
     routes?.root(address(next));
-    FocusManager.instance.primaryFocus?.unfocus();
+    if (!session.api.isDisplay) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      if (selected != next) resumeHidden = false;
       selected = next;
       used.add(next);
     });
@@ -416,33 +441,65 @@ class _Workspace extends State<Workspace> {
     }
   }
 
+  bool scrolled = false, resumeHidden = false;
+  CatalogBook? lastBook;
+
+  void askFromBar(CatalogBook? selectedBook, String? spoken) async {
+    if (!widget.reader.canAsk) return;
+    final tabAtStart = selected;
+    var book = selectedBook ?? lastBook;
+    if (book == null) {
+      try {
+        book = (await session.home).askBook;
+      } catch (_) {
+        /* A general chat remains available. */
+      }
+    }
+    if (!mounted ||
+        tabAtStart != selected ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    if (book == null && spoken != null) {
+      selectLink(ReaderLocation(['search', spoken]));
+    } else {
+      unawaited(
+        openChat(null, book: book, question: spoken, askNow: spoken != null),
+      );
+    }
+  }
+
   Widget page(Destination item) => switch (item) {
-    Destination.home => TickerMode(
-      enabled: selected == Destination.home,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          DiscoveryView(
-            session,
-            open,
-            read,
-            () => tab(Destination.library),
-            openStudyNote,
-            (book, action) => openChat(
-              null,
-              book: book,
-              question: action.prompt,
-              askNow: true,
-            ),
-            resume: displayOf(context).couch ? resume : null,
-          ),
-          if (displayOf(context).mobile || displayOf(context).narrow)
-            Positioned(
-              top: 6,
-              right: 16,
-              child: ActivityButton(session, openChat),
-            ),
-        ],
+    Destination.series || Destination.authors => GroupIndex(
+      session,
+      open,
+      item == Destination.series ? GroupType.series : GroupType.author,
+      tab: true,
+    ),
+    Destination.home => NotificationListener<ScrollNotification>(
+      onNotification: (event) {
+        if (event.depth == 0 &&
+            event.metrics.axis == Axis.vertical &&
+            selected == Destination.home) {
+          final next = event.metrics.pixels > 438;
+          if (next != scrolled) {
+            setState(() {
+              scrolled = next;
+              resumeHidden = false;
+            });
+          }
+        }
+        return false;
+      },
+      child: DiscoveryView(
+        session,
+        open,
+        read,
+        () => tab(Destination.library),
+        openStudyNote,
+        (book, action) =>
+            openChat(null, book: book, question: action.prompt, askNow: true),
+        resume: displayOf(context).couch ? resume : null,
       ),
     ),
     Destination.library => LibraryGrid(
@@ -467,6 +524,7 @@ class _Workspace extends State<Workspace> {
           : null,
     ),
     Destination.notebook => NotebookViews(
+      highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
       highlights: highlights,
       switchTo: setHighlights,
       child: highlights
@@ -477,61 +535,88 @@ class _Workspace extends State<Workspace> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final tabs = Destination.values
-        .where((v) => v != Destination.ask || widget.reader.canAsk)
-        .toList();
-    final small = d.mobile || d.narrow;
-    final colors = Tones.of(context);
-    final nav = Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    final prefs =
+        StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
+    final chats = widget.reader.canAsk;
+    final showResume =
+        d.mobile &&
+        !d.short &&
+        !resumeHidden &&
+        prefs.enabled('resume') &&
+        (selected == Destination.library ||
+            selected == Destination.home && scrolled);
+    final nav = PrimaryBar(
+      prefs: prefs,
+      selected: selected,
+      select: tab,
+      homeTab: homeTab,
+      notebookTab: notebookTab,
+      chats: chats,
+      ask: !d.mobile && chats && prefs.enabled('ask')
+          ? NavigationAsk(askFromBar)
+          : null,
+      resume: showResume
+          ? ResumeStrip(
+              session,
+              read,
+              askFromBar,
+              ask: chats && prefs.enabled('ask'),
+              dismiss: () => setState(() => resumeHidden = true),
+            )
+          : null,
+    );
+    final account = AccountBadge(widget.reader.name, profile);
+    final inbox = circle(
+      context.words.appTabInbox,
+      Icons.notifications_none_rounded,
+      () => showPage<void>(
+        context,
+        Inbox(session, open),
+        location: const ReaderLocation(['inbox'], 'Inbox'),
+      ),
+      size: d.couch ? 62 : 44,
+    );
+    final activity = ActivityButton(session, openChat);
+    final body = IndexedStack(
+      key: pageStack,
+      index: selected.index,
       children: [
-        for (final item in tabs)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: small ? 0 : 4),
-            child: Press(
-              item.title(context.words),
-              () => tab(item),
-              AnimatedContainer(
-                duration: motion(context, 210),
-                curve: curve,
-                padding: EdgeInsets.symmetric(
-                  horizontal: small
-                      ? 17
-                      : d.couch
-                      ? 32
-                      : 19,
-                  vertical: d.couch ? 16 : 11,
-                ),
-                decoration: pane(
-                  fill: item == selected
-                      ? small
-                            ? colors.surface(context)
-                            : colors.ink
-                      : Colors.transparent,
-                ),
-                child: small
-                    ? Icon(
-                        item.icon,
-                        color: item == selected ? colors.ink : colors.secondary,
-                      )
-                    : text(
-                        item.title(context.words),
-                        d.couch ? 25 : 17,
-                        bold: item == selected,
-                        color: item == selected ? base : muted,
-                      ),
+        for (final item in Destination.values)
+          TickerMode(
+            enabled: item == selected,
+            child: used.contains(item) ? page(item) : const SizedBox.shrink(),
+          ),
+      ],
+    );
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: d.couch ? 16 : 8,
+      children: [activity, inbox, account],
+    );
+    final phone = Stack(
+      fit: StackFit.expand,
+      children: [
+        body,
+        if (selected == Destination.home && !scrolled) ...[
+          if (chats && !d.short)
+            Positioned(top: 8, left: 16, child: NavigationAsk(askFromBar)),
+          if (!d.short)
+            Positioned(top: 8, right: 16, child: controls)
+          else
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Column(
+                spacing: 8,
+                children: [
+                  account,
+                  inbox,
+                  activity,
+                  if (chats) NavigationAsk(askFromBar),
+                ],
               ),
-              focusNode: d.couch && item == Destination.home ? homeTab : null,
-              first: d.couch && item == selected,
             ),
-          ),
-        if (small)
-          circle(
-            context.words.settingsAccount,
-            Icons.account_circle_outlined,
-            profile,
-            flat: true,
-          ),
+        ],
       ],
     );
     return PopScope(
@@ -544,64 +629,66 @@ class _Workspace extends State<Workspace> {
         }
         tab(Destination.home);
       },
-      child: Column(
-        children: [
-          if (!small)
-            SizedBox(
-              height: d.couch ? 102 : 78,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Center(
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [nav]),
-                  ),
-                  Positioned(
-                    right: d.inset,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 12,
-                      children: [
-                        ActivityButton(session, openChat),
-                        circle(
-                          context.words.settingsAccount,
-                          Icons.account_circle_outlined,
-                          profile,
-                          size: d.couch ? 60 : 46,
-                        ),
-                      ],
+      child: d.short
+          ? Row(
+              children: [
+                gap(6),
+                nav,
+                Expanded(child: phone),
+              ],
+            )
+          : Column(
+              children: [
+                if (!d.mobile)
+                  SizedBox(
+                    height: d.couch ? 102 : 78,
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final wide = d.w >= 1100;
+                        final room = d.couch
+                            ? 320.0
+                            : wide
+                            ? 176.0
+                            : 138.0;
+                        return Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: d.couch
+                                ? 64
+                                : wide
+                                ? 36
+                                : 16,
+                          ),
+                          child: Row(
+                            children: [
+                              if (wide) gap(room),
+                              Expanded(
+                                child: Align(
+                                  alignment: wide
+                                      ? Alignment.center
+                                      : Alignment.centerLeft,
+                                  child: nav,
+                                ),
+                              ),
+                              SizedBox(
+                                width: room,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: controls,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: IndexedStack(
-              index: tabs.indexOf(selected),
-              children: [
-                for (final item in tabs)
-                  TickerMode(
-                    enabled: item == selected,
-                    child: used.contains(item)
-                        ? page(item)
-                        : const SizedBox.shrink(),
-                  ),
+                Expanded(child: d.mobile ? phone : body),
+                if (d.mobile) nav,
               ],
             ),
-          ),
-          if (small && !d.short)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: nav,
-            ),
-          if (d.short)
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: nav,
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

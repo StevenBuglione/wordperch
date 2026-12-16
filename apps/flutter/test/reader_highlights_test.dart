@@ -136,7 +136,7 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 5; i++) {
       await press(LogicalKeyboardKey.arrowRight);
     }
     await press(LogicalKeyboardKey.select);

@@ -67,6 +67,67 @@ class _CatchUpState extends State<CatchUp> {
       final pending = record['pending'] as int? ?? 0,
           total = record['total'] as int? ?? 0;
       final resume = canAsk && total > pending;
+      Widget shortcut(
+        String kind,
+        String title,
+        IconData icon,
+        VoidCallback open,
+      ) => KeyedSubtree(
+        key: ValueKey((book.id, kind)),
+        child: !tv
+            ? Semantics(
+                container: true,
+                child: Press(
+                  title,
+                  open,
+                  Container(
+                    alignment: Alignment.centerLeft,
+                    constraints: const BoxConstraints(minHeight: 52),
+                    decoration: pane(
+                      radius: 16,
+                      fill: Tones.of(context).surface(context),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Icon(icon, size: 18, color: Tones.of(context).accent),
+                        Expanded(child: text(title, 14, lines: 3)),
+                        const Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ),
+                  ),
+                  radius: 16,
+                ),
+              )
+            : action(title, icon, open, tv: tv, size: tv ? 82 : 48),
+      );
+      final existing = [
+        if (resume)
+          shortcut(
+            'resume',
+            'Resume quiz${tv ? '  · ' : ''} ${pending + 1}/$total',
+            Icons.auto_awesome_outlined,
+            () => widget.ask(book, CatchUpAsk.resume),
+          ),
+        if (kinds['cards'] case final String title)
+          shortcut(
+            'cards',
+            title,
+            Icons.check_circle_outline,
+            () => widget.notebook(due: true),
+          ),
+        for (final target in recentStudy(book.id, widget.home.notes))
+          shortcut(
+            '${target.id}/${target.revision}',
+            target.label,
+            Icons.format_quote,
+            () => widget.notebook(saved: target),
+          ),
+      ];
       Widget tile(
         String kind,
         String title,
@@ -76,29 +137,6 @@ class _CatchUpState extends State<CatchUp> {
         key: ValueKey((book.id, kind)),
         child: action(title, icon, open, tv: tv, size: tv ? 82 : 48),
       );
-      final existing = [
-        if (resume)
-          tile(
-            'resume',
-            'Resume quiz${tv ? '  · ' : ''} ${pending + 1}/$total',
-            Icons.auto_awesome_outlined,
-            () => widget.ask(book, CatchUpAsk.resume),
-          ),
-        if (kinds['cards'] case final String title)
-          tile(
-            'cards',
-            title,
-            Icons.check_circle_outline,
-            () => widget.notebook(due: true),
-          ),
-        for (final target in recentStudy(book.id, widget.home.notes))
-          tile(
-            '${target.id}/${target.revision}',
-            target.label,
-            Icons.format_quote,
-            () => widget.notebook(saved: target),
-          ),
-      ];
       final cards = [
         if (tv) ...existing,
         if (available || canAsk && kinds.containsKey('recap'))
@@ -136,6 +174,7 @@ class _CatchUpState extends State<CatchUp> {
             Padding(
               padding: EdgeInsets.symmetric(horizontal: d.inset),
               child: Semantics(
+                container: true,
                 header: true,
                 child: text(
                   context.words.libraryHomeSinceLastRead,
@@ -147,7 +186,33 @@ class _CatchUpState extends State<CatchUp> {
             if (!tv && existing.isNotEmpty)
               Padding(
                 padding: EdgeInsets.fromLTRB(d.inset, 12, d.inset, 0),
-                child: Wrap(runSpacing: 10, spacing: 10, children: existing),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    final cols = box.maxWidth >= existing.length * 192 * scale
+                        ? existing.length
+                        : box.maxWidth >= 336 * scale
+                        ? 2
+                        : 1;
+                    return Column(
+                      spacing: 8,
+                      children: [
+                        for (var i = 0; i < existing.length; i += cols)
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: 8,
+                              children: [
+                                for (final card in existing.skip(i).take(cols))
+                                  Expanded(child: card),
+                              ],
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
             if (cards.isNotEmpty) ...[
               gap(tv ? 18 : 12),

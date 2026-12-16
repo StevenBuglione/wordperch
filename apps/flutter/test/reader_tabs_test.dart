@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/domain/personalization.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/primary_bar.dart';
+import 'package:wordperch_playground/reader/search_groups.dart';
+import 'package:wordperch_playground/reader/resume_strip.dart';
+import 'library_test.dart' show click;
+import 'reader_language_test.dart' show stored;
+import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
+
+void main() {
+  test(
+    'Kotlin preference keeps hidden tab positions when reordering a phone',
+    () {
+      final prefs = Personalization.read(
+        '{"order":["library","series","authors","home","notebook"],"start":"unknown","compactNotes":true}',
+      );
+      expect(prefs.start, 'home');
+      expect(prefs.tabs(phone: true, chats: true), [
+        'library',
+        'home',
+        'chats',
+        'notebook',
+      ]);
+      final moved = prefs.move(1, -1, phone: true, chats: false);
+      expect(moved.order, [
+        'home',
+        'series',
+        'authors',
+        'library',
+        'chats',
+        'notebook',
+      ]);
+      expect(moved.enabled('compactNotes'), isTrue);
+      expect(
+        Personalization.read('malformed').order,
+        Personalization.destinations,
+      );
+      expect(
+        Personalization.read('{"order":["home","home","unknown",null]}').order,
+        Personalization.destinations,
+      );
+    },
+  );
+  testWidgets(
+    'saved start and device-only changes survive launch, rotation and hiding the selected series tab',
+    (t) async {
+      t.view.physicalSize = const Size(1194, 834);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final storage = {
+        'welcomed': '1',
+        Personalization.key:
+            '{"start":"library","compactNotes":true,"playerProgress":true}',
+      };
+      final style = await stored(storage);
+      await t.pumpWidget(ReaderApplication(fixture(), style: style));
+      await t.pumpAndSettle();
+      final nav = find.byType(PrimaryBar);
+      Finder tab(String name) =>
+          find.descendant(of: nav, matching: button(name));
+      expect(tab('Series'), findsOneWidget);
+      expect(tab('Authors'), findsOneWidget);
+      expect(button('The Lantern'), findsOneWidget);
+      await t.tap(tab('Series'));
+      await t.pumpAndSettle();
+      expect(find.byType(GroupIndex), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Cycle');
+      t.view.physicalSize = const Size(402, 874);
+      await t.pumpAndSettle();
+      expect(tab('Series'), findsNothing);
+      expect(find.text('Cycle'), findsOneWidget);
+      t.view.physicalSize = const Size(1194, 834);
+      await t.pumpAndSettle();
+      expect(find.text('Cycle'), findsOneWidget);
+      await click(t, 'Home');
+      await click(t, 'Account');
+      await t.tap(find.text('Settings').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Personalize'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Show labels'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Arrange tabs'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Move Library left'));
+      await t.pumpAndSettle();
+      final prefs = jsonDecode(storage[Personalization.key]!) as Map;
+      expect(prefs['labels'], false);
+      expect(prefs['compactNotes'], true);
+      expect(prefs['playerProgress'], true);
+      expect(prefs['order'], [
+        'library',
+        'home',
+        'series',
+        'authors',
+        'chats',
+        'notebook',
+      ]);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    },
+  );
+  for (final d in Display.values) {
+    testWidgets(
+      '${d.name} hides both intelligence entry points for a restricted reader',
+      (t) async {
+        t.view.physicalSize = Size(d.w, d.h);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(ReaderApplication(fixture(ask: false, tv: d.couch)));
+        await t.pumpAndSettle();
+        expect(button('Chats'), findsNothing);
+        expect(button('Ask'), findsNothing);
+        expect(button('Account').hitTestable(), findsOneWidget);
+        expect(button('Library').hitTestable(), findsOneWidget);
+        await click(t, 'Library');
+        if (d.mobile && !d.short) {
+          expect(find.byType(ResumeStrip), findsOneWidget);
+          await t.fling(find.byType(ResumeStrip), const Offset(0, 90), 700);
+          await t.pumpAndSettle();
+          expect(find.byType(ResumeStrip), findsNothing);
+        }
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pump();
+      },
+    );
+  }
+}

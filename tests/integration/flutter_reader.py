@@ -133,6 +133,8 @@ def verify():
                 field.click()
                 expect(field).to_have_value(re.compile("Remember this"))
                 click(page, "Close")
+            if page == first:
+                click(page, "Home")
             click(page, "Account")
             click(page, "Settings")
             click(page, "Preferences Library, updates and quiet hours")

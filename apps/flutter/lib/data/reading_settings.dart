@@ -1,3 +1,4 @@
+import '../domain/personalization.dart';
 import '../domain/home_rows.dart';
 import '../domain/reading_pace.dart';
 import 'dart:async';
@@ -81,7 +82,7 @@ class ReadingSettings {
           if (book == null) ...['welcomed', 'ui.language'],
           for (final name in accessibility) 'a11y.$name',
           'mode',
-          if (book == null) 'home.rows',
+          if (book == null) ...['home.rows', Personalization.key],
           'reader.way',
           'reader.wpm',
           ?wayKey,
@@ -134,6 +135,11 @@ class ReadingSettings {
   String get language => _values['ui.language'] ?? 'device';
   void setLanguage(String value) =>
       _apply({'ui.language': value == 'device' ? null : value});
+
+  Personalization get chrome =>
+      Personalization.read(_values[Personalization.key]);
+  void setChrome(Personalization value) =>
+      _apply({Personalization.key: value.stored});
 
   HomeRows get homeRows => HomeRows.read(_values['home.rows']);
   void setHomeRows(HomeRows rows) => _apply({'home.rows': rows.stored});

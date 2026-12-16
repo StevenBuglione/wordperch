@@ -37,6 +37,8 @@ def verify(engine, width, height):
             expect(button(page, "Biblioteca")).to_be_visible()
             expect(button(page, "The Lantern")).to_be_visible()
             assert page.url.endswith("#/library")
+            if width < 600:
+                click(page, "Inicio")
             click(page, "Cuenta")
             click(page, "Ajustes")
             choose("^Idioma")

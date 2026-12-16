@@ -28,7 +28,6 @@ import 'note_history.dart';
 import 'note_suggestions.dart';
 import 'owner_page.dart';
 import 'pairing.dart';
-import 'search_groups.dart';
 import 'shelves.dart';
 
 /// Resolve links through the current session. Never reuse a book, draft or
@@ -125,13 +124,7 @@ class WorkspaceLinks {
           }
         case 'series':
         case 'authors':
-          final type = route.key == 'series'
-              ? GroupType.series
-              : GroupType.author;
-          page(
-            GroupIndex(session, open, type),
-            type == GroupType.series ? 'Series' : 'Authors',
-          );
+          select(route);
         case 'shelf':
           if (id == 'upnext') {
             page(Arrange(session, upNext: true), 'Up next');

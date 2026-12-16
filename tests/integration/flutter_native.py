@@ -318,7 +318,8 @@ class Device:
         # a coordinate, to open the fixture highlight and return to Notes.
         self.launch()
         self.wait("Continue reading")
-        self.keys("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", "DPAD_CENTER")
+        # Library, Series, Authors, Chats, Notebook.
+        self.keys(*(["DPAD_RIGHT"] * 5), "DPAD_CENTER")
         self.wait("Notebook tools")
         self.keys("DPAD_DOWN", "DPAD_CENTER")
         self.wait("Any time")
