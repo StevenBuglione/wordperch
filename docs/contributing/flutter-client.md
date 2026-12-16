@@ -473,6 +473,10 @@ Complete the server and Flutter web checks above first. Use the repository emula
 
 For an explicitly authorized BRAVIA compatibility check, build with `tools/dev/flutter-native tv-preview` and run `tools/dev/lock bravia -- python3 tests/integration/flutter_bravia.py --verify-install`. This uses the isolated `com.wordperch.app.preview` ID. It requires a connected TV with the original app, no existing preview and support for package replacement prevention. It checks the hash, selected ARM ABI and Leanback registration and then removes its own preview. It does not launch the app or verify navigation and playback. If the connection is interrupted, inspect the preview slot before trying again.
 
+For a separately authorized navigation check, add `--verify-navigation` to the install check with a JDK and the disposable Kotlin server fixture available. The TV must be idle at the launcher. `--wake-idle` explicitly permits waking a sleeping display there. The test starts the preview, enters a loopback address through an ADB reverse tunnel, pairs only to the synthetic library, advances a page, verifies a nonzero position on that server and checks Back. It drops the tunnel on exit. If it woke an idle launcher it restores standby while that launcher remains idle. It stops sending input if another app takes focus. Run `python3 tests/integration/test_flutter_bravia.py` to test these guards without a TV.
+
+The local 0.1.0 (201) ARM debug preview on BRAVIA, Android 12 API 31 with a 1080p logical display, passed launch, pairing, D-pad page turn, persisted progress and Back to Home. The script removed the preview and verified the unchanged original package path. These results cover ADB key events and Android UI accessibility labels. Physical keypad feel, assistive speech, media interruption and a signed in-place upgrade require separate verification.
+
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 
 ```sh

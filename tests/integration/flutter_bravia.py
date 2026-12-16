@@ -1,6 +1,6 @@
-"""Install-only TV compatibility check. Use with the bravia lock and explicit authorization.
+"""TV compatibility check, install-only by default. Use with the bravia lock and explicit authorization.
 
-No wake, UI launch, microphone use, account, pairing, household URL or media.
+Navigation and waking an idle TV require separate explicit flags. No personal data or media.
 Never update or uninstall an existing package, even a previous preview.
 """
 import argparse
@@ -32,7 +32,7 @@ def run(*args, timeout=25, accepted=(0,)):
     return proc.stdout.decode(errors="replace").strip()
 
 
-def verify():
+def verify(*, navigation=False, wake_idle=False):
     badging = run(SDK / "build-tools/36.0.0/aapt", "dump", "badging", APK)
     require(badging.startswith("package: name='" + PREVIEW + "' "), "Expected an isolated Flutter preview.")
     require("launchable-activity: name='" + APP + ".MainActivity'" in badging, "TV entry missing.")
@@ -73,6 +73,9 @@ def verify():
         require("primaryCpuAbi=" + abi in details, "Preview did not select the native TV ABI.")
         require("android.intent.category.LEANBACK_LAUNCHER" in details, "TV launcher not registered.")
         print("Verified isolated TV install, APK hash, engine ABI and launcher", abi, flush=True)
+        if navigation:
+            from flutter_bravia_navigation import navigate
+            navigate(adb, PREVIEW, wake_idle)
     finally:
         require("Success" in adb("uninstall", PREVIEW), "Check temporary TV preview cleanup.")
         require(not preview_present(), "TV preview still present.")
@@ -83,5 +86,9 @@ def verify():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify-install", action="store_true", required=True)
-    parser.parse_args()
-    verify()
+    parser.add_argument("--verify-navigation", action="store_true")
+    parser.add_argument("--wake-idle", action="store_true")
+    args = parser.parse_args()
+    if args.wake_idle and not args.verify_navigation:
+        parser.error("--wake-idle requires --verify-navigation")
+    verify(navigation=args.verify_navigation, wake_idle=args.wake_idle)
