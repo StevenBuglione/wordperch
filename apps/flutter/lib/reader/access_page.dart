@@ -13,11 +13,13 @@ class AccessPage extends StatefulWidget {
     this.open, {
     super.key,
     this.navigate,
+    this.invitation,
     this.changeServer,
   });
   final VoidCallback? changeServer;
   final Access access;
   final Entrance entry;
+  final String? invitation;
   final ValueChanged<ReaderIdentity> open;
   final ValueChanged<Uri>? navigate;
   @override
@@ -31,6 +33,16 @@ class _AccessPage extends State<AccessPage> {
       secret = TextEditingController(),
       invitation = TextEditingController();
   bool busy = false, invite = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.invitation != null) {
+      invite = true;
+      invitation.text = widget.invitation!;
+      if (form == AccessForm.external) form = AccessForm.password;
+    }
+  }
+
   String? problem;
   bool get signingIn => [AccessForm.password, AccessForm.key].contains(form);
   bool get owner => [AccessForm.claim, AccessForm.recover].contains(form);
@@ -228,9 +240,14 @@ class _AccessPage extends State<AccessPage> {
                               : 'Use a password',
                         ),
                       ),
-                    if (signingIn && !invite)
+                    if (!invite)
                       TextButton(
-                        onPressed: () => setState(() => invite = true),
+                        onPressed: () => setState(() {
+                          invite = true;
+                          if (form == AccessForm.external) {
+                            form = AccessForm.password;
+                          }
+                        }),
                         child: const Text('I have an invitation'),
                       ),
                     if (widget.changeServer != null)

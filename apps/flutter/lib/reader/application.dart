@@ -13,15 +13,24 @@ import 'access_page.dart';
 import 'components.dart';
 import 'workspace.dart';
 
+String? invitationFrom(Uri here) {
+  final fragment = Uri.tryParse(here.fragment);
+  final name =
+      here.queryParameters['invite'] ?? fragment?.queryParameters['invite'];
+  return name == null || name.trim().isEmpty ? null : name;
+}
+
 class ReaderApplication extends StatefulWidget {
   const ReaderApplication(
     this.api, {
     super.key,
     this.navigate,
+    this.invitation,
     this.changeServer,
     this.browser = kIsWeb,
   });
   final Api api;
+  final String? invitation;
   final ValueChanged<Uri>? navigate;
   final bool browser;
   final VoidCallback? changeServer;
@@ -130,6 +139,7 @@ class _ReaderApplication extends State<ReaderApplication> {
               access,
               s.entrance!,
               reset,
+              invitation: generation == 0 ? widget.invitation : null,
               navigate: widget.navigate,
               changeServer: widget.changeServer,
             );

@@ -41,6 +41,18 @@ class Reply {
   const Reply(this.status, this.bytes);
   final int status;
   final Uint8List bytes;
+  List<Json> get objects {
+    try {
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is List && data.every((v) => v is Json)) {
+        return data.cast<Json>();
+      }
+    } on FormatException {
+      // Use the same error as object responses.
+    }
+    throw const ApiFailure(502, 'invalid_response');
+  }
+
   Json get object {
     try {
       final value = jsonDecode(utf8.decode(bytes));
@@ -129,7 +141,8 @@ class Api {
     Operation op, {
     Map<String, String> path = const {},
     Map<String, String> query = const {},
-    Json? body,
+    Object? body,
+    Uint8List? archive,
     String? reader,
     String? display,
     String? surface,
@@ -150,7 +163,15 @@ class Api {
       abortTrigger: abort.future,
     )..followRedirects = false;
     final headers = request.headers;
-    if (body != null) {
+    if (archive != null) {
+      if (op != Operation.adminInstallPlugin ||
+          body != null ||
+          archive.length > 64 * 1024 * 1024) {
+        throw ArgumentError('Invalid plugin upload');
+      }
+      headers['content-type'] = 'application/java-archive';
+      request.bodyBytes = archive;
+    } else if (body != null) {
       headers['content-type'] = 'application/json; charset=utf-8';
       request.bodyBytes = utf8.encode(jsonEncode(body));
     }

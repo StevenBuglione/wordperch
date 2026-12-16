@@ -2,6 +2,12 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
 
+## Browser administration
+
+`reader/owner_page.dart` checks access before presenting the owner navigation. Its eleven destinations use the existing v2 routes. The server decides which operations the account may perform. Native readers and paired displays never ask for an owner session. A reader who is also signed in as owner can use the reader’s existing preparation permissions. Provider questions, operator-only controls and environment overrides come from the Kotlin settings flow. Personal providers stay disabled for qualification.
+
+Run `python3 tests/integration/flutter_owner.py` after building the release web bundle and packaged server. It uses a temporary owner and synthetic reader on loopback, changes one download permission, freezes the temporary Home layout, verifies a storage limit and opens invitation sign-in in a separate guest context. Other administration writes, including plugin approval and preparation requests, use test doubles. Do not use a household session for these tests.
+
 ## Listen
 
 The reader starts paused. Speech follows the current chapter in short ranges, using the existing voice and rate preferences. Android and Apple clients use platform channels to their system synthesizers. The browser uses Web Speech. Word events only advance the checkpoint for the active utterance. Canceled speech cannot advance the position.

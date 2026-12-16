@@ -7,7 +7,7 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 
 @contextmanager
-def reading_server(*, flutter=False, publication=None):
+def reading_server(*, flutter=False, publication=None, owner=False):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
@@ -24,11 +24,11 @@ def reading_server(*, flutter=False, publication=None):
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             wait_for_server(wp, process)
-            wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
+            _, owner_session = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book = synthetic_reading(tmp / "db", in_context=True, prepare_only=publication is not None,
                                      open_book=lambda b: wp.request(f"books/{b}/prepare", method="POST", session=reader)[0])
-            yield wp, book
+            yield (wp, book, owner_session) if owner else (wp, book)
         finally:
             stop(process)
 
