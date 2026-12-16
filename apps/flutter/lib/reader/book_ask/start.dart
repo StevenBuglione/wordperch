@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import '../../data/catalog.dart';
+import '../../domain/study_shortcuts.dart';
+import '../../kit.dart';
+import '../artwork.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+
+class BookAskStart extends StatelessWidget {
+  const BookAskStart(this.session, this.book, this.ask, {super.key});
+  final LibrarySession session;
+  final CatalogBook book;
+  final ValueChanged<String> ask;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final w = context.words;
+    final tv = d.couch, short = d.short;
+    final choices = [
+      (
+        Icons.people_outline,
+        w.studyExploreCharacters,
+        'Who are the characters so far?',
+      ),
+      (Icons.history, w.studyExploreTimeline, 'Chapter by chapter'),
+      (Icons.menu_book, w.studyExploreGlossary, 'Make me a glossary'),
+      (
+        Icons.graphic_eq,
+        w.studyExploreMentions,
+        'Chart the most mentioned people',
+      ),
+      (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
+      (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 520;
+        final columns = short && box.maxWidth >= 640
+            ? 3
+            : wide
+            ? 2
+            : 1;
+        final space = short
+            ? 6.0
+            : tv
+            ? 22.0
+            : 10.0;
+        final coverWidth = short
+            ? 40.0
+            : tv
+            ? 148.0
+            : wide
+            ? 116.0
+            : 74.0;
+        final tone = Tones.of(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: space,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  colors: [
+                    tone.resolve(muted).withValues(alpha: .13),
+                    tone.raised,
+                  ],
+                ),
+              ),
+              padding: EdgeInsets.all(
+                short
+                    ? 8
+                    : tv
+                    ? 36
+                    : wide
+                    ? 28
+                    : 16,
+              ),
+              child: Row(
+                spacing: wide && !short ? 28 : 16,
+                children: [
+                  BookCover(session, book, coverWidth * 1.5),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: space,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: text(
+                            book.title,
+                            short
+                                ? 21
+                                : tv
+                                ? 52
+                                : wide
+                                ? 37
+                                : 23,
+                            book: true,
+                            lines: short ? 1 : 3,
+                          ),
+                        ),
+                        text(
+                          w.studyAskWithinPages,
+                          tv
+                              ? 25
+                              : wide && !short
+                              ? 17
+                              : 14,
+                          height: 1.35,
+                          color: muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            action(
+              w.studyCatchMeUp,
+              Icons.auto_awesome_outlined,
+              () => ask(CatchUpAsk.recap.prompt),
+              tv: tv,
+              primary: true,
+            ),
+            if (!short)
+              Semantics(
+                header: true,
+                child: text(w.studyExploreThisBook, tv ? 32 : 20, bold: true),
+              ),
+            Wrap(
+              spacing: space,
+              runSpacing: space,
+              children: [
+                for (final (i, (icon, label, prompt)) in choices.indexed)
+                  SizedBox(
+                    width: (box.maxWidth - (columns - 1) * space) / columns,
+                    child: Material(
+                      color: tone.raised,
+                      borderRadius: BorderRadius.circular(tv ? 24 : 16),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        autofocus: tv && i == 0,
+                        onTap: () => ask(prompt),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: tv ? 26 : 16,
+                            vertical: short
+                                ? 10
+                                : tv
+                                ? 24
+                                : 16,
+                          ),
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              Icon(icon, size: tv ? 32 : 21),
+                              Expanded(
+                                child: text(label, tv ? 25 : 16, bold: true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -24,9 +24,11 @@ class StudySurface extends StatefulWidget {
     this.initial, {
     required this.onClose,
     this.note,
+    this.onUnserved,
     super.key,
   });
   final Json? note;
+  final VoidCallback? onUnserved;
   final LibrarySession session;
   final String book, title;
   final Json initial;
@@ -164,6 +166,15 @@ class _StudySurfaceState extends State<StudySurface> {
       }
     } catch (e) {
       if (!current()) return;
+      if (run.unserved &&
+          widget.onUnserved != null &&
+          restore == null &&
+          next == widget.initial &&
+          next['resumeOnly'] != true &&
+          next['choice'] == null) {
+        widget.onUnserved!();
+        return;
+      }
       setState(() {
         result = null;
         originalNote =

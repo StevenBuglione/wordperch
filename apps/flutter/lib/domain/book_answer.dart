@@ -1,3 +1,4 @@
+import 'answer_part.dart';
 import 'package:collection/collection.dart';
 import '../data/api.dart';
 import 'study_entry.dart';
@@ -92,7 +93,9 @@ class BookAnswer {
       chapters = List<int>.from(data['chapters'] as List? ?? []),
       components = List<String>.from(data['components'] as List? ?? []),
       moments = List<Json>.from(data['moments'] as List? ?? []),
-      parts = List<Json>.from(data['parts'] as List? ?? []) {
+      parts = List<Json>.from(
+        data['parts'] as List? ?? [],
+      ).map(AnswerPart.new).toList() {
     if (question != requested) {
       throw const FormatException('Different question');
     }
@@ -126,7 +129,8 @@ class BookAnswer {
   final int? upTo;
   final List<String> facts, next, components;
   final List<int> chapters;
-  final List<Json> moments, parts;
+  final List<Json> moments;
+  final List<AnswerPart> parts;
   final Json? note;
   late final List<AnswerBlock> layout;
   late final ordered = mergeSortByChapter();

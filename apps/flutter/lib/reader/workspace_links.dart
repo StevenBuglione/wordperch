@@ -162,9 +162,17 @@ class WorkspaceLinks {
         case 'chats':
         case 'ask':
           if (!session.reader.canAsk) return;
-          final book = route.key == 'ask' && id != null
-              ? await session.catalog.book(id)
-              : null;
+          final CatalogBook? book;
+          if (route.key == 'ask') {
+            book = id == null
+                ? (await session.home).askBook
+                : CatalogBook.fromJson(
+                    (await session.catalog.details(id))['book'] as Json,
+                  );
+            if (id != null && book?.id != id) return;
+          } else {
+            book = null;
+          }
           if (active()) ask(route, book);
         case 'remote':
           if (id != null && !session.api.isDisplay) {

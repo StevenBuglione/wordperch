@@ -19,6 +19,9 @@ class Discovery {
     // The server removes the hero from the reading row. On a fresh account
     // featured can also be an unread recommendation without a checkpoint.
     final hero = result['featured'] as Json?;
+    askBook = (hero?['progressPercent'] as int? ?? 0) > 0
+        ? CatalogBook.fromJson(hero!)
+        : reading.firstOrNull;
     featured =
         hero?['sectionHref'] is String &&
             (hero?['progressPercent'] as int? ?? 0) < 100
@@ -66,7 +69,7 @@ class Discovery {
   final List<Json> notes, catchUp;
   final String? passage;
   late final List<CatalogBook> upNext;
-  late final CatalogBook? featured;
+  late final CatalogBook? featured, askBook;
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery.fromJson(

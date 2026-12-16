@@ -44,6 +44,14 @@ The per-session activity feed follows the existing newline-delimited task endpoi
 
 Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
+### Original Ask links
+
+The book-specific `#/ask/<book>` route is separate from saved threads. Without an ID, use the featured book only if it has reading progress, then the first book in Continue Reading. Open the library when there is no reading context. A question supplied in a URL remains an unsent draft and is left out of the public history entry. This differs from the older automatic submission of arbitrary link text.
+
+Each submitted book question gets its own operation ID. A manual retry keeps that ID. The next-question selection clears after submission. Stop discards late replies, but the server may still finish its work. The current Study surface handles recap and quiz shortcuts. The original answer can show the server’s sortable table, glossary, chapter timeline, chart, notes or quiz. Duplicate and remove affect this answer only. Personal pins keep their original per-server, reader and book key. Shared displays do not persist these views.
+
+Run `tests/integration/flutter_book_ask.py` to exercise the book route and its original server response, pin storage and follow-ups in release browsers. `test/book_ask_test.dart` also covers all 12 display sizes, stopping a request, sorting, choice lifetime and existing pin data.
+
 ## Talk about this passage
 
 The reader checks the existing server’s voice availability when an eligible reader opens Page mode. A paired TV, an offline book and a reader without Ask have no Talk action. Opening Talk connects to the same WordPerch origin. The opening frame contains the book ID, chapter link, visible UTF-16 offset and reply mode. The server resolves the passage. No provider credential crosses this socket.

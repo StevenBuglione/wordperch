@@ -1,3 +1,4 @@
+import 'book_ask/page.dart';
 import 'i18n/language.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -174,14 +175,39 @@ class _Workspace extends State<Workspace> {
   }
 
   void askLink(ReaderLocation link, CatalogBook? book) {
-    tab(Destination.ask, reopen: true);
-    if (link.key == 'chats' && link.id == null) return;
-    openChat(
-      link.key == 'chats' ? link.id : null,
-      book: book,
-      question: link.key == 'ask' && link.parts.length > 2
-          ? link.parts.skip(2).join(':')
-          : null,
+    if (link.key == 'chats') {
+      tab(Destination.ask, reopen: true);
+      if (link.id != null) openChat(link.id);
+      return;
+    }
+    tab(Destination.home);
+    final words = context.words;
+    final draft = link.parts.length > 2 ? link.parts.skip(2).join(':') : null;
+    showPage<void>(
+      context,
+      book == null
+          ? Subpage(
+              words.studyAsk,
+              ListView(
+                padding: const EdgeInsets.all(28),
+                children: [
+                  text(words.studyAskOpenBook, 28, book: true),
+                  gap(12),
+                  text(words.studyAskOpenBookDetail, 18),
+                  gap(20),
+                  action(
+                    words.studyGoToLibrary,
+                    Icons.local_library_outlined,
+                    () {
+                      Navigator.pop(context);
+                      tab(Destination.library);
+                    },
+                  ),
+                ],
+              ),
+            )
+          : BookAskPage(session, book, draft),
+      location: link.public,
     );
   }
 
