@@ -524,6 +524,18 @@ esac
             with closing(sqlite3.connect(self.db)) as db:
                 self.assertEqual("later", db.execute("select body from reader_note").fetchone()[0])
 
+    def test_browser_patch_preserves_the_release_launcher(self):
+        starter = self.root / "starter"
+        starter.write_text("fixture launcher")
+        starter.chmod(0o700)
+        self.h["stage"](202, "fixture", self.root / "server", self.root / "web",
+                        self.root / "app.apk", start=starter)
+        candidate = self.h["stage_web"](202, "b" * 40, self.browser_candidate())
+        retained = candidate / "household/start"
+        self.assertEqual(starter.read_bytes(), retained.read_bytes())
+        self.assertEqual(starter.stat().st_mode, retained.stat().st_mode)
+        self.assertEqual(200, self.h["active_build"]())
+
     def test_web_patch_rejects_changed_server_even_with_rebuilt_manifest(self):
         revision = "c" * 40
         patch_dir = self.h["stage_web"](200, revision, self.browser_candidate())
@@ -644,6 +656,7 @@ esac
             ("flutter_suggestion_retry",),
             ("flutter_citation",),
             ("flutter_evidence",),
+            ("flutter_version",),
         ]
         verify = self.h["verify_browser_startup"]
         for failure in range(len(ordered)):
@@ -859,6 +872,94 @@ esac
             self.assertIn(task, fast)
         self.assertIn("check", full)
         self.assertIn(":apps:android:lintHousehold", full)
+
+    def test_release_uses_the_client_from_the_archived_revision_only(self):
+        build = self.h["build_candidate"]
+        with self.assertRaisesRegex(RuntimeError, "Missing client"):
+            build(self.root, 202, "fixture", False)
+        for name in ("apps/web-kmp/build.gradle.kts", "apps/flutter/pubspec.lock",
+                     "apps/flutter/build/reader/flutter_bootstrap.js"):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        with patch.dict(build.__globals__, run=Mock(), stage=Mock(), sign_tv_package=Mock(),
+                        verify_browser_startup=Mock()) as namespace:
+            build(self.root, 202, "fixture", False)
+            run, verify, sign = (namespace[k] for k in ("run", "verify_browser_startup", "sign_tv_package"))
+            self.assertIn(":apps:android:assembleHousehold", run.call_args_list[0].args)
+            self.assertEqual(("tools/verify", "household"), run.call_args.args)
+            sign.assert_not_called()
+            verify.assert_called_once_with(self.root, flutter=False, number=202)
+            (self.root / "apps/web-kmp/build.gradle.kts").unlink()
+            for passed in (True, False):
+                for command in (run, sign, verify):
+                    command.reset_mock()
+                build(self.root, 203, "fixture", passed)
+                args = [call.args for call in run.call_args_list]
+                self.assertEqual(not passed, "check" in args[0])
+                self.assertIn("-Pwordperch.serverOnly=true", args[0])
+                self.assertFalse(any(":apps:" in task for task in args[0]))
+                self.assertEqual(not passed, ("tools/dev/flutter-review", "check") in args)
+                self.assertEqual(("tools/dev/flutter-reader",), args[-4])
+                self.assertEqual(("tools/dev/flutter-native", "tv-household"), args[-3])
+                for call in run.call_args_list[-4:-2]:
+                    self.assertEqual("203", call.kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
+                self.assertEqual(("tools/verify", "household", "--flutter"), args[-1])
+                sign.assert_called_once_with(self.root, 203)
+                verify.assert_called_once_with(self.root, flutter=True, number=203)
+                self.assertEqual(self.root / "apps/flutter/build/reader", namespace["stage"].call_args.args[3])
+                self.assertEqual(sign.return_value, namespace["stage"].call_args.args[4])
+
+    def test_package_refuses_missing_key_mismatched_signer_and_wrong_build(self):
+        sign = self.h["sign_tv_package"]
+        key = self.root / ".android/debug.keystore"
+        with patch.object(Path, "home", return_value=self.root), patch.dict(
+                sign.__globals__, run=Mock(), output=Mock()) as ns:
+            with self.assertRaisesRegex(RuntimeError, "Missing original"):
+                sign(self.root, 202)
+            key.parent.mkdir()
+            key.touch()
+            fingerprint = "Signer #1 certificate SHA-256 digest: " + "a" * 64
+            apk = "package: name='com.wordperch.app' versionCode='202'"
+            for invalid in (apk.replace("202", "203"), apk + "\napplication-debuggable", apk.replace("app", "preview")):
+                ns["output"].side_effect = [fingerprint, invalid]
+                with self.assertRaisesRegex(RuntimeError, "Wrong or debuggable"):
+                    sign(self.root, 202)
+            ns["output"].side_effect = [fingerprint + "\n" + fingerprint]
+            with self.assertRaisesRegex(RuntimeError, "exactly one"):
+                sign(self.root, 202)
+            ns["run"].assert_not_called()
+            ns["output"].side_effect = [fingerprint, apk, fingerprint[:-1] + "b"]
+            with self.assertRaisesRegex(RuntimeError, "signer changed"):
+                sign(self.root, 202)
+            self.assertEqual(200, self.h["active_build"]())
+            ns["output"].side_effect = [fingerprint, apk, fingerprint, apk]
+            self.assertEqual("household.apk", sign(self.root, 202).name)
+
+    def test_flutter_browser_patch_stays_on_the_same_client_and_build(self):
+        job = self.h["patch_web"]
+        revision = "b" * 40
+        for change in ("apps/flutter/lib/view.dart", "apps/flutter/web_reader/startup.js"):
+            with self.browser_job(revision, lambda: None, change), self.assertRaisesRegex(RuntimeError, "full update"):
+                job(False, lambda _: None)
+        with patch.dict(job.__globals__, is_flutter_web=lambda _: True, release_source=lambda _: nullcontext(self.root),
+                        verify_browser_startup=Mock(), stage_web=Mock(return_value=self.h["release"](200)),
+                        verify_production_web=Mock()) as ns:
+            for change in ("apps/flutter/android/build.gradle.kts", "apps/flutter/ios/App.swift",
+                           "apps/flutter/lib/a.dart\nshared/core/src/protocol.kt", "apps/web-kmp/src/index.html"):
+                with self.browser_job(revision, lambda: None, change), self.assertRaisesRegex(RuntimeError, "full update"):
+                    job(False, lambda _: None)
+            lock = self.root / "apps/flutter/pubspec.lock"
+            lock.parent.mkdir(parents=True)
+            lock.touch()
+            with self.browser_job(revision, lambda: None, "apps/flutter/lib/reader.dart"):
+                job(False, lambda _: None)
+                ns["verify_browser_startup"].assert_called_once_with(self.root, flutter=True, number=200)
+                ns["stage_web"].assert_called_once_with(200, revision, self.root / "apps/flutter/build/reader")
+                commands = [call for call in ns["run"].call_args_list if call.args[0] != "git"]
+                self.assertEqual(["tools/dev/gradlew", "tools/dev/flutter-reader"], [c.args[0] for c in commands])
+                self.assertIn("-Pwordperch.serverOnly=true", commands[0].args)
+                self.assertEqual("200", commands[1].kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
 
     def test_dry_run_selects_new_staged_and_active_builds_without_distribution(self):
         def unexpected(*args, **kwargs):

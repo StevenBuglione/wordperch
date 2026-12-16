@@ -1,4 +1,5 @@
 """Build an exported revision without Compose. Never modify a checkout or a running installation."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,57 @@ def verify_web(directory):
         preflight["verify_browser_startup"](directory, flutter=True)
 
 
+def verify_staging(directory):
+    """Rehearse packaging with a disposable Android identity and no installed reader."""
+    export(directory)
+    path = str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]
+    with TemporaryDirectory() as home, patch.dict(os.environ, WORDPERCH_HOME=home, PATH=path):
+        root = Path(home)
+        release = runpy.run_path(str(directory / "tools/release/household"))
+        if release["HOME"] != root.resolve() or not release["flutter_source"](directory):
+            raise AssertionError("Expected a disposable release folder and Flutter export")
+        tools = directory / ".android-sdk/libexec/android-sdk/build-tools/36.0.0"
+        key = root / ".android/debug.keystore"
+        key.parent.mkdir(mode=0o700)
+        (root / "releases").mkdir()
+        # Only the signer and package identity are significant for the old
+        # release. Its server and browser are inert stand-ins.
+        for name in ("server/bin/wordperch", "web/index.html", "web/reader.wasm", "web/wordperch.js"):
+            file = root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("fixture")
+
+        def run(*args, **env):
+            subprocess.run(args, check=True, cwd=directory, stdin=subprocess.DEVNULL,
+                           env=dict(os.environ, **env))
+
+        run("tools/dev/flutter-native", "tv-household", WORDPERCH_BUILD_NUMBER="201")
+        old = directory / "apps/flutter/build/native/tv-household/reader.apk"
+        run("keytool", "-genkeypair", "-keystore", key, "-alias", "androiddebugkey",
+            "-storepass:env", "ANDROID_DEBUG_PASSWORD", "-keypass:env", "ANDROID_DEBUG_PASSWORD",
+            "-keyalg", "RSA", "-validity", "1", "-dname", "CN=Temporary Signing Fixture",
+            ANDROID_DEBUG_PASSWORD="android")
+        run(tools / "apksigner", "sign", "--ks", key, "--ks-pass", "env:ANDROID_DEBUG_PASSWORD",
+            "--out", root / "base.apk", old, ANDROID_DEBUG_PASSWORD="android")
+        release["stage"](201, "b" * 40, root / "server", root / "web", root / "base.apk")
+        release["select"](release["release"](201))
+        # Only the packaging step of the exact-revision fast path. Do not run
+        # the release command, contact a device or invoke a service manager.
+        with patch.object(Path, "home", return_value=root):
+            release["build_candidate"](directory, 202, "c" * 40, tested=True)
+        dest = release["release"](202)
+        if not release["is_flutter_web"](dest / "web"):
+            raise AssertionError("Missing Flutter release reader")
+        apk = dest / "wordperch.apk"
+        release["verify_tv_package"](tools, apk, 202)
+        if release["tv_signer"](tools, apk) != release["tv_signer"](tools, root / "base.apk"):
+            raise AssertionError("Signing certificate changed")
+        patch_dir = release["stage_web"](202, "d" * 40, dest / "web")
+        if not (patch_dir / "household/start").is_file() or release["active_build"]() != 201:
+            raise AssertionError("Staging dropped the launcher or switched the active package")
+        print("Disposable TV signing, package staging and browser patch passed. Build 201 stayed selected.")
+
+
 def run(directory):
     export(directory)
 
@@ -99,5 +151,11 @@ def run(directory):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--package", action="store_true", help="rehearse staging with a temporary signing identity")
+    options = parser.parse_args()
     with TemporaryDirectory(prefix="wordperch-retire-") as tmp:
-        run(Path(tmp))
+        if options.package:
+            verify_staging(Path(tmp))
+        else:
+            run(Path(tmp))

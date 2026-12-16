@@ -852,10 +852,12 @@ def stage(number, source, server, web, apk, start=None):
     release(number)
 
 
-def verify_browser_startup(src, *, flutter=False):
+def verify_browser_startup(src, *, flutter=False, number=0):
     """Smoke-test the built files on synthetic origins before staging a release."""
     env = os.environ.copy()
     env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
+    if flutter:
+        env["WORDPERCH_BUILD_NUMBER"] = str(number)
     flags = ("--flutter",) if flutter else ()
     command = ("python3", "-I", "tests/integration/browser_startup.py", *flags)
     run(*command, "--chromium", cwd=src, env=env)
@@ -873,7 +875,7 @@ def verify_browser_startup(src, *, flutter=False):
     # A healthy first paint does not prove that opening a citation preserves
     # progress. Exercise the packaged server on a throwaway book before staging.
     if flutter:
-        for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence"):
+        for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence", "flutter_version"):
             run("python3", "-I", f"tests/integration/{script}.py", cwd=src, env=env)
         return
     for script, mode in (("study_home", "--citation-only"), ("study_narration", "--evidence")):
@@ -913,15 +915,89 @@ def gate_passed(commit):
     return bool(verdicts) and verdicts[-1] == "PASS"
 
 
-def build_tasks(number, tested):
-    """The release's Gradle run. The gate already ran `check` and Android lint on a commit it passed, so
-    a tested commit only builds what the household installs."""
-    tasks = [":services:server:installDist", ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution",
-             ":apps:android:assembleHousehold"]
+def build_tasks(number, tested, *, flutter=False):
+    """Always rebuild the release packages. Skip repeated tests only for the exact verified revision."""
+    tasks = [":services:server:installDist", ":services:server:distZip"]
+    if flutter:
+        tasks.insert(0, "-Pwordperch.serverOnly=true")
+    else:
+        tasks.extend([":apps:web-kmp:verifyWebDistribution", ":apps:android:assembleHousehold"])
+        if not tested:
+            tasks.append(":apps:android:lintHousehold")
     if not tested:
-        tasks = ["check", *tasks, ":apps:android:lintHousehold"]
+        tasks.insert(0, "check")
     return ["tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
             "-Pwordperch.egress=required", *tasks]
+
+
+def tv_signer(tools, apk):
+    output_text = output(tools / "apksigner", "verify", "--print-certs", apk)
+    fingerprints = re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", output_text)
+    require(len(fingerprints) == 1, "Expected exactly one TV signing certificate")
+    return fingerprints[0]
+
+
+def verify_tv_package(tools, apk, number):
+    info = output(tools / "aapt", "dump", "badging", apk)
+    require(f"package: name='{PACKAGE}' versionCode='{number}'" in info and
+            "application-debuggable" not in info, "Wrong or debuggable APK")
+
+
+def sign_tv_package(src, number):
+    # The existing household variant was paired using the Android plugin's
+    # debug identity. Never create a replacement or change the release APK.
+    tools = src / ".android-sdk/libexec/android-sdk/build-tools/36.0.0"
+    key = Path.home() / ".android/debug.keystore"
+    require(key.is_file(), "Missing original TV signing key. Do not replace it.")
+    previous = release(active_build()) / "wordperch.apk"
+    expected = tv_signer(tools, previous)
+    unsigned = src / "apps/flutter/build/native/tv-household/reader.apk"
+    verify_tv_package(tools, unsigned, number)
+    signed = unsigned.with_name("household.apk")
+    require(not signed.exists() and not signed.is_symlink(), "Unexpected household package")
+    run(tools / "apksigner", "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
+        "--ks-pass", "env:ANDROID_DEBUG_PASSWORD", "--key-pass", "env:ANDROID_DEBUG_PASSWORD",
+        "--out", signed, unsigned, env=dict(os.environ, ANDROID_DEBUG_PASSWORD="android"),
+        stdin=subprocess.DEVNULL)
+    require(tv_signer(tools, signed) == expected, "TV signer changed. Preserve the original signing key.")
+    verify_tv_package(tools, signed, number)
+    return signed
+
+
+def flutter_source(src):
+    if (src / "apps/web-kmp/build.gradle.kts").is_file():
+        return False
+    require((src / "apps/flutter/pubspec.lock").is_file(), "Missing client build inputs")
+    return True
+
+
+def build_flutter_web(src, number):
+    run("tools/dev/flutter-reader", cwd=src, env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
+    web = src / "apps/flutter/build/reader"
+    require(is_flutter_web(web), "Expected the Flutter release reader")
+    return web
+
+
+def build_candidate(src, number, commit, tested):
+    # Select from the clean source archive, never from the operator's checkout.
+    flutter = flutter_source(src)
+    run(*build_tasks(number, tested, flutter=flutter), cwd=src)
+    if flutter:
+        if not tested:
+            run("tools/dev/flutter-review", "check", cwd=src)
+        web = build_flutter_web(src, number)
+        run("tools/dev/flutter-native", "tv-household", cwd=src,
+            env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
+        apk = sign_tv_package(src, number)
+    else:
+        web = src / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+        apk = src / "apps/android/build/outputs/apk/household/android-household.apk"
+    run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
+    flags = ("--flutter",) if flutter else ()
+    run("tools/verify", "household", *flags, cwd=src)
+    verify_browser_startup(src, flutter=flutter, number=number)
+    stage(number, commit, src / "services/server/build/install/wordperch", web, apk,
+          src / "deploy/household/start")
 
 
 def build(number):
@@ -937,14 +1013,7 @@ def build(number):
     print("The main gate passed this commit: building without rerunning its tests." if tested
           else "The main gate hasn't passed this commit: running the full check.", flush=True)
     with release_source(commit) as src:
-        # Keep a temporary release checkout out of long-lived development daemons.
-        run(*build_tasks(number, tested), cwd=src)
-        run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
-        run("tools/verify", "household", cwd=src)
-        verify_browser_startup(src)
-        stage(number, commit, src / "services/server/build/install/wordperch",
-              src / "apps/web-kmp/build/dist/wasmJs/productionExecutable",
-              src / "apps/android/build/outputs/apk/household/android-household.apk", src / "deploy/household/start")
+        build_candidate(src, number, commit, tested)
 
 
 def iphone_config():
@@ -1046,8 +1115,12 @@ def stage_web(number, source, web):
     info = json.loads((base / "release.json").read_text())
     with tempfile.TemporaryDirectory(dir=parent) as tmp:
         path = Path(tmp)
-        shutil.copytree(base / "server", path / "server")
-        shutil.copy2(base / "wordperch.apk", path / "wordperch.apk")
+        # Preserve the exact verified non-web tree, including the launcher on
+        # releases that carry one. Older packages only have a server and APK.
+        for item in base.iterdir():
+            if item.name not in {"web", "release.json"}:
+                copy = shutil.copytree if item.is_dir() else shutil.copy2
+                copy(item, path / item.name)
         shutil.copytree(web, path / "web", symlinks=True)
         info.update(webPatch=source, files=files(path))
         (path / "release.json").write_text(json.dumps(info, sort_keys=True))
@@ -1072,7 +1145,11 @@ def patch_web(rollback, report):
                 "Check out the tested main commit first")
         original = json.loads((base / "release.json").read_text())["commit"]
         paths = output("git", "diff", "--name-only", "--no-renames", original, source, "--").splitlines()
-        ui = ("apps/web-kmp/src/", "ui/screens/src/", "ui/tokens/src/", "ui/kit/src/")
+        # A change of client requires a complete build, even when all other
+        # edits are UI-only. A patch keeps the original server and APK.
+        flutter = is_flutter_web(base / "web")
+        ui = (("apps/flutter/lib/", "apps/flutter/web_reader/") if flutter else
+              ("apps/web-kmp/src/", "ui/screens/src/", "ui/tokens/src/", "ui/kit/src/"))
         allowed = ui + ("tests/", "docs/")
         require(any(p.startswith(ui) for p in paths) and
                 all(p.startswith(allowed) or p in {"tools/release/household", "deploy/household/README.md"}
@@ -1082,10 +1159,18 @@ def patch_web(rollback, report):
             target = verify_web_patch(number, source)
         else:
             with release_source(source) as src:
-                run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}", "-Pwordperch.egress=required",
-                    ":services:server:distZip", ":apps:web-kmp:verifyWebDistribution", cwd=src)
-                verify_browser_startup(src)
-                target = stage_web(number, source, src / "apps/web-kmp/build/dist/wasmJs/productionExecutable")
+                if flutter:
+                    require(flutter_source(src), "Changing clients requires a full update")
+                    run(*build_tasks(number, tested=True, flutter=True), cwd=src)
+                    web = build_flutter_web(src, number)
+                    verify_browser_startup(src, flutter=True, number=number)
+                else:
+                    run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
+                        "-Pwordperch.egress=required", ":services:server:distZip",
+                        ":apps:web-kmp:verifyWebDistribution", cwd=src)
+                    verify_browser_startup(src)
+                    web = src / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+                target = stage_web(number, source, web)
         run("git", "fetch", "origin", "main")
         require(output("git", "rev-parse", "origin/main") == source, "Main advanced. Rerun patch-web.")
     if target != prior:
@@ -1355,19 +1440,13 @@ def push_tv():
         return tuple(int(re.search(r"\b" + field + r"=(\d+)", details)[1])
                      for field in ("versionCode", "userId"))
 
-    def signer(file):
-        info = output(tools / "apksigner", "verify", "--print-certs", file)
-        return re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", info)[1]
-
     installed, uid = package_state()
-    info = output(tools / "aapt", "dump", "badging", apk)
-    require(f"package: name='{PACKAGE}' versionCode='{number}'" in info and
-            "application-debuggable" not in info, "Wrong or debuggable APK")
+    verify_tv_package(tools, apk, number)
     remote = output(*adb, "shell", "pm", "path", PACKAGE).splitlines()[0].removeprefix("package:")
     with tempfile.TemporaryDirectory(dir=HOME) as folder:
         old = Path(folder) / "installed.apk"
         run(*adb, "pull", remote, old, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=90)
-        require(signer(old) == signer(apk), "Signer mismatch. Do not uninstall.")
+        require(tv_signer(tools, old) == tv_signer(tools, apk), "Signer mismatch. Do not uninstall.")
         if sha(old) == sha(apk):
             print("TV already current")
             return
