@@ -42,10 +42,29 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    NotificationCenter.default.addObserver(self, selector: #selector(restoreReaderWindow(_:)),
+        name: UIScene.willConnectNotification, object: nil)
     inbox.register()
     NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification,
         object: nil, queue: .main) { _ in InboxRefresh.schedule() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // An update can reconnect the SwiftUI WindowGroup from the Kotlin app.
+  // UIKit reuses that session without asking for a new scene configuration.
+  // Bind only its empty application window to our normal Flutter storyboard.
+  @objc private func restoreReaderWindow(_ notification: Notification) {
+    guard let scene = notification.object as? UIWindowScene,
+          scene.session.role == .windowApplication,
+          !(scene.delegate is FlutterSceneDelegate),
+          scene.windows.isEmpty else { return }
+
+    let delegate = SceneDelegate()
+    scene.delegate = delegate
+    let window = UIWindow(windowScene: scene)
+    delegate.window = window
+    window.rootViewController = UIStoryboard(name: "Main", bundle: nil).instantiateInitialViewController()
+    window.makeKeyAndVisible()
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

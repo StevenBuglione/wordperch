@@ -7,7 +7,9 @@ request.recognitionLevel = .accurate
 request.recognitionLanguages = ["en-US"]
 try VNImageRequestHandler(url: url, options: [:]).perform([request])
 let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-if !words.localizedCaseInsensitiveContains("Kavita") || !words.localizedCaseInsensitiveContains("sign in") {
-    print("Expected the rendered Kavita sign-in controls")
+let expected = CommandLine.arguments.dropFirst().dropLast()
+let labels = expected.isEmpty ? ["Kavita", "sign in"] : Array(expected)
+for label in labels where !words.localizedCaseInsensitiveContains(label) {
+    print("Missing rendered text: \(label)")
     exit(1)
 }
