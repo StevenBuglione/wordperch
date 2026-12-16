@@ -1,0 +1,195 @@
+import 'package:flutter/material.dart';
+
+import '../../data/model_usage.dart';
+import '../../kit.dart';
+import '../components.dart';
+
+/// Reading a receipt must never start, repeat or reattach to a study run.
+class AnswerReceipt extends StatefulWidget {
+  const AnswerReceipt(this.store, this.operation, {super.key});
+  final ModelUsage store;
+  final String operation;
+  @override
+  State<AnswerReceipt> createState() => _AnswerReceiptState();
+}
+
+class _AnswerReceiptState extends State<AnswerReceipt> {
+  late Future<ModelReceipt?> initial = load();
+  ModelReceipt? updated;
+  String? notice;
+  bool busy = false;
+
+  Future<ModelReceipt?> load() => widget.store.answer(widget.operation);
+
+  Future<void> check(ModelReceipt before, {bool? notCharged}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      notice = null;
+    });
+    try {
+      final after = await widget.store.check(before, notCharged: notCharged);
+      if (!mounted) return;
+      updated = after;
+      if (after.uncertain) {
+        notice =
+            'Still unconfirmed. Check with ${after.providerLabel} before trying again.';
+      }
+    } catch (_) {
+      notice = 'Couldn’t reach your server. Nothing was sent to a model.';
+    } finally {
+      if (mounted) {
+        setState(() {
+          busy = false;
+        });
+      }
+    }
+  }
+
+  Widget fact(String label, String value) => Semantics(
+    container: true,
+    child: MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: text(label, 15, color: muted)),
+            gap(12),
+            Expanded(flex: 2, child: text(value, 15, bold: true, height: 1.32)),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> fields(ModelReceipt r) => [
+    fact('Provider', r.providerLabel),
+    fact('Model', r.model),
+    if (r.requestedModel != null) ...[
+      text(
+        'The provider answered with ${r.model}. You chose ${r.requestedModel}.',
+        15,
+        color: muted,
+      ),
+      gap(10),
+    ],
+    fact('Tokens', r.tokens ?? 'Not reported'),
+    fact('Cost', r.payment),
+    fact('Result', r.outcome),
+    if (r.uncertain) ...[
+      text('We couldn’t confirm whether this was charged.', 15, color: muted),
+      gap(12),
+      FilledButton(
+        onPressed: busy ? null : () => check(r),
+        child: Text(busy ? 'Checking…' : 'Check again'),
+      ),
+      OutlinedButton(
+        onPressed: busy ? null : () => check(r, notCharged: true),
+        child: const Text('Mark as not charged'),
+      ),
+    ] else if (r.resolution == 'not_charged')
+      OutlinedButton(
+        onPressed: busy ? null : () => check(r, notCharged: false),
+        child: const Text('Undo “not charged”'),
+      ),
+    if (notice != null) Semantics(liveRegion: true, child: text(notice!, 15)),
+    gap(8),
+    text(
+      'This record keeps no question, passage or answer, and only you can see it.',
+      13,
+      color: muted,
+      height: 1.4,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    void close() {
+      if (!busy) Navigator.maybePop(context);
+    }
+
+    return PopScope(
+      canPop: !busy,
+      child: Dialog(
+        alignment: phone ? Alignment.bottomCenter : Alignment.center,
+        insetPadding: phone ? EdgeInsets.zero : const EdgeInsets.all(24),
+        constraints: const BoxConstraints(maxWidth: 460),
+        backgroundColor: Tones.of(context).raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: const Radius.circular(24),
+            bottom: Radius.circular(phone ? 0 : 24),
+          ),
+        ),
+        child: FutureBuilder<ModelReceipt?>(
+          future: initial,
+          builder: (c, snap) {
+            final receipt = updated ?? snap.data;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragEnd: (event) {
+                      if ((event.primaryVelocity ?? 0) > 0) close();
+                    },
+                    child: Column(
+                      children: [
+                        gap(10),
+                        if (phone)
+                          Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: muted,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        gap(10),
+                        Semantics(
+                          header: true,
+                          child: text('About this answer', 20, bold: true),
+                        ),
+                        gap(20),
+                      ],
+                    ),
+                  ),
+                  if (snap.connectionState != ConnectionState.done)
+                    const Center(child: CircularProgressIndicator())
+                  else if (snap.hasError) ...[
+                    text(
+                      'Couldn’t load this answer’s details. ${humanError(snap.error!)}',
+                      15,
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        initial = load();
+                      }),
+                      child: const Text('Try again'),
+                    ),
+                  ] else if (receipt == null)
+                    text(
+                      'There’s no record for this answer. It may have been saved from an earlier request, so nothing new was sent.',
+                      15,
+                    )
+                  else
+                    ...fields(receipt),
+                  gap(12),
+                  OutlinedButton(
+                    onPressed: busy ? null : close,
+                    child: const Text('Done'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

@@ -41,11 +41,12 @@ class ModelReceipt {
       cost = row['cost'] as int?,
       currency = row['currency'] as String?,
       resolution = row['resolution'] as String?,
+      requestedModel = row['requestedModel'] as String?,
       compares = row['compares'] as String?;
   final String id, task, model, destination, state, charge;
   final int time;
   final int? input, output, cost;
-  final String? provider, currency, resolution, compares;
+  final String? provider, currency, resolution, compares, requestedModel;
   bool get uncertain =>
       state == 'unknown' && charge != 'none' && resolution == null;
   bool get review =>
@@ -103,14 +104,17 @@ class ModelReceipt {
     return 'Cost unknown';
   }
 
+  String? get tokens => input == null && output == null
+      ? null
+      : [
+          if (input != null) '${groupedCount(input!)} in',
+          if (output != null) '${groupedCount(output!)} out',
+        ].join(', ');
+
   String line(bool mixed) => {
     if (mixed || provider != null) providerLabel,
     model,
-    if (input != null || output != null)
-      [
-        if (input != null) '${groupedCount(input!)} in',
-        if (output != null) '${groupedCount(output!)} out',
-      ].join(', '),
+    ?tokens,
     if (charge != 'none' || state == 'refused' || resolution != null) payment,
     outcome,
   }.join(' · ');

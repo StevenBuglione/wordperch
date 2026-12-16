@@ -35,6 +35,7 @@ def verify(engine, width, height):
             assert not posts
             click(page, "Explain")
             expect(button(page, "Test myself")).to_be_visible()
+            expect(button(page, "About this answer")).to_have_count(0)
             assert [op for op, _ in posts] == ["prepare", "run"]
             assert set(posts[0][1]) == {"mode", "noteId", "operationId"}
             assert set(posts[1][1]) == {"operationId", "preparationId"}

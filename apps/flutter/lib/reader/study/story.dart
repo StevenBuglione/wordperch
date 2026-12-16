@@ -15,6 +15,8 @@ import '../ask.dart';
 import '../components.dart';
 import '../library_session.dart';
 import 'comparison.dart';
+import 'answer_receipt.dart';
+import '../../data/model_usage.dart';
 import 'evidence.dart';
 import 'layout.dart';
 import 'models.dart';
@@ -292,7 +294,35 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 ),
               ],
               gap(16),
-              text(label, tv ? 22 : 15, bold: true, color: muted),
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: text(
+                        label,
+                        tv ? 22 : 15,
+                        bold: true,
+                        color: muted,
+                      ),
+                    ),
+                  ),
+                  if (!tv &&
+                      !widget.study.api.isDisplay &&
+                      plan != null &&
+                      parts.any((p) => p.$2['ai'] == true))
+                    circle('About this answer', Icons.info_outline, () {
+                      audio.pause();
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => AnswerReceipt(
+                          ModelUsage(widget.study.api, widget.study.reader),
+                          plan.operation,
+                        ),
+                      );
+                    }, flat: true),
+                ],
+              ),
               StudyModels(
                 widget.study,
                 page.mode,

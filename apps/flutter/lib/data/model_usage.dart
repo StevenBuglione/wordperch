@@ -17,12 +17,28 @@ class ModelUsage {
     return response.objects.map(ModelReceipt.new).toList();
   }
 
+  Future<ModelReceipt?> answer(String operation) async {
+    _personal();
+    try {
+      return await _receipt(operation, null);
+    } on ApiFailure catch (e) {
+      if (e.code == 'intelligence_receipt_not_found') return null;
+      rethrow;
+    }
+  }
+
   Future<ModelReceipt> check(ModelReceipt receipt, {bool? notCharged}) async {
     _personal();
-    if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(receipt.id) ||
-        (notCharged == false
-            ? receipt.resolution != 'not_charged'
-            : !receipt.uncertain)) {
+    if (notCharged == false
+        ? receipt.resolution != 'not_charged'
+        : !receipt.uncertain) {
+      throw const ApiFailure(400, 'invalid_receipt');
+    }
+    return _receipt(receipt.id, notCharged);
+  }
+
+  Future<ModelReceipt> _receipt(String id, bool? notCharged) async {
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(id)) {
       throw const ApiFailure(400, 'invalid_receipt');
     }
     final result = ModelReceipt(
@@ -30,12 +46,12 @@ class ModelUsage {
         notCharged == null
             ? Operation.readerModelReceipt
             : Operation.resolveModelReceipt,
-        path: {'id': receipt.id},
+        path: {'id': id},
         reader: reader,
         body: notCharged == null ? null : {'notCharged': notCharged},
       )).object,
     );
-    if (result.id != receipt.id) {
+    if (result.id != id) {
       throw const ApiFailure(502, 'receipt_mismatch');
     }
     return result;

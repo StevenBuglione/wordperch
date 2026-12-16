@@ -109,6 +109,10 @@ Run `tests/integration/flutter_spending.py` with the release build. Only the syn
 
 ## Usage and receipts
 
+For a generated recap or explanation, About this answer pauses narration and opens that operation’s receipt. The action is hidden for sources alone, paired displays and TV. The receipt shows a substituted model when reported. Checking, marking and undoing use only the signed-in reader’s usage route. Back returns to the same paragraph.
+
+Run `tests/integration/flutter_receipt.py` for a synthetic cached answer in both release browsers, `flutter_study.py` for the source-only path and `flutter_usage.py` for receipt changes on the Kotlin server.
+
 Settings → Intelligence → Recent activity reads the signed-in reader’s own requests. Activity keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
 
 `tests/integration/flutter_usage.py` inserts one synthetic unconfirmed receipt in the temporary database. Both browser engines verify a read followed by just two writes for marking and undoing. `test/reader_usage_test.dart` checks the reference sizes, amount formatting, comparison links, five-second refresh for active requests and exclusion on paired displays.
