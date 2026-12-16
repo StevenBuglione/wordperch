@@ -408,6 +408,14 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integ
 
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
+For a physical iPhone check, use exactly one paired USB phone with the current app installed. After building the unsigned iPhone release on that Mac, run the following with the existing Mac login and local development profile. The default only signs and verifies a temporary copy. It leaves the original build intact.
+
+```sh
+tools/dev/lock mac -- tools/dev/lock iphone -- tools/dev/remote run mac --role ios -- python3 tests/integration/flutter_iphone.py --console
+```
+
+For an authorized startup check, unlock the phone and append `--verify-launch`. The script requires an empty `com.wordperch.app.preview` slot. It removes URL registrations, checks isolation of the preview keychain group, checks that the process survives startup, removes its temporary installation and compares the original version and build. If the device disconnects, inspect the preview slot before retrying. This check does not establish upgrade, sign-in, playback or interactive parity. It does not enroll devices, register identifiers, export signing keys or upload a build.
+
 ### Session transfer
 
 The native channel snapshots the old address and cookie jar. Flutter checks host, path, session type and transport, verifies a protected copy by reading it back, then asks the host to clear the old jar only if the snapshot still matches. The old app sees an empty list after rollback and asks for another sign-in. Reinstalling Flutter imports that newer session. A rollback sign-out clears the former protected session. A fresh iOS install uses a different Keychain namespace. Loopback HTTP is restricted to debug builds.
