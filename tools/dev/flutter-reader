@@ -17,12 +17,14 @@ stage=$(mktemp -d "$PWD/build/client.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp -R lib pubspec.yaml pubspec.lock assets "$stage"
 cp -R web_reader "$stage/web"
+cp -R ../../design/brand/web/{brand,manifest.webmanifest} "$stage/web/"
 rm -f "$stage"/assets/*.jpg
 if [[ $output == voice-lab ]]; then
   # The disposable media host has no service worker or release marker.
   sed -i -e '/wordperch-shell/d' -e 's/wordperch-flutter-reader/wordperch-flutter-voice-lab/' "$stage/web/index.html"
   sed -i '/^if (.*serviceWorker.*in navigator)/,$d' "$stage/web/startup.js"
-  rm "$stage/web/sw.js"
+  sed -i '/rel="manifest"/d' "$stage/web/index.html"
+  rm "$stage/web/sw.js" "$stage/web/manifest.webmanifest"
 fi
 (
   cd "$stage"

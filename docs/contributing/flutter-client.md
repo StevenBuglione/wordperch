@@ -408,6 +408,12 @@ The reader uses the same origin and server path prefix as its web host. The buil
 
 The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. One browser marks a page and the other opens and removes the bookmark. Both reload the saved place with independent Focus speeds. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all comparison sizes. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
 
+### Browser installation identity
+
+Both web builds consume the unchanged [install manifest and launcher icons](../../design/brand/web). Keep the relative ID, scope and launch URL so installations under a server prefix reopen at the reader. Only the six approved PNGs and manifest enter the offline icon list. The isolated voice lab omits the install manifest.
+
+Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integration/flutter_install.py` after building the reader and disposable server. Chromium, WebKit and Firefox check the relative launch identity, image sizes, exact served files and offline response bytes. A physical Home Screen install remains a separate device check.
+
 ### Browser startup and rollback
 
 Build both distributions, then run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.

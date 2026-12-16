@@ -12,6 +12,8 @@ REQUIRED = {
     "index.html", "startup.js", "offline.js", "books.js", "voice.js", "alerts.js",
     "flutter_bootstrap.js", "main.dart.js", "assets/AssetManifest.bin.json",
     "assets/FontManifest.json", "canvaskit/canvaskit.js", "canvaskit/canvaskit.wasm",
+    "manifest.webmanifest", "brand/tab-16.png", "brand/tab-32.png",
+    "brand/apple-touch-icon.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
 }
 COMPRESSED = {".js", ".wasm", ".ttf", ".otf"}
 

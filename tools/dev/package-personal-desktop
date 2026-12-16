@@ -20,7 +20,7 @@ if [[ -e /etc/NIXOS && -z "${WP_PACKAGE_SHELL:-}" ]]; then
 fi
 if [[ -e /etc/NIXOS ]]; then gradle=tools/dev/gradlew; else gradle=./gradlew; fi
 target="$root/apps/connector/build/personal"
-icon="$root/apps/web-kmp/src/wasmJsMain/resources/brand/app-512.png"
+icon="$root/design/brand/web/brand/app-512.png"
 libraries=""
 window=""
 if [[ ${1:-} == --explain && $client == kotlin && -e /etc/NIXOS ]]; then

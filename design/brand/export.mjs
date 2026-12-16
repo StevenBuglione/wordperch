@@ -66,7 +66,7 @@ function validate() {
 // Masks only appear on the review sheet. Source files always have square canvases.
 function proof() {
   const board = ['-size', '1280x768', 'xc:#F6F5F1']
-  const font = '../../ui/kit/src/commonMain/composeResources/font/'
+  const font = '../../apps/flutter/assets/'
   const label = (text, x, y, size, color = '#505156', face = 'inter') =>
     board.push('-font', font + face + '.ttf', '-pointsize', size, '-fill', color, '-gravity', 'NorthWest',
       '-annotate', '+' + x + '+' + y, text)

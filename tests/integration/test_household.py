@@ -1374,6 +1374,8 @@ esac
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
         for name in tool["REQUIRED"] | {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}:
             source = ROOT / "apps/flutter/web_reader" / name
+            if name.startswith("brand/") or name == "manifest.webmanifest":
+                source = ROOT / "design/brand/web" / name
             path = web / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(source.read_bytes() if source.is_file() else name.encode())
@@ -1412,6 +1414,9 @@ esac
         corruptions = [
             ("wordperch.js", b"mixed"),
             ("index.html", b"<html>playground</html>"),
+            ("manifest.webmanifest", None),
+            ("brand/app-512.png", b"stale"),
+            ("brand/apple-touch-icon.png", None),
             ("main.dart.js", b"wpSelect"),
             ("main.dart.js", b"wpReview"),
             ("flutter_bootstrap.js", b"wpVoice"),

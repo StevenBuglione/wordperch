@@ -43,6 +43,7 @@ kotlin {
         binaries.executable()
     }
     sourceSets {
+        wasmJsMain.get().resources.srcDir(rootProject.file("design/brand/web"))
         if (voiceLab) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/voiceLab/kotlin"))
         if (approval) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/approval/kotlin"))
         wasmJsMain.dependencies {
