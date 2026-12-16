@@ -347,7 +347,9 @@ class ReadingSession extends ChangeNotifier {
       final section = edition.chapters.indexOf(anchor);
       if (section < 0) throw const ApiFailure(409, 'edition_changed');
       await r.load(section, offset);
-      r.changed = target != null;
+      // Loading a chapter or citation establishes the initial cursor. Only
+      // subsequent reading or an explicit move can change the saved place.
+      r.changed = false;
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;
         r.listening = r.look.way == ReadingWay.listen;

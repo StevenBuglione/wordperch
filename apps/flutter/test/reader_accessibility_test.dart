@@ -9,6 +9,28 @@ import 'package:wordperch_playground/reader/chapter_style.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 
 void main() {
+  testWidgets('focused controls accept browser Enter and Space once each', (
+    t,
+  ) async {
+    var presses = 0;
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: action('Open', null, () => presses++, focusNode: focus),
+        ),
+      ),
+    );
+    focus.requestFocus();
+    await t.pumpAndSettle();
+    expect(focus.hasPrimaryFocus, isTrue);
+    Actions.invoke(focus.context!, const ButtonActivateIntent());
+    expect(presses, 1);
+    Actions.invoke(focus.context!, const ActivateIntent());
+    expect(presses, 2);
+  });
+
   test(
     'Focus pace and font use Kotlin device defaults, the ceiling also limits subsequent books',
     () async {

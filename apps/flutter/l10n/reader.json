@@ -311,6 +311,10 @@
     "en": "Earlier edition",
     "es": "Edición anterior"
   },
+  "clientEarlierPassages": {
+    "en": "Earlier passages",
+    "es": "Pasajes anteriores"
+  },
   "clientEditProvider": {
     "en": "Edit provider",
     "es": "Editar proveedor"
@@ -603,10 +607,6 @@
     "en": "New administrator key",
     "es": "Nueva clave de administrador"
   },
-  "clientNextPassage": {
-    "en": "Next passage",
-    "es": "Pasaje siguiente"
-  },
   "clientNextSentence": {
     "en": "Next sentence",
     "es": "Frase siguiente"
@@ -806,10 +806,6 @@
   "clientPreparationStarted": {
     "en": "Preparation started",
     "es": "Preparación iniciada"
-  },
-  "clientPreviousPassage": {
-    "en": "Previous passage",
-    "es": "Pasaje anterior"
   },
   "clientPreviousSentence": {
     "en": "Previous sentence",

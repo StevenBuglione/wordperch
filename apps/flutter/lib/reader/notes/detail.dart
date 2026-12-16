@@ -1,4 +1,5 @@
 import '../study/entry_controls.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
@@ -196,11 +197,30 @@ class NoteContent extends StatelessWidget {
   });
   final NoteFacts n;
   final NoteCatalog catalog;
+
   final VoidCallback? read;
   final ValueChanged<String?>? ask;
   final ValueChanged<String> tag;
   final ValueChanged<Json> related;
   final bool split;
+
+  // A read-only SelectableText exposes an empty disabled textbox on the web.
+  // Keep the selection gestures and provide the same note text to browsers.
+  Widget _selectable(
+    String value, {
+    required TextStyle style,
+    bool heading = false,
+  }) {
+    return Semantics(
+      container: true,
+      header: heading,
+      headingLevel: heading ? 2 : null,
+      excludeSemantics: kIsWeb,
+      label: kIsWeb ? value : null,
+      child: SelectableText(value, style: style),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context),
@@ -282,25 +302,23 @@ class NoteContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: tv ? 26 : 18,
         children: [
-          Semantics(
-            header: true,
-            child: SelectableText(
-              title,
-              style: type(
-                (title.length > 180
-                        ? 21
-                        : split
-                        ? 30
-                        : 27) *
-                    k,
-                book: true,
-                height: 1.28,
-                color: t.ink,
-              ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),
-            ),
+          _selectable(
+            title,
+            heading: true,
+            style: type(
+              (title.length > 180
+                      ? 21
+                      : split
+                      ? 30
+                      : 27) *
+                  k,
+              book: true,
+              height: 1.28,
+              color: t.ink,
+            ).copyWith(fontStyle: emphasis ? FontStyle.italic : null),
           ),
           if (body.isNotEmpty && body != title)
-            SelectableText(
+            _selectable(
               body,
               style: type(18 * k, height: 1.48, color: t.secondary),
             ),
@@ -315,7 +333,7 @@ class NoteContent extends StatelessWidget {
                   start: BorderSide(color: t.secondary, width: 3),
                 ),
               ),
-              child: SelectableText(
+              child: _selectable(
                 quote,
                 style: type(
                   19 * k,

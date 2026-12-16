@@ -1004,6 +1004,7 @@ class ReaderStrings {
   String get clientDropCaps => _language == 'es' ? "Letras capitulares" : kDebugMode && _language == 'en-XA' ? "⟦Đŕöþ çåþš ŏñé⟧" : "Drop caps";
   String get clientEachReaderSignsInSeparately => _language == 'es' ? "Cada lector inicia sesión por separado." : kDebugMode && _language == 'en-XA' ? "⟦Éåçĥ ŕéåđéŕ šîĝñš îñ šéþåŕåţéļý. ŏñé ţŵŏ ţĥ⟧" : "Each reader signs in separately.";
   String get clientEarlierEdition => _language == 'es' ? "Edición anterior" : kDebugMode && _language == 'en-XA' ? "⟦Éåŕļîéŕ éđîţîöñ ŏñé⟧" : "Earlier edition";
+  String get clientEarlierPassages => _language == 'es' ? "Pasajes anteriores" : kDebugMode && _language == 'en-XA' ? "⟦Éåŕļîéŕ þåššåĝéš ŏñé ţ⟧" : "Earlier passages";
   String get clientEditProvider => _language == 'es' ? "Editar proveedor" : kDebugMode && _language == 'en-XA' ? "⟦Éđîţ þŕöʋîđéŕ ŏñé⟧" : "Edit provider";
   String get clientEligibleModelsCanReadImagesAndReply => _language == 'es' ? "Los modelos compatibles pueden leer imágenes y responder con texto. Este inicio de sesión no permite conversar por voz en directo ni generar imágenes." : kDebugMode && _language == 'en-XA' ? "⟦Éļîĝîƀļé ɱöđéļš çåñ ŕéåđ îɱåĝéš åñđ ŕéþļý îñ ţéхţ. Ļîʋé ʋöîçé åñđ îɱåĝé ĝéñéŕåţîöñ åŕé ûñåʋåîļåƀļé ţĥŕöûĝĥ ţĥîš šîĝñ-îñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éî⟧" : "Eligible models can read images and reply in text. Live voice and image generation are unavailable through this sign-in.";
   String get clientEmail => _language == 'es' ? "Correo electrónico" : kDebugMode && _language == 'en-XA' ? "⟦Éɱåîļ ŏñ⟧" : "Email";
@@ -1077,7 +1078,6 @@ class ReaderStrings {
   String get clientMoreBooks => _language == 'es' ? "Más libros" : kDebugMode && _language == 'en-XA' ? "⟦Ṁöŕé ƀööķš ŏñé⟧" : "More books";
   String get clientNeverAPaidModelWhateverCreditYour => _language == 'es' ? "Nunca se usará un modelo de pago, sea cual sea el saldo de tu clave. Los modelos gratuitos pueden conservar y usar lo que envíes." : kDebugMode && _language == 'en-XA' ? "⟦Ñéʋéŕ å þåîđ ɱöđéļ, ŵĥåţéʋéŕ çŕéđîţ ýöûŕ ķéý ĥåš. Ƒŕéé ɱöđéļš ɱåý ķééþ åñđ ûšé ŵĥåţ ýöû šéñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх⟧" : "Never a paid model, whatever credit your key has. Free models may keep and use what you send.";
   String get clientNewAdministratorKey => _language == 'es' ? "Nueva clave de administrador" : kDebugMode && _language == 'en-XA' ? "⟦Ñéŵ åđɱîñîšţŕåţöŕ ķéý ŏñé ţŵ⟧" : "New administrator key";
-  String get clientNextPassage => _language == 'es' ? "Pasaje siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ þåššåĝé ŏñé⟧" : "Next passage";
   String get clientNextSentence => _language == 'es' ? "Frase siguiente" : kDebugMode && _language == 'en-XA' ? "⟦Ñéхţ šéñţéñçé ŏñé⟧" : "Next sentence";
   String get clientNoAIAccountIsConnected => _language == 'es' ? "No hay ninguna cuenta de IA conectada." : kDebugMode && _language == 'en-XA' ? "⟦Ñö ÅÎ åççöûñţ îš çöññéçţéđ. ŏñé ţŵŏ⟧" : "No AI account is connected.";
   String get clientNoActiveKeys => _language == 'es' ? "No hay claves activas." : kDebugMode && _language == 'en-XA' ? "⟦Ñö åçţîʋé ķéýš. ŏñé⟧" : "No active keys.";
@@ -1128,7 +1128,6 @@ class ReaderStrings {
   String get clientPreparationJobs => _language == 'es' ? "Tareas de preparación" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ ĵöƀš ŏñé ţ⟧" : "Preparation jobs";
   String get clientPreparationScheduled => _language == 'es' ? "Preparación programada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šçĥéđûļéđ ŏñé ţŵ⟧" : "Preparation scheduled";
   String get clientPreparationStarted => _language == 'es' ? "Preparación iniciada" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéþåŕåţîöñ šţåŕţéđ ŏñé ţŵ⟧" : "Preparation started";
-  String get clientPreviousPassage => _language == 'es' ? "Pasaje anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš þåššåĝé ŏñé ţ⟧" : "Previous passage";
   String get clientPreviousSentence => _language == 'es' ? "Frase anterior" : kDebugMode && _language == 'en-XA' ? "⟦Þŕéʋîöûš šéñţéñçé ŏñé ţ⟧" : "Previous sentence";
   String get clientPublicSigningKey => _language == 'es' ? "Clave pública de firma" : kDebugMode && _language == 'en-XA' ? "⟦Þûƀļîç šîĝñîñĝ ķéý ŏñé ţ⟧" : "Public signing key";
   String get clientReadFurtherOnAnotherDevice => _language == 'es' ? "¿Has leído más en otro dispositivo?" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéåđ ƒûŕţĥéŕ öñ åñöţĥéŕ đéʋîçé? ŏñé ţŵŏ ţ⟧" : "Read further on another device?";

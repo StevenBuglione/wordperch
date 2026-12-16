@@ -4,16 +4,27 @@ import '../../data/api.dart';
 import '../../domain/study_page.dart';
 import '../../kit.dart';
 import '../components.dart';
+import 'evidence_people.dart';
 import 'layout.dart';
 import 'place.dart';
 
 const _categories = {
-  'Timeline': 'Timeline',
-  'Contrast': 'Earlier',
-  'Characters': 'People',
-  'Connections': 'Together',
-  'Highlights': 'Highlights',
+  'Timeline',
+  'Contrast',
+  'Characters',
+  'Connections',
+  'Highlights',
 };
+
+String _categoryLabel(ReaderStrings w, String kind) => switch (kind) {
+  'Timeline' => w.studyEvidenceTimeline,
+  'Contrast' => w.studyEvidenceContrast,
+  'Characters' => w.studyEvidencePeople,
+  'Connections' => w.studyEvidenceTogether,
+  'Highlights' => w.studyEvidenceHighlights,
+  _ => w.studyPassage,
+};
+
 final _part = RegExp(r'[\p{L}\p{N}]', unicode: true);
 Iterable<Match> _mentions(String quote, String name) sync* {
   if (name.trim().isEmpty) return;
@@ -29,12 +40,15 @@ class EvidenceIndex {
   EvidenceIndex(StudyPage page) {
     for (final b in page.blocks) {
       final k = b['kind'] as String;
-      if (_categories.containsKey(k)) {
-        groups.putIfAbsent(
-          k,
-          () => (b['sources'] as List).cast<int>().toSet().toList()..sort(),
-        );
-      }
+      if (!_categories.contains(k) || groups.containsKey(k)) continue;
+      final sources =
+          (b['sources'] as List)
+              .cast<int>()
+              .where((i) => i >= 0 && i < page.sources.length)
+              .toSet()
+              .toList()
+            ..sort();
+      if (sources.isNotEmpty) groups[k] = sources;
     }
     for (final i in groups['Characters'] ?? const <int>[]) {
       final source = page.sources[i];
@@ -57,11 +71,55 @@ class Evidence extends StatefulWidget {
   final Json source;
   final ValueChanged<Json> read;
   @override
-  State<Evidence> createState() => _EvidenceState();
+  State<Evidence> createState() => EvidenceState();
 }
 
-class _EvidenceState extends State<Evidence> {
+class EvidenceState extends State<Evidence> {
   late final index = EvidenceIndex(widget.page);
+  final readButton = FocusNode(debugLabel: 'Study passage');
+  Size? viewport;
+
+  @override
+  void dispose() {
+    readButton.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    if (viewport != size && group != 'source') reveal();
+    viewport = size;
+  }
+
+  int _revision = 0;
+
+  Future<void> reveal() async {
+    final revision = ++_revision;
+    // A rotation can reparent the card and replace the scroll position.
+    // Wait for the new viewport to lay out before measuring the whole card.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || group == 'source' || revision != _revision) return;
+    if (widget.place.returnToEvidence) {
+      widget.place.returnToEvidence = false;
+      readButton.requestFocus();
+    }
+    final target = readButton.context;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: .86,
+        duration: motion(context, 180),
+      );
+    }
+  }
+
+  void select(VoidCallback change) {
+    setState(change);
+    reveal();
+  }
+
   String get group => index.groups.containsKey(widget.place.category)
       ? widget.place.category
       : 'source';
@@ -83,6 +141,9 @@ class _EvidenceState extends State<Evidence> {
         ? widget.source
         : widget.page.sources[items[at]];
     final tones = Tones.of(context);
+    final w = context.words;
+    final names =
+        (source['names'] as List?)?.cast<String>().toSet() ?? <String>{};
     return Container(
       decoration: BoxDecoration(
         color: tones.surface(context),
@@ -95,65 +156,84 @@ class _EvidenceState extends State<Evidence> {
           if (index.groups.isNotEmpty) ...[
             Options(
               {
-                'source': 'Passage',
-                for (final k in index.groups.keys) k: _categories[k]!,
+                'source': w.studyPassage,
+                for (final k in index.groups.keys) k: _categoryLabel(w, k),
               },
               group,
-              (s) => setState(() => widget.place.category = s),
-              semantics: const {'Contrast': 'Earlier passages'},
+              (s) => select(() => widget.place.category = s),
+              semantics: {'Contrast': w.clientEarlierPassages},
             ),
             gap(14),
           ],
           if (who.isNotEmpty) ...[
-            Options(
-              {for (final n in index.people.keys) n: n},
+            EvidencePeople(
+              index.people,
               person,
-              (s) => setState(
-                () =>
-                    widget.place.person = index.people.keys.toList().indexOf(s),
-              ),
+              (i) => select(() => widget.place.person = i),
             ),
             gap(14),
           ],
-          text(
-            'Chapter ${source['chapter']}',
-            tv ? 23 : 15,
-            color: muted,
-            bold: true,
-          ),
-          gap(12),
-          QuotedLine(source['quote'] as String, who),
-          gap(12),
-          if (items != null && items.length > 1)
-            Row(
-              children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text(
+                      source['highlighted'] == true
+                          ? w.studyChapterYourHighlight(source['chapter'])
+                          : w.studyChapter(source['chapter']),
+                      tv ? 23 : 15,
+                      color: muted,
+                      bold: true,
+                    ),
+                    if (items != null && items.length > 1)
+                      text(
+                        who.isEmpty
+                            ? w.studyMomentNOfM(at + 1, items.length)
+                            : w.studyPassageNOfM(at + 1, items.length),
+                        tv ? 22 : 14,
+                        color: muted,
+                      ),
+                  ],
+                ),
+              ),
+              if (items != null && items.length > 1) ...[
                 IconButton(
-                  tooltip: context.words.clientPreviousPassage,
+                  tooltip: w.studyEarlierPassage,
+                  iconSize: tv ? 32 : 24,
                   onPressed: at == 0
                       ? null
-                      : () => setState(() => offsets[key] = at - 1),
+                      : () => select(() => offsets[key] = at - 1),
                   icon: const Icon(Icons.chevron_left),
                 ),
-                Expanded(
-                  child: text(
-                    '${at + 1} of ${items.length}',
-                    tv ? 23 : 15,
-                    align: TextAlign.center,
-                  ),
-                ),
                 IconButton(
-                  tooltip: context.words.clientNextPassage,
+                  tooltip: w.studyLaterPassage,
+                  iconSize: tv ? 32 : 24,
                   onPressed: at == items.length - 1
                       ? null
-                      : () => setState(() => offsets[key] = at + 1),
+                      : () => select(() => offsets[key] = at + 1),
                   icon: const Icon(Icons.chevron_right),
                 ),
               ],
-            ),
+            ],
+          ),
+          if (group == 'Connections' && names.length >= 2) ...[
+            gap(12),
+            text(w.studyNamedTogether, tv ? 22 : 14, color: muted),
+            text(names.join('  ·  '), tv ? 25 : 16, bold: true),
+          ],
+          gap(12),
+          QuotedLine(source['quote'] as String, who),
+          gap(12),
           action(
-            context.words.studyReadPassage,
+            w.studyReadPassage,
             Icons.menu_book_outlined,
-            () => widget.read(source),
+            () {
+              widget.place.returnToEvidence = group != 'source';
+              widget.read(source);
+            },
+            focusNode: readButton,
             tv: tv,
             flat: true,
           ),
