@@ -9,6 +9,8 @@ import 'operation.g.dart';
 import 'paired_routes.dart';
 export 'operation.g.dart';
 
+part 'task_events.dart';
+
 typedef Json = Map<String, dynamic>;
 String operationId() {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';

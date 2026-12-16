@@ -35,6 +35,13 @@ def verify(engine, width, height):
             page.reload()
             accessible(page)
             expect(button(page, "Don’t include The Lantern")).to_be_visible()
+            # The other session changes this thread while its screen stays
+            # open. No question or model request is needed for this event.
+            changed = "Return ferry"
+            wp.request(path, method="PATCH", body=dict(title=changed), session=reader)
+            expect(page.get_by_role('banner', name=re.compile('^'+changed+r'\b'))).to_be_visible()
+            wp.request(path, method="PATCH", body=dict(title=title), session=reader)
+            expect(page.get_by_role('banner', name=re.compile('^'+title+r'\b'))).to_be_visible()
             click(page, "Don’t include The Lantern")
             click(page, "Choose a model")
             click(page, "Close")
@@ -48,7 +55,7 @@ def verify(engine, width, height):
             assert not wp.request(base, session=reader)[0].get("threads")
             assert writes == ["PATCH", "PATCH", "DELETE"], writes
             assert not errors, errors
-            print(engine.name, "reader history, pin, reload, context, unpin and delete passed", flush=True)
+            print(engine.name, "reader history, pin, reload, streamed title, context, unpin and delete passed", flush=True)
         except Exception:
             print(page.locator("body").aria_snapshot()[-900:], flush=True)
             raise

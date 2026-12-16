@@ -26,7 +26,9 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 The shipping reader and frozen Playground have different entry points. Chats in the reader groups saved conversations by pin and date. The Playground keeps its Ask design. Starting a new chat opens an empty draft. Opening a reader link never submits its question. The context chip uses the current book and chapter or the thread’s last saved book context. Removing it leaves the previous messages intact. The paired display keeps the context in a single row with the input and model picker. Use the remote to select the field, then submit from the keyboard.
 
-Run `tests/integration/flutter_chats.py` to pin, reopen, reload, unpin and remove one synthetic thread. The test only permits PATCH and DELETE on that thread. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
+The per-session activity feed follows the existing newline-delimited task endpoint. A reconnect refreshes the list before reopening the stream, backing off from one second to 30 seconds. A signed-out or unsupported account stops the loop. The stream, partial answers and latest 50 completed tasks are discarded with the session. A thread opened during an answer merges saved turns with concurrent events by ID. Retries of interrupted sends use the same operation ID when the question, model and context are unchanged.
+
+Run `tests/integration/flutter_chats.py` to pin, reopen, reload, observe a title changed from another session, unpin and remove one synthetic thread. The browser only permits PATCH and DELETE on that thread. `test/reader_feed_test.dart` uses synthetic events for answers, citations, task labels and reconnection. `test/reader_chats_test.dart` exercises the composer and existing message payloads at the 12 reference sizes with synthetic responses.
 
 ## Model selection and free models
 
@@ -210,7 +212,7 @@ Settings opens the server-backed preferences, data counts, AI reading log, admin
 - `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. A wide screen can hide the note list during browsing or writing. The TV can send a passage to the signed-in reader’s drafts.
 - `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. Offline persistence of grades is still outstanding.
 - `data/notebook.dart` provides draft handoff, history restoration, review, suggestions and placement. The synthetic contract probe verifies a paired TV draft completed on the phone, revision conflicts, stale grades and device revocation. The two editor paths have layout and input tests including the landscape keyboard.
-- `ask_controller.dart` uses the server’s conversation service. Opening the page requests no generation. Qualification of provider sign-in, model execution, streaming, voice and rich answers remains separate.
+- `ask_controller.dart` uses the server’s conversation service. Opening the page requests no generation. Qualification of provider sign-in, model execution, voice and rich answers remains separate.
 
 The first connected build is an integration checkpoint. Keep the Kotlin clients available for reading and rollback while parity, physical devices, downloads, offline recovery, account management, setup and administration are still in progress.
 

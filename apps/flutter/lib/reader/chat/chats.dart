@@ -1,3 +1,4 @@
+import '../../data/task_feed.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -11,10 +12,12 @@ class Chats extends StatefulWidget {
   const Chats(
     this.remote, {
     required this.active,
+    this.feed,
     required this.open,
     super.key,
   });
   final Conversations remote;
+  final TaskFeed? feed;
   final bool active;
   final Future<void> Function(String?) open;
   @override
@@ -24,6 +27,14 @@ class Chats extends StatefulWidget {
 class _ChatsState extends State<Chats> {
   final scroll = ScrollController();
   Timer? timer;
+  StreamSubscription<Json>? subscription;
+  Timer? debounce;
+  void event(Json e) {
+    if (!mounted || !widget.active || writing || e['type'] == 'message') return;
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 120), reload);
+  }
+
   int request = 0;
   bool writing = false;
   List<Json>? rows;
@@ -33,6 +44,7 @@ class _ChatsState extends State<Chats> {
   @override
   void initState() {
     super.initState();
+    subscription = widget.feed?.conversation.listen(event);
     reload();
   }
 
@@ -51,11 +63,13 @@ class _ChatsState extends State<Chats> {
   void cancel() {
     request++;
     timer?.cancel();
+    debounce?.cancel();
   }
 
   @override
   void dispose() {
     cancel();
+    subscription?.cancel();
     scroll.dispose();
     super.dispose();
   }
@@ -73,7 +87,9 @@ class _ChatsState extends State<Chats> {
       Map<String, Json> jobs = {};
       if (live) {
         try {
-          jobs = await widget.remote.tasks();
+          jobs = widget.feed?.connected == true
+              ? widget.feed!.state.tasks
+              : await widget.remote.tasks();
         } catch (_) {
           /* The server's preview is still usable. */
         }
@@ -87,7 +103,7 @@ class _ChatsState extends State<Chats> {
       });
       if (live) {
         timer = Timer.periodic(const Duration(seconds: 1), (tick) {
-          if (tick.tick == 3) {
+          if (tick.tick % 3 == 0 && widget.feed?.connected != true) {
             reload();
           } else {
             setState(() => now = DateTime.now().millisecondsSinceEpoch);

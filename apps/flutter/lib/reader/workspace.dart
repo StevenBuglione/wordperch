@@ -342,6 +342,7 @@ class _Workspace extends State<Workspace> {
     Destination.ask => Chats(
       Conversations(session.api, session.reader.id),
       active: selected == Destination.ask,
+      feed: session.activity,
       open: openChat,
     ),
     Destination.notebook => NotebookViews(

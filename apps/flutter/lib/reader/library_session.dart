@@ -1,3 +1,5 @@
+import '../data/conversations.dart';
+import '../data/task_feed.dart';
 import '../data/reader_fonts.dart';
 import '../data/offline/font_cache.dart';
 import '../data/shelf_repository.dart';
@@ -76,6 +78,12 @@ class LibrarySession extends ChangeNotifier {
       ..start();
   }
 
+  TaskFeed? _feed;
+  TaskFeed? get activity {
+    if (_disposed || offline || !reader.canAsk) return null;
+    return _feed ??= TaskFeed(Conversations(api, reader.id))..start();
+  }
+
   final Access access;
   final ReaderIdentity reader;
   Api get api => access.api;
@@ -136,6 +144,7 @@ class LibrarySession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _feed?.dispose();
     cancelReconnect?.call();
     downloads?.dispose();
     tv?.dispose();

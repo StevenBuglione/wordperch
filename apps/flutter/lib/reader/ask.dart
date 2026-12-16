@@ -3,10 +3,9 @@ import '../data/free_models.dart';
 import 'chat/terms.dart';
 import 'chat/model_menu.dart';
 import 'package:flutter/material.dart';
-import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
-import '../data/discovery.dart';
+import 'chat/transcript.dart';
 import '../kit.dart';
 import 'ask_controller.dart';
 import 'components.dart';
@@ -36,6 +35,7 @@ class AskPage extends StatefulWidget {
 class _AskPage extends State<AskPage> {
   late final controller = AskController(
     Conversations(widget.session.api, widget.session.reader.id),
+    feed: widget.session.activity,
   );
   @override
   void initState() {
@@ -75,13 +75,15 @@ class _AskPage extends State<AskPage> {
     }
   }
 
-  Future<void> send() async {
-    if (_dialog || controller.busy || controller.draft.text.trim().length < 2) {
+  Future<void> send([String? prompt]) async {
+    if (_dialog ||
+        controller.busy ||
+        (prompt ?? controller.draft.text).trim().length < 2) {
       return;
     }
     if (controller.selected?.enabled != true) return models();
     FocusManager.instance.primaryFocus?.unfocus();
-    await controller.send(consent: consent);
+    await controller.send(consent: consent, question: prompt);
     if (mounted && controller.thread != null) {
       widget.onThread?.call(controller.thread!['id'] as String);
     }
@@ -175,21 +177,9 @@ class _AskPage extends State<AskPage> {
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 760),
-                              child: m.messages.isEmpty
+                              child: m.messages.isEmpty && !m.responding
                                   ? _EmptyChat(m, tv)
-                                  : ListView.builder(
-                                      keyboardDismissBehavior:
-                                          ScrollViewKeyboardDismissBehavior
-                                              .onDrag,
-                                      reverse: true,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      itemCount: m.messages.length,
-                                      itemBuilder: (_, i) => _Turn(
-                                        m.messages[m.messages.length - 1 - i],
-                                      ),
-                                    ),
+                                  : Transcript(m, send),
                             ),
                           ),
                         ),
@@ -246,36 +236,6 @@ class _EmptyChat extends StatelessWidget {
           color: muted,
         ),
       ],
-    );
-  }
-}
-
-class _Turn extends StatelessWidget {
-  const _Turn(this.message);
-  final Json message;
-  @override
-  Widget build(BuildContext context) {
-    final reader = message['role'] == 'reader';
-    return Align(
-      alignment: reader ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 12),
-        decoration: reader
-            ? pane(radius: 22, fill: Tones.of(context).surface(context))
-            : null,
-        padding: reader ? const EdgeInsets.all(15) : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final p in items(message, 'parts'))
-              if (p['type'] == 'text' && p['text'] is String)
-                SelectableText(
-                  p['text'] as String,
-                  style: type(18, height: 1.5, color: Tones.of(context).ink),
-                ),
-          ],
-        ),
-      ),
     );
   }
 }

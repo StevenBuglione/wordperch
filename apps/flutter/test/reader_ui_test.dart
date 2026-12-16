@@ -73,6 +73,7 @@ Api fixture({
       final path = r.url.path
           .substring('/api/v2/'.length)
           .replaceFirst(RegExp('^display/'), '');
+      if (path == 'me/ai/tasks') return http.Response('', 404);
       if (path.endsWith('cover') || path.startsWith('covers/')) {
         return http.Response('', 404);
       }

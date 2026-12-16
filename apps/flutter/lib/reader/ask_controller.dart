@@ -1,3 +1,4 @@
+import '../data/task_feed.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -9,7 +10,67 @@ import '../data/discovery.dart';
 import 'components.dart';
 
 class AskController extends ChangeNotifier {
-  AskController(this.remote);
+  AskController(this.remote, {this.feed}) {
+    _events = feed?.conversation.listen(_event);
+  }
+  final TaskFeed? feed;
+  StreamSubscription<Json>? _events;
+  String? _opening;
+  int _changes = 0;
+  Json? _newThread;
+
+  void _event(Json e) {
+    if (_closed) return;
+    final id = thread?['id'] ?? _opening;
+    if (id == null) return;
+    if (e['type'] == 'connected') {
+      if (!busy && thread != null) unawaited(load(id as String, update: true));
+      return;
+    }
+    if (e['type'] == 'thread') {
+      final patch = e['thread'] as Json;
+      if (patch['id'] != id) return;
+      _changes++;
+      _newThread = patch;
+      if (thread != null) {
+        thread = patch;
+        _poll?.cancel();
+        if (responding) _schedule();
+      }
+    } else if (e['type'] == 'message') {
+      final row = e['message'] as Json;
+      if (row['thread'] != id || row['id'] == null) return;
+      if (!messages.any((m) => m['id'] == row['id'])) _merge([row]);
+    } else {
+      return;
+    }
+    _publish();
+  }
+
+  void _merge(List<Json> page) {
+    // An event can beat the response to GET or POST. Keep each id once,
+    // preserving server order for messages with the same timestamp.
+    final ids = page.map((v) => v['id']).toSet();
+    final extra = messages.where((v) => !ids.contains(v['id'])).toList();
+    if (page.length == 1 &&
+        messages.isNotEmpty &&
+        extra.length == messages.length) {
+      messages = [...messages, ...page];
+    } else {
+      messages = [...page, ...extra];
+    }
+    if (extra.isNotEmpty) {
+      final indexed = messages.indexed.toList()
+        ..sort((a, b) {
+          final at = (a.$2['createdAt'] as int? ?? 0).compareTo(
+            b.$2['createdAt'] as int? ?? 0,
+          );
+          return at == 0 ? a.$1.compareTo(b.$1) : at;
+        });
+      messages = indexed.map((i) => i.$2).toList();
+    }
+  }
+
   final Conversations remote;
   final draft = TextEditingController();
   ChatModels? _catalog;
@@ -79,6 +140,7 @@ class AskController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _events?.cancel();
     _poll?.cancel();
     draft.dispose();
     super.dispose();
@@ -88,6 +150,8 @@ class AskController extends ChangeNotifier {
     if (busy) return;
     _generation++;
     _poll?.cancel();
+    _opening = null;
+    _newThread = null;
     thread = null;
     _picked = null;
     messages = [];
@@ -132,18 +196,25 @@ class AskController extends ChangeNotifier {
   void _schedule() {
     _poll?.cancel();
     final id = thread!['id'] as String;
-    _poll = Timer(const Duration(seconds: 2), () => load(id, update: true));
+    _poll = Timer(
+      Duration(seconds: feed?.connected == true ? 15 : 2),
+      () => load(id, update: true),
+    );
   }
 
-  void _apply(Json page) {
-    thread = page['thread'] as Json;
-    messages = items(page, 'messages');
+  void _apply(Json page, int version) {
+    thread = version != _changes && _newThread != null
+        ? _newThread
+        : page['thread'] as Json;
+    _merge(items(page, 'messages'));
     if (responding) _schedule();
   }
 
   Future<void> load(String id, {bool update = false}) async {
     if (busy || _closed) return;
     final current = ++_generation;
+    final version = _changes;
+    if (!update) _opening = id;
     _poll?.cancel();
     error = null;
     if (!update) {
@@ -160,9 +231,12 @@ class AskController extends ChangeNotifier {
         _last = null;
         _picked = null;
       }
-      _apply(page);
+      _apply(page, version);
     } catch (e) {
-      if (current == _generation) error = humanError(e);
+      if (current == _generation) {
+        error = humanError(e);
+        if (!_closed && responding) _schedule();
+      }
     } finally {
       if (current == _generation) {
         busy = false;
@@ -171,9 +245,12 @@ class AskController extends ChangeNotifier {
     }
   }
 
-  Future<void> send({required Future<bool> Function() consent}) async {
+  Future<void> send({
+    required Future<bool> Function() consent,
+    String? question,
+  }) async {
     final model = selected;
-    final prompt = draft.text.trim();
+    final prompt = (question ?? draft.text).trim();
     if (busy ||
         responding ||
         prompt.length < 2 ||
@@ -186,7 +263,9 @@ class AskController extends ChangeNotifier {
     _publish();
     try {
       if (model.free && !await consent()) return;
-      if (_closed || draft.text.trim() != prompt || selected?.id != model.id) {
+      if (_closed ||
+          question == null && draft.text.trim() != prompt ||
+          selected?.id != model.id) {
         return;
       }
       thread ??= await remote.create(book?.id, model);
@@ -203,16 +282,26 @@ class AskController extends ChangeNotifier {
           mapEquals(old.context, attachment);
       final op = same ? old.op : const Uuid().v4();
       _last = (id: id, text: prompt, model: model, op: op, context: attachment);
-      await remote.send(id, prompt, op, model, [?attachment]);
+      final version = _changes;
+      final sent = await remote.send(id, prompt, op, model, [?attachment]);
       if (_closed) return;
       _last = null;
-      draft.clear();
+      if (question == null) draft.clear();
+      if (sent['message'] case final Json row) {
+        if (version == _changes && sent['thread'] is Json) {
+          thread = sent['thread'] as Json;
+        }
+        if (!messages.any((v) => v['id'] == row['id'])) _merge([row]);
+        _publish();
+      }
+      final before = _changes;
       final page = await remote.load(id);
-      if (!_closed) _apply(page);
+      if (!_closed) _apply(page, before);
     } catch (e) {
       error = humanError(e);
     } finally {
       busy = false;
+      if (!_closed && responding) _schedule();
       _publish();
     }
   }
@@ -224,11 +313,23 @@ class AskController extends ChangeNotifier {
     busy = true;
     _publish();
     try {
-      thread = await remote.stop(thread!['id'] as String);
+      final id = thread!['id'] as String;
+      final live = thread!['liveTask'] as String;
+      if (feed == null) {
+        thread = await remote.stop(id);
+      } else {
+        await feed!.cancelTask(live);
+      }
+      if (!_closed) {
+        final version = _changes;
+        final page = await remote.load(id);
+        if (!_closed) _apply(page, version);
+      }
     } catch (e) {
       error = humanError(e);
     } finally {
       busy = false;
+      if (!_closed && responding) _schedule();
       _publish();
     }
   }

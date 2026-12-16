@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +61,7 @@ void main() {
           final p = r.url.path;
           if (!p.contains('/ai/')) return null;
           requests.add(p);
+          if (p.endsWith('/tasks')) return http.Response('', 404);
           if (r.method != 'GET') writes.add(jsonDecode(r.body) as Json);
           if (p.endsWith('/threads')) {
             return ok({
