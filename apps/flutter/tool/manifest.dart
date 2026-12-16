@@ -8,6 +8,7 @@ void main() {
       'displays': {
         for (final d in Display.values) d.name: [d.label, d.w, d.h],
       },
+      'groups': {for (final dest in stops.keys) dest.name: dest.area.label},
       'scenes': {
         for (final s in Scene.values) s.name: [s.label, s.image, s.hint],
         for (final e in stops.entries)

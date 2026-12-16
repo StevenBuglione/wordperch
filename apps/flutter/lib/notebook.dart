@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import 'app/destination.dart';
+import 'app/navigation.dart';
 import 'package:flutter/material.dart';
 import 'books.dart';
 import 'kit.dart';
@@ -101,6 +104,18 @@ class _NotebookState extends State<Notebook> {
         ),
         option(
           context,
+          'Review suggestions',
+          Icons.auto_awesome_outlined,
+          () => context.read<AppNavigation>().go(Destination.suggestions),
+        ),
+        option(
+          context,
+          'Earlier drafts',
+          Icons.history,
+          () => context.read<AppNavigation>().go(Destination.revisions),
+        ),
+        option(
+          context,
           'Larger body',
           Icons.text_fields,
           () => setState(() => large = !large),
@@ -125,6 +140,18 @@ class _NotebookState extends State<Notebook> {
           Icons.library_books_outlined,
           () => setState(() => book = null),
           selected: book == null,
+        ),
+        option(
+          context,
+          'Highlights',
+          Icons.highlight,
+          () => context.read<AppNavigation>().go(Destination.highlights),
+        ),
+        option(
+          context,
+          'Saved study',
+          Icons.bookmark_outline,
+          () => context.read<AppNavigation>().go(Destination.savedView),
         ),
         for (final id in data.notes.map((n) => n.book).toSet())
           option(

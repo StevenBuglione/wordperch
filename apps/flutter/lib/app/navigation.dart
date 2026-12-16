@@ -34,7 +34,9 @@ class Visit {
   Branch? get chrome => switch (target) {
     Destination.home || Destination.fresh || Destination.mix => Branch.home,
     Destination.libraryPage => Branch.library,
-    Destination.sceneAsk || Destination.sceneChat => Branch.ask,
+    Destination.chats ||
+    Destination.sceneAsk ||
+    Destination.sceneChat => Branch.ask,
     Destination.books || Destination.editor => Branch.notes,
     _ => null,
   };
@@ -86,6 +88,16 @@ class AppNavigation extends ChangeNotifier {
     }
   }
 
+  bool returnTo(Destination target) {
+    final path = _path(active);
+    final index = path.lastIndexWhere((v) => v.target == target);
+    if (index < 0) return false;
+    path.removeRange(index + 1, path.length);
+    _restore();
+    _changed();
+    return true;
+  }
+
   void back() {
     final path = _path(active);
     if (path.length > 1) {
@@ -125,6 +137,8 @@ class AppNavigation extends ChangeNotifier {
     Destination.along,
     Destination.listen,
     Destination.player,
+    Destination.drive,
+    Destination.wrist,
   };
   // Selecting a different mode replaces the current reader. One Back still returns to the book.
   void readerMode(Destination mode, {int? chapter, int? word}) {
@@ -151,6 +165,7 @@ class AppNavigation extends ChangeNotifier {
   }
 
   void go(Destination target, {int? id, String? key, bool playing = false}) {
+    if (target == Destination.bookMenu && id != null) data.choose(id);
     if (target == Destination.libraryPage) {
       select(Branch.library);
       return;
@@ -186,6 +201,7 @@ class AppNavigation extends ChangeNotifier {
 
   void reset(Scene scene, {Destination? target, int id = 0}) {
     _revision++;
+    data.quiz.sample(target ?? Destination.home);
     if (target == Destination.series && id == 0) id = 15;
     if (target == Destination.podcast && id == 0) id = 3;
     _stacks.clear();
@@ -212,7 +228,14 @@ class AppNavigation extends ChangeNotifier {
     }
     final root = _path(active).first;
     if (target != null && target != root.target) {
-      go(target, id: id);
+      final reviewId = id != 0
+          ? id
+          : switch (target) {
+              Destination.scenePassage || Destination.sceneEntry => 2,
+              Destination.scenePerson || Destination.sceneLore => 1,
+              _ => id,
+            };
+      go(target, id: reviewId);
     } else if (root.scene != scene && target == null) {
       open(scene);
     } else {

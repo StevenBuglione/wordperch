@@ -1,3 +1,4 @@
+import '../accounts/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -21,7 +22,8 @@ class PageText extends StatelessWidget {
             : d.split
             ? 25.0
             : 21.0) +
-        prefs.font * 3;
+        prefs.font * 3 +
+        (context.select<Profile, bool>((p) => p.on('Larger type')) ? 4 : 0);
     final style = type(
       size,
       book: prefs.face == 0,

@@ -1,3 +1,6 @@
+import 'features/notebook/note.dart';
+export 'features/notebook/note.dart';
+import 'features/study/practice_session.dart';
 import 'catalog/samples.dart';
 import 'features/library/catalog_index.dart';
 import 'features/library/reading_list.dart';
@@ -7,7 +10,6 @@ export 'catalog/samples.dart' show chapters;
 import 'domain/book.dart';
 import 'catalog/sample_books.dart';
 export 'domain/book.dart';
-import 'package:flutter/material.dart';
 
 const passage =
     'Mara traced the tide lines on the map, counting the hours as her mother had taught her.';
@@ -32,21 +34,9 @@ final excerpts = [
 
 final books = sampleBooks;
 
-class Note {
-  Note(String name, String content, [this.book = 0])
-    : title = TextEditingController(text: name),
-      body = TextEditingController(text: content);
-  final TextEditingController title, body;
-  final int book;
-  bool favorite = false;
-  void dispose() {
-    title.dispose();
-    body.dispose();
-  }
-}
-
 class Session {
   int book = 0, wpm = 350;
+  final quiz = QuizSession();
   final reading = ReadingList.sample(books);
   late final catalog = CatalogIndex(books, recordings, [
     ...recentBooks,
@@ -90,16 +80,27 @@ class Session {
   String prompt = question, answer = reply, model = 'Sonnet 5.5';
   int? contextBook = 0;
   final notes = [
-    Note('A promise kept', insight)..favorite = true,
+    Note('A promise kept', insight, 0, 6, quote)..favorite = true,
     Note(
       'A map that tells time',
       'Elin’s marks count the hours left before the crossing closes.',
+      0,
+      7,
+      passage,
     ),
-    Note('The pull of the Moon', 'Compare this with Mara’s deadline.', 3),
+    Note(
+      'The pull of the Moon',
+      'Compare this with Mara’s deadline.',
+      3,
+      1,
+      books[3].line,
+    ),
     Note(
       'The silent lighthouse',
       'Why does losing the light bring her back?',
       1,
+      1,
+      books[1].line,
     ),
     Note('One last harvest', 'Every tree has its own memory.', 2),
     Note(
@@ -142,6 +143,7 @@ class Session {
     for (final m in _search.values) {
       m.dispose();
     }
+    quiz.dispose();
     reading.dispose();
     for (final note in notes) {
       note.dispose();

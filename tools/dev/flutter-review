@@ -23,10 +23,11 @@ baseline() {
   export WP_CHAT_PREVIEW=journeys WP_ASK_STEPS=0,6 WP_NOTE_STEPS=0,1
   unset WP_REVIEW_FRAMES
   local journeys
-  journeys="$(cd "$app" && dart run tool/manifest.dart | python3 -c 'import json,sys; print(",".join(v[1][:-5].upper() for v in json.load(sys.stdin)["scenes"].values() if v[1].endswith("-dark")))')"
+  journeys="$(cd "$app" && dart run tool/manifest.dart | python3 -c 'import json,sys; print(",".join(v[1][:-5].upper() for v in json.load(sys.stdin)["scenes"].values() if v[1].endswith("-dark") and not v[1].startswith("scene_")))')"
   for group in "$journeys" ASK_TOUR NOTEBOOK_TOUR; do
     WP_FLOWS="$group" tools/dev/gradlew :ui:catalog:renderParallel --console=plain
   done
+  WP_CHAT_PREVIEW=1 tools/dev/gradlew :ui:catalog:renderParallel --console=plain
   cd "$app"
   dart run tool/manifest.dart >build/manifest.json
   python3 - "$k/ui/catalog/build/catalog/journeys" <<'PY'
@@ -38,7 +39,10 @@ folder.mkdir(exist_ok=True)
 for display in model["displays"]:
     for scene, (_, image, _) in model["scenes"].items():
         file = display + "-" + image + ".png"
-        shutil.copyfile(Path(sys.argv[1]) / file, folder / file)
+        source = Path(sys.argv[1]) / file
+        if image.startswith("scene_"):
+            source = source.parent.parent / "intelligence" / file.replace("-scene_", "-")
+        shutil.copyfile(source, folder / file)
 PY
   echo "$ref" >build/reference-revision
 }

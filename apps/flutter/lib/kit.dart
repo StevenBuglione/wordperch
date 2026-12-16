@@ -191,7 +191,12 @@ Widget action(
             ),
           if (!only) ...[
             if (icon != null) gap(8),
-            text(name, tv ? 24 : 16, color: ink, bold: primary),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: text(name, tv ? 24 : 16, color: ink, bold: primary),
+              ),
+            ),
             if (arrow)
               Icon(Icons.keyboard_arrow_down_rounded, color: ink, size: 18),
           ],

@@ -1,6 +1,7 @@
+import '../features/accounts/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../ask.dart';
+import '../features/ask/history.dart';
 import '../kit.dart';
 import '../presets.dart';
 import 'destination.dart';
@@ -275,26 +276,7 @@ class _Profile extends StatelessWidget {
     final nav = context.read<AppNavigation>();
     return Press(
       'Reading profile',
-      () => sheet(
-        context,
-        'Reading profile',
-        Column(
-          children: [
-            option(
-              context,
-              'Avery  ·  Sample library',
-              Icons.person_outline,
-              () => nav.select(Branch.home),
-            ),
-            option(
-              context,
-              'Open Notebook',
-              Icons.edit_note,
-              () => nav.select(Branch.notes),
-            ),
-          ],
-        ),
-      ),
+      () => nav.go(Destination.profile),
       Container(
         width: d.couch ? 62 : 44,
         height: d.couch ? 62 : 44,
@@ -306,7 +288,7 @@ class _Profile extends StatelessWidget {
           ),
         ),
         alignment: Alignment.center,
-        child: text('A', d.couch ? 28 : 17),
+        child: text(context.read<Profile>().name[0], d.couch ? 28 : 17),
       ),
     );
   }

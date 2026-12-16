@@ -88,7 +88,22 @@ async function start() {
   model = await (await fetch('manifest.json')).json();
   for (const [id, list, key, initial] of [['device',model.displays,'display',phone?'phone':'web'],['scene',model.scenes,'scene','home']]) {
     const select = $('#' + id);
-    for (const [name,[label]] of Object.entries(list)) select.add(new Option(label,name));
+    // Keep the original eight stops first. Group the expanded catalogue by task.
+    const groups = new Map();
+    for (const [name, [label]] of Object.entries(list)) {
+      if (id === 'device') {
+        select.add(new Option(label, name));
+        continue;
+      }
+      const section = model.groups[name] || 'Overview';
+      if (!groups.has(section)) {
+        const group = document.createElement('optgroup');
+        group.label = section;
+        groups.set(section, group);
+        select.append(group);
+      }
+      groups.get(section).append(new Option(label, name));
+    }
     select.value = Object.hasOwn(list,params.get(key)) ? params.get(key) : initial;
     select.onchange = () => { play(false); show(true,id === 'device'); };
   }

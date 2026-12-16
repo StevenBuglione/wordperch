@@ -123,6 +123,12 @@ class _TitleActions extends StatelessWidget {
       e.name,
       Column(
         children: [
+          option(
+            context,
+            'Book options',
+            Icons.tune,
+            () => nav.go(Destination.bookMenu, id: e.id),
+          ),
           option(context, 'Add a note', Icons.edit_note, () {
             nav.data.contextBook = e.id;
             nav.data.create(e.name, e.book.line);

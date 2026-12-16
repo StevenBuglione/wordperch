@@ -115,6 +115,26 @@ class ReadingTools extends StatelessWidget {
             first: true,
           ),
           text('Before you go', d.sectionSize, bold: true),
+          if (s.book == 0) ...[
+            ToolRow(
+              d,
+              'Catch me up',
+              () => n.go(Destination.scope),
+              icon: Icons.history,
+            ),
+            ToolRow(
+              d,
+              'Quick quiz',
+              () => n.go(Destination.sceneQuiz),
+              icon: Icons.lightbulb_outline,
+            ),
+            ToolRow(
+              d,
+              'Practice',
+              () => n.go(Destination.train),
+              icon: Icons.check_circle_outline,
+            ),
+          ],
           if (s.book == 0)
             ToolRow(
               d,

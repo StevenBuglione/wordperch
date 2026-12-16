@@ -1,10 +1,10 @@
 # Flutter Playground
 
-[Migration plan](../../docs/contributing/flutter-migration.md) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
+[Migration plan](../../docs/contributing/flutter-migration.md) · [Active port #251](https://github.com/StevenBuglione/wordperch/issues/251) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
 
 This is a synthetic, in-memory design comparison. The left pane uses catalog renders from Kotlin commit `0fc2f152`. The right pane runs actual Dart widgets using the same fonts and cover fixtures. The shell scales the selected viewport so both panes fit. Switch to **Flutter** to interact at a larger size, or **Kotlin** to inspect the reference alone. Narrow screens default to Flutter.
 
-Press **Play** to advance through the scene list. Select a scene to jump directly to it. Interacting inside Flutter pauses the tour. Each scene starts from a sample state. Selecting another book or editing a note affects Flutter only. The frozen reference always shows its original sample. Reloading, restarting or changing displays discards the in-memory session. Use fictional text.
+Press **Play** to advance through the scene list. The scene picker groups related tasks. Start with the eight overview scenes, or jump to a specific section. Interacting inside Flutter pauses the tour. Each scene starts from a sample state. Selecting another book or editing a note affects Flutter only. The frozen reference always shows its original sample. Reloading, restarting or changing displays discards the in-memory session. Use fictional text.
 
 For a standalone, size-adaptive window open [the client](http://127.0.0.1:19199/flutter/index.html) after building. Add `?route=series&id=15` for Signal Fire or `?route=find&tv=1` in a TV-sized viewport. Each tab keeps its own history. The [architecture guide](../../docs/contributing/flutter-architecture.md) describes the migration boundaries.
 
@@ -40,7 +40,7 @@ python3 tests/integration/flutter_comparison.py http://127.0.0.1:19199/ --engine
 ```
 
 - `lib/presets.dart` supplies all twelve frame sizes and `lib/catalog/stops.dart` adds the current review mappings to the app, tests and comparison host via `tool/manifest.dart`. The TV new-note step deliberately switches to the private phone frame. The other TV steps use 1920 × 1080.
-- `lib/kit.dart` renders the cover, lighting, typography and controls. The `features/` subdirectories contain the individual feature models and views. The initial Ask, Notebook and reader comparisons are being migrated into those directories. The review host sends only named scene and motion commands. Sample writing stays in the Flutter session.
+- `lib/kit.dart` renders the cover, lighting, typography and controls. The `features/` subdirectories contain the individual feature models and views. Reader, Ask, settings, sample accounts, administration, study and the Notebook review tools live in separate modules. The document editor still uses the first comparison shell. The review host sends only named scene and motion commands. Sample writing stays in the Flutter session.
 - `check` runs formatting, analysis and Flutter tests. These include the frame layouts, speed and play controls, multiline insertion, directional navigation, a source-to-note flow, simulated voice and private editing. Browser checks validate frame dimensions, reference decoding, app startup, request boundaries, a manual book transition and tour controls. Inspect the captures visually. A successful smoke test alone cannot establish parity.
 - The reference word during playback can differ because the Kotlin renderer captured an advancing clock. The Flutter sample starts at a fixed word and continues running. The app launches paused outside an explicit playing example.
 - The design sample has 69 books, six recordings and sample notes. The full library counts and remaining times are illustrative. Ask, voice, account and handoff controls use local examples. There is no microphone, inference, persistence or live sync. The editor proves multiline input and insertion. The full document model is still pending. The complete tours, complete character exploration, cross-device continuity, accessibility qualification and native packages remain in the [next phases](../../docs/contributing/flutter-migration.md).

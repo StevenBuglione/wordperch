@@ -315,6 +315,20 @@ class SoundOptions extends StatelessWidget {
           value: sleeps[n.sleep],
           icon: Icons.hourglass_bottom,
         ),
+        ToolRow(
+          d,
+          'Watch',
+          () => nav.go(Destination.wrist),
+          subtitle: 'Preview a smaller controller',
+          icon: Icons.watch_outlined,
+        ),
+        ToolRow(
+          d,
+          'Car',
+          () => nav.go(Destination.drive),
+          subtitle: 'Large playback controls',
+          icon: Icons.directions_car_outlined,
+        ),
       ],
     );
   }

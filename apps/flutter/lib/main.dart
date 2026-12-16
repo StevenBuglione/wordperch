@@ -1,6 +1,6 @@
-import 'features/reader/reading_controller.dart';
+import 'features/accounts/profile.dart';
 import 'features/reader/narration.dart';
-import 'features/library/home.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app/destination.dart';
@@ -45,7 +45,43 @@ class Playground extends StatefulWidget {
 }
 
 class _PlaygroundState extends State<Playground> {
-  final data = Session();
+  final home = Household();
+  late Profile initial = home.active;
+  bool switched = false;
+  @override
+  void dispose() {
+    home.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ChangeNotifierProvider.value(
+    value: home,
+    child: Consumer<Household>(
+      builder: (c, h, _) {
+        if (h.active != initial) switched = true;
+        return _ActiveReader(
+          widget,
+          h.active,
+          switched,
+          key: ObjectKey(h.active),
+        );
+      },
+    ),
+  );
+}
+
+class _ActiveReader extends StatefulWidget {
+  const _ActiveReader(this.config, this.profile, this.switched, {super.key});
+  final Playground config;
+  final Profile profile;
+  final bool switched;
+  @override
+  State<_ActiveReader> createState() => _ActiveReaderState();
+}
+
+class _ActiveReaderState extends State<_ActiveReader> {
+  late final data = widget.profile.library;
   final audio = Narration();
   late final nav = AppNavigation(
     data,
@@ -56,15 +92,19 @@ class _PlaygroundState extends State<Playground> {
       });
     },
   );
-  late bool still = widget.still;
+  late bool still = widget.config.still;
   @override
   void initState() {
     super.initState();
-    nav.reset(
-      widget.start,
-      target: widget.target,
-      id: widget.item.clamp(0, books.length - 1),
-    );
+    if (widget.switched) {
+      nav.select(Branch.home);
+    } else {
+      nav.reset(
+        widget.config.start,
+        target: widget.config.target,
+        id: widget.config.item.clamp(0, books.length - 1),
+      );
+    }
     connect((name, reduce) {
       if (!mounted) return;
       final target = Scene.values.where((e) => e.name == name).firstOrNull;
@@ -91,7 +131,7 @@ class _PlaygroundState extends State<Playground> {
   void dispose() {
     audio.dispose();
     nav.dispose();
-    data.dispose();
+
     super.dispose();
   }
 
@@ -100,9 +140,12 @@ class _PlaygroundState extends State<Playground> {
     providers: [
       Provider.value(value: data),
       ChangeNotifierProvider.value(value: audio),
-      ChangeNotifierProvider(create: (_) => ShelfPreferences()),
-      ChangeNotifierProvider(create: (_) => ReaderPreferences()),
+      ChangeNotifierProvider.value(value: widget.profile.shelves),
+      ChangeNotifierProvider.value(value: widget.profile.reader),
+      ChangeNotifierProvider.value(value: widget.profile.chats),
+      ChangeNotifierProvider.value(value: widget.profile),
       ChangeNotifierProvider.value(value: data.reading),
+      ChangeNotifierProvider.value(value: data.quiz),
       ChangeNotifierProvider.value(value: nav),
     ],
     child: MaterialApp(
@@ -123,11 +166,14 @@ class _PlaygroundState extends State<Playground> {
       ),
       builder: (c, child) => MediaQuery(
         data: MediaQuery.of(c).copyWith(
-          disableAnimations: still || MediaQuery.disableAnimationsOf(c),
+          disableAnimations:
+              still ||
+              c.select<Profile, bool>((p) => p.on("Reduce motion")) ||
+              MediaQuery.disableAnimationsOf(c),
         ),
         child: child!,
       ),
-      home: RouteHost(widget.display, tv: widget.tv),
+      home: RouteHost(widget.config.display, tv: widget.config.tv),
     ),
   );
 }

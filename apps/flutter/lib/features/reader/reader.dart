@@ -1,3 +1,5 @@
+import 'remote.dart';
+import '../accounts/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -108,6 +110,14 @@ class _ReaderState extends State<Reader> with WidgetsBindingObserver {
             autofocus: !d.couch || active,
             child: focus
                 ? _FocusLayout(d, reader, active)
+                : {
+                    Destination.wrist,
+                    Destination.drive,
+                  }.contains(widget.visit.target)
+                ? RemotePlayer(
+                    d,
+                    watch: widget.visit.target == Destination.wrist,
+                  )
                 : _ReadingLayout(d, widget.visit.target, reader),
           ),
         );
@@ -181,7 +191,8 @@ class _ReadingLayout extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Light(reader.id, dim: listen ? .24 : .79),
+        if (listen || !context.select<Profile, bool>((p) => p.on('Plain page')))
+          Light(reader.id, dim: listen ? .24 : .79),
         Padding(
           padding: EdgeInsets.fromLTRB(
             d.gutter,

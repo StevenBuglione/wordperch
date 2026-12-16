@@ -91,8 +91,28 @@ def serve():
     Server((address, PORT), Handler).serve_forever()
 
 
+def complete_bundle(root):
+    """Only switch previews when every advertised comparison has a real reference."""
+    try:
+        model = json.loads((root / "manifest.json").read_text())
+        if len(model["displays"]) != 12 or not model["scenes"]:
+            return False
+        expected = {
+            f"{display}-{image}.png"
+            for display in model["displays"]
+            for _, image, _ in model["scenes"].values()
+        }
+        actual = {f.name for f in (root / "reference").glob("*.png") if f.is_file() and f.stat().st_size}
+        return actual == expected and all(
+            (root / path).is_file() and (root / path).stat().st_size
+            for path in ("index.html", "review.js", "review.css", "flutter/index.html", "flutter/main.dart.js")
+        )
+    except (OSError, KeyError, ValueError, TypeError):
+        return False
+
+
 def start(address):
-    if not (DIST / "flutter/main.dart.js").is_file() or len(list((DIST / "reference").glob("*.png"))) != 96:
+    if not complete_bundle(DIST):
         raise SystemExit("Run tools/dev/flutter-review build before starting the host.")
     active = subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT]).returncode == 0
     if not active:

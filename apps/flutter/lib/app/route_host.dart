@@ -1,3 +1,12 @@
+import '../features/notebook/note_tools.dart';
+import '../features/study/practice.dart';
+import '../features/study/recap.dart';
+import '../features/study/quiz.dart';
+import '../features/ask/agent_tools.dart';
+import '../features/ask/history.dart';
+import '../features/library/library_tools.dart';
+import '../features/accounts/account_routes.dart';
+import '../features/accounts/profile.dart';
 import '../features/reader/reading_tools.dart';
 import '../features/library/browse_tools.dart';
 import '../features/reader/player.dart';
@@ -7,7 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../kit.dart';
 import '../presets.dart';
-import '../ask.dart';
+import '../features/ask/ask.dart';
 import '../features/reader/reader.dart';
 import '../notebook.dart';
 import '../features/library/home.dart';
@@ -22,6 +31,15 @@ import 'chrome.dart';
 
 final reviewLinks = {
   for (final d in [
+    ...accountRoutes,
+    ...noteTools,
+    ...quizRoutes,
+    ...recapRoutes,
+    ...Destination.values.where((p) => p.area == Area.practise),
+    ...libraryTools,
+    ...agentTools,
+    Destination.sceneHistory,
+    Destination.chats,
     ...explorerRoutes,
     ...readingTools,
     Destination.genre,
@@ -44,6 +62,8 @@ final reviewLinks = {
     Destination.mix,
     Destination.fresh,
     Destination.focus,
+    Destination.wrist,
+    Destination.drive,
     Destination.sceneAsk,
     Destination.sceneChat,
     Destination.books,
@@ -173,6 +193,7 @@ class _VisitPage extends Page<void> {
         : 245;
     return PageRouteBuilder<void>(
       settings: this,
+      opaque: visit.target != Destination.profile,
       transitionDuration: Duration(milliseconds: ms),
       reverseTransitionDuration: Duration(milliseconds: ms),
       transitionsBuilder: (_, a, _, child) => FadeTransition(
@@ -193,7 +214,22 @@ class _VisitBody extends StatelessWidget {
     final nav = context.read<AppNavigation>();
     final data = nav.data;
     final d = v.scene == null ? page.d : page.d.forScene(v.scene!);
+    if (v.target.requiresAdmin && !context.read<Profile>().admin ||
+        v.target.personal && d.couch) {
+      return PrivateHandoff(d, v.target);
+    }
+    if (v.target == Destination.profile) {
+      return Material(
+        type: MaterialType.transparency,
+        child: AccountScreen(d, v.target),
+      );
+    }
     final child = switch (v.target) {
+      final dest when accountRoutes.contains(dest) => AccountScreen(
+        d,
+        v.target,
+      ),
+      final dest when libraryTools.contains(dest) => LibraryTools(d, dest),
       Destination.home => Home(d),
       Destination.fresh => LibraryPage(d, fresh: true),
       Destination.mix => Home(d, mix: true),
@@ -222,12 +258,35 @@ class _VisitBody extends StatelessWidget {
         d,
         timer: v.target == Destination.timer,
       ),
+      Destination.wrist ||
+      Destination.drive ||
       Destination.focus ||
       Destination.listen ||
       Destination.player ||
       Destination.along ||
       Destination.page => Reader(d, v),
-      Destination.sceneAsk || Destination.sceneChat => Ask(
+      final dest when agentTools.contains(dest) => AgentTools(d, dest),
+      Destination.sceneHistory => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, d.top + 12, 20, d.bottom + 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    circle('Back', Icons.chevron_left, nav.back),
+                    gap(12),
+                    text('Recent chats', 22, bold: true),
+                  ],
+                ),
+                HistoryList(d),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Destination.chats || Destination.sceneAsk || Destination.sceneChat => Ask(
         d,
         data,
         nav.open,
@@ -241,6 +300,10 @@ class _VisitBody extends StatelessWidget {
         nav.back,
         blank: v.scene == Scene.blank,
       ),
+      final dest when quizRoutes.contains(dest) => Quiz(d, dest),
+      final dest when recapRoutes.contains(dest) => Recap(d, v),
+      final dest when dest.area == Area.practise => Practice(d, dest),
+      final dest when noteTools.contains(dest) => NoteTools(d, dest),
       final page when explorerRoutes.contains(page) => Explorer(d, page, v.id),
       final item when readingTools.contains(item) => ReadingTools(d, item),
       _ => throw StateError('Unregistered destination ${v.target.name}'),
