@@ -8,8 +8,7 @@ import 'notebook_views.dart';
 import '../domain/reader_citation.dart';
 import '../data/api.dart';
 import 'tv_link.dart';
-import '../data/offline/platform_store.dart';
-import '../data/offline/storage.dart';
+import 'reader_exit.dart';
 import 'reader_settings.dart';
 import 'workspace_links.dart';
 import 'activity_page.dart';
@@ -377,18 +376,8 @@ class _Workspace extends State<Workspace> {
         location: const ReaderLocation(['settings'], 'Settings'),
       );
     }
-    if (item == 'exit') {
-      try {
-        await session.alerts.forget();
-        await session.api.signOut();
-        if (platformStore() case final store?) {
-          await rememberOwner(store, null);
-        }
-        if (mounted) widget.exit();
-      } catch (e) {
-        if (mounted) unawaited(session.alerts.retryAfterFailedExit());
-        if (mounted) toast(context, humanError(e));
-      }
+    if (item == 'exit' && mounted) {
+      await signOutReader(context, session, widget.exit);
     }
   }
 

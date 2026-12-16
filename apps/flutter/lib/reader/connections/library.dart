@@ -1,3 +1,5 @@
+import '../reader_exit.dart';
+import '../session_host.dart';
 import '../plugins/views.dart';
 import '../../data/reader_automations.dart';
 import 'automations.dart';
@@ -44,6 +46,15 @@ class LibraryConnections extends StatelessWidget {
                   title: const Text('Server'),
                   subtitle: Text(api.server.host),
                 ),
+                if (SessionHost.serverChange(context) case final change?)
+                  ListTile(
+                    title: const Text('Use a different server'),
+                    subtitle: const Text(
+                      'Signs this device out of the current server.',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => changeReaderServer(context, session, change),
+                  ),
                 if (personal)
                   destination(
                     'Your libraries',

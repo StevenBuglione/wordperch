@@ -60,6 +60,10 @@ Run `tests/integration/flutter_accounts.py` against the release build. It reads 
 
 ### Local account controls
 
+Before signing out, changing servers or reviewing profile deletion, the reader checks device accounts by slot. The entire status check has three seconds. Unchecked accounts stay visible. If the initial check finds nothing to review, the reader continues immediately. Opening an account limits the controls to disconnection and reminders. Returning from that detail always requires the reader to decide whether to continue, even after the last connection is gone.
+
+Model capabilities distinguishes what the connection allows from the access granted to the reader. Opening the disclosure makes no model request. The web test `tests/integration/flutter_personal.py` checks cancellation, capabilities, model choice and removal with a simulated local account. `test/reader_departure_test.dart` exercises partial and stalled responses, Back, cancellation and removal across the handheld, tablet and web sizes.
+
 When WordPerch Personal opens the reader, the top-level HTTP loopback tab consumes its one-use offer before routing to Intelligence. Only that tab holds the local access handle. Requests to the helper omit browser cookies and referrers and reject redirects. The tab shows device routes after server accounts and skips providers already in the roster or vault. Paired screens have no device account manager.
 
 The three ChatGPT slots keep their own model preferences. Only the current menu’s opaque choices can be submitted. Switching slots discards the old list. Removing an OpenRouter key from a device leaves provider access unchanged. An unconfirmed revocation stays visible until the reader explicitly dismisses its warning.

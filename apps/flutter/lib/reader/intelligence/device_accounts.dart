@@ -3,6 +3,7 @@ import '../../data/personal.dart';
 import '../components.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
+import 'device_capabilities.dart';
 
 /// WordPerch Personal owns only routes absent from the server and vault.
 class DeviceAccountRow extends StatefulWidget {
@@ -50,7 +51,18 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
               padding: const EdgeInsets.all(18),
-              children: [DeviceControls(c)],
+              children: [
+                if (!c.chat)
+                  const ListTile(
+                    leading: Icon(Icons.key_outlined),
+                    title: Text('Personal credits'),
+                  ),
+                DeviceControls(c),
+                DeviceCapabilities(
+                  widget.provider,
+                  passages: widget.accounts.passages,
+                ),
+              ],
             ),
           ),
         ),

@@ -155,6 +155,7 @@ class _ReaderApplication extends State<ReaderApplication> {
           tones,
           child: SessionHost(
             reset,
+            changeServer: widget.changeServer,
             child: widget.api.isDisplay ? Television(child: child!) : child!,
           ),
         ),

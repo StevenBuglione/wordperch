@@ -1,3 +1,5 @@
+import 'reader_exit.dart';
+import 'session_host.dart';
 import 'connections/credentials.dart';
 import 'intelligence/accounts.dart';
 import 'archive_actions.dart';
@@ -35,6 +37,16 @@ class ReaderSettings extends StatelessWidget {
               leading: const Icon(Icons.person_outline),
               title: Text(session.reader.name),
               subtitle: const Text('Reading account'),
+              trailing: session.api.isDisplay || session.offline
+                  ? null
+                  : TextButton(
+                      onPressed: () => signOutReader(
+                        context,
+                        session,
+                        () => SessionHost.finish(context),
+                      ),
+                      child: const Text('Sign out'),
+                    ),
             ),
             if (session.downloads case final downloads?)
               ListTile(

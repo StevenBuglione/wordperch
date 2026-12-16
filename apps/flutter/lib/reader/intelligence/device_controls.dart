@@ -8,8 +8,14 @@ import 'device_status.dart';
 import 'sign_in.dart';
 
 class DeviceControls extends StatefulWidget {
-  const DeviceControls(this.controller, {this.sample, super.key});
+  const DeviceControls(
+    this.controller, {
+    this.reviewOnly = false,
+    this.sample,
+    super.key,
+  });
   final DeviceController controller;
+  final bool reviewOnly;
   final Widget Function(DeviceAccount)? sample;
   @override
   State<DeviceControls> createState() => _DeviceControlsState();
@@ -34,7 +40,8 @@ class _DeviceControlsState extends State<DeviceControls> {
 
   void checkWelcome() {
     final reply = c.value;
-    if (reply == null ||
+    if (widget.reviewOnly ||
+        reply == null ||
         identical(welcomed, reply) ||
         reply.state != 'PLAN' ||
         reply.notice != 'FIRST_PLAN') {
@@ -140,7 +147,7 @@ class _DeviceControlsState extends State<DeviceControls> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (c.chat && !c.accounts.sampleOnly)
+            if (!widget.reviewOnly && c.chat && !c.accounts.sampleOnly)
               Semantics(
                 container: true,
                 child: ListTile(
@@ -154,11 +161,21 @@ class _DeviceControlsState extends State<DeviceControls> {
             Semantics(
               liveRegion: true,
               container: true,
-              child: text(deviceStatus(c), 16, height: 1.4),
+              child: text(
+                widget.reviewOnly &&
+                        !busy &&
+                        reply?.state == 'SIGNED_OUT' &&
+                        reply?.notice == 'NONE'
+                    ? 'No saved connection on this device.'
+                    : deviceStatus(c),
+                16,
+                height: 1.4,
+              ),
             ),
             gap(14),
             if (reply != null &&
                 reply.state == 'PLAN' &&
+                !widget.reviewOnly &&
                 c.chat &&
                 !c.accounts.sampleOnly &&
                 (!busy || c.busy!.model))
@@ -172,6 +189,9 @@ class _DeviceControlsState extends State<DeviceControls> {
               const LinearProgressIndicator()
             else if (reply.state == 'UNKNOWN' ||
                 reply.notice == 'BUSY' ||
+                widget.reviewOnly &&
+                    !reply.removable &&
+                    reply.notice == 'FAILED' ||
                 reply.notice == 'UNAVAILABLE')
               FilledButton(
                 onPressed: () => c.run(PersonalAction.status),
@@ -219,8 +239,8 @@ class _DeviceControlsState extends State<DeviceControls> {
                 const Text(
                   'Removing the local copy leaves the key active at OpenRouter.',
                 ),
-              if (!busy) management(),
-            ] else ...[
+              if (!busy && !widget.reviewOnly) management(),
+            ] else if (!widget.reviewOnly) ...[
               text(
                 'For eligible adults. Your sign-in stays on this device. Connecting won’t send reading data.',
                 14,

@@ -1,3 +1,4 @@
+import 'intelligence/departure.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/device_picker.dart'
@@ -53,6 +54,8 @@ class _ArchiveActions extends State<ArchiveActions> {
 
   Future<void> remove() async {
     if (busy ||
+        !await reviewOnExit(context, widget.session, Departure.delete) ||
+        !mounted ||
         !await confirmChange(
           context,
           'Delete your profile?',
