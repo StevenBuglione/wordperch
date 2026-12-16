@@ -1,3 +1,4 @@
+import '../domain/reading_pace.dart';
 import 'package:flutter/material.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
@@ -19,6 +20,8 @@ class DeviceStyle extends ChangeNotifier {
 class StyleScope extends InheritedNotifier<DeviceStyle> {
   const StyleScope(DeviceStyle? style, {super.key, required super.child})
     : super(notifier: style);
+  static ReadingPace pace(BuildContext context) =>
+      of(context)?.settings.pace ?? const ReadingPace();
   static DeviceStyle? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<StyleScope>()?.notifier;
 }

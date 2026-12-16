@@ -1,3 +1,4 @@
+import '../data/shelf_repository.dart';
 import 'tv_link.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_books.dart';
@@ -77,6 +78,7 @@ class LibrarySession extends ChangeNotifier {
   final ReaderIdentity reader;
   Api get api => access.api;
   late final account = ReaderAccount(api);
+  late final shelves = ShelfRepository(api);
   late final browse = Browse(api);
   late final catalog = Catalog(api);
   late final notebook = Notebook(notes);
@@ -84,6 +86,9 @@ class LibrarySession extends ChangeNotifier {
   final _covers = <String, Future<MemoryImage?>>{};
   // Delay a refresh until a mounted Home or refresh gesture can listen.
   // A local Notebook edit can finish while the server is unreachable.
+  final _personal = <int, Future<Map<String, BookRow>>>{};
+  Future<Map<String, BookRow>> personal(int wpm) =>
+      _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   Future<Discovery>? _home;
   Future<Discovery> get home => _home ??= Discovery.load(api);
   late Future<bool> admin = access.owner().then((v) => v != null);
@@ -110,6 +115,7 @@ class LibrarySession extends ChangeNotifier {
     if (_disposed) return;
     _ways.clear();
     _home = null;
+    _personal.clear();
     notifyListeners();
   }
 

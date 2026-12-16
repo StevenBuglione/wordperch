@@ -19,14 +19,14 @@ void main() {
       'books': [book],
     });
     expect(home.featured?.id, '1');
-    expect(home.rows.first.books.map((b) => b.id), ['1', '2']);
-    expect(home.rows[1].title, 'Recently added');
+    expect(home.groups['also']!.single.books.map((b) => b.id), ['2']);
+    expect(home.groups['recent'], isNull);
     final fresh = Discovery.fromJson({
       'featured': book,
       'books': [book],
     });
     expect(fresh.featured, isNull);
-    expect(fresh.rows.single.title, 'Recently added');
+    expect(fresh.groups['recent']!.single.title, 'Recently added');
   });
   test('server dwell counts words, long runs and blank ranges', () {
     expect(readingDwell('  \n '), isNull);

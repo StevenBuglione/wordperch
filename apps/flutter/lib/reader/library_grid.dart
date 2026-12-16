@@ -1,3 +1,5 @@
+import '../data/api.dart';
+import 'collections/shelf_index.dart';
 import 'download_controls.dart';
 import '../data/offline/saved_copy.dart';
 import 'dart:async';
@@ -37,6 +39,8 @@ class _LibraryGrid extends State<LibraryGrid> {
   final scroll = ScrollController();
   String status = 'all', sort = 'added';
   final books = <CatalogBook>[];
+  Json? index;
+  bool get grouping => status == 'lists' || status == 'shelves';
   List<SavedEntry> saved = [];
   String? cursor;
   int generation = 0;
@@ -104,6 +108,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     cursor = null;
     books.clear();
     saved = [];
+    index = null;
     problem = null;
     if (scroll.hasClients) scroll.jumpTo(0);
     load();
@@ -135,6 +140,14 @@ class _LibraryGrid extends State<LibraryGrid> {
       problem = null;
     });
     try {
+      if (grouping) {
+        final repo = widget.session.shelves;
+        final value = status == 'lists'
+            ? <String, dynamic>{'mine': await repo.lists()}
+            : await repo.shelves();
+        if (mounted && version == generation) index = value;
+        return;
+      }
       if (status == 'saved') {
         final entries = await widget.session.downloads!.books.list();
         if (!mounted || generation != version) return;
@@ -221,34 +234,42 @@ class _LibraryGrid extends State<LibraryGrid> {
           sliver: SliverToBoxAdapter(
             child: Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: search,
-                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                    autofocus: widget.autofocus,
-                    onChanged: (_) {
-                      timer?.cancel();
-                      setState(() => related = null);
-                      timer = Timer(const Duration(milliseconds: 240), reset);
-                    },
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) {
-                      timer?.cancel();
-                      reset();
-                    },
-                    decoration: InputDecoration(
-                      suffixIcon: search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close),
-                              onPressed: () => suggest(''),
-                            ),
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: 'Search your library',
+                if (grouping)
+                  Expanded(
+                    child: Text(
+                      status == 'lists' ? 'Reading lists' : 'Shelves',
+                      style: TextStyle(fontSize: d.couch ? 32 : 24),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: TextField(
+                      controller: search,
+                      inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                      autofocus: widget.autofocus,
+                      onChanged: (_) {
+                        timer?.cancel();
+                        setState(() => related = null);
+                        timer = Timer(const Duration(milliseconds: 240), reset);
+                      },
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) {
+                        timer?.cancel();
+                        reset();
+                      },
+                      decoration: InputDecoration(
+                        suffixIcon: search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(Icons.close),
+                                onPressed: () => suggest(''),
+                              ),
+                        prefixIcon: const Icon(Icons.search),
+                        hintText: 'Search your library',
+                      ),
                     ),
                   ),
-                ),
                 gap(8),
                 menu(
                   'Reading status',
@@ -257,29 +278,37 @@ class _LibraryGrid extends State<LibraryGrid> {
                     'all': 'All books',
                     if (widget.read != null && widget.session.downloads != null)
                       'saved': 'Saved',
+                    if (widget.read != null) ...{
+                      'shelves': 'Shelves',
+                      'lists': 'Lists',
+                    },
                     'reading': 'Reading',
                     'unread': 'Unread',
                     'finished': 'Finished',
                   },
                   status,
-                  (s) => status = s,
-                ),
-                menu(
-                  'Sort books',
-                  Icons.sort,
-                  {
-                    'added': 'Recently added',
-                    'title': 'Title',
-                    'author': 'Author',
+                  (s) {
+                    status = s;
+                    if (grouping) search.clear();
                   },
-                  sort,
-                  (s) => sort = s,
                 ),
+                if (!grouping)
+                  menu(
+                    'Sort books',
+                    Icons.sort,
+                    {
+                      'added': 'Recently added',
+                      'title': 'Title',
+                      'author': 'Author',
+                    },
+                    sort,
+                    (s) => sort = s,
+                  ),
               ],
             ),
           ),
         ),
-        if (search.text.isEmpty)
+        if (!grouping && search.text.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
@@ -314,7 +343,14 @@ class _LibraryGrid extends State<LibraryGrid> {
               suggest,
             ),
           ),
-        if (status == 'saved')
+        if (grouping && index != null)
+          ShelfIndex(
+            widget.session,
+            widget.open,
+            index!,
+            lists: status == 'lists',
+          )
+        else if (status == 'saved')
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: d.inset),
             sliver: SliverList.builder(
@@ -340,6 +376,8 @@ class _LibraryGrid extends State<LibraryGrid> {
                   ? const CircularProgressIndicator.adaptive()
                   : problem != null
                   ? Notice(humanError(problem!), retry: load)
+                  : grouping
+                  ? const SizedBox.shrink()
                   : status == 'saved'
                   ? saved.isEmpty
                         ? const Notice(

@@ -1,3 +1,4 @@
+import 'collections/membership.dart';
 import '../data/remote.dart';
 import 'download_controls.dart';
 import 'package:flutter/material.dart';
@@ -117,6 +118,26 @@ class _BookActions extends State<BookActions> {
               ),
             ),
           gap(12),
+          if (!widget.session.api.isDisplay)
+            for (final lists in [false, true])
+              ListTile(
+                leading: Icon(
+                  lists
+                      ? Icons.playlist_add_check
+                      : Icons.collections_bookmark_outlined,
+                ),
+                title: Text(lists ? 'Add to list' : 'Add to collection'),
+                onTap: busy
+                    ? null
+                    : () => showPage<void>(
+                        context,
+                        Membership(
+                          widget.session,
+                          widget.book.id,
+                          lists: lists,
+                        ),
+                      ),
+              ),
           toggle(
             'next',
             Icons.playlist_add,

@@ -3,7 +3,7 @@ import re
 
 from playwright.sync_api import sync_playwright, expect
 
-from flutter_reader import accessible, button, click, reading_server
+from flutter_reader import accessible, button, click, focus_field, reading_server
 
 
 def verify(browser):
@@ -72,7 +72,7 @@ def remote(page, wp, display, book):
     assert not poll()
     click(page, "Save a note")
     field = page.get_by_role("textbox", name="Your note on this passage")
-    field.click()
+    focus_field(page, field)
     page.keyboard.type("Before the page turned.")
     expect(field).to_have_value("Before the page turned.")
     state.update(mode="focus", offset=750, playing=False)

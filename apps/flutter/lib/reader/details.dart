@@ -1,3 +1,4 @@
+import 'device_style.dart';
 import 'remote_screen.dart';
 import '../data/remote.dart';
 import 'download_controls.dart';
@@ -226,11 +227,12 @@ class _BookDetails extends State<BookDetails> {
                                                 ? 'Section ${(section['index'] as int) + 1}'
                                                 : 'Chapter ${section['chapter']}',
                                           ),
-                                          subtitle: section['minutes'] != null
-                                              ? Text(
-                                                  '${section['minutes']} min',
-                                                )
-                                              : null,
+                                          subtitle: switch (StyleScope.pace(
+                                            context,
+                                          ).section(section)) {
+                                            final int n => Text('$n min'),
+                                            null => null,
+                                          },
                                           trailing: Icon(
                                             section['completed'] == true
                                                 ? Icons.check

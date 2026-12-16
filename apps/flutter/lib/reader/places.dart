@@ -155,6 +155,12 @@ class _ContentsState extends State<_Contents> {
           for (var i = 0; i < chapters.length; i++)
             ListTile(
               title: Text('Chapter ${i + 1}'),
+              subtitle: switch (r.look.pace.section(
+                r.sections.where((s) => s['href'] == chapters[i]).firstOrNull,
+              )) {
+                final int n => Text('$n min'),
+                null => null,
+              },
               selected: i == r.section,
               autofocus: displayOf(context).couch && i == r.section,
               trailing: i == r.section ? const Icon(Icons.check) : null,

@@ -1,3 +1,5 @@
+import '../domain/home_rows.dart';
+import '../domain/reading_pace.dart';
 import 'dart:async';
 import 'native_settings.dart'
     if (dart.library.js_interop) 'web_settings.dart'
@@ -79,7 +81,9 @@ class ReadingSettings {
           if (book == null) 'welcomed',
           for (final name in accessibility) 'a11y.$name',
           'mode',
+          if (book == null) 'home.rows',
           'reader.way',
+          'reader.wpm',
           ?wayKey,
           'listen.voice',
           'listen.rate',
@@ -125,6 +129,13 @@ class ReadingSettings {
       _ => on ? 'on' : 'off',
     };
     _apply({'a11y.$name': choice});
+  }
+
+  HomeRows get homeRows => HomeRows.read(_values['home.rows']);
+  void setHomeRows(HomeRows rows) => _apply({'home.rows': rows.stored});
+  ReadingPace get pace => ReadingPace.from(_values['reader.wpm']);
+  void setPace(int value) {
+    if (ReadingPace.choices.contains(value)) _apply({'reader.wpm': '$value'});
   }
 
   bool get welcomed => _values.containsKey('welcomed');

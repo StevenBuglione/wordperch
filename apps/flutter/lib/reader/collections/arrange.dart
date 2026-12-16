@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import '../../data/catalog.dart';
+import '../../data/discovery.dart';
+import '../account_controls.dart';
+import '../artwork.dart';
+import '../device_style.dart';
+import '../library_session.dart';
+import '../components.dart';
+
+typedef _Entry = ({String id, String name, CatalogBook? book});
+
+class Arrange extends StatelessWidget {
+  const Arrange(
+    this.session, {
+    super.key,
+    this.upNext = false,
+    this.collection,
+  });
+  final LibrarySession session;
+  final bool upNext;
+  final String? collection;
+
+  Future<List<_Entry>> _fetch(int wpm) async {
+    final id = collection;
+    if (!upNext && id == null) {
+      final data = await session.shelves.shelves();
+      return [
+        for (final row in items(data, 'mine'))
+          (id: row['id'] as String, name: row['name'] as String, book: null),
+      ];
+    }
+    final books = upNext
+        ? (await Discovery.load(session.api)).upNext
+        : await session.shelves.allBooks(id!, wpm);
+    return [for (final b in books) (id: b.id, name: b.title, book: b)];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pace = StyleScope.pace(context).wpm;
+    final tv = displayOf(context).couch;
+    return AccountPanel<List<_Entry>>(
+      upNext
+          ? 'Up next'
+          : collection == null
+          ? 'Arrange shelves'
+          : 'Arrange',
+      () => _fetch(pace),
+      (context, rows, update) {
+        if (rows.isEmpty) {
+          return Notice(
+            upNext
+                ? 'Nothing up next. Choose Read next from a book’s menu.'
+                : 'Nothing to arrange.',
+          );
+        }
+        return ListView.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, i) {
+            final entry = rows[i];
+            void move(int delta) => update(() async {
+              final next = rows.toList();
+              next.insert(i + delta, next.removeAt(i));
+              await session.shelves.order(
+                next.map((r) => r.id).toList(),
+                shelf: collection,
+                upNext: upNext,
+              );
+              session.refresh();
+              return next;
+            });
+            void remove() => update(() async {
+              if (upNext) {
+                await session.browse.change(entry.id, 'next', false);
+              } else {
+                await session.shelves.change(
+                  collection!,
+                  entry.id,
+                  remove: true,
+                );
+              }
+              session.refresh();
+              return rows.where((r) => r.id != entry.id).toList();
+            });
+            return Padding(
+              key: ValueKey(entry.id),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+              child: Row(
+                children: [
+                  Text('${i + 1}  '),
+                  if (entry.book != null &&
+                      MediaQuery.sizeOf(context).width >= 380)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: BookCover(session, entry.book!, tv ? 90 : 60),
+                    ),
+                  Expanded(
+                    child: Text(
+                      entry.name,
+                      style: TextStyle(fontSize: tv ? 23 : 16),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Move ${entry.name} up',
+                    onPressed: i == 0 ? null : () => move(-1),
+                    icon: const Icon(Icons.expand_less),
+                  ),
+                  IconButton(
+                    tooltip: 'Move ${entry.name} down',
+                    onPressed: i == rows.length - 1 ? null : () => move(1),
+                    icon: const Icon(Icons.expand_more),
+                  ),
+                  if (entry.book != null)
+                    IconButton(
+                      tooltip: 'Remove ${entry.name}',
+                      onPressed: remove,
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}

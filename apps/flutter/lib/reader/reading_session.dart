@@ -1,3 +1,4 @@
+import '../domain/reading_pace.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
@@ -22,6 +23,22 @@ class ReadingSession extends ChangeNotifier {
   }
   ReaderLookup lookup(String book) =>
       ReaderLookup(editions, edition, journal.progress, book);
+  List<Json> sections = [];
+  ChapterTime get remaining => look.pace.remaining(sections, href, offset);
+  Future<void> readTimes() async {
+    try {
+      final copy = editions.saved;
+      final details = copy == null
+          ? await Catalog(editions.api).details(_book)
+          : copy.data['detail'] as Json?;
+      if (_closed || details == null) return;
+      sections = (details['sections'] as List? ?? []).cast<Json>();
+      notifyListeners();
+    } on ApiFailure {
+      /* Timing metadata is optional. */
+    }
+  }
+
   ReadRange? visiblePage;
   ValueChanged<bool>? turnPage, setNarration;
   bool Function()? narrating;
@@ -191,6 +208,7 @@ class ReadingSession extends ChangeNotifier {
     r._book = id;
     r.downloads = downloads;
     r.book = book;
+    if (book != null) unawaited(r.readTimes());
     r.notes = annotations ?? Annotations(api, reader);
     r.print = print;
     try {

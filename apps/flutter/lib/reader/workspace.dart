@@ -266,7 +266,7 @@ class _Workspace extends State<Workspace> {
   Widget page(Destination item) => switch (item) {
     Destination.home => TickerMode(
       enabled: selected == Destination.home,
-      child: DiscoveryView(session, open, read),
+      child: DiscoveryView(session, open, read, () => tab(Destination.library)),
     ),
     Destination.library => LibraryGrid(
       session,

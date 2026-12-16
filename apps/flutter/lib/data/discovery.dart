@@ -23,33 +23,48 @@ class Discovery {
         ? CatalogBook.fromJson(hero!)
         : reading.firstOrNull;
     final shelves = items(result, 'shelves');
-    void add(String title, List<CatalogBook> books, [String? why]) {
-      if (books.isNotEmpty) rows.add((title: title, books: books, reason: why));
-    }
-
-    void curated(bool lead) {
-      for (final shelf in shelves.where((s) => (s['lead'] == true) == lead)) {
-        add(
-          shelf['title'] as String,
-          booksIn(shelf, 'books'),
-          shelf['why'] as String?,
-        );
+    void add(
+      String id,
+      String title,
+      List<CatalogBook> books, [
+      String? reason,
+    ]) {
+      if (books.isNotEmpty) {
+        (groups[id] ??= []).add((title: title, books: books, reason: reason));
       }
     }
 
-    add('Continue reading', [
-      ?featured,
-      ...reading.where((book) => book.id != featured?.id),
-    ]);
-    curated(true);
-    add('Next in your series', booksIn(result, 'upNext'));
-    add('Recently added', booksIn(result, 'books'));
-    curated(false);
+    upNext = booksIn(result, 'upNext');
+    add(
+      'also',
+      'Also reading',
+      reading.where((b) => b.id != featured?.id).toList(),
+    );
+    add('upnext', 'Up next', upNext);
+    final seen = {
+      featured?.id,
+      ...reading.map((b) => b.id),
+      ...upNext.map((b) => b.id),
+    };
+    add(
+      'recent',
+      'Recently added',
+      booksIn(result, 'books').where((b) => !seen.contains(b.id)).toList(),
+    );
+    for (final shelf in shelves) {
+      add(
+        shelf['lead'] == true ? 'lead' : shelf['id'] as String,
+        shelf['title'] as String,
+        booksIn(shelf, 'books'),
+        shelf['why'] as String?,
+      );
+    }
   }
   final bool canRead, offline, noLibrary;
   final String? passage;
+  late final List<CatalogBook> upNext;
   late final CatalogBook? featured;
-  final rows = <BookRow>[];
+  final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery.fromJson(
     await api.get(

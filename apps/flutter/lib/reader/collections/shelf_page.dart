@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../../data/discovery.dart';
+import '../../domain/shelf_draft.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../cover_grid.dart';
+import '../device_style.dart';
+import '../account_controls.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'arrange.dart';
+import 'shelf_editor.dart';
+
+class ShelfPageView extends StatefulWidget {
+  const ShelfPageView(
+    this.session,
+    this.open,
+    this.id,
+    this.title, {
+    super.key,
+    this.list = false,
+  });
+  final LibrarySession session;
+  final BookAction open;
+  final String id, title;
+  final bool list;
+  @override
+  State<ShelfPageView> createState() => _ShelfPageView();
+}
+
+class _ShelfPageView extends State<ShelfPageView> {
+  final books = <CatalogBook>[];
+  Json? shelf;
+  Object? failure;
+  bool busy = false;
+  int? total;
+  int wpm = 0;
+  String? cursor;
+  int revision = 0;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pace = StyleScope.pace(context).wpm;
+    if (wpm != pace) {
+      wpm = pace;
+      load();
+    }
+  }
+
+  Future<void> load({bool more = false}) async {
+    final version = ++revision;
+    setState(() {
+      busy = true;
+      failure = null;
+    });
+    try {
+      final repo = widget.session.shelves;
+      final info = more
+          ? shelf!
+          : widget.list
+          ? await repo.list(widget.id)
+          : await repo.info(widget.id);
+      if (!mounted || version != revision) return;
+      final page = widget.list
+          ? null
+          : await widget.session.catalog.page(
+              shelf: widget.id,
+              sort: 'shelf',
+              cursor: more ? cursor : null,
+              wpm: wpm,
+            );
+      if (!mounted || version != revision) return;
+      if (!more) books.clear();
+      shelf = info;
+      books.addAll(page?.books ?? booksIn(info, 'books'));
+      total = page?.total ?? books.length;
+      cursor =
+          page == null || page.books.isEmpty || more && page.cursor == cursor
+          ? null
+          : page.cursor;
+    } catch (e) {
+      if (version == revision) failure = e;
+    } finally {
+      if (mounted && version == revision) setState(() => busy = false);
+    }
+  }
+
+  Future<void> delete() async {
+    final ok = await confirmChange(
+      context,
+      shelf?['kind'] == 'smart'
+          ? 'Delete this smart shelf?'
+          : 'Delete this collection?',
+      'Its books stay in your library.',
+      'Delete',
+    );
+    if (!ok || !mounted || busy) return;
+    setState(() => busy = true);
+    try {
+      await widget.session.shelves.remove(widget.id);
+      widget.session.refresh();
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast(context, humanError(e));
+      }
+    }
+  }
+
+  Future<void> edit() async {
+    final saved = await showPage<Json>(
+      context,
+      ShelfEditor(widget.session, shelf!['kind'] == 'smart', original: shelf),
+    );
+    if (mounted && saved != null) await load();
+  }
+
+  Future<void> arrange() async {
+    await showPage<void>(
+      context,
+      Arrange(widget.session, collection: widget.id),
+    );
+    if (mounted) await load();
+  }
+
+  String empty(Json info) {
+    if (widget.list) return 'No books in this list.';
+    if (info['kind'] == 'smart') {
+      return 'Nothing matches yet. Books that match these rules show here as your library and reading change.';
+    }
+    if ((info['books'] as int? ?? 0) > 0) {
+      return 'This collection holds books from libraries you can’t see.';
+    }
+    if (info['mine'] == false) return 'No books yet.';
+    return widget.session.api.isDisplay
+        ? 'Add books on your phone, tablet or browser.'
+        : 'Choose Add to collection from a book’s menu.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final info = shelf;
+    final canEdit =
+        info != null &&
+        !widget.list &&
+        !widget.session.api.isDisplay &&
+        info['mine'] != false;
+    return Subpage(
+      (info?[widget.list ? 'title' : 'name'] as String?) ?? widget.title,
+      CustomScrollView(
+        slivers: [
+          if (info != null)
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: d.inset, vertical: 16),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        '$total ${total == 1 ? 'book' : 'books'}',
+                        if (info['kind'] == 'smart')
+                          ShelfDraft(true, original: info).summary,
+                        if (info['owner'] != null)
+                          'Shared by ${info['owner']}'
+                        else if (info['shared'] == true)
+                          'Shared with your household',
+                      ].join(' · '),
+                      style: TextStyle(fontSize: d.couch ? 22 : 15),
+                    ),
+                    if (info['description'] case final String description)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(description),
+                      ),
+                    if (canEdit && !busy) ...[
+                      gap(14),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: [
+                          action('Edit', Icons.edit_outlined, edit),
+                          if ((info['books'] as int? ?? 0) > 1)
+                            action('Arrange', Icons.swap_vert, arrange),
+                          action('Delete', Icons.delete_outline, delete),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          CoverGrid(widget.session, books, widget.open),
+          SliverToBoxAdapter(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: busy
+                    ? const CircularProgressIndicator.adaptive()
+                    : failure != null
+                    ? Notice(
+                        humanError(failure!),
+                        retry: () =>
+                            load(more: books.isNotEmpty && cursor != null),
+                      )
+                    : cursor != null
+                    ? action(
+                        'Show more',
+                        Icons.expand_more,
+                        () => load(more: true),
+                      )
+                    : books.isEmpty && info != null
+                    ? Notice(empty(info))
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

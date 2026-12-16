@@ -17,6 +17,15 @@ def click(page, name):
     page.wait_for_timeout(350)
 
 
+def focus_field(page, field):
+    # Flutter's semantic input can receive DOM focus before the framework
+    # attaches its editing client. Let the focus frame finish before sending
+    # the entire string in one burst. Keep the exact value assertion.
+    field.click()
+    expect(field).to_be_focused()
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
+
+
 def accessible(page):
     page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
 

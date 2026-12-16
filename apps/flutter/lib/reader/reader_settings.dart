@@ -1,3 +1,4 @@
+import 'home_settings.dart';
 import 'download_controls.dart';
 import 'accessibility.dart';
 import 'pending_notes.dart';
@@ -64,6 +65,17 @@ class ReaderSettings extends StatelessWidget {
                     'settings',
                     'accessibility',
                   ], 'Accessibility'),
+                ),
+              ),
+            if (StyleScope.of(context) != null)
+              ListTile(
+                leading: const Icon(Icons.home_outlined),
+                title: const Text('Home'),
+                subtitle: const Text('Order of rows'),
+                onTap: () => showPage<void>(
+                  context,
+                  const HomeSettings(),
+                  location: const ReaderLocation(['settings', 'home'], 'Home'),
                 ),
               ),
             if (session.access.browser) ProviderSignIn(session.access),

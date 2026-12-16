@@ -1,3 +1,6 @@
+import 'home_settings.dart';
+import 'collections/arrange.dart';
+import 'collections/shelf_page.dart';
 import 'remote_screen.dart';
 import 'accessibility.dart';
 import 'welcome.dart';
@@ -102,7 +105,25 @@ class WorkspaceLinks {
             type == GroupType.series ? 'Series' : 'Authors',
           );
         case 'shelf':
-          if ((id == 'author' || id == 'series') && route.parts.length >= 3) {
+          if (id == 'upnext') {
+            page(Arrange(session, upNext: true), 'Up next');
+          } else if ((id == 'shelf' || id == 'list') &&
+              route.parts.length >= 3) {
+            final title =
+                route.parts.elementAtOrNull(3) ??
+                (id == 'list' ? 'Reading list' : 'Shelf');
+            page(
+              ShelfPageView(
+                session,
+                open,
+                route.parts[2],
+                title,
+                list: id == 'list',
+              ),
+              title,
+            );
+          } else if ((id == 'author' || id == 'series') &&
+              route.parts.length >= 3) {
             final type = id == 'series' ? GroupType.series : GroupType.author;
             page(
               CollectionPage(session, open, type, route.parts[2]),
@@ -124,7 +145,9 @@ class WorkspaceLinks {
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
-          if (id == 'reading' && StyleScope.of(context) != null) {
+          if (id == 'home' && StyleScope.of(context) != null) {
+            page(const HomeSettings(), 'Home');
+          } else if (id == 'reading' && StyleScope.of(context) != null) {
             page(const ReadingSettingsPage(), 'Reading');
           } else if (id == 'accessibility' && StyleScope.of(context) != null) {
             page(const AccessibilityPage(), 'Accessibility');

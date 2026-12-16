@@ -142,6 +142,16 @@ class ReadingTools extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (!r.focus && !d.short && r.remaining.chapter != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: text(
+                '${r.remaining.chapter} min left in chapter  ·  ${r.remaining.book} min in book',
+                d.couch ? 20 : 13,
+                color: pageInk(r),
+                lines: 1,
+              ),
+            ),
           if (r.focus) ...[
             if (!d.short || d.w < 620) ...[
               play,

@@ -1,3 +1,7 @@
+import '../domain/home_rows.dart';
+import 'collections/shelf_index.dart';
+import 'collections/arrange.dart';
+import 'device_style.dart';
 import 'on_tv.dart';
 import '../data/reading_settings.dart';
 import 'dart:math' as math;
@@ -13,15 +17,24 @@ import 'library_session.dart';
 typedef BookAction = void Function(CatalogBook book);
 
 class DiscoveryView extends StatelessWidget {
-  const DiscoveryView(this.session, this.details, this.read, {super.key});
+  const DiscoveryView(
+    this.session,
+    this.details,
+    this.read,
+    this.library, {
+    super.key,
+  });
   final LibrarySession session;
   final BookAction details, read;
+  final VoidCallback library;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (c, _) => Pending(session.home, (home) {
       final d = displayOf(context), book = home.featured;
-      if (home.rows.isEmpty) {
+      final rows =
+          StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
+      if (book == null && home.groups.isEmpty) {
         return Notice(
           home.noLibrary
               ? 'This account has no library access.'
@@ -66,8 +79,44 @@ class DiscoveryView extends StatelessWidget {
                   child: text('Your library', d.couch ? 54 : 34, book: true),
                 ),
               if (!session.api.isDisplay) OnTv(session),
-              for (final row in home.rows)
-                BookShelf(session, row, details, key: ValueKey(row.title)),
+              for (final group in rows.layout)
+                if (group == 'personal' && !session.offline)
+                  FutureBuilder(
+                    key: const ValueKey('personal'),
+                    future: session.personal(StyleScope.pace(context).wpm),
+                    builder: (context, snapshot) => Column(
+                      children: [
+                        if (snapshot.hasData)
+                          for (final item in snapshot.data!.entries)
+                            BookShelf(
+                              session,
+                              item.value,
+                              details,
+                              key: ValueKey(item.key),
+                              seeAll: d.couch
+                                  ? null
+                                  : () => openShelf(
+                                      context,
+                                      session,
+                                      details,
+                                      item.key,
+                                      item.value.title,
+                                    ),
+                            ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final (index, row)
+                      in (home.groups[group] ?? const <BookRow>[]).indexed)
+                    BookShelf(
+                      session,
+                      row,
+                      details,
+                      key: ValueKey((group, index)),
+                      upNext: group == 'upnext',
+                      seeAll: group == 'recent' && !d.couch ? library : null,
+                    ),
               gap(34),
             ],
           ),
@@ -100,14 +149,19 @@ class BookHero extends StatelessWidget {
         : d.mobile
         ? math.min(262.0, d.h * .29)
         : math.min(325.0, d.h * .34);
+    final minutes = StyleScope.pace(
+      context,
+    ).minutes(book.wordsLeft, book.minutesLeft);
     final meta = [
       if (book.author?.isNotEmpty == true) book.author!,
       if (book.chapter != null) 'Chapter ${book.chapter}',
       if (book.percent > 0) '${book.percent}%',
-      if (book.minutesLeft != null && book.minutesLeft! > 0)
-        '${book.minutesLeft} min left',
+      if (minutes != null) '$minutes min left',
     ].join('  ·  ');
-    final art = BookCover(session, book, size);
+    final cover = BookCover(session, book, size);
+    final art = more == null
+        ? cover
+        : Press(book.title, more!, cover, radius: 12);
     final description = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -213,21 +267,7 @@ class BookHero extends StatelessWidget {
                     Flexible(child: description),
                   ],
                 )
-              : Column(
-                  children: [
-                    if (more == null)
-                      art
-                    else
-                      Press(
-                        'Details for ${book.title}',
-                        more!,
-                        art,
-                        radius: 12,
-                      ),
-                    gap(d.couch ? 30 : 21),
-                    description,
-                  ],
-                ),
+              : Column(children: [art, gap(d.couch ? 30 : 21), description]),
         ),
       ),
     );
@@ -235,7 +275,16 @@ class BookHero extends StatelessWidget {
 }
 
 class BookShelf extends StatefulWidget {
-  const BookShelf(this.session, this.row, this.open, {super.key});
+  const BookShelf(
+    this.session,
+    this.row,
+    this.open, {
+    super.key,
+    this.upNext = false,
+    this.seeAll,
+  });
+  final bool upNext;
+  final VoidCallback? seeAll;
   final LibrarySession session;
   final BookRow row;
   final BookAction open;
@@ -294,6 +343,23 @@ class _BookShelf extends State<BookShelf> {
                   bold: true,
                 ),
               ),
+              if (widget.seeAll != null)
+                TextButton(
+                  onPressed: widget.seeAll,
+                  child: const Text('See all'),
+                ),
+              if (widget.upNext)
+                TextButton(
+                  onPressed: () => showPage<void>(
+                    context,
+                    Arrange(widget.session, upNext: true),
+                    location: const ReaderLocation([
+                      'shelf',
+                      'upnext',
+                    ], 'Up next'),
+                  ),
+                  child: const Text('Edit'),
+                ),
               if (row.reason?.isNotEmpty == true)
                 circle(
                   'Why this row',

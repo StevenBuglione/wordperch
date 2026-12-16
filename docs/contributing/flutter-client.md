@@ -8,6 +8,14 @@ The browser, phones and tablets read `welcomed`, `mode`, `reader.way` and `reade
 
 Opening a book normally prefers the reader’s previous mode for that book (`reader.mode.<reader>.<book>`). A passage link opens the page at the requested passage. Play remains explicit. Browser tests exercise resuming Focus and Listen, including a late speech event. The Android upgrade test checks that the original app can read the preferences after rollback.
 
+## Library and Home
+
+Library’s filter opens Shelves and Lists. Use a book’s actions to change its membership. Collections and smart shelves use the reader’s server, while reading lists use the connected library. The client keeps opaque provider IDs intact. A shared TV can browse and arrange Up next. Personal devices manage collection contents, smart rules and sharing. Shared collections stay read-only for other readers.
+
+Settings → Home reads and writes the existing device key `home.rows`. A leading themed row follows the reading rows. A reader’s own rows follow Up next, or precede Recently added when Up next is hidden. Settings → Reading uses `reader.wpm` for times and smart shelf filtering. Focus speed and speech rate remain independent.
+
+Run `python3 tests/integration/flutter_shelves.py` with the release browser build and packaged server for a round trip through smart shelf creation, filtering, editing and deletion. Flutter tests cover all display presets, ordering, paired restrictions and list request formats. The synthetic library does not establish write compatibility with a live Kavita account.
+
 ## Browser navigation
 
 The release entry point uses the existing `#/…` addresses. `data/location.dart` parses Kotlin links, `reader/navigation.dart` keeps browser history aligned with Navigator, and `reader/workspace_links.dart` looks up books and notes as the signed-in reader. Reader links, book details, search, authors, series, Notebook, drafts, note history, chats and device settings have destinations. Some parsed addresses still need their corresponding screens, including remote control, export and chapter debrief.

@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/discovery.dart';
+import '../../kit.dart';
+import '../account_controls.dart';
+import '../library_session.dart';
+
+/// The personal list is managed by Kavita. A collection lives in WordPerch.
+class Membership extends StatefulWidget {
+  const Membership(this.session, this.book, {super.key, required this.lists});
+  final LibrarySession session;
+  final String book;
+  final bool lists;
+  @override
+  State<Membership> createState() => _Membership();
+}
+
+class _Membership extends State<Membership> {
+  final name = TextEditingController();
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<List<Json>> fetch() async {
+    final repo = widget.session.shelves;
+    if (widget.lists) return repo.lists(book: widget.book);
+    final data = await repo.shelves(book: widget.book);
+    return items(data, 'mine').where((e) => e['kind'] == 'collection').toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lists = widget.lists;
+    final repo = widget.session.shelves;
+    final title = lists ? 'New list' : 'New collection';
+    return AccountPanel<List<Json>>(
+      lists ? 'Add to list' : 'Add to collection',
+      fetch,
+      (context, rows, update) {
+        void apply([Json? entry]) => update(() async {
+          final value = name.text.trim();
+          if (entry == null && value.isEmpty) return rows;
+          if (widget.session.api.isDisplay) return rows;
+          if (lists) {
+            final result = await repo.updateList(
+              widget.book,
+              title: entry == null ? value : null,
+              list: entry,
+            );
+            if (entry == null && mounted) name.clear();
+            widget.session.refresh();
+            return result;
+          }
+          final collection =
+              entry ?? await repo.save({'name': value, 'kind': 'collection'});
+          if (entry == null && mounted) name.clear();
+          try {
+            await repo.change(
+              collection['id'] as String,
+              widget.book,
+              remove: entry?['holds'] == true,
+            );
+          } finally {
+            widget.session.refresh();
+          }
+          return fetch();
+        });
+        return ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            for (final row in rows)
+              CheckboxListTile(
+                value: row[lists ? 'has' : 'holds'] == true,
+                title: Text(row[lists ? 'title' : 'name'] as String),
+                onChanged: (_) => apply(row),
+              ),
+            gap(16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: name,
+                    decoration: InputDecoration(labelText: title),
+                    onSubmitted: (_) => apply(),
+                  ),
+                ),
+                gap(8),
+                action('Add', Icons.add, () => apply()),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

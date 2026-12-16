@@ -35,8 +35,17 @@ class ReaderLocation {
         ]);
       }
       if (first == 'shelf') {
+        if (parts.length == 2 && parts.last == 'upnext') {
+          return ReaderLocation(parts);
+        }
         if (parts.length < 3 ||
-            !const {'author', 'series', 'list', 'upnext'}.contains(parts[1])) {
+            !const {
+              'author',
+              'series',
+              'list',
+              'upnext',
+              'shelf',
+            }.contains(parts[1])) {
           return home;
         }
         return ReaderLocation(parts.take(4).toList());

@@ -14,6 +14,11 @@ Operation forDisplay(Operation operation) {
     Operation.showcaseCover ||
     Operation.capabilities => operation,
     Operation.readerHome => Operation.displayHome,
+    Operation.readerShelves => Operation.displayReaderShelves,
+    Operation.readerShelfInfo => Operation.displayReaderShelfInfo,
+    Operation.readerReadingLists => Operation.displayReadingLists,
+    Operation.readerReadingList => Operation.displayReadingList,
+    Operation.readerReorderUpNext => Operation.displayReorderUpNext,
     Operation.readerShelf => Operation.displayShelf,
     Operation.bookCover => Operation.getDisplayCoversId,
     Operation.readerAuthors => Operation.displayAuthors,
