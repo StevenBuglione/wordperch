@@ -3,6 +3,7 @@ import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/activity.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
+import 'package:wordperch_playground/data/study.dart';
 import 'package:uuid/uuid.dart';
 import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/pairing.dart';
@@ -212,6 +213,31 @@ Future<void> main(List<String> args) async {
     await bookNotes.placements(id);
     await bookNotes.remove(restored);
     check(!(await notes.all(id)).any((i) => i.id == edit.id), 'deleted');
+    stage = 'source-only study';
+    final study = Study(api, user.id, id);
+    check((await study.scopes())['upTo'] == 1, 'recap fence');
+    final savedNote = (await notes.all(id)).first;
+    for (final request in [
+      {'mode': 'explain', 'noteId': savedNote.id, 'choice': 'source'},
+      {'mode': 'recap', 'depth': 'quick', 'choice': 'source'},
+    ]) {
+      final run = study.start();
+      final result = await run.read(request);
+      check(
+        run.plan?.destination == 'source' &&
+            result.mode == request['mode'] &&
+            !result.generated &&
+            result.sources.isNotEmpty &&
+            checkedStudy(result),
+        'source-only ${request['mode']}',
+      );
+      final restored = await study.restore(run.plan!);
+      check(
+        restored.sources.first['quote'] == result.sources.first['quote'] &&
+            checkedStudy(restored),
+        'restore study',
+      );
+    }
     stage = 'display pairing';
     await verifyPairing(api, server, id);
     stage = 'logout';
@@ -266,6 +292,28 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     );
     final editions = Editions(display);
     final e = await editions.prepare(book);
+    final study = Study(display, id, book);
+    final quiz = await study.start().read({
+      'mode': 'quiz',
+      'choice': 'source',
+      'count': 3,
+    });
+    check(quiz.questions.isNotEmpty && checkedStudy(quiz), 'shared quiz');
+    final first = await study.grade(
+      quiz.session!,
+      0,
+      (quiz.questions.first['correct'] as List).cast<int>(),
+    );
+    check(first.results.single, 'shared grade');
+    if (quiz.questions.length > 1) {
+      final resumed = await study.start().read(studyIntent('Resume my quiz.')!);
+      check(
+        resumed.session == quiz.session &&
+            resumed.results.single &&
+            resumed.resumable,
+        'shared resume',
+      );
+    }
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');

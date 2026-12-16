@@ -162,6 +162,8 @@ class Api {
     int? revision,
     Set<int> allow = const {},
     Completer<void>? cancellation,
+    Duration? requestTimeout,
+    bool Function(List<int>)? onChunk,
     int limit = 32 * 1024 * 1024,
   }) async {
     if (_closed) throw const ApiFailure(0, 'cancelled');
@@ -250,6 +252,11 @@ class Api {
           throw const ApiFailure(502, 'response_too_large');
         }
         out.add(chunk);
+        if (response.statusCode >= 200 &&
+            response.statusCode < 300 &&
+            onChunk?.call(chunk) == true) {
+          break;
+        }
       }
       check();
       final reply = Reply(response.statusCode, out.takeBytes());
@@ -271,7 +278,7 @@ class Api {
     }
 
     try {
-      return await send().timeout(timeout);
+      return await send().timeout(requestTimeout ?? timeout);
     } on TimeoutException {
       if (!abort.isCompleted) abort.complete();
       throw const ApiFailure(0, 'timeout');

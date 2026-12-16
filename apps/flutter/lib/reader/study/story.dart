@@ -1,0 +1,409 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../../data/reading_settings.dart';
+import '../../data/study.dart';
+import '../../domain/reading_models.dart';
+import '../../kit.dart';
+import '../ask.dart';
+import '../components.dart';
+import '../library_session.dart';
+import 'comparison.dart';
+import 'evidence.dart';
+import 'layout.dart';
+import 'models.dart';
+import 'narration.dart';
+import 'save.dart';
+
+const _lenses = {
+  'meaning': 'Meaning',
+  'simple': 'Simplify',
+  'context': 'Earlier',
+  'people': 'Motives',
+  'reason': 'Reasoning',
+  'analogy': 'Imagery',
+  'terms': 'Terms',
+};
+const _depths = {'quick': 'Quick', 'standard': 'Story', 'deep': 'Deep'};
+
+class StudyStory extends StatefulWidget {
+  const StudyStory(
+    this.study,
+    this.session,
+    this.title,
+    this.page,
+    this.request,
+    this.plan, {
+    required this.initial,
+    required this.kept,
+    required this.change,
+    required this.read,
+    required this.move,
+    super.key,
+  });
+  final Study study;
+  final LibrarySession session;
+  final String title;
+  final StudyPage page;
+  final Json request;
+  final StudyPlan? plan;
+  final KeptParagraphs kept;
+  final int initial;
+  final ValueChanged<Json> change, read;
+  final ValueChanged<int> move;
+  @override
+  State<StudyStory> createState() => _StudyStoryState();
+}
+
+class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
+  StudyPage get page => widget.page;
+  Json get request => widget.request;
+  late final parts = page.blocks.indexed
+      .where(
+        (e) =>
+            explanationKinds.contains(e.$2['kind']) ||
+            {'Detail', 'Evidence'}.contains(e.$2['kind']),
+      )
+      .toList();
+  Json sourceOf(Json block) =>
+      page.sources[(block['sources'] as List).first as int];
+  String line(Json block) => block['kind'] == 'Detail'
+      ? sourceOf(block)['quote'] as String
+      : block['text'] as String? ?? '';
+  late int cursor = widget.initial < parts.length ? widget.initial : 0;
+  late final audio = StudyNarration(
+    parts.map((e) => line(e.$2)).toList(),
+    cursor,
+  );
+  ReadingModel? comparison;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    audio.addListener(update);
+    loadPreferences();
+  }
+
+  Future<void> loadPreferences() async {
+    final settings = await ReadingSettings.open(
+      widget.study.book,
+      reader: widget.study.reader,
+    );
+    if (!mounted || audio.playing) return;
+    audio.voice = settings.voice;
+    final rate = settings.rate;
+    if (rate != null && const [.8, 1.0, 1.2, 1.5, 1.8].contains(rate)) {
+      setState(() => audio.rate = rate);
+    }
+  }
+
+  void update() {
+    if (audio.cursor != cursor) {
+      cursor = audio.cursor;
+      widget.move(cursor);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) audio.pause();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    audio.dispose();
+    super.dispose();
+  }
+
+  void read(Json source) {
+    audio.pause();
+    widget.read(source);
+  }
+
+  void change(Json next) {
+    audio.pause();
+    widget.change(next);
+  }
+
+  Future<void> explore(String prompt) async {
+    audio.pause();
+    try {
+      final book = CatalogBook.fromJson(
+        (await widget.session.catalog.details(widget.study.book))['book']
+            as Json,
+      );
+      if (mounted && book.id == widget.study.book) {
+        await showPage<void>(
+          context,
+          Subpage('Ask', AskPage(widget.session, book: book, question: prompt)),
+        );
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, explain = request['mode'] == 'explain';
+    final plan = widget.plan;
+    final selected = comparison;
+    if (selected != null && plan != null) {
+      return Comparison(
+        widget.study,
+        request,
+        plan,
+        page,
+        selected,
+        widget.kept,
+        read,
+        () {
+          setState(() => comparison = null);
+          widget.move(cursor);
+        },
+      );
+    }
+    final lens = request['lens'] as String? ?? 'meaning';
+    final prompt = page.blocks
+        .where((b) => b['kind'] == 'Question')
+        .firstOrNull;
+    if (parts.isEmpty) return text('No passages available.', tv ? 26 : 18);
+    return ListenableBuilder(
+      listenable: audio,
+      builder: (c, _) {
+        final (i, block) = parts[cursor];
+        final detail = block['kind'] == 'Detail', source = sourceOf(block);
+        final value = audio.lines[cursor];
+        final label = detail
+            ? 'AI-selected detail'
+            : block['ai'] == true
+            ? (explain ? 'AI explanation' : 'AI recap')
+            : explain
+            ? 'Source passage'
+            : 'From your reading';
+        final mark = audio.word;
+        return StudyColumns(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (explain)
+                Options(
+                  _lenses,
+                  lens,
+                  (s) => change({...request, 'lens': s}),
+                  semantics: const {'context': 'Explain earlier context'},
+                )
+              else ...[
+                text(_scope(request, page.upTo), tv ? 22 : 15, color: muted),
+                gap(6),
+                text(widget.title, tv ? 44 : 31, book: true),
+                gap(12),
+                Options(
+                  _depths,
+                  request['depth'] as String? ?? 'standard',
+                  (s) => change({...request, 'depth': s}),
+                ),
+              ],
+              gap(16),
+              text(label, tv ? 22 : 15, bold: true, color: muted),
+              StudyModels(
+                widget.study,
+                page.mode,
+                request['choice'] as String?,
+                (id) => change({...request, 'choice': id}),
+                original: page.generated ? plan : null,
+                highlight:
+                    !tv &&
+                    explain &&
+                    request['noteId'] != null &&
+                    lens == 'meaning',
+                compare: (m) {
+                  audio.pause();
+                  setState(() => comparison = m);
+                  widget.move(cursor);
+                },
+              ),
+              if (parts.length > 1) ...[
+                StudyMeter(cursor + 1, parts.length),
+                gap(15),
+              ],
+              StudyMotion(
+                key: ValueKey(cursor),
+                mark != null
+                    ? Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: value.substring(0, mark.start)),
+                            TextSpan(
+                              text: value.substring(mark.start, mark.end),
+                              style: TextStyle(color: Tones.of(context).accent),
+                            ),
+                            TextSpan(text: value.substring(mark.end)),
+                          ],
+                        ),
+                        style: type(
+                          tv ? 32 : 21,
+                          book: true,
+                          color: Tones.of(context).ink,
+                          height: 1.36,
+                        ),
+                      )
+                    : detail
+                    ? QuotedLine(value, block['text'] as String, detail: true)
+                    : Semantics(
+                        liveRegion: true,
+                        child: text(
+                          value,
+                          tv
+                              ? 32
+                              : value.length > 210
+                              ? 19
+                              : explain
+                              ? 22
+                              : 26,
+                          book: true,
+                          height: 1.36,
+                        ),
+                      ),
+              ),
+              gap(14),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 8,
+                children: [
+                  if (parts.length > 1)
+                    IconButton(
+                      tooltip: 'Previous moment',
+                      onPressed: cursor > 0
+                          ? () => audio.move(cursor - 1)
+                          : null,
+                      icon: const Icon(Icons.skip_previous_rounded),
+                    ),
+                  circle(
+                    audio.playing
+                        ? 'Pause'
+                        : audio.ended
+                        ? 'Replay'
+                        : explain
+                        ? 'Listen to explanation'
+                        : 'Listen to recap',
+                    audio.playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    audio.toggle,
+                    primary: true,
+                    size: tv ? 66 : 48,
+                  ),
+                  if (parts.length > 1)
+                    IconButton(
+                      tooltip: 'Next moment',
+                      onPressed: cursor + 1 < parts.length
+                          ? () => audio.move(cursor + 1)
+                          : null,
+                      icon: const Icon(Icons.skip_next_rounded),
+                    ),
+                  action(
+                    audio.rate == 1 ? '1×' : '${audio.rate}×',
+                    null,
+                    audio.cycle,
+                    flat: true,
+                    tv: tv,
+                  ),
+                ],
+              ),
+              if (audio.interrupted)
+                text(
+                  'Narration stopped. Check your installed voice and press Play to retry.',
+                  tv ? 22 : 15,
+                  color: muted,
+                ),
+              gap(14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (plan != null &&
+                      plan.supportsSaving &&
+                      page.canSave(i)) ...[
+                    ParagraphSave(
+                      widget.study,
+                      plan,
+                      i,
+                      'note',
+                      explain ? 'Save explanation' : 'Save moment',
+                      widget.kept,
+                      key: ValueKey('note$i'),
+                    ),
+                    if (explain)
+                      ParagraphSave(
+                        widget.study,
+                        plan,
+                        i,
+                        'card',
+                        'Make flashcard',
+                        widget.kept,
+                        key: ValueKey('card$i'),
+                      ),
+                  ],
+                  action(
+                    explain ? 'Test myself' : 'Quiz me',
+                    Icons.quiz_outlined,
+                    () => change({
+                      'mode': 'quiz',
+                      'chapter': ?request['chapter'],
+                      'count': explain || request['chapter'] != null ? 3 : 5,
+                      'noteId': ?request['noteId'],
+                    }),
+                    tv: tv,
+                  ),
+                ],
+              ),
+              if (page.withheld > 0)
+                text(
+                  '${page.withheld} unsupported lines left out.',
+                  tv ? 21 : 14,
+                  color: muted,
+                ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Evidence(page, source, read),
+              if (prompt != null) ...[
+                gap(18),
+                text('Think about', tv ? 22 : 15, color: muted),
+                gap(8),
+                text(prompt['text'] as String? ?? '', tv ? 28 : 19, book: true),
+                if (prompt['ai'] == true)
+                  action(
+                    'Explore this question',
+                    Icons.chat_outlined,
+                    () => explore(prompt['text'] as String),
+                    tv: tv,
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _scope(Json r, int? end) {
+    final chapter = r['chapter'],
+        person = r['person'],
+        from = r['from'] as int?;
+    return [
+      if (from != null)
+        'Since you last read${end != null && end > from ? ' · Chapters $from–$end' : ''}'
+      else if (chapter != null)
+        'Chapter $chapter'
+      else if (person == null)
+        'Previously in',
+      ?person,
+    ].join(' · ');
+  }
+}

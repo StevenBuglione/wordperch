@@ -29,6 +29,7 @@ class AnnotationEditor extends StatefulWidget {
     this.passage,
     this.draft,
     this.sidebar,
+    this.wrap,
     super.key,
   }) : assert(
          (original != null ? 1 : 0) +
@@ -40,6 +41,7 @@ class AnnotationEditor extends StatefulWidget {
   final Annotation? original, draft;
   final Widget Function(Future<bool> Function() allow)? sidebar;
   final Passage? passage;
+  final Widget Function(Widget child)? wrap;
   @override
   State<AnnotationEditor> createState() => _AnnotationEditor();
 }
@@ -211,6 +213,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     }
   }
 
+  Widget _wrap(Widget child) => widget.wrap?.call(child) ?? child;
   Widget header(String quote) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -322,46 +325,48 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           ],
         ),
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 780),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: accessible
-                    ? ListView(
-                        children: [
-                          header(quote),
-                          TextField(
-                            undoController: history,
-                            controller: field,
-                            enabled: !saving,
-                            minLines: 5,
-                            maxLines: null,
-                            textAlignVertical: TextAlignVertical.top,
-                            style: type(
-                              19,
-                              height: 1.48,
-                              color: Tones.of(context).ink,
+          child: _wrap(
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: accessible
+                      ? ListView(
+                          children: [
+                            header(quote),
+                            TextField(
+                              undoController: history,
+                              controller: field,
+                              enabled: !saving,
+                              minLines: 5,
+                              maxLines: null,
+                              textAlignVertical: TextAlignVertical.top,
+                              style: type(
+                                19,
+                                height: 1.48,
+                                color: Tones.of(context).ink,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: switch (format) {
+                                  EntryFormat.note => 'Note text',
+                                  EntryFormat.flashcard => 'Answer',
+                                  EntryFormat.reflection => 'Why it matters',
+                                },
+                                alignLabelWithHint: true,
+                              ),
                             ),
-                            decoration: InputDecoration(
-                              labelText: switch (format) {
-                                EntryFormat.note => 'Note text',
-                                EntryFormat.flashcard => 'Answer',
-                                EntryFormat.reflection => 'Why it matters',
-                              },
-                              alignLabelWithHint: true,
-                            ),
-                          ),
-                        ],
-                      )
-                    : ManuscriptView(
-                        manuscript,
-                        displayOf(context),
-                        scroll,
-                        (_) {},
-                        editable: !saving,
-                        header: header(quote),
-                      ),
+                          ],
+                        )
+                      : ManuscriptView(
+                          manuscript,
+                          displayOf(context),
+                          scroll,
+                          (_) {},
+                          editable: !saving,
+                          header: header(quote),
+                        ),
+                ),
               ),
             ),
           ),

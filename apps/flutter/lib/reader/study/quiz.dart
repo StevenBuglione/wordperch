@@ -1,0 +1,467 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/study.dart';
+import '../../kit.dart';
+import '../components.dart';
+import 'layout.dart';
+import 'round_end.dart';
+
+const _skills = {
+  'Choice': 'Word choice',
+  'Cloze': 'Missing word',
+  'TrueFalse': 'True or false',
+  'Cause': 'Cause and effect',
+  'Sequence': 'Reading order',
+  'Match': 'Match chapters',
+  'Attribution': 'Who said it?',
+};
+
+class StudyQuiz extends StatefulWidget {
+  const StudyQuiz(
+    this.study,
+    this.request,
+    this.initial, {
+    required this.change,
+    required this.reset,
+    required this.read,
+    required this.done,
+    super.key,
+  });
+  final Study study;
+  final Json request;
+  final StudyPage initial;
+  final ValueChanged<Json> change, read;
+  final VoidCallback reset, done;
+  @override
+  State<StudyQuiz> createState() => _StudyQuizState();
+}
+
+class _StudyQuizState extends State<StudyQuiz> {
+  late StudyPage page = widget.initial;
+  late int at = page.results.length;
+  bool sending = false, error = false, conflict = false;
+  List<int> picks = [];
+  void next() {
+    setState(() {
+      at = page.results.length;
+      picks = [];
+    });
+    widget.reset();
+  }
+
+  Future<void> send(List<int> selected) async {
+    if (sending || at < page.results.length) return;
+    setState(() {
+      sending = true;
+      error = false;
+      picks = selected;
+    });
+    try {
+      final update = await widget.study.grade(page.session!, at, selected);
+      if (!mounted) return;
+      if (update.mode != 'quiz' || !checkedStudy(update)) {
+        conflict = true;
+        return;
+      }
+      page = update;
+      widget.reset();
+    } catch (e) {
+      if (e is ApiFailure && e.status == 409) {
+        conflict = true;
+      } else {
+        error = true;
+      }
+    } finally {
+      if (mounted) setState(() => sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, total = page.questions.length;
+    final request = widget.request;
+    final note = request['noteId'] != null;
+    void resume() => widget.change(studyIntent('Resume my quiz.')!);
+    if (conflict || page.session == null) {
+      return Column(
+        children: [
+          text('This quiz changed on another device.', tv ? 29 : 20),
+          gap(16),
+          action('Continue', Icons.play_arrow, resume, tv: tv, primary: true),
+        ],
+      );
+    }
+    if (at == total) {
+      return RoundEnd(
+        widget.study,
+        page,
+        request,
+        widget.change,
+        widget.read,
+        widget.done,
+      );
+    }
+    final q = page.questions[at];
+    final source = page.sources[q['source'] as int];
+    final options = (q['options'] as List).cast<String>();
+    final recall = options.length == 1, ordered = StudyPage.ordered(q);
+    final verdict = at < page.results.length ? page.results[at] : null;
+    final why = (q['why'] as String).trim(), prompt = q['prompt'] as String;
+    final weak = (page.record['weak'] as List? ?? const []).contains(q['kind']);
+    final last = page.results.length == total;
+    final feedback = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        gap(16),
+        Semantics(
+          liveRegion: true,
+          child: text(
+            recall
+                ? (verdict == true ? 'Remembered' : 'Marked for review')
+                : verdict == true
+                ? 'Correct'
+                : 'Not quite',
+            tv ? 32 : 22,
+            bold: true,
+          ),
+        ),
+        if (!ordered &&
+            why.isNotEmpty &&
+            why != options.first &&
+            why != source['quote']) ...[
+          gap(12),
+          text(
+            clipped(why, 280),
+            tv ? 26 : 18,
+            color: muted,
+            book: true,
+            height: 1.4,
+          ),
+        ],
+        if (!ordered && !prompt.contains(source['quote'] as String)) ...[
+          gap(12),
+          text(
+            '“${clipped(source['quote'] as String, 240)}”',
+            tv ? 25 : 18,
+            book: true,
+            height: 1.4,
+          ),
+        ],
+        gap(20),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            action(
+              last ? 'See results' : 'Next question',
+              Icons.arrow_forward,
+              next,
+              primary: true,
+              tv: tv,
+              first: tv,
+            ),
+            action(
+              'Read passage',
+              Icons.menu_book,
+              () => widget.read(source),
+              tv: tv,
+            ),
+          ],
+        ),
+      ],
+    );
+    return StudyMotion(
+      key: ValueKey(at),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(note ? 'Practice' : 'Quick quiz', tv ? 39 : 26, bold: true),
+          gap(14),
+          if (at == 0 &&
+              !note &&
+              total >= 3 &&
+              page.chapter == null &&
+              verdict == null)
+            Options(
+              const {'3': '3', '5': '5', '10': '10'},
+              '${page.requested ?? request['count'] ?? 5}',
+              (s) => widget.change({
+                ...request,
+                'count': int.parse(s),
+                'restart': true,
+              }),
+            ),
+          StudyMeter(at + 1, total),
+          gap(18),
+          StudyColumns(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text(
+                  '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
+                  tv ? 23 : 16,
+                  color: muted,
+                ),
+                gap(10),
+                Semantics(
+                  header: true,
+                  child: text(
+                    prompt,
+                    prompt.length > 130 ? (tv ? 29 : 19) : (tv ? 40 : 26),
+                    book: true,
+                    height: 1.32,
+                  ),
+                ),
+                if (weak && verdict == null) ...[
+                  gap(12),
+                  text(
+                    'Revisiting a skill from your last quiz',
+                    tv ? 21 : 14,
+                    color: muted,
+                  ),
+                ],
+                if (verdict != null && !recall) feedback,
+              ],
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (recall)
+                  _Recall(
+                    options.first,
+                    sending,
+                    verdict,
+                    send,
+                    key: ValueKey(at),
+                  )
+                else
+                  _Choices(
+                    q,
+                    picks,
+                    verdict,
+                    sending,
+                    (i) {
+                      if (!ordered) {
+                        send([i]);
+                        return;
+                      }
+                      setState(
+                        () => picks = picks.contains(i)
+                            ? ([...picks]..remove(i))
+                            : [...picks, i],
+                      );
+                    },
+                    () => send(picks),
+                    () => setState(() => picks = []),
+                  ),
+                if (verdict != null && recall) feedback,
+                if (sending) const LinearProgressIndicator(),
+                if (error) ...[
+                  gap(12),
+                  text(
+                    'Couldn’t sync this answer. Try again or resume the latest quiz.',
+                    tv ? 23 : 16,
+                  ),
+                  gap(10),
+                  Wrap(
+                    spacing: 12,
+                    children: [
+                      action(
+                        'Try again',
+                        Icons.refresh,
+                        () => send(picks),
+                        tv: tv,
+                      ),
+                      action('Continue', Icons.arrow_forward, resume, tv: tv),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Recall extends StatefulWidget {
+  const _Recall(this.answer, this.busy, this.finished, this.send, {super.key});
+  final String answer;
+  final bool busy;
+  final bool? finished;
+  final ValueChanged<List<int>> send;
+  @override
+  State<_Recall> createState() => _RecallState();
+}
+
+class _RecallState extends State<_Recall> {
+  bool reveal = false, typing = false;
+  String draft = '';
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (reveal || widget.finished != null) ...[
+          text('Answer', tv ? 23 : 15, color: muted),
+          gap(8),
+          text(widget.answer, tv ? 31 : 21, book: true),
+          if (widget.finished == null) ...[
+            if (draft.trim().isNotEmpty)
+              text('You wrote “$draft”', tv ? 25 : 17, color: muted),
+            gap(14),
+            text('Did you remember it?', tv ? 25 : 17),
+            gap(10),
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final (i, label) in ['Got it', 'Review'].indexed)
+                  action(
+                    label,
+                    i == 0 ? Icons.check : Icons.refresh,
+                    () {
+                      if (!widget.busy) widget.send([i]);
+                    },
+                    primary: i == 0,
+                    first: tv && i == 0,
+                    tv: tv,
+                  ),
+              ],
+            ),
+          ],
+        ] else ...[
+          text('Answer from memory, then check.', tv ? 24 : 16, color: muted),
+          gap(14),
+          if (typing && !tv)
+            TextField(
+              maxLines: 3,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Your answer'),
+              onChanged: (s) => draft = s,
+            ),
+          action(
+            'Reveal answer',
+            Icons.visibility_outlined,
+            () {
+              FocusScope.of(context).unfocus();
+              setState(() => reveal = true);
+            },
+            primary: true,
+            tv: tv,
+            first: tv,
+          ),
+          if (!typing && !tv)
+            action(
+              'Type an answer',
+              Icons.keyboard_outlined,
+              () => setState(() => typing = true),
+              flat: true,
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Choices extends StatelessWidget {
+  const _Choices(
+    this.q,
+    this.picks,
+    this.finished,
+    this.busy,
+    this.tap,
+    this.check,
+    this.clear,
+  );
+  final Json q;
+  final List<int> picks;
+  final bool? finished;
+  final bool busy;
+  final ValueChanged<int> tap;
+  final VoidCallback check, clear;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    final options = (q['options'] as List).cast<String>(),
+        right = (q['correct'] as List).cast<int>();
+    final ordered = StudyPage.ordered(q), graded = finished != null;
+    final order = ordered && graded
+        ? right
+        : List.generate(options.length, (i) => i);
+    final colors = Tones.of(context);
+    Widget tile(int i) {
+      final picked = picks.indexOf(i), answer = right.indexOf(i);
+      final lit = graded ? answer >= 0 : picked >= 0;
+      final label = graded
+          ? (answer >= 0
+                ? 'Correct'
+                : picked >= 0
+                ? 'Not quite'
+                : null)
+          : null;
+      final note = ordered && graded && picked >= 0 && picked != answer
+          ? 'You put ${picked + 1}'
+          : null;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: lit
+              ? colors.accent.withValues(alpha: .2)
+              : colors.surface(context),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: lit ? colors.accent : Colors.transparent),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            autofocus: tv && !graded && i == 0,
+            leading: graded && !ordered && label != null
+                ? Icon(
+                    answer >= 0 ? Icons.check : Icons.close,
+                    semanticLabel: label,
+                  )
+                : text(
+                    ordered
+                        ? (graded
+                              ? '${answer + 1}'
+                              : picked < 0
+                              ? '–'
+                              : '${picked + 1}')
+                        : String.fromCharCode(65 + i),
+                    tv ? 24 : 16,
+                    color: muted,
+                  ),
+            title: text(options[i], tv ? 27 : 18),
+            subtitle: note != null ? Text(note) : null,
+            onTap: busy || graded ? null : () => tap(i),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final i in order) tile(i),
+        if (ordered && !graded)
+          Wrap(
+            spacing: 10,
+            children: [
+              FilledButton(
+                onPressed: !busy && picks.length == options.length
+                    ? check
+                    : null,
+                child: const Text('Check order'),
+              ),
+              TextButton(
+                onPressed: !busy && picks.isNotEmpty ? clear : null,
+                child: const Text('Clear'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}

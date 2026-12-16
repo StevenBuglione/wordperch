@@ -1,3 +1,4 @@
+import 'study/note_tabs.dart';
 import 'export_page.dart';
 import 'note_browser.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,13 @@ class _NotebookPage extends State<NotebookPage> {
     final book = item['bookId'] as String?;
     if (book == null || display) {
       if (!displayOf(context).split) {
-        await showPage<void>(context, Subpage('Notebook', NotePreview(item)));
+        await showPage<void>(
+          context,
+          Subpage(
+            'Notebook',
+            NoteTabs(widget.session, item, NotePreview(item)),
+          ),
+        );
       }
       return;
     }
@@ -115,6 +122,7 @@ class _NotebookPage extends State<NotebookPage> {
         AnnotationEditor(
           notes,
           original: original,
+          wrap: (child) => NoteTabs(widget.session, item, child),
           sidebar: (confirm) => Scaffold(
             backgroundColor: Tones.of(context).raised,
             body: SafeArea(
@@ -223,14 +231,19 @@ class _NotebookPage extends State<NotebookPage> {
                                   color: Tones.of(context).surface(context),
                                 ),
                               )
-                            : NotePreview(
+                            : NoteTabs(
+                                widget.session,
                                 focus,
-                                review: index.isDue(focus)
-                                    ? () => tool('review')
-                                    : null,
-                                open: !display && focus['bookId'] != null
-                                    ? () => open(focus)
-                                    : null,
+                                NotePreview(
+                                  focus,
+                                  review: index.isDue(focus)
+                                      ? () => tool('review')
+                                      : null,
+                                  open: !display && focus['bookId'] != null
+                                      ? () => open(focus)
+                                      : null,
+                                ),
+                                key: ValueKey(focus['id']),
                               ),
                       ),
                     ),

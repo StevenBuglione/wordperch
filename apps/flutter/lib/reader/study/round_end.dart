@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/study.dart';
+import '../../kit.dart';
+import '../components.dart';
+import 'layout.dart';
+import 'models.dart';
+
+class RoundEnd extends StatefulWidget {
+  const RoundEnd(
+    this.study,
+    this.page,
+    this.request,
+    this.change,
+    this.read,
+    this.done, {
+    super.key,
+  });
+  final Study study;
+  final StudyPage page;
+  final Json request;
+  final ValueChanged<Json> change, read;
+  final VoidCallback done;
+  @override
+  State<RoundEnd> createState() => _RoundEndState();
+}
+
+class _RoundEndState extends State<RoundEnd> {
+  late String? choice = widget.request['choice'] as String?;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    final page = widget.page;
+    final missed = page.results.indexed
+        .where((e) => !e.$2)
+        .map((e) => page.questions[e.$1]);
+    final total = page.questions.length, hits = total - missed.length;
+    final recent = (page.record['recent'] as List? ?? const []).cast<String>();
+    return StudyColumns(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(
+            hits == total ? 'Perfect round' : 'Quiz complete',
+            tv ? 25 : 17,
+            color: muted,
+            bold: true,
+          ),
+          gap(14),
+          Row(
+            children: [
+              SizedBox.square(
+                dimension: tv ? 100 : 68,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: hits / total),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 430),
+                  builder: (c, f, _) => CircularProgressIndicator(
+                    value: f,
+                    color: Tones.of(context).accent,
+                    backgroundColor: Tones.of(context).surface(context),
+                    strokeWidth: 7,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text('$hits of $total', tv ? 56 : 38, book: true),
+                ),
+              ),
+            ],
+          ),
+          gap(22),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              action(
+                'Done',
+                Icons.check,
+                widget.done,
+                primary: true,
+                tv: tv,
+                first: tv,
+              ),
+              action(
+                'Another round',
+                Icons.refresh,
+                () => widget.change({
+                  ...widget.request,
+                  'choice': choice,
+                  'count': page.requested ?? widget.request['count'] ?? 5,
+                  'restart': true,
+                }),
+                tv: tv,
+              ),
+            ],
+          ),
+          StudyModels(
+            widget.study,
+            'quiz',
+            choice,
+            (s) => setState(() => choice = s),
+          ),
+          if (recent.length > 1) ...[
+            gap(20),
+            text('Recent rounds', tv ? 24 : 16, color: muted),
+            gap(6),
+            text(
+              recent.take(5).toList().reversed.join('   ·   '),
+              tv ? 25 : 17,
+            ),
+          ],
+        ],
+      ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (missed.isEmpty)
+            text(
+              'You answered every question correctly.',
+              tv ? 34 : 24,
+              book: true,
+            )
+          else ...[
+            text('Review', tv ? 28 : 19, bold: true),
+            for (final q in missed) ...[
+              gap(14),
+              text(
+                q['prompt'] as String,
+                tv ? 26 : 18,
+                book: true,
+                height: 1.38,
+              ),
+              gap(8),
+              text(
+                (q['correct'] as List)
+                    .map((i) => (q['options'] as List)[i as int])
+                    .join(' → '),
+                tv ? 24 : 17,
+                bold: true,
+              ),
+              action(
+                'Read passage',
+                Icons.menu_book,
+                () => widget.read(page.sources[q['source'] as int]),
+                tv: tv,
+                flat: true,
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
