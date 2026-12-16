@@ -1,3 +1,4 @@
+import 'device_accounts.dart';
 import '../connections/credentials.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
@@ -102,6 +103,11 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           'Your server’s owner hasn’t turned on Claude, ChatGPT or OpenRouter.',
         );
       }
+      final local = remote.api.personal;
+      final served = {
+        for (final a in list.all) a.id,
+        for (final a in list.retired) a.provider,
+      };
       return ListView(
         padding: EdgeInsets.symmetric(horizontal: tv ? 40 : 18, vertical: 16),
         children: [
@@ -133,6 +139,15 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           if (!chat)
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),
+          if (!chat && !tv && local != null && !local.sampleOnly)
+            for (final provider in local.supported)
+              if (!served.contains(provider.name))
+                DeviceAccountRow(
+                  local,
+                  remote.reader,
+                  provider,
+                  key: ValueKey((local, remote.reader, provider)),
+                ),
         ],
       );
     }, retry: reload);

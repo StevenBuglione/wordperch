@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'personal.dart';
 import 'voice_wire.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'operation.g.dart';
@@ -73,9 +74,11 @@ class Api {
     this.server, {
     required http.Client client,
     this.isDisplay = false,
+    PersonalAccounts? personal,
     SessionCookies? cookies,
     this.timeout = const Duration(seconds: 30),
-  }) : _client = client,
+  }) : personal = isDisplay ? null : personal,
+       _client = client,
        _cookies = cookies {
     if (!server.hasAuthority ||
         server.host.isEmpty ||
@@ -86,6 +89,7 @@ class Api {
       throw ArgumentError('Choose a WordPerch server address.');
     }
   }
+  final PersonalAccounts? personal;
   final Uri server;
   final bool isDisplay;
   final http.Client _client;

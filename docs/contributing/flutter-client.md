@@ -58,6 +58,14 @@ Open Settings → Intelligence or connect from the chat model menu. The server s
 
 Run `tests/integration/flutter_accounts.py` against the release build. It reads a real empty catalog from the temporary server, then uses a browser double for one-time handoff and cancellation. Service workers are blocked in this check so interception also covers repeat visits in WebKit. The offline suite runs with service workers enabled. `test/reader_accounts_test.dart` exercises connection methods and paired screen restrictions. These checks do not qualify any live provider.
 
+### Local account controls
+
+When WordPerch Personal opens the reader, the top-level HTTP loopback tab consumes its one-use offer before routing to Intelligence. Only that tab holds the local access handle. Requests to the helper omit browser cookies and referrers and reject redirects. The tab shows device routes after server accounts and skips providers already in the roster or vault. Paired screens have no device account manager.
+
+The three ChatGPT slots keep their own model preferences. Only the current menu’s opaque choices can be submitted. Switching slots discards the old list. Removing an OpenRouter key from a device leaves provider access unchanged. An unconfirmed revocation stays visible until the reader explicitly dismisses its warning.
+
+Run `tests/integration/flutter_personal.py` against the release reader. The test intercepts the one-use ticket, account commands and model list under a temporary local origin. It exercises slot switching, model selection, clearing and warning acknowledgment and checks that a normal launch cannot reuse the link. No provider is contacted. The test does not qualify a live account.
+
 ### Paired computer and practice sample
 
 Settings → Intelligence offers the computer page only for a reader when the existing server enables connector pairing. The reader creates a short-lived code, checks the second code, then confirms or cancels. Linked computers report availability. Removing one requires confirmation. The optional one-time trial and the provider-free fixture have separate disclosures. The connector remains responsible for its own approval.
