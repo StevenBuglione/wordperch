@@ -55,7 +55,11 @@ class _WordStageState extends State<WordStage> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: d.couch ? 1300 : 780),
-                  child: _PivotWord(d),
+                  child: PivotWord(
+                    d,
+                    context.select<ReadingController, String>((r) => r.current),
+                    context.watch<ReaderPreferences>(),
+                  ),
                 ),
               ),
             ),
@@ -66,13 +70,13 @@ class _WordStageState extends State<WordStage> {
   }
 }
 
-class _PivotWord extends StatelessWidget {
-  const _PivotWord(this.d);
+class PivotWord extends StatelessWidget {
+  const PivotWord(this.d, this.word, this.prefs, {super.key});
+  final String word;
+  final ReaderPreferences prefs;
   final Display d;
   @override
   Widget build(BuildContext context) {
-    final prefs = context.watch<ReaderPreferences>();
-    final word = context.select<ReadingController, String>((r) => r.current);
     final letters = word.characters.toList();
     if (letters.isEmpty) return const SizedBox.shrink();
     final index = switch (letters.length) {

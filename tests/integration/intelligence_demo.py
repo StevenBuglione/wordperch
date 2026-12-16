@@ -1628,7 +1628,7 @@ def check_upgrade(previous, tmp, wp, base, env, server, connector):
 
 
 @contextmanager
-def fixture_server(*, compare=False):
+def fixture_server(*, compare=False, flutter=False):
     """Create disposable books and a packaged server environment. The caller owns the JVM."""
     os.umask(0o077)
     assert shutil.which("java"), "Run with a JDK on PATH."
@@ -1641,8 +1641,12 @@ def fixture_server(*, compare=False):
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         server = binary(tmp, "services/server", "wordperch")
-        web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-        assert (web / "wordperch.js").is_file(), "Run :apps:web-kmp:verifyWebDistribution first."
+        if flutter:
+            web = ROOT / "apps/flutter/build/reader"
+            assert (web / "main.dart.js").is_file(), "Run tools/dev/flutter-reader first."
+        else:
+            web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+            assert (web / "wordperch.js").is_file(), "Run :apps:web-kmp:verifyWebDistribution first."
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),

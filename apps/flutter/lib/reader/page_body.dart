@@ -1,0 +1,218 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../domain/text_anchor.dart';
+import '../features/reader/word_stage.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'page_layout.dart';
+import 'reading_session.dart';
+
+class PageBody extends StatefulWidget {
+  const PageBody(this.reader, this.note, this.load, {super.key});
+  final ReadingSession reader;
+  final ValueChanged<ReadRange> note;
+  final void Function(int chapter, int offset) load;
+  @override
+  State<PageBody> createState() => _PageBody();
+}
+
+class _PageBody extends State<PageBody> {
+  PageLayout? layout;
+  TextSelection? selection;
+  (String, int)? selectedPage;
+  Timer? _visible;
+  @override
+  void dispose() {
+    _visible?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reader, d = displayOf(context);
+    if (r.focus) {
+      _visible?.cancel();
+      selectedPage = null;
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: r.toggle,
+        onHorizontalDragEnd: (s) =>
+            r.sentence((s.primaryVelocity ?? 0) < 0 ? 1 : -1),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: PivotWord(d, r.word, r.prefs),
+          ),
+        ),
+      );
+    }
+    final style = type(
+      (d.couch
+              ? 34.0
+              : d.mobile
+              ? 21.0
+              : 25.0) +
+          r.prefs.font * 2,
+      book: true,
+      height: 1.47,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: d.couch ? 1250 : 798),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 21 : 38),
+          child: LayoutBuilder(
+            builder: (c, b) {
+              if (b.maxHeight < 50 || b.maxWidth < 30) {
+                return const SizedBox.shrink();
+              }
+              final old = layout;
+              if (old == null ||
+                  old.style != style ||
+                  old.scaler != scaler ||
+                  old.size != Size(b.maxWidth, b.maxHeight - 48) ||
+                  old.source != r.text) {
+                layout = PageLayout(
+                  r.text,
+                  style,
+                  scaler,
+                  Size(b.maxWidth, b.maxHeight - 48),
+                );
+                selection = null;
+              }
+              final page = layout!.page(r.offset);
+              if (selectedPage != (r.href, page.start)) {
+                selection = null;
+                selectedPage = (r.href, page.start);
+                _visible?.cancel();
+                _visible = Timer(const Duration(milliseconds: 650), () {
+                  if (!mounted ||
+                      r.focus ||
+                      ModalRoute.of(context)?.isCurrent != true ||
+                      WidgetsBinding.instance.lifecycleState !=
+                          AppLifecycleState.resumed) {
+                    return;
+                  }
+                  if (r.offset >= page.start && r.offset < page.end) {
+                    unawaited(
+                      r.journal.observe(r.href, r.text, r.offset, page.end),
+                    );
+                  }
+                });
+              }
+              void turn(bool next) {
+                if (next) {
+                  if (page.end < r.text.length) {
+                    r.seek(page.end);
+                  } else if (r.section + 1 < r.edition.chapters.length) {
+                    widget.load(r.section + 1, 0);
+                  } else {
+                    r.seek(page.end);
+                  }
+                } else if (page.start > 0) {
+                  r.seek(page.previous);
+                } else {
+                  widget.load(r.section - 1, -1);
+                }
+              }
+
+              final selected = selection;
+              void annotate() {
+                if (selected != null &&
+                    selected.isValid &&
+                    !selected.isCollapsed) {
+                  widget.note((
+                    start: page.start + selected.start,
+                    end: page.start + selected.end,
+                  ));
+                } else {
+                  widget.note((start: page.start, end: page.end));
+                }
+              }
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: (s) {
+                  if ((s.primaryVelocity ?? 0).abs() > 100) {
+                    turn(s.primaryVelocity! < 0);
+                  }
+                },
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ClipRect(
+                          child: SelectableText(
+                            r.text.substring(page.start, page.end),
+                            key: ValueKey((r.href, page.start)),
+                            style: style,
+                            onSelectionChanged: (s, _) {
+                              if (mounted) setState(() => selection = s);
+                            },
+                            contextMenuBuilder: (context, state) =>
+                                AdaptiveTextSelectionToolbar.buttonItems(
+                                  anchors: state.contextMenuAnchors,
+                                  buttonItems: [
+                                    ContextMenuButtonItem(
+                                      label: 'Add note',
+                                      onPressed: () {
+                                        final s =
+                                            state.textEditingValue.selection;
+                                        state.hideToolbar();
+                                        if (s.isValid && !s.isCollapsed) {
+                                          widget.note((
+                                            start: page.start + s.start,
+                                            end: page.start + s.end,
+                                          ));
+                                        }
+                                      },
+                                    ),
+                                    ...state.contextMenuButtonItems,
+                                  ],
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        circle(
+                          'Previous page',
+                          Icons.chevron_left,
+                          () => turn(false),
+                          flat: true,
+                        ),
+                        if (selected != null && !selected.isCollapsed)
+                          action(
+                            'Add note',
+                            Icons.edit_note,
+                            annotate,
+                            flat: true,
+                          )
+                        else
+                          text(
+                            '${(100 * r.fraction).round()}%',
+                            15,
+                            color: muted,
+                          ),
+                        circle(
+                          'Next page',
+                          Icons.chevron_right,
+                          () => turn(true),
+                          flat: true,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

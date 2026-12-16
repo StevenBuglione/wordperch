@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="wordperch-flutter-reader" content="1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:; font-src 'self' data: blob:">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>WordPerch</title>
+  <style>
+    body{margin:0;background:#0a0a0b;color:#f7f7f7;font:16px system-ui}
+    #opening{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:22px}
+    progress{accent-color:#ffc35c;margin:auto;max-width:60vw}
+    button{border:0;border-radius:32px;padding:12px 22px;font:inherit}
+  </style>
+</head>
+<body>
+  <div id="opening" role="status">
+    <span>Opening your library…</span><progress></progress>
+    <button hidden type="button">Try again</button>
+  </div>
+  <script src="startup.js"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

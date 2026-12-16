@@ -5,10 +5,8 @@ import '../../kit.dart';
 import '../../presets.dart';
 import '../../books.dart';
 
-import 'paper.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
-import 'reading_blocks.dart';
-import 'editor_codec.dart';
+import 'manuscript_view.dart';
 
 class DocumentView extends StatefulWidget {
   const DocumentView(
@@ -82,52 +80,13 @@ class _DocumentView extends State<DocumentView> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
-    final styles = af.TextStyleConfiguration(
-      text: type(widget.large ? 24 : 19),
-      lineHeight: 1.48,
-      href: type(18, color: gold),
-      code: type(17, color: gold),
-    );
-    const highlight = Color(0x63c2812d);
-    final style = d.mobile
-        ? af.EditorStyle.mobile(
-            padding: EdgeInsets.zero,
-            textStyleConfiguration: styles,
-            cursorColor: gold,
-            selectionColor: highlight,
-            dragHandleColor: gold,
-          )
-        : af.EditorStyle.desktop(
-            padding: EdgeInsets.zero,
-            textStyleConfiguration: styles,
-            cursorColor: gold,
-            selectionColor: highlight,
-          );
-    final paragraph = af.BlockComponentConfiguration(
-      padding: (_) => const EdgeInsets.symmetric(vertical: 7),
-      placeholderText: (_) => 'Write a thought…',
-      textStyle: (node, {TextSpan? textSpan}) => styles.text,
-    );
-    return af.AppFlowyEditor(
-      editorState: buffer.state,
-      editorStyle: style,
-      focusNode: widget.focus,
-      editorScrollController: scroll,
-      blockComponentBuilders: {
-        ...af.standardBlockComponentBuilderMap,
-        af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
-          configuration: paragraph,
-        ),
-        af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
-          configuration: af.BlockComponentConfiguration(
-            textStyle: (node, {TextSpan? textSpan}) => type(25, book: true),
-            placeholderText: (_) => 'Heading',
-            padding: (_) => const EdgeInsets.only(top: 19, bottom: 7),
-          ),
-        ),
-        for (final kind in BlockKind.values.where((k) => k.custom))
-          component(kind): ReadingBlockBuilder(buffer, open),
-      },
+    return ManuscriptView(
+      buffer,
+      d,
+      scroll,
+      open,
+      large: widget.large,
+      focus: widget.focus,
       header: _Title(note, widget.focus, !d.split),
       footer: _Related(note, open, widget.insert),
     );

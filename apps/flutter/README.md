@@ -1,4 +1,8 @@
-# Flutter Playground
+# Flutter clients
+
+The [server-backed reader](../../docs/contributing/flutter-client.md) builds from `lib/reader_main.dart` with `tools/dev/flutter-reader`. Run it only against disposable test data during migration. The reader and the Playground share UI components, typography and the AppFlowy editor. The Playground has its own entry point and synthetic state.
+
+## Flutter Playground
 
 [Migration plan](../../docs/contributing/flutter-migration.md) · [Active port #251](https://github.com/StevenBuglione/wordperch/issues/251) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
 

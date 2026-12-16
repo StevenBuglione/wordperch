@@ -1,0 +1,112 @@
+import 'package:appflowy_editor/appflowy_editor.dart'
+    show AppFlowyEditorLocalizations;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../data/access.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'access_page.dart';
+import 'components.dart';
+import 'workspace.dart';
+
+class ReaderApplication extends StatefulWidget {
+  const ReaderApplication(
+    this.api, {
+    super.key,
+    this.navigate,
+    this.browser = kIsWeb,
+  });
+  final Api api;
+  final ValueChanged<Uri>? navigate;
+  final bool browser;
+  @override
+  State<ReaderApplication> createState() => _ReaderApplication();
+}
+
+typedef _Start = ({Entrance? entrance, ReaderIdentity? reader});
+
+class _ReaderApplication extends State<ReaderApplication> {
+  late final access = Access(widget.api, browser: widget.browser);
+  late Future<_Start> start;
+  var generation = 0;
+  @override
+  void initState() {
+    super.initState();
+    start = _restore();
+  }
+
+  Future<_Start> _restore() async {
+    final identity = await access.restore();
+    return (
+      reader: identity,
+      entrance: identity == null ? await access.entrance() : null,
+    );
+  }
+
+  void reset([ReaderIdentity? identity]) {
+    widget.api.onUnauthorized = null;
+    if (!mounted) return;
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+    setState(() {
+      generation++;
+      start = identity == null
+          ? _restore()
+          : Future.value((reader: identity, entrance: null));
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.api.onUnauthorized = null;
+    widget.api.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    key: ValueKey(generation),
+    debugShowCheckedModeBanner: false,
+    title: 'WordPerch',
+    localizationsDelegates: const [
+      AppFlowyEditorLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      fontFamily: 'Inter',
+      scaffoldBackgroundColor: base,
+      colorScheme: const ColorScheme.dark(
+        primary: gold,
+        onPrimary: base,
+        surface: base,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0x15ffffff),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    ),
+    home: Scaffold(
+      body: SafeArea(
+        child: Pending(start, (s) {
+          if (s.reader case final reader?) {
+            widget.api.onUnauthorized = reset;
+            return Workspace(access, reader, reset);
+          }
+          return AccessPage(
+            access,
+            s.entrance!,
+            reset,
+            navigate: widget.navigate,
+          );
+        }, retry: reset),
+      ),
+    ),
+  );
+}

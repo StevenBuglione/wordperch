@@ -73,6 +73,7 @@ class Api {
   final SessionCookies? _cookies;
   final Duration timeout;
   bool _closed = false;
+  void Function()? onUnauthorized;
   final _inFlight = <Completer<void>>{};
 
   Uri address(
@@ -209,6 +210,7 @@ class Api {
       } on ApiFailure {
         /* use the status for a non-JSON response */
       }
+      if (reply.status == 401) onUnauthorized?.call();
       throw ApiFailure(reply.status, code);
     }
 

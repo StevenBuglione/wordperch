@@ -18,7 +18,16 @@ String coverAsset(int id, bool audio) {
 /// software CanvasKit. Rasterize only the small jacket at its logical size.
 /// The caret, scrolling and selection can then repaint over one static bitmap.
 class CoverLight extends StatefulWidget {
-  const CoverLight(this.id, this.audio, this.size, this.dim, {super.key});
+  const CoverLight(this.id, this.audio, this.size, this.dim, {super.key})
+    : image = null;
+  const CoverLight.fromImage(
+    ImageProvider this.image,
+    this.size,
+    this.dim, {
+    super.key,
+  }) : id = 0,
+       audio = false;
+  final ImageProvider? image;
   final int id;
   final bool audio;
   final Size size;
@@ -42,7 +51,8 @@ class _CoverLight extends State<CoverLight> {
   @override
   void didUpdateWidget(CoverLight old) {
     super.didUpdateWidget(old);
-    if (old.id != widget.id ||
+    if (old.image != widget.image ||
+        old.id != widget.id ||
         old.dim != widget.dim ||
         old.audio != widget.audio ||
         old.size != widget.size) {
@@ -60,9 +70,9 @@ class _CoverLight extends State<CoverLight> {
     if (widget.id >= 13 && !widget.audio) {
       _draw(null);
     } else {
-      _source = AssetImage(
-        coverAsset(widget.id, widget.audio),
-      ).resolve(ImageConfiguration.empty);
+      _source =
+          (widget.image ?? AssetImage(coverAsset(widget.id, widget.audio)))
+              .resolve(ImageConfiguration.empty);
       _source!.addListener(_listener);
     }
   }

@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../kit.dart';
+import '../presets.dart';
+
+Display displayOf(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return Display.fromSize(size.width, size.height);
+}
+
+String humanError(Object e) {
+  if (e is ApiFailure) {
+    if (e.signedOut) return 'Sign in again to continue.';
+    if (e.status == 403) return 'This account doesn’t have access.';
+    if (e.status == 429) return 'Please wait a moment before trying again.';
+    if (e.status == 409 || e.status == 412) {
+      return 'This changed on another device. Review the latest version.';
+    }
+    if (e.unavailable) {
+      return 'Can’t reach your server. Check the connection and try again.';
+    }
+    if (e.status == 404) return 'This item is no longer in your library.';
+  }
+  return 'That didn’t work. Please try again.';
+}
+
+class Pending<T> extends StatelessWidget {
+  const Pending(this.future, this.content, {super.key, this.retry});
+  final Future<T> future;
+  final Widget Function(T) content;
+  final VoidCallback? retry;
+  @override
+  Widget build(BuildContext context) => FutureBuilder<T>(
+    future: future,
+    builder: (c, s) {
+      if (s.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator.adaptive());
+      }
+      if (s.hasError) return Notice(humanError(s.error!), retry: retry);
+      return content(s.data as T);
+    },
+  );
+}
+
+class Notice extends StatelessWidget {
+  const Notice(this.message, {super.key, this.retry});
+  final String message;
+  final VoidCallback? retry;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(26),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          text(message, 18, color: muted, align: TextAlign.center),
+          if (retry != null) ...[
+            gap(20),
+            action('Try again', Icons.refresh, retry!),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+Future<T?> showPage<T>(BuildContext context, Widget page) =>
+    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
+Future<T?> showPanel<T>(BuildContext context, Widget child) =>
+    showModalBottomSheet<T>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xff202022),
+      constraints: const BoxConstraints(maxWidth: 604),
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+            child: child,
+          ),
+        ),
+      ),
+    );
+void toast(BuildContext context, String label) {
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(label)));
+}
+
+class Subpage extends StatelessWidget {
+  const Subpage(this.title, this.child, {super.key, this.actions = const []});
+  final String title;
+  final Widget child;
+  final List<Widget> actions;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      backgroundColor: base,
+      scrolledUnderElevation: 0,
+      title: Text(title),
+      actions: actions,
+    ),
+    body: SafeArea(child: child),
+  );
+}

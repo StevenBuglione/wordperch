@@ -11,7 +11,7 @@ class ReaderIdentity {
       );
   final String id, name, role;
   final Json permissions;
-  bool get admin => role == 'owner' || role == 'admin';
+  bool get canAsk => permissions['intelligence'] != false;
 }
 
 class Accounts {
@@ -44,6 +44,10 @@ class CatalogBook {
   CatalogBook.fromJson(Json book)
     : id = book['id'] as String,
       title = book['title'] as String,
+      chapter = book['chapter'] as int?,
+      chapters = book['chapters'] as int?,
+      minutesLeft = book['minutesLeft'] as int?,
+      words = book['words'] as int?,
       library = book['library'] as String,
       author = book['author'] as String?,
       series = book['series'] as String?,
@@ -54,7 +58,7 @@ class CatalogBook {
   final String id, title, library, status;
   final String? author, series;
   final num? number;
-  final int? year;
+  final int? year, chapter, chapters, minutesLeft, words;
   final int percent;
 }
 

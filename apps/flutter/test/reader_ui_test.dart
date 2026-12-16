@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'library_test.dart' show click;
+import 'review_test.dart' show button;
+
+Api fixture({bool ask = true}) {
+  final book = {
+    'title': 'The Lantern',
+    'id': 'test',
+    'sectionHref': 'a',
+    'library': 'Stories',
+    'chapter': 1,
+    'chapters': 1,
+    'progressPercent': 25,
+  };
+  const copy = {
+    'title': 'The Lantern',
+    'editionId': 'e',
+    'sourceSha256': 'hash',
+    'textVersion': '1',
+  };
+  final text = 'A book lies open by the river. ' * 75;
+  final block = {
+    'id': 'b',
+    'href': 'a',
+    'spineIndex': 0,
+    'start': 0,
+    'end': text.length,
+    'sha256': sha256.convert(utf8.encode(text)).toString(),
+  };
+  return Api(
+    Uri.parse('https://example.test'),
+    client: MockClient((r) async {
+      final path = r.url.path.substring('/api/v2/'.length);
+      if (path.endsWith('cover')) return http.Response('', 404);
+      if (path.endsWith('progress')) return http.Response('', 204);
+      final data = switch (path) {
+        'me' => {
+          'id': 'u',
+          'name': 'Reader',
+          'role': 'reader',
+          'permissions': {'intelligence': ask},
+        },
+        'home' => {
+          'canRead': true,
+          'reading': <Json>[],
+          'books': [book],
+          'featured': book,
+        },
+        'books' => {
+          'books': [book],
+          'libraries': ['Stories'],
+        },
+        'books/test/detail' => {
+          'book': book,
+          'canRead': true,
+          'sections': [
+            {'href': 'a', 'chapter': 1, 'index': 0},
+          ],
+        },
+        'books/test/prepare' => copy,
+        'editions/e/manifest' => {
+          ...copy,
+          'blocks': [block],
+        },
+        'editions/e/blocks/b' => {'text': text, 'descriptor': block},
+        'editions/e/read-ranges/writer' => {'epoch': 'sample', 'offset': 0},
+        'notebook' => {'notes': <Json>[]},
+        _ => throw StateError('Unexpected $path'),
+      };
+      return http.Response(jsonEncode(data), 200);
+    }),
+  );
+}
+
+void main() {
+  for (final display in Display.values) {
+    testWidgets('connected reader ${display.name}', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(display.w, display.h);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      await click(t, 'Library');
+      await click(t, 'The Lantern');
+      await click(t, 'Resume reading');
+      expect(button('Next page'), findsOneWidget);
+      expect(button('Play'), findsNothing);
+      await click(t, 'Reading mode');
+      await t.tap(find.text('Focus'));
+      await t.pumpAndSettle();
+      expect(t.getCenter(button('Play')).dx, closeTo(display.w / 2, 1));
+      await click(t, 'Faster');
+      expect(button('325 wpm'), findsOneWidget);
+      await click(t, 'Close book');
+      await click(t, 'Back');
+      await click(t, 'Ask');
+      expect(button('Send'), findsOneWidget);
+      await click(t, 'Notebook');
+      expect(find.text('Search notes'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('restricted reader has no Ask destination', (t) async {
+    await t.pumpWidget(ReaderApplication(fixture(ask: false)));
+    await t.pumpAndSettle();
+    expect(button('Home'), findsOneWidget);
+    expect(button('Ask'), findsNothing);
+  });
+}

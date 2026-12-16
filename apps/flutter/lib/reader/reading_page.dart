@@ -1,0 +1,253 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../data/catalog.dart';
+import '../domain/text_anchor.dart';
+import '../kit.dart';
+import 'annotation_editor.dart';
+import 'components.dart';
+import 'library_session.dart';
+import 'page_body.dart';
+import 'reading_session.dart';
+import 'reading_tools.dart';
+
+class ReadingPage extends StatefulWidget {
+  const ReadingPage(this.session, this.book, this.href, {super.key});
+  final LibrarySession session;
+  final CatalogBook book;
+  final String? href;
+  @override
+  State<ReadingPage> createState() => _ReadingPage();
+}
+
+class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
+  ReadingSession? reader;
+  late Future<ReadingSession> opened;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    opened = open();
+  }
+
+  Future<ReadingSession> open() async {
+    final r = await ReadingSession.open(
+      widget.session.api,
+      widget.session.reader.id,
+      widget.book.id,
+      widget.href,
+    );
+    if (mounted) {
+      setState(() => reader = r);
+    } else {
+      r.dispose();
+    }
+    return r;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      reader?.pause();
+      if (!busy) unawaited(reader?.save().catchError((Object _) => false));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    reader?.dispose();
+    super.dispose();
+  }
+
+  Future<void> close() async {
+    if (busy) return;
+    final r = reader;
+    if (r == null) {
+      Navigator.pop(context);
+      return;
+    }
+    r.pause();
+    setState(() => busy = true);
+    try {
+      if (!await r.save()) {
+        if (!mounted) return;
+        final decision = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('Your place changed'),
+            content: const Text(
+              'Another device saved a different place. Which one do you want to keep?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Other device'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('This device'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || decision == null) return;
+        if (decision) {
+          r.journal.acceptRevision();
+          if (!await r.save()) {
+            if (mounted) toast(context, 'Your place changed again.');
+            return;
+          }
+        }
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Couldn’t save this place'),
+          content: Text(humanError(e)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Keep reading'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Leave without saving'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && leave == true) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load(int section, int offset) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await reader!.load(section, offset);
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> note(ReadRange range) async {
+    final r = reader!..pause();
+    await showPage<bool>(
+      context,
+      AnnotationEditor(
+        widget.session.notes,
+        passage: (
+          book: widget.book.id,
+          href: r.href,
+          text: r.text,
+          start: range.start,
+          end: range.end,
+          chapter: r.section + 1,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) close();
+    },
+    child: Scaffold(
+      body: SafeArea(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Pending(
+              opened,
+              (r) => ListenableBuilder(
+                listenable: r,
+                builder: (c, _) {
+                  final d = displayOf(c);
+                  return CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): close,
+                      if (r.focus)
+                        const SingleActivator(LogicalKeyboardKey.space):
+                            r.toggle,
+                    },
+                    child: Focus(
+                      autofocus: true,
+                      child: ColoredBox(
+                        color: r.playing ? Colors.black : base,
+                        child: Column(
+                          children: [
+                            if (!r.playing)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  6,
+                                  12,
+                                  12,
+                                ),
+                                child: Row(
+                                  children: [
+                                    circle('Close book', Icons.close, close),
+                                    gap(10),
+                                    Expanded(
+                                      child: text(
+                                        widget.book.title,
+                                        d.couch ? 25 : 17,
+                                        bold: true,
+                                        lines: 1,
+                                        align: TextAlign.center,
+                                      ),
+                                    ),
+                                    gap(10),
+                                    circle(
+                                      'Chapters',
+                                      Icons.format_list_numbered,
+                                      () => chapters(context, r, load),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (busy) const LinearProgressIndicator(),
+                            Expanded(child: PageBody(r, note, load)),
+                            if (!r.playing)
+                              ReadingTools(widget.session, widget.book, r),
+                            LinearProgressIndicator(
+                              semanticsLabel: 'Chapter progress',
+                              value: r.fraction,
+                              color: r.prefs.lineColor,
+                              minHeight: d.couch ? 4 : 2.5,
+                              backgroundColor: glass,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              retry: () => setState(() {
+                opened = open();
+              }),
+            ),
+            if (reader == null)
+              Positioned(
+                top: 6,
+                left: 12,
+                child: circle('Close book', Icons.close, close),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

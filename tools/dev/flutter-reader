@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Isolated build context. A live reader must never package sample jackets,
+# the comparison host, review commands or captured Kotlin frames.
+set -euo pipefail
+cd "$(dirname "$0")/../../apps/flutter"
+export FLUTTER_SUPPRESS_ANALYTICS=true
+if ! command -v flutter >/dev/null; then
+  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+fi
+mkdir -p build
+stage=$(mktemp -d "$PWD/build/client.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+cp -R lib pubspec.yaml pubspec.lock assets "$stage"
+cp -R web_reader "$stage/web"
+rm -f "$stage"/assets/*.jpg
+(
+  cd "$stage"
+  flutter pub get --enforce-lockfile
+  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target=lib/reader_main.dart
+  for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json; do
+    test -s "build/web/$file"
+  done
+  grep -Fq wordperch-flutter-reader build/web/index.html
+  ! grep -Fq wpSelect build/web/flutter_bootstrap.js || exit 1
+)
+rm -rf build/reader.previous
+if test -d build/reader; then mv build/reader build/reader.previous; fi
+mv "$stage/build/web" build/reader
+echo "WordPerch reader assembled in apps/flutter/build/reader"

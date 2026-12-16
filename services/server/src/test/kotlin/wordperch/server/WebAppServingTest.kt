@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
-/** The web app, the Compose browser build, is served at /reader/. */
+/** The selected web app is served at /reader/. */
 class WebAppServingTest {
     @get:Rule
     val directory = TemporaryFolder()
@@ -29,15 +29,35 @@ class WebAppServingTest {
         val root = directory.newFolder().toPath()
         val config = WebConfig(setOf("https://example.test"), "", root)
         Files.writeString(root.resolve("index.html"), "<script src='assets/main.js'></script>")
-        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
         Files.writeString(root.resolve("index.html"), "<script src='wordperch.js'></script><!-- sw.js -->")
         Files.writeString(root.resolve("wordperch.js"), "// loader")
         Files.writeString(root.resolve("sw.js"), "// worker")
-        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
         Files.writeString(root.resolve("app.wasm"), "broken")
-        assertFailsWith<IllegalArgumentException> { config.requireWasmClient() }
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
         Files.write(root.resolve("app.wasm"), byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
-        config.requireWasmClient()
+        config.requireReaderClient()
+    }
+
+    @Test
+    fun rejectsPlaygroundAndIncompleteFlutterBuilds() {
+        val root = directory.newFolder().toPath()
+        val config = WebConfig(setOf("https://example.test"), "", root)
+        val script = "<script src='flutter_bootstrap.js'></script>"
+        Files.writeString(root.resolve("index.html"), script)
+        for (asset in listOf("flutter_bootstrap.js", "main.dart.js", "canvaskit/canvaskit.js",
+            "assets/AssetManifest.bin.json", "assets/FontManifest.json")) {
+            Files.createDirectories(root.resolve(asset).parent)
+            Files.writeString(root.resolve(asset), "{}")
+        }
+        val module = root.resolve("canvaskit/canvaskit.wasm")
+        Files.write(module, byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
+        Files.writeString(root.resolve("index.html"), "<meta name='wordperch-flutter-reader'>$script")
+        config.requireReaderClient()
+        Files.writeString(module, "invalid")
+        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
     }
 
     @Test
