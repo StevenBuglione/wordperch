@@ -14,6 +14,8 @@ Operation forDisplay(Operation operation) {
     Operation.showcaseCover ||
     Operation.capabilities => operation,
     Operation.readerHome => Operation.displayHome,
+    Operation.readerFonts => Operation.displayReaderFonts,
+    Operation.readerFontFile => Operation.displayReaderFontFile,
     Operation.readerShelves => Operation.displayReaderShelves,
     Operation.readerShelfInfo => Operation.displayReaderShelfInfo,
     Operation.readerReadingLists => Operation.displayReadingLists,

@@ -40,3 +40,6 @@ extension type _Options(JSObject _) implements JSObject {
   external String get timeZone;
 }
 String localZone() => _DateFormat().resolvedOptions().timeZone;
+
+Future<Uint8List?> pickFont() =>
+    pickFile('.ttf,.otf,.woff,.woff2', 10 * 1024 * 1024);

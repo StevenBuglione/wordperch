@@ -57,6 +57,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       offline: widget.session.offline,
     );
     if (mounted) {
+      r.connectFonts(widget.session.fonts);
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;

@@ -143,6 +143,7 @@ class Api {
     Map<String, String> query = const {},
     Object? body,
     Uint8List? archive,
+    Uint8List? fontFile,
     String? reader,
     String? display,
     String? surface,
@@ -156,14 +157,23 @@ class Api {
     if (isDisplay) op = forDisplay(op);
     final uri = address(op, path: path, query: query);
     final abort = cancellation ?? Completer<void>();
-    _inFlight.add(abort);
     final request = http.AbortableRequest(
       op.method,
       uri,
       abortTrigger: abort.future,
     )..followRedirects = false;
     final headers = request.headers;
-    if (archive != null) {
+    if (fontFile != null) {
+      if (op != Operation.addReaderFont ||
+          archive != null ||
+          body != null ||
+          fontFile.isEmpty ||
+          fontFile.length > 10 * 1024 * 1024) {
+        throw ArgumentError('Invalid font upload');
+      }
+      headers['content-type'] = 'application/octet-stream';
+      request.bodyBytes = fontFile;
+    } else if (archive != null) {
       if (op != Operation.adminInstallPlugin ||
           body != null ||
           archive.length > 64 * 1024 * 1024) {
@@ -189,6 +199,7 @@ class Api {
           ? '*'
           : '"$revision"';
     }
+    _inFlight.add(abort);
     Future<Reply> send() async {
       final cookies = _cookies;
       if (cookies != null) {

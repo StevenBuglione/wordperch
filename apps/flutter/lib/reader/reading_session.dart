@@ -1,3 +1,4 @@
+import '../data/reader_fonts.dart';
 import '../domain/reading_pace.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
@@ -101,6 +102,28 @@ class ReadingSession extends ChangeNotifier {
   }
 
   final ReadingSettings look;
+  ReaderFonts? fonts;
+  String? pageFamily;
+  int _fontEpoch = 0;
+  void connectFonts(ReaderFonts value) {
+    fonts = value;
+    unawaited(_loadFont());
+  }
+
+  Future<void> _loadFont() async {
+    final turn = ++_fontEpoch;
+    pageFamily = null;
+    try {
+      final loaded = await fonts?.load(look.get('font') ?? 'newsreader');
+      if (!_closed && turn == _fontEpoch && loaded != null) {
+        pageFamily = loaded;
+        notifyListeners();
+      }
+    } catch (_) {
+      /* Keep reading in Newsreader when a face is unavailable. */
+    }
+  }
+
   late final images = PrintPages(
     editions.api,
     edition.id,
@@ -383,13 +406,18 @@ class ReadingSession extends ChangeNotifier {
   }
 
   void adjust(String key, String value) {
-    look.set(key, value);
+    look.set(
+      key,
+      key == 'font' ? fonts?.catalog?.stamp(value) ?? value : value,
+    );
+    if (key == 'font') unawaited(_loadFont());
     _refreshLook();
     notifyListeners();
   }
 
   void defaults({bool promote = false}) {
     look.reset(promote: promote);
+    unawaited(_loadFont());
     _refreshLook();
     notifyListeners();
   }

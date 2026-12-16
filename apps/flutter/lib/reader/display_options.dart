@@ -40,7 +40,10 @@ class DisplayOptions extends StatelessWidget {
         Map<String, String> labels,
         String fallback,
       ) {
-        final selected = look.get(key) ?? fallback;
+        final stored = look.get(key) ?? fallback;
+        final selected = key == 'font'
+            ? r.fonts?.catalog?.current(stored) ?? stored
+            : stored;
         return Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Column(
@@ -149,14 +152,22 @@ class DisplayOptions extends StatelessWidget {
             semanticFormatterCallback: (v) => '${(v * 100).round()}%',
             onChanged: (v) => r.adjust('textScale', v.toStringAsFixed(2)),
           ),
-          choices(
-            'Typeface',
-            r.focus ? 'focusFont' : 'font',
-            const {'newsreader': 'Newsreader', 'inter': 'Inter'}.map(
-              (k, v) => MapEntry(r.focus && k == 'newsreader' ? 'serif' : k, v),
+          if (r.focus)
+            choices('Typeface', 'focusFont', const {
+              'serif': 'Newsreader',
+              'inter': 'Inter',
+            }, 'inter')
+          else
+            FutureBuilder(
+              future: r.fonts?.ensure(),
+              builder: (ctx, data) => choices('Typeface', 'font', {
+                'newsreader': 'Newsreader',
+                'inter': 'Inter',
+                if (data.hasData)
+                  for (final name in data.data!.families.keys)
+                    'font:$name': name,
+              }, 'newsreader'),
             ),
-            r.focus ? 'inter' : 'newsreader',
-          ),
           if (!r.focus) ...[
             SpacingOptions(look, r.adjust),
             choices('Margins', 'margins', const {

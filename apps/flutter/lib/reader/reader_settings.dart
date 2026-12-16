@@ -1,3 +1,4 @@
+import 'typefaces.dart';
 import 'home_settings.dart';
 import 'download_controls.dart';
 import 'accessibility.dart';
@@ -78,6 +79,16 @@ class ReaderSettings extends StatelessWidget {
                   location: const ReaderLocation(['settings', 'home'], 'Home'),
                 ),
               ),
+            ListTile(
+              leading: const Icon(Icons.font_download_outlined),
+              title: const Text('Fonts'),
+              subtitle: const Text('Your reading typefaces'),
+              onTap: () => showPage<void>(
+                context,
+                Typefaces(session.fonts),
+                location: const ReaderLocation(['settings', 'fonts'], 'Fonts'),
+              ),
+            ),
             if (session.access.browser) ProviderSignIn(session.access),
             FutureBuilder(
               future: session.admin,

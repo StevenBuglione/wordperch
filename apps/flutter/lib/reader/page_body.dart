@@ -89,6 +89,7 @@ class _PageBody extends State<PageBody> {
       height: 1.47 * look.spacing,
     );
     final style = normal.copyWith(
+      fontFamily: r.pageFamily,
       letterSpacing: normal.fontSize! * look.letters,
       wordSpacing: normal.fontSize! * look.wordSpace,
     );

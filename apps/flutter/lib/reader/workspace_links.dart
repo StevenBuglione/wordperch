@@ -1,3 +1,4 @@
+import 'typefaces.dart';
 import 'debrief.dart';
 import 'finished_book.dart';
 import 'home_settings.dart';
@@ -163,7 +164,9 @@ class WorkspaceLinks {
         case 'inbox':
           page(Inbox(session, open), 'Inbox');
         case 'settings':
-          if (id == 'home' && StyleScope.of(context) != null) {
+          if (id == 'fonts') {
+            page(Typefaces(session.fonts), 'Fonts');
+          } else if (id == 'home' && StyleScope.of(context) != null) {
             page(const HomeSettings(), 'Home');
           } else if (id == 'reading' && StyleScope.of(context) != null) {
             page(const ReadingSettingsPage(), 'Reading');

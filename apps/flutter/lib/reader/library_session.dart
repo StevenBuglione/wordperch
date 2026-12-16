@@ -1,3 +1,5 @@
+import '../data/reader_fonts.dart';
+import '../data/offline/font_cache.dart';
 import '../data/shelf_repository.dart';
 import 'tv_link.dart';
 import '../data/offline/downloads.dart';
@@ -77,6 +79,18 @@ class LibrarySession extends ChangeNotifier {
   final Access access;
   final ReaderIdentity reader;
   Api get api => access.api;
+  late final fonts = _fonts();
+  ReaderFonts _fonts() {
+    final store = platformStore();
+    return ReaderFonts(
+      api,
+      reader.id,
+      cache: store == null || api.isDisplay
+          ? null
+          : FontCache(reader.id, store, platformFiles()),
+    );
+  }
+
   late final account = ReaderAccount(api);
   late final shelves = ShelfRepository(api);
   late final browse = Browse(api);

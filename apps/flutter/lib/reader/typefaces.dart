@@ -1,0 +1,287 @@
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/font_picker.dart'
+    if (dart.library.js_interop) '../data/web_picker.dart'
+    as picker;
+import '../data/reader_fonts.dart';
+import '../domain/reader_font.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'device_style.dart';
+import 'account_controls.dart';
+
+String _problem(Object e) => switch (e) {
+  ApiFailure(code: 'font_too_large' || 'request_too_large') =>
+    'That file is over 10 MB. Try WOFF2 or a subset.',
+  ApiFailure(code: 'font_collection') =>
+    'Choose one font from this collection as TTF or OTF.',
+  ApiFailure(code: 'font_limit') => 'Remove a font before adding another.',
+  ApiFailure(code: 'font_unreadable') =>
+    'WordPerch couldn’t read this font file.',
+  ApiFailure(code: 'font_bad_name') =>
+    'Give the typeface a name of up to 80 characters.',
+  ApiFailure(code: 'font_not_found') =>
+    'This font was removed on another device.',
+  _ => humanError(e),
+};
+
+class Typefaces extends StatefulWidget {
+  const Typefaces(this.fonts, {super.key});
+  final ReaderFonts fonts;
+  @override
+  State<Typefaces> createState() => _Typefaces();
+}
+
+class _Typefaces extends State<Typefaces> {
+  late Future<FontCatalog> result = widget.fonts.refresh();
+  bool busy = false;
+  Future<void> add() async {
+    if (busy || widget.fonts.api.isDisplay) return;
+    setState(() => busy = true);
+    try {
+      final bytes = await picker.pickFont();
+      if (!mounted || bytes == null) return;
+      await widget.fonts.upload(bytes);
+      if (mounted) setState(() => result = widget.fonts.ensure());
+    } catch (e) {
+      if (mounted) toast(context, _problem(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> show(String family) async {
+    await showPage<void>(context, _Family(widget.fonts, family));
+    if (mounted) setState(() => result = widget.fonts.ensure());
+  }
+
+  String summary(List<ReaderFont> group) {
+    final scripts = group.expand((f) => f.scripts).toSet();
+    return [
+      group.length == 1 ? group.first.style : '${group.length} styles',
+      ...scripts,
+    ].join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
+    return Subpage(
+      'Your fonts',
+      Pending(
+        result,
+        (data) => Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (!tv)
+                  ListTile(
+                    leading: const Icon(Icons.add),
+                    title: const Text('Add font'),
+                    onTap: busy ? null : add,
+                  ),
+                if (busy) const LinearProgressIndicator(),
+                ListTile(
+                  title: const Text('Room'),
+                  subtitle: Text(
+                    '${data.faces.length} of ${data.maxFonts} files, ${(data.used / 1048576).toStringAsFixed(1)} of ${data.maxTotalBytes ~/ 1048576} MB',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    tv
+                        ? 'Add fonts on your phone, tablet or the web. This TV reads in them.'
+                        : 'TTF, OTF, WOFF or WOFF2, up to 10 MB each. Only add fonts you have the right to use. Your server keeps them private to your account.',
+                  ),
+                ),
+                if (data.faces.isEmpty)
+                  const ListTile(title: Text('No fonts yet.')),
+                for (final group in data.families.entries)
+                  ListTile(
+                    title: Text(
+                      group.key,
+                      style: TextStyle(fontSize: tv ? 25 : 18),
+                    ),
+                    subtitle: Text(summary(group.value)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: busy ? null : () => show(group.key),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        retry: () => setState(() => result = widget.fonts.refresh()),
+      ),
+    );
+  }
+}
+
+class _Family extends StatefulWidget {
+  const _Family(this.fonts, this.initial);
+  final ReaderFonts fonts;
+  final String initial;
+  @override
+  State<_Family> createState() => _FamilyState();
+}
+
+class _FamilyState extends State<_Family> {
+  late String name = widget.initial;
+  late final label = TextEditingController(text: name);
+  late Future<String?> sample = widget.fonts.load('font:$name');
+  bool busy = false;
+  @override
+  void dispose() {
+    label.dispose();
+    super.dispose();
+  }
+
+  Future<void> update(ReaderFont face, {bool remove = false}) async {
+    if (busy || widget.fonts.api.isDisplay) return;
+    final next = label.text.trim();
+    if (!remove && next == name) return;
+    if (remove &&
+        !await confirmChange(
+          context,
+          'Remove ${face.style}?',
+          'The file will be removed from your server and your devices. Books using it fall back to Newsreader.',
+          'Remove',
+        )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => busy = true);
+    try {
+      if (remove) {
+        await widget.fonts.remove(face.id);
+      } else {
+        await widget.fonts.rename(face.id, next);
+        name = next;
+      }
+      if (!mounted) return;
+      if (!widget.fonts.catalog!.families.containsKey(name)) {
+        Navigator.pop(context);
+        return;
+      }
+      sample = widget.fonts.load('font:$name');
+    } catch (e) {
+      if (mounted) toast(context, _problem(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = StyleScope.of(context);
+    final tv = widget.fonts.api.isDisplay || displayOf(context).couch;
+    final catalog = widget.fonts.catalog!;
+    final faces = catalog.families[name] ?? [];
+    final chosen =
+        catalog.current(style?.settings.get('font') ?? 'newsreader') ==
+        'font:$name';
+    final han = faces.any((f) => f.scripts.contains('Han'));
+    return Subpage(
+      name,
+      Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: tv ? 960 : 680),
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (faces.isEmpty)
+                const Notice('This typeface was removed.')
+              else ...[
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Tones.of(context).control,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: FutureBuilder(
+                    future: sample,
+                    builder: (c, state) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Sample'),
+                        gap(8),
+                        Text(
+                          han
+                              ? '文漢 The harbour lamps came on one by one.'
+                              : 'The harbour lamps came on one by one, and the boats rocked at their ropes.',
+                          style: TextStyle(
+                            fontFamily: state.data ?? 'Newsreader',
+                            fontSize: tv ? 30 : 20,
+                            height: 1.4,
+                          ),
+                        ),
+                        if (state.hasError)
+                          Text(_problem(state.error!))
+                        else if (!state.hasData)
+                          const LinearProgressIndicator(),
+                      ],
+                    ),
+                  ),
+                ),
+                if (style != null)
+                  ListTile(
+                    title: Text(
+                      chosen ? 'Your reading typeface' : 'Read in $name',
+                    ),
+                    subtitle: const Text(
+                      'For this device. You can choose another typeface for each book.',
+                    ),
+                    trailing: chosen
+                        ? const Icon(Icons.check)
+                        : const Text('Use'),
+                    onTap: busy || chosen
+                        ? null
+                        : () => style.change(
+                            (s) => s.set('font', catalog.stamp('font:$name')),
+                          ),
+                  ),
+                if (busy) const LinearProgressIndicator(),
+                for (final f in faces)
+                  ListTile(
+                    title: Text(f.style),
+                    subtitle: Text(
+                      '${f.weight} · ${(f.size / 1024).ceil()} KB',
+                    ),
+                    trailing: tv
+                        ? null
+                        : IconButton(
+                            tooltip: 'Remove ${f.style}',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: busy
+                                ? null
+                                : () => update(f, remove: true),
+                          ),
+                  ),
+                if (!tv) ...[
+                  gap(20),
+                  TextField(
+                    controller: label,
+                    decoration: const InputDecoration(
+                      labelText: 'Typeface name',
+                    ),
+                    enabled: !busy,
+                  ),
+                  gap(14),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton(
+                      onPressed: busy ? null : () => update(faces.first),
+                      child: const Text('Rename'),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
