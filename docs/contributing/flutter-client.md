@@ -425,6 +425,8 @@ The rehearsal uses the real staging functions and an APK placeholder. It stages 
 
 The Flutter verifier derives allowed paths from the bundle, checks the entry page and worker against the same release digest and verifies each compressed representation. It refuses preview markers and mixed clients. The disposable household tests cover corrupt packages, unchanged server and device files, the snapshot reference and the original rollback target. These checks exercise neither private HTTPS nor a device update.
 
+For Firefox run `python3 tests/integration/flutter_firefox.py --rollback` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. The ten upgrade and rollback steps then use an isolated X display because the Kotlin baseline needs WebGL 2. Without `--rollback` only the Flutter checks run. Firefox 157 passed both paths with the temporary server.
+
 ### Saved books and offline startup
 
 Details → Keep on this device saves the reading text and chapter markup or all pages of a comic. Scanned PDFs still require the server. When downloads are permitted, saving a reading position also keeps the current text chapter and its successor. Settings → Saved books reports storage, retries pending positions and protects unsent positions on removal. A paired TV keeps no downloads.
