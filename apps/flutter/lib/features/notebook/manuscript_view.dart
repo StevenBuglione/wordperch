@@ -75,6 +75,17 @@ class ManuscriptView extends StatelessWidget {
         ...af.standardBlockComponentBuilderMap,
         af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
           configuration: paragraph,
+          // Empty notebooks show the writing cue before focus. Plain-text
+          // annotations keep the default selection-driven hint.
+          showPlaceholder: plainHint != null
+              ? null
+              : (editor, node) {
+                  if (editor.document.root.children.length == 1) return true;
+                  final selection = editor.selection;
+                  return selection != null &&
+                      selection.isSingle &&
+                      editor.getNodeAtPath(selection.start.path) == node;
+                },
         ),
         af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
           configuration: af.BlockComponentConfiguration(

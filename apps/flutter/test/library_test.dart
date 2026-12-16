@@ -147,6 +147,63 @@ void main() {
     await click(t, 'Back');
     expect(find.text('north line'), findsOneWidget);
   });
+  testWidgets('TV search keeps typing and editing keys together', (t) async {
+    await visit(t, Display.tv, Destination.find);
+    String query() =>
+        t.widget<TextField>(find.byType(TextField)).controller!.text;
+    final first = t.getRect(button('a'));
+    expect(first.size, const Size(61, 62));
+    expect(t.getRect(button('Space')).top - t.getRect(button('z')).bottom, 12);
+    expect(t.getRect(button('Space')).left, first.left);
+    expect(t.getSize(button('ABC')), const Size(200, 54));
+    await click(t, 'Space');
+    expect(query(), isEmpty);
+    await click(t, 'b');
+    await click(t, 'Space');
+    await click(t, 'Space');
+    expect(query(), 'b ');
+    await click(t, '123');
+    expect(button('a'), findsNothing);
+    expect(button('&'), findsNothing);
+    expect(t.getRect(button('Space')).top - t.getRect(button('0')).bottom, 12);
+    await click(t, '1');
+    expect(query(), 'b 1');
+    await click(t, 'Delete');
+    expect(query(), 'b ');
+    await click(t, 'Clear all');
+    expect(query(), isEmpty);
+    await click(t, 'ABC');
+    expect(button('a'), findsOneWidget);
+  });
+  testWidgets(
+    'TV search highlights the focused letter and follows the remote',
+    (t) async {
+      await visit(t, Display.tv, Destination.find);
+      FontWeight? weight(String key) => t
+          .widget<Text>(
+            find.descendant(of: button(key), matching: find.byType(Text)),
+          )
+          .style
+          ?.fontWeight;
+      expect(weight('a'), FontWeight.w600);
+      expect(weight('b'), FontWeight.w400);
+      for (final key in [
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.select,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.select,
+      ]) {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+      }
+      expect(weight('a'), FontWeight.w400);
+      expect(weight('h'), FontWeight.w600);
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'bh',
+      );
+    },
+  );
   testWidgets('TV keyboard accepts Select, hides private search', (t) async {
     await visit(t, Display.tv, Destination.find);
     await t.sendKeyEvent(LogicalKeyboardKey.select);

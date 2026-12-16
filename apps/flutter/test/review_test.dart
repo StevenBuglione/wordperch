@@ -52,6 +52,37 @@ void main() {
           }, findRichText: true),
           findsWidgets,
         );
+        if (s == Scene.playing) {
+          final bar = t.getRect(find.byType(LinearProgressIndicator));
+          // Dimensions in the Kotlin FocusPreview, before the rounded stroke caps.
+          final width = switch (d.name) {
+            'phone' => 370.0,
+            'small' => 328.0,
+            'compact' => 560.0,
+            'tv' => 1000.0,
+            _ => 660.0,
+          };
+          final bottom = switch (d.name) {
+            'landscape' => 32.0,
+            'mini' => 36.0,
+            'tv' => 98.0,
+            _ => d.bottom + 24,
+          };
+          expect(
+            bar,
+            Rect.fromCenter(
+              center: Offset(d.w / 2, d.h - bottom - (d.couch ? 2 : 1)),
+              width: width,
+              height: d.couch ? 4 : 2,
+            ),
+          );
+        }
+        if (s == Scene.blank) {
+          expect(
+            find.text('Write a thought…', findRichText: true),
+            findsOneWidget,
+          );
+        }
         await t.pumpWidget(const SizedBox());
       });
     }
@@ -87,6 +118,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(doc.body.text, 'one\ntwo\nthree');
+      expect(find.text('Write a thought…', findRichText: true), findsNothing);
       expect(find.text('three', findRichText: true), findsWidgets);
       await t.tap(button('Insert'));
       await t.pumpAndSettle();

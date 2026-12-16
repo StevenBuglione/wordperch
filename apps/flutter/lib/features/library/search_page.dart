@@ -90,10 +90,11 @@ class _SearchPageState extends State<SearchPage> {
               Expanded(
                 child: Row(
                   children: [
-                    if (d.couch) ...[
-                      SizedBox(width: d.w * .22, child: TvKeyboard(type)),
-                      gap(54),
-                    ],
+                    if (d.couch)
+                      SizedBox(
+                        width: (d.w * .32).clamp(0, 466),
+                        child: TvKeyboard(type),
+                      ),
                     Expanded(child: SearchResults(d, submit, table: table)),
                   ],
                 ),
