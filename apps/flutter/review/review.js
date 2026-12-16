@@ -1,5 +1,5 @@
 const $ = selector => document.querySelector(selector);
-const frame = $('iframe');
+let frame = $('iframe');
 const params = new URLSearchParams(location.hash.slice(1));
 const phone = matchMedia('(max-width: 800px)').matches;
 const views = ['compare', 'kotlin', 'flutter'];
@@ -75,7 +75,13 @@ function show(navigate = false, restart = false) {
     ready = false;
     $('#status').hidden = false;
     $('#status').textContent = 'Opening Flutter…';
-    frame.src = 'flutter/index.html?' + new URLSearchParams({display, scene, still: +still});
+    // Navigating the same iframe keeps its WindowProxy. A queued report
+    // from the previous display could then mark the new app ready and
+    // redirect its scene before Flutter even loads. Retire that window.
+    const next = frame.cloneNode(false);
+    next.src = 'flutter/index.html?' + new URLSearchParams({display, scene, still: +still});
+    frame.replaceWith(next);
+    frame = next;
     clearTimeout(timeout);
     timeout = setTimeout(() => {
       if (!ready) { $('#status').textContent = 'Load paused. Retry by choosing the display again.'; play(false); }
