@@ -217,7 +217,10 @@ class ChapterLine extends StatelessWidget {
     semanticsLabel: 'Chapter progress',
     value: context.select<ReadingController, double>((r) => r.progress),
     color: context.select<ReaderPreferences, Color>((p) => p.lineColor),
-    minHeight: d.couch ? 4 : 2.5,
-    backgroundColor: glass,
+    minHeight: d.couch ? 4 : 2,
+    backgroundColor: Colors.white.withValues(alpha: .19),
+    borderRadius: BorderRadius.circular(2),
+    trackGap: 0,
+    stopIndicatorRadius: 0,
   );
 }

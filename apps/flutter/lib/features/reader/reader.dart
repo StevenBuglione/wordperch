@@ -148,10 +148,23 @@ class _FocusLayout extends StatelessWidget {
         WordStage(d, r, key: const ValueKey('word')),
         if (active)
           Positioned(
-            left: d.w * .27,
-            right: d.w * .27,
-            bottom: bottom + 12,
-            child: ChapterLine(d),
+            left: d.side + (d.mobile ? 16 : 20),
+            right: d.side + (d.mobile ? 16 : 20),
+            bottom:
+                d.bottom +
+                (d.short
+                    ? 11
+                    : d.h <= 640
+                    ? 16
+                    : d.couch
+                    ? 36
+                    : 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: d.couch ? 1000 : 660),
+                child: ChapterLine(d),
+              ),
+            ),
           )
         else ...[
           Positioned(
