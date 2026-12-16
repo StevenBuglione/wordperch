@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/focus/remote.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
-import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
@@ -28,10 +27,10 @@ void main() {
           ok = LogicalKeyboardKey.select;
       await key(down);
       await key(ok);
-      await click(t, 'Reading mode');
+      await key(down);
       await t.tap(find.text('Focus'));
       await t.pumpAndSettle();
-      final r = t.widget<RemoteFocus>(find.byType(RemoteFocus)).r;
+      final r = t.widget<RemotePlayer>(find.byType(RemotePlayer)).r;
       final anchor = t.getCenter(find.byType(FocusWord));
       expect(t.getCenter(button('Play')).dx, closeTo(960 / density, 1));
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'play');
@@ -108,7 +107,7 @@ void main() {
       await key(right);
       await key(ok);
       expect(r.focus, isFalse);
-      expect(button('Next page'), findsOneWidget);
+      expect(find.text('Select for controls'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

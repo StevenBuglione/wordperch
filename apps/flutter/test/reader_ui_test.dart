@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/focus/speed.dart';
 import 'dart:async';
@@ -323,12 +324,13 @@ void main() {
       expect(button('Continue reading'), findsOneWidget);
       await press(LogicalKeyboardKey.arrowDown);
       await press(LogicalKeyboardKey.select);
-      expect(button('Next page'), findsOneWidget);
-      expect(find.text("0%"), findsOneWidget);
+      expect(find.text('Select for controls'), findsOneWidget);
+      final reader = t.widget<PageBody>(find.byType(PageBody)).reader;
+      expect(reader.offset, 0);
       await press(LogicalKeyboardKey.arrowRight);
-      expect(find.text("0%"), findsNothing);
+      expect(reader.offset, greaterThan(0));
       await press(LogicalKeyboardKey.arrowLeft);
-      expect(find.text("0%"), findsOneWidget);
+      expect(reader.offset, 0);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

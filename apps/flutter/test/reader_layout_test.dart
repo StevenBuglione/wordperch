@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -53,9 +54,10 @@ void main() {
         final list = find.byType(ChapterScroll);
         final surfaces = find.byType(ChapterSurface);
         if (d.couch) {
-          expect(list, findsNothing);
-          expect(surfaces, findsOneWidget);
-          await click(t, 'Next page');
+          expect(list, findsOneWidget);
+          expect(surfaces, findsWidgets);
+          await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await t.pumpAndSettle();
           expect(r.offset, greaterThan(0));
         } else {
           expect(list, findsOneWidget);

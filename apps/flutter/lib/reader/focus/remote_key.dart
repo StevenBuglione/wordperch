@@ -10,6 +10,9 @@ enum PlayerTarget {
   speed,
   more,
   display,
+  contents,
+  ask,
+  xray,
   track,
   focus,
   listen,
@@ -26,6 +29,7 @@ class RemoteKey extends StatelessWidget {
     this.press, {
     this.selected,
     this.icon,
+    this.caption = false,
     super.key,
   });
   final PlayerTarget target;
@@ -33,6 +37,7 @@ class RemoteKey extends StatelessWidget {
   final String label;
   final VoidCallback press;
   final bool? selected;
+  final bool caption;
   final PageIcon? icon;
   @override
   Widget build(BuildContext context) {
@@ -49,14 +54,13 @@ class RemoteKey extends StatelessWidget {
             final on = node.hasPrimaryFocus;
             final ink = on ? base : white;
             final glyph = icon;
+            final fixed = play || glyph != null && !caption;
             return AnimatedContainer(
               duration: motion(c, 130),
-              alignment: glyph != null || play || selected != null
-                  ? Alignment.center
-                  : null,
+              alignment: fixed || selected != null ? Alignment.center : null,
               height: selected != null ? 70 : dimension,
-              width: play || glyph != null ? dimension : null,
-              padding: play || glyph != null
+              width: fixed ? dimension : null,
+              padding: fixed
                   ? null
                   : const EdgeInsets.symmetric(horizontal: 32),
               decoration: BoxDecoration(
@@ -69,7 +73,18 @@ class RemoteKey extends StatelessWidget {
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(50),
               ),
-              child: play
+              child: caption
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (glyph != null) ...[
+                          glyph.glyph(ink, size: 30),
+                          gap(12),
+                        ],
+                        text(label, 29, bold: true, color: ink, lines: 1),
+                      ],
+                    )
+                  : play
                   ? CustomPaint(
                       painter: PlayGlyph(ink),
                       size: const Size.square(44),

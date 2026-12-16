@@ -151,7 +151,12 @@ void main() {
       await t.tap(find.text('Lantern signal'));
       await t.pumpAndSettle();
       expect(t.widget<ReadingPage>(find.byType(ReadingPage)).href, 'a#31');
-      await click(t, 'Close book');
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Close book');
+      }
       expect(find.text('Lantern signal'), findsOneWidget);
       expect(
         t.widget<TextField>(find.byType(TextField)).controller!.text,

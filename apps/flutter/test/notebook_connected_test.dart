@@ -131,7 +131,9 @@ void main() {
           await click(t, 'Notebook');
           await click(t, 'Chapter 1 The Lantern');
           if (d.couch) {
-            await click(t, 'Close book');
+            expect(find.text('Select for controls'), findsOneWidget);
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
             expect(find.byTooltip('Note options'), findsNothing);
             expect(find.text('A good thought'), findsWidgets);
           } else {

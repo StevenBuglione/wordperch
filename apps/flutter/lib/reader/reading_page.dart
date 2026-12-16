@@ -1,3 +1,4 @@
+import 'tv_page.dart';
 import 'focus/next.dart';
 import 'xray.dart';
 import 'i18n/language.dart';
@@ -111,7 +112,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.openAnother = (book) => close(next: book);
       bool active() =>
           mounted && !busy && ModalRoute.of(context)?.isCurrent == true;
-      widget.session.tv?.attach(r, active);
+      widget.session.tv?.attach(r, () => active() && !controls);
       if (widget.session.api.isDisplay) {
         tvPlaces = TvPlaces(r, active, () => offerFurther(context, r));
       }
@@ -429,11 +430,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   final body = PageBody(
                     r,
                     note,
-                    load,
                     reveal: reveal,
-                    speak: widget.session.api.isDisplay
-                        ? (range) => note(range, speak: true)
-                        : null,
                     end: ChapterEnd(
                       widget.session,
                       widget.book,
@@ -464,7 +461,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                             note,
                           ),
                   );
-                  final pageMode = !d.couch && !r.focus;
+                  final pageMode = !r.focus;
                   void find() {
                     hide();
                     findInBook(context, r, widget.book.id);
@@ -480,35 +477,63 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   Widget page() => Stack(
                     fit: StackFit.expand,
                     children: [
-                      PageControls(
-                        widget.session,
-                        widget.book,
-                        r,
-                        places,
-                        expanded: controls,
-                        reveal: reveal,
-                        hide: hide,
-                        back: close,
-                        find: find,
-                        contents: showContents,
-                        about: widget.about == null
-                            ? null
-                            : () => close(destination: widget.about),
-                        notebook: widget.notebook == null
-                            ? null
-                            : () => close(destination: widget.notebook),
-                        account: talkAccount,
-                        ask: canAsk ? ask : null,
-                        talk: (account) => talkHere(
-                          context,
+                      if (d.couch)
+                        TvPage(
                           widget.session,
+                          widget.book,
                           r,
-                          widget.book.id,
-                          widget.book.title,
-                          account,
+                          expanded: controls,
+                          reveal: reveal,
+                          hide: hide,
+                          contents: showContents,
+                          bookmarks: () => chapters(
+                            context,
+                            r,
+                            places,
+                            load,
+                            offline: widget.session.offline,
+                            bookmarks: true,
+                          ),
+                          ask: canAsk ? ask : null,
+                          about: widget.about == null
+                              ? null
+                              : () => close(destination: widget.about),
+                          note: (speak) {
+                            final range = r.visiblePage;
+                            if (range != null) note(range, speak: speak);
+                          },
+                          child: body,
+                        )
+                      else
+                        PageControls(
+                          widget.session,
+                          widget.book,
+                          r,
+                          places,
+                          expanded: controls,
+                          reveal: reveal,
+                          hide: hide,
+                          back: close,
+                          find: find,
+                          contents: showContents,
+                          about: widget.about == null
+                              ? null
+                              : () => close(destination: widget.about),
+                          notebook: widget.notebook == null
+                              ? null
+                              : () => close(destination: widget.notebook),
+                          account: talkAccount,
+                          ask: canAsk ? ask : null,
+                          talk: (account) => talkHere(
+                            context,
+                            widget.session,
+                            r,
+                            widget.book.id,
+                            widget.book.title,
+                            account,
+                          ),
+                          child: body,
                         ),
-                        child: body,
-                      ),
                       if (busy)
                         const Align(
                           alignment: Alignment.topCenter,
@@ -520,13 +545,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     r,
                     widget.session,
                     widget.book,
-                    places,
                     close: close,
                     find: find,
-                    contents: showContents,
                     controls: controls,
                     busy: busy,
-                    body: body,
                     page: pageMode ? page() : null,
                     escape: () {
                       if (controls) {

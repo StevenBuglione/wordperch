@@ -88,7 +88,12 @@ void main() {
         await t.pumpAndSettle();
         await click(t, 'Continue reading');
         if (layout == 'pdf') {
+          if (d.couch) {
+            await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+            await t.pumpAndSettle();
+          }
           await click(t, 'Display');
+          if (d.couch) await click(t, 'More display settings');
           await t.tap(find.text('Original pages'));
           await t.pumpAndSettle();
         }
@@ -118,7 +123,12 @@ void main() {
         } else if (layout == 'pdf') {
           await click(t, 'Text view');
           expect(find.byType(PrintedReader), findsNothing);
+          if (d.couch) {
+            await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+            await t.pumpAndSettle();
+          }
           await click(t, 'Display');
+          if (d.couch) await click(t, 'More display settings');
           await t.tap(find.text('Original pages'));
           await t.pumpAndSettle();
           expect(find.text('2 / 4'), findsOneWidget);

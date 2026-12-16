@@ -145,7 +145,7 @@ void main() {
     await press(LogicalKeyboardKey.select);
     expect(find.text('book lies open'), findsOneWidget);
     await press(LogicalKeyboardKey.select);
-    expect(button('Close book'), findsOneWidget);
+    expect(find.text('Select for controls'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
     await t.pumpAndSettle();
   });
@@ -165,8 +165,8 @@ void main() {
               'offset': target['offset'],
               'revision': 1,
             };
-            expect(saved['href'], 'a');
-            expect(saved['offset'], 2);
+            expectSync(saved['href'], 'a');
+            expectSync(saved['offset'], 2);
             return http.Response(
               jsonEncode(
                 d.couch ? {'saved': true, 'checkpoint': saved} : saved,
@@ -211,8 +211,16 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(row);
       await t.pumpAndSettle();
-      expect(button('Close book'), findsOneWidget);
-      await click(t, 'Close book');
+      expect(
+        d.couch ? find.text('Select for controls') : button('Close book'),
+        findsOneWidget,
+      );
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Close book');
+      }
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.byTooltip('Notebook tools'), findsOneWidget);

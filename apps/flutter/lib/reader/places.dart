@@ -133,12 +133,13 @@ Future<void> chapters(
   Places places,
   void Function(int, int) load, {
   required bool offline,
+  bool bookmarks = false,
 }) async {
   r.pause();
   unawaited(places.refresh());
   final destination = await showPanel<_Target>(
     context,
-    _Contents(r, places, offline),
+    _Contents(r, places, offline, bookmarks),
   );
   if (destination != null && context.mounted) {
     load(destination.$1, destination.$2);
@@ -146,7 +147,8 @@ Future<void> chapters(
 }
 
 class _Contents extends StatefulWidget {
-  const _Contents(this.r, this.places, this.offline);
+  const _Contents(this.r, this.places, this.offline, this.bookmarks);
+  final bool bookmarks;
   final bool offline;
   final ReadingSession r;
   final Places places;
@@ -155,7 +157,7 @@ class _Contents extends StatefulWidget {
 }
 
 class _ContentsState extends State<_Contents> {
-  bool saved = false;
+  late bool saved = widget.bookmarks;
   @override
   Widget build(BuildContext context) {
     final r = widget.r, places = widget.places;
@@ -163,6 +165,19 @@ class _ContentsState extends State<_Contents> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (displayOf(context).couch && saved)
+          ListenableBuilder(
+            listenable: places,
+            builder: (c, _) => ListTile(
+              autofocus: true,
+              title: Text(
+                places.here(r) == null
+                    ? c.words.tvReaderAddBookmark
+                    : c.words.tvReaderRemoveBookmark,
+              ),
+              onTap: places.busy ? null : () => places.toggle(r),
+            ),
+          ),
         SegmentedButton<bool>(
           segments: [
             ButtonSegment(
@@ -179,7 +194,7 @@ class _ContentsState extends State<_Contents> {
           onSelectionChanged: (v) => setState(() => saved = v.single),
         ),
         gap(12),
-        if (!widget.offline)
+        if (!widget.offline && !displayOf(context).couch)
           PluginSurface(
             PluginViews(
               places.store.api,

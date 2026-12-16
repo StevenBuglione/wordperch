@@ -71,16 +71,18 @@ void main() {
       t.view.devicePixelRatio = 2;
       t.view.physicalSize = const Size(1920, 1080);
       addTearDown(t.view.reset);
+      final loaded = Completer<void>();
       final api = fixture(
         tv: true,
         intercept: (r) async {
           if (r.url.path.endsWith('/plugin-views')) {
             if (r.url.queryParameters['slot'] == 'reader') {
-              expect(r.url.queryParameters, {
+              expectSync(r.url.queryParameters, {
                 'slot': 'reader',
                 'book': 'test',
                 'href': 'a',
               });
+              await loaded.future;
               return answer({
                 'views': [
                   {
@@ -105,9 +107,7 @@ void main() {
       );
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
-      final next = LogicalKeyboardKey.arrowRight,
-          select = LogicalKeyboardKey.select,
-          up = LogicalKeyboardKey.arrowUp;
+      final select = LogicalKeyboardKey.select, up = LogicalKeyboardKey.arrowUp;
       Future<void> press(LogicalKeyboardKey k) async {
         await t.sendKeyEvent(k);
         await t.pumpAndSettle();
@@ -116,19 +116,29 @@ void main() {
       final resume = find.bySemanticsLabel('Continue reading');
       await t.tap(resume.first);
       await t.pumpAndSettle();
-      for (final k in [up, next, next, select]) {
+      for (final k in [
+        LogicalKeyboardKey.arrowDown,
+        up,
+        up,
+        LogicalKeyboardKey.arrowLeft,
+        select,
+      ]) {
         await press(k);
       }
+      expect(find.text('Bookmarks'), findsOneWidget);
+      expect(find.text('Where'), findsNothing);
+      loaded.complete();
+      await t.pumpAndSettle();
       expect(find.text('Where'), findsOneWidget);
-      await press(up);
+      for (var i = 0; i < 3; i++) {
+        await press(LogicalKeyboardKey.arrowDown);
+      }
       await press(select);
       expect(find.text('title=withheld'), findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(find.text('title=withheld'), findsNothing);
-      expect(find.text('Where'), findsOneWidget);
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
+      expect(find.text('Select for controls'), findsOneWidget);
       expect(find.text('Where'), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
       await t.pumpAndSettle();

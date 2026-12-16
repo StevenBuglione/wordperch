@@ -121,9 +121,13 @@ class ChapterScroll extends StatefulWidget {
     this.surface,
     this.end,
     this.changed, {
+    this.remote,
+    this.endReached,
     super.key,
   });
   final PageLayout layout;
+  final ValueChanged<ValueChanged<bool>>? remote;
+  final VoidCallback? endReached;
   final int location;
   final Widget Function(int start, int end) surface;
   final Widget end;
@@ -143,16 +147,50 @@ class _ChapterScroll extends State<ChapterScroll> {
   );
   int? reported;
   bool queued = false, moved = false;
+  int turnId = 0;
+  Future<void> turn(bool next) async {
+    if (!mounted ||
+        !scroll.hasClients ||
+        !scroll.position.hasContentDimensions) {
+      return;
+    }
+    final position = scroll.position;
+    if (next && position.extentAfter < .5) {
+      widget.endReached?.call();
+      return;
+    }
+    if (!next && position.extentBefore < .5) return;
+    final to =
+        (position.pixels + position.viewportDimension * (next ? .85 : -.85))
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final step = ++turnId;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(to);
+    } else {
+      await scroll.animateTo(
+        to,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!mounted || step != turnId) return;
+    queue(true);
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.remote?.call(turn);
     queue(false);
   }
 
   @override
   void didUpdateWidget(ChapterScroll old) {
     super.didUpdateWidget(old);
+    widget.remote?.call(turn);
     if (widget.location != old.location && widget.location != reported) {
+      turnId++;
       final target = geometry.position(widget.location) - base;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !scroll.hasClients) return;
@@ -216,6 +254,9 @@ class _ChapterScroll extends State<ChapterScroll> {
         },
         child: CustomScrollView(
           primary: false,
+          physics: widget.remote != null
+              ? const NeverScrollableScrollPhysics()
+              : null,
           controller: scroll,
           center: center,
           slivers: [

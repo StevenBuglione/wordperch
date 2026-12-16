@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,7 +70,12 @@ void main() {
         await t.pumpAndSettle();
         await click(t, 'Continue reading');
         final page = t.state(find.byType(PageBody));
-        if (!d.couch) await click(t, 'Reading mode');
+        if (d.couch) {
+          await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await t.pumpAndSettle();
+        } else {
+          await click(t, 'Reading mode');
+        }
         await click(t, d.couch ? 'Ask about this page' : 'Ask');
         expect(writes, isEmpty);
         if (d.couch) {
@@ -138,7 +144,7 @@ void main() {
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
           expect(
-            button(d.couch ? 'Next page' : 'Reading mode'),
+            d.couch ? find.text('Select for controls') : button('Reading mode'),
             findsOneWidget,
           );
           expect(t.state(find.byType(PageBody)), same(page));

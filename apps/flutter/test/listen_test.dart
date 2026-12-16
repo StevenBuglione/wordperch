@@ -107,7 +107,12 @@ void main() {
       await t.pumpWidget(ReaderApplication(fixture(tv: d.couch)));
       await t.pumpAndSettle();
       await click(t, 'Continue reading');
-      await click(t, 'Reading mode');
+      if (d.couch) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Reading mode');
+      }
       await t.ensureVisible(find.text('Listen'));
       await t.tap(find.text('Listen'));
       await t.pumpAndSettle();
@@ -129,7 +134,10 @@ void main() {
       await click(t, 'Reading mode');
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();
-      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
+      expect(
+        d.couch ? find.text('Select for controls') : button('Reading mode'),
+        findsOneWidget,
+      );
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);

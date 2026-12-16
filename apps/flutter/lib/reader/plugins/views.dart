@@ -9,6 +9,12 @@ import '../components.dart';
 import 'node.dart';
 export '../../data/plugin_views.dart';
 
+void showReaderPlugin(
+  BuildContext context,
+  PluginViews views,
+  PluginView view,
+) => showPanel<void>(context, _PluginCard(views, view));
+
 class PluginSurface extends StatefulWidget {
   const PluginSurface(this.views, {super.key});
   final PluginViews views;
@@ -77,8 +83,7 @@ class _PluginSurfaceState extends State<PluginSurface> {
                   ListTile(
                     leading: const Icon(Icons.extension_outlined),
                     title: Text(v.title),
-                    onTap: () =>
-                        showPanel<void>(context, _PluginCard(widget.views, v)),
+                    onTap: () => showReaderPlugin(context, widget.views, v),
                   ),
                 ),
             ],

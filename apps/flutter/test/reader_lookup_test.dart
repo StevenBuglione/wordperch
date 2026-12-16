@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/domain/book_search.dart';
@@ -11,6 +12,10 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 Future<void> xray(WidgetTester t) async {
+  if (find.text('Select for controls').evaluate().isNotEmpty) {
+    await t.sendKeyEvent(LogicalKeyboardKey.select);
+    await t.pumpAndSettle();
+  }
   if (button('X-Ray').evaluate().isNotEmpty) {
     await click(t, 'X-Ray');
   } else {
@@ -146,7 +151,14 @@ void main() {
         await t.tap(find.byTooltip('Close'));
         await t.pumpAndSettle();
       }
-      if (button('Find in book').evaluate().isEmpty) {
+      if (d.couch) {
+        // Kotlin TV searches via X-Ray mentions. Returning from Ask must
+        // restore the reading surface and its remote focus.
+        expect(find.text('Select for controls'), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+        expect(button('X-Ray'), findsOneWidget);
+      } else if (button('Find in book').evaluate().isEmpty) {
         await click(t, 'Reading mode');
         await click(t, 'More');
         expect(find.text('Find in book'), findsOneWidget);

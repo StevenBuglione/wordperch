@@ -177,8 +177,16 @@ void main() {
       await click(t, 'Notebook');
       expect(find.text('Remember the lamp'), findsOneWidget);
       await click(t, 'Chapter 1, book lies, Remember the lamp');
-      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
-      await click(t, 'Close book');
+      expect(
+        d.couch ? find.text('Select for controls') : button('Reading mode'),
+        findsOneWidget,
+      );
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Close book');
+      }
       expect(saved, 2);
       if (d.couch) {
         await click(t, 'Book guide');
@@ -192,7 +200,10 @@ void main() {
       }
       await click(t, 'Chapters');
       await click(t, 'Chapter 1');
-      expect(button(d.couch ? 'Next page' : 'Reading mode'), findsOneWidget);
+      expect(
+        d.couch ? find.text('Select for controls') : button('Reading mode'),
+        findsOneWidget,
+      );
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

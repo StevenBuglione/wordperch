@@ -58,6 +58,12 @@ class _ChapterEnd extends State<ChapterEnd> {
       if (last && ModalRoute.of(context)?.isCurrent == true) {
         await finishBook(context, widget.session, widget.book);
       }
+      if (mounted &&
+          displayOf(context).couch &&
+          ModalRoute.of(context) is DialogRoute<void> &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
@@ -118,6 +124,7 @@ class _ChapterEnd extends State<ChapterEnd> {
                   done || number == null ? null : Icons.check,
                   finish,
                   primary: true,
+                  first: tv,
                   tv: tv,
                 ),
                 if (number != null && widget.session.reader.canAsk)

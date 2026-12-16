@@ -1,5 +1,4 @@
 import '../data/word_lookup.dart';
-import '../speech/dictation.dart';
 import 'i18n/language.dart';
 import 'passage_tools.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -18,11 +17,9 @@ import 'reading_session.dart';
 class PageBody extends StatefulWidget {
   const PageBody(
     this.reader,
-    this.note,
-    this.load, {
+    this.note, {
     this.lookup,
     this.reveal,
-    this.speak,
     this.ask,
     this.highlight,
     required this.end,
@@ -34,15 +31,12 @@ class PageBody extends StatefulWidget {
   final ValueChanged<PickedWord>? lookup;
   final void Function(String quote, bool explain)? ask;
   final ValueChanged<ReadRange> note;
-  final ValueChanged<ReadRange>? speak;
   final ValueChanged<ReadRange>? highlight;
-  final void Function(int chapter, int offset) load;
   @override
   State<PageBody> createState() => _PageBody();
 }
 
 class _PageBody extends State<PageBody> {
-  late final mic = Dictation().available();
   PageLayout? layout;
   final tail = GlobalKey();
   TextSelection? selection;
@@ -118,17 +112,17 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = pageInk(r);
-    final continuous = !d.couch && !look.paged;
+    final continuous = d.couch || !look.paged;
     final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2
         ? 2
         : 1;
     const gutter = 64.0;
     final inset = d.couch
-        ? look.inset(38)
+        ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final normal = type(
       (d.couch
-              ? 34.0
+              ? 40.0
               : d.mobile
               ? 19.0
               : d.w >= 1100
@@ -140,7 +134,7 @@ class _PageBody extends State<PageBody> {
       color: ink,
       height:
           (d.couch
-              ? 1.47
+              ? 1.5
               : d.mobile
               ? 31 / 19
               : 1.6) *
@@ -156,7 +150,7 @@ class _PageBody extends State<PageBody> {
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: d.couch
-              ? 1250
+              ? look.tvMeasure
               : look.measure(d.mobile) * columns +
                     (columns - 1) * gutter +
                     2 * inset,
@@ -170,7 +164,7 @@ class _PageBody extends State<PageBody> {
               }
               final size = Size(
                 (b.maxWidth - (columns - 1) * gutter) / columns,
-                b.maxHeight - (d.couch ? 48 : 0),
+                b.maxHeight,
               );
               final old = layout;
               if (old == null ||
@@ -208,9 +202,6 @@ class _PageBody extends State<PageBody> {
                 if (next) {
                   if (page.end < r.text.length) {
                     r.seek(page.end);
-                  } else if (d.couch &&
-                      r.section + 1 < r.edition.chapters.length) {
-                    widget.load(r.section + 1, 0);
                   } else {
                     final footer = tail.currentContext;
                     if (footer != null) {
@@ -226,14 +217,14 @@ class _PageBody extends State<PageBody> {
                   }
                 } else if (page.start > 0) {
                   r.seek(page.previous);
-                } else if (d.couch && r.section > 0) {
-                  widget.load(r.section - 1, -1);
                 }
               }
 
-              r.turnPage = (next) {
-                if (mounted) turn(next);
-              };
+              if (!d.couch) {
+                r.turnPage = (next) {
+                  if (mounted) turn(next);
+                };
+              }
               PickedWord? picked(TextSelection? s) {
                 if (widget.lookup == null ||
                     s == null ||
@@ -416,21 +407,48 @@ class _PageBody extends State<PageBody> {
                 );
               }
 
-              final tailContent = KeyedSubtree(key: tail, child: widget.end);
+              final tailContent = d.couch
+                  ? const SizedBox(height: 200)
+                  : KeyedSubtree(key: tail, child: widget.end);
               final surface = continuous
-                  ? ChapterScroll(current, r.offset, render, tailContent, (
-                      range,
-                      moved,
-                    ) {
-                      final highlighted = selection;
-                      if (highlighted != null &&
-                          (highlighted.end <= range.start ||
-                              highlighted.start >= range.end)) {
-                        setState(() => selection = null);
-                      }
-                      if (moved && r.offset != range.start) r.seek(range.start);
-                      expose(r, range);
-                    }, key: ValueKey((r.href, current)))
+                  ? ChapterScroll(
+                      current,
+                      r.offset,
+                      render,
+                      tailContent,
+                      (range, moved) {
+                        final highlighted = selection;
+                        if (highlighted != null &&
+                            (highlighted.end <= range.start ||
+                                highlighted.start >= range.end)) {
+                          setState(() => selection = null);
+                        }
+                        if (moved && r.offset != range.start) {
+                          r.seek(range.start);
+                        }
+                        expose(r, range);
+                      },
+                      key: ValueKey((r.href, current)),
+                      remote: d.couch ? (fn) => r.turnPage = fn : null,
+                      endReached: d.couch
+                          ? () {
+                              if (ModalRoute.of(context)?.isCurrent != true) {
+                                return;
+                              }
+                              showDialog<void>(
+                                context: context,
+                                builder: (c) => Dialog(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 940,
+                                    ),
+                                    child: widget.end,
+                                  ),
+                                ),
+                              );
+                            }
+                          : null,
+                    )
                   : spread();
               Widget pageSurface = surface;
               if (!continuous && page.end == r.text.length) {
@@ -502,82 +520,7 @@ class _PageBody extends State<PageBody> {
                   ],
                 );
               }
-              final content = GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onHorizontalDragEnd: (s) {
-                  if ((s.primaryVelocity ?? 0).abs() > 100) {
-                    turn(s.primaryVelocity! < 0);
-                  }
-                },
-                child: Column(
-                  children: [
-                    Expanded(child: pageSurface),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        circle(
-                          context.words.tvRemotePreviousPage,
-                          Icons.chevron_left,
-                          () => turn(false),
-                          flat: true,
-                          tint: ink,
-                        ),
-                        FutureBuilder<bool>(
-                          future: mic,
-                          builder: (context, ready) {
-                            final prompt =
-                                widget.speak != null && ready.data == true;
-                            return action(
-                              prompt
-                                  ? context.words.tvReaderSpeakNote
-                                  : context.words.tvReaderNote,
-                              Icons.edit_note,
-                              prompt
-                                  ? () => widget.speak!((
-                                      start: page.start,
-                                      end: page.end,
-                                    ))
-                                  : annotate,
-                              flat: true,
-                              tint: ink,
-                              tv: true,
-                            );
-                          },
-                        ),
-                        text(
-                          '${(100 * r.fraction).round()}%',
-                          15,
-                          color: ink.withValues(alpha: .7),
-                        ),
-                        circle(
-                          context.words.tvRemoteNextPage,
-                          Icons.chevron_right,
-                          () => turn(true),
-                          flat: true,
-                          tint: ink,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-
-              return Focus(
-                autofocus: true,
-                onKeyEvent: (node, event) {
-                  if (!node.hasPrimaryFocus || event is KeyUpEvent) {
-                    return KeyEventResult.ignored;
-                  }
-                  final key = event.logicalKey;
-                  if (key == LogicalKeyboardKey.arrowLeft ||
-                      key == LogicalKeyboardKey.arrowRight) {
-                    turn(key == LogicalKeyboardKey.arrowRight);
-                    return KeyEventResult.handled;
-                  }
-                  return KeyEventResult.ignored;
-                },
-                child: content,
-              );
+              return pageSurface;
             },
           ),
         ),

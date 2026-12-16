@@ -1,34 +1,31 @@
 import 'dart:async';
-import 'progress.dart';
 import 'light.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/catalog.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
-import '../artwork.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../page_icons.dart';
 import '../reading_session.dart';
-import 'menu.dart';
 import 'remote_key.dart';
-import 'remote_track.dart';
+import 'remote_bar.dart';
 import 'stage.dart';
 
 /// Kotlin RemotePlayer has two rows and a chapter rail. Give every control
 /// an explicit D-pad destination independent of the title or menu width.
-class RemoteFocus extends StatefulWidget {
-  const RemoteFocus(this.session, this.book, this.r, {super.key});
+class RemotePlayer extends StatefulWidget {
+  const RemotePlayer(this.session, this.book, this.r, {this.page, super.key});
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
+  final PageActions? page;
   @override
-  State<RemoteFocus> createState() => _RemoteFocusState();
+  State<RemotePlayer> createState() => _RemotePlayerState();
 }
 
-class _RemoteFocusState extends State<RemoteFocus> {
+class _RemotePlayerState extends State<RemotePlayer> {
   static const transport = [
     PlayerTarget.previous,
     PlayerTarget.play,
@@ -37,10 +34,13 @@ class _RemoteFocusState extends State<RemoteFocus> {
     PlayerTarget.more,
     PlayerTarget.display,
   ];
-  static const modes = [
-    PlayerTarget.focus,
-    PlayerTarget.listen,
-    PlayerTarget.page,
+  bool get isPage => widget.page != null;
+  PlayerTarget get mainKey =>
+      isPage ? PlayerTarget.contents : PlayerTarget.play;
+  List<PlayerTarget> get lowerKeys => [
+    ...RemoteBar.modes,
+    if (isPage) PlayerTarget.contents,
+    if (widget.page?.ask != null) ...[PlayerTarget.ask, PlayerTarget.xray],
   ];
   final nodes = {
     for (final target in PlayerTarget.values)
@@ -83,7 +83,7 @@ class _RemoteFocusState extends State<RemoteFocus> {
 
   void cancel() {
     preview.value = null;
-    go(PlayerTarget.play);
+    go(mainKey);
   }
 
   void seek(double fraction) {
@@ -140,6 +140,7 @@ class _RemoteFocusState extends State<RemoteFocus> {
         .where((k) => nodes[k]!.hasPrimaryFocus)
         .firstOrNull;
     if (current == null) return KeyEventResult.ignored;
+    // Leave system Back to PopScope. Android also delivers a raw key.
     if (current == PlayerTarget.track) {
       final rewind = left || key == LogicalKeyboardKey.mediaRewind;
       if (rewind || right || key == LogicalKeyboardKey.mediaFastForward) {
@@ -148,20 +149,24 @@ class _RemoteFocusState extends State<RemoteFocus> {
               0,
               1,
             );
-        // Android sends system Back to PopScope. Do not also consume it
-        // as a keyboard shortcut before the route processes that action.
-      } else if (up || key == LogicalKeyboardKey.escape) {
+      } else if (up) {
+        go(isPage ? PlayerTarget.display : PlayerTarget.play);
+      } else if (key == LogicalKeyboardKey.escape) {
         cancel();
       } else if (down) {
-        go(PlayerTarget.focus);
+        go(isPage ? mainKey : PlayerTarget.focus);
       } else if (select || key == LogicalKeyboardKey.mediaPlayPause) {
         confirm();
       } else {
         return KeyEventResult.ignored;
       }
     } else {
-      final lower = modes.contains(current);
-      final row = lower ? modes : transport;
+      final lower = lowerKeys.contains(current);
+      final row = isPage
+          ? [...lowerKeys, PlayerTarget.more, PlayerTarget.display]
+          : lower
+          ? lowerKeys
+          : transport;
       final i = row.indexOf(current);
       if (left || right) {
         go(row[(i + (left ? -1 : 1)).clamp(0, row.length - 1)]);
@@ -183,146 +188,26 @@ class _RemoteFocusState extends State<RemoteFocus> {
         if (r.playing) {
           playing.requestFocus();
         } else {
-          go(PlayerTarget.play);
+          go(mainKey);
         }
       });
     }
     final w = context.words;
-    final style = StyleScope.of(context)?.settings.chrome;
-    bool option(String key) => style?.enabled(key, fallback: false) ?? false;
-    final compact = option('compactPlayer');
-    final chapter = r.chapter(r.href);
-    final heading = chapter == null
-        ? w.readerThisSection
-        : w.readerNumberedChapter(chapter);
-    void menu(bool more) => focusMenu(
-      context,
+    bool option(String name) =>
+        StyleScope.of(
+          context,
+        )?.settings.chrome.enabled(name, fallback: false) ??
+        false;
+    final controls = RemoteBar(
+      widget.session,
+      widget.book,
       r,
-      more: more,
-      tv: true,
-      inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 354),
-    );
-    Widget key(
-      PlayerTarget target,
-      String label,
-      VoidCallback action, {
-      PageIcon? icon,
-    }) => RemoteKey(
-      target,
-      nodes[target]!,
-      label,
-      action,
-      icon: icon,
-      selected: modes.contains(target) ? target == PlayerTarget.focus : null,
-    );
-    final title = Expanded(
-      child: Row(
-        children: [
-          if (option('playerArt') && !compact) ...[
-            BookCover(widget.session, widget.book, 70),
-            gap(18),
-          ],
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (chapter != null) ...[
-                  text(heading, compact ? 23 : 26, color: muted, lines: 1),
-                  gap(8),
-                ],
-                text(
-                  widget.book.title,
-                  compact ? 40 : 52,
-                  bold: true,
-                  lines: compact ? 1 : 2,
-                  height: 1.06,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    final spacing = compact ? 14.0 : 20.0;
-    final controls = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        atTrack ? ProgressPopover(r, tv: true) : const SizedBox.shrink(),
-        Row(
-          children: [
-            title,
-            gap(spacing),
-            key(
-              PlayerTarget.previous,
-              w.readerChromeBackSentence,
-              () => r.sentence(-1),
-              icon: PageIcon.backSentence,
-            ),
-            gap(spacing),
-            key(PlayerTarget.play, w.readerChromePlay, r.toggle),
-            gap(spacing),
-            key(
-              PlayerTarget.ahead,
-              w.readerChromeAheadSentence,
-              () => r.sentence(1),
-              icon: PageIcon.aheadSentence,
-            ),
-            gap(spacing),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Flexible(
-                    child: key(
-                      PlayerTarget.speed,
-                      w.tvReaderWpm(r.wpm),
-                      () => r.paceStep(
-                        (r.look.speedIndex + 1) % r.look.speeds.length,
-                      ),
-                    ),
-                  ),
-                  gap(spacing),
-                  key(
-                    PlayerTarget.more,
-                    w.readerChromeMore,
-                    () => menu(true),
-                    icon: PageIcon.ellipsis,
-                  ),
-                  gap(spacing),
-                  key(
-                    PlayerTarget.display,
-                    w.settingsDisplay,
-                    () => menu(false),
-                    icon: PageIcon.type,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        gap(compact ? 10 : 20),
-        RemoteTrack(
-          r,
-          nodes[PlayerTarget.track]!,
-          preview,
-          heading,
-          label: option('playerProgress'),
-          confirm: confirm,
-          jump: seek,
-        ),
-        gap(compact ? 12 : 24),
-        Row(
-          children: [
-            key(PlayerTarget.focus, w.settingsFocus, () {}),
-            gap(16),
-            key(PlayerTarget.listen, w.settingsListen, r.listen),
-            gap(16),
-            key(PlayerTarget.page, w.settingsPage, () => r.mode(false)),
-          ],
-        ),
-      ],
+      nodes,
+      preview,
+      page: widget.page,
+      atTrack: atTrack,
+      confirm: confirm,
+      seek: seek,
     );
     return Focus(
       onKeyEvent: move,
@@ -334,11 +219,12 @@ class _RemoteFocusState extends State<RemoteFocus> {
             duration: motion(context, r.playing ? 140 : 0),
             child: PlayerLight(widget.session, widget.book.id),
           ),
-          Focus(
-            focusNode: playing,
-            canRequestFocus: r.playing,
-            child: FocusStage(r, toggle: r.toggle, preview: preview),
-          ),
+          if (!isPage)
+            Focus(
+              focusNode: playing,
+              canRequestFocus: r.playing,
+              child: FocusStage(r, toggle: r.toggle, preview: preview),
+            ),
           if (r.playing && pace != null)
             Positioned(
               top: 70,
@@ -348,7 +234,10 @@ class _RemoteFocusState extends State<RemoteFocus> {
                 child: text(w.tvReaderWpm(r.wpm), 25, color: muted),
               ),
             ),
-          if (!r.playing && option('sentence') && !r.playback.sentences)
+          if (!isPage &&
+              !r.playing &&
+              option('sentence') &&
+              !r.playback.sentences)
             Align(
               alignment: const Alignment(0, .255),
               child: ConstrainedBox(

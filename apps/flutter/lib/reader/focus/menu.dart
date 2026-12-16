@@ -1,8 +1,11 @@
+import 'menu_rows.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+
+typedef PlayerAction = (String, VoidCallback);
 
 /// More drops from the header. Display stays attached to the lower tools.
 /// Back first dismisses the list of choices, then the menu.
@@ -11,11 +14,13 @@ Future<void> focusMenu(
   ReadingSession reader, {
   required bool more,
   bool tv = false,
+  List<PlayerAction>? actions,
+  Future<List<PlayerAction>>? extensions,
   required EdgeInsets inset,
 }) {
   final solid = AccessScope.opaque(context);
   final duration = motion(context, 160);
-  return showGeneralDialog<void>(
+  return showGeneralDialog<VoidCallback>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -43,24 +48,37 @@ Future<void> focusMenu(
             alignment: more && !tv ? Alignment.topRight : Alignment.bottomRight,
             child: ToneScope(
               Tones.dark,
-              child: _Menu(reader, more, solid, duration, tv),
+              child: _Menu(
+                reader,
+                more,
+                solid,
+                duration,
+                tv,
+                actions,
+                extensions,
+              ),
             ),
           ),
         ),
       ),
     ),
-  );
+  ).then((picked) {
+    if (context.mounted) picked?.call();
+  });
 }
 
-typedef _Row = ({
-  String title,
-  String value,
-  Map<String, String> options,
-  String selected,
-});
-
 class _Menu extends StatefulWidget {
-  const _Menu(this.reader, this.more, this.solid, this.duration, this.tv);
+  const _Menu(
+    this.reader,
+    this.more,
+    this.solid,
+    this.duration,
+    this.tv,
+    this.actions,
+    this.extensions,
+  );
+  final List<PlayerAction>? actions;
+  final Future<List<PlayerAction>>? extensions;
   final bool tv;
   final ReadingSession reader;
   final bool more, solid;
@@ -78,64 +96,19 @@ class _MenuState extends State<_Menu> {
     return ListenableBuilder(
       listenable: r,
       builder: (c, _) {
-        final look = r.look;
-        _Row row(
-          String title,
-          String selected,
-          Map<String, String> options, {
-          String? label,
-        }) => (
-          title: title,
-          value: label ?? options[selected]!,
-          options: options,
-          selected: selected,
+        final rows = menuRows(
+          r,
+          w,
+          more: widget.more,
+          page: widget.actions != null,
         );
-        _Row toggle(String title, bool enabled) => row(
-          title,
-          enabled ? 'on' : 'off',
-          {'on': w.commonOn, 'off': w.commonOff},
-        );
-        final themes = {
-          'night': w.readerThemeNight,
-          'graphite': w.readerThemeGraphite,
-          'sepia': w.readerThemeSepia,
-          'paper': w.readerThemePaper,
-        };
-        final theme = look.get('theme');
-        final rows = widget.more
-            ? <String, _Row>{
-                'focusWpm': row(w.readerSpeed, '${r.wpm}', {
-                  for (final speed in look.speeds)
-                    '$speed': w.readerWordsAMinute(speed, speed),
-                }, label: w.readerWpm(r.wpm)),
-                if (!r.playback.sentences)
-                  'focusVoice': toggle(w.readerReadAloud, look.focusVoice),
-                'focusPause': toggle(w.readerPausePunctuation, look.linger),
-              }
-            : <String, _Row>{
-                'focusFont': row(
-                  w.readerTypeface,
-                  look.focusSerif ? 'serif' : 'inter',
-                  {'inter': 'Inter', 'serif': 'Newsreader'},
-                ),
-                'focusWords': row(w.readerWordsAtOnce, '${look.words}', {
-                  '1': w.readerOne,
-                  '2': w.readerTwo,
-                  '3': w.readerThree,
-                }, label: '${look.words}'),
-                'theme': row(
-                  w.readerTheme,
-                  themes.containsKey(theme) ? theme! : 'night',
-                  themes,
-                ),
-              };
         final key = open;
         final active = rows[key];
         final content = Column(
           key: ValueKey(key),
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (active == null)
+            if (active == null) ...[
               for (final entry in rows.entries)
                 _Line(
                   entry.value.title,
@@ -143,8 +116,32 @@ class _MenuState extends State<_Menu> {
                   tv: widget.tv,
                   first: entry.key == (last ?? rows.keys.first),
                   value: entry.value.value,
-                )
-            else ...[
+                ),
+              if (widget.actions case final actions?)
+                for (final (index, action) in actions.indexed)
+                  _Line(
+                    action.$1,
+                    () => Navigator.pop(c, action.$2),
+                    tv: widget.tv,
+                    first: rows.isEmpty && index == 0,
+                  ),
+              if (widget.extensions case final extensions?)
+                FutureBuilder(
+                  future: extensions,
+                  builder: (c, snapshot) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (title, run)
+                          in snapshot.data ?? const <PlayerAction>[])
+                        _Line(
+                          title,
+                          () => Navigator.pop(c, run),
+                          tv: widget.tv,
+                        ),
+                    ],
+                  ),
+                ),
+            ] else ...[
               _Line(
                 active.title,
                 () => setState(() => open = null),
@@ -153,13 +150,34 @@ class _MenuState extends State<_Menu> {
                 first: true,
               ),
               const Divider(height: 1, color: glass, indent: 14, endIndent: 14),
-              for (final choice in active.options.entries)
-                _Line(
-                  choice.value,
-                  () => r.adjust(key!, choice.key),
-                  tv: widget.tv,
-                  checked: active.selected == choice.key,
-                ),
+              if (key == 'spacing')
+                for (final group in layoutChoices(r, w).entries) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 6),
+                      child: Semantics(
+                        header: true,
+                        child: text(group.value.$1, 24, color: muted),
+                      ),
+                    ),
+                  ),
+                  for (final item in group.value.$3.entries)
+                    _Line(
+                      item.value,
+                      () => r.adjust(group.key, item.key),
+                      tv: widget.tv,
+                      checked: group.value.$2 == item.key,
+                    ),
+                ]
+              else
+                for (final choice in active.options.entries)
+                  _Line(
+                    choice.value,
+                    () => r.adjust(key!, choice.key),
+                    tv: widget.tv,
+                    checked: active.selected == choice.key,
+                  ),
             ],
           ],
         );

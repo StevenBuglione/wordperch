@@ -291,6 +291,17 @@ class ReadingSettings {
 
   bool get paged => get('layout') == 'pages';
   int get columns => _number('columns', 1, 2, 2);
+  double get tvMeasure {
+    final margins = get('margins');
+    final n = double.tryParse(margins ?? '');
+    return switch (margins) {
+      'narrow' => 1500,
+      'wide' => 1040,
+      _ =>
+        n != null && n.isFinite ? (1600 - 7 * n).clamp(1000.0, 1500.0) : 1280,
+    };
+  }
+
   double measure(bool phone) => switch (get('margins')) {
     'wide' => 520,
     'narrow' => 760,
