@@ -58,6 +58,15 @@ class NotebookIndex extends ChangeNotifier {
   List<String> get books =>
       _notes.values.map((e) => e['bookTitle'] as String).toSet().toList()
         ..sort();
+  String? get exportBook {
+    if (book == null || more || error != null) return null;
+    final ids = _notes.values
+        .where((n) => n['bookTitle'] == book)
+        .map((n) => n['bookId'])
+        .toSet();
+    return ids.length == 1 ? ids.single as String? : null;
+  }
+
   List<Json> get due =>
       _notes.values.where(isDue).toList()
         ..sort((a, b) => _dueAt(a).compareTo(_dueAt(b)));

@@ -1,3 +1,4 @@
+import 'export_page.dart';
 import 'note_browser.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -48,6 +49,16 @@ class _NotebookPage extends State<NotebookPage> {
 
   Future<void> tool(String choice) async {
     final repo = widget.session.notebook;
+    if (choice == 'export' && !display) {
+      final id = index.exportBook;
+      if (index.book != null && id == null) return;
+      await showPage<void>(
+        context,
+        ExportPage(widget.session.api, book: id, title: index.book),
+        location: const ReaderLocation(['export'], 'Export'),
+      );
+      return;
+    }
     if (choice == 'review') {
       await index.load(all: true);
       if (!mounted) return;

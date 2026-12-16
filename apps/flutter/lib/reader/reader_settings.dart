@@ -1,3 +1,4 @@
+import 'archive_actions.dart';
 import 'typefaces.dart';
 import 'home_settings.dart';
 import 'download_controls.dart';
@@ -113,7 +114,7 @@ class ReaderSettings extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.privacy_tip_outlined),
               title: const Text('Your data'),
-              onTap: () => showPage<void>(context, YourData(session.account)),
+              onTap: () => showPage<void>(context, YourData(session)),
             ),
             if (!session.api.isDisplay)
               ListTile(
@@ -145,6 +146,7 @@ class ReaderSettings extends StatelessWidget {
               title: const Text('Server'),
               subtitle: Text(session.api.server.host),
             ),
+            if (!session.api.isDisplay) ArchiveActions(session),
             ListTile(
               leading: const Icon(Icons.article_outlined),
               title: const Text('Open source licenses'),

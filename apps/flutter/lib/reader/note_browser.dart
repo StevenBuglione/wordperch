@@ -108,6 +108,15 @@ class NoteBrowser extends StatelessWidget {
                   child: Text('Review cards'),
                 ),
                 if (!display) ...[
+                  if (index.book == null || index.exportBook != null)
+                    PopupMenuItem(
+                      value: 'export',
+                      child: Text(
+                        index.book == null
+                            ? 'Export all books'
+                            : 'Export this book',
+                      ),
+                    ),
                   const PopupMenuItem(
                     value: 'drafts',
                     child: Text('From your TV'),

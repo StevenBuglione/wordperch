@@ -1,3 +1,4 @@
+import 'export_page.dart';
 import 'typefaces.dart';
 import 'debrief.dart';
 import 'finished_book.dart';
@@ -184,6 +185,8 @@ class WorkspaceLinks {
               'Administration',
             );
           }
+        case 'export':
+          if (!session.api.isDisplay) page(ExportPage(session.api), 'Export');
         case 'note-suggestions':
           page(NoteSuggestions(session.notebook), 'Suggestions');
         case 'place-notes':

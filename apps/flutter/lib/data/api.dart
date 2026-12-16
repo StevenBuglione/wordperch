@@ -163,7 +163,15 @@ class Api {
       abortTrigger: abort.future,
     )..followRedirects = false;
     final headers = request.headers;
-    if (fontFile != null) {
+    if (archive != null && op == Operation.postMeImport) {
+      if (body != null ||
+          fontFile != null ||
+          archive.length > 32 * 1024 * 1024) {
+        throw ArgumentError('Invalid reader archive');
+      }
+      headers['content-type'] = 'application/octet-stream';
+      request.bodyBytes = archive;
+    } else if (fontFile != null) {
       if (op != Operation.addReaderFont ||
           archive != null ||
           body != null ||
@@ -261,6 +269,12 @@ class Api {
     } finally {
       _inFlight.remove(abort);
     }
+  }
+
+  Future<void> deleteProfile() async {
+    if (isDisplay) throw const ApiFailure(403, 'reader_required');
+    await call(Operation.readerDeleteProfile);
+    await _cookies?.clear();
   }
 
   Future<void> signOut() async {

@@ -1,4 +1,6 @@
-import 'package:url_launcher/url_launcher.dart';
+import 'dart:typed_data';
+export 'external_download.dart'
+    if (dart.library.js_interop) 'web_download.dart';
 import 'api.dart';
 import 'catalog.dart';
 
@@ -40,6 +42,8 @@ class ReaderExports {
     );
   }
 
+  Future<Json> restore(Uint8List file) async =>
+      (await api.call(Operation.postMeImport, archive: file)).object;
   Future<Uri> archive(Json options) async => _target(
     await api.get(Operation.readerExportLink, body: options),
     Operation.readerExport,
@@ -48,14 +52,4 @@ class ReaderExports {
     await api.get(Operation.readerHighlightExportLink, body: request),
     Operation.readerHighlightExport,
   );
-}
-
-Future<void> openDownload(Uri target) async {
-  if (!await launchUrl(
-    target,
-    mode: LaunchMode.externalApplication,
-    webOnlyWindowName: '_self',
-  )) {
-    throw const ApiFailure(0, 'open_failed');
-  }
 }

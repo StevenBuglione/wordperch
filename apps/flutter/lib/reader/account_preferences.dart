@@ -1,3 +1,5 @@
+import 'archive_actions.dart';
+import 'forget_book.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/reader_account.dart';
@@ -132,8 +134,9 @@ class SyncedPreferences extends StatelessWidget {
 }
 
 class YourData extends StatelessWidget {
-  const YourData(this.account, {super.key});
-  final ReaderAccount account;
+  const YourData(this.session, {super.key});
+  final LibrarySession session;
+  ReaderAccount get account => session.account;
   @override
   Widget build(
     BuildContext context,
@@ -153,7 +156,19 @@ class YourData extends StatelessWidget {
               trailing: Text('${data[entry.key] ?? 0}'),
             ),
         ]),
+        if (!account.api.isDisplay)
+          ArchiveActions(session, onChange: () => update(account.data)),
         AccountGroup('Privacy', [
+          if (!account.api.isDisplay)
+            ListTile(
+              leading: const Icon(Icons.history_outlined),
+              title: const Text('Forget a book'),
+              subtitle: const Text('Its position, notes and history.'),
+              onTap: () async {
+                await showPage<void>(context, ForgetBook(session));
+                if (context.mounted) await update(account.data);
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.visibility_outlined),
             title: const Text('What AI has read'),

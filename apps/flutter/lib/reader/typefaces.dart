@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/api.dart';
-import '../data/font_picker.dart'
+import '../data/device_picker.dart'
     if (dart.library.js_interop) '../data/web_picker.dart'
     as picker;
 import '../data/reader_fonts.dart';

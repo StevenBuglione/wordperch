@@ -22,6 +22,12 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 `#/finished/<book>` reads an existing mark. Only explicit finish actions write it. Run `python3 tests/integration/flutter_finish.py` for the release browser checks, including a rating, read-only reload and a landscape review with the action footer still visible. The widget suite also exercises a rejected completion, a paired display and an account without Intelligence.
 
+## Taking your data with you
+
+The reader can export a ZIP, a Markdown folder or the existing JSON archive from Settings and Notebook. A notebook filtered to one unambiguous book can export just that book. The import picker passes the original ZIP or JSON bytes to the server, which owns duplicate detection and passage matching. The browser uses an explicit download link to keep WebKit from displaying the JSON in place of the reader. Paired screens cannot import, export, forget a book or delete an account.
+
+`tests/integration/flutter_archive.py` uses a fresh server and synthetic reader. It checks all three formats, a malformed input, a ZIP restore after forgetting the book, two repeat imports, cancellation and deletion of the test profile. A second session must lose access. Never point the fixture at a reading installation. Native chooser checks and the separate personal-provider departure flow still need qualification.
+
 ## Lending and original files
 
 Book actions uses the server’s loan state and household list. The borrower can renew once or give the book back. The lender can recall each loan. A paired display has no loan actions. The book page shows the owner and due date. Original files open with a short-lived single-use link. The client validates the route and reconstructs the address on the current server. Both manual and automatic offline downloads recheck the book’s detail because shelf summaries can omit the loan.
