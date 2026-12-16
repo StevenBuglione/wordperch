@@ -660,6 +660,19 @@ tools/dev/lock mac -- tools/dev/remote run mac --role ios -- python3 tests/integ
 
 The iPhone build uses no distribution signature. The simulator test creates temporary devices, seeds only synthetic legacy preferences and checks requests against a loopback fixture before and after restart. After restore it removes and reinstalls the app on that temporary simulator and checks for any contact with the old fixture over six seconds. Check the fresh start screenshot too. It removes the devices on exit. The test also seeds a saved book with a pending position in Application Support and verifies that a newer, further server position replaces it without losing text. The packaged server is exercised separately.
 
+### Local Apple archive rehearsal
+
+The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output.
+
+On a development Mac, run this from a trusted checkout with Xcode, CocoaPods and Flutter on PATH. When using a configured remote Mac, send the command with `tools/dev/lock mac -- tools/dev/remote run mac --role ios --` as above. Supply a new empty folder. The rehearsal creates an unsigned device archive and verifies its identity, version, executable, platform and Flutter frameworks. It does not install or upload an app.
+
+```sh
+out=$(mktemp -d)
+tools/release/flutter-archive 201 "$out" --unsigned
+```
+
+If the Mac already has the pinned pub packages, set `WORDPERCH_OFFLINE_BUILD=1` to use them without contacting the registry. The lockfile still applies. Signing stays in the existing release workflow. The archive tool selects XcodeGen for commits that ship `apps/ios/project.yml`, then the Flutter workspace once that project is gone. The device helper retains its signature, entitlement, profile, team and identity checks. Unsigned tests cannot qualify an in-place upgrade.
+
 ### Safari launch on Apple simulators
 
 With Flutter, OpenSSL, Swift and Xcode on the Mac, run the following under the Mac lock. The server binds only to loopback. The test creates a one-day local certificate and trusts its issuer only on the two new simulators. It uses a synthetic setup response, a signed-out reader and the release web files.
