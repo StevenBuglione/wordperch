@@ -18,8 +18,8 @@ QUOTE = "Elin handed the blue atlas to Rowan before the ferry sailed."
 
 
 @contextmanager
-def library(after_disable=None):
-    with demo.fixture_server(compare=True) as (tmp, books, server, base, env, wp):
+def library(after_disable=None, *, flutter=False):
+    with demo.fixture_server(compare=True, flutter=flutter) as (tmp, books, server, base, env, wp):
         books.epub = demo.sample_publication(("Earlier, a note was left on the dock.", QUOTE,
                                              "No later chapter may be sent with the passage."))
         env["WORDPERCH_PERSONAL_PASSAGES"] = "1"

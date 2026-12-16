@@ -11,7 +11,7 @@ class ReaderNavigation extends NavigatorObserver {
   final BrowserHistory? browser;
   final _pages = <Route<dynamic>, ReaderLocation>{};
   ReaderLocation _root = ReaderLocation.home;
-  int _depth = 0;
+  int _depth = 0, _pops = 0;
   bool _appBack = false, _handling = false, _closed = false;
   Visit? visit;
   void close() {
@@ -59,6 +59,7 @@ class ReaderNavigation extends NavigatorObserver {
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _pops++;
     if (_pages.remove(route) != null) _sync();
   }
 
@@ -108,7 +109,21 @@ class ReaderNavigation extends NavigatorObserver {
       } else {
         // Forward, a link in another page or an address typed in this tab.
         if (requested.hash != _addresses.last.hash) {
-          await visit?.call(requested);
+          // A root link changes the workspace underneath routes without
+          // addresses too. Let each route handle unsaved edits or veto Back.
+          if (const {
+            'home',
+            'library',
+            'notebook',
+            'highlights',
+            'search',
+          }.contains(requested.key)) {
+            while (!_closed && nav.canPop()) {
+              final before = _pops;
+              if (!await nav.maybePop() || before == _pops) return;
+            }
+          }
+          if (!_closed) await visit?.call(requested);
         }
         _depth = _addresses.length;
       }

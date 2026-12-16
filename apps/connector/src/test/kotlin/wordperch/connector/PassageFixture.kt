@@ -57,7 +57,9 @@ internal object PassageFixture {
             check(request["store"] == JsonPrimitive(false) && request["stream"] == JsonPrimitive(true))
             check(request["instructions"] == JsonPrimitive(PassagePlan.instructions))
             check(request["input"] == Json.parseToJsonElement("""[{"role":"user","content":"$text"}]"""))
-            val answer = JsonPrimitive("""{"meaning":"Elin passed the blue atlas to Rowan before the ferry sailed.","evidence":"the blue atlas to Rowan"}""")
+            // The former one-word substitution repeated nine of eleven words
+            // in a row and correctly triggered the study quality copy check.
+            val answer = JsonPrimitive("""{"meaning":"Elin passed the atlas to Rowan before the ferry sailed.","evidence":"the blue atlas to Rowan"}""")
             """
                 data: {"type":"response.created","sequence_number":0,"response":{"id":"id"}}
 

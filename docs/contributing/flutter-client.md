@@ -79,6 +79,12 @@ The first check runs the local Kotlin HTTP bridge with the provider-free account
 
 The second check pairs the Kotlin practice host with a fresh library. The reader can request a review but has no approval interface. The launcher verifies the fictional passage and model and shows them in a separate, network-denied browser context. That context has its own small Flutter build with no reader session, plugins or provider code. The test covers Enter, Escape, both explicit decisions, duplicate decisions, the returned answer and ending practice. These are synthetic checks. The shipped desktop launcher stays on Kotlin during comparison.
 
+### Saved highlights and one-use passage review
+
+For a saved note, Explain → Meaning can offer the same paired choices as the Kotlin reader. The route fixes the payer and recipient. The reader rejects mismatched labels, a different quote or chapter, mixed catalogs, duplicated choices, a different operation, and any request to include the note body. It won’t silently switch to another provider. A personal passage gets a one-use binding only after an explicit choice, with a second check of the book’s privacy and revision. Its approval belongs to the local connector.
+
+After the account and approval builds above, run `tests/integration/flutter_note_review.py` and `tests/integration/flutter_passage.py`. The first uses the practice reader and the fixed Notes sample. Save the explanation and follow a citation, then verify that both the source and answer return through read-only restore. The second uses a disposable local account and a simulated provider. It declines the first review, approves the second, saves the answer, revokes the session and checks the saved quote and receipt after disabling the trial. It opens Notebook by direct link on Chromium and through navigation on WebKit. These tests qualify no live accounts.
+
 ### Paired computer and practice sample
 
 Settings → Intelligence offers the computer page only for a reader when the existing server enables connector pairing. The reader creates a short-lived code, checks the second code, then confirms or cancels. Linked computers report availability. Removing one requires confirmation. The optional one-time trial and the provider-free fixture have separate disclosures. The connector remains responsible for its own approval.

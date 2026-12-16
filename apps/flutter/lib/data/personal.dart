@@ -141,6 +141,8 @@ class DeviceAccount {
   }
 }
 
+enum PassageStep { enroll, start, stop }
+
 class PersonalAccounts {
   PersonalAccounts(
     this._exchange, {
@@ -154,6 +156,51 @@ class PersonalAccounts {
   final LocalExchange _exchange;
   final bool sampleOnly, passages;
   final Set<PersonalProvider> supported;
+
+  /// Never carry a quote, book or arbitrary action from the tab to the helper.
+  Future<({String device, String? confirmation})> passage(
+    String reader,
+    int slot,
+    String operation,
+    PassageStep step, {
+    String? code,
+  }) async {
+    if (!passages ||
+        sampleOnly ||
+        !supported.contains(PersonalProvider.chatgpt) ||
+        !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(reader) ||
+        slot < 0 ||
+        slot >= 3 ||
+        !RegExp(
+          r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
+        ).hasMatch(operation) ||
+        (step == PassageStep.enroll) != (code != null) ||
+        code != null &&
+            !RegExp(r'^[23456789BCDFGHJKMNPQRSTVWXYZ]{12}$').hasMatch(code)) {
+      throw const FormatException('Invalid passage request');
+    }
+    final reply = await _exchange('passage', {
+      'reader': reader,
+      'slot': slot,
+      'operation': operation,
+      'step': step.name.toUpperCase(),
+      'code': ?code,
+    });
+    if (reply != null && reply.length <= 1024) {
+      final data = jsonDecode(reply) as _Map;
+      final device = data['device'] as String,
+          confirmation = data['confirmation'] as String?;
+      if (device.isNotEmpty &&
+          device.length <= 128 &&
+          (step != PassageStep.enroll ||
+              confirmation != null &&
+                  confirmation.isNotEmpty &&
+                  confirmation.length <= 128)) {
+        return (device: device, confirmation: confirmation);
+      }
+    }
+    throw const FormatException('No passage confirmation');
+  }
 
   Future<DeviceAccount> command(
     String reader,
