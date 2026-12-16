@@ -239,6 +239,14 @@ The answer accepts only Kotlin’s closed set of component names and evidence la
 
 Run `tests/integration/flutter_book_answer.py` with the release reader to exercise the original answer handler and return to an unsaved draft. `tests/integration/flutter_study.py` checks the current server path.
 
+## Suggested changes
+
+On a reader's device, a nonempty Notebook shows the server's suggested changes above the note list when there are any. The paired TV never requests this feed. Merge previews compare the originals vertically on a phone and side by side on a larger screen. A tag shows both versions. A filing change shows the source passage and destination chapter. These existing server suggestions are independent of the on-device tools for a selection of notes. They require no AI provider.
+
+Accept and Accept all submit only the reviewed IDs. A failed request keeps its operation ID for a retry of the same set. Stale notes refresh the list for another review. Skipping dismisses a suggestion without revising any notes. Newly suggested merges require their own review, even when a batch just combined notes on the same passage.
+
+Run `tests/integration/note_suggestions.py --flutter` with the release reader, packaged server and Playwright. The same check without the flag uses the Kotlin reference. Both verify the painted merge preview and Skip on phones and tablets in Chromium and WebKit. `tests/integration/flutter_suggestion_retry.py` discards a successful batch response and checks the second response, revisions, subsequent proposal, saved flashcard and provider usage.
+
 ## Notebook highlights
 
 The Notes and Highlights switch selects the reader’s notebook or the server’s paged list of highlighted passages. The server filters by query, book, tag and time. Markdown and CSV export use the same filter and reader session. On a paired screen the client only calls display routes. A TV citation is private to the open page and must match the book, resource, UTF-16 offset and text. A changed passage is never matched by guessing a nearby offset.

@@ -24,6 +24,8 @@ import 'library_session.dart';
 import 'note_handoff.dart';
 import 'note_review.dart';
 import 'note_suggestions.dart';
+import 'notes/passage_review.dart';
+import 'notes/suggestion_preview.dart';
 import 'notebook_index.dart';
 
 class NotebookPage extends StatefulWidget {
@@ -125,7 +127,18 @@ class NotebookPageState extends State<NotebookPage> {
     super.dispose();
   }
 
+  Future<int>? _suggestionCount;
+  Future<int> _countSuggestions() async {
+    try {
+      return (await widget.session.notebook.suggestions()).length;
+    } catch (_) {
+      // A missing suggestion feed must never hide the local notebook.
+      return 0;
+    }
+  }
+
   void refresh() {
+    _suggestionCount = null;
     index.reset();
     index.load(all: true);
   }
@@ -349,7 +362,7 @@ class NotebookPageState extends State<NotebookPage> {
     }
     final page = switch (choice) {
       'review' => CardRound(repo, index.due),
-      'suggestions' => NoteSuggestions(repo),
+      'suggestions' => NoteSuggestions(repo, fromNotebook: true),
       _ => Drafts(widget.session.notes),
     };
     await showPage<void>(
@@ -374,7 +387,7 @@ class NotebookPageState extends State<NotebookPage> {
     if (item['placement'] == 'review') {
       await showPage<void>(
         context,
-        NoteSuggestions(widget.session.notebook, book: book),
+        PassageReview(widget.session.notebook, book: book),
         location: ReaderLocation(['place-notes', book], 'Place notes'),
       );
       if (mounted) widget.session.refresh();
@@ -423,6 +436,16 @@ class NotebookPageState extends State<NotebookPage> {
         widget.session,
         index,
         search: short ? null : field,
+        leading:
+            !display &&
+                !tv &&
+                chosen == null &&
+                index.catalog.entries.isNotEmpty
+            ? SuggestionSummary(
+                _suggestionCount ??= _countSuggestions(),
+                () => tool('suggestions'),
+              )
+            : null,
         split: split,
         focus: focus,
         tag: tag,

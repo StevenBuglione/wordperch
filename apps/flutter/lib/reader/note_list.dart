@@ -14,6 +14,7 @@ class NoteList extends StatelessWidget {
     this.open, {
     this.selected,
     this.chosen,
+    this.leading,
     this.session,
     this.compact = false,
     this.onHover,
@@ -25,6 +26,7 @@ class NoteList extends StatelessWidget {
   final ValueChanged<Json>? onHover;
   final Json? selected;
   final Set<String>? chosen;
+  final Widget? leading;
   final bool compact;
   @override
   Widget build(BuildContext context) {
@@ -45,8 +47,10 @@ class NoteList extends StatelessWidget {
         index.search,
       )),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      itemCount: list.length + 1,
-      itemBuilder: (c, i) {
+      itemCount: list.length + (leading == null ? 1 : 2),
+      itemBuilder: (c, row) {
+        if (leading != null && row == 0) return leading;
+        final i = leading == null ? row : row - 1;
         if (i == list.length) {
           if (index.loading) {
             return const Center(

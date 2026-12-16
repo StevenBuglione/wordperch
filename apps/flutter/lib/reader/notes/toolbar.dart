@@ -229,10 +229,6 @@ class _Options extends StatelessWidget {
                 ),
               ),
             PopupMenuItem(value: 'drafts', child: Text(w.clientFromYourTV)),
-            PopupMenuItem(
-              value: 'suggestions',
-              child: Text(w.clientSuggestions),
-            ),
           ],
         ],
       ),
