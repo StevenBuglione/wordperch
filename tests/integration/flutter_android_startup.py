@@ -19,17 +19,17 @@ BUILDS = {
 }
 
 
-def prepare(directory):
+def prepare(directory, builds=BUILDS):
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk"))
     signer = sdk / "build-tools/36.0.0/apksigner"
-    # Generated solely for the lifetime of this measurement. Never sign with the owner's identity.
+    # Generated solely for the lifetime of this test. Never sign with the owner's identity.
     key = directory / "temporary.jks"
     env = dict(os.environ, TEST_PASSWORD=secrets.token_hex(18))
     subprocess.run(["keytool", "-genkeypair", "-keystore", key, "-alias", "fixture",
                     "-storepass:env", "TEST_PASSWORD", "-keypass:env", "TEST_PASSWORD",
                     "-keyalg", "RSA", "-validity", "1", "-dname", "CN=Local Fixture"],
                    env=env, check=True, capture_output=True)
-    for name, apk in BUILDS.items():
+    for name, apk in builds.items():
         subprocess.run([signer, "sign", "--ks", key, "--ks-pass", "env:TEST_PASSWORD",
                         "--out", directory / (name + ".apk"), apk], env=env, check=True)
 
