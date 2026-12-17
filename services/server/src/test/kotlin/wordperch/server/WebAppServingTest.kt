@@ -71,6 +71,55 @@ class WebAppServingTest {
     }
 
     @Test
+    fun revalidatesTheFlutterReaderAfterInstallUpdateAndRollback() = testApplication {
+        val root = directory.root.toPath()
+        val web = Files.createDirectories(root.resolve("web"))
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf("https://wordperch.example.test"), "", web)) }
+
+        for (name in listOf("index.html", "sw.js", "flutter_bootstrap.js", "main.dart.js",
+            "canvaskit/canvaskit.wasm", "canvaskit/chromium/canvaskit.wasm")) {
+            val file = web.resolve(name)
+            Files.createDirectories(file.parent)
+            val fixed = java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_000L)
+            fun stage(content: String) {
+                Files.writeString(file, content)
+                val zipped = file.resolveSibling(file.fileName.toString() + ".gz")
+                Files.newOutputStream(zipped).use { GZIPOutputStream(it).use { out -> out.write(content.toByteArray()) } }
+                listOf(file, zipped).forEach { Files.setLastModifiedTime(it, fixed) }
+            }
+            val tags = mutableSetOf<String>()
+            for (encoding in listOf("identity", "gzip")) {
+                suspend fun fetch(tag: String? = null) = client.get("/reader/$name") {
+                    header(HttpHeaders.AcceptEncoding, encoding)
+                    if (tag != null) {
+                        header(HttpHeaders.IfNoneMatch, tag)
+                        header(HttpHeaders.IfModifiedSince, "Tue, 14 Nov 2023 22:13:20 GMT")
+                    }
+                }
+                stage("first")
+                val initial = fetch()
+                assertEquals(HttpStatusCode.OK, initial.status)
+                assertEquals("no-cache", initial.headers[HttpHeaders.CacheControl])
+                val firstTag = requireNotNull(initial.headers[HttpHeaders.ETag]) { "No ETag for $name ($encoding)" }
+                assertTrue(tags.add(firstTag), "Each representation needs its own tag")
+                val cached = fetch(firstTag)
+                assertEquals(HttpStatusCode.NotModified, cached.status)
+                assertEquals(0, cached.readRawBytes().size)
+                stage("other")
+                val updated = fetch(firstTag)
+                assertEquals(HttpStatusCode.OK, updated.status)
+                val newTag = requireNotNull(updated.headers[HttpHeaders.ETag])
+                assertTrue(newTag != firstTag)
+                stage("first")
+                val restored = fetch(newTag)
+                assertEquals(HttpStatusCode.OK, restored.status)
+                assertEquals(firstTag, restored.headers[HttpHeaders.ETag])
+            }
+        }
+    }
+
+    @Test
     fun servesTheWasmAppWithItsTypesCachingAndPrecompressedFiles() = testApplication {
         val root = directory.root.toPath()
         val web = Files.createDirectories(root.resolve("web"))
