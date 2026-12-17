@@ -282,8 +282,8 @@ final class ApiCalls {
     await api.call(Operation.readerClearAskHistory, reader: reader);
   }
 
-  Future<ExportLink> readerExportLink({String? reader}) async {
-    final reply = await api.call(Operation.readerExportLink, reader: reader);
+  Future<ExportLink> readerExportLink({ExportOptions? body, String? reader}) async {
+    final reply = await api.call(Operation.readerExportLink, body: body?.toJson(), reader: reader);
     return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 

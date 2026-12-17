@@ -1557,6 +1557,46 @@ pub enum CredentialStatusState {
     Expired,
 }
 
+/// What an export holds (F-14). An empty request body exports everything, as zip.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExportOptions {
+    /// zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and
+    /// revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = r#""zip""#)]
+    pub format: Option<ExportOptionsFormat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = "true")]
+    pub notes: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = "true")]
+    pub reading: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = "true")]
+    pub ask: Option<bool>,
+    /// The folder a markdown export's notes go under. Characters a file name can't hold become spaces, and it is
+    /// cut to 60 characters; an empty name is WordPerch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional, default = r#""WordPerch""#)]
+    pub folder: Option<String>,
+    /// Narrows the export to one book.
+    #[serde(default)]
+    #[wire(optional, nullable, min_length = 1, max_length = 64)]
+    pub book: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum ExportOptionsFormat {
+    #[serde(rename = "zip")]
+    Zip,
+    #[serde(rename = "markdown")]
+    Markdown,
+    #[serde(rename = "json")]
+    Json,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedbackInput {

@@ -40,6 +40,9 @@ pub enum ChapterCompleteInputMode {
     Focus,
     #[serde(rename = "listen")]
     Listen,
+    /// Read on a paired display.
+    #[serde(rename = "tv")]
+    Tv,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

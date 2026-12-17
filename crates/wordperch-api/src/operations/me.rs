@@ -1629,7 +1629,13 @@ pub(super) const PATHS: &[PathItem] = &[
             description: None,
             public: false,
             parameters: &[],
-            body: None,
+            body: Some(Body {
+                required: false,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::ExportOptions>(),
+                }],
+            }),
             responses: &[
                 reply(
                     "200",

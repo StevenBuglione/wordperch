@@ -4383,7 +4383,8 @@ enum CatchUpKind {
   recap('recap'),
   cast('cast'),
   quiz('quiz'),
-  notes('notes');
+  notes('notes'),
+  cards('cards');
 
   const CatchUpKind(this.wire);
   final String wire;
@@ -4463,7 +4464,8 @@ final class Challenge {
 enum ChapterCompleteInputMode {
   page('page'),
   focus('focus'),
-  listen('listen');
+  listen('listen'),
+  tv('tv');
 
   const ChapterCompleteInputMode(this.wire);
   final String wire;
@@ -6194,6 +6196,67 @@ final class ExportLink {
   };
 }
 
+/// zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and
+/// revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can import.
+enum ExportOptionsFormat {
+  zip('zip'),
+  markdown('markdown'),
+  json('json');
+
+  const ExportOptionsFormat(this.wire);
+  final String wire;
+
+  static ExportOptionsFormat fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown ExportOptionsFormat: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+/// What an export holds (F-14). An empty request body exports everything, as zip.
+final class ExportOptions {
+  const ExportOptions({
+    this.format,
+    this.notes = true,
+    this.reading = true,
+    this.ask = true,
+    this.folder = 'WordPerch',
+    this.book,
+  });
+
+  factory ExportOptions.fromJson(Json json) => ExportOptions(
+    format: switch (json['format']) { null => null, final v => ExportOptionsFormat.fromJson(v) },
+    notes: switch (json['notes']) { null => true, final v => v as bool },
+    reading: switch (json['reading']) { null => true, final v => v as bool },
+    ask: switch (json['ask']) { null => true, final v => v as bool },
+    folder: switch (json['folder']) { null => 'WordPerch', final v => v as String },
+    book: switch (json['book']) { null => null, final v => v as String },
+  );
+
+  /// zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and
+  /// revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can
+  /// import.
+  final ExportOptionsFormat? format;
+  final bool notes;
+  final bool reading;
+  final bool ask;
+  /// The folder a markdown export's notes go under. Characters a file name can't hold become spaces, and it is
+  /// cut to 60 characters; an empty name is WordPerch.
+  final String folder;
+  /// Narrows the export to one book.
+  final String? book;
+
+  Json toJson() => {
+    if (format != null) 'format': format!.toJson(),
+    'notes': notes,
+    'reading': reading,
+    'ask': ask,
+    'folder': folder,
+    if (book != null) 'book': book!,
+  };
+}
+
 final class Features {
   const Features({
     required this.apiMajor,
@@ -6838,6 +6901,7 @@ final class Home {
     required this.readerName,
     required this.canRead,
     this.noLibrary,
+    this.libraryOffline,
     this.featured,
     required this.books,
     required this.notes,
@@ -6854,6 +6918,7 @@ final class Home {
     readerName: switch (json['readerName']) { final v? => v as String, _ => throw const FormatException('readerName') },
     canRead: switch (json['canRead']) { final v? => v as bool, _ => throw const FormatException('canRead') },
     noLibrary: switch (json['noLibrary']) { null => null, final v => v as bool },
+    libraryOffline: switch (json['libraryOffline']) { null => null, final v => v as bool },
     featured: switch (json['featured']) { null => null, final v => HomeBook.fromJson(v as Json) },
     books: switch (json['books']) { final v? => [for (final e in v as List) HomeBook.fromJson(e as Json)], _ => throw const FormatException('books') },
     notes: switch (json['notes']) { final v? => [for (final e in v as List) HomeNote.fromJson(e as Json)], _ => throw const FormatException('notes') },
@@ -6873,6 +6938,8 @@ final class Home {
   final bool canRead;
   /// The reader's Kavita account can see no library on this server, as against a library with no books yet.
   final bool? noLibrary;
+  /// The server can't reach the library: only books the reader may still read offline are listed (#93).
+  final bool? libraryOffline;
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
@@ -6890,6 +6957,7 @@ final class Home {
     'readerName': readerName,
     'canRead': canRead,
     if (noLibrary != null) 'noLibrary': noLibrary!,
+    if (libraryOffline != null) 'libraryOffline': libraryOffline!,
     if (featured != null) 'featured': featured!.toJson(),
     'books': [for (final e in books) e.toJson()],
     'notes': [for (final e in notes) e.toJson()],

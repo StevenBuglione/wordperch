@@ -231,6 +231,7 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<EnrichmentProjection>();
     registry.include::<Error>();
     registry.include::<ExportLink>();
+    registry.include::<ExportOptions>();
     registry.include::<Features>();
     registry.include::<FeedbackChange>();
     registry.include::<FeedbackInput>();

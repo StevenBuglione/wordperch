@@ -1020,6 +1020,10 @@
     "/api/v2/me/export-link": {
       "post": {
         "operationId": "readerExportLink",
+        "requestBody": {
+          "required": false,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportOptions"}}}
+        },
         "responses": {
           "200": {
             "description": "A one-use link to the reader's export",
@@ -9627,7 +9631,7 @@
         "type": "object",
         "required": ["kind", "title", "body"],
         "properties": {
-          "kind": {"type": "string", "enum": ["recap", "cast", "quiz", "notes"]},
+          "kind": {"type": "string", "enum": ["recap", "cast", "quiz", "notes", "cards"]},
           "title": {"type": "string"},
           "body": {"type": "string"}
         }
@@ -9648,7 +9652,10 @@
       "ChapterCompleteInput": {
         "type": "object",
         "required": ["href", "mode"],
-        "properties": {"href": {"type": "string"}, "mode": {"type": "string", "enum": ["page", "focus", "listen"]}}
+        "properties": {
+          "href": {"type": "string"},
+          "mode": {"type": "string", "enum": ["page", "focus", "listen", "tv"]}
+        }
       },
       "ChapterDebrief": {
         "type": "object",
@@ -10232,6 +10239,33 @@
           }
         }
       },
+      "ExportOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What an export holds (F-14). An empty request body exports everything, as zip.",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": ["zip", "markdown", "json"],
+            "description": "zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can import.",
+            "default": "zip"
+          },
+          "notes": {"type": "boolean", "default": true},
+          "reading": {"type": "boolean", "default": true},
+          "ask": {"type": "boolean", "default": true},
+          "folder": {
+            "type": "string",
+            "description": "The folder a markdown export's notes go under. Characters a file name can't hold become spaces, and it is cut to 60 characters; an empty name is WordPerch.",
+            "default": "WordPerch"
+          },
+          "book": {
+            "type": ["string", "null"],
+            "description": "Narrows the export to one book.",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
       "Features": {
         "type": "object",
         "required": ["apiMajor", "libraryConfigured", "displayMajor"],
@@ -10439,6 +10473,10 @@
           "noLibrary": {
             "type": "boolean",
             "description": "The reader's Kavita account can see no library on this server, as against a library with no books yet."
+          },
+          "libraryOffline": {
+            "type": "boolean",
+            "description": "The server can't reach the library: only books the reader may still read offline are listed (#93)."
           },
           "featured": {"$ref": "#/components/schemas/HomeBook"},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},

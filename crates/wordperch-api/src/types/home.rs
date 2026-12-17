@@ -32,6 +32,9 @@ pub enum CatchUpKind {
     Quiz,
     #[serde(rename = "notes")]
     Notes,
+    /// Flashcards due for review.
+    #[serde(rename = "cards")]
+    Cards,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
@@ -52,6 +55,10 @@ pub struct Home {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub no_library: Option<bool>,
+    /// The server can't reach the library: only books the reader may still read offline are listed (#93).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub library_offline: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub featured: Option<HomeBook>,
