@@ -1,7 +1,8 @@
 """Checks for the WordPerch Preview install, run by tools/release/preview (never by automated tests:
 the Preview shares the real upstream Kavita library and keeps a real database).
 
-    python3 -I tests/integration/preview_checks.py web chromium webkit
+    python3 -I tests/integration/preview_checks.py web chromium webkit   # then opens a few books
+    python3 -I tests/integration/preview_checks.py read                  # only opens the books
     python3 -I tests/integration/preview_checks.py tv [pair] [approve] [restart] [navigate]
     python3 -I tests/integration/preview_checks.py install <build> <previous-build>
 
@@ -13,6 +14,7 @@ import re
 import sys
 import time
 from hashlib import sha256
+from urllib.parse import quote
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -177,6 +179,47 @@ def web(engines):
         for name in engines:
             engine, device = devices[name]
             check(engine, device)
+
+
+# --- reading ---------------------------------------------------------------------------------------
+
+def reading(count=6):
+    """Open a few of the reader's books the way the reader does, without saving any reading place: prepare each
+    (reusing an edition already prepared, or preparing it now), then fetch its first chapter or a drawn page.
+    Prints text versions and counts only, never titles."""
+    session = sign_in()
+    try:
+        page = call("books", session=session)[0]
+        books = list(page["books"])
+        while page["nextCursor"] is not None and len(books) < 2000:
+            page = call("books?cursor=" + quote(page["nextCursor"], safe=""), session=session)[0]
+            books += page["books"]
+        # One book from each library first (books opened before ahead of new ones), so each format is covered.
+        books.sort(key=lambda b: b["progressPercent"] == 0)
+        chosen = list({b["library"]: b for b in reversed(books)}.values())
+        chosen += [b for b in books if b not in chosen][:max(0, count - len(chosen))]
+        assert chosen, "the reader has no books"
+        versions = {}
+        for book in chosen:
+            copy = call(f"books/{book['id']}/prepare", method="POST", body={}, session=session, timeout=180)[0]
+            edition = copy["editionId"]
+            if copy["layout"] is not None:
+                layout = call(f"editions/{edition}/pages", session=session)[0]
+                assert layout["pages"], "a paged book without pages"
+                image, headers = call(f"editions/{edition}/pages/1?width={layout['widths'][0]}", session=session,
+                                      binary=True, timeout=120)
+                assert image and headers.get("ETag"), "a page drawn without bytes or an ETag"
+            else:
+                blocks = call(f"editions/{edition}/manifest", session=session)[0]["blocks"]
+                assert blocks, "a book without text"
+                href = blocks[0]["href"]
+                markup = call(f"editions/{edition}/markup?href={quote(href, safe='')}", session=session)[0]
+                assert markup, "a chapter without markup"
+            versions[copy["textVersion"]] = versions.get(copy["textVersion"], 0) + 1
+        print("reading passed:", len(chosen), "books opened,", ", ".join(f"{v} x{n}" for v, n in sorted(versions.items())),
+              flush=True)
+    finally:
+        logout(session)
 
 
 # --- TV --------------------------------------------------------------------------------------------
@@ -367,6 +410,9 @@ if __name__ == "__main__":
     command, *rest = sys.argv[1:] or ["help"]
     if command == "web":
         web(rest or ["chromium", "webkit"])
+        reading()
+    elif command == "read":
+        reading()
     elif command == "tv":
         tv(set(rest))
     elif command == "install" and len(rest) == 2:
