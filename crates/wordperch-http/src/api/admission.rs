@@ -27,11 +27,12 @@ pub(super) struct Ready {
     /// `None` when Kotlin serves no library.
     upstream: Option<(Kavita, Arc<Aead>)>,
     allow_new: bool,
+    /// Whether password sign-in is on (`IdentitySetup.passwordSignIn`).
+    password: bool,
 }
 
 /// Whether Rust can answer this sign-in, decided before the rate limit counts it. `None` gives it to Kotlin: Kotlin
-/// can't be asked about its library, the key or CA bundle won't load, or password sign-in may be off (that gate
-/// reads the OpenID Connect settings, which Kotlin holds).
+/// can't be asked about its library, or the key or CA bundle won't load.
 pub(super) async fn prepare(api: &Arc<Api>) -> Option<Ready> {
     let served = api.library_served().await?;
     let allow_new = api.config.admit_readers;
@@ -39,34 +40,31 @@ pub(super) async fn prepare(api: &Arc<Api>) -> Option<Ready> {
         return Some(Ready {
             upstream: None,
             allow_new,
+            password: true,
         });
     }
+    let aead = api.aead()?;
+    let environment = api.config.identity.clone();
+    let key = aead.clone();
     let (base, password) = api
-        .db(|store| {
+        .db(move |store| {
             store.read(|db| -> wordperch_accounts::Result<_> {
                 let base: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
                     "SELECT c.base_url FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id WHERE a.singleton=1",
                     [],
                     |row| row.get(0),
                 ))?;
-                let password: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-                    "SELECT value FROM server_setting WHERE name='password_sign_in'",
-                    [],
-                    |row| row.get(0),
-                ))?;
+                let password = wordperch_accounts::identity::password_sign_in(db, &environment, Some(key.as_ref()))?;
                 Ok((base, password))
             })
         })
         .await
         .ok()?;
-    if password.as_deref() == Some("false") {
-        return None;
-    }
     let kavita = api.kavita(&base?)?;
-    let aead = api.aead()?;
     Some(Ready {
         upstream: Some((kavita, aead)),
         allow_new,
+        password,
     })
 }
 
@@ -181,6 +179,11 @@ pub(super) async fn sign_in(api: &Arc<Api>, request: Request, ready: Ready) -> R
         Ok(found) => found.is_some(),
         Err(e) => return failure(&e),
     };
+    // With password sign-in off, readers use the owner's provider; an invitation still admits a new reader once,
+    // and the owner's own browser can always reach its account.
+    if invitation.is_none() && !owner && !ready.password {
+        return error(StatusCode::FORBIDDEN, "password_sign_in_off");
+    }
     // A username and password are traded for the account's key right away and then forgotten.
     let key = match (key, password) {
         (Some(key), _) => key,

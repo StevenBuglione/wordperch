@@ -1,6 +1,6 @@
 //! The Kotlin server, run as a child until every route has moved to Rust.
 //!
-//! The child gets this process's environment with three changes: it listens on a private loopback port, it keeps
+//! The child gets this process's environment with these changes: it listens on a private loopback port, it keeps
 //! the public port as `WORDPERCH_LOCAL_PORT` (so the origins it trusts stay the public ones), and it shares this
 //! start's boot ID and internal secret (see `docs/v2.0/platform/rust-server-shared-state.md`). If it exits, it is
 //! started again after a pause that doubles up to 30 seconds and resets once a run has lasted a minute.
@@ -29,6 +29,9 @@ pub(crate) struct Kotlin {
     pub(crate) public_port: u16,
     pub(crate) boot_id: String,
     pub(crate) secret: String,
+    /// `WORDPERCH_KOTLIN_OFF`: the background runners Rust runs instead (`provider-sessions` while Rust answers the
+    /// sign-in routes), or `None` to leave the variable as the environment has it.
+    pub(crate) off: Option<String>,
 }
 
 impl Kotlin {
@@ -41,6 +44,9 @@ impl Kotlin {
             .env("WORDPERCH_INTERNAL_SECRET", &self.secret)
             .env_remove("WORDPERCH_KOTLIN_SERVER")
             .kill_on_drop(true);
+        if let Some(off) = &self.off {
+            command.env("WORDPERCH_KOTLIN_OFF", off);
+        }
         if std::env::var_os("WORDPERCH_LOCAL_PORT").is_none() {
             command.env("WORDPERCH_LOCAL_PORT", self.public_port.to_string());
         }

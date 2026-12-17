@@ -2333,12 +2333,19 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 name = "wordperch-accounts"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "getrandom 0.4.4",
+ "reqwest",
+ "ring",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
+ "subtle",
  "tempfile",
  "thiserror",
+ "tokio",
+ "webpki-roots",
  "wordperch-crypto",
  "wordperch-domain",
  "wordperch-store",
@@ -2536,6 +2543,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "wordperch-accounts",
  "wordperch-http",
  "workspace-hack",
 ]

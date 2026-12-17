@@ -200,6 +200,30 @@ class FrontDoorTest {
         assertTrue("\"name\":\"Home ID\"" in methods(), methods())
     }
 
+    @Test fun thePasswordGateFollowsSignInSettingsAnotherProcessSaved() = testApplication {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf(origin), "", root), internalSecret = secret) }
+        suspend fun methods() = client.get("/api/v2/auth/methods").bodyAsText()
+        assertTrue("\"kavita\":true" in methods(), methods())
+        // The front door saves a provider and turns password sign-in off: Kavita sign-in reads the same gate.
+        store.transaction { db ->
+            IdentityStore.put(db, "oidc.issuer", "https://id.example.test")
+            IdentityStore.put(db, "oidc.client_id", "wordperch")
+            IdentityStore.put(db, "oidc.name", "Home ID")
+            IdentityStore.put(db, "password_sign_in", "false")
+        }
+        assertTrue("\"kavita\":true" in methods(), "Kotlin still has no provider, so passwords stay on")
+        assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["identity"]}""", secret).status)
+        assertTrue("\"kavita\":false" in methods(), methods())
+        // And back: the provider removed, passwords are on again once Kotlin hears of it.
+        store.transaction { db ->
+            for (name in listOf("oidc.issuer", "oidc.client_id", "oidc.name")) IdentityStore.delete(db, name)
+        }
+        assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["identity"]}""", secret).status)
+        assertTrue("\"kavita\":true" in methods(), methods())
+    }
+
     @Test fun libraryServesTheLibrariesAnotherProcessAdded() = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->

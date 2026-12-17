@@ -13,8 +13,10 @@ mod display;
 mod failure;
 mod keys;
 mod limit;
+mod oidc;
 mod sessions;
 mod setup;
+mod sign_in;
 pub(crate) mod support;
 
 use std::path::PathBuf;
@@ -36,7 +38,9 @@ pub struct ApiConfig {
     /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
     /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
     pub origins: Vec<String>,
-    /// `WORDPERCH_KEY_FILE`: the installation key that wraps readers' vaults.
+    /// What the environment says about sign-in: its identity provider, if any, and the callback address.
+    pub identity: wordperch_accounts::identity::Environment,
+    /// `WORDPERCH_KEY_FILE`: the installation key, read once Kotlin serves a library.
     pub key_file: Option<PathBuf>,
     /// `WORDPERCH_KAVITA_CA_FILE`: the only CAs an `https` Kavita is trusted with.
     pub kavita_ca: Option<PathBuf>,
@@ -55,10 +59,11 @@ pub struct Api {
     pairing: limit::Bucket,
     /// `reader-sign-in`: 15 Kavita sign-ins a minute for the whole installation.
     sign_in: limit::Bucket,
-    /// The installation key, once it has loaded.
-    aead: OnceLock<Arc<wordperch_crypto::tink::Aead>>,
     /// The active library's Kavita client, for its base URL.
     kavita: std::sync::Mutex<Option<(String, wordperch_kavita::Kavita)>>,
+    /// `oidc-sign-in`: 60 requests a minute for the whole installation.
+    oidc_limit: limit::Bucket,
+    identity: sign_in::Identity,
     /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
     /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
     served: Arc<AtomicBool>,
@@ -90,6 +95,16 @@ enum Route {
     AdminKeyRevoke(String),
     ReaderKeyCreate,
     ReaderKeyRevoke(String),
+    OidcStart,
+    OidcCallback,
+    OidcLogout,
+    MySignIn,
+    MyOidcUnlink,
+    AdminSignIn,
+    AdminSignInSave,
+    AdminSignInRemove,
+    AdminPasswordSignIn,
+    AdminGroups,
 }
 
 impl Route {
@@ -103,6 +118,11 @@ impl Route {
                 | Self::PairingCancel(_)
                 | Self::PairingExchange(_)
         )
+    }
+
+    /// Kotlin's `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
+    const fn oidc(&self) -> bool {
+        matches!(self, Self::OidcStart | Self::OidcCallback | Self::OidcLogout)
     }
 }
 
@@ -137,18 +157,19 @@ impl Api {
             served,
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
-            aead: OnceLock::new(),
             kavita: std::sync::Mutex::new(None),
+            oidc_limit: limit::Bucket::new(60, 60),
+            identity: sign_in::Identity::default(),
         }
     }
 
     /// The installation key, read once from `WORDPERCH_KEY_FILE`; `None` while it won't load.
     fn aead(&self) -> Option<Arc<wordperch_crypto::tink::Aead>> {
-        if let Some(aead) = self.aead.get() {
+        if let Some(aead) = self.identity.key.get() {
             return Some(aead.clone());
         }
         let aead = Arc::new(wordperch_crypto::tink::read_key(self.config.key_file.as_deref()?).ok()?);
-        Some(self.aead.get_or_init(|| aead).clone())
+        Some(self.identity.key.get_or_init(|| aead).clone())
     }
 
     /// A client for the Kavita at `base`, kept while the active library stays there; `None` when the CA bundle is
@@ -163,6 +184,11 @@ impl Api {
         let client = wordperch_kavita::Kavita::new(base, self.config.kavita_ca.as_deref()).ok()?;
         *cached = Some((base.to_owned(), client.clone()));
         Some(client)
+    }
+
+    /// Starts the background work that comes with the routes: the identity-provider round (Kotlin's is off).
+    pub(crate) fn start(self: &Arc<Self>) {
+        oidc::spawn_rounds(self);
     }
 
     /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.
@@ -187,10 +213,14 @@ impl Api {
         } else {
             None
         };
-        let bucket = match (route.paired(), &ready) {
-            (true, _) => Some(&self.pairing),
-            (false, Some(_)) => Some(&self.sign_in),
-            (false, None) => None,
+        let bucket = if route.paired() {
+            Some(&self.pairing)
+        } else if route.oidc() {
+            Some(&self.oidc_limit)
+        } else if ready.is_some() {
+            Some(&self.sign_in)
+        } else {
+            None
         };
         let bucket = match bucket.map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
@@ -224,6 +254,16 @@ impl Api {
             Route::AdminKeyRevoke(id) => Ok(keys::admin_revoke(self, request, id).await),
             Route::ReaderKeyCreate => keys::reader_create(self, request).await,
             Route::ReaderKeyRevoke(id) => keys::reader_revoke(self, request, id).await,
+            Route::OidcStart => oidc::start(self, request).await,
+            Route::OidcCallback => oidc::callback(self, request).await,
+            Route::OidcLogout => oidc::back_channel(self, request).await,
+            Route::MySignIn => sign_in::mine(self, request).await,
+            Route::MyOidcUnlink => sign_in::unlink(self, request).await,
+            Route::AdminSignIn => sign_in::admin(self, request).await,
+            Route::AdminSignInSave => sign_in::save(self, request).await,
+            Route::AdminSignInRemove => sign_in::remove(self, request).await,
+            Route::AdminPasswordSignIn => sign_in::password(self, request).await,
+            Route::AdminGroups => sign_in::groups(self, request).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -251,6 +291,16 @@ impl Api {
             (&Method::POST, "admin/setup") => Route::SetupChange,
             (&Method::POST, "admin/keys") => Route::AdminKeyCreate,
             (&Method::POST, "me/keys") => Route::ReaderKeyCreate,
+            (&Method::GET, "auth/oidc/start") => Route::OidcStart,
+            (&Method::GET, "auth/oidc/callback") => Route::OidcCallback,
+            (&Method::POST, "auth/oidc/backchannel-logout") => Route::OidcLogout,
+            (&Method::GET, "me/sign-in") => Route::MySignIn,
+            (&Method::DELETE, "me/sign-in/oidc") => Route::MyOidcUnlink,
+            (&Method::GET, "admin/sign-in") => Route::AdminSignIn,
+            (&Method::PUT, "admin/sign-in") => Route::AdminSignInSave,
+            (&Method::DELETE, "admin/sign-in") => Route::AdminSignInRemove,
+            (&Method::PUT, "admin/sign-in/password") => Route::AdminPasswordSignIn,
+            (&Method::PUT, "admin/sign-in/groups") => Route::AdminGroups,
             (&Method::DELETE, key) if key.starts_with("admin/keys/") => {
                 Route::AdminKeyRevoke(segment(key.strip_prefix("admin/keys/")?)?)
             }
