@@ -1,4 +1,5 @@
 import 'api.dart';
+import 'api/models.g.dart' show AgentTokenChange, ReaderPluginChange;
 import 'discovery.dart' show items;
 
 enum ReaderGrant {
@@ -86,7 +87,7 @@ class ReaderGrants {
     await api.call(
       Operation.agentTokenChange,
       path: {'id': id},
-      body: {'allowChanges': allow},
+      body: AgentTokenChange(allowChanges: allow).toJson(),
     );
     return load();
   }
@@ -101,7 +102,7 @@ class ReaderPlugins {
     final changed = await api.get(
       Operation.readerPluginChoose,
       path: {'id': id},
-      body: {'on': on},
+      body: ReaderPluginChange(on: on).toJson(),
     );
     return [
       for (final plugin in plugins)
