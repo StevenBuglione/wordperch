@@ -304,7 +304,7 @@ def verify(check_checkout):
 
 def check_env():
     config = settings()
-    env = os.environ.copy()
+    env = java_env()  # the TV install verifies the APK with apksigner
     env["WORDPERCH_PREVIEW_ROOT"] = str(ROOT)
     if config.get("PREVIEW_DEV_STACK"):
         env["WORDPERCH_PREVIEW_DEV_STACK"] = config["PREVIEW_DEV_STACK"]
