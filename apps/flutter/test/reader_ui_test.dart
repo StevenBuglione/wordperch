@@ -274,7 +274,7 @@ Api fixture({
         },
         'editions/e/chapters/complete' => {
           'chapters': [
-            {'href': jsonDecode(r.body)['href']},
+            {...jsonDecode(r.body) as Json, 'at': 1},
           ],
         },
 

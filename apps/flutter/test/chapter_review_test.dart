@@ -55,7 +55,7 @@ void main() {
             }
             return response({
               'chapters': [
-                {'href': 'a', 'mode': tv ? 'tv' : 'page'},
+                {'href': 'a', 'at': 1, 'mode': tv ? 'tv' : 'page'},
               ],
             });
           }

@@ -105,18 +105,15 @@ class Progress {
   Future<wire.ReadingReach> reach() =>
       _calls.getEditionsEditionReadRangesReach(edition: edition);
 
-  /// Hand-written: a display sends mode `tv`, which the server accepts but
-  /// the contract's ChapterCompleteInput.mode enum lacks.
   Future<Set<String>> complete(String href, String mode) async {
-    final reply = await api.get(
-      Operation.completeChapter,
-      path: path,
-      body: {'href': href, 'mode': mode},
+    final reply = await _calls.completeChapter(
+      edition: edition,
+      body: wire.ChapterCompleteInput(
+        href: href,
+        mode: wire.ChapterCompleteInputMode.fromJson(mode),
+      ),
     );
-    return {
-      for (final row in (reply['chapters'] as List? ?? []).cast<Json>())
-        row['href'] as String,
-    };
+    return {for (final row in reply.chapters) row.href};
   }
 }
 
