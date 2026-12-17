@@ -43,7 +43,12 @@ void main() {
         intercept: (r) async {
           expect(r.method, 'POST');
           if (r.url.path.endsWith('/export-link')) {
-            expect(jsonDecode(r.body), options);
+            expect(jsonDecode(r.body), {
+              ...options,
+              'notes': true,
+              'reading': true,
+              'ask': true,
+            });
             return http.Response(
               jsonEncode({'path': 'api/v2/me/export?ticket=$ticket'}),
               200,
