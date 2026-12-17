@@ -367,14 +367,37 @@ def update(arg):
     baseline(number, commit)
     old = switch(number)
     verify(False)
+    # Install the TV app before the checks, so a failed web check never leaves the TV behind the server.
+    if arg.tv:
+        update_tv(number, old)
     if arg.no_checks:
         say("checks skipped (--no-checks)")
         return
-    check("web", [])
-    if arg.tv:
-        update_tv(number, old)
-    check("tv", ["restart", "navigate"])
+    finish_checks(number)
+
+
+def finish_checks(number):
+    failed = []
+    for kind, options in (("web", []), ("tv", ["restart", "navigate"])):
+        try:
+            check(kind, options)
+        except SystemExit:
+            failed.append(kind)
+    if failed:
+        fail(f"build {number} is live, but the {' and '.join(failed)} checks failed; rerun them with "
+             "`tools/release/preview check`, or `tools/release/preview rollback`")
     say(f"build {number} is live and verified")
+
+
+def install_tv(_):
+    """Install the current build's TV app, when an update stopped before it reached the TV."""
+    number = current_build()
+    earlier = [b for b in releases() if b < number]
+    if not earlier:
+        fail("there is no earlier build to update the TV from")
+    update_tv(number, earlier[-1])
+    check("tv", ["restart", "navigate"])
+    say(f"the TV has build {number}")
 
 
 def status(_):
@@ -417,11 +440,12 @@ def main():
     c.add_argument("kind", choices=("web", "tv"))
     c.add_argument("options", nargs="*")
     sub.add_parser("rollback")
+    sub.add_parser("install-tv", help="install the current build's TV app after an update stopped before the TV")
     arg = parser.parse_args()
     if not (ROOT / "current").is_symlink():
         fail(f"no Preview at {ROOT}")
     {"status": status, "update": update, "verify": lambda a: verify(a.checkout),
-     "check": lambda a: check(a.kind, a.options), "rollback": rollback}[arg.command](arg)
+     "check": lambda a: check(a.kind, a.options), "rollback": rollback, "install-tv": install_tv}[arg.command](arg)
 
 
 if __name__ == "__main__":
