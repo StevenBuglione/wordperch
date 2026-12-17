@@ -259,7 +259,7 @@ internal object JavaRuleVectors {
     /** What `ZipFile` makes of one archive: open, list, look names up (with and without a trailing slash) and read. */
     fun zip(path: Path): JsonObject = buildJsonObject {
         val zip = try { ZipFile(path.toFile()) } catch (e: java.io.IOException) {
-            put("error", e.message ?: e.javaClass.simpleName); return@buildJsonObject
+            put("error", e.javaClass.simpleName); return@buildJsonObject
         }
         zip.use {
             val names = zip.entries().asSequence().map { e ->
@@ -280,7 +280,7 @@ internal object JavaRuleVectors {
                             val bytes = zip.getInputStream(entry).use { it.readNBytes(1 shl 20) }
                             put("length", bytes.size); put("sha256", MessageDigest.getInstance("SHA-256").digest(bytes).toHexString())
                         } catch (e: java.io.IOException) {
-                            put("readError", e.message ?: e.javaClass.simpleName)
+                            put("readError", e.javaClass.simpleName)
                         }
                     })
                 })
@@ -288,8 +288,17 @@ internal object JavaRuleVectors {
         }
     }
 
+    /**
+     * Archives JDK 17 patch releases disagree on, kept out of `zip.json` so the vectors hold on every JDK 17 build.
+     * 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, which the shipped
+     * servers run, opens it. Rust follows 17.0.20 (`wordperch_content::zip` tests pin it). Messages are recorded as
+     * the exception's class for the same reason: 17.0.21 also rewords "bad entry name".
+     */
+    private val JDK_DEPENDENT = setOf("count-high.zip")
+
     fun zips(corpus: Path): JsonObject = buildJsonObject {
         val files = Files.list(corpus.resolve("zip")).use { s -> s.map { it.fileName.toString() }.sorted().toList() }
+            .filterNot { it in JDK_DEPENDENT }
         for (name in files) put("zip/$name", zip(corpus.resolve("zip").resolve(name)))
     }
 }

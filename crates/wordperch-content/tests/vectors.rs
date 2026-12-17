@@ -359,6 +359,18 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
+/// JDK 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, which both shipped
+/// Kotlin servers run, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
+/// so this pins the 17.0.20 answer.
+#[test]
+fn an_end_header_that_counts_too_many_entries_opens_as_on_jdk_17_0_20() {
+    let zip = ZipFile::open(&root().join("corpus/zip/count-high.zip")).expect("17.0.20 opens it");
+    let names: Vec<&str> = zip.entries().iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["a.txt"]);
+    let entry = zip.entry("a.txt").expect("a.txt");
+    assert_eq!(zip.read(&entry, 1 << 20).expect("readable"), b"1");
+}
+
 #[test]
 fn archives_read_as_java_util_zip_reads_them() {
     let vectors = fixture("zip.json");

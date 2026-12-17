@@ -19,7 +19,7 @@
       {"name":"b.txt","size":4,"compressedSize":4,"method":0,"directory":false}
     ],
     "lookups": [
-      ["a.txt",{"name":"a.txt","size":69,"readError":"ZipFile invalid LOC header (bad signature)"}],
+      ["a.txt",{"name":"a.txt","size":69,"readError":"ZipException"}],
       ["a.txt/",null],
       ["b.txt",{"name":"b.txt","size":4,"length":4,"sha256":"d14a58bae804a2b80b5b76a010239c88ffca1fc7951a90f8e9131beda1e23c1b"}],
       ["b.txt/",null],
@@ -28,7 +28,7 @@
     ]
   },
   "zip/bad-name.zip": {
-    "error": "invalid CEN header (bad entry name)"
+    "error": "ZipException"
   },
   "zip/comment.zip": {
     "entries": [
@@ -36,17 +36,6 @@
     ],
     "lookups": [
       ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
-      ["a.txt/",null],
-      ["missing",null],
-      ["",null]
-    ]
-  },
-  "zip/count-high.zip": {
-    "entries": [
-      {"name":"a.txt","size":1,"compressedSize":1,"method":0,"directory":false}
-    ],
-    "lookups": [
-      ["a.txt",{"name":"a.txt","size":1,"length":1,"sha256":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"}],
       ["a.txt/",null],
       ["missing",null],
       ["",null]
@@ -74,7 +63,7 @@
       {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
     ],
     "lookups": [
-      ["a.txt",{"name":"a.txt","size":69,"readError":"invalid block type"}],
+      ["a.txt",{"name":"a.txt","size":69,"readError":"ZipException"}],
       ["a.txt/",null],
       ["missing",null],
       ["",null]
@@ -85,7 +74,7 @@
       {"name":"a.txt","size":0,"compressedSize":0,"method":8,"directory":false}
     ],
     "lookups": [
-      ["a.txt",{"name":"a.txt","size":0,"readError":"Unexpected end of ZLIB input stream"}],
+      ["a.txt",{"name":"a.txt","size":0,"readError":"EOFException"}],
       ["a.txt/",null],
       ["missing",null],
       ["",null]
@@ -118,7 +107,7 @@
       {"name":"a.txt","size":69,"compressedSize":35,"method":8,"directory":false}
     ],
     "lookups": [
-      ["a.txt",{"name":"a.txt","size":69,"readError":"Unexpected end of ZLIB input stream"}],
+      ["a.txt",{"name":"a.txt","size":69,"readError":"EOFException"}],
       ["a.txt/",null],
       ["missing",null],
       ["",null]
@@ -139,7 +128,7 @@
     ]
   },
   "zip/directory-short.zip": {
-    "error": "invalid CEN header (bad signature)"
+    "error": "ZipException"
   },
   "zip/duplicates.zip": {
     "entries": [
@@ -169,10 +158,10 @@
     ]
   },
   "zip/empty.bin": {
-    "error": "zip file is empty"
+    "error": "ZipException"
   },
   "zip/encrypted.zip": {
-    "error": "invalid CEN header (encrypted entry)"
+    "error": "ZipException"
   },
   "zip/local-header-differs.zip": {
     "entries": [
@@ -186,7 +175,7 @@
     ]
   },
   "zip/method-bzip2.zip": {
-    "error": "invalid CEN header (bad compression method: 12)"
+    "error": "ZipException"
   },
   "zip/names-utf8.zip": {
     "entries": [
@@ -206,7 +195,7 @@
     ]
   },
   "zip/not-a-zip.txt": {
-    "error": "zip END header not found"
+    "error": "ZipException"
   },
   "zip/only-end.zip": {
     "entries": [],
@@ -276,7 +265,7 @@
     ]
   },
   "zip/surrogate-name.zip": {
-    "error": "invalid CEN header (bad entry name)"
+    "error": "ZipException"
   },
   "zip/trailing-garbage.zip": {
     "entries": [
@@ -290,7 +279,7 @@
     ]
   },
   "zip/zip64-bad-extra.zip": {
-    "error": "Invalid CEN header (invalid zip64 extra data field size)"
+    "error": "ZipException"
   },
   "zip/zip64.zip": {
     "entries": [
