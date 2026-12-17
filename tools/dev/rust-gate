@@ -15,6 +15,10 @@ if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
 elif [[ ${WORDPERCH_RUST_SHELL:-} != ci ]]; then
   exec nix develop --quiet "$(tools/dev/rust-flake shell)#ci" --command "$0" "$@"
 fi
+# The same machine settings as tools/dev/cargo: builds go where RUST_BUILD_ROOT says, not onto a small root disk.
+config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
+# shellcheck disable=SC1090
+[[ -f $config ]] && . "$config"
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
 export CARGO_BUILD_BUILD_DIR=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
 export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
