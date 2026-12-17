@@ -511,6 +511,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "flate2"
+version = "1.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+dependencies = [
+ "zlib-rs",
+]
+
+[[package]]
 name = "fluent-uri"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2420,6 +2429,23 @@ dependencies = [
 name = "wordperch-content"
 version = "0.0.0"
 dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror",
+ "wordperch-domain",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-content-helper"
+version = "0.0.0"
+dependencies = [
+ "rustix",
+ "serde_json",
+ "wordperch-content",
  "workspace-hack",
 ]
 
@@ -2506,6 +2532,8 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "webpki-roots",
@@ -2658,6 +2686,7 @@ version = "0.1.0"
 dependencies = [
  "bitflags",
  "bytes",
+ "digest",
  "futures-channel",
  "futures-core",
  "futures-sink",
@@ -2667,12 +2696,14 @@ dependencies = [
  "hyper",
  "hyper-util",
  "libc",
+ "linux-raw-sys",
  "memchr",
  "once_cell",
  "percent-encoding",
  "regex-automata",
  "regex-syntax",
  "reqwest",
+ "rustix",
  "rustls",
  "rustls-webpki",
  "serde",
@@ -2807,6 +2838,12 @@ dependencies = [
  "quote",
  "syn 3.0.10",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zmij"

@@ -25,7 +25,9 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("wasmtime", &["wordperch-plugins"]),
     ("wasmtime-wasi", &["wordperch-plugins"]),
     ("bollard", &["wordperch-agents", "wordperch-testkit"]),
-    ("pdfium-render", &["wordperch-content"]),
+    // Native format libraries run only in the helper process the server starts for one job (M6, #266).
+    ("pdfium-render", &["wordperch-content-helper"]),
+    ("unrar", &["wordperch-content-helper"]),
     ("rmcp", &["wordperch-mcp", "wordperch-testkit"]),
     ("utoipa-axum", &["wordperch-http"]),
 ];
@@ -41,6 +43,11 @@ const PURE: &[&str] = &[
 const IO: &[&str] = &[
     "tokio", "rusqlite", "reqwest", "hyper", "axum", "tower", "wasmtime", "bollard",
 ];
+
+/// The only workspace crates the content helper may use: it gets a path and answers in JSON, and has no business
+/// with the database, the network or keys.
+const HELPER: &str = "wordperch-content-helper";
+const HELPER_MAY_USE: &[&str] = &["wordperch-content", "wordperch-domain", "workspace-hack"];
 
 /// The only workspace crates the black-box conformance suite may use.
 const CONFORMANCE_MAY_USE: &[&str] = &["wordperch-api", "wordperch-testkit", "workspace-hack"];
@@ -94,11 +101,11 @@ pub(crate) fn check() -> anyhow::Result<()> {
                     .or_default()
                     .push(format!("{dep} belongs only in {}", allowed.join(", ")));
             }
-            if PURE.contains(&name) && IO.contains(&dep) {
+            if (PURE.contains(&name) || name == HELPER) && IO.contains(&dep) {
                 problems
                     .entry(name)
                     .or_default()
-                    .push(format!("{dep} brings IO into a pure crate"));
+                    .push(format!("{dep} brings IO into a pure crate or the content helper"));
             }
             if workspace.contains(&dep) {
                 if dep == "wordperch-server" {
@@ -121,6 +128,12 @@ pub(crate) fn check() -> anyhow::Result<()> {
                         .entry(name)
                         .or_default()
                         .push(format!("a pure crate may not use {dep}"));
+                }
+                if name == HELPER && !HELPER_MAY_USE.contains(&dep) {
+                    problems
+                        .entry(name)
+                        .or_default()
+                        .push(format!("the content helper may not use {dep}"));
                 }
                 if name == "wordperch-conformance" && !CONFORMANCE_MAY_USE.contains(&dep) {
                     problems

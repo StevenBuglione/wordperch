@@ -7,10 +7,12 @@ if [ -f /etc/NIXOS ] && [ -d .android-sdk ]; then
 fi
 case "${1:-}" in
     fixture-parity)
-        # The shared vectors on the JVM and Wasm, the server's reading-rule vectors, and the Rust ports of both.
+        # The shared vectors on the JVM and Wasm, the server's reading-rule and book-format vectors, and the Rust
+        # ports of all of them. The synthetic corpus must be what tests/fixtures/formats.py writes.
+        python3 -I tests/fixtures/formats.py --check
         "$gradle" --console=plain :shared:core:desktopTest :shared:core:wasmJsNodeTest \
-            :services:server:test --tests wordperch.server.ReadingRuleVectorsTest
-        exec tools/dev/cargo nextest run --package wordperch-domain
+            :services:server:test --tests wordperch.server.ReadingRuleVectorsTest --tests wordperch.server.FormatVectorsTest
+        exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content
         ;;
     install)
         shift

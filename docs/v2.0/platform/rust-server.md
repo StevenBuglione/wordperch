@@ -281,6 +281,30 @@ Slice 9 moves a book's cover and the sign-in wall, in one build. The routes are 
 - **Contract.** The TV's cover declares Kavita's four image types, 403 and 409, as the reader's does. The Dart client is unchanged.
 - **Conformance data.** The Kavita stand-in gives some of the Archive's one-book series a JPEG, a GIF, a WebP with a parameter on its type, an image of exactly 2 MiB, a 404, a 403, an SVG, an oversized and an empty image and a 500. The scenarios read the covers as the reader and a TV, fill the wall to 24 through both servers (an `Authorization` header that is no API key sends a request to Kotlin, which ignores it), compare each slot's bytes with its cover, turn the wall off and on, and check Admin's count without recording it. The fresh install's wall is empty before its library is connected and after its source is replaced. Non-JSON bodies are compared by length and FNV-1a hash of every byte.
 
+### Book formats (M6)
+
+M6 moves preparing a book, and every route that reads a book's file, to Rust: markup, images, PDF and comic pages, words, the original's download, and reader fonts. The code is in `crates/wordperch-content` (synchronous, no database), the helper program `crates/wordperch-content-helper`, and `wordperch_kavita::Kavita::download`.
+
+| Slice | Scope | Ships routes |
+| --- | --- | --- |
+| P | Plumbing: the JDK 17 behaviour the formats depend on, `ZipFile`'s reading, reading blocks, the helper process, the format vectors, Kavita's original download | none |
+| 1 | Fonts: sfnt, WOFF and WOFF2 checks and naming | `POST /me/fonts` |
+| 2 | EPUB text, markup, images and metadata | none |
+| 3 | KEPUB and FB2, and format sniffing | none |
+| 4 | Comics: CBZ, CB7 and CBR, page sizes and order, ComicInfo, page drawing | none |
+| 5 | PDF `wp-pdf-text-2` on pdfium | none |
+| 6 | One build: preparing and every route that touches originals or prepared files, eviction, prefetch, the `pdf_pages` job | the rest |
+
+Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
+
+- **Byte for byte.** EPUB, KEPUB, FB2 and comics keep their text versions, so their text, blocks, metadata, markup and layout must match Kotlin's exactly. `FormatVectorsTest` records what Kotlin makes of every book in `tests/fixtures` and of a synthetic corpus of awkward inputs (`tests/fixtures/formats.py`), plus the JDK 17 behaviour underneath, in `tests/fixtures/formats/`. `wordperch-content` is checked against the same files, and `./tools/verify fixture-parity` runs both. Generated files (converted EPUBs, drawn pages) are caches and need not match.
+- **The JDK underneath.** `wordperch_content::java` ports what the output depends on: `Float.toString` and `Double.toString` as JDK 17 writes them (not the shortest digits of JDK 19+), UTF-8 decoding with the JDK's replacements, Java's `\s`, `\p{Z}` and `Character.isDigit` from Unicode 13, simple case mapping and `compareToIgnoreCase`, `java.net.URI` and `URLDecoder` for hrefs, `TimSort` and `HashMap` key order for comic pages. `wordperch_content::zip` reads archives as `java.util.zip.ZipFile` does. The vectors check every code point and hundreds of thousands of sampled floats.
+- **Native code runs in a helper process.** pdfium (PDF) and unRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to the `wordperch` binary (or named by `WORDPERCH_CONTENT_HELPER`). The server writes one JSON request on its standard input and reads one JSON reply from its standard output (`wordperch_content::helper`, protocol 1, refused on a mismatch). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply is a failure of that job only. `xtask deps-check` keeps `pdfium-render` and `unrar` in the helper, and the helper away from IO crates and every workspace crate but `wordperch-content`. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
+- **PDF gets `wp-pdf-text-2`.** PDFBox's text order and spacing can't be reproduced on pdfium, so PDF text gets a new text version, and its layout and words files a new version in their names (`layout-2.json`, `words-<n>-2.json`), next to Kotlin's `-1` files. A book prepared as `-1` is carried to `-2` by the edition map, as any new edition is.
+- **One preparer.** Kotlin must stop preparing in the same build that hands preparing to Rust. Kotlin's callers that still prepare (Ask, study, the metadata job, OPDS) ask Rust then, so two processes never prepare, evict or prefetch one book, and a PDF never flips between `-1` and `-2`.
+- **Rollback keeps notes.** A rollback to Kotlin must never move or lose a note, highlight or place. Kotlin opens a `-2` edition as an edition it didn't make; slice 5 proves on a disposable install that rolling back and forward again leaves every note where it was.
+- **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file the caller names, hashing as it writes, at most `MAX_ORIGINAL_BYTES` (512 MiB). 401 and 403 are `download_denied`, 404 `book_not_found`, more than the limit `epub_size_limit`, no bytes or a length other than `Content-Length` `incomplete_epub`, and anything else `upstream_unavailable`. As with Kotlin's Ktor client, whose request timeout runs until the body is read, the whole download must arrive within 8 seconds. No route uses it before slice 6.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
@@ -378,7 +402,7 @@ The device-side personal runtime (`apps/connector`), its server routes and the F
 | MCP | rmcp (the official SDK) |
 | Containers | bollard |
 | Plugins | wasmtime and wit-bindgen |
-| Book formats | pdfium-render, zip, sevenz-rust2, unrar, image, quick-xml |
+| Book formats | pdfium-render, flate2 (zlib-rs) under our own `ZipFile` reader, sevenz-rust2, unrar, image, quick-xml |
 | Errors | thiserror in libraries, anyhow in binaries |
 | Observability | tracing |
 | Allocator | mimalloc |
@@ -400,6 +424,7 @@ The device-side personal runtime (`apps/connector`), its server routes and the F
 | `wordperch-store` | SQLite pool, transactions, Flyway-compatible runner, backups |
 | `wordperch-crypto` | Tink-compatible AEAD, vault keys, token verifiers, signatures |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
+| `wordperch-content-helper` | The program that runs one native format job (pdfium, unRAR) outside the server, under resource limits |
 | `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds` | One area each, with its SQL |
 | `wordperch-kavita`, `-library-protocol` | Upstream library adapters |
 | `wordperch-agents` | Container engine, recipes, volumes, egress, agent harnesses |
@@ -411,6 +436,7 @@ The device-side personal runtime (`apps/connector`), its server routes and the F
 - axum only in the HTTP adapter and the binary;
 - wasmtime only in the plugin host;
 - bollard only in the agent runtime;
+- pdfium-render and unrar only in the content helper, which uses no IO crates and no workspace crate but `wordperch-content`;
 - no IO in the pure crates;
 - the conformance suite reaches the server only over HTTP.
 

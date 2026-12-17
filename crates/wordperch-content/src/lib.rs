@@ -1,4 +1,19 @@
 //! Book formats: EPUB, KEPUB, FB2, PDF, CBZ, CB7, CBR and fonts. Synchronous and storage-free.
+//!
+//! Milestone M6 ports the Kotlin server's format code here (#266). Text the Kotlin server stored must come out the
+//! same, byte for byte, so this crate starts with the JVM behaviour that text depends on ([`java`]), the way
+//! `java.util.zip.ZipFile` reads archives ([`zip`]), a comic's page order ([`order`]) and the reading blocks
+//! ([`blocks`]). Native libraries (pdfium for PDFs, unRAR for CBR comics) never run in the server: [`helper`] is the
+//! protocol and the launcher for the separate `wordperch-content-helper` program that does one such job at a time.
+//!
+//! Everything is checked against vectors the Kotlin server writes (`tests/fixtures/formats/`, written by
+//! `FormatVectorsTest`); see `tests/vectors.rs`.
+
+pub mod blocks;
+pub mod helper;
+pub mod java;
+pub mod order;
+pub mod zip;
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

@@ -1,0 +1,21 @@
+[package]
+name = "wordperch-content-helper"
+description = "Runs one native book-format job (pdfium, unRAR) outside the server's process, under resource limits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "wordperch-content-helper"
+path = "src/main.rs"
+
+[dependencies]
+rustix = { version = "1.1.6", default-features = false, features = ["process", "std"] }
+serde_json.workspace = true
+wordperch-content = { path = "../wordperch-content" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -4,6 +4,7 @@
 
 mod catalog;
 mod cover;
+mod download;
 pub mod setup;
 mod time;
 
@@ -20,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 pub use catalog::{Page, ReadingList, ReadingListItem, Series};
 pub use cover::{COVER_TYPES, Cover, MAX_COVER};
+pub use download::{MAX_ORIGINAL_BYTES, Receipt};
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
