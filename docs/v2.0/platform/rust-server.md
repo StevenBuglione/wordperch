@@ -77,7 +77,7 @@ M5 moves the library and reading in slices. The first slice takes the routes tha
   - The owner's feedback: `GET /admin/feedback`, `PATCH /admin/feedback/{id}` and `POST /admin/feedback/{id}/reply`.
 - **What still goes to Kotlin.**
   - Listing shelves and previewing a smart shelf, which need the reader's Kavita libraries and catalog.
-  - Adding a font, until its font checker is ported.
+  - Adding a font until M6 slice 1, which answers it in Rust.
   - Marking a book and sending feedback about one, which check the reader's access to the book.
   - Statistics for a zone named by region (`Europe/Paris`), which need a time-zone database; fixed offsets, `Z` and `UTC`/`GMT`/`UT` with an offset are answered in Rust.
   - A body that isn't UTF-8 or doesn't parse, so Kotlin's JSON reader and its 400 replies stay the reference.
@@ -304,6 +304,17 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **One preparer.** Kotlin must stop preparing in the same build that hands preparing to Rust. Kotlin's callers that still prepare (Ask, study, the metadata job, OPDS) ask Rust then, so two processes never prepare, evict or prefetch one book, and a PDF never flips between `-1` and `-2`.
 - **Rollback keeps notes.** A rollback to Kotlin must never move or lose a note, highlight or place. See [PDF text and pages](#pdf-text-and-pages-slice-5) for how `-2` is stored so that it holds.
 - **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file the caller names, hashing as it writes, at most `MAX_ORIGINAL_BYTES` (512 MiB). 401 and 403 are `download_denied`, 404 `book_not_found`, more than the limit `epub_size_limit`, no bytes or a length other than `Content-Length` `incomplete_epub`, and anything else `upstream_unavailable`. As with Kotlin's Ktor client, whose request timeout runs until the body is read, the whole download must arrive within 8 seconds. No route uses it before slice 6.
+
+#### Reader fonts (slice 1)
+
+`POST /me/fonts` answers in Rust. `wordperch_content::fonts` ports `FontFiles`, and `wordperch_library::fonts::add` ports `ReaderFontStore.add`.
+
+- **The same files refused, the same bytes kept.** WOFF is inflated as `java.util.zip.Inflater` does. WOFF2's Brotli stream is decoded with `brotli-decompressor`, and its transformed `glyf`, `loca` and `hmtx` are rebuilt by Kotlin's rules. `fontbox` repeats how FontBox 3.0.8 reads every table it parses, up to the exception that refuses a font. That covers every table in the directory, the choice of `cmap` subtable, `name` decoding with the JDK's charsets, `GSUB`, `post`, `kern` and `VORG`, and for an OTF the whole CFF. Rust keeps the same plain bytes, names, weight, slant and writing systems.
+- **Hostile files.** Where FontBox would loop or allocate without bound, Rust reads lazily and reaches the same answer. Two approximations are documented in the module. Bytes after a WOFF2's Brotli stream longer than 4 KB are refused by the JDK's buffering, and Rust only approximates where. A composite glyph 0 nested deep enough to overflow FontBox's stack is not followed.
+- **Vectors.** `FormatVectorsTest` records the fixture fonts, a synthetic corpus written by `formats.py` (odd directories and names, every `cmap` format, composite glyphs, named and CID-keyed CFF, WOFF, WOFF2 with transformed tables, collections), 12 seeded damaged copies and two truncations of each: 315 vectors. They hold no exception text, so they're the same on every JDK 17 build. A one-off run of more than 10,000 damaged copies agreed too.
+- **The route.** It refuses in Kotlin's order: the origin, then `Content-Length` and then the bytes against 10 MiB (both before the reply is private), the library, sign-in, then the check, on a blocking thread. The store's deduplication, 40-file and 200 MiB limits run in one transaction. Whatever Rust answers, it reads and drops the rest of the upload first (up to 64 MiB), as Ktor does, so a client still sending gets the answer. A `name` query that Ktor would refuse or decode its own way goes to Kotlin: a malformed escape, bytes that aren't UTF-8, or more than 1,000 parameters.
+- **Shared state.** Fonts are rows in the database that both processes read, so listing and reading a font need no invalidation.
+- **Contract.** The route now also declares 400 (a query Ktor can't decode) and 503.
 
 #### PDF text and pages (slice 5)
 

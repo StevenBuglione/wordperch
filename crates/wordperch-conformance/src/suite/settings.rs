@@ -38,6 +38,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: fonts,
         },
         Scenario {
+            name: "adding fonts",
+            run: adding_fonts,
+        },
+        Scenario {
             name: "collections and smart shelves",
             run: shelves,
         },
@@ -400,6 +404,157 @@ fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "font_not_found",
     )?;
+    Ok(())
+}
+
+fn fixture(path: &str) -> anyhow::Result<Vec<u8>> {
+    let file = crate::repository().join("tests/fixtures").join(path);
+    std::fs::read(&file).with_context(|| format!("reading {}", file.display()))
+}
+
+fn add_font(
+    cx: &Context<'_>,
+    who: As<'_>,
+    query: &str,
+    bytes: &[u8],
+    headers: &[(&str, &str)],
+) -> anyhow::Result<Reply> {
+    let target = format!("{ME}/fonts{query}");
+    let payload = Payload::Raw("application/octet-stream", bytes);
+    cx.client.send_payload(Method::POST, who, &target, payload, headers)
+}
+
+/// The font with its `post` table's underline position set to `n`: the same font to a reader, another file to
+/// the server.
+fn variant(font: &[u8], n: u16) -> anyhow::Result<Vec<u8>> {
+    let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let post = (0..tables)
+        .map(|i| 12 + 16 * i)
+        .find(|&at| &font[at..at + 4] == b"post")
+        .context("the font has no post table")?;
+    let offset = u32::from_be_bytes(font[post + 8..post + 12].try_into()?) as usize;
+    let mut font = font.to_vec();
+    font[offset + 8..offset + 10].copy_from_slice(&n.to_be_bytes());
+    Ok(font)
+}
+
+/// Uploads in the order the server refuses them (origin, size, sign-in, the file), every format, the same font
+/// twice, file names, a paired TV (which can't add) and the 40-font limit. Every font added is removed again.
+fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
+    let ttf = fixture("fonts/inter-latin.ttf")?;
+    let large = vec![0_u8; 10 * 1024 * 1024 + 1];
+    refused(
+        &add_font(cx, cx.reader(), "", &ttf, &[NO_ORIGIN])?,
+        403,
+        "untrusted_origin",
+    )?;
+    refused(
+        &add_font(cx, As::Nobody, "", &large, &[NO_ORIGIN])?,
+        403,
+        "untrusted_origin",
+    )?;
+    refused(&add_font(cx, As::Nobody, "", &large, &[])?, 413, "font_too_large")?;
+    for who in [
+        As::Nobody,
+        As::Cookie("wordperch-reader=forged"),
+        As::Cookie("wordperch-reader=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),
+    ] {
+        refused(&add_font(cx, who, "", &ttf, &[])?, 401, "sign_in_required")?;
+        refused(&add_font(cx, who, "", b"not a font", &[])?, 401, "sign_in_required")?;
+    }
+    let mut damaged = ttf.clone();
+    damaged.truncate(ttf.len() / 3);
+    let unreadable: [&[u8]; 5] = [b"", b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n", b"OTTO", &damaged, &ttf[..200]];
+    for bytes in unreadable {
+        refused(&add_font(cx, cx.reader(), "", bytes, &[])?, 422, "font_unreadable")?;
+    }
+    for collection in ["ttc", "woff", "woff2"] {
+        let bytes = fixture(&format!("formats/corpus/fonts/collection.{collection}"))?;
+        refused(&add_font(cx, cx.reader(), "", &bytes, &[])?, 422, "font_collection")?;
+    }
+    let files = [
+        "fonts/inter-latin.ttf",
+        "fonts/inter-latin.woff",
+        "fonts/inter-latin.woff2",
+        "fonts/inter-latin-hmtx.woff2",
+        "fonts/test-cff.otf",
+        "fonts/test-cff2.otf",
+        "fonts/test-han.woff2",
+        "formats/corpus/fonts/cid.otf",
+        "formats/corpus/fonts/odd-directory.ttf",
+        "formats/corpus/fonts/transformed.woff2",
+        "formats/corpus/fonts/composite.woff",
+    ];
+    let mut ids = Vec::new();
+    for file in files {
+        let name = file.rsplit('/').next().unwrap_or(file);
+        let added = add_font(cx, cx.reader(), &format!("?name={name}"), &fixture(file)?, &[])?.expect(200)?;
+        ids.push(text(added.json()?, "id")?.clone());
+    }
+    // WOFF2 with and without a transformed hmtx is one plain font, so the second is the first again.
+    ensure!(ids[2] == ids[3], "{ids:?}");
+    let again = add_font(cx, cx.reader(), "?name=again.ttf", &ttf, &[])?.expect(200)?;
+    ensure!(
+        again.json()?["id"] == ids[0] && again.json()?["fileName"] == "inter-latin.ttf",
+        "{}",
+        again.json()?
+    );
+    // A paired TV only reads fonts: it has no route to add one, and its cookie isn't a reader's.
+    let tv = tv(cx)?;
+    refused(&add_font(cx, As::Cookie(&tv), "", &ttf, &[])?, 401, "sign_in_required")?;
+    ids.dedup();
+    font_names_and_limit(cx, ids)
+}
+
+/// File names as Ktor decodes and the server cleans them, then fonts up to the limit, then removes every font.
+/// `ids` are the fonts already added. Fonts of one family, slant and weight list in the order of their random IDs,
+/// so the scenario keeps the IDs it was given rather than listing them.
+fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Result<()> {
+    let base = fixture("formats/corpus/fonts/composite.ttf")?;
+    let long = format!("?name={}%F0%9F%90%A6.ttf", "a".repeat(199));
+    let names = [
+        ("", "font"),
+        ("?name=", "font"),
+        ("?name=+++", "font"),
+        ("?name=%09%20Tab%7Fbed%0A%20", "Tabbed"),
+        ("?name=My%20Font%2Fbold%5C.ttf", "My Fontbold.ttf"),
+        ("?name=Plus+sign.otf&name=second", "Plus sign.otf"),
+        ("?other=1&name=Caf%C3%A9.woff2", "Caf\u{e9}.woff2"),
+        (&long, ""),
+    ];
+    let first_named = ids.len();
+    for (n, (query, expected)) in (1_u16..).zip(names) {
+        let added = add_font(cx, cx.reader(), query, &variant(&base, n)?, &[])?.expect(200)?;
+        let name = text(added.json()?, "fileName")?;
+        ensure!(expected.is_empty() || name == expected, "{query}: {name}");
+        ids.push(text(added.json()?, "id")?.clone());
+    }
+    // A query Ktor refuses or reads its own way is answered by it alone.
+    for (query, n) in [("?name=%zz", 100), ("?name=%FF.ttf", 101)] {
+        let reply = add_font(cx, cx.reader(), query, &variant(&base, n)?, &[])?;
+        if reply.status == 200 {
+            ids.push(text(reply.json()?, "id")?.clone());
+        }
+    }
+    for n in 200..200 + 40_u16.saturating_sub(u16::try_from(ids.len())?) {
+        let added = add_font(cx, cx.reader(), "?name=fill.ttf", &variant(&base, n)?, &[])?.expect(200)?;
+        ids.push(text(added.json()?, "id")?.clone());
+    }
+    refused(
+        &add_font(cx, cx.reader(), "", &variant(&base, 300)?, &[])?,
+        409,
+        "font_limit",
+    )?;
+    // The same font again is still the one kept, even at the limit.
+    let again = add_font(cx, cx.reader(), "", &variant(&base, 1)?, &[])?.expect(200)?;
+    ensure!(again.json()?["id"] == ids[first_named], "{}", again.json()?);
+    for id in &ids {
+        cx.client
+            .delete(cx.reader(), &format!("{ME}/fonts/{id}"))?
+            .expect(204)?;
+    }
+    let listed = cx.client.get(cx.reader(), &format!("{ME}/fonts"))?.expect(200)?;
+    ensure!(listed.json()?["fonts"] == json!([]), "{}", listed.json()?);
     Ok(())
 }
 

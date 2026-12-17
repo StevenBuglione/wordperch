@@ -58,6 +58,8 @@ Display in a book, and Settings → Reading for every book, set:
 | --- | --- |
 | `FontFilesTest` | Reads TrueType, CFF, CFF2 and variable fonts, and a synthetic Han font with a composite glyph. WOFF and both kinds of WOFF2 unpack to the same outlines and metrics as the TTF. Truncated, damaged and oversized files are refused, and 420 randomly damaged files never escape as anything but a refusal. |
 | `ReaderFontsTest` | Through HTTP: upload, deduplication, another site, no session, damaged and oversized files, the TV's read-only access, the other reader and their TV, renaming, removing, the 40-file limit, the export leaving fonts out, and deleting the profile. |
+| Format vectors | `FormatVectorsTest` records what `FontFiles` makes of every fixture font, the synthetic corpus in `tests/fixtures/formats.py` and damaged copies of each, and the Rust server's `wordperch_content::fonts` must agree byte for byte (`./tools/verify fixture-parity`). |
+| Conformance | `adding fonts` uploads every format, refusals in order, duplicates, file names, the TV and the limit to both servers and compares the replies and rows. |
 | `UpgradeContinuityTest` | Seeds `reader_font` at V71 and reads it back across upgrades. |
 | `PageLayoutTest` | Defaults, presets, custom values, older stored values, a book's own look, and the words for sizes and problems. |
 | Playground | `fonts`, `fonts-family`, `page-display-fonts`, `page-display-custom` and `page-own-font` at every size. A TV has no custom values, so it skips `page-display-custom`. |

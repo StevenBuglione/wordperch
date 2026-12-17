@@ -1,10 +1,11 @@
 //! The fonts a reader added (Kotlin `fonts/ReaderFontStore.kt`, `wordperch.reader.ReaderFonts`). Every query names
-//! the reader, so no other reader, nor the owner, can reach them. Adding a font stays in Kotlin until its font
-//! normaliser is ported byte for byte.
+//! the reader, so no other reader, nor the owner, can reach them. A font is added once
+//! [`wordperch_content::fonts::check`] has made it plain OpenType, as Kotlin's `FontFiles` does.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
+use wordperch_content::fonts::Checked;
 use wordperch_domain::kotlin;
 
 pub const MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
@@ -117,6 +118,54 @@ pub fn rename(db: &Connection, principal: &str, id: &str, family: &str) -> Resul
         params![kotlin::trim(family), principal, current.family],
     )?;
     Ok(list(db, principal)?)
+}
+
+/// Keeps a checked font for the reader (`ReaderFontStore.add`). The same plain font added again is the entry already
+/// kept; past 40 fonts or 200 MiB in all it is `font_limit`. The file's name loses control characters and slashes.
+pub fn add(db: &Connection, principal: &str, file_name: &str, font: &Checked, now: i64) -> Result<Font> {
+    use sha2::Digest as _;
+    let sha = wordperch_content::blocks::hex(&sha2::Sha256::digest(&font.sfnt));
+    if let Some(kept) = list(db, principal)?.fonts.into_iter().find(|f| f.sha256 == sha) {
+        return Ok(kept);
+    }
+    let (count, total): (i64, i64) = db.query_row(
+        "SELECT count(*), coalesce(sum(size), 0) FROM reader_font WHERE principal_id=?",
+        [principal],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let size = i64::try_from(font.sfnt.len()).unwrap_or(i64::MAX);
+    if count >= i64::from(MAX_FONTS) || total.saturating_add(size) > MAX_TOTAL_BYTES {
+        return Err(Error::Failure("font_limit"));
+    }
+    let id = crate::random_id("font-")?;
+    let name = file_name.replace(|c: char| c.is_ascii_control() || c == '/' || c == '\\', "");
+    let name = kotlin::take(kotlin::trim(&name), 200);
+    let name = if name.is_empty() { "font" } else { &name };
+    db.execute(
+        "INSERT INTO reader_font(id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, \
+         size, sha256, data, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        params![
+            id,
+            principal,
+            font.family,
+            font.style,
+            font.weight,
+            i64::from(font.italic),
+            i64::from(font.variable),
+            font.format,
+            name,
+            font.scripts.join(","),
+            size,
+            sha,
+            font.sfnt,
+            now
+        ],
+    )?;
+    list(db, principal)?
+        .fonts
+        .into_iter()
+        .find(|f| f.id == id)
+        .ok_or(Error::Internal("the font just added is missing"))
 }
 
 pub fn remove(db: &Connection, principal: &str, id: &str) -> Result<()> {

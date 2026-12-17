@@ -10,6 +10,7 @@
 //! `FormatVectorsTest`); see `tests/vectors.rs`.
 
 pub mod blocks;
+pub mod fonts;
 pub mod helper;
 pub mod java;
 pub mod order;

@@ -52,6 +52,7 @@ pub(super) enum Route {
         display: bool,
         id: String,
     },
+    AddFont,
     RenameFont(String),
     RemoveFont(String),
     Shelf {
@@ -119,6 +120,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::GET, "stats") => Route::Stats { display },
         (&Method::PUT, "stats/goals") if reader => Route::SetGoals,
         (&Method::GET, "fonts") => Route::Fonts { display },
+        (&Method::POST, "fonts") if reader => Route::AddFont,
         (&Method::POST, "shelves") if reader => Route::CreateShelf,
         (&Method::PUT, "shelves/order") if reader => Route::OrderShelves,
         (&Method::PUT, "up-next") => Route::UpNext { display },
@@ -333,6 +335,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
             read(api, &call.parts, display, |db, g| Ok(fonts::list(db, &g.id)?)).await,
         ),
         Route::FontFile { display, id } => (Private::After, font_file(api, &call.parts, display, id).await),
+        Route::AddFont => (Private::Before, add_font(api, &mut call).await),
         Route::RenameFont(id) => (Private::Before, rename_font(api, &mut call, id).await),
         Route::RemoveFont(id) => (Private::After, remove_font(api, &call.parts, id).await),
         Route::Shelf { display, id } => (Private::Before, shelf(api, &call.parts, display, id).await),
@@ -441,6 +444,111 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
     }
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
     Ok(reply)
+}
+
+/// Adds a font file (Kotlin `addFont`). Whatever Rust answers, the rest of the upload is read and dropped first, so
+/// a client still sending it gets the answer, as Ktor lets it.
+async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    let result = add_checked_font(api, call).await;
+    if !matches!(result, Err(Stop::Forward)) {
+        drain(std::mem::take(&mut call.body), DRAIN).await;
+    }
+    result
+}
+
+/// The size is refused before the reply is private, from `Content-Length` and then from the bytes. The reader must
+/// be signed in before the file is checked, and still be when it is kept.
+async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let too_large = || Stop::Reply(failure(&Error::Failure("font_too_large")));
+    let limit = wordperch_content::fonts::MAX_UPLOAD;
+    let length = call
+        .parts
+        .headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok());
+    if length
+        .and_then(|v| v.parse::<u64>().ok())
+        .is_some_and(|n| n > limit as u64)
+    {
+        return Err(too_large());
+    }
+    let bytes = upload(std::mem::take(&mut call.body), limit)
+        .await
+        .ok_or_else(too_large)?;
+    call.body = Body::from(bytes.clone());
+    let name = font_name(&call.parts)?;
+    let token = token(api, &call.parts, false).await?;
+    let now = wordperch_accounts::now();
+    let signed_in = token.clone();
+    api.db(move |store| reader::signed_in(store, signed_in.as_deref(), false, now))
+        .await?;
+    let checked = tokio::task::spawn_blocking(move || wordperch_content::fonts::check(&bytes))
+        .await
+        .map_err(|_| Stop::Fail(Error::Internal("the font check failed")))?
+        .map_err(|refused| Stop::Fail(Error::Failure(refused.code())))?;
+    let font = act(api, token, false, true, move |db, g, now| {
+        fonts::add(db, &g.id, &name, &checked, now)
+    })
+    .await?;
+    Ok(ok(&font))
+}
+
+/// The most of a refused upload read and dropped, so a client still sending it gets the refusal, as Ktor does.
+/// Past this the connection closes instead.
+const DRAIN: usize = 64 * 1024 * 1024;
+
+/// The body, or `None` past `limit` bytes (with the rest read and dropped) or when the client stops sending.
+async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
+    use http_body_util::BodyExt as _;
+    let mut bytes = Vec::new();
+    while let Some(frame) = body.frame().await {
+        let Ok(data) = frame.ok()?.into_data() else {
+            continue;
+        };
+        if bytes.len() + data.len() > limit {
+            drain(body, DRAIN.saturating_sub(bytes.len() + data.len())).await;
+            return None;
+        }
+        bytes.extend_from_slice(&data);
+    }
+    Some(Bytes::from(bytes))
+}
+
+/// Reads and drops at most `left` more bytes of `body`.
+async fn drain(mut body: Body, mut left: usize) {
+    use http_body_util::BodyExt as _;
+    while let Some(Ok(frame)) = body.frame().await {
+        let read = frame.data_ref().map_or(0, Bytes::len);
+        if read >= left {
+            return;
+        }
+        left -= read;
+    }
+}
+
+/// The `name` query parameter as Ktor reads it, or `Forward` for a query Ktor would refuse or decode its own way: a
+/// malformed escape, bytes that aren't UTF-8, or more than the 1,000 parameters Ktor reads.
+fn font_name(parts: &Parts) -> Result<String, Stop> {
+    let Some(query) = parts.uri.query() else {
+        return Ok(String::new());
+    };
+    let bytes = query.as_bytes();
+    let malformed = bytes.iter().enumerate().any(|(at, &b)| {
+        b == b'%'
+            && !bytes
+                .get(at + 1..at + 3)
+                .is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit))
+    });
+    if malformed
+        || query.split('&').count() > 1_000
+        || percent_encoding::percent_decode_str(query).decode_utf8().is_err()
+    {
+        return Err(Stop::Forward);
+    }
+    Ok(super::support::query(&parts.uri, "name").map_or_else(String::new, std::borrow::Cow::into_owned))
 }
 
 async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {

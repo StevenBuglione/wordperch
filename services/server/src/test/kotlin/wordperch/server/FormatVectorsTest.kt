@@ -133,7 +133,8 @@ class FormatVectorsTest {
 
     /** Every font fixture as uploaded, then damaged at recorded places: what `FontFiles.check` keeps or refuses. */
     private fun fontVectors(): JsonObject = buildJsonObject {
-        val names = files(fixtures.resolve("fonts")).filter { it.fileName.toString().substringAfterLast('.') in setOf("ttf", "otf", "woff", "woff2") }
+        val names = (files(fixtures.resolve("fonts")) + files(corpus.resolve("fonts")))
+            .filter { it.fileName.toString().substringAfterLast('.') in setOf("ttf", "otf", "woff", "woff2", "ttc") }
         val random = java.util.Random(266)
         putJsonArray("fonts") {
             for (path in names) {
@@ -142,7 +143,7 @@ class FormatVectorsTest {
                     List(1 + random.nextInt(4)) { random.nextInt(original.size) to random.nextInt(256) }
                 } + listOf(listOf(-1 to original.size / 2), listOf(-1 to 40))
                 for (damage in variants) addJsonObject {
-                    put("input", fixtures.relativize(path).toString())
+                    put("input", name(path))
                     // [offset, byte] writes one byte; [-1, n] cuts the file to its first n bytes.
                     put("damage", JsonArray(damage.map { (at, value) -> buildJsonArray { add(at); add(value) } }))
                     var bytes = original.copyOf()

@@ -18,6 +18,8 @@ must answer alike.
              package check that refuses a book
 - ebooks/    a KEPUB with nested Kobo markup and FB2 files with untidy base64 and other encodings
 - comics/    a CBZ whose page names test the natural order and whose pictures have unusual headers
+- fonts/     fonts with odd directories and names, every cmap format, composite glyphs, CFF fonts (named and
+             CID-keyed), WOFF, WOFF2 with transformed glyf, loca and hmtx (in stored Brotli metablocks), collections
 """
 import struct
 import sys
@@ -395,8 +397,700 @@ def comics():
     yield "comics/odd.cbz", zip_bytes([entry(name, data, method=0) for name, data in pages])
 
 
+# --- fonts, table by table, so any table can be odd ----------------------------------------------------------
+
+LENGTH_BASES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163,
+                195, 227, 258]
+LENGTH_EXTRA = [0] * 8 + [1] * 4 + [2] * 4 + [3] * 4 + [4] * 4 + [5] * 4 + [0]
+DISTANCE_BASES = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049,
+                  3073, 4097, 6145, 8193, 12289, 16385, 24577]
+DISTANCE_EXTRA = [0, 0, 0, 0] + [n for n in range(1, 14) for _ in (0, 1)]
+
+
+def zlib_stream(data):
+    """A zlib stream with greedy back-references (fixed Huffman codes), so tables really shrink, the same everywhere."""
+    bits = Bits()
+    bits.put(1, 1)
+    bits.put(1, 2)
+
+    def symbol(value):
+        if value < 144:
+            bits.code(0x30 + value, 8)
+        elif value < 256:
+            bits.code(0x190 + value - 144, 9)
+        elif value < 280:
+            bits.code(value - 256, 7)
+        else:
+            bits.code(0xC0 + value - 280, 8)
+
+    seen = {}
+    i = 0
+    while i < len(data):
+        best, at = 0, 0
+        for start in reversed(seen.get(data[i:i + 3], [])[-32:]):
+            if i - start > 32768:
+                break
+            n = 0
+            while n < 258 and i + n < len(data) and data[start + n] == data[i + n]:
+                n += 1
+            if n > best:
+                best, at = n, start
+        if best >= 3:
+            code = max(c for c in range(29) if LENGTH_BASES[c] <= best)
+            symbol(257 + code)
+            bits.put(best - LENGTH_BASES[code], LENGTH_EXTRA[code])
+            distance = i - at
+            code = max(c for c in range(30) if DISTANCE_BASES[c] <= distance)
+            bits.code(code, 5)
+            bits.put(distance - DISTANCE_BASES[code], DISTANCE_EXTRA[code])
+            step = best
+        else:
+            symbol(data[i])
+            step = 1
+        for k in range(i, i + step):
+            seen.setdefault(data[k:k + 3], []).append(k)
+        i += step
+    symbol(256)
+    return b"\x78\x01" + bits.bytes() + struct.pack(">I", zlib.adler32(data))
+
+
+def font_checksum(data):
+    data = data + b"\0" * (-len(data) % 4)
+    return sum(struct.unpack(f">{len(data) // 4}I", data)) & 0xFFFFFFFF
+
+
+def sfnt(flavor, items, checksums=True, pad=True):
+    """A font file from (tag, data) in directory order; a tag may be listed twice."""
+    entries = len(items)
+    power = 1 << (entries.bit_length() - 1)
+    search = power * 16
+    out = bytearray(struct.pack(">IHHHH", flavor, entries, search, power.bit_length() - 1, entries * 16 - search))
+    at, body = 12 + 16 * entries, bytearray()
+    for tag, data in items:
+        out += tag + struct.pack(">III", font_checksum(data) if checksums else 0, at + len(body), len(data))
+        body += data + (b"\0" * (-len(data) % 4) if pad else b"")
+    return bytes(out + body)
+
+
+def head(loca_format=0, mac_style=0):
+    return struct.pack(">IIIIHHqqhhhhHHhhh", 0x10000, 0x10000, 0, 0x5F0F3CF5, 3, 1000, 0, 0, 0, -200, 1000, 800,
+                       mac_style, 8, 2, loca_format, 0)
+
+
+def hhea(metrics):
+    return struct.pack(">IhhhHhhhhhh4hhH", 0x10000, 800, -200, 0, 1000, 0, 0, 1000, 1, 0, 0, 0, 0, 0, 0, 0, metrics)
+
+
+def maxp(glyphs, depth=None):
+    if depth is None:
+        return struct.pack(">IH", 0x5000, glyphs)
+    return struct.pack(">IH13H", 0x10000, glyphs, 64, 4, 64, 4, 2, 0, 0, 0, 0, 64, 32, 4, depth)
+
+
+def hmtx(advances, lsbs):
+    return b"".join(struct.pack(">Hh", a, l) for a, l in zip(advances, lsbs)) + \
+        b"".join(struct.pack(">h", l) for l in lsbs[len(advances):])
+
+
+def name_table(records):
+    """[records]: (platform, encoding, language, name ID, bytes)."""
+    strings, out = bytearray(), bytearray(struct.pack(">HHH", 0, len(records), 6 + 12 * len(records)))
+    for platform, encoding, language, name_id, text in records:
+        out += struct.pack(">6H", platform, encoding, language, name_id, len(text), len(strings))
+        strings += text
+    return bytes(out + strings)
+
+
+def win(name_id, text, language=0x409):
+    return 3, 1, language, name_id, text.encode("utf-16-be")
+
+
+def os2(version, weight, selection):
+    out = struct.pack(">HhHHh11h", version, 500, weight, 5, 0, *[0] * 11) + bytes(10)
+    out += struct.pack(">4I", 0, 0, 0, 0) + b"WPRC" + struct.pack(">HHH", selection, 32, 0x6F22)
+    out += struct.pack(">hhhHH", 800, -200, 0, 1000, 200)
+    if version >= 1:
+        out += struct.pack(">II", 1, 0)
+    if version >= 2:
+        out += struct.pack(">hhHHH", 500, 700, 0, 32, 2)
+    return out
+
+
+def post(names=None):
+    if names is None:
+        return struct.pack(">IIhhIIIII", 0x30000, 0, -100, 50, 0, 0, 0, 0, 0)
+    indices, extra = [], []
+    for n in names:
+        if isinstance(n, int):
+            indices.append(n)
+        else:
+            indices.append(258 + len(extra))
+            extra.append(n)
+    out = struct.pack(">IIhhIIIIIH", 0x20000, 0, -100, 50, 0, 0, 0, 0, 0, len(names))
+    return out + struct.pack(f">{len(indices)}H", *indices) + b"".join(bytes([len(n)]) + n for n in extra)
+
+
+def cmap_table(subtables):
+    """[subtables]: (platform, encoding, body)."""
+    out = bytearray(struct.pack(">HH", 0, len(subtables)))
+    at = 4 + 8 * len(subtables)
+    bodies = bytearray()
+    for platform, encoding, body in subtables:
+        out += struct.pack(">HHI", platform, encoding, at + len(bodies))
+        bodies += body
+    return bytes(out + bodies)
+
+
+def cmap0(mapping):
+    return struct.pack(">HHH", 0, 262, 0) + bytes(mapping.get(c, 0) for c in range(256))
+
+
+def cmap4(segments):
+    """[segments]: (start, end, delta, glyphs or None); a list of glyphs is read through idRangeOffset."""
+    segments = list(segments) + [(0xFFFF, 0xFFFF, 1, None)]
+    count = len(segments)
+    arrays, glyph_ids = [], []
+    for i, (start, end, delta, glyphs) in enumerate(segments):
+        arrays.append(0 if glyphs is None else 2 * (count - i) + 2 * len(glyph_ids))
+        glyph_ids += glyphs or []
+    body = struct.pack(f">{count}H", *[s[1] for s in segments]) + b"\0\0"
+    body += struct.pack(f">{count}H", *[s[0] for s in segments])
+    body += struct.pack(f">{count}H", *[s[2] & 0xFFFF for s in segments])
+    body += struct.pack(f">{count}H", *arrays) + struct.pack(f">{len(glyph_ids)}H", *glyph_ids)
+    power = 1 << (count.bit_length() - 1)
+    header = struct.pack(">HHHHHHH", 4, 14 + len(body), 0, 2 * count, 2 * power, power.bit_length() - 1,
+                         2 * count - 2 * power)
+    return header + body
+
+
+def cmap6(first, glyphs):
+    ids = struct.pack(f">{len(glyphs)}H", *glyphs)
+    return struct.pack(">HHHHH", 6, 10 + len(ids), 0, first, len(glyphs)) + ids
+
+
+def cmap2(glyphs):
+    """One subheader for every single-byte code: the characters are its index shifted by eight, plus the byte."""
+    keys = struct.pack(">256H", *[0] * 256)
+    sub = struct.pack(">HHhH", 0, 256, 0, 2)
+    body = keys + sub + struct.pack(">256H", *[glyphs.get(c, 0) for c in range(256)])
+    return struct.pack(">HHH", 2, 6 + len(body), 0) + body
+
+
+def cmap_groups(fmt, groups):
+    body = b"".join(struct.pack(">III", *g) for g in groups)
+    return struct.pack(">HHIII", fmt, 0, 16 + len(body), 0, len(groups)) + body
+
+
+def cmap8(groups):
+    body = bytes(8192) + struct.pack(">I", len(groups)) + b"".join(struct.pack(">III", *g) for g in groups)
+    return struct.pack(">HHII", 8, 0, 12 + len(body), 0) + body
+
+
+def cmap10(start, glyphs):
+    ids = struct.pack(f">{len(glyphs)}H", *glyphs)
+    return struct.pack(">HHIIII", 10, 0, 20 + len(ids), 0, start, len(glyphs)) + ids
+
+
+def cmap14():
+    return struct.pack(">HII", 14, 10, 0)
+
+
+def simple_glyph(contours, instructions=b"", repeat=False):
+    """[contours]: lists of (x, y, on curve). Points are written with short or long deltas as they need."""
+    points = [p for c in contours for p in c]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    ends, total = [], 0
+    for c in contours:
+        total += len(c)
+        ends.append(total - 1)
+    out = struct.pack(">5h", len(contours), min(xs), min(ys), max(xs), max(ys))
+    out += struct.pack(f">{len(ends)}H", *ends) + struct.pack(">H", len(instructions)) + instructions
+    flags, xb, yb, px, py = [], b"", b"", 0, 0
+    for x, y, on in points:
+        f = 1 if on else 0
+        for d, same, short, name in ((x - px, 0x10, 2, "x"), (y - py, 0x20, 4, "y")):
+            if d == 0:
+                f |= same
+                coded = b""
+            elif -255 <= d <= 255:
+                f |= short | (same if d > 0 else 0)
+                coded = bytes([abs(d)])
+            else:
+                coded = struct.pack(">h", d)
+            if name == "x":
+                xb += coded
+            else:
+                yb += coded
+        flags.append(f)
+        px, py = x, y
+    if repeat and len(flags) > 2 and len(set(flags[1:])) == 1:
+        out += bytes([flags[0], flags[1] | 8, len(flags) - 2])
+    else:
+        out += bytes(flags)
+    return out + xb + yb
+
+
+def components(parts, instructions=False):
+    """[parts]: (glyph, dx, dy, words, scale) with scale None or one, two or four F2Dot14 numbers."""
+    out = bytearray()
+    for i, (glyph, dx, dy, words, scale) in enumerate(parts):
+        flags = (1 if words else 0) | 2
+        if scale is not None:
+            flags |= {1: 8, 2: 0x40, 4: 0x80}[len(scale)]
+        if i + 1 < len(parts):
+            flags |= 0x20
+        elif instructions:
+            flags |= 0x100
+        out += struct.pack(">HH", flags, glyph)
+        out += struct.pack(">hh", dx, dy) if words else struct.pack(">bb", dx, dy)
+        out += b"".join(struct.pack(">h", s) for s in scale or ())
+    return bytes(out)
+
+
+def composite_glyph(parts, instructions=None):
+    out = struct.pack(">5h", -1, 0, -200, 600, 800) + components(parts, instructions is not None)
+    return out + (struct.pack(">H", len(instructions)) + instructions if instructions is not None else b"")
+
+
+def glyf_loca(glyphs, long=False):
+    data, offsets = bytearray(), []
+    for g in glyphs:
+        offsets.append(len(data))
+        data += g + b"\0" * (-len(g) % 4 if long else len(g) % 2)
+    offsets.append(len(data))
+    if long:
+        loca = struct.pack(f">{len(offsets)}I", *offsets)
+    else:
+        loca = struct.pack(f">{len(offsets)}H", *[o // 2 for o in offsets])
+    return bytes(data), loca
+
+
+SQUARE = [[(50, 0, True), (550, 0, True), (550, 700, True), (50, 700, True)]]
+
+
+def outlines():
+    """Glyph 0 and a few shapes with short, long, curved and repeated points."""
+    wide = [[(-300, -150, True), (900, -150, True), (900, 950, False), (-300, 950, True)]]
+    curve = [[(0, 0, True), (100, 300, False), (300, 300, True), (300, 0, True)],
+             [(120, 60, True), (180, 60, True), (180, 1, True)]]
+    return [simple_glyph(SQUARE, b"\xb0\x01"), simple_glyph(wide), simple_glyph(curve, repeat=True),
+            simple_glyph([[(10 * k, 0, True) for k in range(20)]], repeat=True), b""]
+
+
+def gsub(extension=True):
+    """Script, feature and lookup lists with single, ligature, extension and ignored lookups."""
+    def lang_sys(features):
+        return struct.pack(">HHH", 0, 0xFFFF, len(features)) + struct.pack(f">{len(features)}H", *features)
+
+    def script(default, langs):
+        head_len = 4 + 6 * len(langs)
+        out, body = bytearray(struct.pack(">HH", head_len if default is not None else 0, len(langs))), bytearray()
+        if default is not None:
+            body += lang_sys(default)
+        for tag, features in langs:
+            out += tag + struct.pack(">H", head_len + len(body))
+            body += lang_sys(features)
+        return bytes(out + body)
+
+    def listed(items, record):
+        out, body = bytearray(struct.pack(">H", len(items))), bytearray()
+        head_len = 2 + record * len(items)
+        for tag, data in items:
+            out += (tag or b"") + struct.pack(">H", head_len + len(body))
+            body += data
+        return bytes(out + body)
+
+    scripts = listed([(b"DFLT", script([0, 1], [])), (b"latn", script([0], [(b"DEU ", [1]), (b"TRK ", [0, 2])]))], 6)
+    feature = lambda lookups: struct.pack(">HH", 0, len(lookups)) + struct.pack(f">{len(lookups)}H", *lookups)
+    features = listed([(b"liga", feature([0])), (b"smcp", feature([1, 3])), (b"aalt", feature([2, 9]))], 6)
+    coverage1 = lambda glyphs: struct.pack(">HH", 1, len(glyphs)) + struct.pack(f">{len(glyphs)}H", *glyphs)
+    coverage2 = lambda ranges: struct.pack(">HH", 2, len(ranges)) + b"".join(struct.pack(">HHH", *r) for r in ranges)
+    ligature = struct.pack(">HH", 3, 2) + struct.pack(">H", 2)
+    lig_set = struct.pack(">HH", 1, 4) + ligature
+    ligatures = struct.pack(">HHHH", 1, 8 + len(lig_set), 1, 8) + lig_set + coverage1([1])
+    single2 = struct.pack(">HHH", 2, 10, 2) + struct.pack(">HH", 3, 2) + coverage2([(1, 2, 0)])
+    single1 = struct.pack(">HHh", 1, 6, 1) + coverage1([2])
+
+    def lookup(kind, subtables, flag=0):
+        out = bytearray(struct.pack(">HHH", kind, flag, len(subtables)))
+        head_len = 6 + 2 * len(subtables) + (2 if flag & 0x10 else 0)
+        body = bytearray()
+        offsets = []
+        for s in subtables:
+            offsets.append(head_len + len(body))
+            body += s
+        out += struct.pack(f">{len(offsets)}H", *offsets)
+        if flag & 0x10:
+            out += struct.pack(">H", 0)
+        return bytes(out + body)
+
+    lookups = [lookup(4, [ligatures]), lookup(1, [single2], flag=0x10)]
+    lookups.append(lookup(7, [struct.pack(">HHI", 1, 1, 8) + single1]) if extension else lookup(1, [single1]))
+    lookups.append(lookup(6, [struct.pack(">HH", 3, 0)]))
+    lookup_list = listed([(None, l) for l in lookups], 2)
+    header_len = 10
+    features_at = header_len + len(scripts)
+    return struct.pack(">HHHHH", 1, 0, header_len, features_at, features_at + len(features)) \
+        + scripts + features + lookup_list
+
+
+def kern(pairs):
+    body = struct.pack(">HHHH", len(pairs), 6, 0, 0) + b"".join(struct.pack(">HHh", *p) for p in pairs)
+    return struct.pack(">HHHHH", 0, 1, 0, 6 + len(body), 1) + body
+
+
+def truetype(**overrides):
+    """The tables of a small TrueType font; [overrides] replace (or, set to None, drop) tables."""
+    glyphs = outlines()
+    glyf, loca = glyf_loca(glyphs)
+    latin = {c: 1 + c % 3 for c in b"AaZz"}
+    tables = {
+        b"cmap": cmap_table([(3, 1, cmap4([(0x41, 0x41, 1 - 0x41, None), (0x5A, 0x5A, 0, [2]), (0x61, 0x61, 0, [3]),
+                                           (0x7A, 0x7A, 1 - 0x7A, None), (0x416, 0x416, 0, [1]),
+                                           (0x436, 0x436, 2 - 0x436, None)])),
+                             (1, 0, cmap0(latin))]),
+        b"head": head(),
+        b"hhea": hhea(len(glyphs)),
+        b"hmtx": hmtx([600] * len(glyphs), [50, -300, 0, 0, 0]),
+        b"maxp": maxp(len(glyphs), depth=2),
+        b"name": name_table([win(1, "WordPerch Synth"), win(2, "Regular")]),
+        b"OS/2": os2(4, 400, 0x40),
+        b"post": post(),
+        b"glyf": glyf,
+        b"loca": loca,
+    }
+    for name, data in overrides.items():
+        tag = name.encode("latin-1")
+        if data is None:
+            tables.pop(tag, None)
+        else:
+            tables[tag] = data
+    return tables
+
+
+def cff_index(items):
+    if not items:
+        return b"\0\0"
+    offsets, at = [1], 1
+    for item in items:
+        at += len(item)
+        offsets.append(at)
+    return struct.pack(">HB", len(items), 4) + b"".join(struct.pack(">I", o) for o in offsets) + b"".join(items)
+
+
+def cff_int(value, wide=False):
+    if wide:
+        return b"\x1d" + struct.pack(">i", value)
+    if -107 <= value <= 107:
+        return bytes([value + 139])
+    return b"\x1c" + struct.pack(">h", value)
+
+
+def cff_real(text):
+    nibbles, i = [], 0
+    while i < len(text):
+        if text.startswith("E-", i):
+            nibbles.append(0xC)
+            i += 2
+            continue
+        nibbles.append({".": 0xA, "E": 0xB, "-": 0xE}[text[i]] if text[i] in ".E-" else int(text[i]))
+        i += 1
+    nibbles += [0xF] * (2 - len(nibbles) % 2)
+    return b"\x1e" + bytes(nibbles[k] << 4 | nibbles[k + 1] for k in range(0, len(nibbles), 2))
+
+
+def cff_dict(entries):
+    """[entries]: (operator bytes, operands); an int operand in a list is written wide (5 bytes) for offsets."""
+    out = bytearray()
+    for op, operands in entries:
+        for value in operands:
+            if isinstance(value, str):
+                out += cff_real(value)
+            elif isinstance(value, list):
+                out += cff_int(value[0], wide=True)
+            else:
+                out += cff_int(value)
+        out += op
+    return bytes(out)
+
+
+def cff(cid):
+    """A CFF font of endchar outlines: CID-keyed (two font dicts, FDSelect format 3, charset format 2), or named with
+    a custom encoding and supplement and charset format 1. Offsets are written wide, so the second layout fits."""
+    glyphs = 5
+    strings = cff_index([b"Adobe", b"Identity", b"WordPerch-CID", b"sevenths"])  # SIDs 391 to 394
+
+    def private(subrs):
+        return cff_dict([(b"\x06", [-20, 20, 680, 20]), (b"\x0c\x09", ["0.039625"]), (b"\x0a", [80]),
+                         (b"\x0c\x0e", [1]), (b"\x14", [500]), (b"\x15", ["-2.5E-1"]), (b"\x13", [[subrs]])])
+
+    size = len(private(0))
+    matrix = (b"\x0c\x07", ["0.001", 0, 0, "0.001", 0, 0])
+
+    def parts(at):
+        yield "charstrings", cff_index([b"\x0e"] * glyphs)
+        if cid:
+            yield "charset", b"\x02" + struct.pack(">HH", 1, glyphs - 2)
+            fd0 = cff_dict([(b"\x0c\x26", [393]), (b"\x0c\x07", ["1", 0, 0, "1", 0, 0]),
+                            (b"\x12", [[size], [at.get("private", 0)]])])
+            yield "fdarray", cff_index([fd0, cff_dict([(b"\x0c\x26", [393])])])
+            yield "fdselect", b"\x03" + struct.pack(">HHBHBH", 2, 0, 0, 2, 1, glyphs)
+        else:
+            yield "charset", b"\x01" + struct.pack(">HBHB", 1, 1, 394, 1)
+            yield "encoding", b"\x81\x02" + bytes([65, 1, 97, 0]) + b"\x01\xc8" + struct.pack(">H", 394)
+        yield "private", private(size)
+        yield "subrs", cff_index([b"\x0b"])
+
+    def top(at):
+        offsets = [(b"\x0f", [[at.get("charset", 0)]]), (b"\x11", [[at.get("charstrings", 0)]])]
+        if cid:
+            return cff_dict([(b"\x0c\x1e", [391, 392, 0]), (b"\x00", [394]), (b"\x0c\x22", [glyphs]), matrix,
+                             (b"\x05", [0, -200, 600, 800])] + offsets +
+                            [(b"\x0c\x24", [[at.get("fdarray", 0)]]), (b"\x0c\x25", [[at.get("fdselect", 0)]])])
+        return cff_dict([(b"\x00", [394]), (b"\x0c\x01", [1]), matrix] + offsets +
+                        [(b"\x10", [[at.get("encoding", 0)]]), (b"\x12", [[size], [at.get("private", 0)]])])
+
+    def layout(at):
+        start = 4 + len(cff_index([b"WordPerchSynth"])) + len(cff_index([top(at)])) + len(strings) + 2
+        places, body = {}, bytearray()
+        for key, data in parts(at):
+            places[key] = start + len(body)
+            body += data
+        return places, bytes(body)
+
+    places, _ = layout({})
+    _, body = layout(places)
+    return b"\x01\x00\x04\x04" + cff_index([b"WordPerchSynth"]) + cff_index([top(places)]) + strings + b"\0\0" + body
+
+
+def opentype(cid):
+    tables = truetype(glyf=None, loca=None)
+    tables[b"CFF "] = cff(cid)
+    tables[b"maxp"] = maxp(5)
+    tables[b"name"] = name_table([win(1, "WordPerch CFF"), win(2, "Bold"), win(16, " WordPerch Typo ")])
+    tables[b"OS/2"] = os2(1, 0, 0x21)
+    tables[b"GSUB"] = gsub()
+    return tables
+
+
+def u255(value):
+    if value < 253:
+        return bytes([value])
+    if value < 506:
+        return bytes([255, value - 253])
+    if value < 762:
+        return bytes([254, value - 506])
+    return bytes([253]) + struct.pack(">H", value)
+
+
+def base128(value):
+    out = [value & 0x7F]
+    value >>= 7
+    while value:
+        out.append(0x80 | (value & 0x7F))
+        value >>= 7
+    return bytes(reversed(out))
+
+
+def triplet(dx, dy, on):
+    """WOFF2's encoding of a point's move, choosing the shortest form as the reference encoder does."""
+    flag = 0 if on else 0x80
+    ax, ay, xs, ys = abs(dx), abs(dy), int(dx >= 0), int(dy >= 0)
+    sign = xs + 2 * ys
+    if dx == 0 and ay < 1280:
+        return bytes([flag + ((ay & 0xF00) >> 7) + ys]), bytes([ay & 0xFF])
+    if dy == 0 and ax < 1280:
+        return bytes([flag + 10 + ((ax & 0xF00) >> 7) + xs]), bytes([ax & 0xFF])
+    if ax < 65 and ay < 65:
+        return (bytes([flag + 20 + ((ax - 1) & 0x30) + (((ay - 1) & 0x30) >> 2) + sign]),
+                bytes([((ax - 1) & 0xF) << 4 | ((ay - 1) & 0xF)]))
+    if ax < 769 and ay < 769:
+        return (bytes([flag + 84 + 12 * (((ax - 1) & 0x300) >> 8) + (((ay - 1) & 0x300) >> 6) + sign]),
+                bytes([(ax - 1) & 0xFF, (ay - 1) & 0xFF]))
+    if ax < 4096 and ay < 4096:
+        return bytes([flag + 120 + sign]), bytes([ax >> 4, (ax & 0xF) << 4 | ay >> 8, ay & 0xFF])
+    return bytes([flag + 124 + sign]), struct.pack(">HH", ax, ay)
+
+
+def transformed_glyf(shapes, overlap=()):
+    """WOFF2's glyf transform of [shapes]: None (empty), (contours, explicit box, instructions) or ("composite",
+    bytes of its components, instructions)."""
+    streams = {k: bytearray() for k in ("contours", "points", "flags", "glyphs", "composite", "boxes", "code")}
+    bitmap = bytearray(4 * ((len(shapes) + 31) // 32))
+    for i, shape in enumerate(shapes):
+        if shape is None:
+            streams["contours"] += struct.pack(">h", 0)
+            continue
+        if shape[0] == "composite":
+            _, components, code = shape
+            streams["contours"] += struct.pack(">h", -1)
+            bitmap[i >> 3] |= 0x80 >> (i & 7)
+            streams["boxes"] += struct.pack(">4h", -10, -200, 600, 800)
+            streams["composite"] += components
+            if code is not None:
+                streams["glyphs"] += u255(len(code))
+                streams["code"] += code
+            continue
+        contours, box, code = shape
+        streams["contours"] += struct.pack(">h", len(contours))
+        x = y = 0
+        for c in contours:
+            streams["points"] += u255(len(c))
+            for px, py, on in c:
+                f, data = triplet(px - x, py - y, on)
+                streams["flags"] += f
+                streams["glyphs"] += data
+                x, y = px, py
+        streams["glyphs"] += u255(len(code))
+        streams["code"] += code
+        if box:
+            bitmap[i >> 3] |= 0x80 >> (i & 7)
+            streams["boxes"] += struct.pack(">4h", *box)
+    boxes = bytes(bitmap) + bytes(streams["boxes"])
+    order = [streams["contours"], streams["points"], streams["flags"], streams["glyphs"], streams["composite"], boxes,
+             streams["code"]]
+    out = struct.pack(">HHHH", 0, 1 if overlap else 0, len(shapes), 0)
+    out += b"".join(struct.pack(">I", len(s)) for s in order)
+    out += b"".join(bytes(s) for s in order)
+    if overlap:
+        out += bytes(sum(0x80 >> (i & 7) for i in overlap if i >> 3 == byte) for byte in range((len(shapes) + 7) // 8))
+    return out
+
+
+def brotli_stored(data):
+    """A Brotli stream of uncompressed metablocks (at most 65536 bytes each), then the empty last one."""
+    bits = Bits()
+    bits.put(0, 1)  # WBITS 16
+    for at in range(0, len(data), 65536):
+        chunk = data[at:at + 65536]
+        bits.put(0, 1)  # ISLAST
+        bits.put(0, 2)  # MNIBBLES: 4
+        bits.put(len(chunk) - 1, 16)
+        bits.put(1, 1)  # ISUNCOMPRESSED
+        if bits.n:
+            bits.put(0, 8 - bits.n)
+        bits.out += chunk
+    bits.put(3, 2)  # ISLAST, ISLASTEMPTY
+    return bits.bytes()
+
+
+def woff2(flavor, entries, total_sfnt=0):
+    """[entries]: (tag, original length, transform version, data as stored). The stream holds them in order."""
+    tags = [b"cmap", b"head", b"hhea", b"hmtx", b"maxp", b"name", b"OS/2", b"post", b"cvt ", b"fpgm", b"glyf",
+            b"loca", b"prep", b"CFF ", b"VORG", b"EBDT", b"EBLC", b"gasp", b"hdmx", b"kern", b"LTSH", b"PCLT",
+            b"VDMX", b"vhea", b"vmtx", b"BASE", b"GDEF", b"GPOS", b"GSUB"]
+    directory = bytearray()
+    for tag, length, version, data in entries:
+        known = tags.index(tag) if tag in tags else 63
+        directory += bytes([known | version << 6]) + (tag if known == 63 else b"") + base128(length)
+        if (version == 0) == (tag in (b"glyf", b"loca")):
+            directory += base128(len(data))
+    stream = brotli_stored(b"".join(e[3] for e in entries))
+    body = bytes(directory) + stream
+    body += b"\0" * (-len(body) % 4)
+    header = struct.pack(">4sIIHHIIHHIIIII", b"wOF2", flavor, 48 + len(body), len(entries), 0, total_sfnt,
+                         len(stream), 1, 0, 0, 0, 0, 0, 0)
+    return header + body
+
+
+def woff(flavor, tables, stored=()):
+    """WOFF with every table compressed (but those in [stored]) when that is smaller."""
+    tags = sorted(tables)
+    at = 44 + 20 * len(tags)
+    directory, body = bytearray(), bytearray()
+    for tag in tags:
+        data = tables[tag]
+        packed = zlib_stream(data)
+        if tag in stored or len(packed) >= len(data):
+            packed = data
+        directory += tag + struct.pack(">IIII", at + len(body), len(packed), len(data), font_checksum(data))
+        body += packed + b"\0" * (-len(packed) % 4)
+    total = 12 + 16 * len(tags) + sum(len(t) + (-len(t) % 4) for t in tables.values())
+    header = struct.pack(">4sIIHHIHHIIIII", b"wOFF", flavor, 44 + len(directory) + len(body), len(tags), 0, total,
+                         1, 0, 0, 0, 0, 0, 0)
+    return header + bytes(directory) + bytes(body)
+
+
+
+
+def fonts():
+    # An odd directory: tables in reverse order, no checksums or padding, and the name table listed twice (the last
+    # counts). Names in Macintosh Roman, a style with a little-endian byte-order mark, a blank typographic style, a
+    # family cut inside a surrogate pair, and an OS/2 too short for its weight, so head's macStyle decides.
+    odd = truetype(head=head(mac_style=3), post=post([0, b"a", b"zed", 3, b"zed"]), name=name_table([
+        (1, 0, 0, 1, "Perch\u00e9".encode("latin-1")), win(16, "W" * 79 + "\U0001F426"),
+        (0, 3, 0, 2, b"\xff\xfe" + "Kursiv".encode("utf-16-le"))]))
+    odd[b"OS/2"] = os2(0, 0, 1)[:62]
+    items = [(b"OS/2", odd.pop(b"OS/2")), (b"name", name_table([win(1, "Never seen")]))]
+    items += [(tag, odd[tag]) for tag in sorted(odd, reverse=True)]
+    yield "fonts/odd-directory.ttf", sfnt(0x74727565, items, checksums=False, pad=False)
+
+    # Every cmap format FontBox reads, with format 12 (3, 10) chosen: some groups run past the last glyph.
+    many = {c: g for g, c in enumerate(b"AaZz", 1)}
+    groups = [(c, c, g) for c, g in many.items()] + [(0x3A9, 0x3A9, 5), (0x3C9, 0x3C9, 5), (0x5E9, 0x5E9, 1),
+              (0x304B, 0x304B, 6), (0x30AB, 0x30AB, 6), (0x6587, 0x6587, 7), (0x6F22, 0x6F22, 7),
+              (0xD55B, 0xD55D, 6), (0x639, 0x639, 8)]
+    shapes = outlines() + [simple_glyph(SQUARE)] * 3
+    glyf, loca = glyf_loca(shapes)
+    cmaps = truetype(glyf=glyf, loca=loca, maxp=maxp(8, depth=1), hhea=hhea(4), hmtx=hmtx([600] * 4, [50] * 8),
+                     cmap=cmap_table([(3, 1, cmap4([(0x41, 0x5A, 1 - 0x41, None)])), (1, 0, cmap0(many)),
+                                      (3, 10, cmap_groups(12, groups)), (0, 6, cmap_groups(13, [(0x41, 0x5A, 1)])),
+                                      (3, 7, cmap8([(0x41, 0x45, 1)])), (0, 5, cmap14()), (3, 2, cmap2(many)),
+                                      (1, 1, cmap6(0x41, [1, 2, 3])), (0, 1, cmap10(0x10000, [1, 2, 3]))]),
+                     kern=kern([(1, 2, -40), (2, 3, 25)]), GSUB=gsub(), fvar=b"\0\x01\0\0" + bytes(12),
+                     vhea=hhea(2), vmtx=hmtx([1000, 1000], [0] * 8),
+                     VORG=struct.pack(">IhHHh", 0x10000, 880, 1, 3, 900),
+                     post=post([0, 36, b"alpha", b"beta", 37, 1, 2, 3]))
+    yield "fonts/cmaps.ttf", sfnt(0x10000, sorted(cmaps.items()))
+
+    # Only a Macintosh cmap and family, which FontBox falls back on; a blank typographic style, so "Regular"; no
+    # OS/2, so the slant is head's.
+    mac = truetype(cmap=cmap_table([(1, 0, cmap0(many))]), name=name_table([(1, 0, 0, 1, b"Mac Only"), win(17, "  ")]),
+                   head=head(mac_style=2), **{"OS/2": None})
+    yield "fonts/fallback-cmap.ttf", sfnt(0x10000, sorted(mac.items()))
+
+    # Glyph 0 is a composite of words, bytes and every kind of scale, with instructions; loca is long and hmtx has
+    # one metric.
+    parts = [(1, 300, -20, True, (0x4000,)), (2, 5, -5, False, (0x4000, 0x2000)),
+             (3, 0, 0, False, (0x4000, 0, 0, 0x4000))]
+    glyf, loca = glyf_loca([composite_glyph(parts, b"\xb0\x00")] + outlines()[1:], long=True)
+    composite = truetype(glyf=glyf, loca=loca, head=head(loca_format=1), hhea=hhea(1), hmtx=hmtx([600], [0] * 5),
+                         **{"OS/2": os2(4, 300, 1)})
+    yield "fonts/composite.ttf", sfnt(0x10000, sorted(composite.items()))
+    yield "fonts/composite.woff", woff(0x10000, composite, stored={b"name"})
+
+    named, cid = opentype(cid=False), opentype(cid=True)
+    yield "fonts/named.otf", sfnt(0x4F54544F, sorted(named.items()))
+    yield "fonts/cid.otf", sfnt(0x4F54544F, sorted(cid.items()))
+    yield "fonts/named.woff2", woff2(0x4F54544F, [(tag, len(data), 0, data) for tag, data in sorted(named.items())])
+
+    # WOFF2 with glyf, loca and hmtx transformed: an empty glyph, a composite with instructions, explicit boxes and
+    # every size of point move; and a table with a tag of its own.
+    moves = [(0, 0, True), (0, 900, True), (-1100, 900, False), (-1100, 0, True), (-1060, 40, True),
+             (-500, 600, False), (3000, -4000, True), (3000, 0, True), (2990, 3, False)]
+    shapes = [(SQUARE, None, b"\xb0\x01"), ([moves], (-1100, -4000, 3000, 900), b""), None,
+              ("composite", components([(0, 10, 10, False, None), (1, 400, 0, True, (0x4000,))], True), b"\x00"),
+              ([[(5, 5, True), (5, 25, False), (25, 25, True)], [(60, 60, True), (61, 300, True)]], None, b"")]
+    tables = truetype(hhea=hhea(5), maxp=maxp(5, depth=2))
+    data = transformed_glyf(shapes, overlap={0, 4})
+    entries = [(tag, len(tables[tag]), 0, tables[tag]) for tag in (b"cmap", b"head", b"hhea", b"maxp", b"name", b"OS/2",
+                                                                    b"post")]
+    entries += [(b"hmtx", 20, 1, b"\x01" + struct.pack(">5H", 600, 600, 0, 600, 400)), (b"glyf", len(data), 0, data),
+                (b"loca", 12, 0, b""), (b"zzzz", 4, 0, b"wp\0\1")]
+    yield "fonts/transformed.woff2", woff2(0x10000, entries)
+    plain = [(tag, len(cmaps[tag]), 3 if tag in (b"glyf", b"loca") else 0, cmaps[tag]) for tag in sorted(cmaps)]
+    yield "fonts/null-transform.woff2", woff2(0x10000, plain)
+
+    # Collections, which are refused whatever they hold.
+    single = sfnt(0x10000, sorted(truetype().items()))
+    yield "fonts/collection.ttc", b"ttcf" + struct.pack(">IIIII", 0x10000, 1, 16, 0, 0) + single
+    yield "fonts/collection.woff", woff(0x74746366, truetype())
+    yield "fonts/collection.woff2", woff2(0x74746366, [(tag, len(data), 3 if tag in (b"glyf", b"loca") else 0, data)
+                                                         for tag, data in sorted(truetype().items())])
+
+
 def files():
-    for generator in (zips, epubs, fb2s, comics):
+    for generator in (zips, epubs, fb2s, comics, fonts):
         yield from generator()
 
 
