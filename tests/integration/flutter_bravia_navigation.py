@@ -1,10 +1,12 @@
 """Optional BRAVIA UI check. Invoke through flutter_bravia.py with its install guard."""
+import json
 import re
+from statistics import median
 import time
 from xml.etree import ElementTree
 
 
-def navigate(adb, app, allow_wake, *, replace=None):
+def navigate(adb, app, allow_wake, *, replace=None, measure=False):
     from flutter_contract import reading_server
     with reading_server(flutter=True) as (wp, book):
         if not re.fullmatch(r"http://127[.]0[.]0[.]1:[0-9]+", wp.origin):
@@ -12,7 +14,7 @@ def navigate(adb, app, allow_wake, *, replace=None):
         port = "tcp:" + wp.origin.split(":")[-1]
         adb("reverse", "--no-rebind", port, port)
         try:
-            exercise(adb, app, wp, book, allow_wake, replace=replace)
+            exercise(adb, app, wp, book, allow_wake, replace=replace, measure=measure)
         finally:
             adb("reverse", "--remove", port)
 
@@ -37,7 +39,26 @@ def idle_launcher(shell, allow_wake):
     return standby
 
 
-def exercise(adb, app, wp, book, allow_wake, *, replace=None):
+def paired_launches(label, relaunch, wait, memory):
+    """Cold process, warm installed assets. UIAutomator provides a slow upper bound."""
+    samples = []
+    for _ in range(3):
+        timing, started = relaunch()
+        if timing is None:
+            raise SystemExit("Expected a cold TV launch.")
+        wait("Start reading")
+        observed = round((time.monotonic() - started) * 1000)
+        usage = re.search(r"TOTAL PSS:\s*(\d+)", memory())
+        if not usage:
+            raise SystemExit("Missing preview process memory.")
+        samples.append((timing, observed, round(int(usage[1]) / 1024, 1)))
+    print(label, json.dumps({
+        name: dict(samples=values, median=median(values), maximum=max(values))
+        for name, values in zip(("draw_ms", "observed_ms", "home_pss_mib"), zip(*samples))
+    }), flush=True)
+
+
+def exercise(adb, app, wp, book, allow_wake, *, replace=None, measure=False):
     def shell(*args):
         return adb("shell", *args)
 
@@ -87,10 +108,13 @@ def exercise(adb, app, wp, book, allow_wake, *, replace=None):
     def launch():
         if not focused("launcher") or not idle() or "mWakefulness=Awake" not in shell("dumpsys", "power"):
             raise SystemExit("TV is not idle on the launcher.")
+        started = time.monotonic()
         launch = shell("am", "start", "-W", "-n", app + "/com.wordperch.app.MainActivity")
         timing = re.search(r"TotalTime:\s*(\d+)", launch)
         if timing and "LaunchState: COLD" in launch:
             print(f"TV cold Activity draw {timing[1]} ms", flush=True)
+            return int(timing[1]), started
+        return None, started
 
     def relaunch(version=None):
         check()
@@ -100,7 +124,11 @@ def exercise(adb, app, wp, book, allow_wake, *, replace=None):
             if not focused("launcher") or not idle():
                 raise SystemExit("TV is no longer on its idle launcher.")
             replace(version)
-        launch()
+        return launch()
+
+    def memory():
+        check()
+        return shell("dumpsys", "meminfo", app)
 
     def approve(code, reader):
         payload = {"code": code.replace(" ", "")}
@@ -146,8 +174,15 @@ def exercise(adb, app, wp, book, allow_wake, *, replace=None):
             wait("The Lantern")
             original, = displays()
             print("Kotlin 200 approved on the disposable server", flush=True)
+            if measure:
+                wait("Start reading")
+                paired_launches("Kotlin 200", relaunch, wait, memory)
             relaunch(201)
         wait("Start reading")
+        if measure and replace:
+            paired_launches("Flutter 201", relaunch, wait, memory)
+            if displays() != {original}:
+                raise SystemExit("Launch measurement changed the paired display.")
         print("Disposable TV pairing verified", flush=True)
         key("DPAD_DOWN")
         key("DPAD_CENTER")

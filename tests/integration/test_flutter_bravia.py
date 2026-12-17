@@ -5,6 +5,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"
 import sealed_tests  # noqa: E402,F401  Run with an isolated test home.
 
 from hashlib import sha256
+import json
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
@@ -143,6 +144,28 @@ class UpgradeGuardTests(unittest.TestCase):
             bad_id = True
             with self.assertRaisesRegex(SystemExit, "package or build"):
                 verify_inputs(self.apks)
+
+
+class LaunchTests(unittest.TestCase):
+    def setUp(self):
+        self.measure = exercise.__globals__["paired_launches"]
+
+    def test_requires_visible_control_on_each_cold_start(self):
+        launches = iter([(151, 0), (200, 1), (145, 2)])
+        seen = []
+        with patch("time.monotonic", side_effect=[.25, 1.5, 2.15]), patch("builtins.print") as output:
+            self.measure("test", lambda: next(launches), seen.append, lambda: "TOTAL PSS: 58368")
+        self.assertEqual(seen, ["Start reading"] * 3)
+        metrics = json.loads(output.call_args.args[1])
+        self.assertEqual(metrics["draw_ms"], {"samples": [151, 200, 145], "median": 151, "maximum": 200})
+        self.assertEqual(metrics["observed_ms"]["samples"], [250, 500, 150])
+        self.assertEqual(metrics["home_pss_mib"]["median"], 57)
+
+    def test_missing_cold_launch_or_memory_stops_the_trial(self):
+        with self.assertRaisesRegex(SystemExit, "cold TV launch"):
+            self.measure("test", lambda: (None, 0), self.fail, self.fail)
+        with self.assertRaisesRegex(SystemExit, "memory"):
+            self.measure("test", lambda: (100, 0), lambda _: None, lambda: "")
 
 
 class NavigationTests(unittest.TestCase):

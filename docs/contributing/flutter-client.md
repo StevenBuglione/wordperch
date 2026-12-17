@@ -677,6 +677,19 @@ The second command requires the TV to be idle at the launcher. Add `--wake-idle`
 
 On both an API 36 Android TV emulator and the ARMv7 BRAVIA API 31, Kotlin `db864662` (200) paired with a synthetic reader over a loopback tunnel. Flutter `f132fde1` (201) inherited the pairing, advanced a page by D-pad and retained the position through restart. Kotlin (202) required approval again. After revoking the first pairing on the disposable server and granting a new one, Flutter (203) opened the book's Continue reading action with the same position. The BRAVIA returned to standby with the preview removed and the installed reader path unchanged. This covers isolated package replacement and ADB input. The production signer, physical remote and assistive speech still need separate verification.
 
+Add `--measure` to either upgrade command to repeat three paired, process-cold launches per client on the same TV. Android reports the Activity draw and the process’s proportional share of memory (PSS) at Home. The time to observe Start reading includes ADB checks, UIAutomator and network latency. Treat it as an upper bound. Compare for regressions, without requiring Flutter to beat Kotlin.
+
+In the isolated upgrade rehearsal with the release APKs from `db864662` and `0ea3d545`, the BRAVIA 4K VH2 (Android 12, API 31) and API 36 TV emulator both paired over ADB reverse, restored the session, retained a D-pad page turn after restart, required approval on rollback and restored the new pairing on re-upgrade. The physical check returned the TV to standby, removed the verified preview and confirmed the original installation path. No user sign-in or live library was used.
+
+| Device | Reader | Median draw | Slowest draw | Median time to observe Start reading | Median Home PSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| BRAVIA | Kotlin 200 | 381 ms | 381 ms | 3,723 ms | 58.8 MiB |
+| BRAVIA | Flutter 201 | 358 ms | 358 ms | 2,835 ms | 71.6 MiB |
+| TV emulator | Kotlin 200 | 180 ms | 195 ms | 4,643 ms | 63.0 MiB |
+| TV emulator | Flutter 201 | 593 ms | 674 ms | 2,625 ms | 92.5 MiB |
+
+The sample sizes are small. The automation uses remote key events. Human remote feel and assistive speech cannot be inferred from these results.
+
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 
 ```sh

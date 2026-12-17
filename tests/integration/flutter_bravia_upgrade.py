@@ -109,7 +109,7 @@ class Preview:
             print("Verified removal of the temporary preview", flush=True)
 
 
-def verify(apks, *, wake_idle=False):
+def verify(apks, *, wake_idle=False, measure=False):
     from flutter_bravia import connect_bravia
     from flutter_bravia_navigation import idle_launcher, navigate
     fingerprints = verify_inputs(apks)
@@ -122,14 +122,14 @@ def verify(apks, *, wake_idle=False):
     idle_launcher(device.shell, wake_idle)
     try:
         device.install(200)
-        navigate(device.adb, PREVIEW, wake_idle, replace=device.install)
+        navigate(device.adb, PREVIEW, wake_idle, replace=device.install, measure=measure)
     finally:
         device.remove()
         require(device.shell("pm", "path", APP) == installed, "Original reader package changed.")
         print("Original reader installation path unchanged", flush=True)
 
 
-def rehearse(apks):
+def rehearse(apks, *, measure=False):
     """Exercise the same UI and transfer checks on a disposable Android TV emulator."""
     from android_emulator import emulator_app
     from flutter_bravia_navigation import navigate
@@ -140,7 +140,7 @@ def rehearse(apks):
 
         device = Preview(adb, apks, fingerprints)
         device.check(200)
-        navigate(adb, PREVIEW, False, replace=device.install)
+        navigate(adb, PREVIEW, False, replace=device.install, measure=measure)
 
 
 if __name__ == "__main__":
@@ -149,6 +149,8 @@ if __name__ == "__main__":
     mode.add_argument("--verify-upgrade", action="store_true",
                       help="exercise the isolated preview on an explicitly authorized idle BRAVIA")
     mode.add_argument("--emulator", action="store_true", help="rehearse on a new virtual TV only")
+    parser.add_argument("--measure", action="store_true",
+                        help="compare three more paired cold launches per client before reading")
     parser.add_argument("--wake-idle", action="store_true", help="allow waking an idle launcher")
     args = parser.parse_args()
     if args.emulator and args.wake_idle:
@@ -156,6 +158,6 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         builds = packages(Path(tmp))
         if args.emulator:
-            rehearse(builds)
+            rehearse(builds, measure=args.measure)
         else:
-            verify(builds, wake_idle=args.wake_idle)
+            verify(builds, wake_idle=args.wake_idle, measure=args.measure)
