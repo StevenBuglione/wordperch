@@ -10,15 +10,17 @@ mkdir -p build
 stage=$(mktemp -d "$PWD/build/approval.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 cp approval/pubspec.{yaml,lock} "$stage/"
-cp -R lib/approval "$stage/lib"
+mkdir -p "$stage/lib/"{approval,ui}
+cp lib/approval/{approval_main,passage_approval,provider_mark}.dart "$stage/lib/approval/"
+cp lib/ui/{wp_glyph,wp_symbol}.dart "$stage/lib/ui/"
 cp -R web_approval "$stage/web"
 cp web_reader/flutter_bootstrap.js "$stage/web/"
 mkdir "$stage/assets"
-cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,mark-openai.svg} "$stage/assets/"
+cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,LUCIDE-LICENSE.txt,mark-openai.svg} "$stage/assets/"
 (
   cd "$stage"
   flutter pub get --enforce-lockfile
-  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target=lib/approval_main.dart
+  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target=lib/approval/approval_main.dart
   grep -Fq wpReview build/web/main.dart.js
   for file in flutter_bootstrap.js canvaskit/canvaskit.wasm assets/FontManifest.json; do
     test -s "build/web/$file"
