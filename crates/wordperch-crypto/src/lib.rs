@@ -33,6 +33,6 @@ pub use error::Error;
 pub use tink::{Aead, Keyset};
 
 /// Fills `buffer` from the operating system's random source.
-pub(crate) fn random(buffer: &mut [u8]) -> Result<(), Error> {
+pub fn random(buffer: &mut [u8]) -> Result<(), Error> {
     getrandom::fill(buffer).map_err(|_| Error::Random)
 }

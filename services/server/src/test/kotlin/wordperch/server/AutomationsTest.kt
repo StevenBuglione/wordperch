@@ -112,9 +112,9 @@ class AutomationsTest {
     @After fun tearDown() = receiver.stop(0)
 
     private fun service(options: AutomationOptions = AutomationOptions(exportRoot = exports, readwise = java.net.URI("$base/"), allowLoopback = true),
-                        plugins: PluginHost? = null) =
+                        plugins: PluginHost? = null, hooksOnly: Boolean = false) =
         AutomationService(store, options, { reader, book -> if (visible(reader, book)) EventBook(book, title(book), listOf("A. Writer")) else null },
-            { cipher }, plugins, clock, Random(7))
+            { cipher }, plugins, clock, Random(7), hooksOnly = hooksOnly)
 
     private fun title(book: String) = if (book == "harbor") "Harbor Lights" else "Night Crossing"
 
@@ -166,6 +166,22 @@ class AutomationsTest {
         // Events the automation doesn't take are never written.
         store.transaction { db -> ReaderAccountStore.mark(db, "alice", "harbor", BookMarksChange(finished = true), clock.instant().epochSecond) }
         assertEquals(1, events())
+    }
+
+    /**
+     * Behind the front door with `automation-sends` off (#267, S16), this process's round sends nothing to webhooks,
+     * Readwise or Markdown folders: their deliveries wait for the front door, so none is sent twice.
+     */
+    @Test fun withAutomationSendsOffOnlyHooksAreSentHere() = runBlocking {
+        val here = service(hooksOnly = true)
+        here.webhook("alice", listOf(ReaderEvents.HIGHLIGHT_CREATED))
+        note("alice", "harbor", "Only the front door sends this.")
+        assertEquals(0, here.round())
+        assertTrue(received.isEmpty())
+        assertEquals(1, here.list("alice").automations.single().waiting)
+        // Without the switch the same delivery goes from here.
+        assertEquals(1, service().round())
+        assertEquals(1, received.size)
     }
 
     @Test fun failuresRetryWithBackoffInOrderAndGiveUpAfterTheLimit() = runBlocking {

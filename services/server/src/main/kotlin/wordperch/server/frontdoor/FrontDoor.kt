@@ -70,6 +70,11 @@ internal enum class KotlinRunner(val id: String) {
      * `backup` jobs, but never claims one or puts back one left running; the front door runs them.
      */
     BACKUP_RUNS("backup-runs"),
+    /**
+     * Sending readers' automations to webhooks, Readwise and Markdown folders (#267, S16): the front door sends those.
+     * This process's round still sends to plugin hooks, which stay with the plugin host until M9.
+     */
+    AUTOMATION_SENDS("automation-sends"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */

@@ -78,6 +78,8 @@ internal class AutomationService(
     private val clock: Clock = Clock.systemUTC(),
     private val random: Random = Random.Default,
     http: java.net.http.HttpClient = defaultHttp(),
+    /** Behind the front door with `automation-sends` off: [round] sends only to plugin hooks, and the front door the rest. */
+    private val hooksOnly: Boolean = false,
 ) {
     private val sinks: Map<String, AutomationSink> = mapOf(
         Automations.WEBHOOK to WebhookTarget(http, { secret(it)?.encodeToByteArray() }, options, clock),
@@ -160,7 +162,7 @@ internal class AutomationService(
             store.dataSource.connection.use { db ->
                 db.prepareStatement("""
                     SELECT d.seq, d.automation_id, d.event_id, d.attempts FROM automation_delivery d JOIN automation a ON a.id=d.automation_id
-                    WHERE d.state='pending' AND a.paused=0 AND d.next_at<=?
+                    WHERE d.state='pending' AND a.paused=0 AND d.next_at<=? ${if (hooksOnly) "AND a.target='hook'" else ""}
                       AND d.seq=(SELECT MIN(seq) FROM automation_delivery h WHERE h.automation_id=d.automation_id AND h.state='pending')
                     ORDER BY d.next_at, d.seq LIMIT ?
                 """).use {

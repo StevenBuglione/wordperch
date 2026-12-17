@@ -114,6 +114,9 @@ pub struct Server {
     /// A recovery code this server's own `admin recover` issued against its own state before it started.
     #[serde(default)]
     pub recovery_code: Option<String>,
+    /// The folder this server writes readers' Markdown automations under (`WORDPERCH_AUTOMATION_EXPORT_DIR`).
+    #[serde(default)]
+    pub exports: Option<PathBuf>,
 }
 
 impl Descriptor {

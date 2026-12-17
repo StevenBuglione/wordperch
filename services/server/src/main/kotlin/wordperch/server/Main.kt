@@ -277,6 +277,8 @@ private fun run(args: Array<String>) {
     val automationOptions = wordperch.server.automation.AutomationOptions(
         exportRoot = env["WORDPERCH_AUTOMATION_EXPORT_DIR"]?.takeIf(String::isNotBlank)?.let { java.nio.file.Path.of(it.trim()).toAbsolutePath().normalize() },
         allowPrivateWebhooks = env["WORDPERCH_AUTOMATION_ALLOW_PRIVATE"] == "true",
+        // Tests only: a stand-in for Readwise's API (#267).
+        readwise = env["WORDPERCH_AUTOMATION_READWISE_URL"]?.takeIf(String::isNotBlank)?.let { java.net.URI(it.trim()) } ?: java.net.URI("https://readwise.io/"),
     )
     // Sign-in with the owner's identity provider, beside the Kavita sign-in. Its callback is on the public origin.
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
@@ -396,7 +398,8 @@ internal fun Application.wordperch(
     val identity = wordperch.server.auth.IdentityProvider(store, oidc, providerSessions, { setup?.active },
         (config.origins.firstOrNull { it.startsWith("https://") } ?: config.origins.first()) + config.base, oidcAllowHttp, passwordSignInForced)
     val automations = if (setup == null) null else wordperch.server.automation.AutomationService(
-        store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock)
+        store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock,
+        hooksOnly = KotlinRunner.AUTOMATION_SENDS in off)
     // Readers' automations deliver their events every few seconds; a failure waits for its retry time (#108).
     if (automations != null && starts(KotlinRunner.AUTOMATIONS, off)) launch(Dispatchers.IO) {
         while (isActive) {

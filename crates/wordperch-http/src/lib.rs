@@ -39,6 +39,7 @@ use axum::response::{IntoResponse, Response};
 
 pub use proxy::Upstream;
 pub use release::Release;
+pub use wordperch_notify::automations::Options as AutomationOptions;
 pub use wordperch_notify::sender::{Options as PushOptions, round_every as push_round_every};
 
 /// What the front door needs to answer.

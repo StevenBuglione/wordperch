@@ -1,13 +1,15 @@
-"""The front door pushes on its own (#267, S4): with its Kotlin child stopped (SIGSTOP), news still reaches a browser's
-push service and the owner's relay, each exactly once.
+"""The front door pushes and sends automations on its own (#267, S4 and S5): with its Kotlin child stopped (SIGSTOP),
+news still reaches a browser's push service and the owner's relay, and a reader's event their webhook, each exactly
+once.
 
-    WORDPERCH_RUST_SERVER=target/debug/wordperch nix shell nixpkgs#jdk17 -c python3 tests/integration/push_frozen.py
+    WORDPERCH_RUST_SERVER=target/debug/wordperch nix shell nixpkgs#jdk17 -c python3 tests/integration/notify_frozen.py
 
 It starts one front door with tests/integration/serve.py (the synthetic install; the push services and relay are the
 stand-ins of tests/integration/receivers.py), registers a browser and an iPad, stops the Kotlin child, and leaves the
 reader a reply in the Inbox. The front door's round must deliver it while the child is stopped, and no round may
 deliver it again. Kotlin's own round is switched off (WORDPERCH_KOTLIN_OFF=push); FrontDoorTest shows it then starts
-no round at all.
+no round at all. Likewise a webhook automation gets a "book added" event while the child is stopped; with
+`automation-sends` off, Kotlin's round sends only to plugin hooks (AutomationsTest).
 """
 from base64 import urlsafe_b64encode
 from pathlib import Path
@@ -57,7 +59,7 @@ def wait(control, prefix, count, seconds=30):
 
 def run():
     assert os.environ.get("WORDPERCH_RUST_SERVER"), "Set WORDPERCH_RUST_SERVER to the Rust server."
-    with TemporaryDirectory(prefix="wordperch-push-frozen-") as tmp:
+    with TemporaryDirectory(prefix="wordperch-notify-frozen-") as tmp:
         descriptor = Path(tmp) / "server.json"
         serve = subprocess.Popen([sys.executable, str(ROOT / "tests/integration/serve.py"), "--out", str(descriptor),
                                   "--server", "rust"], stdin=subprocess.PIPE, cwd=ROOT)
@@ -83,6 +85,9 @@ def frozen(described):
         "p256dh": P256DH, "auth": auth})
     call(origin, "me/push/frozen-ipad", cookie=reader, method="PUT", status=204, body={
         "name": "iPad", "transport": "relay", "endpoint": "ab" * 32, "form": "tablet"})
+    call(origin, "me/automations", cookie=reader, method="POST", status=201, body={
+        "target": "webhook", "label": "Frozen", "events": ["book.added"],
+        "url": described["receivers"]["outside"] + "/hook/frozen"})
     database = Path(server["database"])
     with sqlite3.connect(database) as db:
         (principal,) = db.execute("SELECT principal_id FROM push_device WHERE device_id='frozen-web'").fetchone()
@@ -100,9 +105,25 @@ def frozen(described):
         time.sleep(6)
         assert len(requests(control, "/push/frozen")) == 1, requests(control, "/push/frozen")
         assert len(requests(control, "/relay/")) == 1, requests(control, "/relay/")
+        automation(database, control, principal, described["book"])
     finally:
         os.kill(child, signal.SIGCONT)
-    print("With its Kotlin child stopped, the front door pushed the news once to the browser and once to the relay.")
+    print("With its Kotlin child stopped, the front door pushed the news once to the browser and once to the relay,"
+          " and sent the reader's event once to their webhook.")
+
+
+def automation(database, control, principal, book):
+    """A queued event for the reader's webhook, as the library records one, sent once by the front door alone."""
+    with sqlite3.connect(database) as db:
+        db.execute("INSERT INTO automation_event(id, principal_id, kind, subject, book_id, data, at)"
+                   " VALUES('frozen-event', ?, 'book.added', 'frozen', ?, '{}', ?)", (principal, book, int(time.time())))
+        db.execute("INSERT INTO automation_delivery(automation_id, event_id, state, next_at)"
+                   " SELECT id, 'frozen-event', 'pending', 0 FROM automation WHERE label='Frozen'")
+    (sent,) = wait(control, "/hook/frozen", 1)
+    headers = {name.lower(): value for name, value in sent["headers"]}
+    assert headers.get("x-wordperch-delivery") == "frozen-event", sent
+    time.sleep(6)
+    assert len(requests(control, "/hook/frozen")) == 1, requests(control, "/hook/frozen")
 
 
 if __name__ == "__main__":

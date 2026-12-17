@@ -106,7 +106,7 @@ fn primitive(value: &serde_json::Value) -> Option<String> {
 }
 
 /// Whether the reader keeps `book` private from the AI and automations (`Intelligence.privacy(...).private`).
-fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
+pub fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
             "SELECT private FROM ai_book_policy WHERE principal_id=? AND book_id=?",

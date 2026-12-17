@@ -13,6 +13,7 @@
 mod account;
 mod admission;
 mod annotations;
+mod automations;
 mod book;
 mod books;
 mod browse;
@@ -90,6 +91,8 @@ pub struct ApiConfig {
     /// `WORDPERCH_PUSH_ROUND_SECONDS` in tests.
     pub push: wordperch_notify::sender::Options,
     pub push_round: std::time::Duration,
+    /// What the owner decides about readers' automations (`WORDPERCH_AUTOMATION_*`).
+    pub automation: wordperch_notify::automations::Options,
 }
 
 /// The routes Rust answers, and what they share.
@@ -177,6 +180,7 @@ enum Route {
     ReadingApps(reading_apps::Route),
     Opds(opds::Route),
     Push(push::Route),
+    Automations(automations::Route),
 }
 
 impl Route {
@@ -290,6 +294,7 @@ impl Api {
         jobs::spawn(self);
         study::spawn_sweep(self);
         push::spawn(self);
+        automations::spawn(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -388,6 +393,7 @@ impl Api {
             Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
             Route::Opds(route) => opds::serve(self, request, route).await,
             Route::Push(route) => push::serve(self, request, route).await,
+            Route::Automations(route) => automations::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -455,6 +461,9 @@ impl Api {
                 Route::Owner(owner::route(method, local)?)
             }
             (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
+            (method, local) if local.starts_with("me/automations") => {
+                Route::Automations(automations::route(method, local)?)
+            }
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)
             }

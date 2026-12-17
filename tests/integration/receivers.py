@@ -82,14 +82,15 @@ class Receivers:
         return f"http://127.0.0.1:{self.local.server_port}"
 
     def env(self):
-        """What a server needs to reach them: the relay on loopback, the home network allowed for push services and
-        webhooks, and a push round every two seconds so tests need not wait a minute."""
+        """What a server needs to reach them: the relay and Readwise on loopback, the home network allowed for push
+        services and webhooks, and a push round every two seconds so tests need not wait a minute."""
         return {
             "WORDPERCH_PUSH_RELAY": f"{self.local_origin}/relay/",
             "WORDPERCH_PUSH_RELAY_SECRET": self.relay_secret,
             "WORDPERCH_PUSH_ALLOW_PRIVATE": "true",
             "WORDPERCH_PUSH_ROUND_SECONDS": "2",
             "WORDPERCH_AUTOMATION_ALLOW_PRIVATE": "true",
+            "WORDPERCH_AUTOMATION_READWISE_URL": f"{self.local_origin}/readwise/",
         }
 
     def describe(self):

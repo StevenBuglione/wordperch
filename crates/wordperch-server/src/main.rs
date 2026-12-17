@@ -133,13 +133,15 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         boot: String::new(),
         push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
         push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
+        automation: wordperch_http::AutomationOptions::read(&raw),
     })
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
 /// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
 /// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
-/// books and drawing their pages, backup jobs, and the push round.
+/// books and drawing their pages, backup jobs, the push round, and automations' sends to webhooks, Readwise and
+/// Markdown folders (plugin hooks stay Kotlin's).
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
@@ -151,6 +153,7 @@ fn kotlin_off(rust_routes: bool) -> Option<String> {
         "pdf-pages-runs",
         "backup-runs",
         "push",
+        "automation-sends",
     ] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
@@ -294,6 +297,7 @@ mod tests {
             boot: String::new(),
             push: wordperch_http::PushOptions::read(&|_| None, "").unwrap(),
             push_round: std::time::Duration::from_secs(60),
+            automation: wordperch_http::AutomationOptions::read(&|_| None),
         });
         let boot = share_boot(&mut api).unwrap();
         assert_eq!(api.unwrap().boot, boot);

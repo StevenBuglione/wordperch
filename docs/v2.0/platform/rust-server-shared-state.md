@@ -117,7 +117,9 @@ They moved together in slice 6. Kotlin's `originals` switch sends every book it 
 
 The study and metadata workers already claim rows with a fence and a lease, and the expiry sweep is safe to run twice. They need nothing.
 
-The push round and the VAPID key moved in slice 4 (#267). The front door sets Kotlin's `push` switch whenever it answers its own routes, so only one process runs the round (S15); `tests/integration/push_frozen.py` checks the front door sends each item once with the Kotlin child stopped. Rust makes a missing VAPID key's two halves in one transaction and reuses a pair Kotlin stored (S18).
+The push round and the VAPID key moved in slice 4 (#267). The front door sets Kotlin's `push` switch whenever it answers its own routes, so only one process runs the round (S15); `tests/integration/notify_frozen.py` checks the front door sends each item once with the Kotlin child stopped. Rust makes a missing VAPID key's two halves in one transaction and reuses a pair Kotlin stored (S18).
+
+The automation round moved in slice 5 (#267), except plugin hooks. Kotlin's `automation-sends` switch, set by the front door whenever it answers its own routes, makes Kotlin's round take only deliveries to plugin hooks, and the front door's round only the others, so each automation's queue is sent by exactly one process (S16). Both prune finished deliveries, which is the same delete.
 
 The `backup` kind moved in slice 2 (#267). Kotlin's `backup-runs` switch leaves every `backup` job to the front door, which puts back only that kind's runs at start (S14). Controls stay row changes, so either process stops the other's run at its next report. What a job offers depends on the kinds Kotlin registers, which the front door asks Kotlin about. Both processes prune finished jobs, which is the same delete.
 The database-only routes moved in M7's first slice (reading-app passwords, study notes and jobs, metadata batches, jobs, schedules, fields and bundles, curator and local-model grants) read and write rows only: Kotlin keeps none of them in memory, the OPDS sign-in reads each reading-app password from the database, and none of these routes is in a rate-limit bucket. Rust's copy of the expiry sweep (study and metadata halves) runs every minute beside Kotlin's; each step is a conditional update or delete, so running it in both processes changes nothing twice. They need no hook.
@@ -190,6 +192,7 @@ These need no hook, but the Rust port must know about them:
      - `originals`: preparing books (S12, S13). Every `prepareForGrant` asks the front door's `POST /internal/prepare` at `WORDPERCH_FRONT_DOOR_URL`, a loopback listener of its own that needs the internal secret. Kotlin neither evicts nor prefetches. The switch refuses to start without the address and the secret;
      - `pdf-pages-runs`: drawing a PDF's pages ahead. The front door runs every `pdf_pages` job, and Kotlin queues none (S14).
      - `backup-runs`: running backups. The front door runs every `backup` job; Kotlin still queues, lists and controls them (S14).
+     - `automation-sends`: automations' sends to webhooks, Readwise and Markdown folders. Kotlin's round sends only to plugin hooks until M9; the front door sends the rest (S16).
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.

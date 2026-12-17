@@ -24,7 +24,7 @@ library yet and no WORDPERCH_KAVITA_URL, so the owner can connect the stand-in a
 stand-in knows administrators' keys for that (intelligence_demo.KAVITA_ADMINS).
 
 The descriptor (JSON):
-    {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms", "recovery_code"}...],
+    {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms", "recovery_code", "exports"}...],
      "owner_cookie", "reader_cookie", "book", "kavita",
      "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
      "reader_admission": "open" | "closed", "expired_invitation",
@@ -343,6 +343,8 @@ def start(plans, kotlin, processes, provider=None, owner=None, label=""):
     """Starts each planned server, each issued a recovery code first, and describes them."""
     servers = []
     for index, (kind, state, port, run_env) in enumerate(plans):
+        # Each server's own folder for readers' Markdown automations.
+        run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"))
         executable, run_env = server_for(kind, kotlin, run_env)
         recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
                                            stderr=subprocess.DEVNULL, text=True).strip()
@@ -357,7 +359,7 @@ def start(plans, kotlin, processes, provider=None, owner=None, label=""):
             provider.register(other.origin)
             other.request("admin/sign-in", method="PUT", body=provider.sign_in_settings(), session=owner)
         servers.append(dict(describe(kind, other.origin, state, index, label), pid=process.pid, startup_ms=startup_ms,
-                            recovery_code=recovery))
+                            recovery_code=recovery, exports=str(state / "exports")))
     return servers
 
 

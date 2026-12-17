@@ -10,6 +10,7 @@
 
 mod admission;
 mod annotations;
+mod automations;
 mod books;
 mod catalog;
 mod catalog_sync;
@@ -239,6 +240,7 @@ pub fn scenarios() -> Vec<Scenario> {
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());
+    all.extend(automations::scenarios());
     // Last: they leave the reading-app and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.extend(limits::scenarios());
