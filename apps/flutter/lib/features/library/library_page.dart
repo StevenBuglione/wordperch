@@ -80,9 +80,9 @@ class _LibraryPageState extends State<LibraryPage> {
         : shelf.label;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        d.gutter,
-        d.header + (d.short ? 0 : 14),
-        d.gutter,
+        d.shelfInset,
+        d.header + (d.short ? 0 : d.shelfGap * .52),
+        d.shelfInset,
         d.mobile ? 0 : d.bottom,
       ),
       child: Column(
@@ -106,6 +106,7 @@ class _LibraryPageState extends State<LibraryPage> {
               ],
             ],
           ),
+          if (!d.short) gap(d.shelfGap * .52),
           Expanded(
             child: CoverGrid(
               d,

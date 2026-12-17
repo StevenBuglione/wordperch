@@ -26,6 +26,45 @@ extension BrowseLayout on Display {
       : split
       ? 64
       : 20;
+  // Home and Library include the hardware inset in their shelf margins.
+  // The Search page follows the detail header inset instead.
+  double get shelfInset =>
+      side +
+      (couch
+          ? 20
+          : wide
+          ? (w < 1200 ? 38 : 64)
+          : split
+          ? 44
+          : short
+          ? 8
+          : 20);
+  double get shelfGap => couch
+      ? 30
+      : split
+      ? 24
+      : 16;
+  double get printedWidth => couch
+      ? 178
+      : wide
+      ? (h > 850 ? 161 : 137)
+      : split
+      ? 144
+      : 112;
+  int get posterColumns => couch
+      ? 5
+      : wide
+      ? 7
+      : short || split
+      ? 5
+      : w < 600
+      ? 3
+      : 4;
+  double get posterGap => couch
+      ? 26
+      : w < 600
+      ? 11
+      : 16;
   double get titleSize => couch
       ? 58
       : short
@@ -74,6 +113,7 @@ class CoverGrid extends StatelessWidget {
     required this.onPick,
     this.controller,
     this.columns,
+    this.search = false,
     this.first = true,
   });
   final Display d;
@@ -81,19 +121,23 @@ class CoverGrid extends StatelessWidget {
   final ValueChanged<Hit> onPick;
   final ScrollController? controller;
   final int? columns;
-  final bool first;
+  final bool first, search;
   @override
   Widget build(BuildContext context) {
-    final count = columns ?? d.columns;
+    final count = columns ?? (search ? d.posterColumns : d.columns);
+    final space = search ? d.posterGap : d.spacing;
     return GridView.builder(
       controller: controller,
-      padding: EdgeInsets.symmetric(vertical: d.spacing * .65, horizontal: 3),
+      padding: EdgeInsets.symmetric(
+        vertical: search ? space : space * .65,
+        horizontal: search ? (d.couch ? 14 : 2) : 0,
+      ),
       itemCount: items.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: count,
         childAspectRatio: items.firstOrNull?.recorded == true ? 1 : .68,
-        crossAxisSpacing: d.spacing,
-        mainAxisSpacing: d.spacing * 1.3,
+        crossAxisSpacing: space,
+        mainAxisSpacing: search ? space : space * 1.3,
       ),
       itemBuilder: (_, i) =>
           CoverButton(items[i], () => onPick(items[i]), first: first && i == 0),

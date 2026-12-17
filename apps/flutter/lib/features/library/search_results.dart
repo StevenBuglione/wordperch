@@ -77,7 +77,7 @@ class SearchResults extends StatelessWidget {
                   items,
                   key: key,
                   onPick: select,
-                  columns: d.couch ? 5 : null,
+                  search: true,
                   first: false,
                 )
               : ListView.separated(

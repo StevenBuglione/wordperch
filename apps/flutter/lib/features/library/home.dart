@@ -71,10 +71,7 @@ class _HomeState extends State<Home> {
         else
           _CoverHero(d, id!, model.chapter),
         if (d.short) gap(24),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: d.gutter),
-          child: _Shelves(d, widget.mix),
-        ),
+        _Shelves(d, widget.mix),
       ],
     );
   }
@@ -264,6 +261,8 @@ class _PrintShelf extends StatelessWidget {
           radius: 10,
         );
       },
+      shelf: true,
+      size: d.printedWidth,
       more: more,
       open: run,
     );
@@ -279,8 +278,8 @@ class _AudioShelf extends StatelessWidget {
     final size = d.couch
         ? 222.0
         : d.wide
-        ? ((d.w - 342) / 6).clamp(115.0, 218.0)
-        : d.split
+        ? ((d.w - 342) / 6).clamp(1.0, 218.0).floorToDouble()
+        : !d.mobile
         ? 166.0
         : 142.0;
     return Rail(
@@ -291,10 +290,54 @@ class _AudioShelf extends StatelessWidget {
         final hit = context.read<AppNavigation>().data.catalog.album(
           i + offset,
         );
-        return CoverButton(hit, () => openHit(context, hit));
+        final line = recordings[hit.id].byline;
+        return Press(
+          hit.title,
+          () => openHit(context, hit),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Hero(tag: 'recording-${hit.id}', child: Album(hit.id, w)),
+              gap(d.shelfGap * .5),
+              text(
+                hit.title,
+                d.couch
+                    ? 30
+                    : d.split
+                    ? 18
+                    : 17,
+                lines: 1,
+              ),
+              text(
+                d.couch
+                    ? line.replaceFirst('Read by ', '').split('·').last.trim()
+                    : line,
+                d.couch
+                    ? 25
+                    : d.split
+                    ? 16
+                    : 14,
+                lines: 2,
+                color: muted,
+              ),
+            ],
+          ),
+          radius: 16,
+        );
       },
       size: size,
-      height: size,
+      shelf: true,
+      audio: true,
+      height:
+          size +
+          d.shelfGap * .5 +
+          MediaQuery.textScalerOf(context).scale(
+            d.couch
+                ? 106
+                : d.split
+                ? 65
+                : 59,
+          ),
     );
   }
 }
@@ -315,42 +358,5 @@ class ShelfPreferences extends ChangeNotifier {
   }
 }
 
-void editHome(BuildContext context) {
-  final p = context.read<ShelfPreferences>();
-  sheet(
-    context,
-    'Edit Home',
-    ListenableBuilder(
-      listenable: p,
-      builder: (_, _) => Column(
-        children: [
-          for (final (name, enabled, toggle) in <(String, bool, VoidCallback)>[
-            ('Show audio', p.audio, () => p.audio = !p.audio),
-            (
-              'Curated collections',
-              p.collections,
-              () => p.collections = !p.collections,
-            ),
-            ('New edition', p.themed, () => p.themed = !p.themed),
-          ])
-            SwitchListTile(
-              title: text(name, 18),
-              value: enabled,
-              onChanged: (_) => p.update(toggle),
-              activeThumbColor: gold,
-            ),
-          if (p.audio)
-            ListTile(
-              title: text('Audio rows', 18),
-              subtitle: text(
-                ['Both', 'Audiobooks', 'Podcasts'][p.group],
-                15,
-                color: muted,
-              ),
-              onTap: () => p.update(() => p.group = (p.group + 1) % 3),
-            ),
-        ],
-      ),
-    ),
-  );
-}
+void editHome(BuildContext context) =>
+    context.read<AppNavigation>().go(Destination.personalize);

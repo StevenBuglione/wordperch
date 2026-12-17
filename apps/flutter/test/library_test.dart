@@ -42,6 +42,76 @@ Future<void> visit(
 }
 
 void main() {
+  for (final (preset, columns) in [
+    (Display.phone, 3),
+    (Display.small, 3),
+    (Display.landscape, 5),
+    (Display.pad, 5),
+    (Display.tablet, 7),
+    (Display.android, 5),
+    (Display.slate, 7),
+    (Display.mini, 7),
+    (Display.large, 7),
+    (Display.web, 7),
+    (Display.compact, 4),
+    (Display.tv, 5),
+  ]) {
+    testWidgets('${preset.name} search follows the poster layout', (t) async {
+      await visit(t, preset, Destination.find);
+      final grid = t.widget<GridView>(find.byType(GridView).last);
+      final delegate =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(delegate.crossAxisCount, columns);
+      expect(
+        delegate.crossAxisSpacing,
+        preset.couch
+            ? 26
+            : preset.w < 600
+            ? 11
+            : 16,
+      );
+      expect(delegate.mainAxisSpacing, delegate.crossAxisSpacing);
+    });
+  }
+
+  for (final d in [Display.tablet, Display.web, Display.tv]) {
+    testWidgets(
+      '${d.name} discovery preserves recording credits and controls',
+      (t) async {
+        await visit(t, d, Destination.mix);
+        expect(find.text('Salt & Stars'), findsOneWidget);
+        expect(
+          find.text(d.couch ? 'Etta Bell' : 'Read by Etta Bell'),
+          findsOneWidget,
+        );
+        const right = 'Scroll Your books right';
+        const left = 'Scroll Your books left';
+        expect(button(left), findsNothing);
+        if (d == Display.web) {
+          await click(t, right);
+          await click(t, left);
+          expect(button(left), findsNothing);
+        } else {
+          expect(button(right), findsNothing);
+        }
+        await click(t, 'Salt & Stars');
+        expect(find.text('Salt & Stars'), findsWidgets);
+      },
+    );
+  }
+
+  testWidgets('Edit Home opens the same preferences as the tour', (t) async {
+    await visit(t, Display.phone, Destination.mix);
+    await click(t, 'Edit Home');
+    expect(find.text('Your shelves'), findsOneWidget);
+    await click(t, 'Next selection');
+    expect(find.text('Worlds after dark'), findsOneWidget);
+    await click(t, 'Show audio');
+    expect(find.text('Audio rows'), findsOneWidget);
+    await click(t, 'See Home');
+    expect(button('Resume'), findsOneWidget);
+  });
+
   test('branch continuation, detail identity and root back behavior', () {
     final data = Session();
     final nav = AppNavigation(data, report: (_) {});

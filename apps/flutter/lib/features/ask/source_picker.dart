@@ -7,6 +7,7 @@ import '../../ui/tool_page.dart';
 import '../../books.dart';
 
 import 'conversations.dart';
+import 'tv_book_picker.dart';
 
 enum PickKind { books, passages, clips }
 
@@ -26,7 +27,7 @@ class SourcePicker extends StatefulWidget {
 }
 
 class _Picker extends State<SourcePicker> {
-  final selected = <int>{};
+  late final selected = context.read<AppNavigation>().data.scope.ids.toSet();
   String query = '';
   bool multiple = false;
   @override
@@ -36,35 +37,57 @@ class _Picker extends State<SourcePicker> {
     final d = widget.d;
     final scope = s.scope;
     final titles = widget.kind == PickKind.books;
-    final ids =
-        {
-              if (s.reading.lastRead case final int last) last,
-              ...s.reading.alsoReading,
-              ...List.generate(books.length, (i) => i),
-            }
-            .where(
-              (i) => '${books[i].title} ${books[i].author}'
-                  .toLowerCase()
-                  .contains(query),
-            )
-            .toList();
-    final clips = widget.kind == PickKind.passages
-        ? [
-            for (final (i, line) in excerpts.indexed)
-              if (i <= s.reading.at(0).chapter)
-                'The River Gate · Ch. ${i + 1} — $line',
-          ]
-        : [
-            for (final n in s.notes)
-              if (!n.dismissed && n.title.text.isNotEmpty)
-                'Note · ${n.title.text}',
-            ...contexts.skip(2).take(2),
-          ];
+    final current = {
+      ...scope.ids,
+      if (s.reading.lastRead case final int last) last,
+      ...s.reading.alsoReading,
+    };
+    final ids = {...current, ...List.generate(books.length, (i) => i)}
+        .where(
+          (i) => '${books[i].title} ${books[i].author}'.toLowerCase().contains(
+            query,
+          ),
+        )
+        .toList();
     void choose(ReadingScope value) {
       Navigator.pop(context);
       widget.choose(value);
     }
 
+    void pick(int id) {
+      if (!multiple) return choose(ReadingScope.only([id]));
+      setState(() {
+        if (!selected.remove(id)) selected.add(id);
+      });
+    }
+
+    final label = !multiple
+        ? 'Select multiple'
+        : switch (selected.length) {
+            0 => 'Select one book',
+            1 => 'Use this book',
+            _ => 'Use ${selected.length} books',
+          };
+    void apply() {
+      if (multiple && selected.isNotEmpty) {
+        choose(ReadingScope.only(selected.toList()..sort()));
+      } else {
+        setState(() => multiple = !multiple);
+      }
+    }
+
+    if (d.couch && titles) {
+      return TvBookPicker(
+        display: d,
+        booksInOrder: ids,
+        selected: selected,
+        label: label,
+        choose: choose,
+        pick: pick,
+        apply: apply,
+        limit: (id) => limitOf(s, id),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -72,7 +95,11 @@ class _Picker extends State<SourcePicker> {
           onChanged: (v) => setState(() => query = v.toLowerCase().trim()),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            hintText: titles ? 'Search title or author' : 'Find a source',
+            hintText: switch (widget.kind) {
+              PickKind.books => 'Search title or author',
+              PickKind.passages => 'Search passages',
+              PickKind.clips => 'Search notes & highlights',
+            },
             filled: true,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(25),
@@ -87,7 +114,7 @@ class _Picker extends State<SourcePicker> {
             children: [
               Flexible(
                 child: action(
-                  'Empty chat',
+                  'No book',
                   scope.free ? Icons.check : Icons.chat_bubble_outline,
                   () => choose(const ReadingScope.free()),
                   flat: true,
@@ -118,15 +145,7 @@ class _Picker extends State<SourcePicker> {
                     : scope.ids.contains(id);
                 return Press(
                   b.title,
-                  () {
-                    if (!multiple) {
-                      choose(ReadingScope.only([id]));
-                      return;
-                    }
-                    setState(() {
-                      if (!selected.remove(id)) selected.add(id);
-                    });
-                  },
+                  () => pick(id),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
@@ -154,34 +173,17 @@ class _Picker extends State<SourcePicker> {
               },
             ),
           ),
-          if (!multiple)
-            action(
-              'Select multiple',
-              Icons.library_add_check,
-              () => setState(() => multiple = true),
-            )
-          else
-            Wrap(
-              children: [
-                action(
-                  'Cancel',
-                  null,
-                  () => setState(() => multiple = false),
-                  flat: true,
-                ),
-                if (selected.isNotEmpty)
-                  action(
-                    'Use ${selected.length} selected',
-                    Icons.check,
-                    () => choose(ReadingScope.only(selected)),
-                    primary: true,
-                  ),
-              ],
-            ),
-        ] else ...[
-          for (final value in clips.toSet().where(
-            (v) => v.toLowerCase().contains(query),
-          ))
+          gap(8),
+          action(label, null, apply, primary: multiple && selected.isNotEmpty),
+        ] else if (widget.kind == PickKind.passages)
+          _Passages(current, query)
+        else ...[
+          for (final value in {
+            for (final n in s.notes)
+              if (!n.dismissed && n.title.text.isNotEmpty)
+                'Note · ${n.title.text}',
+            ...contexts.skip(2).take(2),
+          }.where((v) => v.toLowerCase().contains(query)))
             ToolRow(
               d,
               value,
@@ -194,6 +196,66 @@ class _Picker extends State<SourcePicker> {
             () => Navigator.pop(context),
             primary: true,
           ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Passages extends StatelessWidget {
+  const _Passages(this.current, this.query);
+  final Set<int> current;
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    final reading = context.read<AppNavigation>().data.reading;
+    final store = context.watch<Conversations>();
+    final excerpts = <String, String>{};
+    for (final id in current) {
+      if (!reading.started(id) && !reading.finished(id)) continue;
+      final title = '${books[id].title} · Ch. ${reading.at(id).chapter + 1}';
+      final sample = books[id].line;
+      if ('$title $sample'.toLowerCase().contains(query)) {
+        excerpts[title] = sample;
+      }
+    }
+    if (excerpts.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(20),
+        child: text('No matches', 17, color: muted),
+      );
+    }
+    return Column(
+      children: [
+        for (final clip in excerpts.entries) ...[
+          Press(
+            clip.key,
+            () {
+              if (!store.attachments.contains(clip.key)) store.attach(clip.key);
+              Navigator.pop(context);
+            },
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        text(clip.key, 18),
+                        gap(4),
+                        text(clip.value, 15, color: muted, lines: 3),
+                      ],
+                    ),
+                  ),
+                  if (store.attachments.contains(clip.key))
+                    const Icon(Icons.check, color: gold),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: glass),
         ],
       ],
     );

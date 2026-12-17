@@ -64,12 +64,7 @@ class _SearchPageState extends State<SearchPage> {
     return ChangeNotifierProvider.value(
       value: model,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          d.couch ? 115 : d.gutter,
-          d.top + 8,
-          d.couch ? 115 : d.gutter,
-          d.bottom,
-        ),
+        padding: EdgeInsets.fromLTRB(d.inset, d.top + 8, d.inset, d.bottom),
         child: ListenableBuilder(
           listenable: model,
           builder: (_, _) => Column(
