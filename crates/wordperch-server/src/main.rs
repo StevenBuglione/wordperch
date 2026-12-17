@@ -117,6 +117,10 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
         admit_readers: var("WORDPERCH_ALLOW_READER_ADMISSION").is_some_and(|v| v == "true"),
+        catalog_syncs: !std::env::var("WORDPERCH_KOTLIN_OFF")
+            .unwrap_or_default()
+            .split(',')
+            .any(|n| n.trim() == "catalog-sync"),
     })
 }
 

@@ -2404,6 +2404,8 @@ pub(super) const PATHS: &[PathItem] = &[
                     }],
                 ),
                 error("401"),
+                error("403"),
+                error("404"),
                 error("503"),
             ],
             display: Display::No,

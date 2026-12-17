@@ -845,9 +845,13 @@
             "description": "Count",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShelfPreview"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"}
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -1149,6 +1153,8 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingLists"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "displayReadingLists"
@@ -4649,6 +4655,8 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingLists"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }

@@ -24,7 +24,7 @@ use wordperch_library::{fonts, shelves};
 use wordperch_reading::{account, feedback, marks, remote, stats};
 
 use super::Api;
-use super::support::{cookie, error, failure, failure_after_private, is_json, private, private_json};
+use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private, private_json};
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
@@ -178,7 +178,7 @@ pub(super) struct Call {
 }
 
 impl Call {
-    fn back(self) -> Request {
+    pub(super) fn back(self) -> Request {
         Request::from_parts(self.parts, self.body)
     }
 
@@ -210,6 +210,8 @@ pub(super) enum Stop {
     Fail(Error),
     /// A reply already made.
     Reply(Response),
+    /// Kotlin's `LibraryFailure` with this code, answered by its own handler.
+    Library(&'static str),
 }
 
 impl From<Error> for Stop {
@@ -230,6 +232,13 @@ pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop
         Ok(reply) | Err(Stop::Reply(reply)) => Ok(reply),
         Err(Stop::Fail(e)) if private == Private::Before => Ok(failure_after_private(&e)),
         Err(Stop::Fail(e)) => Ok(failure(&e)),
+        Err(Stop::Library(code)) => {
+            let mut reply = library_failure(code);
+            if private == Private::Before {
+                super::support::private(reply.headers_mut());
+            }
+            Ok(reply)
+        }
         Err(Stop::Forward) => Err(call.back()),
     }
 }
@@ -284,7 +293,7 @@ pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'st
 }
 
 /// A refusal a route makes before its reply is private, so its headers appear once whatever the route does later.
-pub(super) fn early(checked: Result<(), Stop>) -> Result<(), Stop> {
+pub(super) fn early<T>(checked: Result<T, Stop>) -> Result<T, Stop> {
     match checked {
         Err(Stop::Fail(e)) => Err(Stop::Reply(failure(&e))),
         checked => checked,

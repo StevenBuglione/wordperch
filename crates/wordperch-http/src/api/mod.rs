@@ -11,6 +11,8 @@
 mod account;
 mod admission;
 mod annotations;
+mod browse;
+mod catalog;
 mod catalog_sync;
 mod display;
 mod export;
@@ -18,6 +20,7 @@ mod failure;
 mod keys;
 mod library_setup;
 mod limit;
+mod lists;
 mod oidc;
 mod owner;
 mod sessions;
@@ -52,6 +55,9 @@ pub struct ApiConfig {
     pub kavita_ca: Option<PathBuf>,
     /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
     pub admit_readers: bool,
+    /// Whether readers' requests queue their catalogue syncs: unless `WORDPERCH_KOTLIN_OFF` names `catalog-sync`
+    /// (Kotlin's `Catalog.syncs`).
+    pub catalog_syncs: bool,
 }
 
 /// The routes Rust answers, and what they share.
@@ -77,6 +83,9 @@ pub struct Api {
     exports: export::Tickets,
     /// Kotlin's `LibrarySetup.lock`: one change to the libraries at a time.
     library_setup: tokio::sync::Mutex<()>,
+    /// Kotlin's `Catalog.formatChecked`: the readers, by `connection/principal`, whose first request since the
+    /// library was opened has checked for series read in an older way. Forgotten when the Kotlin child restarts.
+    format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -116,6 +125,7 @@ enum Route {
     AdminPasswordSignIn,
     AdminGroups,
     Account(account::Route),
+    Catalog(catalog::Route),
     Annotation(annotations::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
@@ -156,10 +166,16 @@ impl Api {
         let served = Arc::new(AtomicBool::new(false));
         let mut ready = upstream.ready_signal();
         let reset = served.clone();
+        let format_checked = Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
+        let checked = format_checked.clone();
         tokio::spawn(async move {
             while ready.changed().await.is_ok() {
                 if !*ready.borrow_and_update() {
                     reset.store(false, Ordering::Release);
+                    checked
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .clear();
                 }
             }
         });
@@ -176,6 +192,7 @@ impl Api {
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
+            format_checked,
         }
     }
 
@@ -283,6 +300,7 @@ impl Api {
             Route::AdminPasswordSignIn => sign_in::password(self, request).await,
             Route::AdminGroups => sign_in::groups(self, request).await,
             Route::Account(route) => account::serve(self, request, route).await,
+            Route::Catalog(route) => catalog::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
@@ -348,9 +366,10 @@ impl Api {
             (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
                 Route::Owner(owner::route(method, local)?)
             }
-            (method, local) => match annotations::route(method, local) {
-                Some(route) => Route::Annotation(route),
-                None => Route::Account(account::route(method, local)?),
+            (method, local) => match (catalog::route(method, local), annotations::route(method, local)) {
+                (Some(route), _) => Route::Catalog(route),
+                (None, Some(route)) => Route::Annotation(route),
+                (None, None) => Route::Account(account::route(method, local)?),
             },
         })
     }
