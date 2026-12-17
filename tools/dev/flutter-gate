@@ -17,6 +17,7 @@ tools/dev/rust-gate
 tools/dev/flutter-review check
 tools/dev/flutter-reader
 tools/dev/flutter-native android
+tools/dev/rust-gate conformance
 for file in apps/flutter/build/{reader/main.dart.js,native/android/reader.apk}; do
   if [[ ! -s $file || ! $file -nt $log ]]; then
     echo "Missing or stale Flutter output: $file" >&2

@@ -1,0 +1,297 @@
+//! The scenarios: what any WordPerch server must do, said through HTTP only.
+//!
+//! Each scenario runs in order against a freshly prepared install (`tests/integration/serve.py`). Scenarios that
+//! write leave the install as they found it where they can, so a comparison sees the same state on both servers.
+//! Every reply is also judged against the contract by the client.
+
+use std::time::{Duration, Instant};
+
+use anyhow::{Context as _, bail, ensure};
+use reqwest::Method;
+use serde_json::{Value, json};
+
+use crate::Descriptor;
+use crate::client::{As, Client};
+
+/// The state a scenario needs.
+#[derive(Debug)]
+pub struct Context<'a> {
+    pub client: &'a Client,
+    pub owner: &'a str,
+    pub reader: &'a str,
+    pub book: &'a str,
+}
+
+impl<'a> Context<'a> {
+    pub fn new(client: &'a Client, descriptor: &'a Descriptor) -> Self {
+        Self {
+            client,
+            owner: &descriptor.owner_cookie,
+            reader: &descriptor.reader_cookie,
+            book: &descriptor.book,
+        }
+    }
+
+    fn reader(&self) -> As<'a> {
+        As::Cookie(self.reader)
+    }
+
+    fn owner(&self) -> As<'a> {
+        As::Cookie(self.owner)
+    }
+
+    /// The prepared book's edition and its first chapter.
+    fn chapter(&self) -> anyhow::Result<(String, String)> {
+        let copy = self
+            .client
+            .send(
+                Method::POST,
+                self.reader(),
+                &format!("/api/v2/books/{}/prepare", self.book),
+                None,
+                &[],
+            )?
+            .expect(200)?;
+        let edition = text(copy.json()?, "editionId")?;
+        let manifest = self
+            .client
+            .get(self.reader(), &format!("/api/v2/editions/{edition}/manifest"))?
+            .expect(200)?;
+        let href = manifest.json()?["blocks"][0]["href"]
+            .as_str()
+            .context("the manifest has no block")?
+            .to_owned();
+        Ok((edition, href))
+    }
+}
+
+/// One named check.
+#[derive(Debug, Clone, Copy)]
+pub struct Scenario {
+    pub name: &'static str,
+    pub run: fn(&Context<'_>) -> anyhow::Result<()>,
+}
+
+/// Every scenario, in the order they run.
+pub fn scenarios() -> Vec<Scenario> {
+    vec![
+        Scenario {
+            name: "health and release",
+            run: health,
+        },
+        Scenario {
+            name: "refusals keep the error shape",
+            run: refusals,
+        },
+        Scenario {
+            name: "cross-site writes are refused",
+            run: cross_site,
+        },
+        Scenario {
+            name: "the reader's account",
+            run: account,
+        },
+        Scenario {
+            name: "catalog, home and search",
+            run: catalog,
+        },
+        Scenario {
+            name: "opening a book",
+            run: opening,
+        },
+        Scenario {
+            name: "bookmarks land once and go",
+            run: bookmarks,
+        },
+        Scenario {
+            name: "highlights and shelves",
+            run: collections,
+        },
+        Scenario {
+            name: "owner pages are the owner's",
+            run: owner_only,
+        },
+        Scenario {
+            name: "a second sign-in, then signing out",
+            run: sessions,
+        },
+    ]
+}
+
+fn text(value: &Value, key: &str) -> anyhow::Result<String> {
+    value[key]
+        .as_str()
+        .map(str::to_owned)
+        .with_context(|| format!("no string {key} in {value}"))
+}
+
+/// Every refusal carries `{"code": "..."}`.
+fn coded(reply: &crate::client::Reply, status: u16) -> anyhow::Result<String> {
+    ensure!(reply.status == status, "expected HTTP {status}, got {}", reply.status);
+    text(reply.json()?, "code")
+}
+
+fn health(cx: &Context<'_>) -> anyhow::Result<()> {
+    let ready = cx.client.get(As::Nobody, "/health/ready")?;
+    ensure!(ready.status == 200, "not ready: {}", ready.status);
+    let release = cx.client.get(As::Nobody, "/api/v2/release")?.expect(200)?;
+    ensure!(release.json()?.get("version").is_some(), "release has no version");
+    cx.client.get(As::Nobody, "/api/v2/setup/status")?.expect(200)?;
+    cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
+    Ok(())
+}
+
+fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
+    coded(&cx.client.get(As::Nobody, "/api/v2/me")?, 401)?;
+    coded(&cx.client.get(As::Nobody, "/api/v2/books")?, 401)?;
+    coded(
+        &cx.client.get(As::Cookie("wordperch-reader=forged"), "/api/v2/books")?,
+        401,
+    )?;
+    coded(
+        &cx.client
+            .get(cx.reader(), "/api/v2/books/00000000-0000-0000-0000-000000000000")?,
+        404,
+    )?;
+    // The Kavita stand-in accepts any key, so only a malformed request is refused here.
+    let empty = cx.client.post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": ""}))?;
+    ensure!(empty.status >= 400, "an empty key signed in: {}", empty.status);
+    text(empty.json()?, "code")?;
+    Ok(())
+}
+
+fn cross_site(cx: &Context<'_>) -> anyhow::Result<()> {
+    let (_, href) = cx.chapter()?;
+    let reply = cx.client.send(
+        Method::POST,
+        cx.reader(),
+        &format!("/api/v2/books/{}/bookmarks", cx.book),
+        Some(&json!({"href": href, "offset": 3, "excerpt": "x"})),
+        &[("Origin", "https://elsewhere.example")],
+    )?;
+    coded(&reply, 403)?;
+    Ok(())
+}
+
+fn account(cx: &Context<'_>) -> anyhow::Result<()> {
+    let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        me.json()?["role"] == "reader",
+        "the reader isn't a reader: {}",
+        me.json()?
+    );
+    let owner = cx.client.get(cx.owner(), "/api/v2/me")?.expect(200)?;
+    ensure!(
+        owner.json()?["role"] == "instance_administrator",
+        "the owner isn't the administrator: {}",
+        owner.json()?
+    );
+    Ok(())
+}
+
+fn catalog(cx: &Context<'_>) -> anyhow::Result<()> {
+    // The first list after start-up may still be indexing; it says so with `counts: null`.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let shelf = loop {
+        let shelf = cx.client.get(cx.reader(), "/api/v2/books")?.expect(200)?;
+        if !shelf.json()?["counts"].is_null() {
+            break shelf;
+        }
+        if Instant::now() > deadline {
+            bail!("the catalog didn't finish indexing");
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    };
+    ensure!(
+        shelf.json()?["books"].as_array().is_some_and(|b| !b.is_empty()),
+        "the shelf is empty"
+    );
+    cx.client
+        .get(cx.reader(), &format!("/api/v2/books/{}", cx.book))?
+        .expect(200)?;
+    cx.client.get(cx.reader(), "/api/v2/home")?.expect(200)?;
+    cx.client.get(cx.reader(), "/api/v2/search?q=lantern")?.expect(200)?;
+    cx.client.get(cx.reader(), "/api/v2/series")?.expect(200)?;
+    cx.client.get(cx.reader(), "/api/v2/authors")?.expect(200)?;
+    Ok(())
+}
+
+fn opening(cx: &Context<'_>) -> anyhow::Result<()> {
+    let (edition, href) = cx.chapter()?;
+    let again = cx.chapter()?;
+    ensure!(
+        again == (edition.clone(), href.clone()),
+        "preparing twice gave another edition"
+    );
+    cx.client
+        .get(cx.reader(), &format!("/api/v2/editions/{edition}/markup?href={href}"))?
+        .expect(200)?;
+    let progress = cx
+        .client
+        .get(cx.reader(), &format!("/api/v2/editions/{edition}/progress"))?;
+    ensure!(matches!(progress.status, 200 | 204), "progress: {}", progress.status);
+    Ok(())
+}
+
+fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
+    let (_, href) = cx.chapter()?;
+    let path = format!("/api/v2/books/{}/bookmarks", cx.book);
+    let body = json!({"href": href, "offset": 7, "excerpt": "The lantern"});
+    let first = cx.client.post(cx.reader(), &path, &body)?.expect(201)?;
+    let id = text(first.json()?, "id")?;
+    let second = cx.client.post(cx.reader(), &path, &body)?.expect(201)?;
+    ensure!(text(second.json()?, "id")? == id, "the same place was bookmarked twice");
+    let list = cx.client.get(cx.reader(), &path)?.expect(200)?;
+    ensure!(
+        list.json()?["bookmarks"].as_array().is_some_and(|b| b.len() == 1),
+        "one bookmark expected"
+    );
+    cx.client
+        .delete(cx.reader(), &format!("/api/v2/bookmarks/{id}"))?
+        .expect(204)?;
+    coded(&cx.client.delete(cx.reader(), &format!("/api/v2/bookmarks/{id}"))?, 404)?;
+    let list = cx.client.get(cx.reader(), &path)?.expect(200)?;
+    ensure!(
+        list.json()?["bookmarks"].as_array().is_some_and(Vec::is_empty),
+        "the bookmark stayed"
+    );
+    Ok(())
+}
+
+fn collections(cx: &Context<'_>) -> anyhow::Result<()> {
+    cx.client.get(cx.reader(), "/api/v2/highlights")?.expect(200)?;
+    cx.client.get(cx.reader(), "/api/v2/me/shelves")?.expect(200)?;
+    Ok(())
+}
+
+fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
+    cx.client.get(cx.owner(), "/api/v2/admin/readers")?.expect(200)?;
+    coded(&cx.client.get(cx.reader(), "/api/v2/admin/readers")?, 403)?;
+    // Without any session, owner pages answer 403, like a reader's.
+    coded(&cx.client.get(As::Nobody, "/api/v2/admin/readers")?, 403)?;
+    Ok(())
+}
+
+fn sessions(cx: &Context<'_>) -> anyhow::Result<()> {
+    let signed = cx
+        .client
+        .post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": "synthetic-reader"}))?
+        .expect(200)?;
+    let cookie = signed
+        .headers
+        .get_all(reqwest::header::SET_COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .find(|v| v.starts_with("wordperch-reader="))
+        .and_then(|v| v.split(';').next())
+        .context("signing in set no reader cookie")?
+        .to_owned();
+    cx.client.get(As::Cookie(&cookie), "/api/v2/me")?.expect(200)?;
+    cx.client
+        .send(Method::POST, As::Cookie(&cookie), "/api/v2/auth/logout", None, &[])?
+        .expect(204)?;
+    coded(&cx.client.get(As::Cookie(&cookie), "/api/v2/me")?, 401)?;
+    // The first session is untouched.
+    cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
+    Ok(())
+}

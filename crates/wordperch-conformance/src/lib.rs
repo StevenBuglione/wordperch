@@ -1,4 +1,67 @@
-//! The language-neutral conformance suite and the Kotlin-versus-Rust differential runner, run over HTTP against any server.
+//! The language-neutral conformance suite and the Kotlin-versus-Rust differential runner, run over HTTP against any
+//! server.
+//!
+//! `tests/integration/serve.py` prepares disposable servers with the synthetic fixture library and writes a
+//! [`Descriptor`]. The suite then only speaks HTTP to them, and reads their database files only to compare two
+//! servers' writes. See `docs/contributing/rust.md#conformance-and-comparison`.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
+
+pub mod client;
+pub mod compare;
+pub mod contract;
+pub mod database;
+pub mod load;
+pub mod suite;
+
+use std::path::{Path, PathBuf};
+
+use anyhow::Context;
+use serde::Deserialize;
+
+/// What `tests/integration/serve.py` started.
+#[derive(Debug, Deserialize)]
+pub struct Descriptor {
+    pub servers: Vec<Server>,
+    pub owner_cookie: String,
+    pub reader_cookie: String,
+    /// The reader's prepared book, with confirmed reading.
+    pub book: String,
+}
+
+/// One running server.
+#[derive(Debug, Deserialize)]
+pub struct Server {
+    pub name: String,
+    pub kind: String,
+    pub origin: String,
+    pub database: PathBuf,
+    #[serde(default)]
+    pub pid: Option<u32>,
+    #[serde(default)]
+    pub startup_ms: Option<u64>,
+}
+
+impl Descriptor {
+    pub fn load(path: &Path) -> anyhow::Result<Self> {
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    pub fn server(&self, name: Option<&str>) -> anyhow::Result<&Server> {
+        match name {
+            Some(name) => self
+                .servers
+                .iter()
+                .find(|s| s.name == name)
+                .with_context(|| format!("no server named {name}")),
+            None => self.servers.first().context("the descriptor lists no server"),
+        }
+    }
+}
+
+/// The repository root, for the contract file.
+pub fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}

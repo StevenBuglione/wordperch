@@ -1,0 +1,195 @@
+# State the Kotlin server keeps in memory
+
+This is the cache audit of milestone M2 ([#262](https://github.com/StevenBuglione/wordperch/issues/262)) of the [Rust server](rust-server.md) rewrite ([#259](https://github.com/StevenBuglione/wordperch/issues/259)).
+
+From M3, the Rust front door serves some routes itself and passes the rest to the unchanged Kotlin server, which runs as its child. Both processes share one SQLite database. Any state the Kotlin server keeps in memory, derived from the database or meant to stay consistent with it, can go stale once Rust writes the same rows. This record lists every such place, so the route groups can be moved around them.
+
+**Scope.** The audit read `services/server/src/main/kotlin` and the modules the server uses: `shared/core`, `shared/intelligence`, `services/plugin-host`, `plugins/api`, `plugins/kavita` and `plugins/library-protocol`. Line numbers are as of commit `d758be19`.
+
+**Paths.** Paths start below `services/server/src/main/kotlin/wordperch/server/`. A path that starts with `shared/`, `services/` or `plugins/api/` starts at the repository root.
+
+## Severity
+
+| Severity | Meaning |
+| --- | --- |
+| **breaks** | Another process writing the same rows gives wrong answers or weakens security. |
+| **stale-ok** | Stale for a while, but it heals by itself or on a timer. |
+| **memory-only** | Never persisted, so nothing to share. The Rust port must move the state together with every route that uses it. |
+
+The groups are those of the milestones: **accounts** and sign-in (M4), **library** and reading (M5), book **formats** (M6), **background** services (M7), **intelligence** (M8) and **plugins** (M9).
+
+## Findings
+
+29 findings: 14 **breaks**, 7 **stale-ok**, 8 **memory-only**.
+
+| # | Where | Holds | Tables | Filled and invalidated | If another process writes | Severity | Groups | Recommendation |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 | `auth/IdentitySetup.kt:78-79, 94-105, 190`, `IdentityProvider.built`, `loaded` | The owner's identity provider: issuer, client ID and secret, role claim, admin and reader groups, and its `ProviderSessions` | `server_setting` (`oidc.*`), `server_secret` (`oidc.client_secret`) | Built on first use. Cleared only by `reload()`, after Kotlin's own save or removal. | Kotlin keeps signing readers in with the old provider. A removed provider still works. Changed admin groups still grant owner sessions. `passwordSignIn()` reads `oidc == null` from it, so password sign-in can stay wrongly on or off. | **breaks** (security) | Accounts | Move admin sign-in, provider sign-in and back-channel logout together. If any stays in Kotlin, hook `identity`. |
+| S2 | `auth/OpenIdConnect.kt:169-170, 174-188, 367-380`, `discovered`, `keys` | The provider's discovery document and signing keys | None (the provider's) | One-hour timer. Keys are fetched again for an unknown key ID, at most once a minute. | Not from the database. Each process keeps its own copy. | stale-ok | Accounts | No action. |
+| S3 | `auth/ProviderSessions.kt:36, 105-177`, `Main.kt:466-478`, `rounds` and the one-minute loop | The guarantee that a rotated refresh token is spent once | `oidc_sign_in`, `reader_session`, `admin_session`, `display_device`, `oidc_sign_in_display`, `reader_oidc_identity` | The lock is in memory. Rows are read each round. | Two processes checking one sign-in spend its refresh token twice. The provider refuses the second, and the sign-in ends: the reader, the owner session and paired TVs are signed out. | **breaks** (security, availability) | Accounts | Exactly one process runs `round()`. Stop Kotlin's loop in the build that starts Rust's. |
+| S4 | `Main.kt:489-509`, `http/HttpSupport.kt:70-74`, `mcp/Mcp.kt:245`, `opds/Opds.kt:166`, Ktor `RateLimit` | One installation-wide bucket per name: `reader-sign-in` 15 a minute, `oidc-sign-in` 60, `display-pairing` 180, `agents` 300 (`/mcp`), `reading-apps` 600 (`/opds`) | None | In memory, refilled every minute | Never persisted. If one bucket's routes are served by both processes, the limit becomes the sum of two buckets. `display-pairing` covers pairing (M4) and study operation polling (M8), so it splits at M4. | memory-only (security) | Accounts, intelligence, background | Move each bucket with all its routes. Rust keeps the names, sizes and one shared key. Accept the `display-pairing` split, or give study operations their own bucket first. |
+| S5 | `library/LibrarySetup.kt:36-42, 79-88, 166, 253-276`, `library/LibraryMembers.kt:31-37`, `library/Library.kt:124-142`, `LibrarySetup.active`, `Library.members`, `LibraryIds` | The libraries served: the first library's connection, origin and key; the others in order with the owner's links; their ID keys | `library_connection`, `library_active_source`, `library_member` | Read at start. Rebuilt only after Kotlin's own setup and library changes. | Kotlin keeps serving a removed or disabled library through the owner's link, in the old order. After a source replacement, Kotlin stays on the old connection, and every reader request fails, because `stillCurrent` joins `library_active_source` (`library/Library.kt:5084`). | **breaks** (access, availability) | Library | Keep library setup and library admin in one process. Kotlin still serves M6 to M8 through this object after M5, so Rust calls hook `library` after each change. |
+| S6 | `library/Catalog.kt:726-737, 1018`, `snapshot`, `indexed`, `Catalog.version`; `library/Library.kt:2146, 2205-2213, 2285-2300`, `curatedRows`, `homeBookSets` | Every catalogue book (title, series, writers, tags, age rating), its indexes, and each reader's Home rows | `catalog_book`, `catalog_series`, `catalog_writer` | Rebuilt when the in-process counter `Catalog.version` changes. Only Kotlin's own catalogue writes and the works split (`admin/AdminRoutes.kt:210`) raise it. | After a Rust sync or works split, Kotlin's Home (reader and TV) shows the old books until Kotlin next writes the catalogue. A book whose age rating rose can still show to a reader with an age limit. | **breaks** (wrong answers, age limit) | Library | Move catalogue writes and Home in the same build. If Home stays in Kotlin, Rust calls hook `catalog` after each catalogue write. |
+| S7 | `library/Catalog.kt:81-152, 219-222`, `running`, `syncing`, `pending`, `wanting`, `formatChecked`; `library/Library.kt:5051-5060` | Which reader's sync is running; a queued sync's Kavita key and libraries | `catalog_sync`, `catalog_series`, `catalog_book`, `catalog_writer`, `server_job` | In memory. Every signed-in request through `withUpstream` calls `refresh`, so any Kotlin route can start a sync. | A sync deletes the series it didn't see. Two syncs of one reader and library, one per process, can delete each other's series. | **breaks** (lost catalogue rows) | Library | Exactly one process syncs. Add a Kotlin switch that stops `refresh` from syncing, and turn it off when Rust starts syncing. |
+| S8 | `library/Library.kt:262-267, 5520-5545, 5606-5608, 5633-5634`, `memberSections`, `memberAges`, `relinked` | Other libraries' sections and the age limit of a reader's own account there | `library_member_account` and the vault decide when they apply; the values come from the libraries | 60-second timer. Cleared by Kotlin's own link and unlink. | An unlink applies at once, because the links are read per request. A new link's sections and age limit wait up to 60 seconds. Its first sync may wait up to 15 minutes instead of starting at once. | stale-ok | Library | Move the member account routes with the library group. No hook. |
+| S9 | `library/Library.kt:381, 407-418`, `accessWritten` | When each reader's offline access to a book was last confirmed | `offline_access` | Written at most every 10 minutes per reader and book | If Rust revokes offline access, Kotlin doesn't confirm it again for up to 10 minutes. | stale-ok | Library | No action. |
+| S10 | `library/Library.kt:270-273, 2626`, `sharedBoot`; `reading/ReadingEvidence.kt:26, 33, 105-117`; `reading/SharedReading.kt:33-40, 123-135`; `library/VoiceBookmarks.kt:14, 42-47` | A random ID for this process. A lease row with another ID counts as left by a dead process. | `shared_reading.boot`, `reading_evidence_writer.server_epoch`, `voice_bookmark_turn.boot` | A new ID at each start | Each process treats the other's live leases as dead. Shared reading resets its playing state whenever the other process serves a request. Two writers of reading evidence can run at once. Voice bookmark turns are deleted. | **breaks** (reading positions) | Library, intelligence | The front door makes one boot ID per start and passes it to the Kotlin child. Move the web and TV shared reading routes together. |
+| S11 | `library/Library.kt:1578-1598, 2027-2041, 4319-4375`, `originalTickets`, `highlightTickets`, `exportTickets` | One-use download links, five minutes each | None | In memory | Never persisted. A link issued by one process can't be redeemed by the other. | memory-only | Library, accounts, formats | Move each pair together: `POST /api/v2/editions/{edition}/content-link` with `GET …/content`, `POST /api/v2/highlights/export-link` with `GET …/export`, `POST /api/v2/me/export-link` with `GET /api/v2/me/export`. |
+| S12 | `library/Library.kt:1326-1377, 1515, 1777`, `verifiedCopies`, `copyChecks` | Per book: its edition, file digest, catalogue revision and text version, reused for up to an hour | `reading_edition`, `catalog_series` (revision) | Set by Kotlin's own prepare. Dropped after an hour, when the revision changes, or when the file is gone. | If Rust prepares a new edition, such as one with a new text version, Kotlin's prepare keeps answering with the old one for up to an hour. | stale-ok | Formats | Move prepare with the book formats group. |
+| S13 | `library/Library.kt:374-379, 506-513, 535-555, 1416-1429`, `originalsLock`, `evicting`, `prefetching` | In-process locks that keep placing an original and evicting one apart | `offline_original`, `offline_access`, the originals folder | In memory | Eviction in one process can delete a file the other just placed. The next open says `edition_requires_prepare`, and preparing again restores it. | stale-ok | Formats | Move preparing, prefetching and eviction together. |
+| S14 | `jobs/Jobs.kt:116-121, 134-152, 207-244, 425-436` | The registered job kinds and running jobs. At start, `recover()` puts back every `running` row and clears its run token. | `server_job` | `recover()` runs at each start. `kinds` and `active` live in memory. | A restarted Kotlin takes back jobs Rust is running, so they run twice, and Rust's reports stop counting. A cancel made in the other process only stops a run at its next progress report. Lanes are counted per process. | **breaks** (jobs run twice) | Background, library (`catalog_sync`), formats (`pdf_pages`) | Before any kind runs in Rust, record which process claimed each run (a Flyway migration), so `recover()` resets only its own. Register each kind in one process. |
+| S15 | `Main.kt:404-416`, `library/Library.kt:4260-4306`, push round | Nothing: the loop claims nothing | `push_device` | Runs every minute | If both processes run it, every device gets each Inbox notification twice. | **breaks** (duplicates) | Background | Exactly one process runs it. Stop Kotlin's loop when Rust starts its own. |
+| S16 | `Main.kt:374-386`, `automation/AutomationService.kt:158-187`, delivery round | Nothing: the round claims nothing | `automation`, `automation_delivery`, `automation_event` | Runs every 2 seconds | If both processes run it, webhooks and exports are delivered twice. | **breaks** (duplicates) | Background | Exactly one process runs it. Stop Kotlin's loop when Rust starts its own. |
+| S17 | `library/HomeEditions.kt:97, 445-470`, `building` | The lock that keeps Home edition builds apart | `home_edition`, `home_featured`, `home_book_tags` | Runs 30 seconds after start, then every hour | Both processes call the model for the same edition. Saving overwrites, so the result stays consistent, but the work is done twice. | stale-ok | Background, library | Run it in one process. |
+| S18 | `library/Library.kt:4189-4214`, `vapid` | The server's Web Push key pair | `server_setting` (`push.vapid.*`) | Read once, then kept. Made if missing, with two separate inserts. | The key never changes once stored. Two processes making it at the same moment could store one process's private key with the other's public key. | stale-ok | Background | Rust reads the key and never makes it until push moves. Make it in one transaction then. |
+| S19 | `library/LibrarySetup.kt:59-77`, `Main.kt:308-313`, `admin/AdminRoutes.kt:251-265`, `providers/AccountRoutes.kt:287-300`, `LibrarySetup.accounts` | Readers' AI routes. Whether readers' OpenCode (OpenRouter) is offered is fixed when they are built. | `server_setting` (`ai.reader_opencode`) | Built at start. Rebuilt only after Kotlin's own `PUT /api/v2/admin/settings`. | If Rust turns readers' OpenCode off, Kotlin keeps offering and running it until it restarts. The Claude and Codex switches are read on every request and aren't affected. | **breaks** (owner's AI switch) | Intelligence | Keep `PUT /api/v2/admin/settings` in Kotlin until M8, or hook `accounts`. |
+| S20 | `intelligence/AiTaskStore.kt:63-69`, `install/Installation.kt:71-73` | Nothing kept: on first use, every `queued` or `running` task is marked failed with `server_restarted` | `ai_task` | Runs once, lazily, the first time a request or job uses AI tasks | Kotlin's first AI use fails every task Rust is running, and Rust's start would fail Kotlin's. Home editions use AI tasks too, so this can happen before M8. | **breaks** (tasks reported failed) | Intelligence, background | Limit the sweep to tasks this process started (a boot ID column), or move it to the front door's start, before Kotlin starts. |
+| S21 | `intelligence/AiTaskStore.kt:60-91, 118-231, 447`, `live`, `events`, `trails` | Each running task's work, for Stop; the event flow behind `GET /api/v2/me/ai/tasks/events`; reasoning and tool calls not yet taken by a thread | `ai_task` (written through) | In memory. Each update writes the whole row from the in-memory copy. | Never persisted. The stream only carries tasks this process runs. If the other process writes the same task row, the next update here overwrites it. | memory-only | Intelligence | Move every task producer and the stream in one build. |
+| S22 | `intelligence/AiThreadStore.kt:96, 245`, `writing` | The answer being written in each thread, for Stop and for one answer at a time | `ai_thread`, `ai_message` | In memory | Never persisted. If both processes answer in one thread, it gets two answers at once. | memory-only | Intelligence | Move thread routes with the tasks. |
+| S23 | `intelligence/StudyOperations.kt:19-110`, `entries`, a per-process key; `library/Library.kt:3434-3448`, `studyCache` | Short-lived study tickets (two minutes) sealed with a key made at start; up to 48 reusable study drafts | `ai_operation`, `ask_history`, `voice_bookmark_turn` and the study tables they guard | Cleared by `clearStudyMemory`, which `DELETE /api/v2/me/books/{id}`, `DELETE /api/v2/me/ask-history` and `DELETE /api/v2/me` call | Tickets are memory-only, so prepare, run, restore and operation routes must stay in one process. If Rust deletes a book's data or a profile, Kotlin keeps the tickets and drafts made from it. Work in progress can still finish, and a cached draft can be served again. | **breaks** (deleted data kept) | Intelligence, library, accounts | Move study operations together. Until M8, Rust calls hook `study` with the reader, and the book where there is one, whenever it runs one of those three deletes. |
+| S24 | `providers/ReaderProviders.kt:81-83, 116-212, 277-307`, `flows`, `handoffs`, `running` | Readers' AI sign-ins under way, one-use QR references for a TV, and one task per reader per provider | None | In memory, with expiry times | Never persisted. A sign-in or QR reference started in one process can't be finished in the other. | memory-only (security) | Intelligence | Move all AI sign-in routes together. |
+| S25 | `providers/DeviceCode.kt:147-153, 347`, `refreshing` and the one-minute refresh | One refresh at a time per reader, so a rotated refresh token is used once | The reader's vault | In memory | Two processes refreshing one reader's token use it twice. The provider refuses the second, and the reader must sign in again. Not used in production today; it applies once a device-code provider is listed. | **breaks** (sign-in lost) | Intelligence | Exactly one process refreshes. Move with intelligence. |
+| S26 | `providers/CodexProvider.kt:101-121`, `listed`, `steps`; `shared/intelligence/src/main/kotlin/wordperch/intelligence/claude/Claude.kt:340, 376`, `locks` | The models Codex listed for each reader; one Codex step at a time per reader; one writer of a reader's Claude volume | None (container volumes) | In memory | Never persisted. If both processes run agents, two steps can use one reader's volume at once. | memory-only | Intelligence | Move the agent providers together. |
+| S27 | `mcp/TurnTokens.kt:72-113`, `mcp/Mcp.kt:287`, `grants` | Bearer tokens for one chat turn's tools; revoking them | None | In memory by design: a restart revokes them all | Never persisted. `/mcp` refuses a token minted by the other process. Not minted in production today; it applies once #215 connects chat turns. | memory-only (security) | Intelligence | Move `/mcp` and the chat engine together, with the `agents` bucket. |
+| S28 | `providers/AgentClaude.kt:40-47`, `AgentRuns`; `shared/intelligence/src/main/kotlin/wordperch/intelligence/sandbox/ImageUpdates.kt:42-44`; `shared/intelligence/src/main/kotlin/wordperch/intelligence/sandbox/EgressSupervisor.kt:70-72` | Each agent program's last runs, image update results and egress proxies | None (the image ledger file and the container engine) | In memory | Never persisted. Admin's agent status only shows this process's runs. The image ledger file is read, changed and written under an in-process lock only. | memory-only | Intelligence | Move the agent runtime as a whole. `AgentRuntime.sweep()` (`shared/intelligence/src/main/kotlin/wordperch/intelligence/sandbox/AgentRuntime.kt:313`) removes every WordPerch container; nothing calls it today, and no process may call it while the other runs agents. |
+| S29 | `services/plugin-host/src/main/kotlin/wordperch/plugin/host/PluginHost.kt:69-79, 114-139`, `loaded`, `known`, `failures`; `plugins/PluginProviders.kt:115-133`, `PluginProviderSource.current` | The running plugins, their granted permissions, and the reading providers they add | `plugin_installation` | Reconciled at start, when the plugins folder changes, and after Kotlin's own admin calls | If Rust disables a plugin or changes its permissions, Kotlin keeps it running with the old grants. | **breaks** (security) | Plugins | Keep `/api/v2/admin/plugins` in Kotlin until M9. M9 moves the host, its admin routes and the providers together. |
+
+## By route group
+
+### Accounts and sign-in (M4)
+
+**Move together:**
+- `POST /api/v2/auth/kavita` with the `reader-sign-in` bucket;
+- provider sign-in, its callback and back-channel logout, with the `oidc-sign-in` bucket;
+- the owner's sign-in settings, `/api/v2/admin/sign-in*` (S1);
+- the `ProviderSessions` round (S3): stop Kotlin's loop in the same build;
+- display pairing, with its own `display-pairing` bucket (S4);
+- `POST /api/v2/me/export-link` with `GET /api/v2/me/export` (S11).
+
+**Hooks:**
+- `identity` (S1), only if any admin sign-in route stays in Kotlin;
+- `study` (S23), if `DELETE /api/v2/me` moves before M8.
+
+Keep `PUT /api/v2/admin/settings` in Kotlin, or hook `accounts` (S19).
+
+Sessions, owner sessions, TVs, API keys, agent tokens, app passwords and permissions are read from the database on every request. They need nothing.
+
+### Library and reading (M5)
+
+**Move together:**
+- catalogue syncs (S7), with a Kotlin switch that stops them;
+- Home for readers and TVs, and the works split (S6);
+- library setup and admin (S5);
+- the member account routes (S8);
+- shared reading for web and TV, and reading evidence (S10);
+- `POST /api/v2/highlights/export-link` with `GET /api/v2/highlights/export` (S11).
+
+**Hooks:**
+- `library` (S5), always: Kotlin's `Library` keeps serving the later groups;
+- `catalog` (S6), while any Kotlin route still reads the snapshot;
+- `study` (S23), when `DELETE /api/v2/me/books/{id}` moves;
+- the shared boot ID (S10).
+
+### Book formats (M6)
+
+**Move together:**
+- prepare and its reuse (S12);
+- placing, prefetching and evicting originals (S13);
+- the `pdf_pages` job kind (S14);
+- `POST /api/v2/editions/{edition}/content-link` with `GET …/content` (S11).
+
+No hook.
+
+### Background services (M7)
+
+**Before anything else**, the job queue needs to record which process claimed each run (S14).
+
+**Move together, each loop to exactly one process:**
+- the push round (S15), with the VAPID key (S18);
+- the automation round (S16);
+- Home editions (S17);
+- the `backup` job kind;
+- OPDS with its `reading-apps` bucket (S4).
+
+The study and metadata workers already claim rows with a fence and a lease, and the expiry sweep is safe to run twice. They need nothing.
+
+### Intelligence (M8)
+
+**Move together in one build:**
+- AI tasks, their stream and the startup sweep (S20, S21);
+- threads (S22);
+- study operations and drafts (S23);
+- readers' AI sign-ins and routes (S19, S24, S25);
+- agent providers and the agent runtime (S26, S28);
+- `/mcp` with the `agents` bucket (S27);
+- study operation polling with its bucket (S4);
+- `PUT /api/v2/admin/settings`.
+
+The AI tasks that Home editions record (S20, S21) must follow whichever process runs them.
+
+AI usage limits (`ai_operation`) are checked and recorded in one transaction. They need nothing.
+
+### Plugins (M9)
+
+**Move together:** the plugin host, `/api/v2/admin/plugins`, plugin routes and plugin reading providers (S29). Plugin storage is read from the database on every call.
+
+## Checked, with no state to share
+
+These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.
+
+The SQLite connection pool keeps only connections returned outside a transaction, so none holds an old read snapshot.
+
+**Write coordination.** Kotlin queues its own writes behind `Store.writer` (`install/Installation.kt:69`). Against Rust's writes, only `BEGIN IMMEDIATE` and the 5-second busy timeout apply. A Rust write that holds the lock longer makes a Kotlin request fail with `storage_unavailable`. Keep Rust's write transactions short.
+
+## Process-local state not taken from the database
+
+These need no hook, but the Rust port must know about them:
+
+- **Book content.** Chapter markup, PDF layouts and EPUB formats (`library/Library.kt:1524, 1562, 1604`) are keyed by the file's digest, so they never go stale.
+- **Upstream data.** Kavita writers have a 6-hour timer (`library/Library.kt:272`). OpenRouter's model list also has a 6-hour timer (`intelligence/OpenRouterModels.kt:33-34`).
+- **The sign-in wall.** `library/Showcase.kt:20` loads `index.json` once at start. Two processes adding covers to the same folder can overwrite each other's slots. Move the cover-recording route with its wall routes.
+- **Small per-process values.**
+  - Release information (`release/ReleaseRoutes.kt:21-31`);
+  - model reviews (`providers/ModelReviews.kt:34`);
+  - the APNs provider token (`push/Relay.kt:42`);
+  - the local model gate (`providers/OllamaProvider.kt:82`);
+  - per-socket voice state (`providers/VoiceRoutes.kt:156-161`, `plugins/api/src/main/kotlin/wordperch/plugin/api/Actions.kt:20-21`).
+
+## Recommended order and hooks
+
+1. **M3: the plumbing first.** No cache depends on the routes M3 serves. Add three things M4 onwards need:
+   - **a shared boot ID** that the front door passes to the Kotlin child (S10, S20);
+   - **an invalidate route** on Kotlin's loopback port only, `POST /internal/invalidate`. It is authenticated by a secret the front door makes at each start and passes in the environment, and the front door never passes `/internal/` through. Its scopes:
+     - `identity`: `IdentityProvider.reload()`;
+     - `library`: rebuild `LibrarySetup.active`;
+     - `catalog`: raise `Catalog.version`;
+     - `accounts`: `LibrarySetup.refreshAccounts()`;
+     - `study`: `clearStudyMemory(reader, book)`;
+     - `plugins`: `PluginHost.reconcile()`;
+   - **single-runner switches** for Kotlin's background work, on by default:
+     - the provider session round (S3);
+     - catalogue syncs (S7);
+     - the job queue (S14);
+     - push (S15) and automations (S16);
+     - Home editions (S17);
+     - the AI task sweep (S20);
+     - the device-code refresh (S25).
+
+   `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
+2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.
+3. **M4 has the highest security weight:** S1, S3 and the sign-in buckets. Move sign-in, provider sessions and the owner's sign-in settings in one build.
+4. **M5 depends on S5, S6, S7 and S10.** Call hook `library` after every change. Move catalogue syncs and Home together, and use the shared boot ID.
+5. **M7 starts with the job queue's claim record (S14),** then moves each loop.
+6. **M8 moves Intelligence as one piece.** Until then, `PUT /api/v2/admin/settings` stays in Kotlin (S19), and the three deletes call hook `study` (S23).
+7. **M9 moves the plugin host whole (S29).**
+
+**The top risks:**
+- S3: refresh tokens spent twice sign people out;
+- S1: a stale provider setup grants owner access;
+- S29: a disabled plugin keeps running;
+- S19: the owner's OpenCode switch is ignored;
+- S14: jobs run twice;
+- S6 and S7: a stale or damaged catalogue;
+- S10: shared reading resets;
+- S20: AI tasks reported failed;
+- S23: deleted data kept in study memory.

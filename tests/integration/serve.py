@@ -1,0 +1,147 @@
+"""Start a disposable WordPerch server with the fixture library, for tools that drive it from outside.
+
+    python3 tests/integration/serve.py --out server.json [--server kotlin|rust]
+    python3 tests/integration/serve.py --out pair.json --pair kotlin,rust
+
+It prepares the same synthetic install as tests/integration/flutter_contract.py: the Kavita stand-in, a claimed
+installation, an owner, a reader with one prepared book and confirmed reading. It then writes a descriptor and
+keeps the server running until it receives SIGTERM or SIGINT, or its standard input closes.
+
+With --pair, the prepared state is copied (SQLite's backup API, plus the key, assets and plugins) and a second
+server is started on the copy, so both begin from identical data with the same sessions. The descriptor lists
+both. This is how crates/wordperch-conformance compares the Kotlin and Rust servers (#262).
+
+The descriptor (JSON):
+    {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms"}...], "owner_cookie", "reader_cookie",
+     "book", "kavita"}
+startup_ms runs from starting the process to its first ready health check.
+Cookies are `name=value` pairs. Everything is disposable and synthetic; no real account is involved.
+"""
+from argparse import ArgumentParser
+from pathlib import Path
+import json
+import os
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flutter_contract import reading_server  # noqa: E402
+from intelligence_demo import ROOT, stop  # noqa: E402
+from kavita_contract import WordPerch  # noqa: E402
+
+KINDS = ("kotlin", "rust")
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def server_for(kind, kotlin, env):
+    """The executable and environment that run a server of [kind] on a prepared state copy."""
+    env = dict(env)
+    if kind == "kotlin":
+        env.pop("WORDPERCH_KOTLIN_SERVER", None)
+        return kotlin, env
+    rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
+    if not rust.is_file():
+        sys.exit("serve: set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)")
+    env["WORDPERCH_KOTLIN_SERVER"] = str(kotlin)
+    return rust, env
+
+
+def ready(wp, process, seconds=120):
+    """Waits for the first answer, checking every 20 ms so the start-up time is measured closely."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("serve: the server exited while starting")
+        try:
+            wp.request("setup/status")
+            return
+        except OSError:
+            time.sleep(.02)
+    raise TimeoutError("serve: the server did not start")
+
+
+def copy_state(source: Path, target: Path):
+    """An identical copy of a running install's state: a consistent database snapshot and its files."""
+    (target / "db").mkdir(parents=True)
+    with sqlite3.connect(source / "db/wordperch.sqlite3") as live, \
+            sqlite3.connect(target / "db/wordperch.sqlite3") as copy:
+        live.backup(copy)
+    for name in ("assets", "plugins"):
+        if (source / name).is_dir():
+            shutil.copytree(source / name, target / name, symlinks=True)
+    shutil.copy2(source / "key", target / "key")
+
+
+def main():
+    parser = ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
+    parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER", "kotlin"))
+    parser.add_argument("--pair", help="two kinds to compare, for example kotlin,rust or kotlin,kotlin")
+    arg = parser.parse_args()
+    kinds = arg.pair.split(",") if arg.pair else [arg.server]
+    if len(kinds) not in (1, 2) or any(k not in KINDS for k in kinds):
+        parser.error("--pair takes two of: " + ", ".join(KINDS))
+
+    done = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: done.set())
+    threading.Thread(target=lambda: (sys.stdin.read(), done.set()), daemon=True).start()
+
+    # The install is prepared by the shared fixture, always on Kotlin so every side starts from the same migrations.
+    # Its server is then stopped, the state copied while nothing writes to it, and every server started the same way,
+    # so their start-up times compare.
+    os.environ.pop("WORDPERCH_TEST_SERVER", None)
+    with reading_server(flutter=True, owner=True) as (wp, book, _):
+        tmp, env, kavita = wp.state, wp.env, wp.env["WORDPERCH_KAVITA_URL"]
+        stop(wp.process)
+        plans = []
+        for index, kind in enumerate(kinds):
+            if index == 0:
+                plans.append((kind, tmp, int(env["WORDPERCH_PORT"]), env))
+                continue
+            state = tmp / f"copy{index}"
+            copy_state(tmp, state)
+            port = free_port()
+            plans.append((kind, state, port, dict(
+                env, WORDPERCH_STATE_DIR=str(state / "db"), WORDPERCH_ASSETS_DIR=str(state / "assets"),
+                WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
+                WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))))
+        servers, processes = [], []
+        try:
+            for index, (kind, state, port, run_env) in enumerate(plans):
+                executable, run_env = server_for(kind, wp.server, run_env)
+                started = time.monotonic()
+                process = subprocess.Popen([executable], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                processes.append(process)
+                other = WordPerch(port)
+                other.origin = f"http://127.0.0.1:{port}"
+                ready(other, process)
+                startup_ms = round((time.monotonic() - started) * 1000)
+                servers.append(dict(describe(kind, other.origin, state, index), pid=process.pid, startup_ms=startup_ms))
+            arg.out.write_text(json.dumps({
+                "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
+                "book": book, "kavita": kavita}, indent=2) + "\n")
+            print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers)}; descriptor {arg.out}", flush=True)
+            done.wait()
+        finally:
+            for process in processes:
+                stop(process)
+
+
+def describe(kind, origin, state, index):
+    return {"name": f"{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3")}
+
+
+if __name__ == "__main__":
+    main()

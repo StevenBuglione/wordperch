@@ -122,6 +122,24 @@ Describe one with a `WebSocket` in `crates/wordperch-api/src/operations/`, and i
 
 **Checking real replies.** `tests/integration/flutter_contract.py` records every JSON reply of the Dart probe against a disposable Kotlin server. `tool/wire_check.dart` then decodes each one with its generated model, so the contract stays true to what the server sends. Set `WORDPERCH_WIRE_LOG` to a file to record the replies of any integration script that uses `kavita_contract.WordPerch`.
 
+## Conformance and comparison
+
+`crates/wordperch-conformance` says what any WordPerch server must do, through HTTP only. Each scenario (health, refusals and their `{code}` shape, cross-site writes, accounts, catalog and search, opening a book, bookmarks, owner pages, sessions) runs against a disposable install, and every reply is checked against the contract's JSON Schemas as it arrives. A field the server sends as `null` that the contract forbids, a status the contract doesn't list, or a `/api/` route the contract doesn't have is a failure.
+
+```bash
+python3 tests/integration/conformance.py                         # the suite against Kotlin
+python3 tests/integration/conformance.py --server rust           # against Rust (M3 onwards)
+python3 tests/integration/conformance.py --compare kotlin,rust   # the differential comparison
+python3 tests/integration/conformance.py --load 30 --workers 8   # latency, throughput and memory, as JSON
+```
+
+The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstation).
+
+- **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book), always on Kotlin so both sides start from one set of migrations. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor with their origins, databases, process ids and start-up times. Use it directly to drive servers from another tool.
+- **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table. Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are. Times are replaced by keys and columns that name a time, and encrypted or random values are compared by presence only. Flyway's history and FTS shadow tables are skipped. The main gate runs `--compare kotlin,kotlin` through `tools/dev/rust-gate conformance`, which keeps the comparison free of false differences; from M3 it compares Kotlin with Rust.
+- **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (the Rust front door and its Kotlin child count as one). The Kotlin baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
+- **Contract coverage.** Kotlin's `ContractCoverageTest` also checks nulls: Ktor writes every property, so a schema must allow `null` wherever the Kotlin property is nullable. Schemas named differently from their Kotlin class (`Home` is `DisplayCinemaHome`) are matched by their set of properties.
+
 ## WordPerch Preview
 
 `tools/release/preview` builds, switches and verifies the numbered Preview builds that every milestone ships, for the web PWA and the BRAVIA app:

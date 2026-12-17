@@ -16,10 +16,21 @@ publish = false
 # are managed by hakari.
 
 ### BEGIN HAKARI SECTION
+[dependencies]
+hashbrown = { version = "0.17" }
+memchr = { version = "2" }
+serde = { version = "1", features = ["alloc", "derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+
 [build-dependencies]
+hashbrown = { version = "0.17" }
+memchr = { version = "2" }
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
-syn = { version = "3", features = ["full"] }
+serde = { version = "1", features = ["alloc", "derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit"] }
+syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["full"] }
 
 ### END HAKARI SECTION
 

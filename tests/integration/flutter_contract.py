@@ -52,6 +52,9 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
                                      open_book=lambda b: wp.request(f"books/{b}/prepare", method="POST", session=reader)[0])
             if setup_data is not None:
                 setup_data(tmp / "db" / "wordperch.sqlite3", book)
+            # For tools that drive the prepared server from outside (tests/integration/serve.py).
+            wp.state, wp.env, wp.server, wp.process = tmp, env, server, process
+            wp.owner_session, wp.reader_session = owner_session, reader
             yield (wp, book, owner_session) if owner else (wp, book)
         finally:
             stop(process)

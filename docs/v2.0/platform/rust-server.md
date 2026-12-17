@@ -19,6 +19,8 @@ The port is gradual, behind a Rust front door.
 - **The front door (M3).** From M3, the `wordperch` Rust binary is the only process that listens. It serves the routes it implements. It starts the unchanged Kotlin server as a child on a loopback port and passes every other request through, including NDJSON streams and the voice WebSocket.
 - **The database.** Both processes share the SQLite database in WAL mode, with `BEGIN IMMEDIATE` and a busy timeout.
 - **Moving routes.** Groups of routes move to Rust one milestone at a time. Each move is checked by the conformance suite and the Kotlin-versus-Rust differential runner, and ships as a numbered WordPerch Preview build.
+- **Shared state.** [State the Kotlin server keeps in memory](rust-server-shared-state.md) lists what must move with each group and the hooks Rust calls to keep Kotlin consistent.
+- **Performance.** The Kotlin server's start-up, memory and latency under a reader's load are recorded in [rust-baseline.md](rust-baseline.md), measured with `tests/integration/conformance.py --load`; each milestone is compared with it.
 - **The switchover (M10).** The Kotlin child is removed when nothing is passed through any more.
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.

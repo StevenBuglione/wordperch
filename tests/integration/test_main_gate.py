@@ -50,6 +50,12 @@ exec "$@"
         self.write("tools/dev/gradlew", """#!/usr/bin/env bash
 if [[ ${SIMULATE:-} != gradle-empty ]]; then echo 'BUILD SUCCESSFUL in 1s'; fi
 """)
+        # The Rust checks and the conformance suite (tools/dev/rust-gate [conformance]).
+        self.write("tools/dev/rust-gate", """#!/usr/bin/env bash
+set -eu
+echo "rust${1:+-$1}" >>../steps
+if [[ ${SIMULATE:-} == rust${1:+-$1} ]]; then exit 1; fi
+""")
         for stage, output in (("review", ""), ("reader", "reader/main.dart.js"), ("native", "native/android/reader.apk")):
             self.write("tools/dev/flutter-" + stage, f"""#!/usr/bin/env bash
 set -eu
@@ -95,7 +101,8 @@ fi
         self.assertEqual((self.home / "commands").read_text().splitlines(),
                          ["tools/dev/gradlew --continue check :apps:web-kmp:verifyWebDistribution "
                           ":apps:android:assembleDebug", "tools/dev/flutter-gate", "tools/dev/flutter-gate"])
-        self.assertEqual((self.home / "steps").read_text().splitlines(), ["review", "reader", "native"] * 2)
+        self.assertEqual((self.home / "steps").read_text().splitlines(),
+                         ["rust", "review", "reader", "native", "rust-conformance"] * 2)
 
     def test_failed_or_missing_client_checks_cannot_reuse_gradle_success(self):
         for failure in ("truncated", "gradle-empty", "review", "reader", "native",
