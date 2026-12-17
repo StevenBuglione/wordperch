@@ -137,7 +137,12 @@ internal class Catalog(
             // Kept only for a run in this process; another process's run finds the key itself.
             if (runs) pending[principal] = SyncInputs(key, libraries, restricted)
             // A sync already waiting or held back by the owner stays as it is.
-            queue.submit(CatalogSyncKind.ID, subject(principal), "Sync the library", principal)
+            // When the front door runs the syncs, nothing here knows one is under way, as `pending` does above: one
+            // that ends between reading its state and this submit would be queued again. While the state said one was
+            // under way, a job that finished since holds the next back, checked in the submit's own transaction.
+            val underWay = last == null || (last.failure == null && (last.finishedAt == null || last.startedAt > last.finishedAt))
+            val unless = if (!runs && !upgraded && underWay && freshSeconds > 0) freshSeconds else null
+            queue.submit(CatalogSyncKind.ID, subject(principal), "Sync the library", principal, unlessFinishedWithin = unless)
             return
         }
         // Claimed atomically: two requests at once must not both sync, since each sync removes the series it

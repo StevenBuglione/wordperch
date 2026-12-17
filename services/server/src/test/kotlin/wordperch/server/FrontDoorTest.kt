@@ -382,6 +382,38 @@ class FrontDoorTest {
         queue.close()
     }
 
+    /** A sync the front door finishes while a request reads its state, as under way, isn't queued again by that request. */
+    @Test fun withCatalogSyncRunsOffASyncThatJustEndedIsNotQueuedAgain() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val connection = store.transaction { installSource(it, 1, "https://kavita.example.test", null) }.id
+        val provider: LibraryProvider = InMemoryLibraryProvider(ids = ContractIds.TEXT)
+        fun jobs() = store.dataSource.connection.use { db ->
+            db.createStatement().use {
+                it.executeQuery("SELECT group_concat(state, ',') FROM (SELECT state FROM server_job WHERE kind='catalog_sync' ORDER BY created_at, rowid)")
+                    .use { r -> r.next(); r.getString(1) }
+            }
+        }
+        val queue = wordperch.server.jobs.Jobs(store, elsewhere = KotlinRunners.elsewhere(setOf(KotlinRunner.CATALOG_SYNC_RUNS)))
+        queue.start()
+        Catalog(store, provider, connection, Clock.systemUTC(), runs = false).use { catalog ->
+            catalog.jobs = queue
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals("queued", jobs())
+            // The front door ran it: its job has ended, but no finished sync is recorded, as a request that read the
+            // state just before the sync's last write finds it.
+            val now = Clock.systemUTC().instant().epochSecond
+            store.transaction { db -> db.createStatement().use { it.executeUpdate("UPDATE server_job SET state='done', finished_at=$now") } }
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals("done", jobs(), "The sync that just ended isn't queued again")
+            // Once that job is long past, a sync that never recorded its end is queued again.
+            store.transaction { db -> db.createStatement().use { it.executeUpdate("UPDATE server_job SET finished_at=1") } }
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals("done,queued", jobs())
+        }
+        queue.close()
+    }
+
     /** A restart with either catalogue switch off leaves the front door's running sync alone, and still puts back its own kinds. */
     @Test fun withCatalogSyncRunsOffARestartLeavesTheFrontDoorsSyncRunning() {
         for (off in listOf(KotlinRunner.CATALOG_SYNC_RUNS, KotlinRunner.CATALOG_SYNC)) {

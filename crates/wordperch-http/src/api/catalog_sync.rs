@@ -413,9 +413,19 @@ async fn sync_now(
     catalog_write(api, move |tx| Ok(sync::totals(tx, &p, &c, total, fresh)?)).await?;
     progress(api, run, fresh, total).await?;
     read_again(api, kavita, connection, principal, key, &listed, &stale, run).await?;
-    let (c, p, l) = (connection.to_owned(), principal.to_owned(), libraries.to_vec());
+    let (c, p, l, r) = (
+        connection.to_owned(),
+        principal.to_owned(),
+        libraries.to_vec(),
+        run.clone(),
+    );
     catalog_write(api, move |tx| {
-        Ok(sync::finish(tx, &p, &c, generation, restricted, &l, now())?)
+        let now = now();
+        sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
+        // The job ends in the same write: a request between the two would find the sync neither under way nor
+        // finished and queue another, which Kotlin's in-process `pending` prevents when it runs the syncs itself.
+        wordperch_jobs::finish(tx, &r, "done", None, now)?;
+        Ok(())
     })
     .await?;
     tracing::info!(series = listed.len(), again = stale.len(), "Catalog sync finished");
