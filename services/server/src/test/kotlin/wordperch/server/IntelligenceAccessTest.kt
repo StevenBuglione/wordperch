@@ -25,6 +25,8 @@ internal class IntelligenceFixture(
     private val comparisons: Boolean = false,
     /** The front door's preparation, as its `originals` switch gives it (#266). */
     private val rustPrepare: wordperch.server.frontdoor.RustPrepare? = null,
+    /** Whether the library runs models, as `intelligence-runs` leaves it (#268). */
+    private val runsModels: Boolean = true,
 ) : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val origin = URI("http://127.0.0.1:${http.address.port}")
@@ -106,7 +108,7 @@ internal class IntelligenceFixture(
             }
         }
         library = Library(store, source, origin, cipher, false, java.nio.file.Files.createDirectories(root.resolve("staging")), comparisons = comparisons,
-            rustPrepare = rustPrepare)
+            rustPrepare = rustPrepare, runsModels = runsModels)
         allow(true)
     }
     /** Reopen the same files without replaying setup or resetting the transport counters. */
@@ -114,7 +116,7 @@ internal class IntelligenceFixture(
         library.close()
         store = Store(root.resolve("db"), root.resolve("assets"))
         library = Library(store, source, origin, readKey(root.resolve("fixture.tink")), false, root.resolve("staging"),
-            comparisons = comparisons, rustPrepare = rustPrepare)
+            comparisons = comparisons, rustPrepare = rustPrepare, runsModels = runsModels)
     }
     fun allow(enabled: Boolean, target: LocalReadingProvider = provider) = store.transaction {
         changeProviderGrant(it, source.id, "one", target.profile, LocalProviderGrantUpdate(enabled), 1)

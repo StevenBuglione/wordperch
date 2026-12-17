@@ -75,6 +75,13 @@ internal enum class KotlinRunner(val id: String) {
      * This process's round still sends to plugin hooks, which stay with the plugin host until M9.
      */
     AUTOMATION_SENDS("automation-sends"),
+    /**
+     * Every model and agent run (#268, M8): this process builds no agent runtime, egress proxy or image updates, starts
+     * no model call, agent container, sign-in or voice session, and sweeps no AI task at start (as `ai-sweep`). A request
+     * that still arrives here, with an API key or while the front door switches, is refused with its provider's
+     * `*_unavailable` code. The front door sets it once it runs Intelligence itself (S9); until then it never does.
+     */
+    INTELLIGENCE_RUNS("intelligence-runs"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */
@@ -96,6 +103,23 @@ internal object KotlinRunners {
 
     /** Whether this process runs [runner]: true unless `WORDPERCH_KOTLIN_OFF` names it. */
     fun runs(runner: KotlinRunner): Boolean = runner !in off
+
+    /** Whether this process runs models and agent programs: not with `intelligence-runs` off (#268). */
+    fun runsIntelligence(off: Set<KotlinRunner>): Boolean = KotlinRunner.INTELLIGENCE_RUNS !in off
+
+    /** Whether this process sweeps AI tasks at start (S20): not with `ai-sweep` off, nor with `intelligence-runs`. */
+    fun sweepsAiTasks(off: Set<KotlinRunner>): Boolean = KotlinRunner.AI_SWEEP !in off && runsIntelligence(off)
+
+    /**
+     * The code a model run is refused with while `intelligence-runs` is off: its provider's own `*_unavailable`, so a
+     * client says the provider isn't reachable now, as it does when the provider is down. [account] is the reader's
+     * account route's id (`openrouter`, `claude`, `codex`), or null for a model this server runs itself.
+     */
+    fun runRefusal(account: String?): String = when (account) {
+        null -> "local_provider_unavailable"
+        "openrouter", "claude", "codex" -> "${account}_unavailable"
+        else -> "provider_unavailable"
+    }
 
     /**
      * The jobs another process runs when [off] is switched off here (S14), by kind: an SQL condition on a `server_job`

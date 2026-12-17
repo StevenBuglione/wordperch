@@ -61,7 +61,7 @@ internal class AiTaskStore(
      * Whether this process marks every queued or running task failed when it first opens the tasks. Off when the front
      * door runs that sweep before starting this server (S20), so it doesn't fail the tasks the front door runs.
      */
-    sweep: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.AI_SWEEP),
+    sweep: Boolean = wordperch.server.frontdoor.KotlinRunners.sweepsAiTasks(wordperch.server.frontdoor.KotlinRunners.off),
 ) {
     private val json = Json { encodeDefaults = false; ignoreUnknownKeys = true }
     private val steps = ListSerializer(AiStep.serializer())

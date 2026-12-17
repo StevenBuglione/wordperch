@@ -284,20 +284,14 @@ private fun run(args: Array<String>) {
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
     )?.let { wordperch.server.auth.OpenIdConnect(it) }
-    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99).
-    setup.homeModel = localProvider?.ollama?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
-    // Each agent program's egress proxy, started when first needed and kept healthy (#176).
-    val agentEgress = wordperch.server.providers.AgentEgress.system(env)
-    // Agent images are checked once a day and updated only while idle, or only on request (#154).
-    val agentImages = wordperch.server.providers.AgentImages.system(env, state) { runtime ->
-        wordperch.server.providers.AgentImages.builtInPlans(runtime, env,
-            wordperch.server.providers.AgentEgress.lazyImage { wordperch.intelligence.sandbox.PrepareImage.bundled(runtime) },
-            { program -> agentEgress.url(program) })
-    }
-    // Readers' Claude runs only in the agent runtime, from its verified image and behind its proxy (#175).
-    val agentRuns = wordperch.server.providers.AgentRuns()
-    // Every agent program shares one host: the engine, the readers' volume key, the helper image and the run log.
-    val agentHost = wordperch.server.providers.AgentHost.system(env, state, agentImages, agentEgress, agentRuns)
+    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99), and only
+    // while this process runs models (`intelligence-runs`, #268).
+    setup.homeModel = localProvider?.ollama?.takeIf { KotlinRunners.runsIntelligence(KotlinRunners.off) }
+        ?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
+    val agentHost = agentHost(env, state, KotlinRunners.off)
+    val agentEgress = agentHost.egress
+    val agentImages = agentHost.images
+    val agentRuns = agentHost.runs
     val claude = agentHost.claude()
     // A reader's own AI accounts (#191): off unless the operator lists them, and only providers that qualified. Each
     // runs only the tasks the reader chose it for, with its sign-in in Settings (#101) and its keys in the vault.
@@ -336,6 +330,29 @@ private fun run(args: Array<String>) {
         (agentEgress as? AutoCloseable)?.close()
         setup.active?.close()
     }
+}
+
+/**
+ * The agent runtime every agent program shares: the engine, the readers' volume key, the helper image, each program's
+ * egress proxy (#176), image updates (#154) and the run log. With `intelligence-runs` off (#268) none of it is built:
+ * no engine is asked anything, no proxy or update starts, and every agent run, sign-in and voice session is refused.
+ */
+internal fun agentHost(env: Map<String, String>, state: java.nio.file.Path, off: Set<KotlinRunner>): wordperch.server.providers.AgentHost {
+    // Readers' Claude runs only in the agent runtime, from its verified image and behind its proxy (#175).
+    val agentRuns = wordperch.server.providers.AgentRuns()
+    if (!KotlinRunners.runsIntelligence(off)) {
+        val images = wordperch.server.providers.AgentImages.none(wordperch.server.providers.AgentImages.schedule(env))
+        return wordperch.server.providers.AgentHost(null, images, wordperch.server.providers.AgentEgress.none(), agentRuns)
+    }
+    // Each agent program's egress proxy, started when first needed and kept healthy (#176).
+    val agentEgress = wordperch.server.providers.AgentEgress.system(env)
+    // Agent images are checked once a day and updated only while idle, or only on request (#154).
+    val agentImages = wordperch.server.providers.AgentImages.system(env, state) { runtime ->
+        wordperch.server.providers.AgentImages.builtInPlans(runtime, env,
+            wordperch.server.providers.AgentEgress.lazyImage { wordperch.intelligence.sandbox.PrepareImage.bundled(runtime) },
+            { program -> agentEgress.url(program) })
+    }
+    return wordperch.server.providers.AgentHost.system(env, state, agentImages, agentEgress, agentRuns)
 }
 
 /** The voice preview runs only on a standalone numeric-loopback reader: no public origin, path prefix or

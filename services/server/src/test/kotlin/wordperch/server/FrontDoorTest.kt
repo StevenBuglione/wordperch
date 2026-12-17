@@ -293,7 +293,8 @@ class FrontDoorTest {
         assertEquals(emptySet(), KotlinRunners.parse(" , "))
         assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
         assertEquals(listOf("provider-sessions", "catalog-sync", "catalog-sync-runs", "jobs", "push", "automations", "home-editions",
-            "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs", "backup-runs", "automation-sends"),
+            "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs", "backup-runs", "automation-sends",
+            "intelligence-runs"),
             KotlinRunner.entries.map { it.id })
         val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
         assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
@@ -658,6 +659,60 @@ class FrontDoorTest {
         }
     }
 
+    /**
+     * With `intelligence-runs` off (#268) the front door runs every model call: a conversation's Ask is refused with
+     * its provider's `*_unavailable` code before a task starts, an Ask, word or study elsewhere falls back to the book
+     * alone, nothing reaches the model, no task or receipt is written, and the start-up sweep is off.
+     */
+    @Test fun withIntelligenceRunsOffNoModelRunStarts() = runBlocking {
+        val off = setOf(KotlinRunner.INTELLIGENCE_RUNS)
+        assertFalse(KotlinRunners.runsIntelligence(off))
+        assertTrue(KotlinRunners.runsIntelligence(setOf(KotlinRunner.AI_SWEEP)))
+        assertFalse(KotlinRunners.sweepsAiTasks(off))
+        assertFalse(KotlinRunners.sweepsAiTasks(setOf(KotlinRunner.AI_SWEEP)))
+        assertTrue(KotlinRunners.sweepsAiTasks(emptySet()))
+        assertEquals(listOf("local_provider_unavailable", "openrouter_unavailable", "claude_unavailable", "codex_unavailable",
+            "provider_unavailable"), listOf(null, "openrouter", "claude", "codex", "plugin").map(KotlinRunners::runRefusal))
+        IntelligenceFixture(directory.newFolder().toPath(), runsModels = false).use { f ->
+            suspend fun refused(run: suspend () -> Unit) = assertEquals("local_provider_unavailable",
+                assertFailsWith<ReaderFailure> { run() }.reason)
+            val question = wordperch.server.assistant.AskRequest("Where did Mara leave the key?")
+            refused { f.library.askForReader(f.reader, "book", question, f.models, strict = true) }
+            // Outside a conversation an Ask, a word and a study fall back to the book alone, as when the model is down.
+            f.library.askForReader(f.reader, "book", question, f.models)
+            f.library.wordForReader(f.reader, "book", wordperch.reader.WordRequest("river"), f.models, null)
+            val page = f.library.study(f.reader, false, "book", wordperch.study.StudyRequest("explain", noteId = "none"), f.models).complete()
+            assertFalse(page.blocks.any { it.ai })
+            assertTrue(f.calls.isEmpty(), "Nothing reached the model")
+            f.store.dataSource.connection.use { db ->
+                for (table in listOf("ai_task", "ai_operation")) db.createStatement().use { st ->
+                    st.executeQuery("SELECT count(*) FROM $table").use { r -> r.next(); assertEquals(0, r.getInt(1), table) }
+                }
+            }
+        }
+    }
+
+    /** With `intelligence-runs` off no agent runtime is built: a ready engine is never even asked what it is. */
+    @Test fun withIntelligenceRunsOffNoAgentRuntimeIsBuilt() {
+        val runtime = Path.of("/tmp", "wp-engine-" + UUID.randomUUID().toString().take(8)).also { java.nio.file.Files.createDirectories(it) }
+        try {
+            StandInEngine(runtime.resolve("podman/podman.sock")).use { engine ->
+                val env = mapOf("XDG_RUNTIME_DIR" to runtime.toString())
+                val found = wordperch.intelligence.sandbox.EngineDiscovery.detect(
+                    wordperch.intelligence.sandbox.EngineDiscovery.standard(env = env::get), allowRootful = false)
+                assertTrue(found is wordperch.intelligence.sandbox.EngineStatus.Ready, "The stand-in engine is found: $found")
+                val asked = engine.requests
+                val host = agentHost(env, directory.newFolder().toPath(), setOf(KotlinRunner.INTELLIGENCE_RUNS))
+                assertNull(host.runtime)
+                assertTrue(host.egress.states().isEmpty())
+                assertEquals(asked, engine.requests, "The engine was never asked")
+                assertFailsWith<wordperch.intelligence.sandbox.SandboxRefused> { host.prepare() }
+            }
+        } finally {
+            runtime.toFile().deleteRecursively()
+        }
+    }
+
     @Test fun withDeviceCodeOffNoRefreshSweepRuns() {
         assertNull(DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.DEVICE_CODE)))
         assertEquals(60, DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.JOBS)))
@@ -665,6 +720,39 @@ class FrontDoorTest {
     }
 
     // ---- Helpers ----
+
+    /**
+     * A rootless Podman answering on a Unix socket, as the agent runtime looks for one: `/version` and `/info` only,
+     * one request per connection. It counts what it was asked and runs nothing.
+     */
+    private class StandInEngine(path: Path) : AutoCloseable {
+        private val server = java.nio.channels.ServerSocketChannel.open(java.net.StandardProtocolFamily.UNIX).also {
+            java.nio.file.Files.createDirectories(path.parent)
+            it.bind(java.net.UnixDomainSocketAddress.of(path))
+        }
+        private val count = java.util.concurrent.atomic.AtomicInteger()
+        val requests get() = count.get()
+        private val thread = Thread {
+            while (server.isOpen) {
+                val channel = runCatching { server.accept() }.getOrNull() ?: break
+                channel.use { c ->
+                    val input = java.nio.channels.Channels.newInputStream(c).bufferedReader()
+                    val line = input.readLine().orEmpty()
+                    while (input.readLine()?.isNotEmpty() == true) Unit
+                    count.incrementAndGet()
+                    val body = when {
+                        " /v1.41/version " in line || " /version " in line ->
+                            """{"Version":"5.0.0","ApiVersion":"1.41","Arch":"x86_64","Components":[{"Name":"Podman Engine"}]}"""
+                        else -> """{"SecurityOptions":["name=rootless","name=seccomp"]}"""
+                    }.encodeToByteArray()
+                    val head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+                    java.nio.channels.Channels.newOutputStream(c).apply { write(head.encodeToByteArray() + body); flush() }
+                }
+            }
+        }.also { it.isDaemon = true; it.start() }
+
+        override fun close() { server.close(); thread.join(2_000) }
+    }
 
     /** A small EPUB of one chapter, as a library sends it. */
     private fun epub(): ByteArray = java.io.ByteArrayOutputStream().also { bytes ->

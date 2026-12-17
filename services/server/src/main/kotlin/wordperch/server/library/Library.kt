@@ -143,6 +143,8 @@ internal class Library(
     private val rustPrepare: wordperch.server.frontdoor.RustPrepare? = wordperch.server.frontdoor.RustPrepare.current,
     /** Whether this process queues the drawing of a PDF's pages; the front door draws them when it runs the jobs. */
     private val queuesPages: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.PDF_PAGES_RUNS),
+    /** Whether this process runs models: not once the front door runs them (`intelligence-runs`, #268). */
+    private val runsModels: Boolean = wordperch.server.frontdoor.KotlinRunners.runsIntelligence(wordperch.server.frontdoor.KotlinRunners.off),
 ) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
     /** How every library's IDs read in the API: this one's as they are, another's qualified by its key. */
@@ -3231,6 +3233,8 @@ internal class Library(
         generate: suspend (run: suspend (TaskRequest) -> TaskResult) -> T,
     ): T {
         check(ticket == null || publication == null)
+        // The front door runs every model call (#268): nothing starts here, not even a task or a receipt.
+        if (!runsModels) throw ReaderFailure(wordperch.server.frontdoor.KotlinRunners.runRefusal(choice.account?.id))
         if (choice.capability.task.id != task) throw ReaderFailure("provider_grant_required")
         val operation = operationId ?: java.util.UUID.randomUUID().toString()
         if (!uuidFormat.matches(operation)) throw ReaderFailure("invalid_question")
@@ -3443,6 +3447,8 @@ internal class Library(
             if (text.empty != null) wordperch.server.assistant.AskAnswer(question, upTo = scope.upTo, title = parts.first().title)
             else text
         } else if (strict && choice != null && write != null) {
+            // A conversation's answer is one task: none starts here once the front door runs models (#268).
+            if (!runsModels) throw ReaderFailure(wordperch.server.frontdoor.KotlinRunners.runRefusal(choice.account?.id))
             store.aiTasks.within(grant.id, input.operationId ?: java.util.UUID.randomUUID().toString(), AiTaskKind.ASK,
                 question, book = id, provider = AiTaskProviders.of(choice)) {
                 // In the model's own words where its provider writes prose (#215); a structured answer otherwise.
