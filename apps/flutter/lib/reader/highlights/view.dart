@@ -156,7 +156,7 @@ class HighlightViewState extends State<HighlightView> {
                                     count,
                                   ),
                                 ),
-                                icon: const Icon(Icons.ios_share_outlined),
+                                icon: const WpGlyph(Icons.share_outlined),
                               ),
                           ],
                         ),

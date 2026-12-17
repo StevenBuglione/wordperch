@@ -95,7 +95,7 @@ class _OfflineHome extends State<OfflineHome> {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
         children: [
-          const Icon(Icons.cloud_off_outlined, size: 42),
+          const WpGlyph(Icons.cloud_off, size: 42),
           const SizedBox(height: 16),
           Text(
             context.words.libraryHomeCantReach,

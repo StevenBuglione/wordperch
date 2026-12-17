@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/ui/person_badge.dart';
+import 'package:wordperch_playground/kit.dart' show Press;
 
 import 'library_test.dart' show click, visit;
 import 'review_test.dart' show button;
@@ -12,6 +13,16 @@ void main() {
     expect(StoryMark.from('missing'), StoryMark.book);
     expect(StoryMark.from('quill'), StoryMark.quill);
   });
+
+  testWidgets(
+    'full-width TV rows keep the entire focus ring inside the viewport',
+    (t) async {
+      await visit(t, Display.tv, Destination.xray);
+      expect(t.widget<Press>(button('Mara')).grow, isFalse);
+      await click(t, 'Mara');
+      expect(t.widget<Press>(button('A map that tells time')).grow, isFalse);
+    },
+  );
 
   for (final d in Display.values) {
     testWidgets(

@@ -59,7 +59,7 @@ class LibraryControls extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              Icon(Icons.format_list_bulleted_rounded, size: tv ? 28 : 18),
+              WpGlyph(Icons.format_list_bulleted, size: tv ? 28 : 18),
               if (!narrow) ...[
                 text(
                   sortTitle,

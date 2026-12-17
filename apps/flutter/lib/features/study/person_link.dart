@@ -75,6 +75,7 @@ class PersonLink extends StatelessWidget {
       ),
     ),
     first: d.couch && i == 0,
+    grow: false,
     radius: 20,
   );
 }

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,8 +32,8 @@ class CopyValue extends StatelessWidget {
             excludeFromSemantics: true,
             child: IconButton(
               onPressed: () => copy(context),
-              icon: Icon(
-                Icons.copy_rounded,
+              icon: WpGlyph(
+                Icons.content_copy,
                 semanticLabel: 'Copy ${name.toLowerCase()}',
               ),
             ),

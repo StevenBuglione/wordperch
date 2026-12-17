@@ -186,6 +186,7 @@ class _Biography extends StatelessWidget {
                   ],
                 ),
               ),
+              grow: false,
               radius: 20,
             ),
           if (chapter >= 7) ...[
