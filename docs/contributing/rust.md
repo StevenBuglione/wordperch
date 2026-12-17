@@ -144,7 +144,16 @@ Describe one with a `WebSocket` in `crates/wordperch-api/src/operations/`, and i
 
 ## Conformance and comparison
 
-`crates/wordperch-conformance` says what any WordPerch server must do, through HTTP only. Each scenario (health, refusals and their `{code}` shape, cross-site writes, accounts, catalog and search, opening a book, bookmarks, owner pages, sessions) runs against a disposable install, and every reply is checked against the contract's JSON Schemas as it arrives. A field the server sends as `null` that the contract forbids, a status the contract doesn't list, or a `/api/` route the contract doesn't have is a failure.
+`crates/wordperch-conformance` says what any WordPerch server must do, through HTTP only. Each scenario runs against a disposable install, and every reply is checked against the contract's JSON Schemas as it arrives. A field the server sends as `null` that the contract forbids, a status the contract doesn't list, or a `/api/` route the contract doesn't have is a failure. The scenarios cover:
+
+- health, refusals and their `{code}` shape, cross-site writes, accounts, catalog and search, opening a book, bookmarks, owner pages and sessions;
+- for accounts and sign-in (M4, `src/suite/`):
+  - the claim route's refusals in order, and recovering the owner, which ends every owner session (`recovery.rs`);
+  - a reader cookie deciding before the owner's, signing out, and `capabilities` (`principals.rs`);
+  - a TV's whole pairing, then its removal, its own sign-out and a cancelled code (`pairing.rs`);
+  - Kavita password sign-in, invitations and their refusals and limit, and the setup checklist (`admission.rs`);
+  - the owner's and a reader's API keys, including the key limit and a key refused on key management (`keys.rs`);
+  - last, the `reader-sign-in` bucket running out (`limits.rs`).
 
 ```bash
 python3 tests/integration/conformance.py                         # the suite against Kotlin
@@ -156,8 +165,22 @@ python3 tests/integration/conformance.py --compare kotlin,kotlin --oidc  # also 
 
 The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstation).
 
-- **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book), always on Kotlin so both sides start from one set of migrations. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor with their origins, databases, process ids and start-up times. Use it directly to drive servers from another tool.
-- **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table. Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are. Times are replaced by keys and columns that name a time, and encrypted or random values are compared by presence only. Flyway's history and FTS shadow tables are skipped. The main gate runs `--compare kotlin,rust --oidc` through `tools/dev/rust-gate conformance`: the Kotlin server alone against the Rust front door with its Kotlin child.
+- **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book), always on Kotlin so both sides start from one set of migrations. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor. Apart from their ports, state folders and recovery codes, the servers of a pair are identical. Use it directly to drive servers from another tool. The descriptor holds:
+  - `servers`: each server's `origin`, `database`, `pid`, `startup_ms`, and a `recovery_code` from that server's own `admin recover`, run against its own copy before it starts;
+  - `owner_cookie`, `reader_cookie` and `book`, the prepared owner, reader and book;
+  - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (the prepared reader's) and `other` (not a reader yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
+  - `reader_admission`: `open` or `closed`. `--reader-admission closed` starts the servers without `WORDPERCH_ALLOW_READER_ADMISSION`, so a new account needs an invitation. `conformance.py` uses `closed` unless told otherwise, as a household runs;
+  - `expired_invitation`: an invitation for the account `lapsed`, written into the prepared state an hour past its expiry.
+- **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table.
+  - Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are.
+  - Times are replaced by keys and columns that name a time, `expiry` included.
+  - Encrypted or random values are compared by presence only: ciphertexts, nonces, verifiers, digests and key hints. Random blobs keep their length.
+  - Secrets in replies are masked: 43-character tokens, `wpk_`, `wpa_` and `wpt_` keys, and the 8-character pairing `code`. Error codes such as `{"code":"owner_exists"}` are never masked.
+  - Headers are compared too, every value in order, so a header sent twice must be sent twice: `Set-Cookie` with its value masked and its attributes kept, `Cache-Control`, `X-Content-Type-Options`, `Content-Type`, `Content-Security-Policy`, `Location` with random query values (`state`, `nonce`, `code_challenge`, ...) masked, `Retry-After` (seconds masked, as they count down), `X-RateLimit-Limit` and `-Remaining`, `X-RateLimit-Reset` (masked), and `Vary` in any order. `Date`, `Connection` and `Transfer-Encoding` are ignored; instead of `Content-Length`, a body that isn't JSON is compared byte for byte.
+  - Flyway's history and FTS shadow tables are skipped.
+
+  The main gate runs `--compare kotlin,rust --oidc` through `tools/dev/rust-gate conformance`: the Kotlin server alone against the Rust front door with its Kotlin child.
+- **Rate limits.** Each bucket is one installation-wide window per server process, so a scenario that calls a limited route first makes room in the window. When a window is within 20 seconds of its end, or has too little room left, both servers of a comparison wait for their own window to end. The first server decides, so both count from the same point. The `reader-sign-in` scenario runs last, because it leaves that bucket empty for up to a minute.
 - **OpenID Connect.** With `--oidc`, `serve.py` starts one OIDC stand-in (`tests/integration/oidc_provider.py`) on loopback, shared by every server, and sets it up on each the way an owner does in Admin (`PUT /api/v2/admin/sign-in`). The stand-in uses only Python's standard library. It signs RS256 ID tokens and back-channel logout tokens with a fixed test key kept in the file, so it must never be used for anything real. Its authorization endpoint signs in the configured test user without a prompt, and its token endpoint checks PKCE and rotates refresh tokens. A test controls it through `{issuer}/control`: it chooses the next user, makes the token endpoint fail, revokes refresh tokens, expires tokens and mints logout tokens. The descriptor then has an `oidc` entry, and the `oidc:` scenarios run. They cover the owner's sign-in settings, the browser round trip (followed by hand, with each cookie's attributes and each `Location` checked), linking, and back-channel logout. Without `--oidc` they are skipped. They make about 40 calls to the 60-a-minute `oidc-sign-in` bucket on each server.
 - **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (the Rust front door and its Kotlin child count as one). The Kotlin baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
 - **Contract coverage.** Kotlin's `ContractCoverageTest` also checks nulls: Ktor writes every property, so a schema must allow `null` wherever the Kotlin property is nullable. Schemas named differently from their Kotlin class (`Home` is `DisplayCinemaHome`) are matched by their set of properties.

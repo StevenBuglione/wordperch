@@ -18,7 +18,7 @@ use serde_json::Value;
 use wordperch_conformance::client::Client;
 use wordperch_conformance::compare::{self, Ids};
 use wordperch_conformance::contract::Contract;
-use wordperch_conformance::suite::{Context, scenarios};
+use wordperch_conformance::suite::{Context, Shared, State, scenarios};
 use wordperch_conformance::{Descriptor, database, load, repository};
 
 #[derive(Parser)]
@@ -77,7 +77,7 @@ fn run() -> anyhow::Result<bool> {
         Command::Run { server } => {
             let server = descriptor.server(server.as_deref())?;
             let client = Client::new(&server.origin, Arc::clone(&contract))?;
-            Ok(suite(&client, &descriptor, &server.name))
+            Ok(suite(&client, &descriptor, server))
         }
         Command::Compare => {
             anyhow::ensure!(
@@ -89,10 +89,12 @@ fn run() -> anyhow::Result<bool> {
             let client_b = Client::new(&b.origin, Arc::clone(&contract))?;
             // Each scenario runs on both servers before the next, so time-dependent state stays close.
             let mut passed = true;
+            let (state_a, state_b, shared) = (State::default(), State::default(), Shared::default());
             for scenario in scenarios() {
-                for (client, server) in [(&client_a, a), (&client_b, b)] {
+                for (client, server, state) in [(&client_a, a, &state_a), (&client_b, b, &state_b)] {
                     client.begin(scenario.name);
-                    if let Err(error) = (scenario.run)(&Context::new(client, &descriptor)) {
+                    let cx = Context::new(client, &descriptor, server, state, &shared, scenario.name);
+                    if let Err(error) = (scenario.run)(&cx) {
                         println!("FAIL {} on {}: {error:#}", scenario.name, server.name);
                         passed = false;
                     }
@@ -147,13 +149,29 @@ fn run() -> anyhow::Result<bool> {
     }
 }
 
-fn suite(client: &Client, descriptor: &Descriptor, name: &str) -> bool {
+fn suite(client: &Client, descriptor: &Descriptor, server: &wordperch_conformance::Server) -> bool {
+    let name = &server.name;
     let mut failed = 0;
     let all = scenarios();
+    let (state, shared) = (State::default(), Shared::default());
     for scenario in &all {
         client.begin(scenario.name);
-        match (scenario.run)(&Context::new(client, descriptor)) {
-            Ok(()) => println!("ok   {}", scenario.name),
+        match (scenario.run)(&Context::new(
+            client,
+            descriptor,
+            server,
+            &state,
+            &shared,
+            scenario.name,
+        )) {
+            Ok(()) => {
+                let count = client
+                    .exchanges()
+                    .iter()
+                    .filter(|e| e.scenario == scenario.name)
+                    .count();
+                println!("ok   {} ({count} exchanges)", scenario.name);
+            }
             Err(error) => {
                 failed += 1;
                 println!("FAIL {}: {error:#}", scenario.name);

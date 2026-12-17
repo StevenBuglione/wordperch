@@ -1,17 +1,71 @@
 //! The scenarios: what any WordPerch server must do, said through HTTP only.
 //!
 //! Each scenario runs in order against a freshly prepared install (`tests/integration/serve.py`). Scenarios that
-//! write leave the install as they found it where they can, so a comparison sees the same state on both servers.
+//! write leave the install as they found it where they can, so a comparison sees the same state on both servers;
+//! where they can't (a recovered owner, a new reader), they leave what later scenarios start from in [`State`].
 //! Every reply is also judged against the contract by the client.
+//!
+//! Rate limits are installation-wide per server process, so every scenario that calls a limited route first asks
+//! [`Context::pace`] for room in the bucket's window, and the rate-limit scenario runs last.
 
+mod admission;
+mod keys;
+mod limits;
+mod pairing;
+mod principals;
+mod recovery;
+
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use crate::Descriptor;
-use crate::client::{As, Client};
+use crate::client::{As, Client, Reply};
+use crate::{Descriptor, Server};
+
+/// What one server's scenarios leave for the later ones: cookies made along the way, by name.
+#[derive(Debug, Default)]
+pub struct State {
+    values: Mutex<BTreeMap<&'static str, String>>,
+}
+
+impl State {
+    pub fn get(&self, name: &str) -> Option<String> {
+        self.values
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(name)
+            .cloned()
+    }
+
+    pub fn set(&self, name: &'static str, value: String) {
+        self.values
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(name, value);
+    }
+}
+
+/// Decisions both servers of a comparison must take alike, made by whichever runs the scenario first.
+#[derive(Debug, Default)]
+pub struct Shared {
+    decisions: Mutex<HashMap<String, bool>>,
+}
+
+impl Shared {
+    /// The first server's answer for `key`; the first server's own is `mine`.
+    fn decide(&self, key: String, mine: bool) -> bool {
+        *self
+            .decisions
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .entry(key)
+            .or_insert(mine)
+    }
+}
 
 mod oidc;
 
@@ -19,20 +73,33 @@ mod oidc;
 #[derive(Debug)]
 pub struct Context<'a> {
     pub client: &'a Client,
-    pub owner: &'a str,
+    pub descriptor: &'a Descriptor,
+    pub server: &'a Server,
+    pub state: &'a State,
+    pub shared: &'a Shared,
+    pub scenario: &'static str,
     pub reader: &'a str,
     pub book: &'a str,
-    pub descriptor: &'a Descriptor,
 }
 
 impl<'a> Context<'a> {
-    pub fn new(client: &'a Client, descriptor: &'a Descriptor) -> Self {
+    pub fn new(
+        client: &'a Client,
+        descriptor: &'a Descriptor,
+        server: &'a Server,
+        state: &'a State,
+        shared: &'a Shared,
+        scenario: &'static str,
+    ) -> Self {
         Self {
             client,
-            owner: &descriptor.owner_cookie,
+            descriptor,
+            server,
+            state,
+            shared,
+            scenario,
             reader: &descriptor.reader_cookie,
             book: &descriptor.book,
-            descriptor,
         }
     }
 
@@ -40,8 +107,11 @@ impl<'a> Context<'a> {
         As::Cookie(self.reader)
     }
 
-    fn owner(&self) -> As<'a> {
-        As::Cookie(self.owner)
+    /// The owner's session cookie: the prepared one, until a recovery replaces it.
+    fn owner_cookie(&self) -> String {
+        self.state
+            .get("owner")
+            .unwrap_or_else(|| self.descriptor.owner_cookie.clone())
     }
 
     /// The prepared book's edition and its first chapter.
@@ -120,7 +190,14 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
+    all.extend(recovery::scenarios());
+    all.extend(principals::scenarios());
+    all.extend(pairing::scenarios());
+    all.extend(admission::scenarios());
+    all.extend(keys::scenarios());
     all.extend(oidc::scenarios());
+    // Last: it leaves the sign-in bucket empty for up to a minute.
+    all.extend(limits::scenarios());
     all
 }
 
@@ -132,9 +209,29 @@ fn text(value: &Value, key: &str) -> anyhow::Result<String> {
 }
 
 /// Every refusal carries `{"code": "..."}`.
-fn coded(reply: &crate::client::Reply, status: u16) -> anyhow::Result<String> {
-    ensure!(reply.status == status, "expected HTTP {status}, got {}", reply.status);
+fn coded(reply: &Reply, status: u16) -> anyhow::Result<String> {
+    ensure!(
+        reply.status == status,
+        "expected HTTP {status}, got {} ({})",
+        reply.status,
+        reply.body.as_ref().map_or_else(String::new, Value::to_string)
+    );
     text(reply.json()?, "code")
+}
+
+/// A refusal with exactly this status and code.
+fn refused(reply: &Reply, status: u16, code: &str) -> anyhow::Result<()> {
+    let got = coded(reply, status)?;
+    ensure!(got == code, "expected {code}, got {got}");
+    Ok(())
+}
+
+/// A cookie the reply set, as `name=value`.
+fn cookie(reply: &Reply, name: &str) -> anyhow::Result<String> {
+    reply
+        .cookie(name)
+        .filter(|c| c.len() > name.len() + 1)
+        .with_context(|| format!("the reply set no {name} cookie"))
 }
 
 fn health(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -160,6 +257,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
     )?;
     // The Kavita stand-in accepts any key, so only a malformed request is refused here.
+    cx.pace("reader-sign-in", 1)?;
     let empty = cx.client.post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": ""}))?;
     ensure!(empty.status >= 400, "an empty key signed in: {}", empty.status);
     text(empty.json()?, "code")?;
@@ -186,7 +284,10 @@ fn account(cx: &Context<'_>) -> anyhow::Result<()> {
         "the reader isn't a reader: {}",
         me.json()?
     );
-    let owner = cx.client.get(cx.owner(), "/api/v2/me")?.expect(200)?;
+    let owner = cx
+        .client
+        .get(As::Cookie(&cx.owner_cookie()), "/api/v2/me")?
+        .expect(200)?;
     ensure!(
         owner.json()?["role"] == "instance_administrator",
         "the owner isn't the administrator: {}",
@@ -271,7 +372,9 @@ fn collections(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
-    cx.client.get(cx.owner(), "/api/v2/admin/readers")?.expect(200)?;
+    cx.client
+        .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/readers")?
+        .expect(200)?;
     coded(&cx.client.get(cx.reader(), "/api/v2/admin/readers")?, 403)?;
     // Without any session, owner pages answer 403, like a reader's.
     coded(&cx.client.get(As::Nobody, "/api/v2/admin/readers")?, 403)?;
@@ -279,19 +382,12 @@ fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn sessions(cx: &Context<'_>) -> anyhow::Result<()> {
+    cx.pace("reader-sign-in", 1)?;
     let signed = cx
         .client
         .post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": "synthetic-reader"}))?
         .expect(200)?;
-    let cookie = signed
-        .headers
-        .get_all(reqwest::header::SET_COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .find(|v| v.starts_with("wordperch-reader="))
-        .and_then(|v| v.split(';').next())
-        .context("signing in set no reader cookie")?
-        .to_owned();
+    let cookie = cookie(&signed, "wordperch-reader")?;
     cx.client.get(As::Cookie(&cookie), "/api/v2/me")?.expect(200)?;
     cx.client
         .send(Method::POST, As::Cookie(&cookie), "/api/v2/auth/logout", None, &[])?

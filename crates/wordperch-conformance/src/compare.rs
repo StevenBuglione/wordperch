@@ -5,7 +5,11 @@
 //!   `<id3>` is the third distinct identifier on both sides;
 //! - times: keys or columns named like a time (`createdAt`, `updated_at`, `expires`, ...) with a number or an ISO
 //!   date become `<time>`;
-//! - the per-row random parts listed in [`RANDOM`], such as encryption nonces.
+//! - the per-row random parts listed in [`RANDOM`], such as encryption nonces and token verifiers;
+//! - secrets handed out in replies ([`mask_secret`]): session and invitation tokens, pairing codes and proofs, API
+//!   keys. Error codes (`{"code": "owner_exists"}`) are never masked;
+//! - in headers ([`normalize_header`]): cookie values, rate-limit reset times, `Retry-After` seconds and the
+//!   random query values of a redirect.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -15,7 +19,8 @@ use serde_json::{Map, Value};
 use crate::client::Exchange;
 
 /// Columns or keys whose value is random per write on every correct server (an AEAD ciphertext with a fresh
-/// nonce, a random salt, a fresh token hash). They are compared by presence only.
+/// nonce, a random salt, a fresh token hash or verifier, the last characters of a random key). They are compared
+/// by presence only, and blobs by their length.
 pub const RANDOM: &[&str] = &[
     "ciphertext",
     "nonce",
@@ -25,6 +30,21 @@ pub const RANDOM: &[&str] = &[
     "sealed",
     "encrypted",
     "wrapped_key",
+    "verifier",
+    "digest",
+    "hint",
+];
+
+/// Query parameters of a redirect whose values are random per request (OpenID Connect and PKCE).
+pub const RANDOM_QUERY: &[&str] = &[
+    "state",
+    "nonce",
+    "code",
+    "code_challenge",
+    "code_verifier",
+    "session_state",
+    "logout_hint",
+    "id_token_hint",
 ];
 
 /// Numbers each distinct identifier in order of first appearance.
@@ -89,7 +109,7 @@ fn is_identifier(text: &str) -> bool {
 pub fn is_time_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     [
-        "at", "time", "date", "created", "updated", "expires", "seen", "since", "until", "started", "ended",
+        "at", "time", "date", "created", "updated", "expires", "expiry", "seen", "since", "until", "started", "ended",
         "deadline", "epoch",
     ]
     .iter()
@@ -112,11 +132,21 @@ fn looks_like_iso_time(text: &str) -> bool {
 pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
     if let Some(key) = key {
         if is_random_name(key) && !value.is_null() {
-            return Value::String("<random>".into());
+            // A blob from the database dump keeps its length: a 32-byte verifier stays one.
+            let blob = value
+                .as_str()
+                .and_then(|t| t.strip_prefix("<blob "))
+                .and_then(|t| t.split(" bytes").next());
+            return Value::String(blob.map_or_else(|| "<random>".into(), |n| format!("<random blob {n} bytes>")));
         }
         if is_time_name(key) && (value.is_number() || value.as_str().is_some_and(looks_like_iso_time)) {
             return Value::String("<time>".into());
         }
+    }
+    if let Value::String(text) = value
+        && let Some(mask) = mask_secret(key, text)
+    {
+        return Value::String(mask);
     }
     match value {
         Value::String(text) => Value::String(normalize_text(text, ids)),
@@ -130,6 +160,118 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         }
         other => other.clone(),
     }
+}
+
+/// A random 32-byte token in unpadded base64url, as sessions, invitations and pairing proofs use.
+fn is_token(text: &str) -> bool {
+    text.len() == 43
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        // An error code (`[a-z_]+`) is never a token, whatever its length.
+        && !text.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+}
+
+/// A TV's pairing code: eight characters from an alphabet without vowels or look-alikes.
+fn is_pairing_code(text: &str) -> bool {
+    text.len() == 8 && text.bytes().all(|b| b"23456789BCDFGHJKMNPQRSTVWXYZ".contains(&b))
+}
+
+/// What a secret handed out in a reply becomes, or `None` for any other value. `key` is the JSON key it sits
+/// under. Only values shaped like a secret are masked, so a refusal's `{"code": "owner_exists"}` stays as it is.
+pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
+    for prefix in ["wpk_", "wpa_", "wpt_"] {
+        if let Some(rest) = text.strip_prefix(prefix)
+            && rest.len() >= 16
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Some(format!("<{prefix}key>"));
+        }
+    }
+    match key {
+        Some("code") if is_pairing_code(text) => Some("<pairing code>".into()),
+        _ if is_token(text) => Some("<token>".into()),
+        _ => None,
+    }
+}
+
+/// A reply header's value as it is compared: random and time-dependent parts replaced, the rest kept exactly.
+pub fn normalize_header(name: &str, value: &str, ids: &mut Ids) -> String {
+    match name {
+        "set-cookie" => normalize_cookie(value),
+        "location" => normalize_location(value, ids),
+        // Seconds until the window ends: they count down, so only their form is compared.
+        "retry-after" if !value.trim().is_empty() && value.trim().bytes().all(|b| b.is_ascii_digit()) => {
+            "<seconds>".into()
+        }
+        // An HTTP date, or the window's end.
+        "retry-after" | "x-ratelimit-reset" => "<time>".into(),
+        "vary" => {
+            let mut parts: Vec<String> = value.split(',').map(|p| p.trim().to_ascii_lowercase()).collect();
+            parts.sort();
+            parts.join(", ")
+        }
+        _ => value.to_owned(),
+    }
+}
+
+/// `name=value; attributes`: the value is masked unless empty (a cookie being cleared), and an `Expires` other
+/// than the epoch becomes `<time>`. Attributes keep their order and spelling.
+fn normalize_cookie(value: &str) -> String {
+    let mut parts = value.split(';');
+    let mut out = match parts.next().and_then(|p| p.split_once('=')) {
+        Some((name, v)) if v.trim().is_empty() => format!("{name}="),
+        Some((name, _)) => format!("{name}=<token>"),
+        None => value.split(';').next().unwrap_or_default().to_owned(),
+    };
+    for part in parts {
+        out.push(';');
+        let trimmed = part.trim_start();
+        let lead = &part[..part.len() - trimmed.len()];
+        match trimmed.split_once('=') {
+            Some((attribute, when))
+                if attribute.eq_ignore_ascii_case("expires") && !when.contains("01 Jan 1970 00:00:00") =>
+            {
+                out.push_str(lead);
+                out.push_str(attribute);
+                out.push_str("=<time>");
+            }
+            _ => out.push_str(part),
+        }
+    }
+    out
+}
+
+/// A redirect: identifiers in the path numbered, random query values (`state`, `nonce`, ...) masked.
+fn normalize_location(value: &str, ids: &mut Ids) -> String {
+    let Some((path, query)) = value.split_once('?') else {
+        return normalize_text(value, ids);
+    };
+    let query: Vec<String> = query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((k, _)) if RANDOM_QUERY.contains(&k) => format!("{k}=<random>"),
+            Some((k, v)) => format!("{k}={}", normalize_text(v, ids)),
+            None => pair.to_owned(),
+        })
+        .collect();
+    format!("{}?{}", normalize_text(path, ids), query.join("&"))
+}
+
+/// Each compared header's normalised values, in the order they came, by name.
+fn headers(exchange: &Exchange, ids: &mut Ids) -> Vec<(String, Vec<String>)> {
+    let mut out: Vec<(String, Vec<String>)> = Vec::new();
+    for (name, value) in &exchange.headers {
+        let value = normalize_header(name, value, ids);
+        match out.iter_mut().find(|(n, _)| n == name) {
+            Some((_, values)) => values.push(value),
+            None => out.push((name.clone(), vec![value])),
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
 }
 
 /// Identifiers inside free text, split on the usual separators.
@@ -213,6 +355,33 @@ fn scenario_exchanges(
             note(format!("{label}: HTTP {} vs {}", x.status, y.status));
             continue;
         }
+        let (headers_a, headers_b) = (headers(x, ids_a), headers(y, ids_b));
+        if headers_a != headers_b {
+            let mut names: Vec<&String> = headers_a.iter().chain(&headers_b).map(|(n, _)| n).collect();
+            names.sort();
+            names.dedup();
+            for name in names {
+                let find = |h: &[(String, Vec<String>)]| h.iter().find(|(n, _)| n == name).map(|(_, v)| v.clone());
+                let (a, b) = (find(&headers_a), find(&headers_b));
+                if a != b {
+                    let show = |v: Option<Vec<String>>| v.map_or_else(|| "absent".to_owned(), |v| format!("{v:?}"));
+                    note(format!(
+                        "{label}: header {name}: {} vs {}",
+                        clip(&show(a), 200),
+                        clip(&show(b), 200)
+                    ));
+                }
+            }
+        }
+        if x.raw != y.raw {
+            note(format!(
+                "{label}: non-JSON bodies differ ({} vs {})",
+                x.raw
+                    .map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}")),
+                y.raw
+                    .map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}"))
+            ));
+        }
         let body_a = x.body.as_ref().map(|v| normalize(v, None, ids_a));
         let body_b = y.body.as_ref().map(|v| normalize(v, None, ids_b));
         if body_a != body_b {
@@ -268,5 +437,169 @@ pub fn clip(text: &str, limit: usize) -> String {
         format!("{}...", &text[..text.floor_char_boundary(limit)])
     } else {
         text.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+
+    const TOKEN: &str = "Xy3_-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL";
+
+    fn ids() -> Ids {
+        Ids::new(Arc::new(HashSet::new()))
+    }
+
+    fn norm(value: &Value) -> Value {
+        normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn error_codes_stay_as_they_are() {
+        for code in ["owner_exists", "request_rate_limited", "display_pairing_invalid"] {
+            assert_eq!(norm(&json!({"code": code})), json!({"code": code}));
+        }
+        // Even an error code exactly as long as a token.
+        let long = "a".repeat(20) + "_" + &"b".repeat(22);
+        assert_eq!(long.len(), 43);
+        assert_eq!(norm(&json!({"code": long})), json!({"code": long}));
+        // Lower-case words of eight letters aren't pairing codes either.
+        assert_eq!(norm(&json!({"code": "rejected"})), json!({"code": "rejected"}));
+    }
+
+    #[test]
+    fn secrets_in_replies_are_masked() {
+        assert_eq!(TOKEN.len(), 43);
+        let reply = json!({
+            "id": "0b6b2c1e-8d1f-4c55-9a43-3c2f6c3e9a10",
+            "code": "BCDF2345",
+            "proof": TOKEN,
+            "expiresAt": 1_800_000_000,
+        });
+        assert_eq!(
+            norm(&reply),
+            json!({"id": "<id1>", "code": "<pairing code>", "proof": "<token>", "expiresAt": "<time>"})
+        );
+        assert_eq!(
+            norm(&json!({"code": TOKEN, "expiresAt": 1})),
+            json!({"code": "<token>", "expiresAt": "<time>"})
+        );
+        let key = format!("wpk_{TOKEN}");
+        assert_eq!(
+            norm(&json!({"secret": key, "key": {"hint": "JKL", "label": "Script"}})),
+            json!({"secret": "<random>", "key": {"hint": "<random>", "label": "Script"}})
+        );
+        assert_eq!(norm(&json!([key])), json!(["<wpk_key>"]));
+        assert_eq!(
+            norm(&json!({"token": format!("wpa_{TOKEN}")})),
+            json!({"token": "<wpa_key>"})
+        );
+    }
+
+    #[test]
+    fn database_secrets_and_expiries_are_masked() {
+        let row = json!({
+            "verifier": "<blob 32 bytes 0123456789abcdef>",
+            "code_digest": "<blob 32 bytes fedcba9876543210>",
+            "token_verifier": "<blob 32 bytes 0000000000000001>",
+            "expiry": 1_800_000_000,
+            "hint": "WXYZ",
+            "attempts": 0,
+        });
+        assert_eq!(
+            norm(&row),
+            json!({
+                "verifier": "<random blob 32 bytes>",
+                "code_digest": "<random blob 32 bytes>",
+                "token_verifier": "<random blob 32 bytes>",
+                "expiry": "<time>",
+                "hint": "<random>",
+                "attempts": 0,
+            })
+        );
+        assert!(is_time_name("voice_turn_expiry"));
+    }
+
+    #[test]
+    fn cookies_keep_their_attributes() {
+        let ids = &mut ids();
+        let set = format!(
+            "wordperch-reader={TOKEN}; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict; $x-enc=URI_ENCODING"
+        );
+        assert_eq!(
+            normalize_header("set-cookie", &set, ids),
+            "wordperch-reader=<token>; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict; $x-enc=URI_ENCODING"
+        );
+        let clear = "wordperch-reader=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly";
+        assert_eq!(normalize_header("set-cookie", clear, ids), clear);
+        assert_eq!(
+            normalize_header("set-cookie", "a=b; Expires=Fri, 18 Dec 2026 10:00:00 GMT; Secure", ids),
+            "a=<token>; Expires=<time>; Secure"
+        );
+    }
+
+    #[test]
+    fn redirects_and_rate_limits_are_masked() {
+        let ids = &mut ids();
+        assert_eq!(
+            normalize_header(
+                "location",
+                "https://id.example/authorize?client_id=wordperch&state=abc&nonce=def&code_challenge=ghi&scope=openid",
+                ids
+            ),
+            "https://id.example/authorize?client_id=wordperch&state=<random>&nonce=<random>&code_challenge=<random>&scope=openid"
+        );
+        assert_eq!(
+            normalize_header("location", "/reader/?signin=signed_in", ids),
+            "/reader/?signin=signed_in"
+        );
+        assert_eq!(normalize_header("x-ratelimit-reset", "1800000000", ids), "<time>");
+        assert_eq!(normalize_header("x-ratelimit-remaining", "14", ids), "14");
+        assert_eq!(normalize_header("retry-after", "57", ids), "<seconds>");
+        assert_eq!(
+            normalize_header("vary", "Origin, Accept-Encoding", ids),
+            "accept-encoding, origin"
+        );
+        assert_eq!(normalize_header("cache-control", "no-store", ids), "no-store");
+    }
+
+    fn exchange(headers: &[(&str, &str)]) -> Exchange {
+        Exchange {
+            scenario: "s".into(),
+            method: "POST".into(),
+            target: "/api/v2/admin/keys".into(),
+            operation: None,
+            status: 429,
+            headers: headers
+                .iter()
+                .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+                .collect(),
+            body: Some(json!({"code": "api_key_limit"})),
+            raw: None,
+            problems: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn duplicated_headers_are_compared() {
+        let twice = exchange(&[("cache-control", "no-store"), ("cache-control", "no-store")]);
+        let once = exchange(&[("cache-control", "no-store")]);
+        let found = exchanges(std::slice::from_ref(&twice), &[once], &mut ids(), &mut ids());
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].what.contains("header cache-control"), "{}", found[0].what);
+        assert!(
+            exchanges(
+                std::slice::from_ref(&twice),
+                std::slice::from_ref(&twice),
+                &mut ids(),
+                &mut ids()
+            )
+            .is_empty()
+        );
     }
 }

@@ -390,7 +390,9 @@ fn reader_id(cx: &Context<'_>) -> anyhow::Result<String> {
 
 fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    let page = cx.client.get(cx.owner(), "/api/v2/admin/sign-in")?.expect(200)?;
+    let cookie = cx.owner_cookie();
+    let owner = || As::Cookie(&cookie);
+    let page = cx.client.get(owner(), "/api/v2/admin/sign-in")?.expect(200)?;
     no_store(&page)?;
     let body = page.json()?;
     let callback = format!("{}{CALLBACK}", cx.client.origin);
@@ -423,7 +425,7 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
 
     let elsewhere = cx.client.send(
         Method::PUT,
-        cx.owner(),
+        owner(),
         "/api/v2/admin/sign-in",
         Some(&p.settings(true)),
         &[("Origin", "https://elsewhere.example")],
@@ -431,12 +433,12 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(coded(&elsewhere, 403)? == "untrusted_origin");
     let mut wrong = p.settings(false);
     wrong["issuer"] = json!("ftp://provider.invalid");
-    ensure!(coded(&cx.client.put(cx.owner(), "/api/v2/admin/sign-in", &wrong)?, 422)? == "oidc_misconfigured");
+    ensure!(coded(&cx.client.put(owner(), "/api/v2/admin/sign-in", &wrong)?, 422)? == "oidc_misconfigured");
 
     // Password sign-in off: the sign-in screen offers only the provider, and the provider can't be removed.
     let off = cx
         .client
-        .put(cx.owner(), "/api/v2/admin/sign-in/password", &json!({"on": false}))?
+        .put(owner(), "/api/v2/admin/sign-in/password", &json!({"on": false}))?
         .expect(200)?;
     ensure!(off.json()?["passwordSignIn"] == false, "password sign-in stayed on");
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
@@ -445,22 +447,22 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         "methods still offer Kavita: {}",
         methods.json()?
     );
-    ensure!(coded(&cx.client.delete(cx.owner(), "/api/v2/admin/sign-in")?, 409)? == "password_sign_in_required");
+    ensure!(coded(&cx.client.delete(owner(), "/api/v2/admin/sign-in")?, 409)? == "password_sign_in_required");
     cx.client
-        .put(cx.owner(), "/api/v2/admin/sign-in/password", &json!({"on": true}))?
+        .put(owner(), "/api/v2/admin/sign-in/password", &json!({"on": true}))?
         .expect(200)?;
 
     let duplicate = json!([{"group": READER_GROUP}, {"group": READER_GROUP}]);
     ensure!(
         coded(
-            &cx.client.put(cx.owner(), "/api/v2/admin/sign-in/groups", &duplicate)?,
+            &cx.client.put(owner(), "/api/v2/admin/sign-in/groups", &duplicate)?,
             422
         )? == "invalid_permissions"
     );
     let groups = cx
         .client
         .put(
-            cx.owner(),
+            owner(),
             "/api/v2/admin/sign-in/groups",
             &json!([{"group": READER_GROUP, "download": false}]),
         )?
@@ -477,7 +479,10 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    let removed = cx.client.delete(cx.owner(), "/api/v2/admin/sign-in")?.expect(200)?;
+    let removed = cx
+        .client
+        .delete(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/sign-in")?
+        .expect(200)?;
     let body = removed.json()?;
     ensure!(
         body["source"].is_null() && body["issuer"].is_null() && body["hasSecret"] == false,
@@ -485,8 +490,11 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     ensure!(
         coded(
-            &cx.client
-                .put(cx.owner(), "/api/v2/admin/sign-in/password", &json!({"on": false}))?,
+            &cx.client.put(
+                As::Cookie(&cx.owner_cookie()),
+                "/api/v2/admin/sign-in/password",
+                &json!({"on": false})
+            )?,
             409
         )? == "oidc_required"
     );
@@ -507,12 +515,20 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
     // Set up again, as an owner does in Admin; a later save without a secret keeps the one kept.
     let saved = cx
         .client
-        .put(cx.owner(), "/api/v2/admin/sign-in", &p.settings(true))?
+        .put(
+            As::Cookie(&cx.owner_cookie()),
+            "/api/v2/admin/sign-in",
+            &p.settings(true),
+        )?
         .expect(200)?;
     ensure!(saved.json()?["hasSecret"] == true && saved.json()?["source"] == "admin");
     let kept = cx
         .client
-        .put(cx.owner(), "/api/v2/admin/sign-in", &p.settings(false))?
+        .put(
+            As::Cookie(&cx.owner_cookie()),
+            "/api/v2/admin/sign-in",
+            &p.settings(false),
+        )?
         .expect(200)?;
     ensure!(kept.json()?["hasSecret"] == true, "saving without a secret dropped it");
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
@@ -527,7 +543,7 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
     let named = cx
         .client
         .put(
-            cx.owner(),
+            As::Cookie(&cx.owner_cookie()),
             &format!("/api/v2/admin/readers/{reader}/sign-in"),
             &json!({"email": READER_EMAIL}),
         )?
@@ -579,7 +595,10 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
     // The group mapping set the reader's permissions at sign-in.
     let page = cx
         .client
-        .get(cx.owner(), &format!("/api/v2/admin/readers/{reader}/permissions"))?
+        .get(
+            As::Cookie(&cx.owner_cookie()),
+            &format!("/api/v2/admin/readers/{reader}/permissions"),
+        )?
         .expect(200)?;
     let page = page.json()?;
     ensure!(
@@ -630,7 +649,9 @@ fn owner_group(cx: &Context<'_>) -> anyhow::Result<()> {
     // The provider ends the session it named; the owner's other sessions stay.
     logout(cx, &p.logout_token(None, Some(sid), "conformance-owner-group")?)?;
     coded(&cx.client.get(As::Cookie(&owner), "/api/v2/admin/sign-in")?, 403)?;
-    cx.client.get(cx.owner(), "/api/v2/admin/sign-in")?.expect(200)?;
+    cx.client
+        .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/sign-in")?
+        .expect(200)?;
     Ok(())
 }
 
@@ -782,14 +803,18 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
     let cleared = cx
         .client
         .put(
-            cx.owner(),
+            As::Cookie(&cx.owner_cookie()),
             &format!("/api/v2/admin/readers/{reader}/sign-in"),
             &json!({"email": null}),
         )?
         .expect(200)?;
     ensure!(cleared.json()?["signInEmail"].is_null() && cleared.json()?["oidcLinked"] == false);
     cx.client
-        .put(cx.owner(), "/api/v2/admin/sign-in/groups", &json!([]))?
+        .put(
+            As::Cookie(&cx.owner_cookie()),
+            "/api/v2/admin/sign-in/groups",
+            &json!([]),
+        )?
         .expect(200)?;
     Ok(())
 }

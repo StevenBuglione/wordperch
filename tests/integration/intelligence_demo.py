@@ -50,6 +50,13 @@ def sample_publication(paragraphs=(STORY,)):
     return buf.getvalue()
 
 
+# The stand-in's Kavita accounts: an API key each, and a username and password Kavita's login trades for that key.
+KAVITA_ACCOUNTS = {
+    "reader": dict(key="synthetic-reader", username="reader", password="synthetic-reader-password"),
+    "other": dict(key="synthetic-other", username="other", password="synthetic-other-password"),
+}
+
+
 class Books(BaseHTTPRequestHandler):
     # Keep connections alive across the authorization, markup and cover reads
     # that arrive together on return from a citation. Every reply has a length.
@@ -62,8 +69,29 @@ class Books(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == "/api/Account/login":
+            return self.login(body)
         self.do_GET()
+
+    def login(self, body):
+        """Kavita's password sign-in: the account's API key for its username and password, or 401."""
+        try:
+            request = json.loads(body)
+        except ValueError:
+            request = {}
+        account = next((a for a in KAVITA_ACCOUNTS.values() if isinstance(request, dict)
+                        and request.get("username") == a["username"] and request.get("password") == a["password"]), None)
+        if account is None:
+            payload, status = b'"Your account is not found or the password is wrong"', 401
+        else:
+            payload, status = json.dumps(dict(username=account["username"], apiKey=account["key"],
+                                              token="synthetic-session")).encode(), 200
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def do_GET(self):
         body = []

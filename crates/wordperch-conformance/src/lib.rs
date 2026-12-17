@@ -31,6 +31,16 @@ pub struct Descriptor {
     /// The OpenID Connect stand-in every server signs in through (`serve.py --oidc`), if any.
     #[serde(default)]
     pub oidc: Option<Oidc>,
+    /// The Kavita stand-in's accounts: `reader` (the prepared reader's) and `other` (not yet a reader).
+    #[serde(default)]
+    pub kavita_accounts: std::collections::BTreeMap<String, KavitaAccount>,
+    /// `open` when the servers admit any Kavita account (`WORDPERCH_ALLOW_READER_ADMISSION=true`), `closed` when a
+    /// new account needs an invitation.
+    #[serde(default = "open")]
+    pub reader_admission: String,
+    /// An invitation for the Kavita account `lapsed` that expired an hour before the servers started.
+    #[serde(default)]
+    pub expired_invitation: Option<String>,
 }
 
 /// The OpenID Connect stand-in (`tests/integration/oidc_provider.py`): a test provider with a fixed test key.
@@ -47,6 +57,19 @@ pub struct Oidc {
     pub control: String,
 }
 
+fn open() -> String {
+    "open".into()
+}
+
+/// A synthetic Kavita account the stand-in knows.
+#[derive(Debug, Clone, Deserialize)]
+pub struct KavitaAccount {
+    /// The API key that signs it in.
+    pub key: String,
+    pub username: String,
+    pub password: String,
+}
+
 /// One running server.
 #[derive(Debug, Deserialize)]
 pub struct Server {
@@ -58,12 +81,22 @@ pub struct Server {
     pub pid: Option<u32>,
     #[serde(default)]
     pub startup_ms: Option<u64>,
+    /// A recovery code this server's own `admin recover` issued against its own state before it started.
+    #[serde(default)]
+    pub recovery_code: Option<String>,
 }
 
 impl Descriptor {
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         Ok(serde_json::from_str(&text)?)
+    }
+
+    /// A Kavita account of the stand-in, by its role.
+    pub fn account(&self, role: &str) -> anyhow::Result<&KavitaAccount> {
+        self.kavita_accounts
+            .get(role)
+            .with_context(|| format!("the descriptor has no Kavita account {role} (run tests/integration/serve.py)"))
     }
 
     pub fn server(&self, name: Option<&str>) -> anyhow::Result<&Server> {
