@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 use crate::Descriptor;
 use crate::client::{As, Client};
 
+mod oidc;
+
 /// The state a scenario needs.
 #[derive(Debug)]
 pub struct Context<'a> {
@@ -20,6 +22,7 @@ pub struct Context<'a> {
     pub owner: &'a str,
     pub reader: &'a str,
     pub book: &'a str,
+    pub descriptor: &'a Descriptor,
 }
 
 impl<'a> Context<'a> {
@@ -29,6 +32,7 @@ impl<'a> Context<'a> {
             owner: &descriptor.owner_cookie,
             reader: &descriptor.reader_cookie,
             book: &descriptor.book,
+            descriptor,
         }
     }
 
@@ -74,7 +78,7 @@ pub struct Scenario {
 
 /// Every scenario, in the order they run.
 pub fn scenarios() -> Vec<Scenario> {
-    vec![
+    let mut all = vec![
         Scenario {
             name: "health and release",
             run: health,
@@ -115,7 +119,9 @@ pub fn scenarios() -> Vec<Scenario> {
             name: "a second sign-in, then signing out",
             run: sessions,
         },
-    ]
+    ];
+    all.extend(oidc::scenarios());
+    all
 }
 
 fn text(value: &Value, key: &str) -> anyhow::Result<String> {

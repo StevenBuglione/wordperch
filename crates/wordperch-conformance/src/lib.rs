@@ -28,6 +28,23 @@ pub struct Descriptor {
     pub reader_cookie: String,
     /// The reader's prepared book, with confirmed reading.
     pub book: String,
+    /// The OpenID Connect stand-in every server signs in through (`serve.py --oidc`), if any.
+    #[serde(default)]
+    pub oidc: Option<Oidc>,
+}
+
+/// The OpenID Connect stand-in (`tests/integration/oidc_provider.py`): a test provider with a fixed test key.
+#[derive(Debug, Deserialize)]
+pub struct Oidc {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    /// What the sign-in button calls it.
+    pub name: String,
+    /// Members of this group are made the owner.
+    pub admin_group: String,
+    /// The stand-in's control URL: the next user, failures, logout tokens.
+    pub control: String,
 }
 
 /// One running server.

@@ -120,7 +120,8 @@ impl Client {
         self.send(Method::DELETE, who, target, None, &[])
     }
 
-    /// Any request. The browser-like `Origin` header goes on every request, as the reader's does.
+    /// Any request. The browser-like `Origin` header goes on every request, as the reader's does. A string body
+    /// sent with its own `Content-Type` header goes as it is (a form, say); any other body is sent as JSON.
     pub fn send(
         &self,
         method: Method,
@@ -141,7 +142,16 @@ impl Client {
             request = request.header(*name, *value);
         }
         if let Some(body) = body {
-            request = request.json(body);
+            request = match body {
+                Value::String(raw)
+                    if headers
+                        .iter()
+                        .any(|(name, _)| name.eq_ignore_ascii_case("content-type")) =>
+                {
+                    request.body(raw.clone())
+                }
+                _ => request.json(body),
+            };
         }
         let response = request.send().with_context(|| format!("{name} {target}"))?;
         let status = response.status().as_u16();
@@ -181,12 +191,38 @@ impl Client {
             .push(Exchange {
                 scenario,
                 method: name,
-                target: target.to_owned(),
+                target: recorded_target(target),
                 operation: operation.map(|o| o.id.clone()),
                 status,
-                body: body.clone(),
+                body: body.as_ref().map(|b| self.origin_neutral(b)),
                 problems,
             });
         Ok(Reply { status, body, headers })
     }
+
+    /// A reply with the server's own origin in it (the OIDC callback address) is recorded with `<origin>` instead,
+    /// so two servers on different ports compare alike.
+    fn origin_neutral(&self, value: &Value) -> Value {
+        match value {
+            Value::String(text) => Value::String(text.replace(&self.origin, "<origin>")),
+            Value::Array(items) => Value::Array(items.iter().map(|v| self.origin_neutral(v)).collect()),
+            Value::Object(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), self.origin_neutral(v))).collect()),
+            other => other.clone(),
+        }
+    }
+}
+
+/// The OIDC callback's `state` and `code` are new on every sign-in; the record keeps only their names.
+fn recorded_target(target: &str) -> String {
+    let Some((path, query)) = target.split_once('?') else {
+        return target.to_owned();
+    };
+    let query: Vec<String> = query
+        .split('&')
+        .map(|pair| match pair.split_once('=') {
+            Some((name @ ("state" | "code"), _)) => format!("{name}=<random>"),
+            _ => pair.to_owned(),
+        })
+        .collect();
+    format!("{path}?{}", query.join("&"))
 }
