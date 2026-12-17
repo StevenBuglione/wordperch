@@ -1,0 +1,388 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "הים עלה לאט\nהשעון עמד בלילה\nהשומרת כתבה ביומן\n The ferry left at six whether or not anyone was on it. The pilot said a\nboat that waited for people would soon wait for the weather too, and\nthen it would never leave at all. \n"
+        }
+      ],
+      "outline": [],
+      "title": "Night Watch",
+      "author": "WordPerch Fixtures",
+      "language": "he"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "הים עלה לאט\nהשעון עמד בלילה\nהשומרת כתבה ביומן\n The ferry left at six whether or not anyone was on it. The pilot said a\nboat that waited for people would soon wait for the weather too, and\nthen it would never leave at all. \n",
+            "lines": [
+              {
+                "text": "הים עלה לאט",
+                "words": [
+                  {
+                    "text": "הים",
+                    "left": 72.0,
+                    "right": 96.89200592041016,
+                    "base": 72.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "עלה",
+                    "left": 100.78399658203125,
+                    "right": 131.1219940185547,
+                    "base": 72.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "לאט",
+                    "left": 135.01400756835938,
+                    "right": 161.4600067138672,
+                    "base": 72.0,
+                    "size": 14.0
+                  }
+                ]
+              },
+              {
+                "text": "השעון עמד בלילה",
+                "words": [
+                  {
+                    "text": "השעון",
+                    "left": 72.0,
+                    "right": 121.0,
+                    "base": 92.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "עמד",
+                    "left": 124.89199829101562,
+                    "right": 155.22999572753906,
+                    "base": 92.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "בלילה",
+                    "left": 159.1219940185547,
+                    "right": 204.24398803710938,
+                    "base": 92.0,
+                    "size": 14.0
+                  }
+                ]
+              },
+              {
+                "text": "השומרת כתבה ביומן",
+                "words": [
+                  {
+                    "text": "השומרת",
+                    "left": 72.0,
+                    "right": 121.01399993896484,
+                    "base": 112.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "כתבה",
+                    "left": 130.3520050048828,
+                    "right": 159.14999389648438,
+                    "base": 112.0,
+                    "size": 14.0
+                  },
+                  {
+                    "text": "ביומן",
+                    "left": 166.93399047851562,
+                    "right": 213.6099853515625,
+                    "base": 112.0,
+                    "size": 14.0
+                  }
+                ]
+              },
+              {
+                "text": "The ferry left at six whether or not anyone was on it. The pilot said a",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 92.67599487304688,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "ferry",
+                    "left": 96.01200103759766,
+                    "right": 120.01199340820312,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "left",
+                    "left": 123.34799194335938,
+                    "right": 139.35598754882812,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 142.69198608398438,
+                    "right": 152.69998168945312,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "six",
+                    "left": 156.03598022460938,
+                    "right": 170.69998168945312,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "whether",
+                    "left": 174.03598022460938,
+                    "right": 216.71998596191406,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "or",
+                    "left": 220.0559844970703,
+                    "right": 230.72398376464844,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "not",
+                    "left": 234.0599822998047,
+                    "right": 250.73997497558594,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "anyone",
+                    "left": 254.0759735107422,
+                    "right": 293.43597412109375,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 296.77197265625,
+                    "right": 318.10797119140625,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 321.4439697265625,
+                    "right": 334.7879638671875,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it.",
+                    "left": 338.12396240234375,
+                    "right": 347.4599609375,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "The",
+                    "left": 350.79595947265625,
+                    "right": 371.4719543457031,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "pilot",
+                    "left": 374.8079528808594,
+                    "right": 396.8159484863281,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "said",
+                    "left": 400.1519470214844,
+                    "right": 422.1599426269531,
+                    "base": 152.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 425.4959411621094,
+                    "right": 432.1679382324219,
+                    "base": 152.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "boat that waited for people would soon wait for the weather too, and",
+                "words": [
+                  {
+                    "text": "boat",
+                    "left": 72.0,
+                    "right": 95.35199737548828,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 98.68800354003906,
+                    "right": 118.70399475097656,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "waited",
+                    "left": 122.03999328613281,
+                    "right": 156.71998596191406,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 160.0559844970703,
+                    "right": 174.0599822998047,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "people",
+                    "left": 177.39598083496094,
+                    "right": 213.4199676513672,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "would",
+                    "left": 216.75596618652344,
+                    "right": 248.09996032714844,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "soon",
+                    "left": 251.4359588623047,
+                    "right": 277.45196533203125,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wait",
+                    "left": 280.7879638671875,
+                    "right": 302.12396240234375,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 305.4599609375,
+                    "right": 319.4639587402344,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 322.7999267578125,
+                    "right": 339.4799499511719,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "weather",
+                    "left": 342.8159484863281,
+                    "right": 385.49993896484375,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "too,",
+                    "left": 388.8359375,
+                    "right": 408.8519287109375,
+                    "base": 168.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 412.18792724609375,
+                    "right": 432.20391845703125,
+                    "base": 168.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "then it would never leave at all.",
+                "words": [
+                  {
+                    "text": "then",
+                    "left": 72.0,
+                    "right": 95.35200500488281,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it",
+                    "left": 98.68800354003906,
+                    "right": 104.68800354003906,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "would",
+                    "left": 108.02400207519531,
+                    "right": 139.3679962158203,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "never",
+                    "left": 142.70399475097656,
+                    "right": 172.7159881591797,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "leave",
+                    "left": 176.05198669433594,
+                    "right": 204.7319793701172,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 208.06797790527344,
+                    "right": 218.0759735107422,
+                    "base": 184.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "all.",
+                    "left": 221.41197204589844,
+                    "right": 236.7479705810547,
+                    "base": 184.0,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [],
+        "title": "Night Watch",
+        "author": "WordPerch Fixtures",
+        "language": "he"
+      }
+    }
+  },
+  "input": "pdf/corpus/rtl.pdf"
+}

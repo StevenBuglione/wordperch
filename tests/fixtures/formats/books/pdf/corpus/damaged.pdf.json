@@ -1,0 +1,8 @@
+{
+  "input": "pdf/corpus/damaged.pdf",
+  "sha256": "0b83ce2e17441a0e9c08e951681caafdf8a6616daa42c03edf58152edf01e257",
+  "pdf": true,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_pdf"
+}

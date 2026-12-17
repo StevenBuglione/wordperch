@@ -26,6 +26,9 @@ use wordperch_content::java::uri::{Uri, url_decode};
 use wordperch_content::order::{natural_order, sort_pages};
 use wordperch_content::zip::ZipFile;
 
+#[path = "vectors/pdf.rs"]
+mod pdf;
+
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/formats")
 }

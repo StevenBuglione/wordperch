@@ -1,0 +1,8 @@
+{
+  "input": "pdf/corpus/encrypted.pdf",
+  "sha256": "e5d28c215902840ab0b2c9592dbf5c023a8927c17107fbbf36757e825e774ba9",
+  "pdf": true,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_pdf_encryption"
+}

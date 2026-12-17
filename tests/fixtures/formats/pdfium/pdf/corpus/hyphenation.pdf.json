@@ -1,0 +1,768 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "The harbor master kept a well-\nknown chart of the shoals, drawn by her grandfather in an ink that had\nturned brown, and she corrected it every spring with a sharp pencil.\n Sailors from the Anglo-\nSaxon coast called the shoals the Teeth. Older charts from the 1990-\nera surveys showed them further out, which nobody believed any more.\n ix \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "She marked a sand-\nbar that moved each winter and a channel that silted over, and she wrote\nthe depths in fathoms because feet had never seemed serious enough for\nthe sea.\n x \n"
+        }
+      ],
+      "outline": [],
+      "title": "Harbor Chart",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "The harbor master kept a well-\nknown chart of the shoals, drawn by her grandfather in an ink that had\nturned brown, and she corrected it every spring with a sharp pencil.\n Sailors from the Anglo-\nSaxon coast called the shoals the Teeth. Older charts from the 1990-\nera surveys showed them further out, which nobody believed any more.\n ix \n",
+            "lines": [
+              {
+                "text": "The harbor master kept a well-",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 92.67599487304688,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "harbor",
+                    "left": 96.01200103759766,
+                    "right": 130.69200134277344,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "master",
+                    "left": 134.0279998779297,
+                    "right": 170.69998168945312,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "kept",
+                    "left": 174.03598022460938,
+                    "right": 196.71597290039062,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 200.05198669433594,
+                    "right": 206.72398376464844,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "well-",
+                    "left": 210.0599822998047,
+                    "right": 234.71998596191406,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "known chart of the shoals, drawn by her grandfather in an ink that had",
+                "words": [
+                  {
+                    "text": "known",
+                    "left": 72.0,
+                    "right": 106.67999267578125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "chart",
+                    "left": 110.01599884033203,
+                    "right": 136.69200134277344,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 140.0279998779297,
+                    "right": 150.03599548339844,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 153.3719940185547,
+                    "right": 170.05198669433594,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "shoals,",
+                    "left": 173.3879852294922,
+                    "right": 211.4039764404297,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "drawn",
+                    "left": 214.73997497558594,
+                    "right": 247.4159698486328,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "by",
+                    "left": 250.75196838378906,
+                    "right": 263.4239501953125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "her",
+                    "left": 266.75994873046875,
+                    "right": 284.0999450683594,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "grandfather",
+                    "left": 287.43597412109375,
+                    "right": 348.803955078125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "in",
+                    "left": 352.13995361328125,
+                    "right": 361.4759521484375,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "an",
+                    "left": 364.81195068359375,
+                    "right": 378.15594482421875,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "ink",
+                    "left": 381.491943359375,
+                    "right": 396.8399353027344,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 400.1639404296875,
+                    "right": 420.179931640625,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 423.51593017578125,
+                    "right": 443.53192138671875,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "turned brown, and she corrected it every spring with a sharp pencil.",
+                "words": [
+                  {
+                    "text": "turned",
+                    "left": 72.0,
+                    "right": 106.02000427246094,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "brown,",
+                    "left": 109.35600280761719,
+                    "right": 145.3679962158203,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 148.70399475097656,
+                    "right": 168.71998596191406,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "she",
+                    "left": 172.0559844970703,
+                    "right": 191.3999786376953,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "corrected",
+                    "left": 194.73597717285156,
+                    "right": 244.75196838378906,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it",
+                    "left": 248.0879669189453,
+                    "right": 254.0879669189453,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 257.4239501953125,
+                    "right": 286.76397705078125,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "spring",
+                    "left": 290.0999755859375,
+                    "right": 322.77593994140625,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "with",
+                    "left": 326.1119384765625,
+                    "right": 347.44793701171875,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 350.783935546875,
+                    "right": 357.4559326171875,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sharp",
+                    "left": 360.79193115234375,
+                    "right": 390.8039245605469,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "pencil.",
+                    "left": 394.1399230957031,
+                    "right": 428.8199157714844,
+                    "base": 104.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Sailors from the Anglo-",
+                "words": [
+                  {
+                    "text": "Sailors",
+                    "left": 72.0,
+                    "right": 108.6719970703125,
+                    "base": 132.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "from",
+                    "left": 112.00799560546875,
+                    "right": 136.00799560546875,
+                    "base": 132.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 139.343994140625,
+                    "right": 156.02398681640625,
+                    "base": 132.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Anglo-",
+                    "left": 159.3599853515625,
+                    "right": 194.03997802734375,
+                    "base": 132.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Saxon coast called the shoals the Teeth. Older charts from the 1990-",
+                "words": [
+                  {
+                    "text": "Saxon",
+                    "left": 72.0,
+                    "right": 106.02000427246094,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "coast",
+                    "left": 109.35600280761719,
+                    "right": 138.03599548339844,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "called",
+                    "left": 141.37200927734375,
+                    "right": 172.71600341796875,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 176.052001953125,
+                    "right": 192.73199462890625,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "shoals",
+                    "left": 196.0679931640625,
+                    "right": 230.74798583984375,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 234.083984375,
+                    "right": 250.76397705078125,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Teeth.",
+                    "left": 254.0999755859375,
+                    "right": 288.1199645996094,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Older",
+                    "left": 291.4559631347656,
+                    "right": 320.79595947265625,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "charts",
+                    "left": 324.1319580078125,
+                    "right": 356.8079528808594,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "from",
+                    "left": 360.1439514160156,
+                    "right": 384.1439514160156,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 387.4799499511719,
+                    "right": 404.1599426269531,
+                    "base": 148.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "1990-",
+                    "left": 407.4959411621094,
+                    "right": 438.179931640625,
+                    "base": 148.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "era surveys showed them further out, which nobody believed any more.",
+                "words": [
+                  {
+                    "text": "era",
+                    "left": 72.0,
+                    "right": 89.33999633789062,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "surveys",
+                    "left": 92.6760025024414,
+                    "right": 134.0159912109375,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "showed",
+                    "left": 137.35198974609375,
+                    "right": 178.7039794921875,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "them",
+                    "left": 182.03997802734375,
+                    "right": 208.71597290039062,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "further",
+                    "left": 212.05197143554688,
+                    "right": 246.73196411132812,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "out,",
+                    "left": 250.06796264648438,
+                    "right": 270.0839538574219,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "which",
+                    "left": 273.4199523925781,
+                    "right": 304.0919494628906,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "nobody",
+                    "left": 307.4279479980469,
+                    "right": 346.7879333496094,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "believed",
+                    "left": 350.1239318847656,
+                    "right": 394.8119201660156,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "any",
+                    "left": 398.1479187011719,
+                    "right": 417.4919128417969,
+                    "base": 164.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "more.",
+                    "left": 420.8279113769531,
+                    "right": 451.4999084472656,
+                    "base": 164.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "ix",
+                "words": [
+                  {
+                    "text": "ix",
+                    "left": 306.0,
+                    "right": 313.2200012207031,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "She marked a sand-\nbar that moved each winter and a channel that silted over, and she wrote\nthe depths in fathoms because feet had never seemed serious enough for\nthe sea.\n x \n",
+            "lines": [
+              {
+                "text": "She marked a sand-",
+                "words": [
+                  {
+                    "text": "She",
+                    "left": 72.0,
+                    "right": 93.34800720214844,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "marked",
+                    "left": 96.68399810791016,
+                    "right": 136.69200134277344,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 140.0279998779297,
+                    "right": 146.6999969482422,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sand-",
+                    "left": 150.03599548339844,
+                    "right": 180.04798889160156,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "bar that moved each winter and a channel that silted over, and she wrote",
+                "words": [
+                  {
+                    "text": "bar",
+                    "left": 72.0,
+                    "right": 89.34000396728516,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 92.6760025024414,
+                    "right": 112.69200134277344,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "moved",
+                    "left": 116.02799987792969,
+                    "right": 152.0399932861328,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "each",
+                    "left": 155.37599182128906,
+                    "right": 181.39198303222656,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "winter",
+                    "left": 184.7279815673828,
+                    "right": 216.7319793701172,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 220.06797790527344,
+                    "right": 240.08396911621094,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 243.4199676513672,
+                    "right": 250.0919647216797,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "channel",
+                    "left": 253.42796325683594,
+                    "right": 295.45196533203125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 298.7879638671875,
+                    "right": 318.803955078125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "silted",
+                    "left": 322.13995361328125,
+                    "right": 350.14794921875,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "over,",
+                    "left": 353.48394775390625,
+                    "right": 380.1599426269531,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 383.4959411621094,
+                    "right": 403.5119323730469,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "she",
+                    "left": 406.8479309082031,
+                    "right": 426.1919250488281,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wrote",
+                    "left": 429.5279235839844,
+                    "right": 458.867919921875,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the depths in fathoms because feet had never seemed serious enough for",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 88.67999267578125,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "depths",
+                    "left": 92.01599884033203,
+                    "right": 128.04000854492188,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "in",
+                    "left": 131.37600708007812,
+                    "right": 140.71200561523438,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fathoms",
+                    "left": 144.04800415039062,
+                    "right": 186.73199462890625,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "because",
+                    "left": 190.0679931640625,
+                    "right": 235.427978515625,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "feet",
+                    "left": 238.76397705078125,
+                    "right": 258.77996826171875,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 262.115966796875,
+                    "right": 282.1319580078125,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "never",
+                    "left": 285.46795654296875,
+                    "right": 315.4799499511719,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "seemed",
+                    "left": 318.8159484863281,
+                    "right": 361.49993896484375,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "serious",
+                    "left": 364.8359375,
+                    "right": 403.5119323730469,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "enough",
+                    "left": 406.8479309082031,
+                    "right": 446.8799133300781,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 450.2159118652344,
+                    "right": 464.21990966796875,
+                    "base": 104.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the sea.",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 88.67999267578125,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sea.",
+                    "left": 92.01599884033203,
+                    "right": 114.69599914550781,
+                    "base": 120.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "x",
+                "words": [
+                  {
+                    "text": "x",
+                    "left": 306.0,
+                    "right": 311.0,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [],
+        "title": "Harbor Chart",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/corpus/hyphenation.pdf"
+}

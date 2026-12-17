@@ -1,0 +1,8 @@
+{
+  "read": {
+    "status": "failed",
+    "code": "unsupported_pdf_encryption"
+  },
+  "words": {},
+  "input": "pdf/corpus/encrypted.pdf"
+}

@@ -1,0 +1,122 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "\n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "\n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "\n"
+        }
+      ],
+      "outline": [
+        {
+          "title": "Plate One: the northern breakwater and its bell",
+          "page": 0
+        },
+        {
+          "title": "Plate Two: the ferry slip at low water",
+          "page": 1
+        }
+      ],
+      "title": "Harbor Plates",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "\n",
+            "lines": []
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          }
+        ],
+        "outline": [
+          {
+            "title": "Plate One: the northern breakwater and its bell",
+            "page": 0
+          },
+          {
+            "title": "Plate Two: the ferry slip at low water",
+            "page": 1
+          }
+        ],
+        "title": "Harbor Plates",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    },
+    "1": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "\n",
+            "lines": []
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "\n",
+            "lines": []
+          }
+        ],
+        "outline": [
+          {
+            "title": "Plate One: the northern breakwater and its bell",
+            "page": 0
+          },
+          {
+            "title": "Plate Two: the ferry slip at low water",
+            "page": 1
+          }
+        ],
+        "title": "Harbor Plates",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/corpus/images.pdf"
+}

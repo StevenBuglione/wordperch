@@ -13,8 +13,8 @@
 //! - **Versioned.** [`PROTOCOL`] is sent with every request and a helper refuses any other, so a server and a helper
 //!   from different builds fail cleanly instead of misreading each other.
 //!
-//! The format slices add their jobs to [`Job`] and [`JobResult`] (PDF text, a page, words; a RAR's entries and an
-//! entry's bytes). The server calls [`Helper::run`] from a blocking thread (`spawn_blocking`).
+//! The format slices add their jobs to [`Job`] and [`JobResult`]: PDF text, words and pages ([`crate::pdf`]); a RAR's
+//! entries and an entry's bytes. The server calls [`Helper::run`] from a blocking thread (`spawn_blocking`).
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -34,11 +34,15 @@ pub const PROGRAM: &str = "wordperch-content-helper";
 /// The environment variable that names the helper program instead (development and tests).
 pub const PROGRAM_ENV: &str = "WORDPERCH_CONTENT_HELPER";
 
+/// The environment variable that names the pdfium library (`libpdfium.so`). The helper falls back on the one its
+/// build named (Nix's pdfium); [`Helper::locate`] passes the server's own setting on.
+pub const PDFIUM_ENV: &str = "WORDPERCH_PDFIUM_LIBRARY";
+
 /// The most a request may be: requests carry paths and numbers, never a book's bytes.
 pub const MAX_REQUEST_BYTES: u64 = 1 << 20;
 
 /// One job for the helper.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
     pub protocol: u32,
     pub job: Job,
@@ -52,10 +56,25 @@ pub enum Job {
     Echo { text: String },
     /// Reports the limits it runs under, so the server (at start) and the tests can check they took.
     Limits,
+    /// Loads pdfium and reports it: the server runs this at start, so a missing library fails there.
+    Pdfium,
+    /// A PDF's pages, outline and metadata, and the text of every page ([`crate::pdf::PdfSource`]).
+    PdfRead { path: PathBuf },
+    /// The text and the word boxes of every page of the chapter page `page` (from 0) is in; the other pages only
+    /// their sizes.
+    PdfWords { path: PathBuf, page: u32 },
+    /// Page `page` (from 0) drawn `width` pixels wide into `output`, PNG when `text`, else JPEG.
+    PdfRender {
+        path: PathBuf,
+        page: u32,
+        width: u32,
+        text: bool,
+        output: PathBuf,
+    },
 }
 
 /// What a job produced.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum JobResult {
     Echo {
@@ -68,10 +87,16 @@ pub enum JobResult {
         file_bytes: Option<u64>,
         core_bytes: Option<u64>,
     },
+    /// The pdfium library the helper loaded.
+    Pdfium {
+        library: String,
+    },
+    Pdf(crate::pdf::PdfSource),
+    PdfPage(crate::pdf::DrawnPage),
 }
 
 /// The helper's one answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "kebab-case")]
 pub enum Reply {
     Done {
@@ -156,13 +181,18 @@ impl Helper {
         }
     }
 
-    /// The installed helper: [`PROGRAM_ENV`] when set, else [`PROGRAM`] next to the running executable.
+    /// The installed helper: [`PROGRAM_ENV`] when set, else [`PROGRAM`] next to the running executable; with the
+    /// server's [`PDFIUM_ENV`], when set.
     pub fn locate(limits: Limits) -> std::io::Result<Self> {
         let program = match std::env::var_os(PROGRAM_ENV) {
             Some(path) => PathBuf::from(path),
             None => std::env::current_exe()?.with_file_name(PROGRAM),
         };
-        Ok(Self::new(program, limits))
+        let helper = Self::new(program, limits);
+        Ok(match std::env::var(PDFIUM_ENV) {
+            Ok(library) => helper.env(PDFIUM_ENV, &library),
+            Err(_) => helper,
+        })
     }
 
     /// Adds a variable to the helper's otherwise empty environment (pdfium's library path, for one).

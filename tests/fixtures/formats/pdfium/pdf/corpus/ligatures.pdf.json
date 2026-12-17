@@ -1,0 +1,456 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "The fish market floated on old barges, and the first stall to open sold\nflour cakes to the fishermen.\n A flock of terns filled the sky over the field of masts, and the office\nclerk fled indoors.\n Every fifth morning the flagpole on the quay flew the signal for a fine,\ncalm sea.\n 1 \n"
+        }
+      ],
+      "outline": [],
+      "title": "Fish Market",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "The fish market floated on old barges, and the first stall to open sold\nflour cakes to the fishermen.\n A flock of terns filled the sky over the field of masts, and the office\nclerk fled indoors.\n Every fifth morning the flagpole on the quay flew the signal for a fine,\ncalm sea.\n 1 \n",
+            "lines": [
+              {
+                "text": "The fish market floated on old barges, and the first stall to open sold",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 86.00399780273438,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fish",
+                    "left": 92.67599487304688,
+                    "right": 114.68400573730469,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "market",
+                    "left": 118.02000427246094,
+                    "right": 154.69198608398438,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "floated",
+                    "left": 158.02798461914062,
+                    "right": 197.38796997070312,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 197.38796997070312,
+                    "right": 210.7319793701172,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "old",
+                    "left": 214.06797790527344,
+                    "right": 230.0759735107422,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "barges,",
+                    "left": 233.41197204589844,
+                    "right": 273.43194580078125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 276.7679443359375,
+                    "right": 296.783935546875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 300.11993408203125,
+                    "right": 316.7999267578125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "first",
+                    "left": 320.13592529296875,
+                    "right": 339.4679260253906,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "stall",
+                    "left": 342.8039245605469,
+                    "right": 364.1399230957031,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "to",
+                    "left": 367.4759216308594,
+                    "right": 377.4839172363281,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "open",
+                    "left": 380.8199157714844,
+                    "right": 407.5079040527344,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sold",
+                    "left": 410.8439025878906,
+                    "right": 432.8518981933594,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "flour cakes to the fishermen.",
+                "words": [
+                  {
+                    "text": "flour",
+                    "left": 72.0,
+                    "right": 95.34000396728516,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "cakes",
+                    "left": 98.6760025024414,
+                    "right": 130.02000427246094,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "to",
+                    "left": 133.3560028076172,
+                    "right": 143.36399841308594,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 143.36399841308594,
+                    "right": 156.70799255371094,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fishermen.",
+                    "left": 163.37998962402344,
+                    "right": 222.7319793701172,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "A flock of terns filled the sky over the field of masts, and the office",
+                "words": [
+                  {
+                    "text": "A",
+                    "left": 72.0,
+                    "right": 80.00399780273438,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "flock",
+                    "left": 80.00399780273438,
+                    "right": 108.02400207519531,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 111.3479995727539,
+                    "right": 121.35600280761719,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "terns",
+                    "left": 124.69200134277344,
+                    "right": 151.3679962158203,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "filled",
+                    "left": 154.70399475097656,
+                    "right": 179.37599182128906,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 182.7119903564453,
+                    "right": 199.39198303222656,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sky",
+                    "left": 202.7279815673828,
+                    "right": 220.7279815673828,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "over",
+                    "left": 224.06398010253906,
+                    "right": 247.4039764404297,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 247.4039764404297,
+                    "right": 260.74798583984375,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "field",
+                    "left": 267.41998291015625,
+                    "right": 292.76397705078125,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 296.0999755859375,
+                    "right": 306.10797119140625,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "masts,",
+                    "left": 309.4439697265625,
+                    "right": 341.44793701171875,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 344.783935546875,
+                    "right": 361.46392822265625,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 368.13592529296875,
+                    "right": 381.47991943359375,
+                    "base": 116.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "office",
+                    "left": 388.15191650390625,
+                    "right": 420.16790771484375,
+                    "base": 116.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "clerk fled indoors.",
+                "words": [
+                  {
+                    "text": "clerk",
+                    "left": 72.0,
+                    "right": 91.33200073242188,
+                    "base": 132.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fled",
+                    "left": 97.33200073242188,
+                    "right": 120.01199340820312,
+                    "base": 132.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "indoors.",
+                    "left": 123.3479995727539,
+                    "right": 166.03199768066406,
+                    "base": 132.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Every fifth morning the flagpole on the quay flew the signal for a fine,",
+                "words": [
+                  {
+                    "text": "Every",
+                    "left": 72.0,
+                    "right": 96.6719970703125,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fifth",
+                    "left": 102.6719970703125,
+                    "right": 125.35198974609375,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "morning",
+                    "left": 128.68798828125,
+                    "right": 172.031982421875,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 172.031982421875,
+                    "right": 185.3759765625,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "flagpole",
+                    "left": 192.0479736328125,
+                    "right": 237.407958984375,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 240.74395751953125,
+                    "right": 254.08795166015625,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 257.4239501953125,
+                    "right": 267.43194580078125,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "quay",
+                    "left": 274.10394287109375,
+                    "right": 297.4559326171875,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "flew",
+                    "left": 303.4559326171875,
+                    "right": 328.1279296875,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 331.46392822265625,
+                    "right": 348.1439208984375,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "signal",
+                    "left": 351.47991943359375,
+                    "right": 380.159912109375,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 382.82391357421875,
+                    "right": 396.16790771484375,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 400.1639099121094,
+                    "right": 403.4999084472656,
+                    "base": 160.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fine,",
+                    "left": 410.1719055175781,
+                    "right": 436.1878967285156,
+                    "base": 160.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "calm sea.",
+                "words": [
+                  {
+                    "text": "calm",
+                    "left": 72.0,
+                    "right": 97.33200073242188,
+                    "base": 176.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sea.",
+                    "left": 100.66799926757812,
+                    "right": 123.3479995727539,
+                    "base": 176.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "1",
+                "words": [
+                  {
+                    "text": "1",
+                    "left": 306.0,
+                    "right": 311.55999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [],
+        "title": "Fish Market",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/corpus/ligatures.pdf"
+}

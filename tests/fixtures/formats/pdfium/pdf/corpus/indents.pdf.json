@@ -1,0 +1,1157 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "Rules of the Tower\n The tower kept three rules. The first was that the lamp was lit before\nthe bell was rung, so that anyone who heard the bell could look up and\nfind the light.\n The second rule was that the keeper wrote the weather in the log every\nhour, even when the weather was the same as the hour before, because\nsameness was also news.\n The third rule was never written down, and every keeper learned it the\nsame way, on the first night alone, when the wind found the gap under\nthe door.\n Page 1 of 2 \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "1. Trim the wick before dusk.\n2. Wind the clock at the change of tide.\n3. Ring the bell in fog.\n4. Write the log every hour.\n A footnote marker follows this word 1\n Page 2 of 2 \n"
+        }
+      ],
+      "outline": [
+        {
+          "title": " Rules of  the Tower ",
+          "page": 0
+        },
+        {
+          "title": "Lists",
+          "page": 1
+        }
+      ],
+      "title": "Tower Rules",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "Rules of the Tower\n The tower kept three rules. The first was that the lamp was lit before\nthe bell was rung, so that anyone who heard the bell could look up and\nfind the light.\n The second rule was that the keeper wrote the weather in the log every\nhour, even when the weather was the same as the hour before, because\nsameness was also news.\n The third rule was never written down, and every keeper learned it the\nsame way, on the first night alone, when the wind found the gap under\nthe door.\n Page 1 of 2 \n",
+            "lines": [
+              {
+                "text": "Rules of the Tower",
+                "words": [
+                  {
+                    "text": "Rules",
+                    "left": 72.0,
+                    "right": 113.00399780273438,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 117.50399780273438,
+                    "right": 133.3979949951172,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 136.9980010986328,
+                    "right": 158.99398803710938,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "Tower",
+                    "left": 163.49398803710938,
+                    "right": 210.50999450683594,
+                    "base": 72.0,
+                    "size": 18.0
+                  }
+                ]
+              },
+              {
+                "text": "The tower kept three rules. The first was that the lamp was lit before",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 96.0,
+                    "right": 114.66000366210938,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "tower",
+                    "left": 117.66000366210938,
+                    "right": 145.00799560546875,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "kept",
+                    "left": 147.98399353027344,
+                    "right": 168.66000366210938,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "three",
+                    "left": 171.6479949951172,
+                    "right": 195.63600158691406,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "rules.",
+                    "left": 198.63600158691406,
+                    "right": 224.96400451660156,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "The",
+                    "left": 227.96400451660156,
+                    "right": 246.62400817871094,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "first",
+                    "left": 249.62400817871094,
+                    "right": 268.968017578125,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 271.95599365234375,
+                    "right": 290.6159973144531,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 293.61602783203125,
+                    "right": 311.6280212402344,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 314.61602783203125,
+                    "right": 329.280029296875,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "lamp",
+                    "left": 332.280029296875,
+                    "right": 356.280029296875,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 359.280029296875,
+                    "right": 377.9400329589844,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "lit",
+                    "left": 380.9400329589844,
+                    "right": 390.96002197265625,
+                    "base": 102.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "before",
+                    "left": 393.9480285644531,
+                    "right": 424.5960388183594,
+                    "base": 102.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the bell was rung, so that anyone who heard the bell could look up and",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 86.66400146484375,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "bell",
+                    "left": 89.66400146484375,
+                    "right": 107.66400146484375,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 110.66400146484375,
+                    "right": 129.32398986816406,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "rung,",
+                    "left": 132.32398986816406,
+                    "right": 157.3199920654297,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "so",
+                    "left": 160.3199920654297,
+                    "right": 170.9879913330078,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 173.9879913330078,
+                    "right": 192.0,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "anyone",
+                    "left": 194.9879913330078,
+                    "right": 229.6439971923828,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "who",
+                    "left": 232.6439971923828,
+                    "right": 253.30799865722656,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "heard",
+                    "left": 256.3079833984375,
+                    "right": 282.96002197265625,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 285.96002197265625,
+                    "right": 300.6240234375,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "bell",
+                    "left": 303.6240234375,
+                    "right": 321.6240234375,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "could",
+                    "left": 324.6240234375,
+                    "right": 351.2879943847656,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "look",
+                    "left": 354.2879943847656,
+                    "right": 375.6839904785156,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "up",
+                    "left": 378.6239929199219,
+                    "right": 390.6239929199219,
+                    "base": 118.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 393.6239929199219,
+                    "right": 410.9519958496094,
+                    "base": 118.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "find the light.",
+                "words": [
+                  {
+                    "text": "find",
+                    "left": 72.0,
+                    "right": 91.33200073242188,
+                    "base": 134.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 94.33200073242188,
+                    "right": 108.99600219726562,
+                    "base": 134.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "light.",
+                    "left": 111.99600219726562,
+                    "right": 137.00399780273438,
+                    "base": 134.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "The second rule was that the keeper wrote the weather in the log every",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 96.0,
+                    "right": 114.66000366210938,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "second",
+                    "left": 117.66000366210938,
+                    "right": 150.98399353027344,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "rule",
+                    "left": 153.98399353027344,
+                    "right": 172.6439971923828,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 175.6439971923828,
+                    "right": 194.3040008544922,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 197.3040008544922,
+                    "right": 215.31600952148438,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 218.3040008544922,
+                    "right": 232.96800231933594,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "keeper",
+                    "left": 235.96800231933594,
+                    "right": 267.9720153808594,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wrote",
+                    "left": 270.947998046875,
+                    "right": 298.27203369140625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 301.27203369140625,
+                    "right": 315.93603515625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "weather",
+                    "left": 318.93603515625,
+                    "right": 356.94000244140625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "in",
+                    "left": 359.916015625,
+                    "right": 369.25201416015625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 372.25201416015625,
+                    "right": 386.916015625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "log",
+                    "left": 389.916015625,
+                    "right": 405.25201416015625,
+                    "base": 150.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 408.25201416015625,
+                    "right": 434.9040222167969,
+                    "base": 150.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "hour, even when the weather was the same as the hour before, because",
+                "words": [
+                  {
+                    "text": "hour,",
+                    "left": 72.0,
+                    "right": 96.99600219726562,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "even",
+                    "left": 99.99600219726562,
+                    "right": 122.6520004272461,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "when",
+                    "left": 125.6520004272461,
+                    "right": 151.64401245117188,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 154.64401245117188,
+                    "right": 169.30801391601562,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "weather",
+                    "left": 172.30801391601562,
+                    "right": 210.31202697753906,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 213.28802490234375,
+                    "right": 231.94802856445312,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 234.94802856445312,
+                    "right": 249.61203002929688,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "same",
+                    "left": 252.61203002929688,
+                    "right": 277.27203369140625,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "as",
+                    "left": 280.27203369140625,
+                    "right": 290.2680358886719,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 293.2680358886719,
+                    "right": 307.9320373535156,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "hour",
+                    "left": 310.9320373535156,
+                    "right": 332.9520263671875,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "before,",
+                    "left": 335.92803955078125,
+                    "right": 369.5760498046875,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "because",
+                    "left": 372.5760498046875,
+                    "right": 410.5560607910156,
+                    "base": 166.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "sameness was also news.",
+                "words": [
+                  {
+                    "text": "sameness",
+                    "left": 72.0,
+                    "right": 117.3239974975586,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 120.3239974975586,
+                    "right": 138.98399353027344,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "also",
+                    "left": 141.9840087890625,
+                    "right": 161.31600952148438,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "news.",
+                    "left": 164.31600952148438,
+                    "right": 191.97601318359375,
+                    "base": 182.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "The third rule was never written down, and every keeper learned it the",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 96.0,
+                    "right": 114.66000366210938,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "third",
+                    "left": 117.66000366210938,
+                    "right": 140.3280029296875,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "rule",
+                    "left": 143.3280029296875,
+                    "right": 161.98800659179688,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 164.98800659179688,
+                    "right": 183.64801025390625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "never",
+                    "left": 186.64801025390625,
+                    "right": 213.32400512695312,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "written",
+                    "left": 216.30001831054688,
+                    "right": 250.29600524902344,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "down,",
+                    "left": 253.29600524902344,
+                    "right": 282.96002197265625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 285.96002197265625,
+                    "right": 303.28802490234375,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 306.28802490234375,
+                    "right": 332.94000244140625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "keeper",
+                    "left": 335.94000244140625,
+                    "right": 367.9440002441406,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "learned",
+                    "left": 370.9200134277344,
+                    "right": 406.23602294921875,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it",
+                    "left": 409.23602294921875,
+                    "right": 415.9200134277344,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 418.90802001953125,
+                    "right": 433.572021484375,
+                    "base": 198.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "same way, on the first night alone, when the wind found the gap under",
+                "words": [
+                  {
+                    "text": "same",
+                    "left": 72.0,
+                    "right": 96.66000366210938,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "way,",
+                    "left": 99.66000366210938,
+                    "right": 122.65199279785156,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 125.65199279785156,
+                    "right": 137.65199279785156,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 140.65199279785156,
+                    "right": 155.3159942626953,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "first",
+                    "left": 158.3159942626953,
+                    "right": 177.66000366210938,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "night",
+                    "left": 180.6479949951172,
+                    "right": 205.33200073242188,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "alone,",
+                    "left": 208.3199920654297,
+                    "right": 237.31199645996094,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "when",
+                    "left": 240.31199645996094,
+                    "right": 266.30401611328125,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 269.30401611328125,
+                    "right": 283.968017578125,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wind",
+                    "left": 286.968017578125,
+                    "right": 310.968017578125,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "found",
+                    "left": 313.968017578125,
+                    "right": 341.9639892578125,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 344.9639892578125,
+                    "right": 359.62799072265625,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "gap",
+                    "left": 362.62799072265625,
+                    "right": 379.95599365234375,
+                    "base": 214.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "under",
+                    "left": 382.95599365234375,
+                    "right": 410.3039855957031,
+                    "base": 214.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the door.",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 86.66400146484375,
+                    "base": 230.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "door.",
+                    "left": 89.66400146484375,
+                    "right": 114.66000366210938,
+                    "base": 230.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Page 1 of 2",
+                "words": [
+                  {
+                    "text": "Page",
+                    "left": 306.0,
+                    "right": 329.3500061035156,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "1",
+                    "left": 332.1300048828125,
+                    "right": 337.69000244140625,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 340.4700012207031,
+                    "right": 348.80999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "2",
+                    "left": 351.5899963378906,
+                    "right": 357.1499938964844,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          }
+        ],
+        "outline": [
+          {
+            "title": " Rules of  the Tower ",
+            "page": 0
+          },
+          {
+            "title": "Lists",
+            "page": 1
+          }
+        ],
+        "title": "Tower Rules",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    },
+    "1": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "1. Trim the wick before dusk.\n2. Wind the clock at the change of tide.\n3. Ring the bell in fog.\n4. Write the log every hour.\n A footnote marker follows this word 1\n Page 2 of 2 \n",
+            "lines": [
+              {
+                "text": "1. Trim the wick before dusk.",
+                "words": [
+                  {
+                    "text": "1.",
+                    "left": 72.0,
+                    "right": 82.00799560546875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Trim",
+                    "left": 85.34400177001953,
+                    "right": 109.33200073242188,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 112.66799926757812,
+                    "right": 129.34799194335938,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wick",
+                    "left": 132.68399047851562,
+                    "right": 156.0240020751953,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "before",
+                    "left": 159.34799194335938,
+                    "right": 193.36798095703125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "dusk.",
+                    "left": 196.7039794921875,
+                    "right": 225.3839874267578,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "2. Wind the clock at the change of tide.",
+                "words": [
+                  {
+                    "text": "2.",
+                    "left": 72.0,
+                    "right": 82.00799560546875,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Wind",
+                    "left": 85.34400177001953,
+                    "right": 112.67999267578125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 116.01599884033203,
+                    "right": 132.6959991455078,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 136.03199768066406,
+                    "right": 163.3800048828125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 166.70399475097656,
+                    "right": 176.7119903564453,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 180.04798889160156,
+                    "right": 196.7279815673828,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "change",
+                    "left": 200.06398010253906,
+                    "right": 239.42396545410156,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 242.7599639892578,
+                    "right": 252.76795959472656,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "tide.",
+                    "left": 256.10394287109375,
+                    "right": 278.783935546875,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "3. Ring the bell in fog.",
+                "words": [
+                  {
+                    "text": "3.",
+                    "left": 72.0,
+                    "right": 82.00799560546875,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Ring",
+                    "left": 85.34400177001953,
+                    "right": 110.0159912109375,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 113.35199737548828,
+                    "right": 130.03199768066406,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "bell",
+                    "left": 133.3679962158203,
+                    "right": 152.0399932861328,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "in",
+                    "left": 155.37599182128906,
+                    "right": 164.7119903564453,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fog.",
+                    "left": 168.04798889160156,
+                    "right": 188.06398010253906,
+                    "base": 104.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "4. Write the log every hour.",
+                "words": [
+                  {
+                    "text": "4.",
+                    "left": 72.0,
+                    "right": 82.00799560546875,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Write",
+                    "left": 85.34400177001953,
+                    "right": 113.33999633789062,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 116.67599487304688,
+                    "right": 133.3560028076172,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "log",
+                    "left": 136.69200134277344,
+                    "right": 152.6999969482422,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 156.03599548339844,
+                    "right": 185.37599182128906,
+                    "base": 120.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "hour.",
+                    "left": 188.7119903564453,
+                    "right": 216.0599822998047,
+                    "base": 120.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "A footnote marker follows this word 1",
+                "words": [
+                  {
+                    "text": "A",
+                    "left": 72.0,
+                    "right": 80.00399780273438,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "footnote",
+                    "left": 83.33999633789062,
+                    "right": 126.70799255371094,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "marker",
+                    "left": 130.04400634765625,
+                    "right": 167.37600708007812,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "follows",
+                    "left": 170.71200561523438,
+                    "right": 207.3839874267578,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "this",
+                    "left": 210.71998596191406,
+                    "right": 229.39198303222656,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "word",
+                    "left": 232.7279815673828,
+                    "right": 258.73199462890625,
+                    "base": 172.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "1",
+                    "left": 268.0,
+                    "right": 271.8919982910156,
+                    "base": 168.0,
+                    "size": 7.0
+                  }
+                ]
+              },
+              {
+                "text": "Page 2 of 2",
+                "words": [
+                  {
+                    "text": "Page",
+                    "left": 306.0,
+                    "right": 329.3500061035156,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "2",
+                    "left": 332.1300048828125,
+                    "right": 337.69000244140625,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 340.4700012207031,
+                    "right": 348.80999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  },
+                  {
+                    "text": "2",
+                    "left": 351.5899963378906,
+                    "right": 357.1499938964844,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [
+          {
+            "title": " Rules of  the Tower ",
+            "page": 0
+          },
+          {
+            "title": "Lists",
+            "page": 1
+          }
+        ],
+        "title": "Tower Rules",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/corpus/indents.pdf"
+}

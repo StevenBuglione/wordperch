@@ -1,0 +1,5 @@
+{
+  "input": "pdf/corpus/damaged.pdf",
+  "textVersion": "wp-pdf-text-2",
+  "error": "invalid_pdf"
+}

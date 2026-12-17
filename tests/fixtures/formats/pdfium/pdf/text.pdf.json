@@ -1,0 +1,1604 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "The Tide Clock\n A short original story for testing how WordPerch reads a PDF. \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "The Keeper\n Mara wound the tide clock every morning before the gulls woke. Its brass\nhands did not count hours; they counted how far the sea had come up the\nharbor stones, and the whole town set its day by them.\n Nobody remembered who had built the light-\nhouse or the clock beside it. The plaque had been painted over so many\ntimes that only the word PATIENCE could still be felt under a thumb.\n 2 \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "In winter the clock ran slow. Mara oiled the gears with lamp oil and\ntalked to them, because her grandmother had, and because the silence of\nthe tower was larger than she liked.\n 3 \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "The Storm\n The storm came on a Tuesday with no warning from the clock at all. The\nhands stood still at half tide while the water climbed past every mark\nMara knew.\n She stayed with the clock until morning, and when the sea went back down\nshe found the hands had moved again, as if they had only been holding\ntheir breath.\n 4 \n"
+        }
+      ],
+      "outline": [
+        {
+          "title": "The Keeper",
+          "page": 1
+        },
+        {
+          "title": "The Storm",
+          "page": 3
+        }
+      ],
+      "title": "The Tide Clock",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "The Tide Clock\n A short original story for testing how WordPerch reads a PDF. \n",
+            "lines": [
+              {
+                "text": "The Tide Clock",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 103.01399230957031,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "Tide",
+                    "left": 108.01800537109375,
+                    "right": 143.0279998779297,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "Clock",
+                    "left": 148.03199768066406,
+                    "right": 193.0500030517578,
+                    "base": 72.0,
+                    "size": 18.0
+                  }
+                ]
+              },
+              {
+                "text": "A short original story for testing how WordPerch reads a PDF.",
+                "words": [
+                  {
+                    "text": "A",
+                    "left": 72.0,
+                    "right": 80.00399780273438,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "short",
+                    "left": 83.33999633789062,
+                    "right": 110.01599884033203,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "original",
+                    "left": 113.35199737548828,
+                    "right": 152.02798461914062,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "story",
+                    "left": 155.36398315429688,
+                    "right": 181.36798095703125,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 184.7039794921875,
+                    "right": 198.70797729492188,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "testing",
+                    "left": 202.0439910888672,
+                    "right": 237.39598083496094,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "how",
+                    "left": 240.7319793701172,
+                    "right": 262.739990234375,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "WordPerch",
+                    "left": 266.07598876953125,
+                    "right": 326.08795166015625,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "reads",
+                    "left": 329.4239807128906,
+                    "right": 359.43597412109375,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 362.77197265625,
+                    "right": 369.4439697265625,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "PDF.",
+                    "left": 372.77996826171875,
+                    "right": 400.115966796875,
+                    "base": 106.0,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          }
+        ],
+        "outline": [
+          {
+            "title": "The Keeper",
+            "page": 1
+          },
+          {
+            "title": "The Storm",
+            "page": 3
+          }
+        ],
+        "title": "The Tide Clock",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    },
+    "1": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "The Keeper\n Mara wound the tide clock every morning before the gulls woke. Its brass\nhands did not count hours; they counted how far the sea had come up the\nharbor stones, and the whole town set its day by them.\n Nobody remembered who had built the light-\nhouse or the clock beside it. The plaque had been painted over so many\ntimes that only the word PATIENCE could still be felt under a thumb.\n 2 \n",
+            "lines": [
+              {
+                "text": "The Keeper",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 103.01399230957031,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "Keeper",
+                    "left": 108.01800537109375,
+                    "right": 166.0500030517578,
+                    "base": 72.0,
+                    "size": 18.0
+                  }
+                ]
+              },
+              {
+                "text": "Mara wound the tide clock every morning before the gulls woke. Its brass",
+                "words": [
+                  {
+                    "text": "Mara",
+                    "left": 72.0,
+                    "right": 99.33599853515625,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wound",
+                    "left": 102.6719970703125,
+                    "right": 138.0240020751953,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 141.36000061035156,
+                    "right": 158.0399932861328,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "tide",
+                    "left": 161.37599182128906,
+                    "right": 180.71998596191406,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 184.0559844970703,
+                    "right": 211.4039764404297,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 214.7279815673828,
+                    "right": 244.06797790527344,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "morning",
+                    "left": 247.4039764404297,
+                    "right": 290.74798583984375,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "before",
+                    "left": 294.083984375,
+                    "right": 328.10394287109375,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 331.4399719238281,
+                    "right": 348.1199645996094,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "gulls",
+                    "left": 351.4559631347656,
+                    "right": 376.1279602050781,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "woke.",
+                    "left": 379.4639587402344,
+                    "right": 410.8079528808594,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Its",
+                    "left": 414.1439514160156,
+                    "right": 426.8159484863281,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "brass",
+                    "left": 430.1519470214844,
+                    "right": 459.491943359375,
+                    "base": 106.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "hands did not count hours; they counted how far the sea had come up the",
+                "words": [
+                  {
+                    "text": "hands",
+                    "left": 72.0,
+                    "right": 104.68800354003906,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "did",
+                    "left": 108.02400207519531,
+                    "right": 124.03199768066406,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "not",
+                    "left": 127.36799621582031,
+                    "right": 144.04800415039062,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "count",
+                    "left": 147.38400268554688,
+                    "right": 176.73599243164062,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "hours;",
+                    "left": 180.07199096679688,
+                    "right": 213.41998291015625,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "they",
+                    "left": 216.7559814453125,
+                    "right": 239.43597412109375,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "counted",
+                    "left": 242.77197265625,
+                    "right": 285.46795654296875,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "how",
+                    "left": 288.803955078125,
+                    "right": 310.81195068359375,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "far",
+                    "left": 314.14794921875,
+                    "right": 328.1519470214844,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 331.4879455566406,
+                    "right": 348.1679382324219,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sea",
+                    "left": 351.5039367675781,
+                    "right": 370.8479309082031,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 374.1839294433594,
+                    "right": 394.1999206542969,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "come",
+                    "left": 397.5359191894531,
+                    "right": 426.87591552734375,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "up",
+                    "left": 430.2119140625,
+                    "right": 443.555908203125,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 446.89190673828125,
+                    "right": 463.5718994140625,
+                    "base": 122.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "harbor stones, and the whole town set its day by them.",
+                "words": [
+                  {
+                    "text": "harbor",
+                    "left": 72.0,
+                    "right": 106.68000793457031,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "stones,",
+                    "left": 110.01599884033203,
+                    "right": 148.70399475097656,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 152.0399932861328,
+                    "right": 172.0559844970703,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 175.39198303222656,
+                    "right": 192.0719757080078,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "whole",
+                    "left": 195.40797424316406,
+                    "right": 226.75196838378906,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "town",
+                    "left": 230.0879669189453,
+                    "right": 255.4319610595703,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "set",
+                    "left": 258.7679443359375,
+                    "right": 274.77593994140625,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "its",
+                    "left": 278.1119384765625,
+                    "right": 290.1119384765625,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "day",
+                    "left": 293.44793701171875,
+                    "right": 312.79193115234375,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "by",
+                    "left": 316.1279296875,
+                    "right": 328.7999267578125,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "them.",
+                    "left": 332.13592529296875,
+                    "right": 362.1479187011719,
+                    "base": 138.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Nobody remembered who had built the light-",
+                "words": [
+                  {
+                    "text": "Nobody",
+                    "left": 72.0,
+                    "right": 113.35200500488281,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "remembered",
+                    "left": 116.68800354003906,
+                    "right": 184.7039794921875,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "who",
+                    "left": 188.03997802734375,
+                    "right": 210.04798889160156,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 213.3839874267578,
+                    "right": 233.3999786376953,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "built",
+                    "left": 236.73597717285156,
+                    "right": 258.74395751953125,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 262.0799560546875,
+                    "right": 278.75994873046875,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "light-",
+                    "left": 282.095947265625,
+                    "right": 308.0999450683594,
+                    "base": 166.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "house or the clock beside it. The plaque had been painted over so many",
+                "words": [
+                  {
+                    "text": "house",
+                    "left": 72.0,
+                    "right": 104.68800354003906,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "or",
+                    "left": 108.02400207519531,
+                    "right": 118.69200134277344,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 122.02799987792969,
+                    "right": 138.70799255371094,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 142.0439910888672,
+                    "right": 169.39199829101562,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "beside",
+                    "left": 172.7159881591797,
+                    "right": 208.06797790527344,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it.",
+                    "left": 211.4039764404297,
+                    "right": 220.73997497558594,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "The",
+                    "left": 224.0759735107422,
+                    "right": 244.75196838378906,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "plaque",
+                    "left": 248.0879669189453,
+                    "right": 284.1119384765625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 287.44793701171875,
+                    "right": 307.46392822265625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "been",
+                    "left": 310.7999267578125,
+                    "right": 337.4879455566406,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "painted",
+                    "left": 340.8239440917969,
+                    "right": 380.1839294433594,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "over",
+                    "left": 383.5199279785156,
+                    "right": 406.85992431640625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "so",
+                    "left": 410.1959228515625,
+                    "right": 422.867919921875,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "many",
+                    "left": 426.20391845703125,
+                    "right": 455.5439147949219,
+                    "base": 182.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "times that only the word PATIENCE could still be felt under a thumb.",
+                "words": [
+                  {
+                    "text": "times",
+                    "left": 72.0,
+                    "right": 100.66799926757812,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 104.00399780273438,
+                    "right": 124.0199966430664,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "only",
+                    "left": 127.35599517822266,
+                    "right": 149.36399841308594,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 152.6999969482422,
+                    "right": 169.37998962402344,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "word",
+                    "left": 172.7159881591797,
+                    "right": 198.71998596191406,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "PATIENCE",
+                    "left": 202.0559844970703,
+                    "right": 262.0679931640625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "could",
+                    "left": 265.40399169921875,
+                    "right": 294.083984375,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "still",
+                    "left": 297.41998291015625,
+                    "right": 314.74798583984375,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "be",
+                    "left": 318.083984375,
+                    "right": 331.427978515625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "felt",
+                    "left": 334.76397705078125,
+                    "right": 350.77197265625,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "under",
+                    "left": 354.10797119140625,
+                    "right": 384.7919616699219,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 388.1279602050781,
+                    "right": 394.7999572753906,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "thumb.",
+                    "left": 398.1359558105469,
+                    "right": 434.8199462890625,
+                    "base": 198.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "2",
+                "words": [
+                  {
+                    "text": "2",
+                    "left": 306.0,
+                    "right": 311.55999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "In winter the clock ran slow. Mara oiled the gears with lamp oil and\ntalked to them, because her grandmother had, and because the silence of\nthe tower was larger than she liked.\n 3 \n",
+            "lines": [
+              {
+                "text": "In winter the clock ran slow. Mara oiled the gears with lamp oil and",
+                "words": [
+                  {
+                    "text": "In",
+                    "left": 72.0,
+                    "right": 82.00799560546875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "winter",
+                    "left": 85.34400177001953,
+                    "right": 117.34799194335938,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 120.68399047851562,
+                    "right": 137.36398315429688,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 140.69998168945312,
+                    "right": 168.04798889160156,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "ran",
+                    "left": 171.37197875976562,
+                    "right": 188.71197509765625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "slow.",
+                    "left": 192.0479736328125,
+                    "right": 219.38397216796875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Mara",
+                    "left": 222.719970703125,
+                    "right": 250.05596923828125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "oiled",
+                    "left": 253.3919677734375,
+                    "right": 278.7359619140625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 282.07196044921875,
+                    "right": 298.751953125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "gears",
+                    "left": 302.08795166015625,
+                    "right": 332.0999450683594,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "with",
+                    "left": 335.4359436035156,
+                    "right": 356.7719421386719,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "lamp",
+                    "left": 360.1079406738281,
+                    "right": 386.1119384765625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "oil",
+                    "left": 389.44793701171875,
+                    "right": 401.44793701171875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 404.783935546875,
+                    "right": 424.7999267578125,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "talked to them, because her grandmother had, and because the silence of",
+                "words": [
+                  {
+                    "text": "talked",
+                    "left": 72.0,
+                    "right": 104.0159912109375,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "to",
+                    "left": 107.35199737548828,
+                    "right": 117.36000061035156,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "them,",
+                    "left": 120.69599914550781,
+                    "right": 150.70799255371094,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "because",
+                    "left": 154.0439910888672,
+                    "right": 199.4039764404297,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "her",
+                    "left": 202.73997497558594,
+                    "right": 220.07997131347656,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "grandmother",
+                    "left": 223.4159698486328,
+                    "right": 291.4439392089844,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had,",
+                    "left": 294.77996826171875,
+                    "right": 318.1319580078125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 321.46795654296875,
+                    "right": 341.48394775390625,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "because",
+                    "left": 344.8199462890625,
+                    "right": 390.179931640625,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 393.51593017578125,
+                    "right": 410.1959228515625,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "silence",
+                    "left": 413.53192138671875,
+                    "right": 450.87591552734375,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 454.2119140625,
+                    "right": 464.21990966796875,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the tower was larger than she liked.",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 88.67999267578125,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "tower",
+                    "left": 92.01599884033203,
+                    "right": 121.35600280761719,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 124.69200134277344,
+                    "right": 146.0279998779297,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "larger",
+                    "left": 149.36399841308594,
+                    "right": 180.03599548339844,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "than",
+                    "left": 183.3719940185547,
+                    "right": 206.72398376464844,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "she",
+                    "left": 210.0599822998047,
+                    "right": 229.4039764404297,
+                    "base": 104.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "liked.",
+                    "left": 232.73997497558594,
+                    "right": 260.74798583984375,
+                    "base": 104.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "3",
+                "words": [
+                  {
+                    "text": "3",
+                    "left": 306.0,
+                    "right": 311.55999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          }
+        ],
+        "outline": [
+          {
+            "title": "The Keeper",
+            "page": 1
+          },
+          {
+            "title": "The Storm",
+            "page": 3
+          }
+        ],
+        "title": "The Tide Clock",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    },
+    "3": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "The Storm\n The storm came on a Tuesday with no warning from the clock at all. The\nhands stood still at half tide while the water climbed past every mark\nMara knew.\n She stayed with the clock until morning, and when the sea went back down\nshe found the hands had moved again, as if they had only been holding\ntheir breath.\n 4 \n",
+            "lines": [
+              {
+                "text": "The Storm",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 103.01399230957031,
+                    "base": 72.0,
+                    "size": 18.0
+                  },
+                  {
+                    "text": "Storm",
+                    "left": 108.01800537109375,
+                    "right": 156.0240020751953,
+                    "base": 72.0,
+                    "size": 18.0
+                  }
+                ]
+              },
+              {
+                "text": "The storm came on a Tuesday with no warning from the clock at all. The",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 72.0,
+                    "right": 92.67599487304688,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "storm",
+                    "left": 96.01200103759766,
+                    "right": 126.01200103759766,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "came",
+                    "left": 129.34799194335938,
+                    "right": 158.68798828125,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 162.02398681640625,
+                    "right": 175.36798095703125,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 178.7039794921875,
+                    "right": 185.3759765625,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Tuesday",
+                    "left": 188.71197509765625,
+                    "right": 234.7319793701172,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "with",
+                    "left": 238.06797790527344,
+                    "right": 259.40399169921875,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "no",
+                    "left": 262.739990234375,
+                    "right": 276.083984375,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "warning",
+                    "left": 279.41998291015625,
+                    "right": 321.43194580078125,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "from",
+                    "left": 324.7679443359375,
+                    "right": 348.7679748535156,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 352.1039733886719,
+                    "right": 368.7839660644531,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 372.1199645996094,
+                    "right": 399.46795654296875,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 402.7919616699219,
+                    "right": 412.7999572753906,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "all.",
+                    "left": 416.1359558105469,
+                    "right": 431.4719543457031,
+                    "base": 106.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "The",
+                    "left": 434.8079528808594,
+                    "right": 455.48394775390625,
+                    "base": 106.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "hands stood still at half tide while the water climbed past every mark",
+                "words": [
+                  {
+                    "text": "hands",
+                    "left": 72.0,
+                    "right": 104.68800354003906,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "stood",
+                    "left": 108.02400207519531,
+                    "right": 137.37599182128906,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "still",
+                    "left": 140.71200561523438,
+                    "right": 158.04000854492188,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 161.37600708007812,
+                    "right": 171.38400268554688,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "half",
+                    "left": 174.72000122070312,
+                    "right": 194.06399536132812,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "tide",
+                    "left": 197.39999389648438,
+                    "right": 216.74398803710938,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "while",
+                    "left": 220.07998657226562,
+                    "right": 247.41598510742188,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 250.75198364257812,
+                    "right": 267.4319763183594,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "water",
+                    "left": 270.7679748535156,
+                    "right": 300.10797119140625,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "climbed",
+                    "left": 303.4439697265625,
+                    "right": 344.7839660644531,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "past",
+                    "left": 348.1199645996094,
+                    "right": 370.7999572753906,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "every",
+                    "left": 374.1359558105469,
+                    "right": 403.4759521484375,
+                    "base": 122.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "mark",
+                    "left": 406.81195068359375,
+                    "right": 433.4879455566406,
+                    "base": 122.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "Mara knew.",
+                "words": [
+                  {
+                    "text": "Mara",
+                    "left": 72.0,
+                    "right": 99.33599853515625,
+                    "base": 138.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "knew.",
+                    "left": 102.6719970703125,
+                    "right": 134.0159912109375,
+                    "base": 138.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "She stayed with the clock until morning, and when the sea went back down",
+                "words": [
+                  {
+                    "text": "She",
+                    "left": 72.0,
+                    "right": 93.34800720214844,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "stayed",
+                    "left": 96.68399810791016,
+                    "right": 132.03599548339844,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "with",
+                    "left": 135.37200927734375,
+                    "right": 156.7080078125,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 160.04400634765625,
+                    "right": 176.7239990234375,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "clock",
+                    "left": 180.05999755859375,
+                    "right": 207.40798950195312,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "until",
+                    "left": 210.73199462890625,
+                    "right": 232.739990234375,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "morning,",
+                    "left": 236.07598876953125,
+                    "right": 282.7559814453125,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 286.09197998046875,
+                    "right": 306.10797119140625,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "when",
+                    "left": 309.4439697265625,
+                    "right": 338.12396240234375,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 341.4599609375,
+                    "right": 358.13995361328125,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sea",
+                    "left": 361.4759521484375,
+                    "right": 380.8199462890625,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "went",
+                    "left": 384.15594482421875,
+                    "right": 409.49993896484375,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "back",
+                    "left": 412.8359375,
+                    "right": 438.1919250488281,
+                    "base": 166.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "down",
+                    "left": 441.51593017578125,
+                    "right": 470.1959228515625,
+                    "base": 166.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "she found the hands had moved again, as if they had only been holding",
+                "words": [
+                  {
+                    "text": "she",
+                    "left": 72.0,
+                    "right": 91.343994140625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "found",
+                    "left": 94.68000030517578,
+                    "right": 124.70399475097656,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 128.04000854492188,
+                    "right": 144.72000122070312,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "hands",
+                    "left": 148.05599975585938,
+                    "right": 180.74398803710938,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 184.07998657226562,
+                    "right": 204.09597778320312,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "moved",
+                    "left": 207.43197631835938,
+                    "right": 243.4439697265625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "again,",
+                    "left": 246.77996826171875,
+                    "right": 279.46795654296875,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "as",
+                    "left": 282.803955078125,
+                    "right": 295.4759521484375,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "if",
+                    "left": 298.81195068359375,
+                    "right": 304.81195068359375,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "they",
+                    "left": 308.14794921875,
+                    "right": 330.82794189453125,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "had",
+                    "left": 334.1639404296875,
+                    "right": 354.179931640625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "only",
+                    "left": 357.51593017578125,
+                    "right": 379.52392578125,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "been",
+                    "left": 382.85992431640625,
+                    "right": 409.54791259765625,
+                    "base": 182.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "holding",
+                    "left": 412.8839111328125,
+                    "right": 451.5718994140625,
+                    "base": 182.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "their breath.",
+                "words": [
+                  {
+                    "text": "their",
+                    "left": 72.0,
+                    "right": 95.34000396728516,
+                    "base": 198.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "breath.",
+                    "left": 98.6760025024414,
+                    "right": 136.03199768066406,
+                    "base": 198.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "4",
+                "words": [
+                  {
+                    "text": "4",
+                    "left": 306.0,
+                    "right": 311.55999755859375,
+                    "base": 752.0,
+                    "size": 10.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [
+          {
+            "title": "The Keeper",
+            "page": 1
+          },
+          {
+            "title": "The Storm",
+            "page": 3
+          }
+        ],
+        "title": "The Tide Clock",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/text.pdf"
+}

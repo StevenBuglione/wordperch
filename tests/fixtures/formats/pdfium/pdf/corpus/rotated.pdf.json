@@ -1,0 +1,1018 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 90,
+          "text": "The ferry left at six whether or not anyone was on it. The pilot said a\nboat that waited for people would soon wait for the weather too, and\nthen it would never leave at all. \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "On the far shore the market opened when the\nferry's horn sounded across the water, two short\nnotes and a long one, and closed when the last\ncrate of pears was gone. \n"
+        },
+        {
+          "width": 720.0,
+          "height": 540.0,
+          "rotation": 0,
+          "text": "Children counted the gulls that followed the wake. Nobody agreed on the\nnumber, which was the point of counting them, and the argument lasted\nthe whole crossing. \n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 270,
+          "text": "In fog the pilot steered by the bell on the breakwater. He said he could\nhear the difference between the bell and its echo, though nobody else\never could. \n"
+        }
+      ],
+      "outline": [],
+      "title": "Turned Pages",
+      "author": "WordPerch Fixtures",
+      "language": "en"
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 90,
+            "text": "The ferry left at six whether or not anyone was on it. The pilot said a\nboat that waited for people would soon wait for the weather too, and\nthen it would never leave at all. \n",
+            "lines": [
+              {
+                "text": "The ferry left at six whether or not anyone was on it. The pilot said a",
+                "words": [
+                  {
+                    "text": "The",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 86.0040283203125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "ferry",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 114.01199340820312,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "left",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 136.01998901367188,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 149.36398315429688,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "six",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 164.69998168945312,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "whether",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 212.7239990234375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "or",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 226.72796630859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "not",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 247.40399169921875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "anyone",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 286.76397705078125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 312.10797119140625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 328.115966796875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it.",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 344.12396240234375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "The",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 364.7999572753906,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "pilot",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 393.4799499511719,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "said",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 415.4879455566406,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 720.0,
+                    "right": 720.0,
+                    "base": 425.4959411621094,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "boat that waited for people would soon wait for the weather too, and",
+                "words": [
+                  {
+                    "text": "boat",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 92.0159912109375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 115.36798095703125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "waited",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 150.0479736328125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 170.06396484375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "people",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 206.74798583984375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "would",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 241.427978515625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "soon",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 270.77996826171875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wait",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 298.7879638671875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "for",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 315.46795654296875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 332.8079528808594,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "weather",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 381.5039367675781,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "too,",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 405.51593017578125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 704.0,
+                    "right": 704.0,
+                    "base": 425.53192138671875,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "then it would never leave at all.",
+                "words": [
+                  {
+                    "text": "then",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 88.67999267578125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "it",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 101.35198974609375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "would",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 132.69598388671875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "never",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 168.719970703125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "leave",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 198.05999755859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "at",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 214.739990234375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "all.",
+                    "left": 688.0,
+                    "right": 688.0,
+                    "base": 233.4119873046875,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "On the far shore the market opened when the\nferry's horn sounded across the water, two short\nnotes and a long one, and closed when the last\ncrate of pears was gone. \n",
+            "lines": [
+              {
+                "text": "On the far shore the market opened when the",
+                "words": [
+                  {
+                    "text": "On",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 692.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 672.656005859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "far",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 652.6400146484375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "shore",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 635.2999877929688,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 601.9520263671875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "market",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 581.93603515625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "opened",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 541.9280395507812,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "when",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 498.56005859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 300.0,
+                    "right": 300.0,
+                    "base": 466.5440673828125,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "ferry's horn sounded across the water, two short",
+                "words": [
+                  {
+                    "text": "ferry's",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 692.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "horn",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 656.3720092773438,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "sounded",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 629.0239868164062,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "across",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 579.656005859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 540.9800415039062,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "water,",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 520.9640502929688,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "two",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 484.9520263671875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "short",
+                    "left": 316.0,
+                    "right": 316.0,
+                    "base": 462.94403076171875,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "notes and a long one, and closed when the last",
+                "words": [
+                  {
+                    "text": "notes",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 692.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 659.31201171875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "a",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 635.9599609375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "long",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 625.9520263671875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "one,",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 599.93603515625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 573.248046875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "closed",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 549.89599609375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "when",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 511.8800354003906,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 479.8640441894531,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "last",
+                    "left": 332.0,
+                    "right": 332.0,
+                    "base": 459.8480529785156,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "crate of pears was gone.",
+                "words": [
+                  {
+                    "text": "crate",
+                    "left": 348.0,
+                    "right": 348.0,
+                    "base": 692.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 348.0,
+                    "right": 348.0,
+                    "base": 661.988037109375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "pears",
+                    "left": 348.0,
+                    "right": 348.0,
+                    "base": 648.64404296875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 348.0,
+                    "right": 348.0,
+                    "base": 615.2960205078125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "gone.",
+                    "left": 348.0,
+                    "right": 348.0,
+                    "base": 590.6240234375,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 720.0,
+            "height": 540.0,
+            "rotation": 0,
+            "text": "Children counted the gulls that followed the wake. Nobody agreed on the\nnumber, which was the point of counting them, and the argument lasted\nthe whole crossing. \n",
+            "lines": [
+              {
+                "text": "Children counted the gulls that followed the wake. Nobody agreed on the",
+                "words": [
+                  {
+                    "text": "Children",
+                    "left": 36.0,
+                    "right": 80.67599487304688,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "counted",
+                    "left": 84.01199340820312,
+                    "right": 126.70797729492188,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 130.04397583007812,
+                    "right": 146.72396850585938,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "gulls",
+                    "left": 150.05996704101562,
+                    "right": 174.73196411132812,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "that",
+                    "left": 178.06796264648438,
+                    "right": 198.08395385742188,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "followed",
+                    "left": 201.41995239257812,
+                    "right": 245.43594360351562,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 248.77194213867188,
+                    "right": 265.4519348144531,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "wake.",
+                    "left": 268.7879333496094,
+                    "right": 300.1319274902344,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "Nobody",
+                    "left": 303.4679260253906,
+                    "right": 344.8199157714844,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "agreed",
+                    "left": 348.1559143066406,
+                    "right": 385.51190185546875,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 388.847900390625,
+                    "right": 402.19189453125,
+                    "base": 56.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 405.52789306640625,
+                    "right": 422.2078857421875,
+                    "base": 56.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "number, which was the point of counting them, and the argument lasted",
+                "words": [
+                  {
+                    "text": "number,",
+                    "left": 36.0,
+                    "right": 80.01599884033203,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "which",
+                    "left": 83.35199737548828,
+                    "right": 114.02398681640625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "was",
+                    "left": 117.3599853515625,
+                    "right": 138.69598388671875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 142.031982421875,
+                    "right": 158.71197509765625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "point",
+                    "left": 162.0479736328125,
+                    "right": 188.06398010253906,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "of",
+                    "left": 191.3999786376953,
+                    "right": 201.40797424316406,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "counting",
+                    "left": 204.7439727783203,
+                    "right": 250.10394287109375,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "them,",
+                    "left": 253.43994140625,
+                    "right": 283.45196533203125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 286.7879638671875,
+                    "right": 306.803955078125,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 310.13995361328125,
+                    "right": 326.8199462890625,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "argument",
+                    "left": 330.15594482421875,
+                    "right": 380.84393310546875,
+                    "base": 72.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "lasted",
+                    "left": 384.179931640625,
+                    "right": 416.1959228515625,
+                    "base": 72.0,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "the whole crossing.",
+                "words": [
+                  {
+                    "text": "the",
+                    "left": 36.0,
+                    "right": 52.67999267578125,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "whole",
+                    "left": 56.01599884033203,
+                    "right": 87.36000061035156,
+                    "base": 88.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "crossing.",
+                    "left": 90.69599914550781,
+                    "right": 138.70799255371094,
+                    "base": 88.0,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 270,
+            "text": "In fog the pilot steered by the bell on the breakwater. He said he could\nhear the difference between the bell and its echo, though nobody else\never could. \n",
+            "lines": [
+              {
+                "text": "In fog the pilot steered by the bell on the breakwater. He said he could",
+                "words": [
+                  {
+                    "text": "In",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 540.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "fog",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 526.656005859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 506.6400146484375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "pilot",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 486.6239929199219,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "steered",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 461.2799987792969,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "by",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 417.92401123046875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 401.916015625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "bell",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 381.9000244140625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "on",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 359.89202880859375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 343.2120361328125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "breakwater.",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 323.196044921875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "He",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 257.17205810546875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "said",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 238.50006103515625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "he",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 213.15606689453125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "could",
+                    "left": 72.0,
+                    "right": 72.0,
+                    "base": 196.47607421875,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "hear the difference between the bell and its echo, though nobody else",
+                "words": [
+                  {
+                    "text": "hear",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 540.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 512.6519775390625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "difference",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 492.635986328125,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "between",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 436.6080017089844,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "the",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 387.91204833984375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "bell",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 367.89605712890625,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "and",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 345.8880615234375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "its",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 322.53607177734375,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "echo,",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 307.2000732421875,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "though",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 274.5120544433594,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "nobody",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 234.48007202148438,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "else",
+                    "left": 88.0,
+                    "right": 88.0,
+                    "base": 191.78408813476562,
+                    "size": 12.0
+                  }
+                ]
+              },
+              {
+                "text": "ever could.",
+                "words": [
+                  {
+                    "text": "ever",
+                    "left": 104.0,
+                    "right": 104.0,
+                    "base": 540.0,
+                    "size": 12.0
+                  },
+                  {
+                    "text": "could.",
+                    "left": 104.0,
+                    "right": 104.0,
+                    "base": 513.323974609375,
+                    "size": 12.0
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "outline": [],
+        "title": "Turned Pages",
+        "author": "WordPerch Fixtures",
+        "language": "en"
+      }
+    }
+  },
+  "input": "pdf/corpus/rotated.pdf"
+}

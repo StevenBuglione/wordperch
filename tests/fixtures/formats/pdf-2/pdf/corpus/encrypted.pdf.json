@@ -1,0 +1,5 @@
+{
+  "input": "pdf/corpus/encrypted.pdf",
+  "textVersion": "wp-pdf-text-2",
+  "error": "unsupported_pdf_encryption"
+}

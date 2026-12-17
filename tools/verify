@@ -8,11 +8,13 @@ fi
 case "${1:-}" in
     fixture-parity)
         # The shared vectors on the JVM and Wasm, the server's reading-rule and book-format vectors, and the Rust
-        # ports of all of them. The synthetic corpus must be what tests/fixtures/formats.py writes.
+        # ports of all of them, with the PDF helper's pdfium recordings. The synthetic corpora must be what
+        # tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
+        python3 -I tests/fixtures/pdfs.py --check
         "$gradle" --console=plain :shared:core:desktopTest :shared:core:wasmJsNodeTest \
             :services:server:test --tests wordperch.server.ReadingRuleVectorsTest --tests wordperch.server.FormatVectorsTest
-        exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content
+        exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper
         ;;
     install)
         shift

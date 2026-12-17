@@ -2,10 +2,12 @@
 //!
 //! It caps its own resources from its arguments, then reads one request from standard input, writes one reply to
 //! standard output and exits 0. A request it can't read, or from another protocol version, exits 2 with the reason
-//! on standard error. The native jobs (pdfium, unRAR) are added by the format slices that need them; until then it
-//! answers [`Job::Echo`] and [`Job::Limits`] only.
+//! on standard error. The PDF jobs run pdfium ([`pdf`]); a job that panics is answered as an unreadable file.
+
+mod pdf;
 
 use std::io::{Read, Write};
+use std::panic::AssertUnwindSafe;
 use std::process::ExitCode;
 
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
@@ -53,6 +55,16 @@ fn run(job: Job) -> Reply {
                 core_bytes: getrlimit(Resource::Core).current,
             },
         },
+        Job::Pdfium => pdf::probe(),
+        Job::PdfRead { path } => pdf::read(&path),
+        Job::PdfWords { path, page } => pdf::words(&path, page),
+        Job::PdfRender {
+            path,
+            page,
+            width,
+            text,
+            output,
+        } => pdf::render(&path, page, width, text, &output),
     }
 }
 
@@ -70,7 +82,12 @@ fn serve() -> Result<Reply, String> {
     if request.protocol != PROTOCOL {
         return Err(format!("protocol {} is not {PROTOCOL}", request.protocol));
     }
-    Ok(run(request.job))
+    // pdfium-render asserts on some answers from pdfium; a broken file must not read as a broken helper.
+    Ok(
+        std::panic::catch_unwind(AssertUnwindSafe(|| run(request.job))).unwrap_or_else(|_| Reply::Failed {
+            code: "invalid_pdf".into(),
+        }),
+    )
 }
 
 #[allow(clippy::print_stderr)]

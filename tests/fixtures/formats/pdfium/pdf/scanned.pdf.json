@@ -1,0 +1,55 @@
+{
+  "read": {
+    "status": "done",
+    "result": {
+      "kind": "pdf",
+      "pages": [
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "\n"
+        },
+        {
+          "width": 612.0,
+          "height": 792.0,
+          "rotation": 0,
+          "text": "\n"
+        }
+      ],
+      "outline": [],
+      "title": "Harbor Survey (scanned)",
+      "author": null,
+      "language": null
+    }
+  },
+  "words": {
+    "0": {
+      "status": "done",
+      "result": {
+        "kind": "pdf",
+        "pages": [
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "\n",
+            "lines": []
+          },
+          {
+            "width": 612.0,
+            "height": 792.0,
+            "rotation": 0,
+            "text": "\n",
+            "lines": []
+          }
+        ],
+        "outline": [],
+        "title": "Harbor Survey (scanned)",
+        "author": null,
+        "language": null
+      }
+    }
+  },
+  "input": "pdf/scanned.pdf"
+}

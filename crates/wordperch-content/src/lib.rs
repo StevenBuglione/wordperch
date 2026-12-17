@@ -13,6 +13,7 @@ pub mod blocks;
 pub mod helper;
 pub mod java;
 pub mod order;
+pub mod pdf;
 pub mod zip;
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.

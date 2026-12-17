@@ -34,6 +34,11 @@
         targets = [ "wasm32-wasip2" ];
       };
 
+      # pdfium (Apache-2.0, BSD-3-Clause and MIT) for the content helper's PDF jobs (#266). The helper binds it at run
+      # time from WORDPERCH_PDFIUM_LIBRARY; the build bakes this store path in as its default, which also keeps it in
+      # the server's closure.
+      pdfiumLibrary = pkgs: "${pkgs.pdfium}/lib/libpdfium.so";
+
       commonTools = pkgs: with pkgs; [
         pkg-config
         clang
@@ -67,12 +72,14 @@
             version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
             strictDeps = true;
             nativeBuildInputs = [ pkgs.pkg-config ];
+            WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
           };
           cargoArtifacts = craneLib.buildDepsOnly common;
         in
         craneLib.buildPackage (common // {
           inherit cargoArtifacts;
-          cargoExtraArgs = "--locked --package wordperch-server";
+          # The content helper ships beside `wordperch`, which starts it for each native book-format job.
+          cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
           doCheck = false; # The gate runs the tests with cargo-nextest in the ci shell.
           meta.mainProgram = "wordperch";
         });
@@ -89,11 +96,13 @@
           packages = [ (devToolchain pkgs) pkgs.forge pkgs.wild pkgs.bacon pkgs.watchexec pkgs.systemfd pkgs.cargo-sweep ]
             ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "dev";
+          WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
           packages = [ (shipToolchain pkgs) ] ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "ci";
+          WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
         };
       });
     };

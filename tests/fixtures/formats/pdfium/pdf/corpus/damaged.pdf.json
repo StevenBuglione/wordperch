@@ -1,0 +1,8 @@
+{
+  "read": {
+    "status": "failed",
+    "code": "invalid_pdf"
+  },
+  "words": {},
+  "input": "pdf/corpus/damaged.pdf"
+}

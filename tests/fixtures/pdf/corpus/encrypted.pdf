@@ -1,0 +1,125 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en) >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [10 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Length 335 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+1 beginbfchar
+<80> <00660069>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+4 0 obj
+<< /Length 644 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+27 beginbfchar
+<41> <05D0>
+<42> <05D1>
+<43> <05D2>
+<44> <05D3>
+<45> <05D4>
+<46> <05D5>
+<47> <05D6>
+<48> <05D7>
+<49> <05D8>
+<4A> <05D9>
+<4B> <05DA>
+<4C> <05DB>
+<4D> <05DC>
+<4E> <05DD>
+<4F> <05DE>
+<50> <05DF>
+<51> <05E0>
+<52> <05E1>
+<53> <05E2>
+<54> <05E3>
+<55> <05E4>
+<56> <05E5>
+<57> <05E6>
+<58> <05E7>
+<59> <05E8>
+<5A> <05E9>
+<61> <05EA>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [128 /fi /fl] >> /ToUnicode 3 0 R >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /ToUnicode 4 0 R >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+9 0 obj
+<< /Length 267 >>
+stream
+BT /F1 12 Tf 72 720 Td (The ferry left at six whether or not anyone was on it. The pilot said a) Tj ET
+BT /F1 12 Tf 72 704 Td (boat that waited for people would soon wait for the weather too, and) Tj ET
+BT /F1 12 Tf 72 688 Td (then it would never leave at all.) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 8 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Title (Locked Log) /Author (WordPerch Fixtures) >>
+endobj
+12 0 obj
+<< /Filter /Standard /V 1 /R 2 /O <4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f> /U <5555555555555555555555555555555555555555555555555555555555555555> /P -4 >>
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000015 00000 n 
+0000000075 00000 n 
+0000000133 00000 n 
+0000000519 00000 n 
+0000001214 00000 n 
+0000001311 00000 n 
+0000001472 00000 n 
+0000001586 00000 n 
+0000001685 00000 n 
+0000002003 00000 n 
+0000002160 00000 n 
+0000002231 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R /Info 11 0 R /Encrypt 12 0 R /ID [<00000000000000000000000000000000> <00000000000000000000000000000000>] >>
+startxref
+2427
+%%EOF
