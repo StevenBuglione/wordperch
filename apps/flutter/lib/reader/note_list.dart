@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -196,7 +197,7 @@ class _NoteRow extends StatelessWidget {
         spacing: tv ? 22 : 15,
         children: [
           if (checked != null)
-            Icon(
+            WpGlyph(
               checked! ? Icons.check_circle : Icons.radio_button_unchecked,
               size: 24,
               color: t.ink,
@@ -205,7 +206,11 @@ class _NoteRow extends StatelessWidget {
             same
                 ? SizedBox(
                     width: width,
-                    child: Icon(icon, size: tv ? 28 : 20, color: t.secondary),
+                    child: WpGlyph(
+                      icon,
+                      size: tv ? 28 : 20,
+                      color: t.secondary,
+                    ),
                   )
                 : NoteCover(session!, n, width),
           Expanded(
@@ -218,7 +223,7 @@ class _NoteRow extends StatelessWidget {
                   spacing: tv ? 10 : 6,
                   children: [
                     if (!same || !hasCover)
-                      Icon(icon, size: tv ? 24 : 15, color: t.secondary),
+                      WpGlyph(icon, size: tv ? 24 : 15, color: t.secondary),
                     Expanded(
                       child: text(
                         [
@@ -231,7 +236,7 @@ class _NoteRow extends StatelessWidget {
                       ),
                     ),
                     if (pinned)
-                      Icon(
+                      WpGlyph(
                         Icons.bookmark,
                         size: tv ? 25 : 15,
                         semanticLabel: context.words.notesPinned,
@@ -262,7 +267,7 @@ class _NoteRow extends StatelessWidget {
             ),
           ),
           if (d.mobile && !dense && checked == null)
-            Icon(Icons.chevron_right, size: 16, color: t.secondary),
+            WpGlyph(Icons.chevron_right, size: 16, color: t.secondary),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -117,7 +118,7 @@ class _ChatComposerState extends State<ChatComposer> {
             bold: true,
           ),
         ),
-        Icon(Icons.expand_more, size: tv ? 26 : 18),
+        WpGlyph(Icons.expand_more, size: tv ? 26 : 18),
       ],
     ),
   );
@@ -137,7 +138,7 @@ class _ChatComposerState extends State<ChatComposer> {
           IconButton(
             tooltip: 'Don’t include $label',
             onPressed: chat.busy ? null : chat.removeBook,
-            icon: const Icon(Icons.close, size: 17),
+            icon: const WpGlyph(Icons.close, size: 17),
           ),
       ],
     ),

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -442,7 +443,7 @@ class _Choices extends StatelessWidget {
           child: ListTile(
             autofocus: tv && !graded && i == 0,
             leading: graded && !ordered && label != null
-                ? Icon(
+                ? WpGlyph(
                     answer >= 0 ? Icons.check : Icons.close,
                     semanticLabel: label,
                   )

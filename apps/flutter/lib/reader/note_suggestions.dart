@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -126,7 +127,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
                             mainAxisSize: MainAxisSize.min,
                             spacing: 4,
                             children: [
-                              const Icon(Icons.chevron_left, size: 20),
+                              const WpGlyph(Icons.chevron_left, size: 20),
                               Flexible(child: text(back, 17)),
                             ],
                           ),

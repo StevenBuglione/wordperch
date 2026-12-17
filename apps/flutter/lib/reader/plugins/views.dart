@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'package:flutter/material.dart';
@@ -52,7 +53,7 @@ class _PluginSurfaceState extends State<PluginSurface> {
               PanelRow(
                 ListTile(
                   title: Text(v.title),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () => showPage<void>(
                     context,
                     Subpage(
@@ -81,7 +82,7 @@ class _PluginSurfaceState extends State<PluginSurface> {
               for (final v in list)
                 PanelRow(
                   ListTile(
-                    leading: const Icon(Icons.extension_outlined),
+                    leading: const WpGlyph(Icons.extension_outlined),
                     title: Text(v.title),
                     onTap: () => showReaderPlugin(context, widget.views, v),
                   ),

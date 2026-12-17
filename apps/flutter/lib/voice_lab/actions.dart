@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../approval/provider_mark.dart';
@@ -114,7 +115,7 @@ class VoiceActions extends StatelessWidget {
         () => v.media.connect(),
         primary: true,
         icon: v.practice
-            ? const Icon(Icons.graphic_eq)
+            ? const WpGlyph(Icons.graphic_eq)
             : ProviderMark.openai.glyph(21),
       );
     }
@@ -122,7 +123,7 @@ class VoiceActions extends StatelessWidget {
       return action(
         'Cancel',
         () => v.media.close(),
-        icon: const Icon(Icons.close),
+        icon: const WpGlyph(Icons.close),
       );
     }
     if (v.idle && v.connected) {
@@ -131,7 +132,9 @@ class VoiceActions extends StatelessWidget {
           v.mode == 'mic' ? 'Start microphone' : 'Try sample',
           v.start,
           primary: true,
-          icon: Icon(v.mode == 'mic' ? Icons.mic : Icons.bookmark_add_outlined),
+          icon: WpGlyph(
+            v.mode == 'mic' ? Icons.mic : Icons.bookmark_add_outlined,
+          ),
         ),
         action(v.practice ? 'End practice' : 'Sign out', () => v.media.close()),
         start: true,
@@ -145,7 +148,7 @@ class VoiceActions extends StatelessWidget {
             ? 'Stop'
             : 'Stop and sign out',
         v.stop,
-        icon: Icon(v.replying ? Icons.pause : Icons.close),
+        icon: WpGlyph(v.replying ? Icons.pause : Icons.close),
       );
     }
     if (!v.settled) return const SizedBox.shrink();
@@ -153,7 +156,7 @@ class VoiceActions extends StatelessWidget {
       'Back to Home',
       exit,
       primary: !(v.pending && v.canReview),
-      icon: const Icon(Icons.menu_book),
+      icon: const WpGlyph(Icons.menu_book),
     );
     if (!v.canReview) return home;
     final expected = v.receipt;

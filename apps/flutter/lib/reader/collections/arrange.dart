@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
@@ -109,13 +110,13 @@ class Arrange extends StatelessWidget {
                   IconButton(
                     tooltip: 'Move ${entry.name} down',
                     onPressed: i == rows.length - 1 ? null : () => move(1),
-                    icon: const Icon(Icons.expand_more),
+                    icon: const WpGlyph(Icons.expand_more),
                   ),
                   if (entry.book != null)
                     IconButton(
                       tooltip: 'Remove ${entry.name}',
                       onPressed: remove,
-                      icon: const Icon(Icons.close),
+                      icon: const WpGlyph(Icons.close),
                     ),
                 ],
               ),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'chat/reader_pane.dart';
 import 'dart:async';
@@ -325,7 +326,7 @@ class _WordState extends State<_Word> {
         controller: languageSearch,
         decoration: InputDecoration(
           labelText: context.words.readerWordFindLanguage,
-          prefixIcon: Icon(Icons.search),
+          prefixIcon: WpGlyph(Icons.search),
         ),
       ),
       gap(10),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
@@ -227,7 +228,7 @@ class _CollectionPage extends State<CollectionPage> {
                       controller: filter,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.search),
+                        prefixIcon: WpGlyph(Icons.search),
                         hintText: context.words.clientFindATitle,
                       ),
                     ),
@@ -307,7 +308,7 @@ class _Volume extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: muted),
+              const WpGlyph(Icons.chevron_right, color: muted),
             ],
           ),
         ),

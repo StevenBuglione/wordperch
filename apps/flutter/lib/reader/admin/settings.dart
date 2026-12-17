@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -28,7 +29,7 @@ class OwnerSettings extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               title: Text(name),
               subtitle: Text(context.words.clientServerName),
-              trailing: const Icon(Icons.edit_outlined),
+              trailing: const WpGlyph(Icons.edit_outlined),
               onTap: () async {
                 final input = await ownerForm(
                   c,

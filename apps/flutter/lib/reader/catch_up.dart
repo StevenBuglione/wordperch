@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
@@ -94,9 +95,13 @@ class _CatchUpState extends State<CatchUp> {
                     child: Row(
                       spacing: 8,
                       children: [
-                        Icon(icon, size: 18, color: Tones.of(context).accent),
+                        WpGlyph(
+                          icon,
+                          size: 18,
+                          color: Tones.of(context).accent,
+                        ),
                         Expanded(child: text(title, 14, lines: 3)),
-                        const Icon(Icons.chevron_right, size: 18),
+                        const WpGlyph(Icons.chevron_right, size: 18),
                       ],
                     ),
                   ),

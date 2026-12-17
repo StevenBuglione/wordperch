@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../domain/study_shortcuts.dart';
@@ -155,7 +156,7 @@ class BookAskStart extends StatelessWidget {
                           child: Row(
                             spacing: 12,
                             children: [
-                              Icon(icon, size: tv ? 32 : 21),
+                              WpGlyph(icon, size: tv ? 32 : 21),
                               Expanded(
                                 child: text(label, tv ? 25 : 16, bold: true),
                               ),

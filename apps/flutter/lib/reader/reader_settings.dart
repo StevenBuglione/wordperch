@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import '../data/release.dart';
 import 'settings/version.dart';
 import 'settings/summary.dart';
@@ -153,7 +154,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   ],
                   ListTile(
                     title: Text(w.settingsOpenNotebook),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const WpGlyph(Icons.chevron_right),
                     onTap: widget.notebook,
                   ),
                   if (session.notes.queue case final queue?)
@@ -179,7 +180,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   ListTile(
                     title: Text(w.settingsAiLog),
                     subtitle: Text(w.settingsAiLogNote),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const WpGlyph(Icons.chevron_right),
                     onTap: () =>
                         showPage<void>(context, ReadingLog(session.account)),
                   ),

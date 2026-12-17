@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../domain/book_answer.dart';
 import '../components.dart';
@@ -40,7 +41,7 @@ class _AnswerSaveState extends State<AnswerSave> {
         ? (saved ? w.notesFlashcardSaved : w.notesMakeFlashcard)
         : (saved ? w.studySavedToNotebook : w.studySaveToNotebook);
     return TextButton.icon(
-      icon: Icon(
+      icon: WpGlyph(
         saved
             ? Icons.check
             : widget.card

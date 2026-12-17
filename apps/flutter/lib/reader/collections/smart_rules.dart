@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/browse.dart';
@@ -194,7 +195,7 @@ class _RulePickerState extends State<_RulePicker> {
             suffixIcon: free
                 ? IconButton(
                     tooltip: context.words.clientAddGenre,
-                    icon: const Icon(Icons.add),
+                    icon: const WpGlyph(Icons.add),
                     onPressed: q.isEmpty ? null : () => choose(input.text),
                   )
                 : null,

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -154,7 +155,7 @@ class _Choice extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 19,
                       backgroundColor: gold,
-                      child: Icon(Icons.check, size: 24, color: base),
+                      child: WpGlyph(Icons.check, size: 24, color: base),
                     ),
                   ),
               ],

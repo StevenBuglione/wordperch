@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../page_icons.dart';
@@ -87,7 +88,7 @@ class RemoteKey extends StatelessWidget {
                     )
                   : play
                   ? pausedIcon
-                        ? Icon(Icons.pause_rounded, color: ink, size: 52)
+                        ? WpGlyph(Icons.pause_rounded, color: ink, size: 52)
                         : CustomPaint(
                             painter: PlayGlyph(ink),
                             size: const Size.square(44),

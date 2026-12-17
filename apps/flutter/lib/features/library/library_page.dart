@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:collection/collection.dart';
@@ -182,7 +183,7 @@ class _SortButton extends StatelessWidget {
         height: d.couch ? 68 : 46,
         child: Row(
           children: [
-            Icon(Icons.format_list_bulleted, size: d.meta, color: muted),
+            WpGlyph(Icons.format_list_bulleted, size: d.meta, color: muted),
             gap(6),
             text(order, d.meta),
           ],

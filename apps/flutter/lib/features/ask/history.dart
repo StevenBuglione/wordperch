@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -83,7 +84,7 @@ class HistoryList extends StatelessWidget {
                 onChanged: store.search,
                 style: type(16),
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: WpGlyph(Icons.search),
                   hintText: 'Find a chat',
                   border: InputBorder.none,
                 ),
@@ -121,7 +122,7 @@ class HistoryList extends StatelessWidget {
                     child: Row(
                       children: [
                         if (t.pinned) ...[
-                          const Icon(
+                          const WpGlyph(
                             Icons.push_pin_outlined,
                             size: 18,
                             color: gold,
@@ -137,7 +138,7 @@ class HistoryList extends StatelessWidget {
                           ),
                         ),
                         if (t.unread)
-                          const Icon(Icons.circle, size: 9, color: gold),
+                          const WpGlyph(Icons.circle, size: 9, color: gold),
                       ],
                     ),
                   ),

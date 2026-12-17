@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/reading_settings.dart';
@@ -168,7 +169,7 @@ class SpacingOptions extends StatelessWidget {
                   onPressed: current > kind.low
                       ? () => set(current - kind.step)
                       : null,
-                  icon: const Icon(Icons.remove),
+                  icon: const WpGlyph(Icons.remove),
                 ),
                 Semantics(
                   liveRegion: true,
@@ -179,7 +180,7 @@ class SpacingOptions extends StatelessWidget {
                   onPressed: current < kind.high
                       ? () => set(current + kind.step)
                       : null,
-                  icon: const Icon(Icons.add),
+                  icon: const WpGlyph(Icons.add),
                 ),
               ],
             ),

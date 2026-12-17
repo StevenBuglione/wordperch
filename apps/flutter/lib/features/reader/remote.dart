@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -173,7 +174,7 @@ class _Transport extends StatelessWidget {
           CircleAvatar(
             radius: watch ? 30 : 43,
             backgroundColor: _accent,
-            child: Icon(
+            child: WpGlyph(
               r.active ? Icons.pause : Icons.play_arrow_rounded,
               size: watch ? 34 : 52,
               color: base,

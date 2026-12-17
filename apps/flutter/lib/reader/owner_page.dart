@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'session_host.dart';
 import 'setup_page.dart';
@@ -81,7 +82,7 @@ class _OwnerPage extends State<OwnerPage> {
     )?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
   });
   Widget tab(_Place p) => ListTile(
-    leading: Icon(p.icon),
+    leading: WpGlyph(p.icon),
     selected: place == p,
     selectedTileColor: Tones.of(context).surface(context),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -205,7 +206,7 @@ class _OwnerPage extends State<OwnerPage> {
                                                   bold: true,
                                                 ),
                                               ),
-                                              const Icon(Icons.expand_more),
+                                              const WpGlyph(Icons.expand_more),
                                             ],
                                           ),
                                         ),
@@ -219,7 +220,7 @@ class _OwnerPage extends State<OwnerPage> {
                             IconButton(
                               tooltip: context.words.adminRefresh,
                               onPressed: () => move(place),
-                              icon: const Icon(Icons.refresh),
+                              icon: const WpGlyph(Icons.refresh),
                             ),
                           ],
                         ),
@@ -240,7 +241,7 @@ class _OwnerPage extends State<OwnerPage> {
         IconButton(
           tooltip: context.words.clientCloseAdministration,
           onPressed: () => SessionHost.finish(context),
-          icon: const Icon(Icons.close),
+          icon: const WpGlyph(Icons.close),
         ),
     ],
   );

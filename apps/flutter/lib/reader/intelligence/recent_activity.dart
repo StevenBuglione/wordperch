@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -128,7 +129,7 @@ class _RecentActivityState extends State<RecentActivity> {
                         ? context.words.optionsPlanActivityCheck
                         : context.words.optionsPlanActivityReview,
                   ),
-                  trailing: const Icon(Icons.open_in_new),
+                  trailing: const WpGlyph(Icons.open_in_new),
                   onTap: () => openProvider(
                     context,
                     Uri.parse('https://chatgpt.com/settings/usage'),
@@ -197,7 +198,7 @@ class _ReceiptTile extends StatelessWidget {
             MergeSemantics(
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(switch (r.state) {
+                leading: WpGlyph(switch (r.state) {
                   'completed' => Icons.check_circle_outline,
                   'started' => Icons.history,
                   'sources' => Icons.menu_book_outlined,

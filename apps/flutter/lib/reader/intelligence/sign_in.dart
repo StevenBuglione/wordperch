@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -162,7 +163,7 @@ class _AccountSignInState extends State<AccountSignIn> {
           ] else if (step == ConnectionStep.starting)
             const Center(child: CircularProgressIndicator.adaptive())
           else if (done) ...[
-            const Icon(Icons.check_circle_outline, size: 48),
+            const WpGlyph(Icons.check_circle_outline, size: 48),
             Semantics(
               liveRegion: true,
               child: text(

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../../presets.dart';
@@ -17,12 +18,13 @@ class Rail extends StatefulWidget {
     this.height,
     this.initial = 0,
     this.shelf = false,
+    this.chapters = false,
     this.audio = false,
   });
   final Display d;
   final String title;
   final int count, initial;
-  final bool shelf, audio;
+  final bool shelf, audio, chapters;
   final String? more;
   final VoidCallback? open;
   final double? size, height;
@@ -98,7 +100,7 @@ class _RailState extends State<Rail> {
         width: 36,
         height: 36,
         decoration: pane(),
-        child: Icon(icon, size: 19),
+        child: WpGlyph(icon, size: 19),
       ),
     );
     return SizedBox.square(
@@ -150,19 +152,60 @@ class _RailState extends State<Rail> {
               ),
               child: Row(
                 children: [
-                  Expanded(
-                    child: text(
+                  if (widget.chapters)
+                    Press(
                       widget.title,
-                      d.couch
-                          ? 37
-                          : d.mobile
-                          ? 21
-                          : 26,
-                      bold: true,
-                      lines: 1,
+                      widget.open!,
+                      SizedBox(
+                        height: d.couch ? 76 : 46,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: d.couch ? 12 : 6,
+                          children: [
+                            text(
+                              widget.title.replaceFirst("  ›", ""),
+                              d.couch
+                                  ? 41
+                                  : d.split
+                                  ? 28
+                                  : 23,
+                              bold: true,
+                            ),
+                            WpGlyph(
+                              Icons.chevron_right,
+                              size: d.couch ? 29 : 20,
+                              color: muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Expanded(
+                      child: text(
+                        widget.title,
+                        d.couch
+                            ? 37
+                            : d.mobile
+                            ? 21
+                            : 26,
+                        bold: true,
+                        lines: 1,
+                      ),
                     ),
-                  ),
-                  if (widget.more != null)
+                  if (widget.chapters && widget.more != null)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: d.couch ? 24 : 18),
+                        child: text(
+                          widget.more!,
+                          d.couch ? 25 : 16,
+                          lines: 1,
+                          color: muted,
+                        ),
+                      ),
+                    )
+                  else if (widget.more != null)
                     action(
                       widget.more!,
                       null,
@@ -171,6 +214,7 @@ class _RailState extends State<Rail> {
                       tint: muted,
                       tv: d.couch,
                     ),
+                  if (widget.chapters && widget.more == null) const Spacer(),
                   if (arrows)
                     ListenableBuilder(
                       listenable: scroll,

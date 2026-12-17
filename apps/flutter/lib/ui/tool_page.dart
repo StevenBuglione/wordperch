@@ -1,3 +1,4 @@
+import 'wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app/navigation.dart';
@@ -87,7 +88,7 @@ class ToolPage extends StatelessWidget {
         if (lead != null)
           lead!
         else if (split && !d.short)
-          Icon(icon, color: gold, size: d.headingSize * .88),
+          WpGlyph(icon, color: gold, size: d.headingSize * .88),
         Semantics(
           header: true,
           child: text(title, d.headingSize, book: true, height: 1.11),
@@ -213,7 +214,7 @@ class ToolRow extends StatelessWidget {
           children: [
             if (leading != null || icon != null) ...[
               leading ??
-                  Icon(
+                  WpGlyph(
                     icon,
                     size: d.meta + 6,
                     color: checked == true ? gold : white,
@@ -246,7 +247,7 @@ class ToolRow extends StatelessWidget {
               ),
               gap(6),
             ],
-            Icon(
+            WpGlyph(
               checked == true
                   ? Icons.check_circle_outline
                   : checked == false

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../../domain/proposal/local.dart';
 import 'package:flutter/material.dart';
 import '../../domain/note_facts.dart';
@@ -192,7 +193,7 @@ class _Options extends StatelessWidget {
         tooltip: w.clientNotebookTools,
         iconSize: tv ? 34 : 22,
         onSelected: tool,
-        icon: const Icon(Icons.more_horiz),
+        icon: const WpGlyph(Icons.more_horiz),
         itemBuilder: (_) => [
           PopupMenuItem(value: 'review', child: Text(w.clientReviewCards)),
           if (index.visible.isNotEmpty)

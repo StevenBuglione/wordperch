@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -153,7 +154,7 @@ class OwnerLibraries extends StatelessWidget {
                           index: i,
                           child: const Padding(
                             padding: EdgeInsets.all(12),
-                            child: Icon(Icons.drag_indicator),
+                            child: WpGlyph(Icons.drag_indicator),
                           ),
                         ),
                       ],
@@ -176,14 +177,14 @@ class OwnerLibraries extends StatelessWidget {
                       IconButton(
                         tooltip: 'Move ${l['name']} up',
                         onPressed: i > 0 ? () => reorder(i, i - 1) : null,
-                        icon: const Icon(Icons.arrow_upward),
+                        icon: const WpGlyph(Icons.arrow_upward),
                       ),
                       IconButton(
                         tooltip: 'Move ${l['name']} down',
                         onPressed: i + 1 < others.length
                             ? () => reorder(i, i + 1)
                             : null,
-                        icon: const Icon(Icons.arrow_downward),
+                        icon: const WpGlyph(Icons.arrow_downward),
                       ),
                       TextButton(
                         onPressed: () => page.send(
@@ -224,7 +225,7 @@ class OwnerLibraries extends StatelessWidget {
             for (final kind in items(value, 'kinds'))
               OutlinedButton.icon(
                 onPressed: () => add(c, page, kind),
-                icon: const Icon(Icons.add),
+                icon: const WpGlyph(Icons.add),
                 label: Text('Add ${kind['name']}'),
               ),
           ]),

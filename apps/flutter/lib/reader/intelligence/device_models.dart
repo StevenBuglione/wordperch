@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
@@ -61,7 +62,7 @@ class DeviceModels extends StatelessWidget {
           child: ListTile(
             title: Text(context.words.optionsPlanPreferred),
             subtitle: Text(chosen ?? 'No preference'),
-            trailing: Icon(
+            trailing: WpGlyph(
               rows == null ? Icons.chevron_right : Icons.expand_more,
             ),
             onTap: busy
@@ -88,7 +89,7 @@ class DeviceModels extends StatelessWidget {
               child: ListTile(
                 title: Text(row.title),
                 selected: row.selected,
-                trailing: row.selected ? const Icon(Icons.check) : null,
+                trailing: row.selected ? const WpGlyph(Icons.check) : null,
                 onTap: busy
                     ? null
                     : row.selected

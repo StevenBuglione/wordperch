@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/browse.dart';
@@ -140,7 +141,7 @@ class GroupMatch extends StatelessWidget {
       if (group.series case final int n when n > 0 && !tv)
         w.librarySeriesCount(n, n),
     ].join(', ');
-    final fallback = Icon(
+    final fallback = WpGlyph(
       group.type == GroupType.series
           ? Icons.collections_bookmark_outlined
           : Icons.person_outline,
@@ -191,7 +192,7 @@ class PersonMatch extends StatelessWidget {
       CircleAvatar(
         radius: tv ? 30 : 20,
         backgroundColor: glass,
-        child: Icon(
+        child: WpGlyph(
           item['kind'] == 'place' ? Icons.place_outlined : Icons.person_outline,
           size: tv ? 26 : 18,
           color: muted,
@@ -295,7 +296,7 @@ class AskMatch extends StatelessWidget {
         child: Row(
           spacing: 12,
           children: [
-            Icon(Icons.auto_awesome_outlined, size: tv ? 26 : 18),
+            WpGlyph(Icons.auto_awesome_outlined, size: tv ? 26 : 18),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

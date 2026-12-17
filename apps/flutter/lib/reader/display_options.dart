@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'spacing_options.dart';
@@ -75,7 +76,7 @@ class DisplayOptions extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
               title: Text(context.words.clientOriginalPages),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: () async {
                 try {
                   await r.showPrinted(true);

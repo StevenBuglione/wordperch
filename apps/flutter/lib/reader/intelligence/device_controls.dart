@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
@@ -110,7 +111,7 @@ class _DeviceControlsState extends State<DeviceControls> {
                                 ?values[i].preferred,
                               ].join(' · '),
                       ),
-                      trailing: i == c.slot ? const Icon(Icons.check) : null,
+                      trailing: i == c.slot ? const WpGlyph(Icons.check) : null,
                       onTap: values == null
                           ? null
                           : () => Navigator.pop(ctx, i),

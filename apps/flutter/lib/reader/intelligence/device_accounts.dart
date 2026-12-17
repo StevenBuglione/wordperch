@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../../approval/provider_mark.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
           },
           title: Text(widget.provider.label),
           subtitle: Text('On this device · ${summary?.label ?? "Checking…"}'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const WpGlyph(Icons.chevron_right),
           onTap: () => open(summary?.slot ?? 0),
         ),
       );

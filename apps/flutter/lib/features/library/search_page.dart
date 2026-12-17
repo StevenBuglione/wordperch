@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -172,7 +173,7 @@ class _QueryBar extends StatelessWidget {
             decoration: pane(fill: d.couch ? Colors.transparent : glass),
             child: Row(
               children: [
-                Icon(Icons.search, size: d.meta * 1.28, color: muted),
+                WpGlyph(Icons.search, size: d.meta * 1.28, color: muted),
                 gap(6),
                 Expanded(
                   child: TextField(

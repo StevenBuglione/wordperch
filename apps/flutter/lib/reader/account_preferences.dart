@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'alert_controls.dart';
 import 'archive_actions.dart';
@@ -48,7 +49,7 @@ class SyncedPreferences extends StatelessWidget {
           return ListTile(
             title: Text(title),
             subtitle: Text(choices[current] ?? 'Default'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () async {
               final next = await showPanel<String>(
                 context,
@@ -64,7 +65,7 @@ class SyncedPreferences extends StatelessWidget {
                           autofocus: current == entry.key,
                           selected: current == entry.key,
                           trailing: current == entry.key
-                              ? const Icon(Icons.check)
+                              ? const WpGlyph(Icons.check)
                               : null,
                           onTap: () => Navigator.pop(c, entry.key),
                         ),
@@ -187,14 +188,14 @@ class YourData extends StatelessWidget {
                 },
               ),
             ListTile(
-              leading: const Icon(Icons.visibility_outlined),
+              leading: const WpGlyph(Icons.visibility_outlined),
               title: Text(context.words.clientWhatAIHasRead),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: () => showPage<void>(context, ReadingLog(account)),
             ),
             if (!account.api.isDisplay && data['asks'] != 0)
               ListTile(
-                leading: const Icon(Icons.delete_outline),
+                leading: const WpGlyph(Icons.delete_outline),
                 title: Text(context.words.settingsClearAskHistory),
                 onTap: () async {
                   if (await confirmChange(

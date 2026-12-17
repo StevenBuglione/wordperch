@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -112,7 +113,7 @@ Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
           onTap: () => Navigator.pop(context, ThreadAction.pin),
         ),
         ListTile(
-          leading: const Icon(Icons.close),
+          leading: const WpGlyph(Icons.close),
           title: Text(context.words.aiDeleteChat),
           textColor: Theme.of(context).colorScheme.error,
           onTap: () => Navigator.pop(context, ThreadAction.delete),

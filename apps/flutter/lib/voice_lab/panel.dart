@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../approval/provider_mark.dart';
 import '../kit.dart';
@@ -141,7 +142,7 @@ class _Header extends StatelessWidget {
           foregroundColor: accent,
           child: icon == null
               ? ProviderMark.openai.glyph(23)
-              : Icon(icon, size: 23),
+              : WpGlyph(icon, size: 23),
         ),
         Expanded(
           child: Column(
@@ -159,7 +160,7 @@ class _Header extends StatelessWidget {
         IconButton(
           tooltip: 'Exit voice preview',
           onPressed: exit,
-          icon: const Icon(Icons.close),
+          icon: const WpGlyph(Icons.close),
         ),
       ],
     );

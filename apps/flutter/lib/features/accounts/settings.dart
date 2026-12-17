@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -318,7 +319,11 @@ class _RailItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: d.couch ? 32 : 20, color: active ? gold : muted),
+              WpGlyph(
+                icon,
+                size: d.couch ? 32 : 20,
+                color: active ? gold : muted,
+              ),
               gap(d.couch ? 20 : 13),
               Expanded(
                 child: text(
@@ -331,7 +336,8 @@ class _RailItem extends StatelessWidget {
                   bold: active,
                 ),
               ),
-              if (arrow) Icon(Icons.chevron_right, size: d.meta, color: muted),
+              if (arrow)
+                WpGlyph(Icons.chevron_right, size: d.meta, color: muted),
             ],
           ),
         ),

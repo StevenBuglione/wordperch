@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../domain/model_review.dart';
@@ -31,7 +32,7 @@ Future<String?> chooseModel(
             builder: (c) => ListTile(
               title: Text(state.label(id)),
               selected: selected == id,
-              trailing: id == selected ? const Icon(Icons.check) : null,
+              trailing: id == selected ? const WpGlyph(Icons.check) : null,
               onTap: () => Navigator.pop(c, id),
             ),
           ),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import '../kit.dart';
 import 'i18n/language.dart';
 import 'xray.dart';
@@ -20,7 +21,7 @@ class ReadingTools {
       children: [
         for (final next in [false, true])
           ListTile(
-            leading: Icon(
+            leading: WpGlyph(
               next ? Icons.center_focus_strong : Icons.menu_book_outlined,
             ),
             title: Text(
@@ -29,7 +30,7 @@ class ReadingTools {
             autofocus:
                 displayOf(context).couch && !r.listening && r.focus == next,
             trailing: !r.listening && r.focus == next
-                ? const Icon(Icons.check)
+                ? const WpGlyph(Icons.check)
                 : null,
             onTap: () {
               r.mode(next);
@@ -37,10 +38,10 @@ class ReadingTools {
             },
           ),
         ListTile(
-          leading: const Icon(Icons.headphones),
+          leading: const WpGlyph(Icons.headphones),
           title: Text(context.words.settingsListen),
           autofocus: displayOf(context).couch && r.listening,
-          trailing: r.listening ? const Icon(Icons.check) : null,
+          trailing: r.listening ? const WpGlyph(Icons.check) : null,
           onTap: () {
             r.listen();
             Navigator.pop(context);

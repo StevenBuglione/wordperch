@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
 import '../kit.dart';
@@ -68,7 +69,7 @@ class LibraryControls extends StatelessWidget {
                       ? 16
                       : 14,
                 ),
-                Icon(Icons.keyboard_arrow_down, size: tv ? 24 : 16),
+                WpGlyph(Icons.keyboard_arrow_down, size: tv ? 24 : 16),
               ],
             ],
           ),
@@ -100,7 +101,7 @@ class LibraryControls extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               text(label, 18, bold: true, color: muted),
-              const Icon(Icons.chevron_right, size: 16),
+              const WpGlyph(Icons.chevron_right, size: 16),
             ],
           ),
         ),

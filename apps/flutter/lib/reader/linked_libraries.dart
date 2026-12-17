@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/reader_account.dart';
@@ -38,12 +39,12 @@ class LibraryAccounts extends StatelessWidget {
                     'needs_relink' => 'Reconnect this library',
                     _ => 'Connect library',
                   }),
-                  leading: Icon(
+                  leading: WpGlyph(
                     row.state == 'linked'
                         ? Icons.link
                         : Icons.library_books_outlined,
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () async {
                     final result = await showPanel<List<LinkedLibrary>>(
                       context,

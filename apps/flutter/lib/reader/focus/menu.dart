@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'menu_rows.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -280,13 +281,13 @@ class _Line extends StatelessWidget {
                         SizedBox(
                           width: tv ? 31 : 22,
                           child: back
-                              ? Icon(
+                              ? WpGlyph(
                                   Icons.chevron_left,
                                   color: ink,
                                   size: tv ? 30 : 24,
                                 )
                               : checked == true
-                              ? Icon(
+                              ? WpGlyph(
                                   Icons.check,
                                   color: ink,
                                   size: tv ? 28 : 20,
@@ -316,7 +317,7 @@ class _Line extends StatelessWidget {
                           ),
                         ),
                         gap(4),
-                        Icon(
+                        WpGlyph(
                           Icons.chevron_right,
                           color: secondary,
                           size: tv ? 28 : 19,

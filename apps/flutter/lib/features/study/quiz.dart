@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -181,7 +182,7 @@ class _Answer extends StatelessWidget {
     final label = q.card.choices[index];
     final person = q.step == 1;
     final tag = checked
-        ? Icon(
+        ? WpGlyph(
             q.correct ? Icons.check_circle_outline : Icons.replay,
             color: color,
             size: d.meta * 1.24,
@@ -217,7 +218,7 @@ class _Answer extends StatelessWidget {
                 children: [
                   tag,
                   gap(8),
-                  Icon(
+                  WpGlyph(
                     [
                       Icons.explore_outlined,
                       Icons.architecture,
@@ -319,7 +320,8 @@ class _CoachState extends State<_Coach> {
             d.meta,
             color: gold,
           ),
-          if (widget.voice) const Icon(Icons.graphic_eq, size: 64, color: gold),
+          if (widget.voice)
+            const WpGlyph(Icons.graphic_eq, size: 64, color: gold),
           gap(14),
           text(follow ?? q.prompt, d.titleSize, book: true),
           gap(16),
@@ -345,7 +347,7 @@ class _CoachState extends State<_Coach> {
                 hintText: 'Ask a follow-up',
                 suffixIcon: IconButton(
                   onPressed: () => send(draft.text),
-                  icon: const Icon(Icons.arrow_upward),
+                  icon: const WpGlyph(Icons.arrow_upward),
                 ),
               ),
             ),

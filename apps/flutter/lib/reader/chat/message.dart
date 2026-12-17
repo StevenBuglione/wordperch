@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,7 +56,7 @@ class StepsLine extends StatelessWidget {
         spacing: 8,
         children: [
           if (done)
-            Icon(Icons.check, size: size, color: Tones.of(context).secondary)
+            WpGlyph(Icons.check, size: size, color: Tones.of(context).secondary)
           else
             SizedBox.square(
               dimension: size,
@@ -117,7 +118,7 @@ class AssistantTurn extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     spacing: 6,
                     children: [
-                      Icon(
+                      WpGlyph(
                         Icons.menu_book_outlined,
                         size: tv ? 20 : 13,
                         color: Tones.of(context).secondary,
@@ -177,7 +178,7 @@ class AssistantTurn extends StatelessWidget {
                   IconButton(
                     tooltip: context.words.aiAskAgain,
                     onPressed: retry,
-                    icon: const Icon(Icons.refresh, size: 19),
+                    icon: const WpGlyph(Icons.refresh, size: 19),
                   ),
               ],
             ],

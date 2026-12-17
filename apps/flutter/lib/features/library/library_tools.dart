@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -245,7 +246,7 @@ class LibraryTools extends StatelessWidget {
       'Your shelves',
       'Keep reading progress in place as your recommendations change.',
       lead: d.wide
-          ? const Icon(Icons.local_library_outlined, color: gold, size: 42)
+          ? const WpGlyph(Icons.local_library_outlined, color: gold, size: 42)
           : const SizedBox.shrink(),
       controls: [
         ToolRow(

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/model_usage.dart';
@@ -67,7 +68,7 @@ class UsageSection extends StatelessWidget {
           ListTile(
             title: Text(context.words.settingsRecentActivity),
             subtitle: Text(description),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () async {
               await showPage<void>(context, RecentActivity(store));
               if (context.mounted) reload();

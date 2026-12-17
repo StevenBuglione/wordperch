@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -35,7 +36,7 @@ class NoteSearch extends StatelessWidget {
               fillColor: ink.withValues(alpha: .06),
               isDense: true,
               hintStyle: type(tv ? 24 : 15, color: ink.withValues(alpha: .65)),
-              prefixIcon: Icon(Icons.search, size: tv ? 30 : 18),
+              prefixIcon: WpGlyph(Icons.search, size: tv ? 30 : 18),
               prefixIconConstraints: BoxConstraints(
                 minHeight: tv ? 68 : 48,
                 minWidth: tv ? 68 : 44,
@@ -190,7 +191,7 @@ class NoteBrowser extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: text(label, tv ? 24 : 15, lines: 1)),
-              Icon(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
+              WpGlyph(Icons.keyboard_arrow_down_rounded, size: tv ? 28 : 18),
             ],
           ),
         ),

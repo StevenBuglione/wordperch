@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -134,7 +135,7 @@ class _RemoteScreen extends State<RemoteScreen> {
       button: true,
       enabled: !busy && error == null,
       child: IconButton.filledTonal(
-        icon: Icon(icon),
+        icon: WpGlyph(icon),
         iconSize: 32,
         constraints: const BoxConstraints.tightFor(width: 64, height: 64),
         onPressed: busy || error != null ? null : () => command(name),
@@ -240,7 +241,7 @@ class _RemoteScreen extends State<RemoteScreen> {
                                     note.clear();
                                   })
                                 : null,
-                            icon: const Icon(Icons.edit_note),
+                            icon: const WpGlyph(Icons.edit_note),
                             label: Text(context.words.tvRemoteSaveNote),
                           ),
                         ],

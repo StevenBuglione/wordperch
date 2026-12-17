@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'search/library_search.dart';
 import '../data/browse.dart';
 import '../domain/personalization.dart';
@@ -478,7 +479,7 @@ class _Workspace extends State<Workspace> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.person_outline),
+              leading: const WpGlyph(Icons.person_outline),
               title: Text(widget.reader.name),
               subtitle: Text(context.words.clientReadingAccount),
             ),
@@ -494,7 +495,7 @@ class _Workspace extends State<Workspace> {
               onTap: () => Navigator.pop(c, 'activity'),
             ),
             ListTile(
-              leading: const Icon(Icons.settings_outlined),
+              leading: const WpGlyph(Icons.settings_outlined),
               title: Text(context.words.settingsTitle),
               onTap: () => Navigator.pop(c, 'settings'),
             ),

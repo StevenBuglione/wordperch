@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -211,7 +212,7 @@ class _AnswerState extends State<_Answer> {
               IconButton(
                 tooltip: context.words.studyPreviousMoment,
                 onPressed: at == 0 ? null : () => setState(() => at--),
-                icon: const Icon(Icons.chevron_left),
+                icon: const WpGlyph(Icons.chevron_left),
               ),
               Expanded(child: StudyMeter(at + 1, lines.length)),
               IconButton(
@@ -219,7 +220,7 @@ class _AnswerState extends State<_Answer> {
                 onPressed: at + 1 == lines.length
                     ? null
                     : () => setState(() => at++),
-                icon: const Icon(Icons.chevron_right),
+                icon: const WpGlyph(Icons.chevron_right),
               ),
             ],
           ),

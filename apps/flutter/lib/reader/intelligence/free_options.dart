@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/free_models.dart';
@@ -79,7 +80,7 @@ class FreeOptions extends StatelessWidget {
             ListTile(
               title: Text(context.words.settingsFreeModel),
               subtitle: Text(state.freeModel ?? 'Server’s choice'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: () async {
                 final name = await showPanel<String>(
                   context,
@@ -147,7 +148,7 @@ class _FreeNameState extends State<_FreeName> {
           child: Text(context.words.settingsUseThisModel),
         ),
         TextButton.icon(
-          icon: const Icon(Icons.open_in_new),
+          icon: const WpGlyph(Icons.open_in_new),
           label: Text(context.words.settingsFindFreeModels),
           onPressed: () => openProvider(
             context,

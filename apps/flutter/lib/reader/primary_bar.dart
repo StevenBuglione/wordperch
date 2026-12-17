@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../domain/personalization.dart';
 import '../kit.dart';
@@ -79,7 +80,7 @@ class PrimaryBar extends StatelessWidget {
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      WpGlyph(
                         dest.icon,
                         size: labels ? 21 : 23,
                         color: tones.resolve(ink),
@@ -104,7 +105,7 @@ class PrimaryBar extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: text(title, size, bold: on, color: ink, lines: 1),
                   )
-                : Icon(
+                : WpGlyph(
                     dest.icon,
                     size: d.couch ? 30 : 22,
                     color: tones.resolve(ink),
@@ -207,7 +208,7 @@ class AccountBadge extends StatelessWidget {
         alignment: Alignment.center,
         decoration: pane(fill: Tones.of(context).surface(context)),
         child: letter == null
-            ? const Icon(Icons.person_outline)
+            ? const WpGlyph(Icons.person_outline)
             : text(letter.toUpperCase(), size * .4, bold: true, lines: 1),
       ),
     );

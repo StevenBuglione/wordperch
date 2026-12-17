@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../domain/narration.dart';
@@ -23,7 +24,7 @@ Future<void> listenSpeed(BuildContext c, ListenController player) async {
           for (final v in listenRates)
             ListTile(
               title: Text('${v.toStringAsFixed(1)}×'),
-              trailing: player.rate == v ? const Icon(Icons.check) : null,
+              trailing: player.rate == v ? const WpGlyph(Icons.check) : null,
               autofocus: player.rate == v,
               onTap: () => Navigator.pop(ctx, v),
             ),
@@ -44,7 +45,7 @@ Future<void> listenSleep(BuildContext c, ListenController player) async {
           for (final v in listenTimers)
             ListTile(
               title: Text(sleepLabel(v)),
-              trailing: player.sleep == v ? const Icon(Icons.check) : null,
+              trailing: player.sleep == v ? const WpGlyph(Icons.check) : null,
               autofocus: player.sleep == v,
               onTap: () => Navigator.pop(ctx, v),
             ),
@@ -92,7 +93,7 @@ class _VoicesState extends State<_Voices> {
       selected: p.voice == id,
       subtitle: option == null ? null : Text(option.language),
       leading: p.voice == id
-          ? const Icon(Icons.check)
+          ? const WpGlyph(Icons.check)
           : const SizedBox.square(dimension: 24),
       trailing: circle('Preview $name', Icons.volume_up_outlined, () async {
         final turn = ++example;

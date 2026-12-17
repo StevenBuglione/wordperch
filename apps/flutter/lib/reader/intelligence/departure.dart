@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -194,7 +195,7 @@ class _AccountReviewState extends State<AccountReview> {
                                   contentPadding: EdgeInsets.zero,
                                   title: Text(title(item)),
                                   subtitle: Text(item.label),
-                                  trailing: const Icon(Icons.chevron_right),
+                                  trailing: const WpGlyph(Icons.chevron_right),
                                   onTap: () => select(item),
                                 ),
                             ],

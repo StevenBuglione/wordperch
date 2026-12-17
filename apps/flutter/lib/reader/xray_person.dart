@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -257,7 +258,7 @@ class _XrayPerson extends State<XrayPerson> {
                 lines: 3,
                 height: 1.4,
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: () => Navigator.pop(
                 context,
                 Moment(m['href'] as String, m['start'] as int),

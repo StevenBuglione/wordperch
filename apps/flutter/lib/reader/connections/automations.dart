@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -109,7 +110,7 @@ class _SendsState extends State<_Sends> {
         ),
       ListTile(
         title: Text(context.words.settingsRecentSends),
-        trailing: Icon(id == open ? Icons.expand_less : Icons.expand_more),
+        trailing: WpGlyph(id == open ? Icons.expand_less : Icons.expand_more),
         onTap: () => toggle(id),
       ),
       if (id == open)
@@ -141,7 +142,7 @@ class _SendsState extends State<_Sends> {
         ),
       ListTile(
         title: Text(context.words.settingsDeleteAutomation),
-        trailing: const Icon(Icons.delete_outline),
+        trailing: const WpGlyph(Icons.delete_outline),
         onTap: () => remove(id, label),
       ),
     ]);

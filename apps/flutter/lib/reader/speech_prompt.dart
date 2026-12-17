@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
@@ -75,7 +76,7 @@ class _SpeechAvailabilityState extends State<SpeechAvailability> {
       final w = context.words;
       final ready = s.data == true;
       return ListTile(
-        leading: const Icon(Icons.mic_none),
+        leading: const WpGlyph(Icons.mic_none),
         title: Text(w.settingsSpeakQuestion),
         subtitle: Text(
           [

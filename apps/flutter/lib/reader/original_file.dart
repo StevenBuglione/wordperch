@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -37,7 +38,7 @@ class _OriginalFile extends State<OriginalFile> {
             dimension: 22,
             child: CircularProgressIndicator(),
           )
-        : const Icon(Icons.file_download_outlined),
+        : const WpGlyph(Icons.file_download_outlined),
     title: Text(context.words.libraryBookDownloadOriginal),
     subtitle: Text(context.words.libraryBookOriginalNote),
     onTap: busy ? null : download,

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -122,7 +123,7 @@ class AnswerFigure extends StatelessWidget {
                       ),
                     ),
                     if (!quiz)
-                      Icon(
+                      WpGlyph(
                         selected == i ? Icons.check : Icons.chevron_right,
                         color: muted,
                       ),
@@ -200,7 +201,7 @@ class AnswerFigure extends StatelessWidget {
                             radius: 75,
                             line: selected == i ? gold : Colors.transparent,
                           ),
-                          child: Icon(
+                          child: WpGlyph(
                             [
                               Icons.menu_book_outlined,
                               Icons.location_on_outlined,

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'activity.dart';
 import 'package:flutter/material.dart';
@@ -88,7 +89,7 @@ class GrantPage extends StatelessWidget {
               ListTile(
                 title: Text(context.words.settingsAgents),
                 subtitle: Text(context.words.clientConnectAnAIAppOverMCP),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const WpGlyph(Icons.chevron_right),
                 onTap: () => showPage<void>(
                   context,
                   GrantPage(api, ReaderGrant.agent, agents: agents),

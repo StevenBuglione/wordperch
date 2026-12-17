@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/offline/notes.dart';
@@ -32,7 +33,7 @@ class PendingNotes extends StatelessWidget {
       children: [
         if (queue.legacy.items.isNotEmpty)
           ListTile(
-            leading: const Icon(Icons.history),
+            leading: const WpGlyph(Icons.history),
             title: Text(context.words.settingsUnassignedChanges),
             subtitle: Text(context.words.settingsUnassignedNote),
             trailing: TextButton(

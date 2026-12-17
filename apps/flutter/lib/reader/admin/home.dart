@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -87,7 +88,7 @@ class _OwnerHomeState extends State<OwnerHome> {
         actions([
           TextButton.icon(
             onPressed: () => update({'pin': pinned ? '' : t['id']}),
-            icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+            icon: WpGlyph(pinned ? Icons.push_pin : Icons.push_pin_outlined),
             label: Text(
               pinned ? context.words.adminUnpin : context.words.adminPin,
             ),
@@ -162,7 +163,7 @@ class _OwnerHomeState extends State<OwnerHome> {
         actions([
           TextButton.icon(
             onPressed: () => addDate(page),
-            icon: const Icon(Icons.add),
+            icon: const WpGlyph(Icons.add),
             label: Text(context.words.adminAddDate),
           ),
         ]),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'library_controls.dart';
 import 'i18n/language.dart';
 import '../data/api.dart';
@@ -289,7 +290,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                 return ListTile(
                   title: Text(entry.book.title),
                   subtitle: Text(entryLabel(entry)),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () => widget.read!(entry.book),
                 );
               },

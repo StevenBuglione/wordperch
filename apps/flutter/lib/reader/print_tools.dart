@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/bookmarks.dart';
@@ -31,7 +32,7 @@ Future<Bookmark?> printBookmarks(
             text(context.words.clientNoBookmarksYet, 17, color: muted),
           for (final item in items)
             ListTile(
-              leading: const Icon(Icons.bookmark),
+              leading: const WpGlyph(Icons.bookmark),
               title: Text('Page ${layout.pageOf(item.href, item.offset) + 1}'),
               subtitle:
                   item.excerpt ==
@@ -64,7 +65,7 @@ Future<void> comicDisplay(BuildContext context, ReadingSession r, bool wide) {
             ListTile(
               title: Text(label),
               selected: chosen,
-              trailing: chosen ? const Icon(Icons.check) : null,
+              trailing: chosen ? const WpGlyph(Icons.check) : null,
               onTap: apply,
             );
         final series = layout.series?.trim();
