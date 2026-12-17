@@ -33,6 +33,7 @@ Api fixture({
     'chapter': 1,
     'chapters': 1,
     'progressPercent': 25,
+    'coverPath': 'books/test/cover',
   };
   const group = {'id': 12, 'name': 'The Lantern Cycle', 'books': 3};
   const writer = {'id': '003', 'name': 'Arden Vale', 'books': 65};
@@ -119,12 +120,15 @@ Api fixture({
         'books/test/next-issue' => {'book': null, 'skipped': <int>[]},
         'me/books/test/marks' => marks,
         'search' => {
+          'query': r.url.queryParameters['query'],
           'authors': [writer],
           'series': [group],
           'people': [
             {
               'bookId': 'test',
               'name': 'Mara',
+              'kind': 'person',
+              'mentions': 1,
               'firstChapter': 1,
               'bookTitle': 'The Lantern',
             },
@@ -217,6 +221,8 @@ Api fixture({
         'devices' => <Json>[],
         'now' => {'commands': <Json>[]},
         'home' => {
+          'readerName': 'Reader',
+          'notes': <Json>[],
           'canRead': true,
           'reading': <Json>[],
           'books': [book],

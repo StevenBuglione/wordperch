@@ -4,14 +4,21 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/reading_journal.dart';
 
 void main() {
-  final book = {'title': 'The Lantern', 'library': 'Stories', 'id': '1'};
+  final book = {
+    'title': 'The Lantern',
+    'library': 'Stories',
+    'id': '1',
+    'progressPercent': 0,
+    'coverPath': 'cover',
+  };
   test('the server moves the last book out of the reading row', () {
     final current = {...book, 'sectionHref': 'start', 'progressPercent': 0};
-    final home = Discovery.fromJson({
+    final home = homeOf({
       'featured': current,
       'reading': [
         {...book, 'id': '2'},
@@ -21,14 +28,14 @@ void main() {
     expect(home.featured?.id, '1');
     expect(home.groups['also']!.single.books.map((b) => b.id), ['2']);
     expect(home.groups['recent'], isNull);
-    final fresh = Discovery.fromJson({
+    final fresh = homeOf({
       'featured': book,
       'books': [book],
     });
     expect(fresh.featured?.id, '1');
     expect(fresh.askBook, isNull);
     expect(fresh.groups['recent'], isNull);
-    final finished = Discovery.fromJson({
+    final finished = homeOf({
       'featured': {...book, 'progressPercent': 100},
       'reading': [
         {...book, 'id': '2', 'progressPercent': 12},
@@ -116,3 +123,13 @@ void main() {
     },
   );
 }
+
+Discovery homeOf(Json value) => Discovery(
+  Home.fromJson({
+    'readerName': 'Reader',
+    'canRead': true,
+    'books': <Json>[],
+    'notes': <Json>[],
+    ...value,
+  }),
+);

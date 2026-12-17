@@ -46,12 +46,14 @@ const note = {
 };
 const person = {
   'name': 'Mara',
+  'kind': 'person',
   'bookTitle': 'The Lantern',
   'bookId': 'test',
   'firstChapter': 1,
   'mentions': 2,
 };
 http.Response ok(Json data) => http.Response(jsonEncode(data), 200);
+http.Response found(Json data) => ok({'query': 'q', ...data});
 Future<void> search(WidgetTester t, Display d, Api api) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
@@ -127,7 +129,7 @@ void main() {
             }
             if (!r.url.path.endsWith('/search')) return null;
             expect(r.url.path.contains('/display/'), d.couch);
-            return ok({
+            return found({
               'top': best,
               'books': [next, best],
               'people': [person],
@@ -177,7 +179,7 @@ void main() {
             ask: false,
             intercept: (r) async {
               if (!r.url.path.endsWith('/search')) return null;
-              return ok({
+              return found({
                 'people': [person],
                 'suggestion': 'Lantern',
               });
@@ -205,7 +207,7 @@ void main() {
             tv: d.couch,
             intercept: (r) async {
               if (r.url.path.endsWith('/search')) {
-                return ok({
+                return found({
                   'people': [person],
                 });
               }
@@ -238,7 +240,7 @@ void main() {
             if (r.url.path.endsWith('/notebook')) return notes.future;
             if (!r.url.path.endsWith('/search')) return null;
             if (r.url.queryParameters['query'] == 'first') return old.future;
-            return ok({
+            return found({
               'books': [best],
             });
           },
@@ -249,7 +251,7 @@ void main() {
       await enter(t, 'lantern');
       expect(button('The Lantern'), findsOneWidget);
       old.complete(
-        ok({
+        found({
           'books': [next],
         }),
       );
@@ -293,7 +295,7 @@ void main() {
               intercept: (r) async {
                 if (!r.url.path.endsWith('/search')) return null;
                 expect(r.url.queryParameters['query'], 'l');
-                return ok({
+                return found({
                   'top': best,
                   'books': [best],
                 });

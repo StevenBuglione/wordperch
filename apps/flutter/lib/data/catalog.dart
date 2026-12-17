@@ -2,7 +2,7 @@ import 'lending.dart';
 import 'dart:typed_data';
 import 'api.dart';
 import 'api/calls.g.dart';
-import 'api/models.g.dart' show SignInRequest;
+import 'api/models.g.dart' as wire;
 
 class ReaderIdentity {
   ReaderIdentity.fromJson(Json data)
@@ -32,7 +32,7 @@ class Accounts {
   }) async => ReaderIdentity.fromJson(
     await api.get(
       Operation.signInKavita,
-      body: SignInRequest(
+      body: wire.SignInRequest(
         key: key.trim(),
         username: username?.trim(),
         password: password,
@@ -65,6 +65,46 @@ class CatalogBook {
       year = book['year'] as int?,
       status = book['status'] as String? ?? 'unread',
       percent = book['progressPercent'] as int? ?? 0;
+
+  /// A book on the library shelf, in search results or in a series or author.
+  CatalogBook.shelf(wire.ShelfBook book)
+    : id = book.id,
+      title = book.title,
+      loan = null,
+      chapter = null,
+      chapters = null,
+      minutes = null,
+      minutesLeft = null,
+      words = null,
+      wordsLeft = null,
+      library = book.library,
+      author = book.author,
+      series = book.series,
+      seriesId = book.seriesId?.value.toString(),
+      number = book.number,
+      year = book.year,
+      status = book.status?.wire ?? 'unread',
+      percent = book.progressPercent ?? 0;
+
+  /// A book on Home or in a book's details, with the reader's place in it.
+  CatalogBook.home(wire.HomeBook book)
+    : id = book.id,
+      title = book.title,
+      loan = book.loan,
+      chapter = book.chapter,
+      chapters = book.chapters,
+      minutes = book.minutes,
+      minutesLeft = book.minutesLeft,
+      words = book.words,
+      wordsLeft = book.wordsLeft,
+      library = book.library,
+      author = book.author,
+      series = null,
+      seriesId = null,
+      number = null,
+      year = null,
+      status = 'unread',
+      percent = book.progressPercent;
   final BorrowedCopy? loan;
   final String id, title, library, status;
   final String? author, series, seriesId;
@@ -74,16 +114,21 @@ class CatalogBook {
 }
 
 class ShelfPage {
-  ShelfPage.fromJson(Json data)
-    : books = [
-        for (final b in (data['books'] as List).cast<Json>())
-          CatalogBook.fromJson(b),
-      ],
-      cursor = data['nextCursor'] as String?,
-      total = data['total'] as int?,
-      counts = (data['counts'] as Json? ?? const {}).cast<String, int>(),
-      syncing = data['syncing'] as Json?,
-      libraries = (data['libraries'] as List).cast<String>();
+  ShelfPage(wire.Shelf data)
+    : books = data.books.map(CatalogBook.shelf).toList(),
+      cursor = data.nextCursor,
+      total = data.total,
+      counts = switch (data.counts) {
+        final c? => {
+          'all': c.all,
+          'reading': c.reading,
+          'unread': c.unread,
+          'finished': c.finished,
+        },
+        null => const {},
+      },
+      syncing = data.syncing?.toJson(),
+      libraries = data.libraries;
   final List<CatalogBook> books;
   final String? cursor;
   final int? total;
@@ -104,24 +149,20 @@ class Catalog {
     String status = 'all',
     String sort = 'added',
     int? wpm,
-  }) async => ShelfPage.fromJson(
-    await api.get(
-      Operation.readerShelf,
-      query: {
-        'cursor': ?cursor,
-        'series': ?series,
-        'author': ?author,
-        'shelf': ?shelf,
-        'wpm': ?wpm?.toString(),
-        if (query.trim().isNotEmpty) 'query': query.trim(),
-        if (status != 'all') 'status': status,
-        if (sort != 'added') 'sort': sort,
-      },
+  }) async => ShelfPage(
+    await ApiCalls(api).readerShelf(
+      cursor: cursor,
+      series: series,
+      author: author,
+      shelf: shelf,
+      wpm: wpm,
+      query: query.trim().isEmpty ? null : query.trim(),
+      status: status == 'all' ? null : status,
+      sort: sort == 'added' ? null : sort,
     ),
   );
-  Future<CatalogBook> book(String id) async => CatalogBook.fromJson(
-    await api.get(Operation.bookDetail, path: {'id': id}),
-  );
+  Future<CatalogBook> book(String id) async =>
+      CatalogBook.shelf(await ApiCalls(api).bookDetail(id: id));
   Future<Json> details(String id) =>
       api.get(Operation.readerBookDetail, path: {'id': id});
   Future<Uint8List?> cover(String id) async {

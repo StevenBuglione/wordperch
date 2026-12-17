@@ -19,6 +19,7 @@ const _book = {
   'library': 'Stories',
   'progressPercent': 31,
   'chapter': 1,
+  'coverPath': 'books/test/cover',
 };
 const _note = {
   'id': 'a1',
@@ -27,6 +28,8 @@ const _note = {
   'bookId': 'test',
   'bookTitle': 'The Lantern',
   'title': 'Chapter 1',
+  'chapter': 'Chapter 1',
+  'createdAt': 1,
   'href': 'a#14',
   'quote': 'Jory held the lantern.',
   'body': 'By the river\n\n#recap',
@@ -76,7 +79,7 @@ void main() {
         intercept: (r) async {
           final path = r.url.path;
           if (path.endsWith('/home')) {
-            return ok({'featured': _book, 'canRead': true});
+            return ok(_home({'featured': _book}));
           }
           if (path.endsWith('/study')) {
             expect(jsonDecode(r.body), {'mode': 'progress'});
@@ -127,11 +130,12 @@ void main() {
           intercept: (r) async {
             final path = r.url.path;
             if (path.endsWith('/home')) {
-              return ok({
-                'featured': _book,
-                'notes': [_note],
-                'canRead': true,
-              });
+              return ok(
+                _home({
+                  'featured': _book,
+                  'notes': [_note],
+                }),
+              );
             }
             if (path.endsWith('/study') ||
                 path.contains('/intelligence/') ||
@@ -156,3 +160,11 @@ void main() {
     );
   }
 }
+
+Json _home(Json value) => {
+  'readerName': 'Reader',
+  'canRead': true,
+  'books': <Json>[],
+  'notes': <Json>[],
+  ...value,
+};

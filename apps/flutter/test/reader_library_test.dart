@@ -35,7 +35,12 @@ void main() {
                         'status': 'unread',
                       },
                   ],
-                  'counts': {'all': 60},
+                  'counts': {
+                    'all': 60,
+                    'reading': 0,
+                    'unread': 60,
+                    'finished': 0,
+                  },
                 }),
                 200,
               );
@@ -108,6 +113,7 @@ void main() {
                 pages.add(r.url);
                 return http.Response(
                   jsonEncode({
+                    'query': r.url.queryParameters['query'],
                     'books': [book],
                   }),
                   200,

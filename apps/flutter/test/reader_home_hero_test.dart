@@ -25,6 +25,7 @@ void main() {
           'chapter': null,
           'progressPercent': 0,
           'sectionHref': null,
+          'coverPath': 'books/test/cover',
         };
         final api = fixture(
           tv: d.couch,
@@ -35,6 +36,8 @@ void main() {
                   'featured': book,
                   'books': [book],
                   'canRead': true,
+                  'readerName': 'Reader',
+                  'notes': <Object>[],
                   'reading': <Object>[],
                 }),
                 200,

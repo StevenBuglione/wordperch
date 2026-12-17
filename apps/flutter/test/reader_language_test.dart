@@ -1,6 +1,8 @@
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/data/api.dart' show Json;
+import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/home_settings.dart';
@@ -55,12 +57,14 @@ void main() {
       'id': 'example',
       'title': 'The Lantern',
       'library': 'Library',
+      'progressPercent': 0,
+      'coverPath': 'cover',
     };
-    final data = Discovery.fromJson({
+    final data = homeOf({
       'books': [book],
       'shelves': [
         {
-          'id': 'recent',
+          'id': 'shelf',
           'title': 'Recently added',
           'books': [book],
         },
@@ -81,7 +85,7 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    for (final row in data.groups['recent']!) {
+    for (final row in [...data.groups['recent']!, ...data.groups['shelf']!]) {
       await put(BookShelf(session, row, (_) {}));
       expect(
         find.text(
@@ -198,3 +202,13 @@ void main() {
     );
   }
 }
+
+Discovery homeOf(Json value) => Discovery(
+  Home.fromJson({
+    'readerName': 'Reader',
+    'canRead': true,
+    'books': <Json>[],
+    'notes': <Json>[],
+    ...value,
+  }),
+);

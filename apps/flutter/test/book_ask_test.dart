@@ -8,6 +8,7 @@ import 'package:wordperch_playground/data/answer_pins.dart';
 import 'package:wordperch_playground/data/book_questions.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/domain/answer_part.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/book_ask/page.dart';
@@ -33,6 +34,7 @@ const book = {
   'title': 'The Lantern',
   'library': 'Stories',
   'progressPercent': 20,
+  'coverPath': 'cover',
 };
 
 void main() {
@@ -74,14 +76,14 @@ void main() {
   });
   test('an unread feature never replaces the first book with progress', () {
     expect(
-      Discovery.fromJson({
+      homeOf({
         'featured': {...book, 'progressPercent': 0, 'id': 'other'},
         'reading': [book],
       }).askBook?.id,
       'book',
     );
-    expect(Discovery.fromJson({'featured': book}).askBook?.id, 'book');
-    expect(Discovery.fromJson({}).askBook, isNull);
+    expect(homeOf({'featured': book}).askBook?.id, 'book');
+    expect(homeOf(const {}).askBook, isNull);
   });
 
   test(
@@ -254,3 +256,13 @@ void main() {
     });
   }
 }
+
+Discovery homeOf(Json value) => Discovery(
+  Home.fromJson({
+    'readerName': 'Reader',
+    'canRead': true,
+    'books': <Json>[],
+    'notes': <Json>[],
+    ...value,
+  }),
+);

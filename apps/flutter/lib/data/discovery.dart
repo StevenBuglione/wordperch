@@ -1,4 +1,6 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' as wire;
 import 'catalog.dart';
 
 List<Json> items(Json data, String field) =>
@@ -13,23 +15,28 @@ typedef BookRow = ({
 });
 
 class Discovery {
-  Discovery.fromJson(Json result)
-    : canRead = result['canRead'] == true,
-      offline = result['libraryOffline'] == true,
-      noLibrary = result['noLibrary'] == true,
-      notes = items(result, 'notes'),
-      catchUp = items(result, 'catchUp'),
-      passageChapter = (result['passage'] as Json?)?['chapter'] as int?,
-      passage = (result['passage'] as Json?)?['text'] as String? {
-    reading = booksIn(result, 'reading');
-    titles = booksIn(result, 'books');
+  Discovery(wire.Home result)
+    : canRead = result.canRead,
+      offline = result.libraryOffline ?? false,
+      noLibrary = result.noLibrary ?? false,
+      notes = [for (final n in result.notes) n.toJson()],
+      catchUp = [
+        for (final c in result.catchUp ?? const <wire.CatchUp>[]) c.toJson(),
+      ],
+      passageChapter = result.passage?.chapter,
+      passage = result.passage?.text {
+    List<CatalogBook> books(List<wire.HomeBook>? rows) => [
+      ...?rows?.map(CatalogBook.home),
+    ];
+    reading = books(result.reading);
+    titles = books(result.books);
     // An unread recommendation has no checkpoint. Only a book in progress
     // can become the implicit Ask context.
-    final hero = result['featured'] as Json?;
-    featured = hero == null ? null : CatalogBook.fromJson(hero);
+    final hero = result.featured;
+    featured = hero == null ? null : CatalogBook.home(hero);
     final percent = featured?.percent ?? 0;
     askBook = percent > 0 && percent < 100 ? featured : reading.firstOrNull;
-    final shelves = items(result, 'shelves');
+    final shelves = result.shelves ?? const <wire.HomeShelf>[];
     void add(
       String id,
       String title,
@@ -47,7 +54,7 @@ class Discovery {
       }
     }
 
-    upNext = booksIn(result, 'upNext');
+    upNext = books(result.upNext);
     add(
       'also',
       'Also reading',
@@ -66,10 +73,10 @@ class Discovery {
     );
     for (final shelf in shelves) {
       add(
-        shelf['lead'] == true ? 'lead' : shelf['id'] as String,
-        shelf['title'] as String,
-        booksIn(shelf, 'books'),
-        shelf['why'] as String?,
+        shelf.lead == true ? 'lead' : shelf.id.wire,
+        shelf.title,
+        books(shelf.books),
+        shelf.why,
         true,
       );
     }
@@ -82,11 +89,10 @@ class Discovery {
   late final CatalogBook? featured, askBook;
   final groups = <String, List<BookRow>>{};
 
-  static Future<Discovery> load(Api api) async => Discovery.fromJson(
-    await api.get(
-      Operation.readerHome,
-      query: {'utcOffset': DateTime.now().timeZoneOffset.inMinutes.toString()},
-    ),
+  static Future<Discovery> load(Api api) async => Discovery(
+    await ApiCalls(
+      api,
+    ).readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
   );
 }
 
