@@ -19,7 +19,7 @@ use wordperch_accounts::upstream::{self, KeyFailure, Linked};
 use wordperch_accounts::{Error, keys, now};
 use wordperch_kavita::Kavita;
 use wordperch_library::catalog::{query, sync};
-use wordperch_library::{notes, suggestions};
+use wordperch_library::{loans, notes, suggestions};
 use wordperch_library_protocol::AgeLimit;
 use zeroize::Zeroizing;
 
@@ -49,6 +49,7 @@ pub(super) enum Route {
     Shelves { display: bool },
     Lists { display: bool },
     List { display: bool, id: String },
+    Inbox { display: bool },
 }
 
 /// `local` is the path after `/api/v2/`.
@@ -73,6 +74,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         "authors" => Route::Authors { display },
         "me/shelves" => Route::Shelves { display },
         "me/lists" => Route::Lists { display },
+        "me/inbox" => Route::Inbox { display },
         _ => {
             if let Some(id) = rest.strip_prefix("me/lists/") {
                 return Some(Route::List {
@@ -119,6 +121,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Keys => (Private::After, my_keys(api, &call.parts).await),
         Route::NoteDrafts => (Private::Before, note_drafts(api, &call.parts).await),
         Route::NoteSuggestions => (Private::Before, note_suggestions(api, &call.parts).await),
+        Route::Inbox { display } => (Private::Before, inbox(api, &call.parts, display).await),
     };
     finish(call, private, result)
 }
@@ -488,4 +491,31 @@ async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
         })
         .await?;
     Ok(ok(&Suggestions { suggestions: shown }))
+}
+
+/// `GET /api/v2/me/inbox` and its TV twin: the reader's news, naming only books they may see now (a book lent to them
+/// counts while the loan lasts). Reading it ends every past-due loan first, any reader's, as Kotlin's does.
+async fn inbox(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let token = token(api, parts, display).await?;
+    let reader = reader(api, token, display).await?;
+    let upstream = with_upstream(api, &reader).await?;
+    let view = upstream.view(&reader.connection);
+    let (g, c) = (reader.grant, reader.connection);
+    let inbox = api
+        .db(move |store| {
+            store.write(|tx| {
+                let now = now();
+                if !reader::still_current(tx, &g, &c, now)? {
+                    return Err(Error::Failure("sign_in_required"));
+                }
+                let borrowed: HashSet<String> = loans::borrowed(tx, &g.id, now)?.into_iter().map(|l| l.book).collect();
+                wordperch_reading::inbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
+                    let mut seen: HashSet<String> = view.visible_books(tx, ids)?.into_iter().collect();
+                    seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
+                    Ok(seen)
+                })
+            })
+        })
+        .await?;
+    Ok(ok(&inbox))
 }

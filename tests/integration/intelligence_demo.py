@@ -73,6 +73,15 @@ TITLES = ["Harbour Lights", "Harbour Lights Returns", "the quiet harbour", "Árb
           "Juniper", "Kestrel", "Lumen", "Marrow", "North Light"]
 
 
+# Books the Archive gained lately, for the Inbox's news, as (days ago, hour) in UTC from when the stand-in starts:
+# four on one day (one piece of news), two on another, and one too long ago to be news.
+RECENT = {30: (2, 9), 31: (2, 10), 32: (2, 11), 33: (2, 12), 34: (9, 8), 35: (9, 14), 36: (40, 9)}
+
+
+def recent(days, hour):
+    return time.strftime("%Y-%m-%dT%H:30:00", time.gmtime((int(time.time()) // 86_400 - days) * 86_400 + hour * 3_600))
+
+
 def synthetic_catalog():
     """Series 2 to 41: the first eight with several volumes (series 2 lacks volume 3), the rest one book each."""
     series, books = [], {}
@@ -95,7 +104,8 @@ def synthetic_catalog():
                         writers=[dict(id=writer[0], name=writer[1])] + ([dict(id=18, name="Marta Silva")] if n % 9 == 4 else []),
                         genres=[dict(title=GENRES[n % len(GENRES)]), dict(title=GENRES[(n + v + 1) % len(GENRES)])],
                         ageRating=0, releaseDate=f"{1990 + n % 30}-06-01T00:00:00", language="en", wordCount=40000 + 2000 * n,
-                        files=[dict(extension=".epub")], createdUtc=f"2026-02-{1 + (n * 3 + v) % 28:02d}T{v:02d}:30:00")
+                        files=[dict(extension=".epub")],
+                        createdUtc=recent(*RECENT[sid]) if sid in RECENT else f"2026-02-{1 + (n * 3 + v) % 28:02d}T{v:02d}:30:00")
             detail.append((number, book))
         books[sid] = detail
     return series, books
