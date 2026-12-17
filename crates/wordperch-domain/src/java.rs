@@ -1,49 +1,19 @@
 //! Number and time rules of the JVM the Kotlin server runs on, so both servers write the same text.
 //!
-//! - [`double_to_string`] is `Double.toString`, which kotlinx.serialization writes for a `Double`.
+//! - [`double_to_string`] is `Double.toString`, which kotlinx.serialization writes for a `Double`, with JDK 17's
+//!   digits ([`float`]), and [`float::float_to_string`] is `Float.toString`.
 //! - [`zone`] is the part of `ZoneId.of` that needs no time-zone database: `Z`, offsets such as `+01:00`, and
 //!   `UTC`, `GMT` or `UT` with or without an offset. A region such as `Europe/Paris` is [`Zone::Region`].
 //! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
 //! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
 //! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
 
-/// Java's `Double.toString`: plain decimals from 10⁻³ up to 10⁷, `1.0E-4` style outside, always with a fraction.
-///
-/// Digits are the shortest that read back as the same number, as JDK 19 and later choose them. JDK 17 and older
-/// sometimes wrote one digit more for a few values (JDK-4511638).
+mod bignum;
+pub mod float;
+
+/// Java's `Double.toString` as JDK 17 writes it, the JVM both shipped Kotlin servers run on. See [`float`].
 pub fn double_to_string(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".into();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.into();
-    }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0.0" } else { "0.0" }.into();
-    }
-    // Rust's `{:e}` writes the shortest digits that round-trip: `1.2345e10`, `1e-4`.
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let sign = if value < 0.0 { "-" } else { "" };
-    if (-3..7).contains(&exponent) {
-        let point = exponent + 1;
-        let text = if point <= 0 {
-            format!("0.{}{digits}", "0".repeat(point.unsigned_abs() as usize))
-        } else {
-            let point = point.unsigned_abs() as usize;
-            if digits.len() > point {
-                format!("{}.{}", &digits[..point], &digits[point..])
-            } else {
-                format!("{digits}{}.0", "0".repeat(point - digits.len()))
-            }
-        };
-        return format!("{sign}{text}");
-    }
-    let (first, rest) = digits.split_at(1);
-    let rest = if rest.is_empty() { "0" } else { rest };
-    format!("{sign}{first}.{rest}E{exponent}")
+    float::double_to_string(value)
 }
 
 /// A time zone as `ZoneId.of` reads a name, where that needs no time-zone database.
