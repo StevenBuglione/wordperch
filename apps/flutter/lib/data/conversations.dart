@@ -1,8 +1,13 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart';
 import 'discovery.dart';
 
 import '../domain/chat_models.dart';
 export '../domain/chat_models.dart';
+
+AiModelChoice _choice(ModelId id) =>
+    AiModelChoice(account: id.account, model: id.model);
 
 class Conversations {
   const Conversations(this.api, this.reader);
@@ -30,12 +35,12 @@ class Conversations {
   }) => api.get(
     Operation.createReaderAiThread,
     reader: reader,
-    body: {
-      'mode': mode,
-      'book': ?book,
-      'title': ?title,
-      'choice': choice(selected.id),
-    },
+    body: NewAiThread(
+      mode: mode,
+      book: book,
+      title: title,
+      choice: _choice(selected.id),
+    ).toJson(),
   );
   Future<Json> send(
     String id,
@@ -47,22 +52,24 @@ class Conversations {
     Operation.sendReaderAiMessage,
     path: {'id': id},
     reader: reader,
-    body: {
-      'text': prompt,
-      'operationId': operation,
-      'context': context,
-      'choice': choice(selected.id),
-    },
+    body: AiSend(
+      text: prompt,
+      operationId: operation,
+      context: context.map(AiContext.fromJson).toList(),
+      choice: _choice(selected.id),
+    ).toJson(),
   );
   Future<Json> stop(String id) =>
       api.get(Operation.stopReaderAiThread, path: {'id': id}, reader: reader);
   Future<ChatModels> models() async =>
-      ChatModels(await api.get(Operation.readerAiModels, reader: reader));
+      ChatModels(await ApiCalls(api).readerAiModels(reader: reader));
   Future<List<ModelId>> favorite(List<ModelId> favorites) async {
     final result = await api.get(
       Operation.readerAiModelFavorites,
       reader: reader,
-      body: {'favorites': favorites.map(choice).toList()},
+      body: AiModelFavorites(
+        favorites: favorites.map(_choice).toList(),
+      ).toJson(),
     );
     return items(result, 'favorites').map(modelId).toList();
   }
@@ -71,7 +78,10 @@ class Conversations {
     Operation.changeReaderAiThread,
     path: {'id': id},
     reader: reader,
-    body: {if (model != null) 'choice': choice(model), 'pinned': ?pinned},
+    body: AiThreadChange(
+      choice: model == null ? null : _choice(model),
+      pinned: pinned,
+    ).toJson(),
   );
   Future<void> remove(String id) async {
     await api.call(

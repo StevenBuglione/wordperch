@@ -1,23 +1,25 @@
 import '../data/api.dart';
-import '../data/discovery.dart' show items;
+import '../data/api/models.g.dart' as wire;
 
 typedef ModelId = ({String account, String? model});
 
 ModelId modelId(Json choice) =>
     (account: choice['account'] as String, model: choice['model'] as String?);
 Json choice(ModelId id) => {'account': id.account, 'model': ?id.model};
+ModelId _id(wire.AiModelChoice choice) =>
+    (account: choice.account, model: choice.model);
 
 class ModelAccount {
-  ModelAccount(Json data)
-    : id = data['id'] as String,
-      label = data['label'] as String,
-      provider = data['provider'] as String? ?? '',
-      monogram = data['monogram'] as String? ?? '',
-      account = data['account'] as String?,
-      cost = data['costLine'] as String,
-      privacy = data['privacyLine'] as String,
-      free = data['free'] == true {
-    models = items(data, 'models').map((m) => Model(this, m)).toList();
+  ModelAccount(wire.AiModelAccount data)
+    : id = data.id,
+      label = data.label,
+      provider = data.provider,
+      monogram = data.monogram,
+      account = data.account,
+      cost = data.costLine,
+      privacy = data.privacyLine,
+      free = data.free {
+    models = [...?data.models?.map((m) => Model(this, m))];
   }
   final String id, label, provider, monogram, cost, privacy;
   final String? account;
@@ -26,18 +28,18 @@ class ModelAccount {
 }
 
 class Model {
-  Model(this.owner, Json data)
-    : id = (account: owner.id, model: data['id'] as String),
-      label = data['label'] as String,
-      hint = data['hint'] as String?,
-      description = data['description'] as String?,
-      section = data['section'] as String?,
-      context = data['context'] as int?,
-      price = data['price'] as String?,
-      free = data['free'] == true,
-      reasoning = data['reasoning'] == true,
-      tools = data['tools'] == true,
-      vision = data['vision'] == true;
+  Model(this.owner, wire.AiModel data)
+    : id = (account: owner.id, model: data.id),
+      label = data.label,
+      hint = data.hint,
+      description = data.description,
+      section = data.section,
+      context = data.context,
+      price = data.price,
+      free = data.free,
+      reasoning = data.reasoning,
+      tools = data.tools,
+      vision = data.vision;
   final ModelAccount owner;
   final ModelId id;
   final String label;
@@ -87,13 +89,13 @@ class MoreLine extends MenuLine {
 /// Matches ModelMenu.kt. Favorites preserve server order and are shared by
 /// devices. Search uses all words, with selectable matches first.
 class ChatModels {
-  ChatModels(Json data)
-    : accounts = items(data, 'accounts').map(ModelAccount.new).toList(),
-      favorites = items(data, 'favorites').map(modelId).toList(),
-      recent = items(data, 'recent').map(modelId).toList(),
+  ChatModels(wire.AiModels data)
+    : accounts = [...?data.accounts?.map(ModelAccount.new)],
+      favorites = [...?data.favorites?.map(_id)],
+      recent = [...?data.recent?.map(_id)],
       defaults = {
-        for (final item in (data['defaults'] as Json? ?? {}).entries)
-          item.key: modelId(item.value as Json),
+        for (final item in (data.defaults ?? const {}).entries)
+          item.key: _id(item.value),
       };
   final List<ModelAccount> accounts;
   final List<ModelId> favorites, recent;

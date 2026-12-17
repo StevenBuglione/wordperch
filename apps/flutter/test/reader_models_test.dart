@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show AiModels;
 import 'package:wordperch_playground/data/conversations.dart';
 import 'package:wordperch_playground/data/free_models.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -50,7 +51,7 @@ void main() {
   test(
     'Account and model must still match. Search uses all words and caps enabled-first results',
     () {
-      final m = ChatModels(models());
+      final m = ChatModels(AiModels.fromJson(models()));
       expect(m.forThread(null)?.id, current);
       for (final bad in [
         (account: 'other', model: 'verse'),
@@ -98,7 +99,7 @@ void main() {
         },
       );
       final c = AskController(Conversations(api, 'r'))
-        ..catalog(ChatModels(models()));
+        ..catalog(ChatModels(AiModels.fromJson(models())));
       addTearDown(c.dispose);
       c.draft.text = 'Explain the verse';
       await c.send(consent: () async => false);
