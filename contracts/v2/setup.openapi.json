@@ -8116,6 +8116,16 @@
       }
     }
   },
+  "x-wordperch-websockets": {
+    "/api/v2/me/voice/live": {
+      "id": "voiceLive",
+      "summary": "One reader's live talk with the operator's ChatGPT voice through Codex. The device opens with the book and its place, then sends listen before each spoken question or text for a typed one; the server answers with connected, then heard and answer, and closes after denied or ended. Nothing is recorded.",
+      "origin": "The Origin header must be one of the server's configured origins; any other closes the socket with 1008 (untrusted_origin) before anything is read or sent. The reader's session cookie signs it in; without one, or when the reader may not talk, the server sends denied and closes with 1008.",
+      "client": {"$ref": "#/components/schemas/VoiceClientMessage"},
+      "server": {"$ref": "#/components/schemas/VoiceServerMessage"},
+      "binary": "24 kHz 16-bit mono PCM, both ways: the reader's speech, passed on only inside a listening window, and the voice's speech while replies are spoken."
+    }
+  },
   "components": {
     "schemas": {
       "AcceptSuggestions": {
@@ -13157,6 +13167,16 @@
           "href": {"type": "string", "maxLength": 512}
         }
       },
+      "VoiceAnswer": {
+        "type": "object",
+        "description": "The voice's answer in words: pieces as they come, then the whole line with `final`.",
+        "required": ["type", "text", "final"],
+        "properties": {
+          "type": {"type": "string", "const": "answer"},
+          "text": {"type": "string"},
+          "final": {"type": "boolean"}
+        }
+      },
       "VoiceAvailability": {
         "type": "object",
         "additionalProperties": false,
@@ -13182,6 +13202,155 @@
         "additionalProperties": false,
         "required": ["readerId"],
         "properties": {"readerId": {"type": "string"}}
+      },
+      "VoiceCancel": {
+        "type": "object",
+        "description": "Closes the listening window and silences the answer under way.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "cancel"}}
+      },
+      "VoiceChooseReplies": {
+        "type": "object",
+        "description": "Changes how the voice answers from now on: spoken unless `text`.",
+        "required": ["type"],
+        "properties": {
+          "type": {"type": "string", "const": "replies"},
+          "mode": {"oneOf": [{"$ref": "#/components/schemas/VoiceReplies"}, {"type": "null"}]}
+        }
+      },
+      "VoiceClientMessage": {
+        "description": "What the reader's device sends on the voice socket, told apart by type.",
+        "oneOf": [
+          {"$ref": "#/components/schemas/VoiceOpen"},
+          {"$ref": "#/components/schemas/VoiceListen"},
+          {"$ref": "#/components/schemas/VoiceText"},
+          {"$ref": "#/components/schemas/VoiceCancel"},
+          {"$ref": "#/components/schemas/VoiceChooseReplies"},
+          {"$ref": "#/components/schemas/VoiceEnd"}
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "open": "#/components/schemas/VoiceOpen",
+            "listen": "#/components/schemas/VoiceListen",
+            "text": "#/components/schemas/VoiceText",
+            "cancel": "#/components/schemas/VoiceCancel",
+            "replies": "#/components/schemas/VoiceChooseReplies",
+            "end": "#/components/schemas/VoiceEnd"
+          }
+        }
+      },
+      "VoiceConnected": {
+        "type": "object",
+        "description": "The voice has started: the reader may speak or type.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "connected"}}
+      },
+      "VoiceDenied": {
+        "type": "object",
+        "description": "The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or `passage_out_of_reach`) and the words to show. The socket closes after it.",
+        "required": ["type", "code", "reason"],
+        "properties": {
+          "type": {"type": "string", "const": "denied"},
+          "code": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      },
+      "VoiceDropped": {
+        "type": "object",
+        "description": "The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows.",
+        "required": ["type", "code", "reason"],
+        "properties": {
+          "type": {"type": "string", "const": "dropped"},
+          "code": {"type": "string"},
+          "reason": {"type": "string", "description": "The words to show."}
+        }
+      },
+      "VoiceEnd": {
+        "type": "object",
+        "description": "Ends the session.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "end"}}
+      },
+      "VoiceEnded": {
+        "type": "object",
+        "description": "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many seconds. The socket closes after it.",
+        "required": ["type", "reason", "seconds"],
+        "properties": {
+          "type": {"type": "string", "const": "ended"},
+          "reason": {"type": "string"},
+          "seconds": {"type": "integer"}
+        }
+      },
+      "VoiceHeard": {
+        "type": "object",
+        "description": "The reader's words as the voice hears them: pieces as they come, then the whole line with `final`. A listening window that closes unheard sends an empty final line.",
+        "required": ["type", "text", "final"],
+        "properties": {
+          "type": {"type": "string", "const": "heard"},
+          "text": {"type": "string"},
+          "final": {"type": "boolean"}
+        }
+      },
+      "VoiceListen": {
+        "type": "object",
+        "description": "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "listen"}}
+      },
+      "VoiceOpen": {
+        "type": "object",
+        "description": "Opens the session on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting.",
+        "required": ["type", "bookId"],
+        "properties": {
+          "type": {"type": "string", "const": "open"},
+          "bookId": {"type": "string", "minLength": 1, "maxLength": 128},
+          "href": {
+            "type": ["string", "null"],
+            "description": "The chapter, as the book names it. Missing reads as an empty href."
+          },
+          "offset": {
+            "type": ["integer", "null"],
+            "description": "Where in the chapter the reader is. Missing reads as -1."
+          },
+          "replies": {
+            "oneOf": [{"$ref": "#/components/schemas/VoiceReplies"}, {"type": "null"}],
+            "description": "Spoken unless `text`."
+          }
+        }
+      },
+      "VoiceReplies": {
+        "type": "string",
+        "description": "How the voice answers: aloud as well as in words, or in words only.",
+        "enum": ["spoken", "text"]
+      },
+      "VoiceServerMessage": {
+        "description": "What the server sends on the voice socket, told apart by type.",
+        "oneOf": [
+          {"$ref": "#/components/schemas/VoiceConnected"},
+          {"$ref": "#/components/schemas/VoiceHeard"},
+          {"$ref": "#/components/schemas/VoiceAnswer"},
+          {"$ref": "#/components/schemas/VoiceDropped"},
+          {"$ref": "#/components/schemas/VoiceDenied"},
+          {"$ref": "#/components/schemas/VoiceEnded"}
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "connected": "#/components/schemas/VoiceConnected",
+            "heard": "#/components/schemas/VoiceHeard",
+            "answer": "#/components/schemas/VoiceAnswer",
+            "dropped": "#/components/schemas/VoiceDropped",
+            "denied": "#/components/schemas/VoiceDenied",
+            "ended": "#/components/schemas/VoiceEnded"
+          }
+        }
+      },
+      "VoiceText": {
+        "type": "object",
+        "description": "A typed question, at most 2000 characters. Missing or blank text is ignored.",
+        "required": ["type"],
+        "properties": {"type": {"type": "string", "const": "text"}, "text": {"type": ["string", "null"]}}
       },
       "WordLocation": {
         "type": "object",

@@ -65,9 +65,30 @@ pub(crate) fn generate(contract: &Value) -> anyhow::Result<BTreeMap<String, Stri
         out: String::new(),
         done: BTreeSet::new(),
         names: BTreeMap::new(),
+        variants: BTreeMap::new(),
     };
     for name in schemas.keys() {
         models.names.insert(name.clone(), class_name(name));
+    }
+    // The variants of each tagged union, which extend it.
+    for (name, schema) in schemas {
+        let Some(discriminator) = schema.get("discriminator") else {
+            continue;
+        };
+        let property = discriminator["propertyName"]
+            .as_str()
+            .context("discriminator propertyName")?;
+        for (tag, target) in discriminator["mapping"].as_object().context("discriminator mapping")? {
+            let variant = models.ref_name(target.as_str().unwrap_or_default())?;
+            let union = Variant {
+                parent: models.names[name].clone(),
+                property: property.to_owned(),
+                tag: tag.clone(),
+            };
+            if models.variants.insert(variant.clone(), union).is_some() {
+                bail!("{variant} is a variant of two unions");
+            }
+        }
     }
     for (name, schema) in schemas {
         models.component(name, schema)?;
@@ -121,6 +142,24 @@ fn operations(contract: &Value) -> anyhow::Result<String> {
     }
     out.push_str(&entries.join(",\n"));
     out.push_str(";\n\n  const Operation(this.method, this.path);\n  final String method, path;\n}\n\n");
+    if let Some(sockets) = contract.get("x-wordperch-websockets").and_then(Value::as_object)
+        && !sockets.is_empty()
+    {
+        out.push_str(
+            "/// Every WebSocket of the WordPerch API (`x-wordperch-websockets` in the contract), with the messages\n\
+             /// each side sends in models.g.dart.\nenum WebSocketRoute {\n",
+        );
+        let mut entries = Vec::new();
+        for (path, socket) in sockets {
+            let id = socket["id"].as_str().context("WebSocket id")?;
+            let mut entry = String::new();
+            doc(&mut entry, "  ", socket["summary"].as_str());
+            let _ = write!(entry, "  {id}('{path}')");
+            entries.push(entry);
+        }
+        out.push_str(&entries.join(",\n"));
+        out.push_str(";\n\n  const WebSocketRoute(this.path);\n  final String path;\n}\n\n");
+    }
     out.push_str(
         "/// What a paired display (TV) calls instead: its own route, the same one where the server accepts\n\
          /// the display's session, or nothing. A display never reaches a reader's or an administrator's route.\n\
@@ -182,6 +221,18 @@ struct Models<'a> {
     done: BTreeSet<String>,
     /// Component name -> Dart type name.
     names: BTreeMap<String, String>,
+    /// Dart type name of a tagged union's variant -> its union.
+    variants: BTreeMap<String, Variant>,
+}
+
+/// Where a variant of a tagged union (`oneOf` with a `discriminator`) belongs.
+#[derive(Clone)]
+struct Variant {
+    /// The union's Dart type, which the variant extends.
+    parent: String,
+    /// The property that tells the variants apart, and this variant's value of it.
+    property: String,
+    tag: String,
 }
 
 /// How a field's value moves between JSON and Dart.
@@ -413,6 +464,10 @@ impl Models<'_> {
             return Ok(());
         }
         let description = schema.get("description").and_then(Value::as_str);
+        if let Some(discriminator) = schema.get("discriminator") {
+            self.union(dart, description, discriminator)?;
+            return Ok(());
+        }
         if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
             && schema.as_object().is_some_and(|o| o.len() == 1)
         {
@@ -499,6 +554,31 @@ impl Models<'_> {
             .with_context(|| format!("unknown schema {reference}"))
     }
 
+    /// A tagged union: a sealed class its variants extend, decoded by the value of its property.
+    fn union(&mut self, dart: &str, description: Option<&str>, discriminator: &Value) -> anyhow::Result<()> {
+        let property = quote(
+            discriminator["propertyName"]
+                .as_str()
+                .context("discriminator propertyName")?,
+        );
+        let mut out = String::new();
+        doc(&mut out, "", description);
+        let _ = writeln!(
+            out,
+            "sealed class {dart} {{\n  const {dart}();\n\n  factory {dart}.fromJson(Json json) => switch (json[{property}]) {{"
+        );
+        for (tag, target) in discriminator["mapping"].as_object().context("discriminator mapping")? {
+            let variant = self.ref_name(target.as_str().unwrap_or_default())?;
+            let _ = writeln!(out, "    {} => {variant}.fromJson(json),", quote(tag));
+        }
+        let _ = writeln!(
+            out,
+            "    final v => throw FormatException('Unknown {dart}: $v'),\n  }};\n\n  Json toJson();\n}}\n"
+        );
+        self.out.push_str(&out);
+        Ok(())
+    }
+
     fn enumeration(&mut self, dart: &str, description: Option<&str>, values: &[Value]) {
         let mut out = String::new();
         doc(&mut out, "", description);
@@ -547,7 +627,12 @@ impl Models<'_> {
         }
         let mut fields = Vec::new();
         let mut used = BTreeSet::new();
+        let variant = self.variants.get(dart).cloned();
         for (key, schema) in properties {
+            if variant.as_ref().is_some_and(|v| v.property == *key) {
+                // The variant's tag is checked on decoding and written on encoding: not a field.
+                continue;
+            }
             let (base, null) = split_null(schema);
             let kind = self.kind(&base, &format!("{dart}{}", pascal(key)))?;
             let is_required = required.contains(key);
@@ -578,7 +663,14 @@ impl Models<'_> {
         }
         let mut out = String::new();
         doc(&mut out, "", description);
-        let _ = writeln!(out, "final class {dart} {{");
+        match &variant {
+            Some(v) => {
+                let _ = writeln!(out, "final class {dart} extends {} {{", v.parent);
+            }
+            None => {
+                let _ = writeln!(out, "final class {dart} {{");
+            }
+        }
         if fields.is_empty() {
             let _ = writeln!(out, "  const {dart}();");
         } else {
@@ -598,7 +690,20 @@ impl Models<'_> {
             }
             out.push_str("  });\n");
         }
-        let _ = writeln!(out, "\n  factory {dart}.fromJson(Json json) => {dart}(");
+        match &variant {
+            Some(v) => {
+                let _ = writeln!(
+                    out,
+                    "\n  factory {dart}.fromJson(Json json) => json[{key}] != {tag}\n      \
+                     ? throw const FormatException({key})\n      : {dart}(",
+                    key = quote(&v.property),
+                    tag = quote(&v.tag),
+                );
+            }
+            None => {
+                let _ = writeln!(out, "\n  factory {dart}.fromJson(Json json) => {dart}(");
+            }
+        }
         for f in &fields {
             let key = quote(&f.key);
             let decode = f.kind.decode.replace('@', "v");
@@ -615,7 +720,12 @@ impl Models<'_> {
             doc(&mut out, "  ", f.description.as_deref());
             let _ = writeln!(out, "  final {} {};", f.dart, f.name);
         }
-        out.push_str("\n  Json toJson() => {\n");
+        if let Some(v) = &variant {
+            out.push_str("\n  @override\n  Json toJson() => {\n");
+            let _ = writeln!(out, "    {}: {},", quote(&v.property), quote(&v.tag));
+        } else {
+            out.push_str("\n  Json toJson() => {\n");
+        }
         for f in &fields {
             let key = quote(&f.key);
             let encode = f.kind.encode.replace('@', &f.name);
@@ -731,7 +841,10 @@ impl Models<'_> {
     fn named_kind(&self, dart: &str, target: &Value) -> Kind {
         let decode = if target.get("enum").is_some() {
             format!("{dart}.fromJson(@)")
-        } else if target.get("properties").is_some() || target.get("allOf").is_some() {
+        } else if target.get("properties").is_some()
+            || target.get("allOf").is_some()
+            || target.get("discriminator").is_some()
+        {
             format!("{dart}.fromJson(@ as Json)")
         } else if target.get("$ref").is_some() {
             // An alias: decode as its target.

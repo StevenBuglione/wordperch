@@ -418,6 +418,18 @@ enum Operation {
   final String method, path;
 }
 
+/// Every WebSocket of the WordPerch API (`x-wordperch-websockets` in the contract), with the messages
+/// each side sends in models.g.dart.
+enum WebSocketRoute {
+  /// One reader's live talk with the operator's ChatGPT voice through Codex. The device opens with the book
+  /// and its place, then sends listen before each spoken question or text for a typed one; the server answers
+  /// with connected, then heard and answer, and closes after denied or ended. Nothing is recorded.
+  voiceLive('/api/v2/me/voice/live');
+
+  const WebSocketRoute(this.path);
+  final String path;
+}
+
 /// What a paired display (TV) calls instead: its own route, the same one where the server accepts
 /// the display's session, or nothing. A display never reaches a reader's or an administrator's route.
 Operation forDisplay(Operation operation) {

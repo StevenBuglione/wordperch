@@ -152,13 +152,32 @@ pub enum Reply {
     },
 }
 
+/// A WebSocket of the API. OpenAPI can't describe one, so the contract lists them under
+/// `x-wordperch-websockets`, by path: the JSON text messages each side sends, as tagged unions, and what its
+/// binary frames hold.
+#[derive(Debug)]
+pub struct WebSocket {
+    pub path: &'static str,
+    /// A name for the socket, as an operationId names an operation.
+    pub id: &'static str,
+    pub summary: &'static str,
+    /// Which pages may open it: browsers don't apply CORS to a WebSocket.
+    pub origin: &'static str,
+    /// The text messages the client sends.
+    pub client: Schema,
+    /// The text messages the server sends.
+    pub server: Schema,
+    /// What binary frames hold, both ways.
+    pub binary: &'static str,
+}
+
 /// The contract's title and version.
 pub const TITLE: &str = "WordPerch setup and library";
 pub const VERSION: &str = "2.0.0";
 
 /// The OpenAPI document for `paths`, with every type they use and the `extra` types the clients need.
 #[must_use]
-pub fn document(paths: &[&PathItem], extra: impl FnOnce(&mut Registry)) -> Value {
+pub fn document(paths: &[&PathItem], sockets: &[&WebSocket], extra: impl FnOnce(&mut Registry)) -> Value {
     let mut registry = Registry::default();
     let mut path_objects = Object::new();
     for item in paths {
@@ -174,6 +193,20 @@ pub fn document(paths: &[&PathItem], extra: impl FnOnce(&mut Registry)) -> Value
         }
         path_objects.insert(item.path.into(), Value::Object(object));
     }
+    let mut socket_objects = Object::new();
+    for socket in sockets {
+        socket_objects.insert(
+            socket.path.into(),
+            serde_json::json!({
+                "id": socket.id,
+                "summary": socket.summary,
+                "origin": socket.origin,
+                "client": socket.client.build(&mut registry),
+                "server": socket.server.build(&mut registry),
+                "binary": socket.binary,
+            }),
+        );
+    }
     extra(&mut registry);
     let mut schemas = Object::new();
     for (name, schema) in registry.schemas() {
@@ -183,6 +216,7 @@ pub fn document(paths: &[&PathItem], extra: impl FnOnce(&mut Registry)) -> Value
         "openapi": "3.1.0",
         "info": { "title": TITLE, "version": VERSION },
         "paths": path_objects,
+        "x-wordperch-websockets": socket_objects,
         "components": {
             "schemas": schemas,
             "responses": {

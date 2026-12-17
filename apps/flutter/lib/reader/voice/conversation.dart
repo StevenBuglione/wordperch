@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../data/voice_wire.dart';
 import 'audio.dart';
@@ -61,9 +60,8 @@ class Conversation extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _send(String type, [Map<String, Object> values = const {}]) =>
-      _wire?.send(jsonEncode({'type': type, ...values}));
-  String get _mode => spoken ? 'spoken' : 'text';
+  void _send(VoiceClientMessage message) => _wire?.send(encodeVoice(message));
+  VoiceReplies get _mode => spoken ? VoiceReplies.spoken : VoiceReplies.text;
   Future<void> start(Passage at) async {
     if (phase != TalkPhase.ended && phase != TalkPhase.dropped) return;
     _at = at;
@@ -88,12 +86,14 @@ class Conversation extends ChangeNotifier {
         },
         cancelOnError: true,
       );
-      _send('open', {
-        'bookId': at.bookId,
-        'href': at.href,
-        'offset': at.offset,
-        'replies': _mode,
-      });
+      _send(
+        VoiceOpen(
+          bookId: at.bookId,
+          href: at.href,
+          offset: at.offset,
+          replies: _mode,
+        ),
+      );
     } on Object {
       if (_session == mine) _lost();
     }
@@ -134,7 +134,7 @@ class Conversation extends ChangeNotifier {
       lines.last = (reader: false, text: lines.last.text, stopped: true);
       _partial = false;
     }
-    _send('cancel');
+    _send(const VoiceCancel());
   }
 
   void interrupt({bool background = false}) {
@@ -146,7 +146,7 @@ class Conversation extends ChangeNotifier {
   void choose(bool aloud) {
     if (aloud == spoken || phase == TalkPhase.ended) return;
     spoken = aloud;
-    _send('replies', {'mode': _mode});
+    _send(VoiceChooseReplies(mode: _mode));
     if (!spoken && playing) {
       _silence();
       if (!_partial && phase == TalkPhase.answering) {
@@ -161,7 +161,7 @@ class Conversation extends ChangeNotifier {
     if (!canSpeak) return;
     final take = ++_take;
     _enter(TalkPhase.listening);
-    _send('listen');
+    _send(const VoiceListen());
     var allowed = false;
     try {
       allowed = await _audio.hear((bytes) {
@@ -191,7 +191,7 @@ class Conversation extends ChangeNotifier {
     final words = _limit(question.trim(), 2000);
     if (!canType || words.isEmpty) return;
     _asked(words);
-    _send('text', {'text': words});
+    _send(VoiceText(text: words));
   }
 
   void _asked(String words) {
@@ -219,24 +219,17 @@ class Conversation extends ChangeNotifier {
       return;
     }
     if (frame is! String) return;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(frame);
-    } on FormatException {
-      return;
-    }
-    if (decoded is! Map) return;
-    final text = decoded['text'];
-    final done = decoded['final'] == true;
-    switch (decoded['type']) {
-      case 'connected':
+    switch (decodeVoice(frame)) {
+      case null:
+        return;
+      case VoiceConnected():
         if (phase == TalkPhase.connecting) _enter(TalkPhase.ready);
-      case 'denied':
+      case VoiceDenied():
         _lost(denied: true);
-      case 'ended' || 'dropped':
+      case VoiceEnded() || VoiceDropped():
         _lost();
-      case 'heard':
-        if (phase != TalkPhase.listening || text is! String) return;
+      case VoiceHeard(:final text, final_: final done):
+        if (phase != TalkPhase.listening) return;
         if (!done) {
           hearing = _limit(hearing + text, 2000);
           notifyListeners();
@@ -250,8 +243,8 @@ class Conversation extends ChangeNotifier {
         } else {
           _asked(words);
         }
-      case 'answer':
-        if (!answering || text is! String) return;
+      case VoiceAnswer(:final text, final_: final done):
+        if (!answering) return;
         // Final frames repeat the full line; do not append it twice.
         final before = _partial ? lines.removeLast().text : '';
         final words = done && _partial ? before : before + text;
@@ -271,7 +264,7 @@ class Conversation extends ChangeNotifier {
 
   void end() {
     if (phase == TalkPhase.ended) return;
-    _send('end');
+    _send(const VoiceEnd());
     _disconnect();
     _at = null;
     lines.clear();

@@ -52,8 +52,20 @@ class Socket implements VoiceWire {
     sent.add(message is String ? jsonDecode(message) as Object : message);
   }
 
+  /// A server message as the contract describes it.
   void emit(String type, {String text = '', bool done = false}) {
-    incoming.add(jsonEncode({'type': type, 'text': text, 'final': done}));
+    incoming.add(
+      jsonEncode({
+        'type': type,
+        ...switch (type) {
+          'heard' || 'answer' => {'text': text, 'final': done},
+          'denied' => {'code': 'codex_voice_off', 'reason': 'Off'},
+          'dropped' => {'code': 'codex_voice_dropped', 'reason': 'Stopped'},
+          'ended' => {'reason': 'ended', 'seconds': 1},
+          _ => const <String, Object>{},
+        },
+      }),
+    );
   }
 }
 
@@ -222,5 +234,38 @@ void main() {
     await opening;
     expect(socket.incoming.isClosed, isTrue);
     expect(socket.sent, isEmpty);
+  });
+  test('text frames follow the contract and unknown ones are ignored', () {
+    expect(
+      jsonDecode(
+        encodeVoice(
+          const VoiceOpen(
+            bookId: 'b',
+            href: 'h',
+            offset: 3,
+            replies: VoiceReplies.text,
+          ),
+        ),
+      ),
+      {
+        'type': 'open',
+        'bookId': 'b',
+        'href': 'h',
+        'offset': 3,
+        'replies': 'text',
+      },
+    );
+    expect(
+      decodeVoice('{"type":"heard","text":"Hi","final":true}'),
+      isA<VoiceHeard>().having((m) => m.final_, 'final', true),
+    );
+    for (final frame in [
+      '{"type":"surprise"}',
+      '[1]',
+      'x',
+      '{"type":"denied"}',
+    ]) {
+      expect(decodeVoice(frame), isNull, reason: frame);
+    }
   });
 }

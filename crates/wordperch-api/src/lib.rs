@@ -18,5 +18,5 @@ use workspace_hack as _;
 /// The OpenAPI document of the whole API.
 #[must_use]
 pub fn openapi() -> wire::Value {
-    contract::document(&operations::paths(), types::register_all)
+    contract::document(&operations::paths(), &operations::websockets(), types::register_all)
 }

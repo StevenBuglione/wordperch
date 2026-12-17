@@ -313,8 +313,12 @@ class Api {
   final _talk = <VoiceChannel>{};
   Future<VoiceWire> openReaderVoice() async {
     if (isDisplay || _closed) throw const ApiFailure(403, 'reader_required');
-    final status = address(Operation.getVoiceAvailability);
-    final uri = status.replace(pathSegments: [...status.pathSegments, 'live']);
+    final uri = server.replace(
+      pathSegments: [
+        ...server.pathSegments.where((s) => s.isNotEmpty),
+        ...WebSocketRoute.voiceLive.path.substring(1).split('/'),
+      ],
+    );
     late final VoiceChannel channel;
     channel = VoiceChannel(() => _talk.remove(channel));
     _talk.add(channel);

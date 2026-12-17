@@ -14632,6 +14632,31 @@ final class ViewActionInput {
   };
 }
 
+/// The voice's answer in words: pieces as they come, then the whole line with `final`.
+final class VoiceAnswer extends VoiceServerMessage {
+  const VoiceAnswer({
+    required this.text,
+    required this.final_,
+  });
+
+  factory VoiceAnswer.fromJson(Json json) => json['type'] != 'answer'
+      ? throw const FormatException('type')
+      : VoiceAnswer(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    final_: switch (json['final']) { final v? => v as bool, _ => throw const FormatException('final') },
+  );
+
+  final String text;
+  final bool final_;
+
+  @override
+  Json toJson() => {
+    'type': 'answer',
+    'text': text,
+    'final': final_,
+  };
+}
+
 enum VoiceAvailabilityCode {
   codexOperatorOnly('codex_operator_only'),
   codexVoiceOff('codex_voice_off'),
@@ -14708,6 +14733,304 @@ final class VoiceBookmarkStart {
 
   Json toJson() => {
     'readerId': readerId,
+  };
+}
+
+/// Closes the listening window and silences the answer under way.
+final class VoiceCancel extends VoiceClientMessage {
+  const VoiceCancel();
+
+  factory VoiceCancel.fromJson(Json json) => json['type'] != 'cancel'
+      ? throw const FormatException('type')
+      : VoiceCancel(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'cancel',
+  };
+}
+
+/// Changes how the voice answers from now on: spoken unless `text`.
+final class VoiceChooseReplies extends VoiceClientMessage {
+  const VoiceChooseReplies({
+    this.mode,
+  });
+
+  factory VoiceChooseReplies.fromJson(Json json) => json['type'] != 'replies'
+      ? throw const FormatException('type')
+      : VoiceChooseReplies(
+    mode: switch (json['mode']) { null => null, final v => VoiceReplies.fromJson(v) },
+  );
+
+  final VoiceReplies? mode;
+
+  @override
+  Json toJson() => {
+    'type': 'replies',
+    if (mode != null) 'mode': mode!.toJson(),
+  };
+}
+
+/// What the reader's device sends on the voice socket, told apart by type.
+sealed class VoiceClientMessage {
+  const VoiceClientMessage();
+
+  factory VoiceClientMessage.fromJson(Json json) => switch (json['type']) {
+    'open' => VoiceOpen.fromJson(json),
+    'listen' => VoiceListen.fromJson(json),
+    'text' => VoiceText.fromJson(json),
+    'cancel' => VoiceCancel.fromJson(json),
+    'replies' => VoiceChooseReplies.fromJson(json),
+    'end' => VoiceEnd.fromJson(json),
+    final v => throw FormatException('Unknown VoiceClientMessage: $v'),
+  };
+
+  Json toJson();
+}
+
+/// The voice has started: the reader may speak or type.
+final class VoiceConnected extends VoiceServerMessage {
+  const VoiceConnected();
+
+  factory VoiceConnected.fromJson(Json json) => json['type'] != 'connected'
+      ? throw const FormatException('type')
+      : VoiceConnected(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'connected',
+  };
+}
+
+/// The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or
+/// `passage_out_of_reach`) and the words to show. The socket closes after it.
+final class VoiceDenied extends VoiceServerMessage {
+  const VoiceDenied({
+    required this.code,
+    required this.reason,
+  });
+
+  factory VoiceDenied.fromJson(Json json) => json['type'] != 'denied'
+      ? throw const FormatException('type')
+      : VoiceDenied(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+  );
+
+  final String code;
+  final String reason;
+
+  @override
+  Json toJson() => {
+    'type': 'denied',
+    'code': code,
+    'reason': reason,
+  };
+}
+
+/// The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows.
+final class VoiceDropped extends VoiceServerMessage {
+  const VoiceDropped({
+    required this.code,
+    required this.reason,
+  });
+
+  factory VoiceDropped.fromJson(Json json) => json['type'] != 'dropped'
+      ? throw const FormatException('type')
+      : VoiceDropped(
+    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+  );
+
+  final String code;
+  /// The words to show.
+  final String reason;
+
+  @override
+  Json toJson() => {
+    'type': 'dropped',
+    'code': code,
+    'reason': reason,
+  };
+}
+
+/// Ends the session.
+final class VoiceEnd extends VoiceClientMessage {
+  const VoiceEnd();
+
+  factory VoiceEnd.fromJson(Json json) => json['type'] != 'end'
+      ? throw const FormatException('type')
+      : VoiceEnd(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'end',
+  };
+}
+
+/// The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many
+/// seconds. The socket closes after it.
+final class VoiceEnded extends VoiceServerMessage {
+  const VoiceEnded({
+    required this.reason,
+    required this.seconds,
+  });
+
+  factory VoiceEnded.fromJson(Json json) => json['type'] != 'ended'
+      ? throw const FormatException('type')
+      : VoiceEnded(
+    reason: switch (json['reason']) { final v? => v as String, _ => throw const FormatException('reason') },
+    seconds: switch (json['seconds']) { final v? => (v as num).toInt(), _ => throw const FormatException('seconds') },
+  );
+
+  final String reason;
+  final int seconds;
+
+  @override
+  Json toJson() => {
+    'type': 'ended',
+    'reason': reason,
+    'seconds': seconds,
+  };
+}
+
+/// The reader's words as the voice hears them: pieces as they come, then the whole line with `final`. A
+/// listening window that closes unheard sends an empty final line.
+final class VoiceHeard extends VoiceServerMessage {
+  const VoiceHeard({
+    required this.text,
+    required this.final_,
+  });
+
+  factory VoiceHeard.fromJson(Json json) => json['type'] != 'heard'
+      ? throw const FormatException('type')
+      : VoiceHeard(
+    text: switch (json['text']) { final v? => v as String, _ => throw const FormatException('text') },
+    final_: switch (json['final']) { final v? => v as bool, _ => throw const FormatException('final') },
+  );
+
+  final String text;
+  final bool final_;
+
+  @override
+  Json toJson() => {
+    'type': 'heard',
+    'text': text,
+    'final': final_,
+  };
+}
+
+/// Opens one listening window: only then is the reader's speech passed on. It closes when their words are
+/// heard in full, on `cancel`, or after 30 seconds.
+final class VoiceListen extends VoiceClientMessage {
+  const VoiceListen();
+
+  factory VoiceListen.fromJson(Json json) => json['type'] != 'listen'
+      ? throw const FormatException('type')
+      : VoiceListen(
+  );
+
+
+  @override
+  Json toJson() => {
+    'type': 'listen',
+  };
+}
+
+/// Opens the session on the reader's place: the server takes the passage from its own copy of the book, within
+/// what the reader has read. The first message, sent within 10 seconds of connecting.
+final class VoiceOpen extends VoiceClientMessage {
+  const VoiceOpen({
+    required this.bookId,
+    this.href,
+    this.offset,
+    this.replies,
+  });
+
+  factory VoiceOpen.fromJson(Json json) => json['type'] != 'open'
+      ? throw const FormatException('type')
+      : VoiceOpen(
+    bookId: switch (json['bookId']) { final v? => v as String, _ => throw const FormatException('bookId') },
+    href: switch (json['href']) { null => null, final v => v as String },
+    offset: switch (json['offset']) { null => null, final v => (v as num).toInt() },
+    replies: switch (json['replies']) { null => null, final v => VoiceReplies.fromJson(v) },
+  );
+
+  final String bookId;
+  /// The chapter, as the book names it. Missing reads as an empty href.
+  final String? href;
+  /// Where in the chapter the reader is. Missing reads as -1.
+  final int? offset;
+  /// Spoken unless `text`.
+  final VoiceReplies? replies;
+
+  @override
+  Json toJson() => {
+    'type': 'open',
+    'bookId': bookId,
+    if (href != null) 'href': href!,
+    if (offset != null) 'offset': offset!,
+    if (replies != null) 'replies': replies!.toJson(),
+  };
+}
+
+/// How the voice answers: aloud as well as in words, or in words only.
+enum VoiceReplies {
+  spoken('spoken'),
+  text('text');
+
+  const VoiceReplies(this.wire);
+  final String wire;
+
+  static VoiceReplies fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown VoiceReplies: $value'),
+  );
+
+  String toJson() => wire;
+}
+
+/// What the server sends on the voice socket, told apart by type.
+sealed class VoiceServerMessage {
+  const VoiceServerMessage();
+
+  factory VoiceServerMessage.fromJson(Json json) => switch (json['type']) {
+    'connected' => VoiceConnected.fromJson(json),
+    'heard' => VoiceHeard.fromJson(json),
+    'answer' => VoiceAnswer.fromJson(json),
+    'dropped' => VoiceDropped.fromJson(json),
+    'denied' => VoiceDenied.fromJson(json),
+    'ended' => VoiceEnded.fromJson(json),
+    final v => throw FormatException('Unknown VoiceServerMessage: $v'),
+  };
+
+  Json toJson();
+}
+
+/// A typed question, at most 2000 characters. Missing or blank text is ignored.
+final class VoiceText extends VoiceClientMessage {
+  const VoiceText({
+    this.text,
+  });
+
+  factory VoiceText.fromJson(Json json) => json['type'] != 'text'
+      ? throw const FormatException('type')
+      : VoiceText(
+    text: switch (json['text']) { null => null, final v => v as String },
+  );
+
+  final String? text;
+
+  @override
+  Json toJson() => {
+    'type': 'text',
+    if (text != null) 'text': text!,
   };
 }
 

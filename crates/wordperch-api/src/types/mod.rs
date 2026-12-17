@@ -37,6 +37,7 @@ mod search;
 mod series;
 mod setup;
 mod showcase;
+mod voice;
 
 pub use admin::*;
 pub use assistant::*;
@@ -66,6 +67,7 @@ pub use search::*;
 pub use series::*;
 pub use setup::*;
 pub use showcase::*;
+pub use voice::*;
 
 /// Registers every named type, including those only the clients use.
 #[allow(clippy::too_many_lines, reason = "one line per type")]

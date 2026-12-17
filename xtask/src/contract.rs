@@ -1,5 +1,6 @@
 //! `cargo xtask contract`: writes the OpenAPI contract from the Rust wire types, or checks it is current.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -28,8 +29,18 @@ pub(crate) fn run(check: bool, equivalent: Option<&Path>) -> anyhow::Result<()> 
         let ours: Value = serde_json::from_str(&text)?;
         let mut differences = Vec::new();
         compare(&normalize(&ours), &normalize(&theirs), "#", &mut differences);
-        // WordPerch's own annotations (x-wordperch-*) are new in the Rust contract; the API is the same.
-        differences.retain(|d| !(d.contains("/x-wordperch-") && d.ends_with("only in the Rust types")));
+        // WordPerch's own annotations (x-wordperch-*) are new in the Rust contract; the API is the same. So are
+        // the schemas only the WebSockets of `x-wordperch-websockets` use.
+        let sockets = socket_schemas(&ours);
+        differences.retain(|d| {
+            let Some(here) = d.strip_suffix(": only in the Rust types") else {
+                return true;
+            };
+            !(here.contains("/x-wordperch-")
+                || here
+                    .strip_prefix("#/components/schemas/")
+                    .is_some_and(|name| sockets.contains(name)))
+        });
         if differences.is_empty() {
             eprintln!("contract: the Rust types describe the same API as {}", other.display());
             return Ok(());
@@ -50,6 +61,45 @@ pub(crate) fn run(check: bool, equivalent: Option<&Path>) -> anyhow::Result<()> 
     fs::write(&path, text)?;
     eprintln!("contract: wrote {CONTRACT}");
     Ok(())
+}
+
+/// The component schemas only the sockets use: those `x-wordperch-websockets` refers to, directly or
+/// through each other, and no path does.
+fn socket_schemas(contract: &Value) -> BTreeSet<String> {
+    fn refs(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::Object(object) => {
+                if let Some(Value::String(target)) = object.get("$ref")
+                    && let Some(name) = target.strip_prefix("#/components/schemas/")
+                {
+                    out.push(name.to_owned());
+                }
+                object.values().for_each(|v| refs(v, out));
+            }
+            Value::Array(items) => items.iter().for_each(|v| refs(v, out)),
+            _ => {}
+        }
+    }
+    let reachable = |roots: Option<&Value>| {
+        let mut seen = BTreeSet::new();
+        let mut queue = Vec::new();
+        if let Some(roots) = roots {
+            refs(roots, &mut queue);
+        }
+        while let Some(name) = queue.pop() {
+            if seen.insert(name.clone())
+                && let Some(schema) = contract.pointer(&format!("/components/schemas/{name}"))
+            {
+                refs(schema, &mut queue);
+            }
+        }
+        seen
+    };
+    let from_paths = reachable(contract.get("paths"));
+    reachable(contract.get("x-wordperch-websockets"))
+        .into_iter()
+        .filter(|name| !from_paths.contains(name))
+        .collect()
 }
 
 const ANNOTATIONS: &[&str] = &[

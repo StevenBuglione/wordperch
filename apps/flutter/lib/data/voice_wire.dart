@@ -1,7 +1,44 @@
 import 'dart:async';
+import 'dart:convert';
+import 'api.dart' show Json;
+import 'api/models.g.dart';
 
-/// One reader session, scoped to WordPerch. Commands are JSON text and the
-/// only other frame type is 24 kHz mono PCM16. No upstream provider URL.
+export 'api/models.g.dart'
+    show
+        VoiceAnswer,
+        VoiceCancel,
+        VoiceChooseReplies,
+        VoiceClientMessage,
+        VoiceConnected,
+        VoiceDenied,
+        VoiceDropped,
+        VoiceEnd,
+        VoiceEnded,
+        VoiceHeard,
+        VoiceListen,
+        VoiceOpen,
+        VoiceReplies,
+        VoiceServerMessage,
+        VoiceText;
+
+/// A text frame for the voice socket.
+String encodeVoice(VoiceClientMessage message) => jsonEncode(message.toJson());
+
+/// The server's text frame, or null for one the contract doesn't describe:
+/// that is ignored, like a message of a type the reader doesn't know.
+VoiceServerMessage? decodeVoice(String frame) {
+  try {
+    return VoiceServerMessage.fromJson(jsonDecode(frame) as Json);
+  } on FormatException {
+    return null;
+  } on TypeError {
+    return null;
+  }
+}
+
+/// One reader session, scoped to WordPerch. Commands are JSON text (the
+/// contract's `x-wordperch-websockets`) and the only other frame type is
+/// 24 kHz mono PCM16. No upstream provider URL.
 abstract interface class VoiceWire {
   Stream<Object> get frames;
   void send(Object message);

@@ -1,7 +1,7 @@
 //! Every operation of the HTTP API, by area, in the contract's order.
 
 use crate::contract::{
-    Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Reply, Response, Schema,
+    Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Reply, Response, Schema, WebSocket,
 };
 
 mod admin;
@@ -75,6 +75,12 @@ pub fn paths() -> Vec<&'static PathItem> {
     .into_iter()
     .flatten()
     .collect()
+}
+
+/// Every WebSocket of the API.
+#[must_use]
+pub fn websockets() -> Vec<&'static WebSocket> {
+    me::SOCKETS.iter().collect()
 }
 
 const fn error(status: &'static str) -> Response {

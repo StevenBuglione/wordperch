@@ -57,6 +57,26 @@ pub fn raw(json: &str) -> Value {
     serde_json::from_str(json).expect("a wire schema literal is valid JSON")
 }
 
+/// How a type refers to itself in the contract: [`Wire::reference`].
+pub type Reference = fn(&mut Registry) -> Value;
+
+/// A union of objects told apart by their `property` (each variant's `const`): `oneOf` the variants, with an
+/// OpenAPI `discriminator` mapping each value to its variant.
+pub fn tagged(registry: &mut Registry, description: &str, property: &str, variants: &[(&str, Reference)]) -> Value {
+    let mut alternatives = Vec::new();
+    let mut mapping = Object::new();
+    for (tag, reference) in variants {
+        let alternative = reference(registry);
+        mapping.insert((*tag).to_owned(), alternative.get("$ref").cloned().unwrap_or_default());
+        alternatives.push(alternative);
+    }
+    serde_json::json!({
+        "description": description,
+        "oneOf": alternatives,
+        "discriminator": { "propertyName": property, "mapping": mapping },
+    })
+}
+
 /// Adds a keyword to a property's schema.
 pub fn annotate(schema: &mut Value, key: &str, value: Value) {
     if let Value::Object(object) = schema {
