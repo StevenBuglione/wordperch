@@ -1,4 +1,6 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show FinishChange, GoalsChange;
 import 'discovery.dart';
 
 class ReadingActivity {
@@ -38,13 +40,12 @@ class Activity {
     await api.get(Operation.readingStats, query: {'zone': offset}),
   );
   Future<void> goals(int revision, {int? minutes, int? books}) async {
-    await api.call(
-      Operation.setReadingGoals,
-      body: {
-        'revision': revision,
-        'minutesPerDay': minutes,
-        'booksPerYear': books,
-      },
+    await ApiCalls(api).setReadingGoals(
+      body: GoalsChange(
+        revision: revision,
+        minutesPerDay: minutes,
+        booksPerYear: books,
+      ),
     );
   }
 
@@ -59,9 +60,8 @@ class Activity {
                 12,
               ).millisecondsSinceEpoch ~/
               1000;
-    await api.call(
-      Operation.changeFinish,
-      body: {'bookId': id, 'at': ?at, 'to': ?noon},
+    await ApiCalls(api).changeFinish(
+      body: FinishChange(bookId: id, at: at, to: noon),
     );
   }
 }
