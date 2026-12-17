@@ -9,6 +9,8 @@ import '../features/ask/conversations.dart';
 void seekAsk(int i, AppNavigation nav) {
   final s = nav.data;
   final chats = nav.messages!;
+  // The frozen Chats sample starts with the first conversation pinned.
+  chats.current.pinned = true;
   final page = switch (i) {
     4 || 15 => Destination.page,
     7 => Destination.sceneSource,

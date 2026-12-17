@@ -9,6 +9,33 @@ import 'library_test.dart' show click, visit;
 import 'review_test.dart' show start, button;
 
 void main() {
+  test(
+    'history identifies scripted topics but preserves a custom question',
+    () {
+      final chats = Conversations();
+      addTearDown(chats.dispose);
+      const scope = ReadingScope.free();
+      chats.advance(Example.free, scope, 'sample');
+      expect(chats.current.title, 'Remembering what you read');
+      chats.advance(Example.result, scope, 'sample');
+      expect(chats.current.title, 'Remembering what you read');
+      chats.advance(
+        Example.free,
+        scope,
+        'sample',
+        prompt: 'Why was the key left?',
+        follow: false,
+      );
+      expect(chats.current.title, 'Why was the key left?');
+      chats.advance(
+        Example.recap,
+        ReadingScope.from(0),
+        'sample',
+        follow: false,
+      );
+      expect(chats.current.title, 'The story so far');
+    },
+  );
   test('filtered history searches all turns and forks independently', () {
     final chats = Conversations();
     chats.record(2, 'First', 'Initially');
