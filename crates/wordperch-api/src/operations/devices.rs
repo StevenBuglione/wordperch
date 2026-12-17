@@ -1,0 +1,145 @@
+//! The `devices` routes.
+
+use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
+use crate::types as t;
+
+pub(super) const PATHS: &[PathItem] = &[
+    PathItem {
+        path: "/api/v2/devices",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "listDisplays",
+            summary: None,
+            description: None,
+            public: false,
+            parameters: &[],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "Private display pairing",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::DisplayDevices>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/devices/{id}",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Delete,
+            id: "revokeDisplay",
+            summary: None,
+            description: None,
+            public: false,
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string", "format": "uuid"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply("204", "Private display pairing", &[]),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("409"),
+                error("413"),
+                error("415"),
+                error("422"),
+                error("429"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/devices/{id}/now",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Get,
+            id: "getDevicesIdNow",
+            summary: None,
+            description: None,
+            public: false,
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: None,
+            responses: &[
+                reply(
+                    "200",
+                    "OK",
+                    &[Media {
+                        media_type: "application/json",
+                        schema: Schema::of::<t::RemoteNow>(),
+                    }],
+                ),
+                error("400"),
+                error("401"),
+                error("404"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+    PathItem {
+        path: "/api/v2/devices/{id}/commands",
+        parameters: &[],
+        operations: &[Operation {
+            method: Method::Post,
+            id: "postDevicesIdCommands",
+            summary: None,
+            description: None,
+            public: false,
+            parameters: &[Parameter {
+                name: "id",
+                location: Location::Path,
+                required: Some(true),
+                description: None,
+                deprecated: false,
+                schema: Schema::Json(r#"{"type": "string"}"#),
+            }],
+            body: Some(Body {
+                required: true,
+                content: &[Media {
+                    media_type: "application/json",
+                    schema: Schema::of::<t::RemoteCommandInput>(),
+                }],
+            }),
+            responses: &[
+                reply("202", "Sent", &[]),
+                error("400"),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("503"),
+            ],
+            display: Display::No,
+        }],
+    },
+];

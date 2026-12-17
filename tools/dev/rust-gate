@@ -20,6 +20,8 @@ export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENT
 step() { printf '\n== %s\n' "$*"; }
 step format;        cargo fmt --all --check
 step boundaries;    cargo xtask deps-check
+step contract;      cargo xtask contract --check
+step dart-client;   cargo xtask dart --check
 step clippy;        cargo clippy --workspace --all-targets --locked -- -D warnings
 step tests;         cargo nextest run --workspace --locked --no-tests=pass
 step doctests;      cargo test --workspace --doc --locked --quiet

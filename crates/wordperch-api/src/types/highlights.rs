@@ -1,0 +1,109 @@
+//! Wire types first used by the `highlights` routes.
+
+#![allow(
+    unused_imports,
+    clippy::wildcard_imports,
+    reason = "each area uses the types of the others"
+)]
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+use super::*;
+use crate::wire::Wire;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HighlightBookCount {
+    pub id: String,
+    pub title: String,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HighlightEntry {
+    pub id: String,
+    pub book_id: String,
+    pub book_title: String,
+    /// The chapter's number in reading order.
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub chapter: Option<i64>,
+    /// resource#offset of the passage; absent while it waits for its passage in a changed file.
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub href: Option<String>,
+    pub quote: String,
+    /// The reader's own words on it; empty for a plain highlight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub note: Option<String>,
+    /// The note's #tags, lower-cased.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub tags: Option<Vec<String>>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HighlightExportRequest {
+    pub format: HighlightExportRequestFormat,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub filter: Option<HighlightFilter>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum HighlightExportRequestFormat {
+    #[serde(rename = "markdown")]
+    Markdown,
+    #[serde(rename = "csv")]
+    Csv,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HighlightFilter {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub q: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub book: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub tag: Option<String>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub from: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub to: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct HighlightPage {
+    pub highlights: Vec<HighlightEntry>,
+    /// Pass back as cursor for the next page; absent on the last.
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub next: Option<String>,
+    /// Every highlight the filter matches, on all pages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub total: Option<i64>,
+    /// First page only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub books: Option<Vec<HighlightBookCount>>,
+    /// First page only, most used first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub tags: Option<Vec<String>>,
+}

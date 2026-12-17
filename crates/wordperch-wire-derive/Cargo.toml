@@ -1,0 +1,20 @@
+[package]
+name = "wordperch-wire-derive"
+description = "The `Wire` derive: the JSON Schema of a WordPerch wire type, read from its fields and serde attributes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+proc-macro2 = "1.0.101"
+quote = "1.0.41"
+syn = { version = "2.0.106", features = ["full"] }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

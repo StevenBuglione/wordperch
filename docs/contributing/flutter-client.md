@@ -479,7 +479,7 @@ python3 tests/integration/flutter_contract.py
 
 The probe launches an isolated server with a temporary database, synthetic upstream and generated multi-block book. It checks sign-in and restart, catalog, chapter verification, idempotent writes, stale progress, reading evidence, note revisions and logout. It requires no household configuration or external service account.
 
-After an intentional contract change regenerate the route table from `apps/flutter` with `dart run tool/generate_routes.dart`. The check command compares the generated output byte for byte. Keep adapters small and test actual responses through the server, including errors and empty replies.
+The API client in `apps/flutter/lib/data/api/` (operations, the paired-display mapping, models and typed calls) is generated from the contract, which is generated from the Rust wire types. After an intentional API change, run `tools/dev/cargo xtask contract` and then `tools/dev/cargo xtask dart`. `tools/dev/rust-gate` checks both byte for byte. See [Rust development](rust.md#the-contract-and-the-dart-client). Keep adapters small and test actual responses through the server, including errors and empty replies.
 
 ## Run the reader on a disposable server
 

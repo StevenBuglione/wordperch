@@ -113,7 +113,10 @@ pub(crate) fn check() -> anyhow::Result<()> {
                         .or_default()
                         .push("only the binary wires the HTTP adapter".into());
                 }
-                if PURE.contains(&name) && dep != "wordperch-domain" && dep != "workspace-hack" {
+                // Compile-time derives are pure by nature.
+                if PURE.contains(&name)
+                    && !["wordperch-domain", "wordperch-wire-derive", "workspace-hack"].contains(&dep)
+                {
                     problems
                         .entry(name)
                         .or_default()

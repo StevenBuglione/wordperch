@@ -8,9 +8,8 @@ import 'package:http/http.dart' as http;
 import 'personal.dart';
 import 'voice_wire.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
-import 'operation.g.dart';
-import 'paired_routes.dart';
-export 'operation.g.dart';
+import 'api/operations.g.dart';
+export 'api/operations.g.dart';
 
 part 'task_events.dart';
 
