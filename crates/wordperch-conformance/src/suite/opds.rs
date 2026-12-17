@@ -140,7 +140,11 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     for who in [None, Some(auth.as_str())] {
         let moved = get(cx, who, "/opds")?;
         ensure!(moved.status == 301, "expected 301, got {}", moved.status);
-        ensure!(moved.header_values("location") == ["/opds/"], "{:?}", moved.header_values("location"));
+        ensure!(
+            moved.header_values("location") == ["/opds/"],
+            "{:?}",
+            moved.header_values("location")
+        );
     }
     // No password, the wrong one, an unknown login, and a Basic header that isn't one of WordPerch's.
     let wrong = basic(&login, "aaaaa-aaaaa-aaaaa-aaaaa-aaaaa");
@@ -160,7 +164,10 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     get(cx, Some(&auth), "/opds/search.xml")?.expect(200)?;
     // The password's last use is noted; its list shows it.
-    let listed = cx.client.get(As::Cookie(&other), "/api/v2/me/reading-apps")?.expect(200)?;
+    let listed = cx
+        .client
+        .get(As::Cookie(&other), "/api/v2/me/reading-apps")?
+        .expect(200)?;
     ensure!(
         listed.json()?["passwords"][0]["lastUsedAt"].is_number(),
         "{}",
@@ -189,7 +196,11 @@ fn browse(cx: &Context<'_>) -> anyhow::Result<()> {
         }
     }
     ensure!(pages >= 2, "the Archive's newest books fit one page");
-    refused(&get(cx, app, "/opds/recent?cursor=nonsense")?, 422, "invalid_catalog_cursor")?;
+    refused(
+        &get(cx, app, "/opds/recent?cursor=nonsense")?,
+        422,
+        "invalid_catalog_cursor",
+    )?;
     // A cursor longer than an app may send starts the shelf again.
     feed(get(cx, app, &format!("/opds/recent?cursor={}", "a".repeat(201)))?)?;
     feed(get(cx, app, "/opds/reading")?)?;
@@ -204,7 +215,14 @@ fn browse(cx: &Context<'_>) -> anyhow::Result<()> {
     feed(get(cx, app, &format!("/opds/authors/{writer}"))?)?;
     refused(&get(cx, app, "/opds/authors/999999")?, 404, "author_not_found")?;
     // Search: words, accents, markup, nothing, blanks, and too long a search.
-    for q in ["harbour", "%C3%96lberg", "Fennel%20%26%20Fog", "", "%20%20", "nothing+like+it"] {
+    for q in [
+        "harbour",
+        "%C3%96lberg",
+        "Fennel%20%26%20Fog",
+        "",
+        "%20%20",
+        "nothing+like+it",
+    ] {
         feed(get(cx, app, &format!("/opds/search?q={q}"))?)?;
     }
     feed(get(cx, app, "/opds/search")?)?;
@@ -235,17 +253,35 @@ fn downloads(cx: &Context<'_>) -> anyhow::Result<()> {
         .find(|l| l.ends_with("/cover"))
         .context("no cover link for Paper Lanterns")?;
     get(cx, app, &format!("/opds/books/{lacking}"))?;
-    refused(&get(cx, app, &format!("/opds/books/{MISSING}/cover"))?, 404, "book_not_found")?;
+    refused(
+        &get(cx, app, &format!("/opds/books/{MISSING}/cover"))?,
+        404,
+        "book_not_found",
+    )?;
     // The first reader downloads their book: an EPUB named after it, noted against the password.
     let (_, login, secret) = password(cx, As::Cookie(cx.reader), "Reading tablet")?;
     let tablet = basic(&login, &secret);
     let file = get(cx, Some(&tablet), &format!("/opds/books/{}/file", cx.book))?.expect(200)?;
-    ensure!(file.header_values("content-type") == ["application/epub+zip"], "{:?}", file.headers);
+    ensure!(
+        file.header_values("content-type") == ["application/epub+zip"],
+        "{:?}",
+        file.headers
+    );
     ensure!(file.raw.is_some(), "the download has no bytes");
-    refused(&get(cx, Some(&tablet), &format!("/opds/books/{MISSING}/file"))?, 404, "book_not_found")?;
-    let listed = cx.client.get(As::Cookie(cx.reader), "/api/v2/me/reading-apps")?.expect(200)?;
+    refused(
+        &get(cx, Some(&tablet), &format!("/opds/books/{MISSING}/file"))?,
+        404,
+        "book_not_found",
+    )?;
+    let listed = cx
+        .client
+        .get(As::Cookie(cx.reader), "/api/v2/me/reading-apps")?
+        .expect(200)?;
     let mine = &listed.json()?["passwords"][0];
-    ensure!(mine["downloads"] == 1 && mine["recent"][0]["bookId"] == cx.book, "{mine}");
+    ensure!(
+        mine["downloads"] == 1 && mine["recent"][0]["bookId"] == cx.book,
+        "{mine}"
+    );
     // A revoked password signs in no more.
     let other = cx.state.get("other").context("no second reader")?;
     let id = cx.state.get("opds-archive-id").context("no Archive password")?;
@@ -272,6 +308,10 @@ fn exhaustion(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     refused(&get(cx, None, "/opds")?, 429, "request_rate_limited")?;
     // Even a signed-in app waits now.
-    refused(&get(cx, Some(&archive_app(cx)?), "/opds/")?, 429, "request_rate_limited")?;
+    refused(
+        &get(cx, Some(&archive_app(cx)?), "/opds/")?,
+        429,
+        "request_rate_limited",
+    )?;
     Ok(())
 }

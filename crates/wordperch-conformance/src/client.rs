@@ -359,17 +359,7 @@ impl Client {
         if let Some(bucket) = bucket(&name, path) {
             self.track_window(bucket, status, &headers);
         }
-        let zip = typed(&headers, "application/zip");
-        let xml = typed(&headers, "application/atom+xml") || typed(&headers, "application/opensearchdescription+xml");
-        let body: Option<Value> = if json && !bytes.is_empty() && (record || self.record) {
-            serde_json::from_slice(&bytes).ok()
-        } else if zip {
-            unzipped(&bytes)
-        } else if xml {
-            std::str::from_utf8(&bytes).ok().map(xml_lines)
-        } else {
-            None
-        };
+        let body = decoded(&headers, &bytes, json && (record || self.record));
         let raw = (body.is_none() && !bytes.is_empty()).then(|| (bytes.len(), fnv(&bytes)));
         if !record {
             return Ok(Reply {
@@ -379,16 +369,7 @@ impl Client {
                 raw,
             });
         }
-        let recorded = headers
-            .iter()
-            .filter(|(name, _)| COMPARED.contains(&name.as_str()))
-            .map(|(name, value)| {
-                (
-                    name.as_str().to_owned(),
-                    self.origin_neutral_text(&String::from_utf8_lossy(value.as_bytes())),
-                )
-            })
-            .collect();
+        let recorded = self.recorded_headers(&headers);
         let operation = self.contract.operation(&name, path);
         let problems = match operation {
             Some(op) => self.contract.judge(op, status, body.as_ref()),
@@ -425,6 +406,18 @@ impl Client {
     /// A reply with the server's own origin in it (the OIDC callback address) is recorded with `<origin>` instead,
     /// so two servers on different ports compare alike.
     /// Text with this server's origin, plain or form-encoded (as in an OIDC `redirect_uri`), as `<origin>`.
+    /// The headers an exchange records ([`COMPARED`]), with this server's origin taken out.
+    fn recorded_headers(&self, headers: &HeaderMap) -> Vec<(String, String)> {
+        headers
+            .iter()
+            .filter(|(name, _)| COMPARED.contains(&name.as_str()))
+            .map(|(name, value)| {
+                let value = String::from_utf8_lossy(value.as_bytes());
+                (name.as_str().to_owned(), self.origin_neutral_text(&value))
+            })
+            .collect()
+    }
+
     fn origin_neutral_text(&self, text: &str) -> String {
         let encoded = self.origin.replace(':', "%3A").replace('/', "%2F");
         text.replace(&self.origin, "<origin>").replace(&encoded, "<origin>")
@@ -453,6 +446,20 @@ fn recorded_target(target: &str) -> String {
         })
         .collect();
     format!("{path}?{}", query.join("&"))
+}
+
+/// A reply's body as it is compared: JSON when it is wanted, a ZIP's entries, an OPDS feed's lines ([`xml_lines`]),
+/// otherwise nothing (its length and hash stand for it).
+fn decoded(headers: &HeaderMap, bytes: &[u8], json: bool) -> Option<Value> {
+    if json && !bytes.is_empty() {
+        serde_json::from_slice(bytes).ok()
+    } else if typed(headers, "application/zip") {
+        unzipped(bytes)
+    } else if typed(headers, "application/atom+xml") || typed(headers, "application/opensearchdescription+xml") {
+        std::str::from_utf8(bytes).ok().map(xml_lines)
+    } else {
+        None
+    }
 }
 
 /// An OPDS feed as `{"xml": [...]}`, one element per line, so a difference names its element. It is recorded

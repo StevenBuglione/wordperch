@@ -261,7 +261,10 @@ fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value
     // A reading app's list of writers links each one's cover the same way.
     if let Some(lines) = body.get_mut("xml").and_then(Value::as_array_mut) {
         for line in lines {
-            if let Some(text) = line.as_str().filter(|t| t.starts_with("<link rel=\"http://opds-spec.org/image")) {
+            if let Some(text) = line
+                .as_str()
+                .filter(|t| t.starts_with("<link rel=\"http://opds-spec.org/image"))
+            {
                 let href = text.find("/books/").zip(text.find("/cover\""));
                 if let Some((from, to)) = href.filter(|(from, to)| from < to) {
                     *line = Value::String(format!("{}/books/<one of their books>{}", &text[..from], &text[to..]));
