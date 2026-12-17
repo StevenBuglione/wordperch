@@ -32,13 +32,6 @@ void main() {
       ]);
       expect(rows.map((r) => r.slot), [1, 2, 0]);
       expect(rows.toString(), isNot(contains('One')));
-      expect(
-        await reviewAccounts(
-          PersonalAccounts((_, _) async => fail('command'), sampleOnly: true),
-          'r',
-        ),
-        isEmpty,
-      );
     },
   );
 
@@ -65,40 +58,27 @@ void main() {
     },
   );
 
-  testWidgets(
-    'connection limits distinguish approved highlights from model support',
-    (t) async {
-      for (final provider in PersonalProvider.values) {
-        for (final passages in [false, true]) {
-          await t.pumpWidget(
-            MaterialApp(
-              home: Scaffold(
-                body: DeviceCapabilities(
-                  provider,
-                  passages: passages,
-                  key: UniqueKey(),
-                ),
-              ),
-            ),
-          );
-          await t.pumpAndSettle();
-          await t.tap(find.text('Model capabilities'));
-          await t.pumpAndSettle();
-          if (provider == PersonalProvider.openrouter) {
-            expect(find.text('Recorded audio'), findsOneWidget);
-            expect(find.text('Off'), findsOneWidget);
-          } else if (passages) {
-            expect(find.text('Ask every time'), findsOneWidget);
-            expect(find.text('Explain highlights'), findsOneWidget);
-            expect(find.text('Unavailable'), findsNWidgets(2));
-          } else {
-            expect(find.text('Unsupported'), findsOneWidget);
-            expect(find.text('Input only'), findsOneWidget);
-          }
-        }
+  testWidgets('connection limits list model support with reading access off', (
+    t,
+  ) async {
+    for (final provider in PersonalProvider.values) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: DeviceCapabilities(provider, key: UniqueKey())),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Model capabilities'));
+      await t.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      if (provider == PersonalProvider.openrouter) {
+        expect(find.text('Recorded audio'), findsOneWidget);
+      } else {
+        expect(find.text('Unsupported'), findsOneWidget);
+        expect(find.text('Input only'), findsOneWidget);
       }
-    },
-  );
+    }
+  });
 
   for (final d in Display.values.where((v) => !v.couch)) {
     testWidgets(

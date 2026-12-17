@@ -48,7 +48,6 @@ Future<List<ReviewItem>> reviewAccounts(
   String reader, {
   bool Function()? cancelled,
 }) async {
-  if (accounts.sampleOnly) return const [];
   final clock = Stopwatch()..start();
   const deadline = Duration(seconds: 3);
   final items = <ReviewItem>[];

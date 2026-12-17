@@ -107,7 +107,6 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
         private val original: Ticket? = null,
     ) {
         val proof = plan.proof
-        val companionChoice = plan.companionChoice
         val comparisonAllowed = plan.comparisonAllowed
         val choice = plan.choice
         val edition = plan.edition
@@ -181,13 +180,6 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
             if (plan.dispatch && !dispatch) staleStudy()
             val preview = plan.preview
             val dispatch = plan.dispatch
-            companionChoice?.let {
-                if (it != plan.companionChoice || !dispatch) staleStudy()
-                val target = HighlightTarget.from(it.id)?.takeIf { target -> target.accepts(it) } ?: staleStudy()
-                return PreparedStudy(request.operationId!!, preparation, expires, "explain", target.recipient,
-                    it.label, target.destination, target.billing, preview.upTo, excerpts = 1, preview = preview,
-                    modelId = it.id, supportsSaving = true)
-            }
             return PreparedStudy(
                 request.operationId!!, preparation, expires, request.mode,
                 if (dispatch) "Ollama" else "WordPerch", choice?.provider?.model?.takeIf { dispatch },
@@ -225,14 +217,6 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
             status(true)
         }
 
-        /** Serialize the cancellation fence with the short publication transaction, never with inference. */
-        @Synchronized fun reserve(write: () -> Unit) {
-            ensureLive()
-            if (state != "running" || dispatched || companionChoice == null) staleStudy()
-            write()
-            dispatched = true
-        }
-
         @Synchronized fun publish(commit: () -> StudyPage): StudyPage {
             ensureLive()
             if (state != "running") staleStudy()
@@ -258,8 +242,7 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
 
         @Synchronized fun checkPlan(plan: StudyPlan) {
             ensureLive()
-            if ((state == "prepared" || companionChoice != null) &&
-                (proof != plan.proof || !dispatch && plan.dispatch || companionChoice != plan.companionChoice)) staleStudy()
+            if (state == "prepared" && (proof != plan.proof || !dispatch && plan.dispatch)) staleStudy()
         }
 
         @Synchronized private fun acquire(job: Job, plan: StudyPlan): Boolean {
@@ -309,7 +292,6 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
 internal class StudyPlan(
     val preview: StudyPage, val edition: String, val proof: String, val choice: LocalChoice? = null,
     val dispatch: Boolean = false, val comparisonAllowed: Boolean = false,
-    val companionChoice: TrialChoice? = null,
     /** What a comparison on the reader's own account may cost them (#67). */
     val cost: StudyCost? = null,
     val start: suspend (StudyOperations.Ticket?) -> StudyStream = { StudyStream(preview) },

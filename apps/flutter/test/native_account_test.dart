@@ -45,7 +45,6 @@ void main() {
         sent.add(call);
         return '{"state":"SIGNED_OUT","notice":"CANCELLED"}';
       });
-      expect(target.passages, isFalse);
       expect(target.supported, PersonalProvider.values.toSet());
       await target.command(
         'reader',

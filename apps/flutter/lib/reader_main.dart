@@ -1,4 +1,3 @@
-import 'data/web_personal.dart';
 import 'domain/ai_account.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
@@ -14,7 +13,6 @@ import 'reader/application.dart';
 Future<void> main() => startReader();
 
 Future<void> startReader({Widget Function(Widget)? wrap}) async {
-  final personal = takePersonal();
   final here = Uri.base;
   final history = WebHistory();
   final path = here.pathSegments.takeWhile((s) => s != 'reader').join('/');
@@ -67,7 +65,7 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final style = DeviceStyle(await ReadingSettings.open(null));
   final reader = ReaderApplication(
-    Api(server, client: http.Client(), personal: personal),
+    Api(server, client: http.Client()),
     style: style,
     history: history,
     signInCode: result,

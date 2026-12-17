@@ -1,9 +1,5 @@
 import 'explore.dart';
 import '../i18n/language.dart';
-import '../../data/highlight_routes.dart';
-import '../../data/computer_links.dart';
-import 'highlight_review.dart';
-import '../intelligence/accounts.dart';
 import '../../domain/text_anchor.dart';
 import 'place.dart';
 import 'package:flutter/material.dart';
@@ -194,60 +190,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     return exploreQuestion(context, widget.session, widget.study.book, prompt);
   }
 
-  List<Choice>? options;
-  PersonalModel? account;
-  bool completedSample = false;
-  Future<void> settings() async {
-    audio.pause();
-    await showPage<void>(context, IntelligenceAccounts(widget.session));
-    if (mounted) {
-      setState(() {
-        modelRevision++;
-      });
-    }
-  }
-
-  int modelRevision = 0;
-
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, explain = request['mode'] == 'explain';
     final plan = widget.plan;
-    final restored = widget.place.highlight;
-    if (!tv &&
-        !widget.study.api.isDisplay &&
-        explain &&
-        request['noteId'] != null &&
-        page.sources.isNotEmpty &&
-        (options != null || account != null || restored != null)) {
-      return HighlightReview(
-        widget.study,
-        request['noteId'] as String,
-        page.sources.last,
-        widget.kept,
-        choices: options ?? const [],
-        account: account,
-        restored: restored,
-        read: (answer) {
-          widget.place.highlight = answer?.forReturn();
-          read(page.sources.last);
-        },
-        reset: () => widget.move(cursor),
-        settings: settings,
-        close: (attempted) {
-          setState(() {
-            completedSample =
-                attempted &&
-                account == null &&
-                restored?.modelId?.startsWith('passage-plan:') != true;
-            options = null;
-            account = null;
-            widget.place.highlight = null;
-          });
-          widget.move(cursor);
-        },
-      );
-    }
     final selected = comparison;
     if (selected != null && plan != null) {
       return Comparison(
@@ -352,23 +298,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 page.mode,
                 request['choice'] as String?,
                 (id) => change({...request, 'choice': id}),
-                key: ValueKey(('model', modelRevision)),
+                key: const ValueKey('model'),
                 original: page.generated ? plan : null,
-                quote: page.sources.lastOrNull?['quote'] as String?,
-                setup: plan == null ? null : settings,
-                onHighlight: (v) {
-                  audio.pause();
-                  setState(() => options = v);
-                  widget.move(cursor);
-                },
-                onPersonal: (v) {
-                  audio.pause();
-                  setState(() => account = v);
-                  widget.move(cursor);
-                },
                 highlight:
                     !tv &&
-                    !completedSample &&
                     explain &&
                     request['noteId'] != null &&
                     lens == 'meaning',

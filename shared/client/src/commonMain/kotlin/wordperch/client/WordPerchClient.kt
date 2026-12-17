@@ -319,44 +319,6 @@ class WordPerchClient(
             mutation(); contentType(ContentType.Application.Json); setBody(change)
         }.ok()
 
-    suspend fun createLink(): LinkCode = http.post("api/v2/intelligence/pairings") { mutation() }.ok()
-    suspend fun linkStatus(): LinkCode = http.get("api/v2/intelligence/pairings").ok()
-    suspend fun cancelLink(code: String) {
-        http.post("api/v2/intelligence/pairings/cancel") {
-            mutation(); contentType(ContentType.Application.Json); setBody(LinkCancellation(code))
-        }.ok<Unit>()
-    }
-    suspend fun confirmLink(input: LinkConfirmation): LinkedDevice = http.post("api/v2/intelligence/pairings/confirm") {
-        mutation(); contentType(ContentType.Application.Json); setBody(input)
-    }.ok()
-    suspend fun linkedDevices(): List<LinkedDevice> = http.get("api/v2/me/intelligence/devices").ok()
-    suspend fun removeLink(device: String) {
-        http.delete("api/v2/me/intelligence/devices/$device") { mutation() }.ok<Unit>()
-    }
-    suspend fun planTrial(input: TrialRequest): DemoResult = http.post("api/v2/intelligence/plan-trial") {
-        mutation(); contentType(ContentType.Application.Json); setBody(input)
-    }.ok()
-    private fun companionPath(display: Boolean) = if (display) "api/v2/display/intelligence/companion" else "api/v2/intelligence/companion"
-    suspend fun requestCompanion(display: Boolean, operation: String): CompanionHandoff = http.post(companionPath(display)) {
-        mutation(); contentType(ContentType.Application.Json); setBody(CompanionRequest(operation))
-    }.ok()
-    suspend fun companionStatus(display: Boolean, operation: String): CompanionHandoff =
-        http.get("${companionPath(display)}/$operation").ok()
-    suspend fun stopCompanion(display: Boolean, operation: String): CompanionHandoff =
-        http.post("${companionPath(display)}/$operation/cancel") { mutation() }.ok()
-    suspend fun reviewCompanion(input: CompanionReview) {
-        http.post("api/v2/intelligence/companion/review") {
-            mutation(); contentType(ContentType.Application.Json); setBody(input)
-        }.ok<Unit>()
-    }
-
-    suspend fun demo(input: DemoRequest): DemoResult = http.post("api/v2/intelligence/demo") {
-        mutation(); contentType(ContentType.Application.Json); setBody(input)
-    }.ok()
-    suspend fun demoStatus(operation: String): DemoResult = http.get("api/v2/intelligence/operations/$operation").ok()
-    suspend fun cancelDemo(operation: String): DemoResult =
-        http.post("api/v2/intelligence/operations/$operation/cancel") { mutation() }.ok()
-
     suspend fun modelUsage(expectedReader: String? = null): List<ModelReceipt> = http.get("api/v2/me/intelligence/usage") {
         if (expectedReader != null) header("X-WordPerch-Reader", expectedReader) // i18n-ignore: an HTTP header name
     }.ok()
@@ -525,59 +487,9 @@ class WordPerchClient(
     ): StudyPage {
         if (request.resumeOnly && (request.operationId == null || request.mode != "quiz" || request.choice != "source" || request.restart))
             throw ApiException(409, "intelligence_conflict")
-        if (request.compareTo != null || HighlightTarget.from(request.choice) != null)
+        if (request.compareTo != null)
             throw ApiException(409, "intelligence_confirmation_required")
         return executeStudy(bookId, request, display, onPrepared, preview) { it.automaticFor(request) }
-    }
-
-    /** Never forward text or issue a legacy request. Match the server preview to
-     * the exact highlight displayed before the reader chose Send for approval. */
-    suspend fun explainOnComputer(
-        book: String, note: String, source: StudySource, choice: TrialChoice, operation: String,
-        onPrepared: (PreparedStudy) -> Unit = {},
-    ): StudyPage {
-        val target = HighlightTarget.from(choice.id)
-        if (target == null || !target.accepts(choice) ||
-            target.fixedSample && source.quote != HighlightTarget.sampleQuote)
-            throw ApiException(409, "intelligence_confirmation_required")
-        val request = StudyRequest("explain", noteId = note, choice = choice.id, operationId = operation)
-        var through: Int? = null
-        val result = executeStudy(book, request, false, { through = it.throughChapter; onPrepared(it) }, {}) { plan ->
-            val page = plan.preview
-            plan.operationId == operation && plan.preparationId.isNotBlank() && plan.task == "explain" &&
-                plan.destination == target.destination && plan.recipient == target.recipient &&
-                plan.modelId == choice.id && plan.model == choice.label && plan.billing == target.billing &&
-                !plan.includesNoteBody && plan.excerpts == 1 && plan.needs.isEmpty() && plan.supportsSaving &&
-                plan.compareTo == null && !plan.comparisonAllowed && plan.cachedModel == null &&
-                page == StudyPage("explain", plan.throughChapter, sources = listOf(source), preparing = true) &&
-                page.valid()
-        }
-        return verifiedHighlight(result, through, source, target)
-    }
-
-    suspend fun restoreHighlight(book: String, plan: PreparedStudy, source: StudySource): StudyPage {
-        val choice = plan.answerModel() ?: throw ApiException(409, "intelligence_conflict")
-        val target = HighlightTarget.from(choice.id)
-        if (target == null || !target.accepts(choice) || plan.destination != target.destination ||
-            plan.recipient != target.recipient || plan.billing != target.billing ||
-            target.fixedSample && source.quote != HighlightTarget.sampleQuote)
-            throw ApiException(409, "intelligence_conflict")
-        return verifiedHighlight(restoreStudy(book, plan), plan.throughChapter, source, target)
-    }
-
-    private fun verifiedHighlight(result: StudyPage, through: Int?, source: StudySource, target: HighlightTarget): StudyPage {
-        val points = result.blocks.filter { it.ai }
-        val cited = target == HighlightTarget.PERSONAL && points.map { it.kind } == listOf("Meaning", "Detail") && // i18n-ignore: block kinds the server's answer is checked against
-            points.last().text.length in 4..120 && points.last().text in source.quote
-        if (result.mode != "explain" || result.upTo != through || result.chapter != null ||
-            result.sources != listOf(source) || result.preparing || result.cached || result.session != null ||
-            !result.valid() || result.quality().outcome == QualityOutcome.Rejected ||
-            result.questions.isNotEmpty() || (points.size > 1 && !cited) || points.any {
-                it.kind !in setOf("Meaning", "Detail") || it.sources != listOf(0) || it.text.isBlank() || // i18n-ignore: block kinds the server's answer is checked against
-                    it.text.length > 450 || it.text.any { ch -> ch.isISOControl() || ch.category == CharCategory.FORMAT }
-            })
-            throw ApiException(409, "intelligence_conflict")
-        return result
     }
 
     /**
@@ -619,7 +531,7 @@ class WordPerchClient(
             val plan = try {
                 prepareStudy(bookId, request, display)
             } catch (e: ApiException) {
-                if (request.resumeOnly || request.compareTo != null || HighlightTarget.from(request.choice) != null || !e.missingStudyRoute()) throw e
+                if (request.resumeOnly || request.compareTo != null || !e.missingStudyRoute()) throw e
                 null
             }
             if (plan != null) {

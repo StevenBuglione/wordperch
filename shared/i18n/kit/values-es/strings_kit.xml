@@ -9,16 +9,5 @@
     <string name="kit_cancel">Cancelar</string>
     <string name="kit_back_to">Volver a %1$s</string>
 
-    <string name="kit_approval_match">Haz coincidir %1$s</string>
-    <string name="kit_approval_explain_title">¿Explicar con ChatGPT?</string>
-    <string name="kit_approval_practice_title">¿Practicar una explicación?</string>
-    <string name="kit_approval_openai_plan">OpenAI · Con tu plan de ChatGPT</string>
-    <string name="kit_approval_local_free">En este equipo · Gratis</string>
-    <string name="kit_approval_openai_note">OpenAI recibe esta muestra y una instrucción para explicarla. Una solicitud usa tu plan o tus créditos, aunque salgas antes de que termine.</string>
-    <string name="kit_approval_local_note">Solo se usará esta muestra. No intervienen cuentas, proveedores de red ni créditos.</string>
-    <string name="kit_approval_target_note">Comprueba el código en la pantalla que lo solicita. Solo esa pantalla recibe la respuesta.</string>
-    <string name="kit_approval_private_note">La respuesta vuelve a este lector. Tus libros y notas siguen siendo privados.</string>
-    <string name="kit_approval_account">%1$s · Cuenta %2$d</string>
-    <string name="kit_approval_account_note">OpenAI recibe este pasaje e instrucciones para explicarlo. Esto usa tu plan o tus créditos de ChatGPT, aunque te detengas después de enviarlo.</string>
     <string name="kit_allow_once">Permitir una vez</string>
 </resources>

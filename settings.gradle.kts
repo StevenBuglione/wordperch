@@ -21,8 +21,6 @@ dependencyResolutionManagement {
     }
 }
 
-include(":apps:connector")
-
 // Shared logic, API access and JVM Intelligence contracts.
 include(":shared:core", ":shared:client", ":shared:intelligence")
 

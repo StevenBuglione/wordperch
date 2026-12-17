@@ -8,7 +8,8 @@ import 'device_controller.dart';
 import 'device_controls.dart';
 import 'device_capabilities.dart';
 
-/// WordPerch Personal owns only routes absent from the server and vault.
+/// The device's own account preview owns only routes absent from the server
+/// and vault.
 class DeviceAccountRow extends StatefulWidget {
   const DeviceAccountRow(
     this.accounts,
@@ -61,10 +62,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
                     title: Text(context.words.clientPersonalCredits),
                   ),
                 DeviceControls(c),
-                DeviceCapabilities(
-                  widget.provider,
-                  passages: widget.accounts.passages,
-                ),
+                DeviceCapabilities(widget.provider),
               ],
             ),
           ),

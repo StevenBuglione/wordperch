@@ -1,6 +1,6 @@
 # Intelligence qualification and rollout
 
-The [local preview and connector trial](implementation.md) have a separate verification record. The release gates below still apply.
+The [local preview](implementation.md) has a separate verification record. The release gates below still apply. The device-side connector and its trials were [retired in #260](implementation.md#device-side-runtime-retired-2026-12-17). Sections that exercised them are kept as historical records.
 
 The original Compose walkthroughs and test commands in this historical record use [the shipping Kotlin checkout](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00). Use [the Flutter verification guide](../../contributing/flutter-client.md) for the current build. Earlier qualification results do not grant a Flutter client access to a live provider.
 
@@ -242,7 +242,7 @@ The Android debug app built. The desktop Compose catalog used synthetic fixtures
 
 In the December 13 desktop Compose catalog, the original Translate sheet exposed a 34 dp strip in portrait. In landscape the gap measured 21 dp at the bottom and 54 dp on each side. [Catalog checks](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt) inspect the composited edges, button positions, return after a short pull and a longer swipe that dismisses the panel without leaving the reader. Coverage includes word lookup, X-Ray, highlights, book actions and the simulated account confirmation. Opening a cached passage during layout also exposed a nested measurement failure. The list now schedules its initial repositioning for the next layout.
 
-The [production browser test](../../../tests/integration/personal_review.py) uses Chromium 156 over loopback HTTP with a disposable library. It overrides the browser's safe areas, checks pixels and control bounds at 402 × 874, rotates to 874 × 402 and returns to portrait with Translate still open. The reader sends no additional requests for definitions or translations when switching tabs or rotating. The sample server has no translation model. The successful translation in the catalog uses a fixture.
+The [production browser test](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tests/integration/personal_review.py), retired in #260, used Chromium 156 over loopback HTTP with a disposable library. It overrides the browser's safe areas, checks pixels and control bounds at 402 × 874, rotates to 874 × 402 and returns to portrait with Translate still open. The reader sends no additional requests for definitions or translations when switching tabs or rotating. The sample server has no translation model. The successful translation in the catalog uses a fixture.
 
 A second rotation run used the production Wasm build on WebKit 27.2 and Chromium 156 with an iPhone user agent. Both retained the phone sheet. WebKit reported a coarse pointer with zero touch points and no hardware insets. Only Chromium simulated the cutout and home indicator. Its action row ended 20 CSS pixels above each safe boundary. The physical iPhone Safari check confirmed startup. Drawer verification on that device is still pending.
 
@@ -260,7 +260,7 @@ Run `tools/dev/gradlew :services:server:test --tests '*BackgroundIntelligenceTes
 
 Use the packaged builds and [commands](implementation.md#verification). Keep accounts and book data synthetic. Run these checks when changing Home, note selections, quiz sessions or the study contract.
 
-- [Notes model preview](../../../tests/integration/personal_review.py) with `--notes` and a fresh `--screens` directory. Save the explanation and repeat the request. Check the same note ID, original words and exact start offset. After revocation and server restart without the preview, sign in again and use **Saved explanation** from Home. Inspect the answer on tablet and phone, then use **Read passage**. Only a progress read and book opening are needed. Check that the notebook and usage history have not changed.
+- [Notes model preview](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tests/integration/personal_review.py) with `--notes` and a fresh `--screens` directory (retired in #260). Save the explanation and repeat the request. Check the same note ID, original words and exact start offset. After revocation and server restart without the preview, sign in again and use **Saved explanation** from Home. Inspect the answer on tablet and phone, then use **Read passage**. Only a progress read and book opening are needed. Check that the notebook and usage history have not changed.
 - [Comparison fixture](../../../tests/integration/intelligence_demo.py) with `--compare --screens`. Review the saved recap in another session. Resume the existing quiz even when book progress reads 0%. Verify the question list and session, then complete it on the original screen. The stale **Resume quiz** shortcut must remain fully visible before use, return a conflict and offer a way back. Neither reopening the recap nor resuming the quiz should add to the two comparison model calls.
 - [Client tests](../../../shared/client/src/commonTest/kotlin/wordperch/client/StudyClientTest.kt) check missing routes and reject a fresh, empty or finished quiz on resume. The [suggestion test](../../../services/server/src/test/kotlin/wordperch/server/NoteSuggestionsTest.kt) checks that **Skip** leaves note text and revision history unchanged. [OpenUI fallback tests](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/src/commonTest/kotlin/wordperch/ui/screens/NotebookTest.kt) select a readable summary and sources for unknown components.
 - The `saved-study` Compose scene selects a saved explanation below the first note in the list. Check that the selected text matches the target and that no inference request appears. Repeat with a physical remote before qualifying a paired display.
@@ -283,7 +283,7 @@ The [shared fixture](../../../tests/integration/study_home.py) runs a temporary 
 
 If the check fails, keep its synthetic captures, fix the navigation and rerun with a fresh results path. Reverting this layout requires no data migration. Keep the [paired TV checks](#paired-android-tv-study) separate and repeat on physical hardware before marking device qualification complete.
 
-For `personal_review.py --notes`, Back changes the address before Compose finishes restoring the answer. Wait for the original operation to restore, then verify the chapter action is named **Read passage in chapter** with its number. The personal sample also restores its source first. On December 13, the Chromium 156 run with synthetic approvals verified both restores, answer selection after rotation, idempotent save and review after disconnect. Decline, cancel and leaving the request passed separately.
+For `personal_review.py --notes` (retired in #260), Back changes the address before Compose finishes restoring the answer. Wait for the original operation to restore, then verify the chapter action is named **Read passage in chapter** with its number. The personal sample also restores its source first. On December 13, the Chromium 156 run with synthetic approvals verified both restores, answer selection after rotation, idempotent save and review after disconnect. Decline, cancel and leaving the request passed separately.
 
 December 13, 2026 review used the 0.1.0 beta and synthetic readers over isolated HTTP. No personal account or model endpoint was configured.
 
@@ -335,7 +335,7 @@ The desktop Compose catalog uses a silent preview for both phone orientations, b
 
 ### Returning from Intelligence to Explain
 
-Use the [saved study fixture](#saved-study-on-home) and the Notes preview in [personal review](../../../tests/integration/personal_review.py) with `--notes --screens` and a fresh directory. On Android, run `python3 -I tests/integration/android_accounts.py --screens "$(mktemp -d)"` with both debug APKs built. Use temporary libraries only.
+Use the [saved study fixture](#saved-study-on-home) and the Notes preview in [personal review](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tests/integration/personal_review.py) with `--notes --screens` and a fresh directory (retired in #260). On Android, run `python3 -I tests/integration/android_accounts.py --screens "$(mktemp -d)"` with both debug APKs built. Use temporary libraries only.
 
 - Open **Explain** on the original note. From **Sources only**, review the ChatGPT details, go back one level, then choose **Back to explanation**. Check that the only POST on return restores the original operation. The generated book, checkpoint, quiz and usage should be unchanged.
 - In Notes practice, check the picker before approval, Escape, a completed answer, saving, rotation, browser Back and disconnect. Require the exact source and answer operations in order. After removal the personal result must fail authorization. The source and saved note must remain readable. A different note revision must stop the return before any restore.
@@ -378,7 +378,7 @@ On an Android API 36 x86_64 phone emulator, the original packaged app returned t
 
 ### Saved answers on the same passage
 
-Run the [Notes practice case](../../../tests/integration/personal_review.py) with `--notes --case allow` on a disposable server. Save a cited explanation, replay its save, revoke the sample connector and sign in again. Open the saved copy from Home. Follow **On this passage** to the flashcard, then back to the saved explanation. The link preview should show only the prompt. Open **Read passage** at the cited text. Check that the notebook, receipts and inference count stay unchanged during review.
+Run the [Notes practice case](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tests/integration/personal_review.py) with `--notes --case allow` on a disposable server (retired in #260). Save a cited explanation, replay its save, revoke the sample connector and sign in again. Open the saved copy from Home. Follow **On this passage** to the flashcard, then back to the saved explanation. The link preview should show only the prompt. Open **Read passage** at the cited text. Check that the notebook, receipts and inference count stay unchanged during review.
 
 Use `PreparedStudyTest` and `NoteSuggestionsTest` to check the server's revision and merge boundaries. Use `NotebookTest` and `StudyFormTest` to check exact offsets, unplaced notes, unrelated books, topic ranking and portable edits. For visual review, use the `saved-study` and `saved-passage` Playground captures. The [paired TV check](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/tests/integration/tv_study.py) follows a saved recap and explanation in both directions with the remote and checks which row has focus after each selection.
 
@@ -423,15 +423,13 @@ The test reads Android focus and visible text, then sends remote keys and checks
 
 ### Independent browser profiles
 
-Run [IQ-18](../../../tests/integration/review_profiles.py) after building the [server, browser and packaged preview dependencies](implementation.md#verification). This test needs Linux user and network namespaces, iproute2, Chromium with unpacked extension support and Python 3.12 or newer with Playwright. It creates two disposable browser profiles. A temporary extension with no requested permissions discards one tab inside its own profile. Never reuse an existing profile.
+Run [IQ-18](../../../tests/integration/review_profiles.py) after building the [server, browser and packaged preview dependencies](implementation.md#verification). This test needs Linux user and network namespaces, iproute2, Chromium with unpacked extension support and Python 3.12 or newer with Playwright. The December 13 run took its JDK and Python from `tools/dev/package-reader-preview`, which was removed in #260. Put your own JDK 17 and a Python 3.12 or newer with Playwright on PATH. It creates two disposable browser profiles. A temporary extension with no requested permissions discards one tab inside its own profile. Never reuse an existing profile.
 
 ```sh
-preview="$PWD/apps/connector/build/reader-preview"
-export PATH="$preview/jdk/bin:$PATH"
 out=$(mktemp -d)
 unshare --user --map-root-user --net sh -ec 'ip link set lo up
-    exec "$1" -I tests/integration/review_profiles.py --screens "$2"' _ "$preview/python/bin/python3" "$out/loopback"
-unshare --user --map-root-user --net "$preview/python/bin/python3" -I tests/integration/review_profiles.py --lan --screens "$out/lan"
+    exec "$1" -I tests/integration/review_profiles.py --screens "$2"' _ "$(command -v python3)" "$out/loopback"
+unshare --user --map-root-user --net python3 -I tests/integration/review_profiles.py --lan --screens "$out/lan"
 ```
 
 The second run puts the browser and a disposable HTTP proxy on opposite ends of a Linux virtual Ethernet pair. Neither namespace has a route to the host network. The proxy maps the exact test origin to the loopback fixture and rejects other origins. The packaged server still requires HTTPS for external origins. The test checks the browser’s peer address and verifies that Chromium withholds Web Locks on the plain HTTP origin. This setup covers a virtual LAN on one host. It does not qualify a physical switch, Safari eviction or mobile background execution.
@@ -447,7 +445,9 @@ On December 13, 2026, Chromium 156 on Linux ran the production Kotlin/Wasm bundl
 
 ### Account recovery after restart
 
-Use JDK 17, Python 3 and disposable storage. The [Android check](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/tests/integration/android_accounts.py) needs the Android SDK command-line tools, emulator, hardware virtualization and `system-images;android-36;default;x86_64`. The [Linux check](../../../tests/integration/linux_accounts.py) needs `dbus-run-session`, `dbus-send`, `gnome-keyring-daemon` and `secret-tool` on PATH. It creates its own login collection, session bus and home directory. Neither check needs a provider login.
+*The Linux half of this check ran on the device-side connector, retired in #260. Its scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The Android account preview stays.*
+
+Use JDK 17, Python 3 and disposable storage. The [Android check](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/tests/integration/android_accounts.py) needs the Android SDK command-line tools, emulator, hardware virtualization and `system-images;android-36;default;x86_64`. The [Linux check](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tests/integration/linux_accounts.py) needs `dbus-run-session`, `dbus-send`, `gnome-keyring-daemon` and `secret-tool` on PATH. It creates its own login collection, session bus and home directory. Neither check needs a provider login.
 
 ```sh
 tools/dev/gradlew :apps:connector:test :apps:connector:labClasses :apps:connector:distZip \
@@ -464,7 +464,7 @@ On December 13, 2026, the [same synthetic scenario](../../../shared/accounts/src
 3. The next process saw both warnings, no usable credentials and an unaffected first account. Neither attempt to reconnect issued another request. Acknowledging one warning left the other in place.
 4. The last process verified both reminders had cleared. Only the ChatGPT client registration remained. Test cleanup removed it. The isolated Linux collection was empty before and after the run.
 
-[Connector tests](../../../apps/connector/src/test/kotlin/wordperch/connector/ProviderTest.kt) also covered a lost exchange, interrupted refresh, changed key limit, dismissal of a superseded warning and a crash during revocation. A closing record allows only a revocation retry. A subsequent unconfirmed response clears the local token and keeps a reminder. The [Kotlin/Wasm dashboard check](personal-accounts.md#dashboard-checks) exercised navigation with the packaged server over loopback HTTP. The TV summary exposed no accounts. No private books, live provider, paid use or physical device participated. A successful fixture cannot qualify a real provider or a release build.
+[Connector tests](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/apps/connector/src/test/kotlin/wordperch/connector/ProviderTest.kt) also covered a lost exchange, interrupted refresh, changed key limit, dismissal of a superseded warning and a crash during revocation. A closing record allows only a revocation retry. A subsequent unconfirmed response clears the local token and keeps a reminder. The [Kotlin/Wasm dashboard check](personal-accounts.md#dashboard-checks) exercised navigation with the packaged server over loopback HTTP. The TV summary exposed no accounts. No private books, live provider, paid use or physical device participated. A successful fixture cannot qualify a real provider or a release build.
 
 **Rollback.** Existing normal records still load. Earlier clients may reject a record carrying a recovery marker. Before downgrading, finish sign-out or review provider access in the current preview and dismiss resolved reminders. If storage is unavailable, leave it intact and disable the preview until recovery is possible. Reading and saved study need no vault changes.
 
@@ -478,7 +478,7 @@ On December 13, 2026, the checks used synthetic accounts on loopback HTTP with o
 - The production Kotlin/Wasm bundle ran with the simulated personal bridge in Chromium 156 and WebKit 27.2 on Linux at 402 × 874. Thirteen local status reads covered sign-out, key review, Escape, cancellation and the deletion prompt. The reminder survived until separately dismissed. The test checks the visible buttons as well as the accessibility tree. Before the redraw correction, WebKit exposed a button while still showing the preceding screen.
 - Desktop Compose captures covered portrait and landscape phones, tablets in both orientations and wide web. Check both pinned actions at 135% type with reduced motion, including when the account list scrolls. TV, sample-only runtimes and ordinary clients without personal account management skip the scan.
 
-For the Android walkthrough and browser trial, use the Android prerequisites above and the packaged browser trial environment. Run on a disposable host with Playwright Chromium and WebKit available.
+For the Android walkthrough and browser trial, use the Android prerequisites above and the packaged browser trial environment. The connector targets and `intelligence_demo.py --trial --webkit-accounts` below ran before #260 and are not in the current tree. Run on a disposable host with Playwright Chromium and WebKit available.
 
 ```sh
 tools/dev/gradlew :apps:android:assembleDebug :apps:android:assembleDebugAndroidTest \
@@ -496,7 +496,7 @@ The [shared picker](https://github.com/StevenBuglione/wordperch/blob/db864662113
 
 The [Android and desktop runtime](../../../shared/accounts/src/main/kotlin/wordperch/connector/PersonalModels.kt) and [native Apple host](../../../shared/accounts/src/ios/swift/PlanModels.swift) retain the exact provider identifier locally. Only visible names in provider order, selection state and temporary choices reach the picker. Ambiguous, malformed and oversized lists fail closed. Menu choices expire after five minutes or a new list, grant change or successful edit. The saved preference survives a restart until cleared, replaced or signed out. A stale device cannot clear a newer revision. The household default, saved book data and independent trial model stay unchanged.
 
-Run the [recovery checks](#account-recovery-after-restart), [Apple checks](#native-apple-account-preview) and [packaged trial](../../../tests/integration/intelligence_demo.py). For both browser engines, use the [packaged builds](implementation.md#verification), Chromium and a matching Playwright WebKit installation. Keep the captures private.
+Run the [recovery checks](#account-recovery-after-restart), [Apple checks](#native-apple-account-preview) and packaged trial. The `--trial` and `--webkit-accounts` options of `intelligence_demo.py` used the desktop connector and were removed in #260, so the commands below ran only before then. For both browser engines, use the [packaged builds](implementation.md#verification), Chromium and a matching Playwright WebKit installation. Keep the captures private.
 
 ```sh
 screens=$(mktemp -d)
@@ -573,7 +573,9 @@ For an app build, generate the Xcode project from [the iOS spec](https://github.
 
 ### Companion approval
 
-December 13, 2026 · [#20](https://github.com/StevenBuglione/wordperch/issues/20) and [#27](https://github.com/StevenBuglione/wordperch/issues/27) · Partial IQ-05 coverage. The [two-screen exercise](provider-lab.md#companion-practice) uses the production Kotlin/Wasm reader, a separate Compose approval build, the JVM connector and a disposable Kotlin server on IPv4 loopback. Only the signed `chatgpt-fixture` enrollment is eligible. The second reader and paired TV must belong to the same reader profile as the pairing session. The pairing browser itself cannot act as the requester.
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
+
+December 13, 2026 · [#20](https://github.com/StevenBuglione/wordperch/issues/20) and [#27](https://github.com/StevenBuglione/wordperch/issues/27) · Partial IQ-05 coverage. The [two-screen exercise](provider-lab.md#retired-device-side-previews) uses the production Kotlin/Wasm reader, a separate Compose approval build, the JVM connector and a disposable Kotlin server on IPv4 loopback. Only the signed `chatgpt-fixture` enrollment is eligible. The second reader and paired TV must belong to the same reader profile as the pairing session. The pairing browser itself cannot act as the requester.
 
 - Build with `tools/dev/package-reader-preview`. With the preview JDK on PATH, run `apps/connector/build/reader-preview/python/bin/python3 -I tests/integration/personal_review.py --companion`. Use `--screens` with a private folder for captures. The harness has no live mode.
 - Linux x86-64, JDK 17, Chromium 156 and local HTTP. All seven cases passed. A signed, simulated explanation reached a second browser and a paired display in separate runs. Decline, explicit cancellation, leaving Settings, closing the requesting browser and revoking a display prevented delivery. The pairing screen and a third session could not retrieve the answer. No provider usage was recorded. The display API rejected model, provider, device and passage fields.
@@ -586,17 +588,23 @@ Production companion authorization, Android release and native iOS account contr
 
 ### Practice with a placed highlight
 
-Run the [Notes preview](provider-lab.md#notes-highlight-practice) on loopback and keep the Kavita Playground separate. Check the full source text before sending, then verify that the independent window starts with Cancel focused. Try Allow once, decline, Stop, and leaving the Explain tab while the approval window remains open. Only approval followed by dispatch may create a usage receipt. Save the result twice and verify one new note with the correct passage.
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
+
+Run the [Notes preview](provider-lab.md#retired-device-side-previews) on loopback and keep the Kavita Playground separate. Check the full source text before sending, then verify that the independent window starts with Cancel focused. Try Allow once, decline, Stop, and leaving the Explain tab while the approval window remains open. Only approval followed by dispatch may create a usage receipt. Save the result twice and verify one new note with the correct passage.
 
 Turn off `WORDPERCH_HIGHLIGHT_PRACTICE` and restart. Keep the ordinary connector enabled for this check. The reader should lose the practice choice, the old operation and any stale model handle should fail, and saved notes and previous receipts should remain available. These checks cover the signed rehearsal only. A new provider still needs its own account, billing, retention and release evidence.
 
 ### Select a model for a placed highlight
 
-Run `tests/integration/personal_review.py --notes` with the [packaged preview dependencies](provider-lab.md#choose-a-model-in-notes). Use only a disposable sample and simulated models for regression. Confirm that reselecting a model does not generate, that the second choice reaches the independent prompt and that an approval arriving after Stop or tab exit creates no receipt. Check the signed-out device list, saved note, receipt and stale operations after a server restart without `WORDPERCH_NOTES_TRIAL`. The source-only reader must still work.
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
+
+Run `tests/integration/personal_review.py --notes` with the [packaged preview dependencies](provider-lab.md#retired-device-side-previews). Use only a disposable sample and simulated models for regression. Confirm that reselecting a model does not generate, that the second choice reaches the independent prompt and that an approval arriving after Stop or tab exit creates no receipt. Check the signed-out device list, saved note, receipt and stale operations after a server restart without `WORDPERCH_NOTES_TRIAL`. The source-only reader must still work.
 
 Capture `highlight-plan-models`, `highlight-plan-review`, `highlight-plan-pending`, `highlight-plan-answer` and `highlight-plan-limit` in the phone, landscape, tablet and web frames. Check that Send, Stop, Save and Manage usage fit above the landscape home indicator. The TV must expose no personal model or local approval. A synthetic capture cannot qualify a provider.
 
 ### Saved passage Explain
+
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
 
 December 13, 2026 · [Personal Linux preview](personal-accounts.md#explain-a-saved-highlight). One reader, loopback HTTP, Kotlin/Wasm production bundle, packaged Kotlin server and JVM connector. The regular website and household installation have no such route. No schema migration, external server or API key is required.
 
@@ -621,9 +629,11 @@ python3 -I tests/integration/personal_passage.py /tmp/wp-passage-webkit --webkit
 
 ### Installed personal app across restarts
 
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
+
 December 13, 2026 · [Issue 46](https://github.com/StevenBuglione/wordperch/issues/46) · `834ac5d` plus the packaging fix below · Linux x86-64 on Hyprland, JDK 21 app, packaged Kotlin server, production Kotlin/Wasm reader over loopback HTTP on one numeric port.
 
-**What ran.** [`tools/dev/personal_installed_lab.py`](../../../tools/dev/personal_installed_lab.py) built a private `0700` lab profile with its own D-Bus and GNOME Keyring, a disposable server and a generated EPUB with one seeded flashcard. The compositor started the installed `wordperch-personal` desktop entry through `gtk-launch`, with no terminal. Every restart stopped both the app and the server, checked that neither process remained, then started both again. The owner approved the plan-funded request, and the operator made the in-app decisions after viewing each review window.
+**What ran.** [`tools/dev/personal_installed_lab.py`](https://github.com/StevenBuglione/wordperch/blob/a2e354856097140e75bdc07bf6218595fe7a29bf/tools/dev/personal_installed_lab.py) built a private `0700` lab profile with its own D-Bus and GNOME Keyring, a disposable server and a generated EPUB with one seeded flashcard. The compositor started the installed `wordperch-personal` desktop entry through `gtk-launch`, with no terminal. Every restart stopped both the app and the server, checked that neither process remained, then started both again. The owner approved the plan-funded request, and the operator made the in-app decisions after viewing each review window.
 
 | Step | Result |
 | --- | --- |
@@ -651,7 +661,9 @@ Totals: one plan-funded generation, no retry, no API key or fallback account. Th
 
 ### OpenRouter free route
 
-December 13, 2026. These checks ran on the owner's Linux x86-64 workstation with the [free route lab](provider-lab.md#openrouter-free-route-lab) at the [#68](https://github.com/StevenBuglione/wordperch/issues/68) commit. The owner made one browser approval. The only route was `meta/muse-ember-1.1:free` through the `meta` endpoint, and the only input was the fixed fictional sentence. No library, server or reader was involved.
+*Retired in #260 with the device-side connector. This is a historical record. Its commands and scripts exist only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf).*
+
+December 13, 2026. These checks ran on the owner's Linux x86-64 workstation with the [free route lab](provider-lab.md#openrouter-kept-lab-key) at the [#68](https://github.com/StevenBuglione/wordperch/issues/68) commit. The owner made one browser approval. The only route was `meta/muse-ember-1.1:free` through the `meta` endpoint, and the only input was the fixed fictional sentence. No library, server or reader was involved.
 
 | Check | Observed |
 | --- | --- |
@@ -748,6 +760,8 @@ These install results still hold, because they concern the binary, not a run:
 
 ## Rehearse connector upgrades and voice interruptions
 
+*The connector upgrade steps were retired in #260 and run only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The voice steps remain historical Kotlin commands, as noted at the top of this page.*
+
 Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.
 
 ```sh
@@ -764,7 +778,7 @@ do
 done
 ```
 
-Set `PREVIOUS_CHECKOUT` to the earlier checkout path. Put the JDK, Secret Service client and eSpeak NG on PATH as in the generated launchers. See [Notes practice](provider-lab.md#notes-highlight-practice) and the [voice setup](provider-lab.md#live-kotlin-voice-preview) for the Linux environment.
+Set `PREVIOUS_CHECKOUT` to the earlier checkout path. Put the JDK, Secret Service client and eSpeak NG on PATH as in the generated launchers. See [Notes practice](provider-lab.md#retired-device-side-previews) and the [voice setup](provider-lab.md#live-kotlin-voice-preview) for the Linux environment.
 
 The upgrade test starts the old packages on loopback, retains the library across replacement, verifies an independently approved simulated request, then restores a verified snapshot into a third directory. The original reader session and both interrupted pairings must be unusable after recovery. The flashcard keeps its contents and schedule and gets a new review ID to fence out pre-restore grades. A marker from the connector's synthetic vault must never appear in the server log, database or backup.
 

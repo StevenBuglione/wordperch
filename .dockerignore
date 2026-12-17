@@ -11,8 +11,6 @@ apps/flutter/assets/*.jpg
 !tools/dev/flutter-reader
 !tools/dev/opencode/go.mod
 !tools/dev/opencode/*/*.go
-!apps/connector/
-!apps/connector/**
 !services/
 !services/**
 !shared/

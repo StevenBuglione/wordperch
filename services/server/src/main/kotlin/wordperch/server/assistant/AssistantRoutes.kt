@@ -74,29 +74,14 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val book = call.request.queryParameters["book"]
         val state = library.intelligence(token, false, registry.locals, book,
             expectedReader = call.request.headers["X-WordPerch-Reader"])
-        val broker = ctx.demo
-        val choices = if (book != null && !state.bookPrivate && broker != null &&
-            (broker.highlightPractice || broker.noteTrials || broker.personalPassages)) {
-            withContext(Dispatchers.IO) { broker.highlightRoutes(library.runtimeActor(token, false)).map { it.choice } }
-        } else emptyList()
-        val practice = book == null && broker?.companionPractice == true && withContext(Dispatchers.IO) {
-            broker.canRequest(library.runtimeActor(token, false))
-        }
-        call.respond(state.copy(pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true,
-            personalPassages = broker?.personalPassages == true && !state.bookPrivate,
-            companionPractice = practice, highlightChoices = choices, reviews = registry.reviews.visibleTo(state)))
+        call.respond(state.copy(reviews = registry.reviews.visibleTo(state)))
     }
     get("/api/v2/display/intelligence") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
         val token = call.request.cookies[displayCookie]
         val book = call.request.queryParameters["book"]
-        val state = library.intelligence(token, true, registry.locals, book)
-        val broker = ctx.demo
-        val practice = book == null && broker?.companionPractice == true && withContext(Dispatchers.IO) {
-            broker.canRequest(library.runtimeActor(token, true))
-        }
-        call.respond(state.copy(companionPractice = practice))
+        call.respond(library.intelligence(token, true, registry.locals, book))
     }
     patch("/api/v2/me/intelligence") {
         if (!call.trustedMutation(config)) return@patch
@@ -105,8 +90,7 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         call.privateResponse()
         val state = library.intelligence(call.request.cookies[readerCookie], false, registry.locals, change = change,
             expectedReader = call.request.headers["X-WordPerch-Reader"])
-        call.respond(state.copy(reviews = registry.reviews.visibleTo(state),
-            pairingAvailable = ctx.demo != null, planTrialAvailable = ctx.demo?.planTrials == true))
+        call.respond(state.copy(reviews = registry.reviews.visibleTo(state)))
     }
     put("/api/v2/me/books/{id}/intelligence") {
         if (!call.trustedMutation(config)) return@put

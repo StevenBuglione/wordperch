@@ -183,12 +183,6 @@ python3 -I tools/dev/codex_voice_suite.py --offline --flutter
 
 The 13 offline cases use an empty account, a local media peer, synthetic speech and a disposable server. This verifies the UI and action contract. It cannot establish live recognition, account access, entitlement or cost. For private layout captures add an output directory to `python3 -I tools/dev/codex_voice_lab.py --flutter --offline`. Keep these outside Git. The separately packaged desktop voice launcher is an opt-in plan trial. Opening it is outside this offline procedure.
 
-### Desktop practice launchers
-
-`tools/dev/package-reader-preview --flutter` builds the isolated reader and confirmation window, prepares the existing JVM connector and writes four practice launchers under `apps/flutter/build/reader-preview`. They cover a highlight, a model choice, a second reader and a sample note. Both the launcher and the review window refuse live Flutter plan requests. Leave the Kotlin live qualification path in place.
-
-Use `tests/integration/flutter_approval.py`, `flutter_note_review.py`, `flutter_companion.py` and `flutter_companion_review.py` with Chromium and WebKit. The last check uses a separate cookie and window to request the sample. It verifies that only the requester receives the answer and that a late approval after cancellation cannot release it.
-
 ## Activity and book privacy
 
 The signed-in reader’s activity stream drives the badge in navigation or on phone Home and Chats. Preview tasks do not light it. Opening and dismissing Activity acknowledges finished work for this session. The panel offers only actions the task supports. A shared display uses its own cancellation route and cannot change private settings.
@@ -207,56 +201,11 @@ Run `tests/integration/flutter_accounts.py` against the release build. It reads 
 
 Before signing out, changing servers or reviewing profile deletion, the reader checks device accounts by slot. The entire status check has three seconds. Unchecked accounts stay visible. If the initial check finds nothing to review, the reader continues immediately. Opening an account limits the controls to disconnection and reminders. Returning from that detail always requires the reader to decide whether to continue, even after the last connection is gone.
 
-Model capabilities distinguishes what the connection allows from the access granted to the reader. Opening the disclosure makes no model request. The web test `tests/integration/flutter_personal.py` checks cancellation, capabilities, model choice and removal with a simulated local account. `test/reader_departure_test.dart` exercises partial and stalled responses, Back, cancellation and removal across the handheld, tablet and web sizes.
-
-When WordPerch Personal opens the reader, the top-level HTTP loopback tab consumes its one-use offer before routing to Intelligence. Only that tab holds the local access handle. Requests to the helper omit browser cookies and referrers and reject redirects. The tab shows device routes after server accounts and skips providers already in the roster or vault. Paired screens have no device account manager.
+Model capabilities distinguishes what the connection allows from the access granted to the reader. Opening the disclosure makes no model request. `test/reader_personal_test.dart` and `test/reader_personal_controls_test.dart` check rejected actions, model choice and revocation warnings with a simulated local account. `test/reader_departure_test.dart` exercises partial and stalled responses, Back, cancellation and removal across the handheld, tablet and web sizes.
 
 The three ChatGPT slots keep their own model preferences. Only the current menu’s opaque choices can be submitted. Switching slots discards the old list. Removing an OpenRouter key from a device leaves provider access unchanged. An unconfirmed revocation stays visible until the reader explicitly dismisses its warning.
 
-Run `tests/integration/flutter_personal.py` against the release reader. The test intercepts the one-use ticket, account commands and model list under a temporary local origin. It exercises slot switching, model selection, clearing and warning acknowledgment and checks that a normal launch cannot reuse the link. No provider is contacted. The test does not qualify a live account.
-
-The disposable desktop check also needs the connector's test classes and a separately built decision window. Start from an assembled Flutter reader and server distribution.
-
-```sh
-tools/dev/gradlew :apps:connector:testClasses :apps:connector:distZip :apps:connector:labClasses :apps:connector:installDist
-tools/dev/flutter-approval
-python3 tests/integration/flutter_personal_host.py
-python3 tests/integration/flutter_approval.py
-```
-
-The first check runs the local Kotlin HTTP bridge with the provider-free account fixture. A top-level loopback launch allows the offered port for attachment and account commands. Only the reader-specific launch allows passage commands. The test covers cancellation by button and navigation, including rotation while waiting.
-
-The second check pairs the Kotlin practice host with a fresh library. The reader can request a review but has no approval interface. The launcher verifies the fictional passage and model and shows them in a separate, network-denied browser context. That context has its own small Flutter build with no reader session, plugins or provider code. The test covers Enter, Escape, both explicit decisions, duplicate decisions, the returned answer and ending practice. These are synthetic checks. The shipped desktop launcher stays on Kotlin during comparison.
-
-### Native personal confirmation on Linux
-
-The comparison package uses the same connector and the same one-use passage contract as `apps/personal`. Build it with `tools/dev/package-personal-desktop --flutter --explain`. This creates a separate local launcher in `apps/connector/build/personal-flutter-explain`. The ordinary launcher still builds the original client. Packaging does not launch the server, enable passage requests or contact any provider.
-
-The local connector runs one Flutter process per decision. It sends the model label, account number, passage and expiry through a private pipe. The window has no reader session or authorization endpoint. Only the exact one-use reply on successful exit before expiry permits the operation. Cancel has initial focus. When a long passage scrolls, the account and cost notice stay above the actions. At large text settings the notice can scroll independently.
-
-Run the following after the release reader, server and connector builds above. Use a Linux host with Flutter desktop tooling, Java, Xvfb, xdotool and Openbox. The optional screenshot directory needs ImageMagick. The test opens a disposable virtual display and uses an in-memory fixture account.
-
-```sh
-tools/dev/gradlew :apps:connector:test :apps:connector:distZip
-tools/dev/flutter-approval-linux
-python3 tests/integration/flutter_passage_desktop.py
-```
-
-Check Escape, window close and expiry. Then Chromium and WebKit each exercise Enter to decline, Tab and Enter to allow, saving the explanation, revocation and reading the saved note after rollback. These fixtures cover the local window and synthetic session only. The installed desktop account stays outside the rehearsal.
-
-### Saved highlights and one-use passage review
-
-For a saved note, Explain → Meaning can offer the same paired choices as the Kotlin reader. The route fixes the payer and recipient. The reader rejects mismatched labels, a different quote or chapter, mixed catalogs, duplicated choices, a different operation, and any request to include the note body. It won’t silently switch to another provider. A personal passage gets a one-use binding only after an explicit choice, with a second check of the book’s privacy and revision. Its approval belongs to the local connector.
-
-After the account and approval builds above, run `tests/integration/flutter_note_review.py` and `tests/integration/flutter_passage.py`. The first uses the practice reader and the fixed Notes sample. Save the explanation and follow a citation, then verify that both the source and answer return through read-only restore. The second uses a disposable local account and a simulated provider. It declines the first review, approves the second, saves the answer, revokes the session and checks the saved quote and receipt after disabling the trial. It opens Notebook by direct link on Chromium and through navigation on WebKit. These tests qualify no live accounts.
-
-### Paired computer and practice sample
-
-Settings → Intelligence offers the computer page only for a reader when the existing server enables connector pairing. The reader creates a short-lived code, checks the second code, then confirms or cancels. Linked computers report availability. Removing one requires confirmation. The optional one-time trial and the provider-free fixture have separate disclosures. The connector remains responsible for its own approval.
-
-When the server offers practice, a second reader session or paired screen can request the fixed fictional sample. The request carries one operation ID. Only the session that paired the computer can review the code, choose a model and accept or decline. Only the requester receives the answer. Leaving cancels an unfinished practice request and never retries the submission. The paired display uses its own routes and cannot review an offer, list computers or pair one.
-
-Build `:apps:connector:distZip :apps:connector:testClasses` with the other local test dependencies. Run `tests/integration/flutter_companion.py` against the Flutter reader release. It uses two browser contexts, the packaged loopback Kotlin broker and the test-only `ReaderFixture` with an isolated home. It uses no provider transport, credentials or private content. The Flutter companion and computer tests also cover cancellation, timeouts, mismatched operations, the 12 display layouts and delayed refresh during disconnect.
+The device accounts come from the native account preview on Android and iOS. The desktop connector, WordPerch Personal, its practice launchers, the passage approval window and the paired-computer pages were retired in #260. See the [implementation record](../v2.0/intelligence/implementation.md#device-side-runtime-retired-2026-12-17).
 
 ## Model selection and free models
 
@@ -803,7 +752,7 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 ## Rehearsing the build without Compose
 
-Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. The Linux package requires Java, `secret-tool` and `xdg-open`. The NixOS packager supplies them. Install Chromium, WebKit and Firefox for the same Python environment. The test exports the committed tree unchanged to a temporary directory. It fails if the former UI modules, Compose convention plugin or old client lockfile reappear. The server, connector, shared contracts, translations, account bridges, migrations and fixtures must build from the export alone.
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. Install Chromium, WebKit and Firefox for the same Python environment. The test exports the committed tree unchanged to a temporary directory. It fails if the former UI modules, Compose convention plugin or old client lockfile reappear. The server, shared contracts, translations, account bridges, migrations and fixtures must build from the export alone.
 
 Read the dependency audit in [the migration record](flutter-migration.md#source-retirement). The Kotlin reading fixtures still run on Node and the JVM. Their Wasm dependency lock lives at `kotlin-js-store/server/package-lock.json`. Verify with `tools/dev/gradlew :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest :shared:core:desktopTest`.
 

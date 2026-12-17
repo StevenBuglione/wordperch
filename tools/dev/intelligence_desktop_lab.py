@@ -12,12 +12,10 @@ import lab_state  # noqa: E402  Every lab refuses to run inside an automated tes
 
 
 ROOT = Path(__file__).resolve().parents[2]
-LAB = ROOT / "tools/dev/intelligence-lab"
 HARNESS = Path(__file__).with_name("intelligence_harness_lab.py")
-PROVIDERS = {"claude-console": "Claude Console", "antigravity": "Google Antigravity",
-             "openrouter": "OpenRouter", "chatgpt": "ChatGPT"}
+PROVIDERS = {"claude-console": "Claude Console", "antigravity": "Google Antigravity"}
 STAGES = {"starting", "ready", "skipped", "login", "catalog", "logged-out", "check-logout",
-          "catalog-returned", "cleaned", "incomplete", "key-verified", "check-ended", "stopped"}
+          "catalog-returned", "cleaned", "incomplete", "stopped"}
 
 
 def validate(names):
@@ -53,16 +51,8 @@ def window(names, channel):
         print("Only the check stage and model count can appear outside this window.")
         print("No book access or generation. Ctrl+C stops all checks.\n", flush=True)
         try:
-            if name in ("claude-console", "antigravity"):
-                print("To open a link in foot, press Ctrl+Shift+O and type its hint.\n", flush=True)
-                runpy.run_path(str(HARNESS))["run_check"](name, report=report)
-            else:
-                report("ready")
-                code = subprocess.run([str(LAB), name], cwd=ROOT).returncode
-                if code < 0:
-                    raise KeyboardInterrupt
-                success = "key-verified" if name == "openrouter" else "check-ended"
-                report({0: success, 2: "skipped"}.get(code, "incomplete"))
+            print("To open a link in foot, press Ctrl+Shift+O and type its hint.\n", flush=True)
+            runpy.run_path(str(HARNESS))["run_check"](name, report=report)
         except (KeyboardInterrupt, EOFError):
             report("stopped")
             return

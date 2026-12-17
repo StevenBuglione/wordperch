@@ -162,7 +162,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
           if (!chat)
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),
-          if (!chat && !tv && local != null && !local.sampleOnly)
+          if (!chat && !tv && local != null)
             for (final provider in local.supported)
               if (!served.contains(provider.name))
                 DeviceAccountRow(

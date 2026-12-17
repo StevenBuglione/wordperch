@@ -10,15 +10,9 @@ import 'device_status.dart';
 import 'sign_in.dart';
 
 class DeviceControls extends StatefulWidget {
-  const DeviceControls(
-    this.controller, {
-    this.reviewOnly = false,
-    this.sample,
-    super.key,
-  });
+  const DeviceControls(this.controller, {this.reviewOnly = false, super.key});
   final DeviceController controller;
   final bool reviewOnly;
-  final Widget Function(DeviceAccount)? sample;
   @override
   State<DeviceControls> createState() => _DeviceControlsState();
 }
@@ -65,9 +59,7 @@ class _DeviceControlsState extends State<DeviceControls> {
               text(context.words.settingsChatgptConnected, 20, bold: true),
               gap(16),
               text(
-                c.accounts.sampleOnly
-                    ? context.words.settingsChatgptSampleNote
-                    : context.words.settingsChatgptConnectedNote,
+                context.words.settingsChatgptConnectedNote,
                 15,
                 color: muted,
                 height: 1.45,
@@ -133,21 +125,13 @@ class _DeviceControlsState extends State<DeviceControls> {
     builder: (context, _) {
       final reply = c.value;
       final busy = c.busy != null;
-      if (c.accounts.sampleOnly &&
-          widget.sample != null &&
-          !busy &&
-          reply != null &&
-          reply.sample != 'NONE' &&
-          (reply.state == 'PLAN' || reply.state == 'SIGNED_OUT')) {
-        return widget.sample!(reply);
-      }
       return Semantics(
         container: true,
         explicitChildNodes: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!widget.reviewOnly && c.chat && !c.accounts.sampleOnly)
+            if (!widget.reviewOnly && c.chat)
               Semantics(
                 container: true,
                 child: ListTile(
@@ -177,7 +161,6 @@ class _DeviceControlsState extends State<DeviceControls> {
                 reply.state == 'PLAN' &&
                 !widget.reviewOnly &&
                 c.chat &&
-                !c.accounts.sampleOnly &&
                 (!busy || c.busy!.model))
               DeviceModels(c, reply),
             if (c.busy == PersonalAction.connect)

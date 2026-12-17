@@ -27,7 +27,6 @@ COPY build-logic/ build-logic/
 COPY shared/ shared/
 COPY services/ services/
 COPY plugins/ plugins/
-COPY apps/connector/ apps/connector/
 COPY tools/dev/opencode/ tools/dev/opencode/
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew --no-daemon --console=plain :services:server:installDist

@@ -6,13 +6,13 @@ import wordperch.server.display.loadEditionSummaries
 import wordperch.server.display.readingPosition
 import wordperch.server.intelligence.staleStudy
 import wordperch.server.providers.Intelligence
-import wordperch.study.HighlightTarget
+import wordperch.intelligence.Qualification
 import wordperch.study.VoiceBookmarkGrant
 
 /** Local qualification only. A turn can affect one position in the disposable EPUB.
  * The client never supplies an operation name, an excerpt or a destination to a model. */
 internal class VoiceBookmarks(private val boot: String) {
-    private val place = ReaderBookmarkInput("a.xhtml", 0, HighlightTarget.sampleQuote)
+    private val place = ReaderBookmarkInput("a.xhtml", 0, Qualification.fixtureText)
     private val sample = place.excerpt + " Jory promised Mara he would keep the lantern lit until morning."
 
     private fun scope(db: Connection, reader: String, book: String): Pair<String, Long> {

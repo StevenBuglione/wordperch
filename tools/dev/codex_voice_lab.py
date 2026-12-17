@@ -414,12 +414,10 @@ def sign_out():
 
 
 @contextmanager
-def library(voice=False, *, paired=False, highlight=False, notes=False, companion=False, after_disable=None, flutter=False):
-    require(not companion or paired, "Companion requires a paired preview")
-    require(sum((voice, paired, highlight, notes)) <= 1, "Keep voice, practice and plan trials separate")
+def library(voice=False, *, after_disable=None, flutter=False):
     with tempfile.TemporaryDirectory() as folder, demo.ThreadingHTTPServer(("127.0.0.1",0),demo.Books) as books:
         tmp = Path(folder)
-        if voice or highlight or notes:
+        if voice:
             books.epub = demo.sample_publication()
         Thread(target=books.serve_forever,daemon=True).start()
         with socket.socket() as free:
@@ -440,15 +438,6 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, companio
             env["WORDPERCH_WEB_DIR"] = str(web)
         if voice:
             env.update(WORDPERCH_VOICE_TRIAL="1")
-        if highlight:
-            require(not voice and not paired, "Highlight practice must use a separate installation")
-            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_HIGHLIGHT_PRACTICE="1")
-        if notes:
-            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_NOTES_TRIAL="1")
-        if companion:
-            env.update(WORDPERCH_COMPANION_PRACTICE="1")
-        if paired:
-            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_PLAN_TRIAL="1")
         def admin(action):
             return subprocess.check_output([server,"admin",action],env=env,stderr=subprocess.DEVNULL,text=True).strip()
         admin("init-key")
@@ -462,19 +451,15 @@ def library(voice=False, *, paired=False, highlight=False, notes=False, companio
             _, reader = wp.request("auth/kavita",body={"key":"synthetic-reader"})
             def open_book(book):
                 return wp.request(f"books/{book}/prepare", method="POST", session=reader)[0]
-            book = demo.synthetic_reading(tmp/"db", note_trial=notes,
-                                          open_book=open_book if voice or highlight or notes else None)
+            book = demo.synthetic_reading(tmp/"db", open_book=open_book if voice else None)
             yield wp, reader, book
             if after_disable is not None:
                 # Exercise a feature rollback against the same synthetic library and reader.
-                require(voice or highlight or notes, "Rollback requires an isolated preview")
+                require(voice, "Rollback requires an isolated preview")
                 demo.stop(process)
-                if voice:
-                    del env["WORDPERCH_VOICE_TRIAL"]
-                    env["WORDPERCH_WEB_DIR"] = str(ROOT / ("apps/flutter/build/reader" if flutter else
-                                                          "apps/web-kmp/build/dist/wasmJs/productionExecutable"))
-                else:
-                    del env["WORDPERCH_NOTES_TRIAL" if notes else "WORDPERCH_HIGHLIGHT_PRACTICE"]
+                del env["WORDPERCH_VOICE_TRIAL"]
+                env["WORDPERCH_WEB_DIR"] = str(ROOT / ("apps/flutter/build/reader" if flutter else
+                                                      "apps/web-kmp/build/dist/wasmJs/productionExecutable"))
                 process = subprocess.Popen([server],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 demo.wait_for_server(wp,process)
                 after_disable(wp, reader, book)

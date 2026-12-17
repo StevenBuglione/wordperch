@@ -51,10 +51,7 @@ class ReadingModel {
 
 class ModelSettings {
   ModelSettings(Json value)
-    : pairing = value['pairingAvailable'] == true,
-      trials = value['planTrialAvailable'] == true,
-      companionPractice = value['companionPractice'] == true,
-      revision = value['revision'] as int? ?? 0,
+    : revision = value['revision'] as int? ?? 0,
       settings = value['settings'] as Json? ?? const {},
       models = items(value, 'models').map(ReadingModel.new).toList(),
       automatic = value['automaticModelId'] as String?,
@@ -62,7 +59,6 @@ class ModelSettings {
       usage = value['usage'] as Json?,
       recent = items(value, 'recent'),
       localState = value['localState'] as String? ?? 'unconfigured';
-  final bool companionPractice, pairing, trials;
   final int revision;
   final Json settings;
   final List<ReadingModel> models;

@@ -1,4 +1,6 @@
-"""Packaged synthetic trial on loopback. Build the packaged server, connector and production Wasm app first."""
+"""Packaged synthetic server on loopback, and the disposable fixtures other integration checks share.
+
+Build the packaged server (and, for --screens, the production Wasm app) first."""
 import argparse
 from base64 import b64decode, b64encode
 from hashlib import sha256
@@ -6,8 +8,6 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
-import pty
-import select
 import shutil
 import socket
 import sqlite3
@@ -370,32 +370,14 @@ def binary(tmp, project, name, root=ROOT):
     with ZipFile(path) as archive:
         archive.extractall(folder)
     executable = next(folder.glob("*/bin/" + name))
-    # A connector trial or household server must never acquire the developer sign-in path.
+    # The device-side connector was retired (#260). A server distribution never carries its account code.
     root = executable.parents[1]
     for jar in (root / "lib").glob("*.jar"):
         with ZipFile(jar) as archive:
-            for entry in archive.namelist():
-                if entry.startswith("wordperch/connector/"):
-                    assert project == "apps/connector", "Connector code in server distribution"
-                    assert not entry.startswith(("wordperch/connector/ProviderLab", "wordperch/connector/LoginTransport",
-                                                 "wordperch/connector/PassageFixture",
-                                                 "wordperch/connector/PersonalFixture", "wordperch/connector/PersonalLiveLab", "wordperch/connector/ReaderFixture", "wordperch/connector/TrialLab",
-                                                 "wordperch/connector/ExplainLab", "wordperch/connector/LabVault",
-                                                 "wordperch/connector/ApprovalLab", "wordperch/connector/AccountRecoveryLab",
-                                                 "wordperch/connector/AccountRecoveryScenario")), "Sign-in lab in connector distribution"
+            assert not any(entry.startswith("wordperch/connector/") for entry in archive.namelist()), \
+                "Connector code in server distribution"
     executable.chmod(0o700)
     return str(executable)
-
-
-def wait_for(fd, marker):
-    deadline = time.monotonic() + 20
-    buf = b""
-    while time.monotonic() < deadline and len(buf) < 16384:
-        if select.select([fd], [], [], .25)[0]:
-            buf += os.read(fd, 2048)
-            if marker in buf:
-                return buf
-    raise AssertionError("Connector prompt did not arrive")
 
 
 def stop(process):
@@ -407,65 +389,12 @@ def stop(process):
         process.wait()
 
 
-def exercise(wp, owner, connector, env):
-    wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
-    _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-    exercise_link(wp, reader, connector, env)
-    return reader
-
-
-def exercise_link(wp, reader, connector, env):
-    settings, _ = wp.request("me/intelligence", session=reader)
-    assert settings["pairingAvailable"]
-    cancelled, _ = wp.request("intelligence/pairings", session=reader, method="POST")
-    wp.request("intelligence/pairings/cancel", body={"code": cancelled["code"]}, session=reader, status=204)
-    wp.request("intelligence/runtime/offer", body={"id": cancelled["code"]}, status=409)
-    link, _ = wp.request("intelligence/pairings", session=reader, method="POST")
-    master, slave = pty.openpty()
-    cli = subprocess.Popen([connector, "--demo", wp.origin], stdin=slave, stdout=slave, stderr=slave, env=env)
-    try:
-        wait_for(master, b"Code from Settings")
-        os.write(master, link["code"].encode() + b"\n")
-        message = wait_for(master, b"same code")
-        state, _ = wp.request("intelligence/pairings", session=reader)
-        assert state["confirmation"].encode() in message
-        device, _ = wp.request("intelligence/pairings/confirm", session=reader,
-                               body=dict(code=link["code"], confirmation=state["confirmation"]))
-        wait_for(master, b"Linked for this session")
-        for _ in range(30):
-            if wp.request("me/intelligence/devices", session=reader)[0][0]["online"]:
-                break
-            time.sleep(.1)
-        else:
-            raise AssertionError("Connector did not check in")
-        for decision, expected in [(b"n", "declined"), (b"y", "completed")]:
-            operation = str(uuid4())
-            wp.request("intelligence/demo", body=dict(operation=operation, device=device["id"]), session=reader)
-            wait_for(master, b"Allow this request once?")
-            os.write(master, decision + b"\n")
-            for _ in range(50):
-                result, _ = wp.request("intelligence/operations/" + operation, session=reader)
-                if result["status"] == expected:
-                    break
-                time.sleep(.1)
-            assert result["status"] == expected
-            assert bool(result.get("answer")) == (decision == b"y")
-        wp.request("me/intelligence/devices/" + device["id"], method="DELETE", session=reader, status=204)
-        assert wp.request("me/intelligence/devices", session=reader)[0] == []
-        wp.request("intelligence/runtime/challenge", body={"id": device["id"]}, status=409)
-    finally:
-        stop(cli)
-        os.close(master)
-        os.close(slave)
-
-
-def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None, prepare_only=False):
+def synthetic_reading(state, *, open_book=None, in_context=False, text=STORY, note_text=None, prepare_only=False):
     """Seed only this test's new, single-reader database with one confirmed passage."""
     book, edition = str(uuid4()), str(uuid4())
     start, chapter = 0, text
-    quote = text.split(". ", 1)[0] + "." if note_trial else text
-    body = note_text or ("Who has the iron key?\n\nMara left it with Jory.\n\n#flashcard" if note_trial else
-            "Who agreed to keep the lantern lit?\n\nJory promised to keep it lit until morning.\n\n#flashcard")
+    quote = text
+    body = note_text or "Who agreed to keep the lantern lit?\n\nJory promised to keep it lit until morning.\n\n#flashcard"
     with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         [(reader, source)] = db.execute("SELECT id,connection_id FROM library_reader").fetchall()
@@ -570,77 +499,6 @@ def check_abandoned_jobs(state, owner):
                 (status, "provider_outcome_unknown", None)]
         assert db.execute("SELECT count(*) FROM enrichment_field_revision WHERE owner_principal_id=?", (owner,)).fetchone() == (0,)
     print("Restart passed • removed model, two abandoned claims, no replay, completed receipt preserved")
-
-
-def check_trial(wp, reader, connector, env, page=None, output=None):
-    """Exercise the test-only, provider-free JVM fixture. No live lab, keyring or sign-in."""
-    classes = ROOT / "apps/connector/build/classes/kotlin/test"
-    assert (classes / "wordperch/connector/ReaderFixture.class").is_file(), "Build :apps:connector:testClasses"
-    cp = os.pathsep.join((str(classes), str(Path(connector).parents[1] / "lib/*")))
-    assert wp.request("me/intelligence", session=reader)[0]["planTrialAvailable"]
-    link, _ = wp.request("intelligence/pairings", session=reader, method="POST")
-    master, slave = pty.openpty()
-    command = ["java", "-cp", cp, "wordperch.connector.ReaderFixture", wp.origin]
-    if page is None:
-        command.append("--full")  # Exercise the catalog limit with multi-byte titles over real HTTP.
-    cli = subprocess.Popen(command,
-                           stdin=slave, stdout=slave, stderr=slave, env=env)
-    kind = "chatgpt-fixture"
-
-    def capture(step, pause=600):
-        page.wait_for_timeout(pause)
-        page.screenshot(path=str(output / ("plan-" + step + ".png")))
-
-    try:
-        wait_for(master, b"Code from Settings")
-        os.write(master, link["code"].encode() + b"\n")
-        message = wait_for(master, b"same code")
-        state, _ = wp.request("intelligence/pairings", session=reader)
-        assert state["kind"] == kind and state["confirmation"].encode() in message
-        linked, _ = wp.request("intelligence/pairings/confirm", session=reader,
-                               body=dict(code=link["code"], confirmation=state["confirmation"]))
-        wait_for(master, b"Models ready.")
-        [device] = wp.request("me/intelligence/devices", session=reader)[0]
-        assert linked["id"] == device["id"] and linked["kind"] == device["kind"] == kind
-        assert len(device["choices"]) == (32 if page is None else 2)
-        assert [item["label"] for item in device["choices"][:2]] == ["Sample A", "Sample B"]
-        if page is None:
-            assert device["choices"][-1]["label"] == "書" * 98 + "32"
-        fields = dict(device=device["id"], model=device["choices"][1]["id"], kind=kind)
-        wp.request("intelligence/plan-trial", session=reader, body=dict(fields, operation=str(uuid4()), kind="chatgpt-lab"), status=409)
-        if page:
-            capture("ready", 3800)
-            page.mouse.click(570, 238)
-            capture("choices")
-            page.mouse.click(535, 485)
-            capture("selected")
-            with page.expect_response(lambda r: r.url.endswith("/api/v2/intelligence/plan-trial"), timeout=4000) as action:
-                page.mouse.click(532, 406)
-            assert action.value.ok
-            submitted = action.value.request.post_data_json
-            assert submitted == dict(fields, operation=submitted["operation"])
-            capture("pending")
-        else:
-            submitted = dict(fields, operation=str(uuid4()))
-            wp.request("intelligence/plan-trial", session=reader, body=submitted)
-        approval = wait_for(master, b"Type EXPLAIN")
-        assert b"Sample B" in approval and b"Mara left the old iron key with Jory by the river." in approval
-        os.write(master, b"EXPLAIN\n")
-        assert cli.wait(12) == 0
-        result, _ = wp.request("intelligence/operations/" + submitted["operation"], session=reader)
-        assert result["status"] == "completed" and result["kind"] == kind and result["model"] == "Sample B"
-        assert result["answer"] == "Mara left the key in Jory’s care by the river."
-        assert wp.request("intelligence/plan-trial", session=reader, body=submitted)[0] == result
-        wp.request("intelligence/plan-trial", session=reader, body=dict(fields, operation=str(uuid4())), status=409)
-        if page:
-            capture("answer", 2600)
-        wp.request("me/intelligence/devices/" + linked["id"], method="DELETE", session=reader, status=204)
-        assert not wp.request("me/intelligence/devices", session=reader)[0]
-        print("Simulated plan trial passed • session-bound catalog, second model, explicit approval, answer, no replay")
-    finally:
-        stop(cli)
-        os.close(master)
-        os.close(slave)
 
 
 def reveal_card(wp, tab, selected):
@@ -959,98 +817,7 @@ def check_edit_tabs(wp, reader, context, errors, output, *, peer=None):
     print("Two Wasm editors passed • retained both offline drafts, checked the conflict and the exact chosen revision")
 
 
-def check_activity(wp, page, output, book, database):
-    """A status refresh reads only receipts. No prompt or real model is involved."""
-    endpoint = wp.origin + "/api/v2/me/intelligence/usage"
-    active, uncertain = str(uuid4()), str(uuid4())
-    plan = str(uuid4())
-    recent = [str(uuid4()) for _ in range(21)]
-    with closing(sqlite3.connect(database / "wordperch.sqlite3")) as db, db:
-        [(owner,)] = db.execute("SELECT id FROM library_reader").fetchall()
-        now = int(time.time())
-        db.executemany("""INSERT INTO ai_operation VALUES(?,?,?,?,'Sample model','local',?,?,?)""", [
-            (owner, active, book, "study_prompt", "started", now, None),
-            (owner, uncertain, book, "chapter_summary", "unknown", now - 3600, now - 3598),
-        ])
-        db.execute("""INSERT INTO ai_operation VALUES(?,?,?,'explain','Plan model','openai','unknown',?,?)""",
-                   (owner, plan, book, now - 86400, now - 86399))
-        db.executemany("""INSERT INTO ai_operation VALUES(?,?,?,'recap','Sample model','local','completed',?,?)""",
-                       [(owner, item, book, now - 7200, now - 7199) for item in recent])
-
-    # Read the no-store body before delivering it. Chromium can discard the body after delivery.
-    snapshots = []
-    def observe(route):
-        response = route.fetch(max_redirects=0)
-        snapshots.append(response.json())
-        route.fulfill(response=response)
-    page.route(endpoint, observe)
-
-    def read(response, expected):
-        assert response.ok and "no-store" in response.headers.get("cache-control", "")
-        data = snapshots[-1]
-        assert [r["state"] for r in data] == [expected, "unknown"] + ["completed"] * 18 + ["unknown"]
-        assert [r["id"] for r in data if r["destination"] == "openai"] == [plan]
-        assert not any(word in json.dumps(data) for word in (book, "Mara", "Jory"))
-
-    with page.expect_response(endpoint) as opened:
-        page.get_by_role("button", name="Recent activity").click(force=True)
-    read(opened.value, "started")
-    page.wait_for_timeout(550)
-    page.screenshot(path=str(output / "activity-live.png"))
-    with page.expect_response(endpoint, timeout=10500) as refreshed:
-        with closing(sqlite3.connect(database / "wordperch.sqlite3")) as db, db:
-            db.execute("UPDATE ai_operation SET state='cancelled',finished_at=unixepoch() WHERE id=?", (active,))
-    read(refreshed.value, "cancelled")
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(output / "activity-settled.png"))
-    manage = page.get_by_role("button", name="Manage usage")
-    for width, height in [(1440, 900), (820, 1180), (844, 390), (390, 844)]:
-        page.set_viewport_size(dict(width=width, height=height))
-        page.wait_for_timeout(600)
-        manage.wait_for()
-        page.screenshot(path=str(output / f"activity-{width}.png"))
-    outgoing = []
-    def intercept(route):
-        request = route.request
-        outgoing.append((request.url, request.method, request.headers.get("referer", ""), request.post_data))
-        route.abort()
-    page.context.route("https://chatgpt.com/**", intercept)
-    # Follow Compose focus through Back to Manage usage. The accessibility mirror is behind the canvas.
-    for _ in range(2):
-        page.keyboard.press("Tab")
-        page.wait_for_timeout(200)
-    page.screenshot(path=str(output / "activity-focused.png"))
-    with page.context.expect_event("requestfailed", predicate=lambda r: r.url.startswith("https://chatgpt.com/"), timeout=5000):
-        page.keyboard.press("Enter")
-    assert outgoing == [("https://chatgpt.com/settings/usage", "GET", "", None)]
-    page.context.unroute("https://chatgpt.com/**", intercept)
-    page.bring_to_front()
-    page.set_viewport_size(dict(width=1440, height=900))
-    page.wait_for_timeout(600)
-    with page.expect_response("**/api/v2/me/intelligence"):
-        page.keyboard.press("Escape")
-    page.wait_for_timeout(800)
-    page.route(endpoint, lambda route: route.fulfill(status=503, json={"code": "storage_unavailable"}), times=1)
-    with page.expect_response(endpoint) as down:
-        page.get_by_role("button", name="Recent activity Review usage").click(force=True)
-    assert down.value.status == 503
-    page.wait_for_timeout(550)
-    page.screenshot(path=str(output / "activity-unavailable.png"))
-    with closing(sqlite3.connect(database / "wordperch.sqlite3")) as db, db:
-        db.executemany("DELETE FROM ai_operation WHERE principal_id=? AND id=?",
-                       [(owner, item) for item in (active, uncertain, plan, *recent)])
-    with page.expect_response(endpoint) as retry:
-        page.mouse.click(989, 223)
-    assert retry.value.ok and snapshots[-1] == []
-    page.unroute(endpoint, observe)
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(output / "activity-cleared.png"))
-    with page.expect_response("**/api/v2/me/intelligence"):
-        page.keyboard.press("Escape")
-    page.wait_for_timeout(800)
-
-
-def check_browser(wp, reader, output, book, database, fixture=None):
+def check_browser(wp, reader, output, book, database):
     """Optional Wasm test. Use the synthetic loopback server and an isolated browser profile."""
     from playwright.sync_api import sync_playwright
     output.mkdir(parents=True, exist_ok=True)
@@ -1088,18 +855,6 @@ def check_browser(wp, reader, output, book, database, fixture=None):
             page.goto(settings)
         assert back.value.ok
         page.wait_for_timeout(800)
-        if fixture:
-            check_activity(wp, page, output, book, database)
-        with page.expect_response(lambda r: r.url.endswith("/api/v2/me/intelligence/devices")) as devices:
-            page.get_by_role("button", name="Personal connections" if fixture else "Try the connector").click(force=True)
-        assert devices.value.ok
-        page.wait_for_timeout(500)
-        page.screenshot(path=str(output / "connector.png"))
-        if fixture:
-            check_trial(wp, reader, *fixture, page, output)
-        with page.expect_response(lambda r: r.url.endswith("/api/v2/me/intelligence")) as returned:
-            page.keyboard.press("Escape")
-        assert returned.value.ok
         # Service workers are disabled here. Assert that the real Wasm client only sends
         # opaque identifiers in the second step, and the server never invokes a model.
         page.set_default_timeout(12000)
@@ -1211,71 +966,6 @@ def check_browser(wp, reader, output, book, database, fixture=None):
         browser.close()
 
 
-def check_plan_preferences(page, bridge, output, attempts):
-    """Model discovery is explicit. Preference changes stay local to the personal session."""
-    def action(label, verb, caption, *, keyboard=False):
-        button = page.get_by_role("button", name=label)
-        with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
-                                  and res.request.post_data_json["action"] == verb) as response:
-            if keyboard:
-                # Traverse Back, the account switcher, the menu and both choices.
-                # The next Enter must reopen the same menu.
-                for _ in range(5 if label == "Birch" else 0):
-                    page.keyboard.press("Tab")
-                    page.wait_for_timeout(120)
-                page.keyboard.press("Enter")
-            else:
-                # Compose renders the accessible button behind its input canvas. Send a real touch at its bounds.
-                button.tap(force=True)
-        reply = response.value
-        assert reply.ok and reply.json()["state"] == "PLAN"
-        assert reply.request.post_data_json.get("slot", 0) == 0
-        for protected in ("internal-", "private-model", "fixture-plan-", "Hidden"):
-            assert protected not in reply.text() and protected not in reply.request.post_data
-        page.wait_for_timeout(550)
-        page.screenshot(path=str(output / ("models-" + caption + ".png")))
-        return reply.json()
-
-    menu = action("Preferred model", "LIST_MODELS", "choices")
-    assert [row["title"] for row in menu["models"]["rows"]] == ["Atlas", "Birch"]
-    saved = action("Birch", "PREFER_MODEL", "saved", keyboard=True)
-    assert saved["notice"] == "MODEL_SAVED" and saved["preferredModel"] == "Birch"
-    changed = action("Preferred model", "LIST_MODELS", "keyboard-return", keyboard=True)
-    assert changed["preferredModel"] == "Birch"
-    count = len(attempts)
-    for width, height in ((320, 740), (1194, 834), (402, 874)):
-        page.set_viewport_size(dict(width=width, height=height))
-        page.wait_for_timeout(550)
-        assert page.get_by_role("button", name="Atlas", exact=True).is_visible()
-        assert "Birch" in page.locator("body").aria_snapshot()
-        assert not attempts[count:], ("Resizing refreshed the model list", attempts[count:])
-        page.screenshot(path=str(output / f"models-resize-{width}.png"))
-    page.keyboard.press("Escape")
-    page.get_by_role("button", name="Preferred for account 1 · Birch").wait_for(timeout=2500)
-    page.wait_for_timeout(550)
-    page.screenshot(path=str(output / "account-preference.png"))
-    with page.expect_response(lambda res: res.url == bridge + "/account" and res.request.method == "POST"
-                              and res.request.post_data_json["action"] == "STATUS"
-                              and res.request.post_data_json["provider"] == "CHATGPT"
-                              and res.request.post_data_json.get("slot", 0) == 0) as restored:
-        page.get_by_role("button", name="ChatGPT ChatGPT plan").tap(force=True)
-    assert restored.value.json()["preferredModel"] == "Birch" and "models" not in restored.value.json()
-    page.get_by_role("button", name="Preferred model").wait_for()
-    page.wait_for_timeout(450)
-    missing = action("Preferred model", "LIST_MODELS", "unavailable")
-    assert missing["preferredModel"] == "Birch" and not any(row.get("selected") for row in missing["models"]["rows"])
-    assert "Your saved model is unavailable" in page.locator("body").aria_snapshot()
-    page.get_by_role("button", name="Preferred model").tap(force=True)
-    page.wait_for_timeout(500)
-    assert action("Preferred model", "LIST_MODELS", "limit")["notice"] == "MODEL_LIMIT"
-    assert "ChatGPT reported a limit" in page.locator("body").aria_snapshot()
-    cleared = action("Clear preference", "CLEAR_MODEL", "cleared")
-    assert cleared["notice"] == "MODEL_CLEARED" and "preferredModel" not in cleared
-    storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
-    assert all(row["choice"] not in storage for row in menu["models"]["rows"])
-    assert all(value not in storage for value in ("Birch", "internal-birch", "fixture-plan-"))
-
-
 def brightness(page, region):
     """Inspect the frame under the accessibility node. A populated tree can hide a stale canvas."""
     image = b64encode(page.screenshot(clip=region)).decode()
@@ -1297,268 +987,6 @@ def brightness(page, region):
     }""", image)
 
 
-def check_departure(page, output, attempts):
-    """A locally removed key still needs review. Never acknowledge it or leave implicitly."""
-    def tap(label):
-        page.get_by_role("button", name=label).click(force=True)
-        page.wait_for_timeout(450)
-
-    def back():
-        page.keyboard.press("Escape")
-        page.wait_for_timeout(500)
-
-    def painted(caption, action):
-        page.wait_for_timeout(600)
-        page.screenshot(path=str(output / (caption + ".png")))
-        box = page.get_by_role("button", name=action, exact=True).bounding_box()
-        assert box and brightness(page, box) > .4, caption + " is missing its visible action"
-
-    start = len(attempts)
-    back()
-    tap("Account, sign out, delete profile")
-    tap("Sign out")
-    row = page.get_by_role("button", name="OpenRouter Review keys")
-    row.wait_for()
-    assert attempts[start:] == ["STATUS"] * 4
-    assert "Delete my profile" not in page.locator("body").aria_snapshot()
-    painted("before-sign-out", "Sign out of WordPerch")
-    tap("OpenRouter Review keys")
-    page.get_by_role("button", name="Manage keys").wait_for()
-    snapshot = page.locator("body").aria_snapshot()
-    assert "Dismiss warning" in snapshot and "Connect OpenRouter" not in snapshot
-    painted("before-sign-out-key", "Manage keys")
-    back()
-    row.wait_for()
-    tap("Cancel")
-    tap("Delete my profile")
-    row.wait_for()
-    tap("Review deletion")
-    assert "Delete your profile?" in page.locator("body").aria_snapshot()
-    painted("before-delete", "Delete")
-    tap("Cancel")
-    assert attempts[start:] == ["STATUS"] * 13
-    back()
-    tap("Intelligence")
-    page.get_by_role("button", name="OpenRouter Personal credits · Review keys").wait_for()
-
-
-def check_cancel_during_exit(page, bridge, output, attempts):
-    """The local listener gets one stop even when Back follows a delayed Cancel immediately."""
-    endpoint = bridge + "/account"
-    held = []
-    drops = []
-
-    def delay(route):
-        request = route.request
-        if request.method != "POST" or request.post_data_json["action"] != "CANCEL":
-            return route.continue_()
-        assert request.post_data_json["slot"] == 1
-        if not drops:
-            drops.append(True)
-            return route.abort()
-        held.append(route)
-
-    def tap(label):
-        page.get_by_role("button", name=label).tap(force=True)
-        page.wait_for_timeout(450)
-
-    page.get_by_role("button", name="ChatGPT ChatGPT plan").click(force=True)
-    page.get_by_role("button", name="Switch or add").click(force=True)
-    page.wait_for_timeout(650)
-    page.get_by_role("button", name="Account 2").click(force=True)
-    page.get_by_role("button", name="Account 2 · Switch or add").wait_for(timeout=3000)
-    page.wait_for_timeout(550)
-    start = len(attempts)
-    page.route(endpoint, delay)
-    with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST"
-                              and r.request.post_data_json["action"] == "CONNECT") as login:
-        page.get_by_role("button", name="Continue with ChatGPT").click(force=True)
-        page.get_by_role("button", name="Cancel", exact=True).wait_for(timeout=3000)
-        page.wait_for_timeout(350)
-        tap("Cancel")
-        page.get_by_text("Couldn’t confirm cancellation", exact=False).wait_for(timeout=3000)
-        page.screenshot(path=str(output / "account-cancel-retry.png"))
-        # This deliberate retry reaches the listener. The following Back must
-        # not retry it again, nor should leaving abort the outgoing request.
-        tap("Cancel")
-        assert len(held) == 1
-        page.keyboard.press("Escape")
-        page.get_by_role("button", name="ChatGPT ChatGPT plan").wait_for(timeout=3000)
-        page.wait_for_timeout(350)
-        assert len(held) == 1
-        with page.expect_response(lambda r: r.url == endpoint and r.request.method == "POST"
-                                  and r.request.post_data_json["action"] == "CANCEL") as stopped:
-            held[0].continue_()
-        assert stopped.value.ok
-        page.unroute(endpoint, delay)
-    assert login.value.ok and login.value.json()["notice"] == "CANCELLED"
-    assert [a for a in attempts[start:] if a != "STATUS"] == ["CONNECT", "CANCEL", "CANCEL"]
-    assert "Sign-in cancelled" not in page.locator("body").aria_snapshot()
-
-
-def check_accounts(wp, reader, output, connector, env, *, webkit=False):
-    """Real KMP UI and local account bridge, simulated provider. All external network blocked."""
-    from playwright.sync_api import sync_playwright
-    classes = ROOT / "apps/connector/build/classes/kotlin/test"
-    cp = os.pathsep.join((str(classes), str(Path(connector).parents[1] / "lib/*")))
-    host = subprocess.Popen(["java", "-cp", cp, "wordperch.connector.PersonalFixture", wp.origin],
-                            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    try:
-        assert select.select([host.stdout], [], [], 8)[0]
-        launch = host.stdout.readline().strip()
-        settings = wp.origin + "/reader/#/settings/intelligence"
-        assert launch.startswith(settings + "?personal=")
-        port, ticket = launch.split("?personal=")[1].split(".")
-        bridge = f"http://127.0.0.1:{int(port)}"
-        with sync_playwright() as play:
-            browser = play.webkit.launch() if webkit else play.chromium.launch(
-                executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
-                args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
-            context = browser.new_context(service_workers="block", viewport=dict(width=402, height=874), has_touch=True)
-            context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(
-                (wp.origin + "/", bridge + "/")) else r.abort())
-            name, value = reader.split("=", 1)
-            context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
-            page = context.new_page()
-            page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
-            page.set_default_timeout(12000)
-            errors, attempts = [], []
-            page.on("pageerror", lambda error: errors.append(error.name))
-            page.on("request", lambda req: attempts.append(req.post_data_json["action"])
-                    if req.url == bridge + "/account" and req.method == "POST" else None)
-            with page.expect_response(bridge + "/attach") as attached:
-                page.goto(launch)
-            assert attached.value.ok
-            attachment = attached.value.text()
-            page.wait_for_timeout(1600)
-            assert page.url == settings
-            page.screenshot(path=str(output / "accounts.png"))
-            assert attempts == ["STATUS"] * 4, attempts
-            for caption, action, label, expected in [
-                    ("account-sign-in", "STATUS", "ChatGPT ChatGPT plan", "SIGNED_OUT"),
-                    ("account-connected", "CONNECT", "Continue with ChatGPT", "PLAN"),
-                    ("account-revoked", "REVOKE", "Sign out and revoke", "SIGNED_OUT")]:
-                if action == "REVOKE":
-                    page.keyboard.press("Escape")
-                    page.wait_for_timeout(500)
-                    check_plan_preferences(page, bridge, output, attempts)
-                with page.expect_response(bridge + "/account") as reply:
-                    page.get_by_role("button", name=label).click(force=True)
-                command = reply.value.request.post_data_json
-                assert command["provider"] == "CHATGPT" and command.get("slot", 0) == 0
-                assert reply.value.ok and reply.value.json()["state"] == expected, (action, attempts, reply.value.status)
-                assert attempts[-1] == action
-                page.wait_for_timeout(600)
-                page.screenshot(path=str(output / (caption + ".png")))
-            page.get_by_role("button", name="Model capabilities").click(force=True)
-            page.wait_for_timeout(550)
-            assert "Input only" in page.locator("body").aria_snapshot()
-            page.screenshot(path=str(output / "account-capabilities.png"))
-            page.get_by_role("button", name="Model capabilities").click(force=True)
-            page.wait_for_timeout(500)
-            page.get_by_role("button", name="Switch or add").click(force=True)
-            page.wait_for_timeout(650)
-            page.screenshot(path=str(output / "account-switch.png"))
-            with page.expect_response(bridge + "/account") as switched:
-                page.get_by_role("button", name="Account 2").click(force=True)
-            assert switched.value.ok and switched.value.request.post_data_json["slot"] == 1
-            assert switched.value.request.post_data_json["action"] == "STATUS"
-            page.wait_for_timeout(500)
-            page.screenshot(path=str(output / "account-second.png"))
-            # The second account simulates a slow browser. Cancel once using
-            # the button, then interrupt another attempt by navigating back.
-            for navigate in (False, True):
-                def command(request, action):
-                    return request.url == bridge + "/account" and request.method == "POST" and (
-                        request.post_data_json["action"], request.post_data_json.get("slot", 0)) == (action, 1)
-                with page.expect_response(lambda r: command(r.request, "CONNECT")) as ended:
-                    page.get_by_role("button", name="Continue with ChatGPT").click(force=True)
-                    page.get_by_role("button", name="Cancel", exact=True).wait_for()
-                    page.wait_for_timeout(350)
-                    page.screenshot(path=str(output / "account-pending.png"))
-                    if not navigate:
-                        # Changing window classes isn't a departure. Keep the exact sign-in
-                        # and its slot until Cancel or Back is actually invoked.
-                        count = len(attempts)
-                        for width, height in ((1194, 834), (874, 402), (402, 874)):
-                            page.set_viewport_size(dict(width=width, height=height))
-                            page.wait_for_timeout(500)
-                            page.screenshot(path=str(output / f"account-pending-{width}.png"))
-                            assert not attempts[count:], ("Resizing changed sign-in", width, attempts[count:])
-                            assert page.get_by_role("button", name="Cancel", exact=True).is_visible()
-                            assert "Account 2" in page.locator("body").aria_snapshot()
-                    with page.expect_response(lambda r: command(r.request, "CANCEL")) as cancelled:
-                        if navigate:
-                            page.keyboard.press("Escape")
-                        else:
-                            page.get_by_role("button", name="Cancel", exact=True).click(force=True)
-                    assert cancelled.value.ok
-                assert ended.value.ok and ended.value.json()["notice"] == "CANCELLED"
-                page.wait_for_timeout(650)
-                if not navigate:
-                    assert "Sign-in cancelled" in page.locator("body").aria_snapshot()
-                    page.screenshot(path=str(output / "account-cancelled.png"))
-            check_cancel_during_exit(page, bridge, output, attempts)
-            # Local removal must stay distinct from provider revocation across navigation.
-            def router(caption, label, action, state, notice="NONE"):
-                with page.expect_response(lambda r: r.url == bridge + "/account" and r.request.method == "POST"
-                                          and r.request.post_data_json["provider"] == "OPENROUTER"
-                                          and r.request.post_data_json["action"] == action) as reply:
-                    page.get_by_role("button", name=label).click(force=True)
-                value = reply.value.json()
-                assert reply.value.ok and (value["state"], value.get("notice", "NONE")) == (state, notice)
-                assert "fixture-local-key" not in reply.value.text()
-                page.wait_for_timeout(600)
-                page.screenshot(path=str(output / (caption + ".png")))
-
-            router("key-connected", "OpenRouter Personal credits", "STATUS", "KEY")
-            router("key-removed", "Remove from this device", "REMOVE", "SIGNED_OUT", "LOCAL_ONLY")
-            for step in range(2):
-                page.keyboard.press("Escape")
-                row = page.get_by_role("button", name="OpenRouter Personal credits · Review keys")
-                row.wait_for()
-                page.wait_for_timeout(500)
-                if step == 0:
-                    page.screenshot(path=str(output / "key-reminder.png"))
-                    check_departure(page, output, attempts)
-                router("key-review", "OpenRouter Personal credits", "STATUS", "SIGNED_OUT", "LOCAL_ONLY")
-                snapshot = page.locator("body").aria_snapshot()
-                assert "Manage keys" in snapshot and "Dismiss warning" in snapshot and "Connect OpenRouter" not in snapshot
-            router("key-dismissed", "Dismiss warning", "ACKNOWLEDGE", "SIGNED_OUT")
-            page.get_by_role("button", name="Connect OpenRouter").wait_for()
-            page.keyboard.press("Escape")
-            page.get_by_role("button", name="OpenRouter Personal credits · Sign in").wait_for()
-            # A subscription opens Claude itself without any auth command or reading data.
-            # Intercept the navigation before any external network access.
-            outgoing = []
-            def external(route):
-                request = route.request
-                # WebKit sends an empty value for noreferrer. Chromium omits the header.
-                outgoing.append((request.url, request.method, request.headers.get("referer", ""), request.post_data))
-                route.abort()
-            context.route("https://claude.ai/**", external)
-            page.get_by_role("button", name="Claude Claude subscription").click(force=True)
-            open_claude = page.get_by_role("button", name="Open Claude")
-            open_claude.wait_for()
-            page.wait_for_timeout(600)
-            page.screenshot(path=str(output / "account-claude.png"))
-            with context.expect_event("requestfailed", predicate=lambda r: r.url == "https://claude.ai/new", timeout=5000):
-                open_claude.click(force=True)
-            assert outgoing == [("https://claude.ai/new", "GET", "", None)]
-            actions = [a for a in attempts if a != "STATUS"]
-            assert actions == ["CONNECT", "LIST_MODELS", "PREFER_MODEL", "LIST_MODELS", "LIST_MODELS", "LIST_MODELS", "CLEAR_MODEL",
-                               "REVOKE", "CONNECT", "CANCEL", "CONNECT", "CANCEL",
-                               "CONNECT", "CANCEL", "CANCEL", "REMOVE", "ACKNOWLEDGE"] and not errors, (attempts, errors)
-            storage = page.evaluate("JSON.stringify([localStorage,sessionStorage,history.state])")
-            assert ticket not in storage and attachment not in storage and "fixture-local-key" not in storage
-            assert wp.request("me/intelligence/usage", session=reader)[0] == []
-            browser.close()
-    finally:
-        host.stdin.close()
-        host.wait(timeout=10)
-    print(f"Personal preview passed • {browser.browser_type.name} {browser.version} • KMP sign-in, revoke, switching, cancellation, no credentials in browser storage")
-
-
 def wait_for_server(wp, process):
     for _ in range(120):
         if process.poll() is not None:
@@ -1569,73 +997,6 @@ def wait_for_server(wp, process):
         except OSError:
             time.sleep(.2)
     raise TimeoutError("Isolated server did not start")
-
-
-def check_upgrade(previous, tmp, wp, base, env, server, connector):
-    """Keep the synthetic library and origin, change both packages, then recover a separate copy."""
-    old_server = binary(tmp / "previous", "services/server", "wordperch", previous)
-    old_connector = binary(tmp / "previous", "apps/connector", "wordperch-connector", previous)
-    log = tmp / "server.log"
-
-    @contextmanager
-    def running(binary, settings):
-        with log.open("ab") as output:
-            process = subprocess.Popen([binary], env=settings, stdout=output, stderr=output)
-            try:
-                wait_for_server(wp, process)
-                yield
-            finally:
-                stop(process)
-
-    def no_pairings(reader, code, *, recovered=False):
-        assert not wp.request("me/intelligence/devices", session=reader)[0]
-        wp.request("intelligence/runtime/offer", body={"id": code}, status=409)
-        [note] = wp.request("notebook", session=reader)[0]["notes"]
-        if recovered:
-            # Recovery rotates only the review ID so old queued grades cannot be applied.
-            assert note["review"]["id"] != original["review"]["id"]
-            note["review"]["id"] = original["review"]["id"]
-        assert note == original
-
-    def pending(reader):
-        return wp.request("intelligence/pairings", session=reader, method="POST")[0]["code"]
-
-    def previous_admin(*args):
-        return subprocess.check_output([old_server, "admin", *args], env=env, stderr=subprocess.DEVNULL,
-                                       text=True).strip()
-
-    previous_admin("init-key")
-    owner = previous_admin("claim")
-    with running(old_server, env):
-        reader = exercise(wp, owner, old_connector, base)
-        synthetic_reading(tmp / "db")
-        [original] = wp.request("notebook", session=reader)[0]["notes"]
-        first = pending(reader)
-
-    snapshot = tmp / "snapshot"
-    restored = tmp / "recovered"
-    with running(server, env):
-        no_pairings(reader, first)
-        exercise_link(wp, reader, connector, base)
-        check_trial(wp, reader, connector, base)
-        second = pending(reader)
-        subprocess.run([server, "backup", "create", snapshot], env=env, check=True, stdout=subprocess.DEVNULL)
-    for args in [("verify", snapshot), ("restore", snapshot, restored)]:
-        subprocess.run([server, "backup", *args], env=env, check=True, stdout=subprocess.DEVNULL)
-    with running(server, dict(env, WORDPERCH_STATE_DIR=str(restored))):
-        wp.request("me/intelligence/devices", session=reader, status=401)
-        _, fresh = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-        no_pairings(fresh, second, recovered=True)
-        exercise_link(wp, fresh, connector, base)
-
-    for directory in (tmp / "db", snapshot, restored):
-        for artifact in directory.rglob("*"):
-            if artifact.is_file():
-                assert b"wp-fixture-credential-" not in artifact.read_bytes(), "Credential marker in server files"
-    data = log.read_bytes()
-    for value in ("wp-fixture-credential-", first, second, reader.split("=", 1)[1], STORY.split(". ")[0]):
-        assert value.encode() not in data, "Sensitive marker in server diagnostics"
-    print("Packaged upgrade and restore passed • notes retained, stale links rejected, new pairing verified")
 
 
 @contextmanager
@@ -1674,22 +1035,14 @@ def fixture_server(*, compare=False, flutter=False):
             books.shutdown()
 
 
-def run(screens=None, trial=False, compare=False, previous=None, *, webkit_accounts=False):
+def run(screens=None, compare=False):
     with fixture_server(compare=compare) as (tmp, books, server, base, env, wp):
-        connector = binary(tmp, "apps/connector", "wordperch-connector")
-        env["WORDPERCH_CONNECTOR_DEMO"] = "1"
         if compare:
             books.inferences = []
             env["WORDPERCH_MODEL_REVIEWS"] = synthetic_reviews(tmp / "reviews.json")
             env.update(WORDPERCH_MODEL_COMPARISON="true", WORDPERCH_LOCAL_OLLAMA_ORIGIN=env["WORDPERCH_KAVITA_URL"],
                        WORDPERCH_LOCAL_OLLAMA_MODEL="Atlas", WORDPERCH_LOCAL_OLLAMA_DIGEST=ComparisonBooks.pins["Atlas"],
                        WORDPERCH_LOCAL_OLLAMA_PINS=json.dumps({"Birch": ComparisonBooks.pins["Birch"]}))
-        if trial:
-            env["WORDPERCH_PLAN_TRIAL"] = "1"
-
-        if previous:
-            check_upgrade(previous, tmp, wp, base, env, server, connector)
-            return
 
         def admin(action):
             return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL, text=True).strip()
@@ -1712,50 +1065,30 @@ def run(screens=None, trial=False, compare=False, previous=None, *, webkit_accou
                 wait_for_server(wp, process)
                 check_comparison_rollback(wp, reader, book, tmp / "db", books, previous)
                 return
-            reader = exercise(wp, owner, connector, base)
+            wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book = synthetic_reading(tmp / "db")
             if screens is not None:
-                check_browser(wp, reader, screens, book, tmp / "db", (connector, base) if trial else None)
-            elif trial:
-                check_trial(wp, reader, connector, base)
-            # Shut the trial off without changing the reader or restoring the database.
-            stale, _ = wp.request("intelligence/pairings", method="POST", session=reader)
+                check_browser(wp, reader, screens, book, tmp / "db")
+            # Restart over a crash snapshot without changing the reader or restoring the database.
             stop(process)
             offline = abandon_jobs(tmp / "db", book)
-            del env["WORDPERCH_CONNECTOR_DEMO"]
             process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             wait_for_server(wp, process)
             assert wp.request("me/intelligence/usage", session=reader)[0] == []
-            settings, _ = wp.request("me/intelligence", session=reader)
-            assert not settings.get("pairingAvailable") and not settings.get("models") and not settings.get("planTrialAvailable")
-            wp.request("intelligence/plan-trial", method="POST", session=reader, status=404)
-            wp.request("intelligence/pairings", method="POST", session=reader, status=404)
-            wp.request("intelligence/runtime/offer", body={"id": stale["code"]}, status=404)
+            assert not wp.request("me/intelligence", session=reader)[0].get("models")
             check_source_study(wp, reader, book)
             check_abandoned_jobs(tmp / "db", offline)
-            if trial and screens is not None:
-                check_accounts(wp, reader, screens, connector, base)
-                if webkit_accounts:
-                    folder = screens / "webkit-accounts"
-                    folder.mkdir(mode=0o700, exist_ok=True)
-                    check_accounts(wp, reader, folder, connector, base, webkit=True)
         finally:
             stop(process)
-    print("Packaged trial passed • pair, decline, approve, disconnect, reject stale device, rollback")
+    print("Packaged server passed • source-only study, restart over abandoned jobs")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path, help="Run Chromium via Python Playwright and capture the Wasm UI")
-    parser.add_argument("--trial", action="store_true", help="Include the provider-free paired model fixture")
-    parser.add_argument("--webkit-accounts", action="store_true", help="Also exercise personal accounts in Playwright WebKit")
-    parser.add_argument("--upgrade-from", type=Path, help="Trusted previous checkout with server and connector distZip outputs")
     parser.add_argument("--compare", action="store_true", help="Run the independent two-model browser fixture")
     args = parser.parse_args()
-    if args.compare and (not args.screens or args.trial):
-        parser.error("--compare requires --screens and a separate run from --trial")
-    if args.webkit_accounts and not (args.screens and args.trial):
-        parser.error("--webkit-accounts requires --trial and --screens")
-    if args.upgrade_from and (not args.trial or args.screens or args.upgrade_from.resolve() == ROOT):
-        parser.error("--upgrade-from requires --trial, a separate build and no --screens")
-    run(args.screens, args.trial, args.compare, args.upgrade_from, webkit_accounts=args.webkit_accounts)
+    if args.compare and not args.screens:
+        parser.error("--compare requires --screens")
+    run(args.screens, args.compare)

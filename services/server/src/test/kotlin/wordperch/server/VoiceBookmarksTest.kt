@@ -12,6 +12,7 @@ import wordperch.server.http.readerCookie
 import wordperch.server.install.verifier
 import wordperch.server.library.*
 import wordperch.study.*
+import wordperch.intelligence.Qualification
 import kotlin.test.*
 
 class VoiceBookmarksTest {
@@ -32,7 +33,7 @@ class VoiceBookmarksTest {
         val saved = both.first()
         assertEquals(saved, both.last())
         assertEquals(grant.operationId, saved.id)
-        assertEquals(HighlightTarget.sampleQuote, saved.excerpt)
+        assertEquals(Qualification.fixtureText, saved.excerpt)
         library.cancelVoiceBookmark(reader, "book", grant)
         assertEquals(saved, result(false))
         assertEquals(listOf(saved), library.bookmarks(reader, "book").bookmarks)

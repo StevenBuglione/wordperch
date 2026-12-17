@@ -23,7 +23,7 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 | The Rust server, its crates and build speed | [Rust server record](../v2.0/platform/rust-server.md), [Rust development](rust.md), [crates](../../crates) |
 | A plugin or its runtime | [Plugin developer kit](../v2.0/platform/plugin-kit.md), [Automations and hooks](../v2.0/platform/automations.md), [Plugin UI as data](../v2.0/platform/plugin-ui.md), [Extension points](../v2.0/platform/extension-points.md), [App store compliance](../v2.0/platform/store-compliance.md), [WebAssembly plugin runtime](../v2.0/platform/wasm-runtime.md), [Core boundary](../v2.0/platform/core-boundary.md), [agent runtime](../v2.0/platform/agent-runtime.md), [Plugin API](../../plugins/api), [Open Library example](../../plugins/open-library), [host](../../services/plugin-host) |
 | A library provider or the native protocol | [Provider contract](../v2.0/platform/library-provider.md), [protocol](../v2.0/platform/library-protocol.md), [Kavita provider](../../plugins/kavita), [protocol client](../../plugins/library-protocol), [contract tests and reference server](../../plugins/testing/library-contract) |
-| AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [JVM contracts](../../shared/intelligence) and [connector](../../apps/connector) |
+| AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [JVM contracts](../../shared/intelligence) and [device account adapters](../../shared/accounts) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
 | Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
 | Build conventions and dependency versions | [Build logic](../../build-logic/src/main/kotlin), [version catalog](../../gradle/libs.versions.toml) |
@@ -67,7 +67,7 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Shared reading vectors on JVM and Wasm | `./tools/verify fixture-parity` |
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
-| Server and connector | `./gradlew :services:server:test :apps:connector:test` |
+| Server and JVM contracts | `./gradlew :services:server:test :shared:intelligence:test` |
 | Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
 | End-to-end household and browser | `./tools/verify household --flutter` after the sample build, with Docker, Python Playwright and Chromium available |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after `:services:server:installDist`. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |

@@ -40,7 +40,7 @@ import wordperch.server.vault.VaultSecret
  * It uses only the free-only key #68's lab keeps (USD 0.01 limit, no reset), and only a `:free` model whose every
  * price is zero. The provider runs with [Retention.FREE_SAMPLE], which refuses any endpoint with a non-zero price.
  * The only text it can send is the compiled-in fictional sentence. It reads the kept key and never writes, rotates,
- * signs out of or erases it; `openrouter-free --sign-out` stays the only way to end it. It prints categories, ids and
+ * signs out of or erases it; see docs/v2.0/intelligence/provider-lab.md to end it. It prints categories, ids and
  * counts, never the key.
  *
  *     RouterLab check|explain|cancel|record GENERATION [model endpoint]
@@ -78,7 +78,7 @@ internal object RouterLab {
             and only while every price is zero. Only the compiled-in fictional sentence can be sent.
         """.trimIndent())
         val keys = KeptKey.open() ?: run {
-            say("No kept OpenRouter lab key. Create one with: tools/dev/intelligence-lab openrouter-free --keep-signin status")
+            say("No kept OpenRouter lab key at the lab's openrouter/key.json. The free-route lab that created it was retired with the device connector (#260).")
             exitProcess(2)
         }
         val provider = OpenRouterProvider(keys, route)
@@ -95,7 +95,7 @@ internal object RouterLab {
             say("Stopped: ${failure.problem}${failure.detail?.let { " · $it" } ?: ""}. Nothing was retried.")
             1
         }
-        say("The kept key is unchanged. End it only with: tools/dev/intelligence-lab openrouter-free --sign-out")
+        say("The kept key is unchanged. To end it, disable it at openrouter.ai and remove the lab's openrouter folder.")
         exitProcess(code)
     }
 
@@ -235,7 +235,7 @@ internal object RouterLab {
             }
         }
 
-        /** The connector lab's saved connection: its session's bearer, unless the connection is under recovery. */
+        /** The kept lab connection: its session's bearer, unless the connection is under recovery. */
         fun bearer(): String {
             val connection = Json.parseToJsonElement(Files.readString(file)) as JsonObject
             require(connection["recovery"] == null || connection["recovery"] == JsonNull) { "The kept key is under recovery" }

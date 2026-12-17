@@ -16,7 +16,6 @@ class StudyPlace {
   String category = 'source';
   int person = 0;
   final offsets = <(String, int), int>{};
-  StudyPlan? highlight;
   ComparisonPlace? compared;
   int first = 0, second = 0;
 }

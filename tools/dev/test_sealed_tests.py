@@ -78,7 +78,7 @@ class LabsRefuse(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "never run inside an automated test"):
             lab_state.start()
         for lab in sorted(p for p in (ROOT / "tools/dev").glob("*_lab.py") if not p.name.startswith("test_")) + [ROOT / "tools/dev" / name for name in (
-                "opencode_sandbox.py", "codex_voice_suite.py", "codex_voice_check.py", "reader_approval.py")]:
+                "opencode_sandbox.py", "codex_voice_suite.py", "codex_voice_check.py")]:
             source = lab.read_text()
             self.assertIn('if __name__ == "__main__":\n    lab_state.start()\n', source, lab.name)
             run = subprocess.run([sys.executable, "-I", str(lab)], capture_output=True, text=True, timeout=60,
@@ -90,7 +90,6 @@ class LabsRefuse(unittest.TestCase):
         # The wordperch.lab convention keeps src/lab off every test classpath (#168).
         stray = [p.relative_to(ROOT) for p in ROOT.glob("**/src/*[Tt]est/**/*Lab.kt") if "build" not in p.relative_to(ROOT).parts]
         self.assertEqual([], stray)
-        self.assertTrue(list(ROOT.glob("apps/connector/src/lab/kotlin/**/ProviderLab.kt")))
         self.assertTrue(list(ROOT.glob("services/server/src/lab/kotlin/**/ClaudeLab.kt")))
 
     def test_the_kept_profile_lookup_refuses_the_real_home(self):

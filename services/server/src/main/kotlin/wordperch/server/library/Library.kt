@@ -20,9 +20,6 @@ import wordperch.plugin.api.TaskRequest
 import wordperch.plugin.api.TaskResult
 
 import wordperch.study.*
-import wordperch.server.intelligence.RuntimeBroker
-import wordperch.intelligence.HighlightPractice
-import wordperch.intelligence.PassagePlan
 import wordperch.server.intelligence.StudyOperations
 import wordperch.server.intelligence.AiTaskStore
 import wordperch.server.intelligence.AiTaskProviders
@@ -3454,12 +3451,12 @@ internal class Library(
         Base64.getEncoder().encodeToString(requireNotNull(displayVerifier ?: sessionVerifier)))
 
     suspend fun prepareStudy(token: String?, display: Boolean, id: String, input: StudyRequest,
-                             providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): PreparedStudy {
+                             providers: List<LocalReadingProvider>): PreparedStudy {
         if (!uuidFormat.matches(input.operationId.orEmpty()) || input.mode !in setOf("quiz", "explain", "recap") ||
             input.session != null || input.picks.isNotEmpty() || input.index != 0 || input.choice.orEmpty().length > 256)
             throw ReaderFailure("invalid_question")
         val grant = if (display) displayGrant(token).second else grant(token)
-        val plan = planStudy(grant, id, input, providers, broker, quote = true)
+        val plan = planStudy(grant, id, input, providers, quote = true)
         return studyOperations.prepare(grant.id, grant.studySession(), id, input, plan)
     }
 
@@ -3482,8 +3479,6 @@ internal class Library(
                     if (edition != ticket.edition) staleStudy()
                     val reading = askScope(db, grant.id, edition, id, confirmedReach(db, grant.id, edition).place())
                     if (!page.authorized(reading)) staleStudy()
-                    if (ticket.companionChoice != null &&
-                        verifiedHighlight(db, grant, id, edition, ticket.request).second != ticket.proof) staleStudy()
                     saveStudyParagraph(db, grant.id, id, edition, page, input, previous, clock.instant().epochSecond)
                 }
             }
@@ -3501,7 +3496,7 @@ internal class Library(
 
     /** Reading a citation must never join a running request, start a provider or renew a ticket. */
     suspend fun restoreStudy(token: String?, display: Boolean, id: String, run: StudyRun,
-                             providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyPage {
+                             providers: List<LocalReadingProvider>): StudyPage {
         val (grant, ticket) = studyTicket(token, display, id, run)
         val page = ticket.completed()
         if (page.preparing || page.mode != ticket.request.mode) staleStudy()
@@ -3516,8 +3511,8 @@ internal class Library(
         if (page.mode !in setOf("explain", "recap")) staleStudy()
         recheckStudy(grant, ticket, page)
         // Rebuild authorization only. Never call plan.start or ticket.execute on this path.
-        val plan = planStudy(grant, id, ticket.request, providers, broker)
-        if (plan.proof != ticket.proof || plan.companionChoice != ticket.companionChoice) staleStudy()
+        val plan = planStudy(grant, id, ticket.request, providers)
+        if (plan.proof != ticket.proof) staleStudy()
         ticket.ensureLive()
         return page
     }
@@ -3550,8 +3545,6 @@ internal class Library(
                         return@use active
                     }
                     if (active.results != page.results) staleStudy()
-                } else if (ticket.companionChoice != null) {
-                    if (verifiedHighlight(db, grant, id, edition, input).second != ticket.proof) staleStudy()
                 } else if (page.sources != studySources(reading, input)) staleStudy()
                 page
             }
@@ -3559,11 +3552,11 @@ internal class Library(
     }
 
     suspend fun runStudy(token: String?, display: Boolean, id: String, run: StudyRun,
-                         providers: List<LocalReadingProvider>, broker: RuntimeBroker? = null): StudyStream {
+                         providers: List<LocalReadingProvider>): StudyStream {
         val (grant, ticket) = studyTicket(token, display, id, run)
         ticket.confirm(run.confirmation)
         val input = ticket.request
-        val plan = planStudy(grant, id, input, providers, broker)
+        val plan = planStudy(grant, id, input, providers)
         ticket.checkPlan(plan)
 
         // No original passage is returned to a follower before it passes reauthorization.
@@ -3571,11 +3564,7 @@ internal class Library(
             ticket.execute(plan, emit, { recheckStudy(grant, ticket, it) }) { state ->
                 if (ticket.dispatched) withContext(Dispatchers.IO) {
                     store.transaction { db ->
-                        // Cancelling the reader's wait cannot retract a one-use release.
-                        // Until a validated answer settles it, external usage is uncertain.
-                        val target = HighlightTarget.from(ticket.companionChoice?.id)
-                        val receipt = if (target != null && target.billing != "none") "unknown" else state
-                        Intelligence.settle(db, grant.id, run.operationId, receipt, clock.instant().epochSecond)
+                        Intelligence.settle(db, grant.id, run.operationId, state, clock.instant().epochSecond)
                     }
                 }
             }
@@ -3585,101 +3574,8 @@ internal class Library(
     suspend fun study(token: String?, display: Boolean, id: String, input: StudyRequest,
                       provider: List<LocalReadingProvider>): StudyStream {
         val grant = if (display) displayGrant(token).second else grant(token)
-        if (input.compareTo != null || HighlightTarget.from(input.choice) != null) staleStudy()
+        if (input.compareTo != null) staleStudy()
         return planStudy(grant, id, input, provider).start(null)
-    }
-
-    /** Select exactly the placed highlight. Prior passages, note drafts, and workbook
-     * metadata are never part of the outbound packet or visible to the companion. */
-    private fun verifiedHighlight(db: Connection, grant: Grant, book: String, edition: String,
-                                  input: StudyRequest): Pair<StudyPage, String> {
-        if (!stillCurrent(db, grant) || grant.displayVerifier != null ||
-            loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId != edition) staleStudy()
-        val policy = Intelligence.privacy(db, grant.id, book)
-        if (policy.private) staleStudy()
-        val reach = confirmedReach(db, grant.id, edition)
-        val reading = askScope(db, grant.id, edition, book, reach.place())
-        val note = reading.notes.singleOrNull { it.id == input.noteId && it.placement == null } ?: staleStudy()
-        val source = studySources(reading, input).lastOrNull() ?: staleStudy()
-        if (source.href != note.href || source.start != note.start || source.end != note.end ||
-            source.quote != note.quote || !HighlightPractice.validPassage(source.quote)) staleStudy()
-        val page = StudyPage("explain", reading.upTo, sources = listOf(source), preparing = true)
-        if (!page.valid() || !page.authorized(reading)) staleStudy()
-        val target = HighlightTarget.from(input.choice) ?: staleStudy()
-        if (target.fixedSample && source.quote != wordperch.intelligence.Qualification.fixtureText) staleStudy()
-        val recipe = when (target) {
-            HighlightTarget.PRACTICE -> HighlightPractice.recipe
-            HighlightTarget.PERSONAL -> PassagePlan.recipe
-            else -> wordperch.intelligence.NoteTrial.recipe
-        }
-        val proof = studyOperations.seal(recipe, target.destination, target.billing, grant.studySession(),
-            book, edition, Json.encodeToString(input), Json.encodeToString(page), note.revision.toString(),
-            reach.index.toString(), reach.offset.toString(),
-            policy.revision.toString(), Intelligence.preferences(db, grant.id).revision.toString())
-        return page to proof
-    }
-
-    private suspend fun planHighlight(grant: Grant, book: String, input: StudyRequest, broker: RuntimeBroker): StudyPlan {
-        val operation = input.operationId ?: staleStudy()
-        if (grant.displayVerifier != null || input.noteId == null ||
-            input != StudyRequest("explain", noteId = input.noteId, choice = input.choice, operationId = operation)) staleStudy()
-        val who = grant.actor()
-        val route = withContext(Dispatchers.IO) { broker.highlightRoute(who, operation, input.choice) } ?: staleStudy()
-        if (input.choice != route.choice.id) staleStudy()
-        val (edition, preview, proof) = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db ->
-                val edition = loadEditionSummaries(db, grant.id, listOf(book))[book]?.editionId ?: staleStudy()
-                val (preview, proof) = verifiedHighlight(db, grant, book, edition, input)
-                Triple(edition, preview, proof)
-            }
-        }
-        fun validate(db: Connection) {
-            if (verifiedHighlight(db, grant, book, edition, input).second != proof) staleStudy()
-        }
-        return StudyPlan(preview, edition, proof, dispatch = true, companionChoice = route.choice) { active ->
-            val ticket = active ?: staleStudy()
-            StudyStream(preview) {
-                val passage = preview.sources.single().quote
-                val result = broker.explain(who, route, operation, proof, passage) { release ->
-                    ticket.ensureLive()
-                    withBook(grant, book) { _, _, _, _ -> Unit }
-                    withContext(Dispatchers.IO) {
-                        if (release) ticket.reserve {
-                            store.transaction { db ->
-                                validate(db)
-                                Intelligence.record(db, grant.id, book, "explain", route.choice.label,
-                                    clock.instant().epochSecond, operation, destination = route.target.destination)
-                            }
-                        } else store.dataSource.connection.use(::validate)
-                    }
-                    ticket.ensureLive()
-                }
-                val answer = if (route.target == HighlightTarget.PERSONAL)
-                    PassagePlan.answer(result, passage) ?: staleStudy() else null
-                val draft = StudyDraft(listOf(StudyLine(0, "Meaning", answer?.meaning ?: result,
-                    answer = answer?.evidence ?: result)))
-                withBook(grant, book) { _, _, _, _ -> Unit }
-                withContext(Dispatchers.IO) {
-                    broker.publishHighlight(who, operation, route) {
-                        ticket.publish {
-                            store.transaction { db ->
-                                validate(db)
-                                val checked = buildStudyPage(input, preview.upTo, preview.sources, draft, StudyRecord())
-                                // Keep the verified quote as a separate OpenUI detail. It can be
-                                // highlighted, but never saved as an explanation by itself.
-                                val ready = if (answer != null && checked.blocks.any { it.ai && it.kind == "Meaning" })
-                                    checked.copy(blocks = checked.blocks + StudyBlock("Detail", listOf(0), answer.evidence, true))
-                                else checked
-                                val state = if (ready.blocks.any { it.ai }) "completed" else "sources"
-                                if (!ticket.dispatched || !ready.valid() || !Intelligence.settle(db, grant.id,
-                                        operation, state, clock.instant().epochSecond)) staleStudy()
-                                ready
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /** [quote] prices a comparison on the reader's own account, when it is prepared: never on a run or a restore. */
@@ -3706,7 +3602,7 @@ internal class Library(
     }
 
     private suspend fun planStudy(grant: Grant, id: String, input: StudyRequest,
-                                  provider: List<LocalReadingProvider>, broker: RuntimeBroker? = null,
+                                  provider: List<LocalReadingProvider>,
                                   quote: Boolean = false): StudyPlan {
         if (input.resumeOnly && (input.mode != "quiz" || input.choice != "source" || input.restart ||
                 input.noteId != null || input.chapter != null || input.compareTo != null))
@@ -3721,8 +3617,6 @@ internal class Library(
             (input.from ?: 1) < 1 || input.person?.let { it.isBlank() || it.length > 64 || it != it.trim() } == true)
             throw ReaderFailure("invalid_question")
         withBook(grant, id) { _, _, _, _ -> Unit }
-        if (HighlightTarget.from(input.choice) != null)
-            return planHighlight(grant, id, input, broker ?: staleStudy())
         // Only an explicit, second model may reuse a completed answer's scope. Answers
         // themselves never enter the prompt, the request body or the proof of the new run.
         val original = input.compareTo?.let { anchor ->
@@ -4054,16 +3948,6 @@ internal class Library(
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 block(db, grant)
             }
-        }
-    }
-
-    suspend fun runtimeActor(token: String?, display: Boolean): wordperch.server.intelligence.RuntimeBroker.Actor =
-        account(token, display) { _, g -> g.actor() }
-
-    private fun Grant.actor(): RuntimeBroker.Actor {
-        val verifier = requireNotNull(sessionVerifier ?: displayVerifier)
-        return RuntimeBroker.Actor(id, Base64.getEncoder().encodeToString(verifier), displayVerifier != null) {
-            store.dataSource.connection.use { db -> stillCurrent(db, this) }
         }
     }
 

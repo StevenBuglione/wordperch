@@ -8,7 +8,7 @@ void main() {
   const chat = PersonalProvider.chatgpt;
   const router = PersonalProvider.openrouter;
   final menuToken = 'z' * 43;
-  test('rejected device actions never reach the desktop', () async {
+  test('rejected device actions never reach the device', () async {
     final target = PersonalAccounts((_, _) async => fail('Unexpected command'));
     for (final r in [
       target.command('', chat, PersonalAction.status),
@@ -18,10 +18,6 @@ void main() {
       target.command('r', chat, PersonalAction.listModels, choice: menuToken),
       target.command('r', chat, PersonalAction.preferModel, choice: 'Sample A'),
       target.command('r', router, PersonalAction.clearModel),
-      PersonalAccounts(
-        (_, _) async => fail('Sample command'),
-        sampleOnly: true,
-      ).command('r', chat, PersonalAction.listModels),
     ]) {
       expect(await r, DeviceAccount.failed);
     }

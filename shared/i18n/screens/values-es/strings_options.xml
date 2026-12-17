@@ -32,11 +32,8 @@
     <string name="options_account_review_access">Revisa el acceso</string>
     <string name="options_account_review_keys">Revisa las claves</string>
     <string name="options_account_own_sign_in">Cada cuenta o espacio de trabajo tiene su propio inicio de sesión en este dispositivo.</string>
-    <string name="options_provider_manage_elsewhere">Para gestionar esta cuenta, abre WordPerch Personal en un escritorio Linux o la versión preliminar de Android en un teléfono o una tableta.</string>
     <string name="options_open_claude">Abrir Claude</string>
     <string name="options_reading_access">Acceso a la lectura</string>
-    <string name="options_reading_access_ask">Preguntar siempre</string>
-    <string name="options_reading_access_passages">Solo se envía a OpenAI un resaltado que apruebes. Los libros privados, tus notas y el texto cercano se quedan aquí.</string>
     <string name="options_reading_access_local">Los libros, las notas y las preguntas se quedan en tu servidor. Esta conexión no puede usar la voz ni realizar acciones.</string>
     <string name="options_model_capabilities">Capacidades del modelo</string>
     <string name="options_capability_explain">Explicar resaltados</string>
@@ -46,7 +43,6 @@
     <string name="options_capability_input">Solo entrada</string>
     <string name="options_capability_output">Solo salida</string>
     <string name="options_capability_unsupported">No compatible</string>
-    <string name="options_capability_requirement">Requiere un modelo compatible con la entrada y la salida de texto. Sin solicitudes automáticas ni alternativas.</string>
     <string name="options_modality_text">Texto</string>
     <string name="options_modality_images">Imágenes</string>
     <string name="options_modality_voice">Voz</string>
@@ -56,32 +52,17 @@
     <string name="options_review_connection">No pudimos confirmar que el acceso terminó. En ChatGPT, abre Settings → Security and login → Sign in with ChatGPT y revisa WordPerch.</string>
     <string name="options_how_to_disconnect">Cómo desconectar</string>
     <string name="options_sign_out_revoke">Cerrar sesión y revocar</string>
-    <string name="options_end_practice">Terminar la práctica</string>
     <string name="options_session_ended">Sesión terminada</string>
     <string name="options_practice_complete">Práctica completada</string>
     <string name="options_try_explain">Prueba Explicar con ChatGPT</string>
     <string name="options_practice_explanation_title">Practica una explicación</string>
-    <string name="options_sample_models_failed">No se pudieron cargar los modelos. No se envió ninguna muestra. Cierra la versión preliminar y vuelve a abrirla para intentarlo de nuevo.</string>
-    <string name="options_sample_revoked">ChatGPT confirmó la revocación. Puedes cerrar esta ventana.</string>
-    <string name="options_sample_close">Puedes cerrar esta ventana. La muestra y su respuesta se descartarán.</string>
-    <string name="options_sample_connect_failed">No se pudo conectar. No se envió ninguna muestra.</string>
-    <string name="options_sample_cancelled">Inicio de sesión cancelado. No se envió ninguna muestra.</string>
-    <string name="options_sample_notes_plan">Elige un modelo en Notas y revisa un resaltado ficticio. Solo Permitir una vez lo envía a OpenAI con tu plan o tus créditos de ChatGPT. La nota se queda en este ordenador.</string>
-    <string name="options_sample_notes_practice">Elige un modelo en Notas, revisa el resaltado y guarda una explicación simulada. No hace falta iniciar sesión ni usar créditos.</string>
-    <string name="options_sample_live">Elige un modelo para un pasaje ficticio. Solo Permitir una vez usa tu plan o tus créditos de ChatGPT. No se incluyen libros ni notas personales.</string>
-    <string name="options_sample_practice">Elige un modelo de muestra y revisa una solicitud en este ordenador. No hace falta iniciar sesión ni usar créditos.</string>
-    <string name="options_sample_eligible">Para adultos que cumplan los requisitos. Esta sesión se guarda en memoria y se cierra al cerrar la versión preliminar.</string>
     <string name="options_continue_chatgpt">Continuar con ChatGPT</string>
-    <string name="options_start_practice">Empezar la práctica</string>
-    <string name="options_status_ending_practice">Terminando la práctica…</string>
-    <string name="options_preparing_sample">Preparando tu muestra…</string>
     <string name="options_status_cancelling">Cancelando el inicio de sesión…</string>
     <string name="options_status_cancel_failed">No se pudo confirmar la cancelación. Cierra la ventana de inicio de sesión o vuelve a tocar Cancelar.</string>
     <string name="options_status_finish_browser">Termina de iniciar sesión en tu navegador.</string>
     <string name="options_status_revoking">Revocando esta sesión…</string>
     <string name="options_status_removing_key">Quitando la clave…</string>
     <string name="options_status_checking_device">Comprobando este dispositivo…</string>
-    <string name="options_status_desktop_closed">Se cerró el enlace con el escritorio. Vuelve a abrir WordPerch Personal para reconectar.</string>
     <string name="options_status_storage">No se puede verificar el almacenamiento local. Desbloquea tu dispositivo o tu llavero e inténtalo de nuevo.</string>
     <string name="options_status_revoked">Sesión cerrada. ChatGPT confirmó la revocación de esta sesión.</string>
     <string name="options_status_interrupted">Se interrumpió el cierre de sesión. Vuelve a intentarlo para revocar esta sesión.</string>
@@ -94,7 +75,6 @@
     <string name="options_status_chatgpt_expired">Tu inicio de sesión en ChatGPT caducó. Cierra sesión y revoca, y luego vuelve a conectar. Hasta entonces no se envía nada de tus libros.</string>
     <string name="options_status_key_expired">Esta clave caducó. Quítala de este dispositivo antes de volver a conectar.</string>
     <string name="options_status_identity">Sesión iniciada, pero ChatGPT no permitió que WordPerch usara tu plan.</string>
-    <string name="options_status_plan_passages">Elige un modelo y luego usa Explicar con ChatGPT en un resaltado guardado. Apruebas cada pasaje en este ordenador.</string>
     <string name="options_status_plan">Conectado a tu plan de ChatGPT. No se envía nada de tus libros hasta que elijas un modelo y apruebes un pasaje.</string>
     <string name="options_status_key">Clave personal guardada en este dispositivo. Todavía no se envía nada de tus libros con ella.</string>
     <string name="options_status_no_connection">No hay ninguna conexión guardada en este dispositivo.</string>
@@ -262,10 +242,6 @@
     <string name="options_use_default">Usar el predeterminado</string>
     <string name="options_model_unavailable">Modelo no disponible</string>
     <string name="options_open_models_privacy">Abrir modelos y privacidad</string>
-    <string name="options_set_up_chatgpt">Configurar ChatGPT</string>
-    <string name="options_explain_chatgpt">Explicar con ChatGPT</string>
-    <string name="options_my_computer">Mi ordenador</string>
-    <string name="options_practice_models">Modelos de práctica</string>
     <string name="options_compare">Comparar</string>
     <string name="options_compare_title">Comparar respuestas</string>
     <plurals name="options_compare_intro">
@@ -312,23 +288,6 @@
     <string name="options_privacy_use_usual">Usar los ajustes habituales</string>
     <string name="options_privacy_check">Comprobar la privacidad</string>
     <string name="options_privacy_checking">Comprobando la privacidad…</string>
-
-    <!-- Practice with WordPerch Personal on the reader's computer. %1$s is a six-digit code, or its digits spoken. -->
-    <string name="options_companion_intro">Pide una explicación de muestra gratuita. No se usa ninguna cuenta, texto de libros ni créditos.</string>
-    <string name="options_companion_answer_title">Explicación de práctica</string>
-    <string name="options_companion_declined">Rechazada en tu ordenador.</string>
-    <string name="options_companion_cancelled">Solicitud cancelada.</string>
-    <string name="options_companion_expired">Este código caducó.</string>
-    <string name="options_companion_failed">No se pudo terminar la muestra. Revisa tu ordenador y vuelve a abrir Inteligencia.</string>
-    <string name="options_companion_contacting">Contactando con tu ordenador…</string>
-    <string name="options_companion_match">Comprueba que este código coincide en WordPerch Personal en tu ordenador antes de 90 segundos.</string>
-    <string name="options_companion_shown_tv">TV %1$s</string>
-    <string name="options_companion_shown_reader">Lector %1$s</string>
-    <string name="options_companion_spoken_tv">Código de la TV %1$s</string>
-    <string name="options_companion_spoken_reader">Código del lector %1$s</string>
-    <string name="options_companion_quoted">“%1$s”</string>
-    <string name="options_companion_cancel">Cancelar la solicitud</string>
-    <string name="options_companion_request">Pedir una muestra</string>
 
     <!-- What a screen reader says for a plugin's parts. %1$s is the part's own label. -->
     <string name="options_plugin_link_spoken">%1$s, se abre en tu navegador</string>

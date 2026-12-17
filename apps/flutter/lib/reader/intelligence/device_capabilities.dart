@@ -6,9 +6,8 @@ import '../../kit.dart';
 
 /// These are upper bounds for the connection. They never authorize a task.
 class DeviceCapabilities extends StatefulWidget {
-  const DeviceCapabilities(this.provider, {required this.passages, super.key});
+  const DeviceCapabilities(this.provider, {super.key});
   final PersonalProvider provider;
-  final bool passages;
 
   @override
   State<DeviceCapabilities> createState() => _DeviceCapabilitiesState();
@@ -19,19 +18,10 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
   @override
   Widget build(BuildContext context) {
     final chat = widget.provider == PersonalProvider.chatgpt;
-    final highlight = chat && widget.passages;
     final rows = {
-      'Text': highlight ? 'Explain highlights' : 'Input and output',
-      'Images': highlight
-          ? 'Unavailable'
-          : chat
-          ? 'Input only'
-          : 'Input and output',
-      'Voice': highlight
-          ? 'Unavailable'
-          : chat
-          ? 'Unsupported'
-          : 'Recorded audio',
+      'Text': 'Input and output',
+      'Images': chat ? 'Input only' : 'Input and output',
+      'Voice': chat ? 'Unsupported' : 'Recorded audio',
     };
     return Semantics(
       container: true,
@@ -54,22 +44,12 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                   ),
                 ),
               ),
-              Flexible(
-                child: text(
-                  highlight
-                      ? context.words.optionsReadingAccessAsk
-                      : context.words.commonOff,
-                  15,
-                  color: muted,
-                ),
-              ),
+              Flexible(child: text(context.words.commonOff, 15, color: muted)),
             ],
           ),
           gap(10),
           text(
-            highlight
-                ? context.words.optionsReadingAccessPassages
-                : context.words.optionsReadingAccessLocal,
+            context.words.optionsReadingAccessLocal,
             14,
             color: muted,
             height: 1.4,
@@ -115,9 +95,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
                     ),
                   gap(10),
                   text(
-                    highlight
-                        ? context.words.optionsCapabilityRequirement
-                        : chat
+                    chat
                         ? context
                               .words
                               .clientEligibleModelsCanReadImagesAndReply
