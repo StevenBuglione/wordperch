@@ -20,6 +20,7 @@ mod limits;
 mod owner;
 mod pairing;
 mod principals;
+mod reading;
 mod recovery;
 mod settings;
 
@@ -206,6 +207,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(keys::scenarios());
     all.extend(settings::scenarios());
     all.extend(annotations::scenarios());
+    all.extend(reading::scenarios());
     all.extend(catalog::scenarios());
     all.extend(inbox::scenarios());
     all.extend(export::scenarios());

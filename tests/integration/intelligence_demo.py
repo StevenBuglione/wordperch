@@ -160,9 +160,26 @@ class Books(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == "/stand-in/down":
+            return self.switch_down(body)
         if self.path == "/api/Account/login":
             return self.login(body)
         self.do_GET()
+
+    def switch_down(self, body):
+        """For a test: while down, every Kavita API call is answered 503, as a library that is briefly away."""
+        self.server.down = body.strip() == b"true"
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def unavailable(self):
+        payload = b'"Kavita is restarting"'
+        self.send_response(503)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def login(self, body):
         """Kavita's password sign-in: the account's API key for its username and password, or 401."""
@@ -184,6 +201,8 @@ class Books(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def do_GET(self):
+        if getattr(self.server, "down", False) and self.path.startswith("/api/"):
+            return self.unavailable()
         body = []
         other = self.headers.get("x-api-key") == "synthetic-other"
         archive = other and getattr(self.server, "separate_libraries", False)
