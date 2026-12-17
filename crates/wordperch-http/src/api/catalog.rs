@@ -192,6 +192,21 @@ impl Upstream {
 
 /// Kotlin's `withUpstream` for a reader's request, up to its action.
 pub(super) async fn with_upstream(api: &Arc<Api>, reader: &Reader) -> Result<Upstream, Stop> {
+    with_upstream_and(api, reader, |_, _| std::future::ready(()))
+        .await
+        .map(|(upstream, ())| upstream)
+}
+
+/// [`with_upstream`], with `also` asked of Kavita alongside the reader's account and libraries, as Kotlin asks for a
+/// book's series in the same round trip (#77). Its answer is used only once the account is confirmed.
+pub(super) async fn with_upstream_and<T, F>(
+    api: &Arc<Api>,
+    reader: &Reader,
+    also: impl FnOnce(Kavita, Zeroizing<String>) -> F,
+) -> Result<(Upstream, T), Stop>
+where
+    F: std::future::Future<Output = T>,
+{
     let aead = api.aead().ok_or(Stop::Forward)?;
     let c = reader.connection.clone();
     let base: Option<String> = api
@@ -212,18 +227,20 @@ pub(super) async fn with_upstream(api: &Arc<Api>, reader: &Reader) -> Result<Ups
             KeyFailure::Reader(code) => Stop::Fail(Error::Failure(code)),
             KeyFailure::Unexpected => Stop::Fail(Error::Internal("the reader's key could not be opened")),
         })?;
-    match reach(api, &kavita, reader, &key).await {
+    let (reached, extra) = tokio::join!(reach(api, &kavita, reader, &key), also(kavita.clone(), key.clone()));
+    match reached {
         Ok((libraries, can_download, age)) => {
             if !libraries.is_empty() {
                 refresh(api, &reader.connection, &reader.grant.id).await?;
             }
-            Ok(Upstream {
+            let upstream = Upstream {
                 kavita,
                 key,
                 libraries,
                 can_download,
                 age,
-            })
+            };
+            Ok((upstream, extra))
         }
         Err(Stop::Library(code)) => Err(library_failed(api, reader, code).await),
         Err(other) => Err(other),
@@ -349,7 +366,7 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
 }
 
 /// Whether the reader is still signed in the same way, read on its own (`stillCurrent`).
-async fn current(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
+pub(super) async fn current(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
     let (g, c) = (reader.grant.clone(), reader.connection.clone());
     let still = api
         .db(move |store| store.read(|db| reader::still_current(db, &g, &c, now())))

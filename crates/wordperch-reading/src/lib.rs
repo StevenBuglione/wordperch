@@ -10,10 +10,12 @@ use workspace_hack as _;
 
 pub mod account;
 pub mod archive;
+pub mod evidence;
 pub mod export;
 pub mod feedback;
 pub mod inbox;
 pub mod marks;
+pub mod position;
 pub mod remote;
 pub mod stats;
 mod text;

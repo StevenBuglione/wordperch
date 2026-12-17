@@ -20,6 +20,7 @@ pub mod matching;
 pub mod members;
 pub mod notebook;
 pub mod notes;
+pub mod offline;
 pub mod shelves;
 pub mod source;
 pub mod suggestions;

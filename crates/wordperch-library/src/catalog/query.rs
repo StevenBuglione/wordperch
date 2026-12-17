@@ -114,6 +114,8 @@ pub struct Book {
     pub id: String,
     pub title: String,
     pub upstream_series: String,
+    /// The book within its Kavita series, `0` for the series' only book.
+    pub upstream_chapter: String,
     pub number: Option<f64>,
     pub position: i64,
     pub summary: Option<String>,
@@ -159,6 +161,7 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
         id: r.get(0)?,
         title: r.get(1)?,
         upstream_series: qualify(&r.get::<_, String>(2)?),
+        upstream_chapter: r.get(3)?,
         number: r.get(4)?,
         position: r.get(5)?,
         summary: summary.map(|s| text::plain_text(&s)).filter(|s| !kotlin::is_blank(s)),
@@ -749,6 +752,17 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
             "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? ORDER BY b.connection_id=? DESC LIMIT 1"
         ),
         [id, connection],
+        |r| read_book(r, 21),
+    )
+    .optional()
+}
+
+/// The catalogue's row for one copy of a book (`Catalog.bookByCopy`); callers check the reader may see it.
+pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
+    use rusqlite::OptionalExtension as _;
+    db.query_row(
+        &format!("SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.copy_id=?"),
+        [id, copy],
         |r| read_book(r, 21),
     )
     .optional()

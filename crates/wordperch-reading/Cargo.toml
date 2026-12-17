@@ -18,6 +18,7 @@ serde.workspace = true
 serde_json.workspace = true
 unicode-general-category = "1.1"
 wordperch-accounts = { path = "../wordperch-accounts" }
+wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-domain = { path = "../wordperch-domain" }
 wordperch-library = { path = "../wordperch-library" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

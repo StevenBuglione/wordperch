@@ -176,6 +176,37 @@ Slice 7 serves a reader's place, reading evidence and chapters. Its rules come f
 - **The caller does the IO.** Each function takes the rows Kotlin reads and says what to write: `Save::Write` and the receipt, `Acknowledgement::Recorded` with the range and reading time, `Completion::changed` (which also decides the `chapter.completed` event). Section texts are read through a closure only when Kotlin would read them.
 - **Not ported yet.** Shared reading (`SharedReading.kt changeShared`) mixes its decisions with the checkpoint, evidence and receipt writes. It belongs to the S10 lease group (slice 8). The display word and command rules (`DisplayReader.kt`) go with slice 7e.
 
+Slice 7a moves the per-book access check and the routes for a reader's place, chapters and confirmed reading. The storage is in `wordperch_reading::{position, evidence}` and `wordperch_library::offline`; the access check is `crates/wordperch-http/src/api/book.rs`; the routes are in `reading.rs`.
+
+- **Routes.** Each has its paired-TV twin under `/display` where Kotlin has one.
+  - `GET` and `PUT /editions/{edition}/progress`, with the TV's `GET` and `PUT`.
+  - `POST /editions/{edition}/checkpoint-recovery/export`, `/preview` and `/restore`.
+  - `GET /editions/{edition}/chapters` and `POST …/chapters/complete`. A TV always completes as `tv`.
+  - `GET /editions/{edition}/read-ranges/reach` and `GET /editions/{edition}/read-ranges?href=`.
+- **The access check (Kotlin's `withCheckedEdition`).** `book::checked_edition` is the shared plumbing for every per-book route in slices 7b to 7e. In order:
+  1. It finds the edition's book (`book_not_found`).
+  2. `Loans.open` ends past-due loans in a write.
+  3. It reads the active library's copy and the copy's catalogue row (`bookByCopy`, else `book`). Kotlin's `ownBook` would also try copies in other libraries (#187), but its build opens none (`LibraryWiring.shared` is `NONE`), so its `members` list is always empty.
+  4. `catalog::with_upstream_and` asks for the reader's account, their libraries and the copy's series (`Series/{id}`) at once (#77). The series' answer is read only after the account is confirmed. A refused or unknown series hides the copy, as Kotlin's `CopyHidden` does, without signing the reader out.
+  5. The book is readable when the series' library is one the reader may see, the catalogue allows the book's age rating and the reader may download (`download_denied`).
+  6. With `live`, Kavita's own reader's place is read (`Reader/get-progress`, any failure taken as none). `stillCurrent` is checked.
+
+  A refusal in `OfflineCopies.REFUSALS` deletes the reader's `offline_access` row. When the library doesn't answer at all (`upstream_unavailable`, `upstream_dns_error`), a book confirmed in the last 30 days is still readable: `stillCurrent`, `Loans.expire`, then the kept title. Otherwise the library's failure stands. `book::in_edition` runs the route's work in one transaction once the reader is still signed in the same way.
+- **Offline access, kept per process.** A confirmation is written at most every ten minutes per reader and book. The time is held in the front door's memory, as Kotlin holds it in its own (`accessWritten`, S9). Each server may therefore write a confirmation the other would have skipped. Only `confirmed_at` changes, and either value keeps the book readable.
+- **What still goes to Kotlin.**
+  - A book the reader borrowed: its access is the lender's (`withLoan`, `grantForSchedule`). Rust checks for an open loan before it writes anything for the book.
+  - A request signed in with an API key, and a body Rust can't read as Kotlin's `Json` does. Kotlin answers those bodies 400 (`invalid_checkpoint`, `invalid_completion`, `invalid_display_request`, `invalid_checkpoint_recovery`).
+  - A precondition header that isn't text.
+  - Reporting reading (the evidence writer's `POST` routes) and shared reading: slice 8.
+- **Reading leases and the boot ID (S10).** A reading lease is live only under the boot it was written in: an evidence writer's `server_epoch` or a shared session's `boot`. The front door already makes one boot ID per start and gives it to the Kotlin child as `WORDPERCH_BOOT_ID`. Kotlin's `BootId.current` takes it as it is (32 hex digits). Rust's routes get the same ID as `ApiConfig::boot`, so a lease either server takes holds for the other. Restarting the Kotlin child keeps the ID and its leases, as Kotlin's own restart would not. Restarting the front door ends them. `wordperch_reading::evidence::{solo_writer_active, shared_writer_active}` check a lease against it. Slice 7a writes no lease. `both_servers_share_one_boot_id` in `wordperch-server` and `a_writer_lease_is_live_only_under_its_boot` in `wordperch-reading` pin both points.
+- **Kotlin's behaviour, kept.**
+  - `PUT /progress` checks the `Origin` itself, then the library, its preconditions (428), the body (415, 413, 400), the reader, `WordPerch-Reader` (`checkpoint_reader_changed`) and the book. Each of those refusals is private once. A save another device overtook answers 412 `checkpoint_changed` with the newer place and its `ETag`. A reused operation answers 409, private twice. A replay answers the receipt's revision without `savedBy`.
+  - `GET /progress` is private only once the place is known, so its refusals carry the private headers once. The TV's twin and every other route here make the reply private before the access check.
+  - A TV's save is clamped to its section's length in code points (SQLite's `LENGTH`), not in UTF-16 units.
+  - `saved_at` comes from SQLite's clock.
+  - `chapter.completed` carries `{"href","edition"}` in that order.
+- **Conformance data.** The Kavita stand-in takes `POST /stand-in/down` (`true` or `false`). While it is down, every Kavita call is answered 503, so a scenario can read a book offline. The scenarios ask each refusal in the server's order: preconditions, replays and conflicts, a stale save, a TV's saves, recovery codes, chapters, the reach and ranges.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

@@ -6,6 +6,8 @@ use wordperch_accounts::{Error, Result};
 
 /// A book a library listed for the first time (`ReaderEvents.BOOK_ADDED`).
 pub const BOOK_ADDED: &str = "book.added";
+/// A reader completed a chapter (`ReaderEvents.CHAPTER_COMPLETED`).
+pub const CHAPTER_COMPLETED: &str = "chapter.completed";
 
 /// Records `kind` about `book` for every reader with an automation that takes it, for events that are no one
 /// reader's own. `kind` is never one of the text events, so no reader's privacy setting holds it back.
@@ -15,12 +17,23 @@ pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: 
         .query_map([format!("%\"{kind}\"%")], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for reader in readers {
-        emit(db, &reader, kind, subject, book, now)?;
+        emit(db, &reader, kind, subject, book, "{}", now)?;
     }
     Ok(())
 }
 
-fn emit(db: &Connection, principal: &str, kind: &str, subject: &str, book: &str, now: i64) -> Result<()> {
+/// Records that `principal` did `kind` to `book`, once per `subject`, for each of their automations that takes it
+/// (`Automations.emit`); `data` is the event's JSON object as Kotlin writes it. Never a text event: those also check
+/// the book's privacy, which isn't ported.
+pub fn emit(
+    db: &Connection,
+    principal: &str,
+    kind: &str,
+    subject: &str,
+    book: &str,
+    data: &str,
+    now: i64,
+) -> Result<()> {
     let mut takers = Vec::new();
     let mut rows = db.prepare("SELECT id, events FROM automation WHERE principal_id=?")?;
     for row in rows.query_map([principal], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
@@ -52,7 +65,7 @@ fn emit(db: &Connection, principal: &str, kind: &str, subject: &str, book: &str,
             kind,
             wordperch_domain::kotlin::take(subject, 400),
             book,
-            "{}",
+            data,
             now
         ],
     )? == 1;

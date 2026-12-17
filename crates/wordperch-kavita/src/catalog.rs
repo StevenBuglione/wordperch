@@ -6,6 +6,7 @@ use std::marker::PhantomData;
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
 use wordperch_domain::kotlin;
+use wordperch_domain::reading::kavita::ProgressLocator;
 use wordperch_library_protocol::{AgeLimit, BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 
 use crate::{Failure, Kavita, VERSION, is_kotlin_whitespace, reply, reply_with_header, time};
@@ -426,6 +427,86 @@ impl Kavita {
             .into_iter()
             .map(|(c, number, volume)| book(c, number, volume))
             .collect())
+    }
+}
+
+/// One series as `Series/{id}` reports it (`KavitaSeries`, mapped by `seriesDetail` to the contract's `SeriesRef`): its
+/// IDs as text and its name as a reader would write it ([`crate::setup::book_title`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Series {
+    pub id: String,
+    pub library_id: String,
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SeriesRow {
+    id: i32,
+    library_id: i32,
+    name: String,
+}
+
+/// `KavitaReaderProgress`: where Kavita's own reader has the account in one book.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReaderProgress {
+    #[serde(default)]
+    chapter_id: i32,
+    #[serde(default)]
+    page_num: i32,
+    #[serde(default)]
+    book_scroll_id: Option<String>,
+    #[serde(default)]
+    last_modified_utc: Option<String>,
+}
+
+impl Kavita {
+    /// One series the account can see (`seriesDetail`: `Series/{id}`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
+    pub async fn series(&self, key: &str, series: &str) -> Result<Series, Failure> {
+        let series = id(series)?;
+        let Obj(row): Obj<SeriesRow> = reply(
+            self.http
+                .get(self.endpoint(&format!("Series/{series}")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(Series {
+            id: row.id.to_string(),
+            library_id: row.library_id.to_string(),
+            name: crate::setup::book_title(&row.name),
+        })
+    }
+
+    /// Where Kavita's own reader has the account in book `chapter` (`progress`: `Reader/get-progress`): its page and,
+    /// for an EPUB, the scroll anchor. `None` when it hasn't opened the book there, or is on its first page, which
+    /// counts as none; also, as Kotlin's `kavitaLiveIn` takes it, whenever Kavita can't be asked or answers anything
+    /// else: another book, a malformed reply, an ID Kavita can't have.
+    pub async fn reader_progress(&self, key: &str, chapter: &str) -> Option<ProgressLocator> {
+        let chapter = id(chapter).ok()?;
+        let progress: Obj<ReaderProgress> = reply(
+            self.http
+                .get(format!("{}?chapterId={chapter}", self.endpoint("Reader/get-progress")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await
+        .ok()?;
+        let Obj(progress) = progress;
+        if progress.chapter_id != chapter && progress.chapter_id != 0 {
+            return None;
+        }
+        (progress.page_num > 0).then_some(ProgressLocator {
+            section: Some(progress.page_num),
+            anchor: progress.book_scroll_id,
+            updated_at: progress.last_modified_utc,
+        })
     }
 }
 

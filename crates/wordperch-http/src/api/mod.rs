@@ -11,6 +11,7 @@
 mod account;
 mod admission;
 mod annotations;
+mod book;
 mod browse;
 mod catalog;
 mod catalog_sync;
@@ -23,6 +24,7 @@ mod limit;
 mod lists;
 mod oidc;
 mod owner;
+mod reading;
 mod sessions;
 mod setup;
 mod sign_in;
@@ -58,6 +60,11 @@ pub struct ApiConfig {
     /// Whether readers' requests queue their catalogue syncs: unless `WORDPERCH_KOTLIN_OFF` names `catalog-sync`
     /// (Kotlin's `Catalog.syncs`).
     pub catalog_syncs: bool,
+    /// The boot ID the front door gave the Kotlin child as `WORDPERCH_BOOT_ID` (Kotlin `BootId.current`). Reading
+    /// leases (an evidence writer's, a shared session's) are live only under the boot they were written in, so both
+    /// servers check them against this one ID: a lease either takes holds for the other, and none survives a restart
+    /// of the front door.
+    pub boot: String,
 }
 
 /// The routes Rust answers, and what they share.
@@ -86,6 +93,9 @@ pub struct Api {
     /// Kotlin's `Catalog.formatChecked`: the readers, by `connection/principal`, whose first request since the
     /// library was opened has checked for series read in an older way. Forgotten when the Kotlin child restarts.
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    /// Kotlin's `accessWritten`: when this process last confirmed each reader's offline access to a book, by
+    /// `principal\nwork` (S9).
+    access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -127,6 +137,7 @@ enum Route {
     Account(account::Route),
     Catalog(catalog::Route),
     Annotation(annotations::Route),
+    Reading(reading::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
 }
@@ -193,6 +204,7 @@ impl Api {
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
             format_checked,
+            access_written: std::sync::Mutex::default(),
         }
     }
 
@@ -302,6 +314,7 @@ impl Api {
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Catalog(route) => catalog::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
+            Route::Reading(route) => reading::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
         }?;
@@ -366,10 +379,15 @@ impl Api {
             (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
                 Route::Owner(owner::route(method, local)?)
             }
-            (method, local) => match (catalog::route(method, local), annotations::route(method, local)) {
-                (Some(route), _) => Route::Catalog(route),
-                (None, Some(route)) => Route::Annotation(route),
-                (None, None) => Route::Account(account::route(method, local)?),
+            (method, local) => match (
+                reading::route(method, local),
+                catalog::route(method, local),
+                annotations::route(method, local),
+            ) {
+                (Some(route), _, _) => Route::Reading(route),
+                (None, Some(route), _) => Route::Catalog(route),
+                (None, None, Some(route)) => Route::Annotation(route),
+                (None, None, None) => Route::Account(account::route(method, local)?),
             },
         })
     }

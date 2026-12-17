@@ -121,6 +121,8 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             .unwrap_or_default()
             .split(',')
             .any(|n| n.trim() == "catalog-sync"),
+        // Set once the front door makes this start's boot ID (see `serve`).
+        boot: String::new(),
     })
 }
 
@@ -157,7 +159,18 @@ fn main() -> anyhow::Result<()> {
         .block_on(serve(settings))
 }
 
-async fn serve(settings: Settings) -> anyhow::Result<()> {
+/// This start's boot ID, given to the Kotlin child and to Rust's routes alike (S10): 32 hex digits, which Kotlin's
+/// `BootId` accepts as they are.
+fn share_boot(api: &mut Option<ApiConfig>) -> anyhow::Result<String> {
+    let boot = random_hex(16)?;
+    if let Some(api) = api {
+        api.boot.clone_from(&boot);
+    }
+    Ok(boot)
+}
+
+async fn serve(mut settings: Settings) -> anyhow::Result<()> {
+    let boot_id = share_boot(&mut settings.api)?;
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
@@ -165,7 +178,7 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         program: settings.kotlin,
         port: free_port()?,
         public_port: settings.bind.port(),
-        boot_id: random_hex(16)?,
+        boot_id,
         secret: random_hex(32)?,
         off: kotlin_off(settings.api.is_some()),
     };
@@ -226,4 +239,33 @@ fn random_hex(bytes: usize) -> anyhow::Result<String> {
         let _ = write!(out, "{b:02x}");
         out
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The ID Rust's routes check reading leases against is the one the Kotlin child is given, and Kotlin's
+    /// `BootId` takes it as it is (16 to 128 of `A-Za-z0-9_-`) rather than making its own.
+    #[test]
+    fn both_servers_share_one_boot_id() {
+        let mut api = Some(ApiConfig {
+            state: PathBuf::from("state"),
+            origins: Vec::new(),
+            identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
+            key_file: None,
+            kavita_ca: None,
+            admit_readers: false,
+            catalog_syncs: true,
+            boot: String::new(),
+        });
+        let boot = share_boot(&mut api).unwrap();
+        assert_eq!(api.unwrap().boot, boot);
+        assert!((16..=128).contains(&boot.len()));
+        assert!(
+            boot.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        );
+        assert_ne!(share_boot(&mut None).unwrap(), boot, "every start has its own");
+    }
 }

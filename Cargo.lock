@@ -2589,6 +2589,7 @@ dependencies = [
  "tempfile",
  "unicode-general-category",
  "wordperch-accounts",
+ "wordperch-crypto",
  "wordperch-domain",
  "wordperch-library",
  "wordperch-store",
