@@ -18,6 +18,7 @@ mod catalog_sync;
 mod covers;
 mod export;
 mod inbox;
+mod intelligence;
 pub mod jobs;
 mod keys;
 mod leases;
@@ -236,6 +237,7 @@ pub fn scenarios() -> Vec<Scenario> {
     // in another order on each.
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
+    all.extend(intelligence::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());

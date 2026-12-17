@@ -5,11 +5,14 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use reqwest::Method;
-use reqwest::blocking::Client as Http;
+use reqwest::blocking::{Client as Http, RequestBuilder};
 use reqwest::header::HeaderMap;
 use serde_json::Value;
 
 use crate::contract::Contract;
+
+mod live;
+pub use live::{Frame, PING};
 
 /// One request and its reply, as both servers in a comparison saw it.
 #[derive(Debug, Clone)]
@@ -345,22 +348,7 @@ impl Client {
         record: bool,
     ) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
-        let mut request = self.http.request(method, format!("{}{target}", self.origin));
-        if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("origin")) {
-            request = request.header("Origin", &self.origin);
-        }
-        match who {
-            As::Nobody => {}
-            As::Cookie(cookie) => request = request.header("Cookie", cookie),
-            As::Bearer(key) => request = request.header("Authorization", format!("Bearer {key}")),
-        }
-        for (name, value) in headers {
-            // An empty Origin means none at all, as a non-browser client sends.
-            if name.eq_ignore_ascii_case("origin") && value.is_empty() {
-                continue;
-            }
-            request = request.header(*name, *value);
-        }
+        let mut request = self.request(method, who, target, headers);
         match payload {
             Payload::None => {}
             Payload::Json(Value::String(raw))
@@ -386,19 +374,51 @@ impl Client {
         }
         let body = decoded(&headers, &bytes, json && (record || self.record));
         let raw = (body.is_none() && !bytes.is_empty()).then(|| (bytes.len(), fnv(&bytes)));
-        if !record {
-            return Ok(Reply {
-                status,
-                body,
-                headers,
-                raw,
-            });
+        let reply = Reply {
+            status,
+            body,
+            headers,
+            raw,
+        };
+        if record {
+            self.record(&name, target, &reply, true);
         }
-        let recorded = self.recorded_headers(&headers);
-        let operation = self.contract.operation(&name, path);
+        Ok(reply)
+    }
+
+    /// A request with the browser-like `Origin` (unless `headers` names one; an empty one sends none), the caller's
+    /// credentials and `headers`.
+    fn request(&self, method: Method, who: As<'_>, target: &str, headers: &[(&str, &str)]) -> RequestBuilder {
+        let mut request = self.http.request(method, format!("{}{target}", self.origin));
+        if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("origin")) {
+            request = request.header("Origin", &self.origin);
+        }
+        match who {
+            As::Nobody => {}
+            As::Cookie(cookie) => request = request.header("Cookie", cookie),
+            As::Bearer(key) => request = request.header("Authorization", format!("Bearer {key}")),
+        }
+        for (name, value) in headers {
+            // An empty Origin means none at all, as a non-browser client sends.
+            if name.eq_ignore_ascii_case("origin") && value.is_empty() {
+                continue;
+            }
+            request = request.header(*name, *value);
+        }
+        request
+    }
+
+    /// Logs one exchange, judged against the contract; `judge_body` false judges only its status (a stream's lines
+    /// or a socket's frames aren't the declared body).
+    fn record(&self, method: &str, target: &str, reply: &Reply, judge_body: bool) {
+        let path = target.split('?').next().unwrap_or(target);
+        let operation = self.contract.operation(method, path);
+        let judged = if judge_body { reply.body.as_ref() } else { None };
         let problems = match operation {
-            Some(op) => self.contract.judge(op, status, body.as_ref()),
-            None if path.starts_with("/api/") => vec![format!("{name} {path} is not in the contract")],
+            Some(op) => self.contract.judge(op, reply.status, judged),
+            // OpenAPI doesn't describe WebSockets; a socket's refusal is compared, not judged.
+            None if method == "WEBSOCKET" => Vec::new(),
+            None if path.starts_with("/api/") => vec![format!("{method} {path} is not in the contract")],
             None => Vec::new(),
         };
         let scenario = self
@@ -406,26 +426,21 @@ impl Client {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
+        let exchange = Exchange {
+            scenario,
+            method: method.to_owned(),
+            target: recorded_target(target),
+            operation: operation.map(|o| o.id.clone()),
+            status: reply.status,
+            headers: self.recorded_headers(&reply.headers),
+            body: reply.body.as_ref().map(|b| self.origin_neutral(&masked_xml(b))),
+            raw: reply.raw,
+            problems,
+        };
         self.log
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(Exchange {
-                scenario,
-                method: name,
-                target: recorded_target(target),
-                operation: operation.map(|o| o.id.clone()),
-                status,
-                headers: recorded,
-                body: body.as_ref().map(|b| self.origin_neutral(&masked_xml(b))),
-                raw,
-                problems,
-            });
-        Ok(Reply {
-            status,
-            body,
-            headers,
-            raw,
-        })
+            .push(exchange);
     }
 
     /// A reply with the server's own origin in it (the OIDC callback address) is recorded with `<origin>` instead,

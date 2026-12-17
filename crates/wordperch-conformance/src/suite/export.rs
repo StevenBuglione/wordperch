@@ -129,7 +129,7 @@ fn export(cx: &Context<'_>) -> anyhow::Result<()> {
         "reading.csv",
         "chapters.csv",
         "goodreads.csv",
-        // The model runs `serve.py` seeds (`assistant_rows`).
+        // The model runs `serve.py` seeds (`assistant_rows`, `ai_rows`).
         "intelligence.json",
         "ask.json",
         "wordperch.json",

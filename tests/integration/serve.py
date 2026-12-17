@@ -299,6 +299,57 @@ def assistant_rows(state: Path):
                        (ASSISTANT(n), reader, query, intent, pending, expires, kept, operation, now - 100 + n))
 
 
+AI = "5eed7000-0000-4000-8000-0000000000{:02d}".format
+
+
+def ai_rows(state: Path, book: str):
+    """Intelligence work the prepared reader left (#268), all of it finished, so no server runs a model for it and the
+    start-up sweep leaves it alone: a pinned conversation about the book with a question and its answer, the answer's
+    task and receipt, an archived conversation, a failed task and a background one; and an agent token (`wpa_`) the
+    reader revoked, under ids `5eed7000-…`. Times are recent, so nothing is past its retention. No server is set up to run models."""
+    now = int(time.time())
+    ms = now * 1000
+    compact = {"separators": (",", ":")}
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        provider = json.dumps({"id": "account:openrouter", "label": "OpenRouter", "monogram": "O", "account": "your key",
+                               "model": "synthetic/lantern-small:free", "free": True}, **compact)
+        choice = json.dumps({"account": "account:openrouter", "model": "synthetic/lantern-small:free"}, **compact)
+        for n, title, pinned, archived, line in ((1, "Where is the key?", 1, 0, "By the river."),
+                                                 (2, "The ferry bell", 0, 1, None)):
+            db.execute("INSERT INTO ai_thread(id, principal_id, title, mode, book_id, book_title, pinned, archived, choice,"
+                       " created_at, updated_at, last_line) VALUES(?, ?, ?, 'ask', ?, 'The Lantern', ?, ?, ?, ?, ?, ?)",
+                       (AI(n), reader, title, book, pinned, archived, choice, ms - 9000 + n, ms - 5000 + n, line))
+        question = json.dumps([{"type": "text", "text": "Where did Mara leave the key?"}], **compact)
+        answer = json.dumps([{"type": "text", "text": "By the river."}, {"type": "citation", "label": "Chapter 1", "n": 1},
+                             {"type": "followups", "items": ["Who is Jory?"]}], **compact)
+        sent = json.dumps({"passages": 2, "destination": "OpenRouter"}, **compact)
+        for n, role, parts, text, task, seq in ((11, "reader", question, "Where did Mara leave the key?", None, 1),
+                                               (12, "assistant", answer, "By the river.", AI(21), 2)):
+            db.execute("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, text, task_id, provider, sent,"
+                       " elapsed_ms, scope, created_at, seq, context) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                       (AI(n), AI(1), reader, role, parts, text, task, provider if task else None, sent if task else None,
+                        1234 if task else None, '{"upToChapter":1}' if task else None, ms - 8000 + n, seq))
+        steps = json.dumps([{"kind": "reading", "label": "Reading", "at": ms - 7900, "endedAt": ms - 7800,
+                             "doneLabel": "Read 2 passages", "count": 2}], **compact)
+        tasks = ((21, reader, "ask", "done", "reader", "Where is the key?", AI(1), AI(12), None, sent),
+                 (22, reader, "explain", "failed", "reader", "Explain the bell", None, None, "openrouter_unavailable", None),
+                 (23, None, "prepare_books", "done", "background", "Preparing books", None, None, None, None))
+        for n, owner, kind, status, origin, title, thread, message, problem, sent_ in tasks:
+            db.execute("INSERT INTO ai_task(id, principal_id, kind, status, origin, title, book_id, book_title, thread_id,"
+                       " provider, steps, started_at, finished_at, problem, mode, sent, retryable, summary, message_id)"
+                       " VALUES(?, ?, ?, ?, ?, ?, ?, 'The Lantern', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (AI(n), owner, kind, status, origin, title, book, thread, provider, steps, ms - 7950 + n,
+                        ms - 7700 + n, problem, "ask" if thread else None, sent_, 1 if problem else 0,
+                        "By the river." if thread else None, message))
+        db.execute("INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at,"
+                   " finished_at, provider, charge) VALUES(?, ?, ?, 'ask', 'synthetic/lantern-small:free', 'OpenRouter',"
+                   " 'completed', ?, ?, 'openrouter', 'none')", (reader, AI(21), book, now - 8, now - 7))
+        db.execute("INSERT INTO api_key(id, principal_id, kind, label, hint, verifier, allow_changes, created_at,"
+                   " last_used_at, revoked_at) VALUES(?, ?, 'agent', 'Seeded agent', 'wpa_…seed', ?, 0, ?, ?, ?)",
+                   (AI(31), reader, bytes.fromhex("5eed" * 16), now - 900, now - 600, now - 300))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -454,6 +505,7 @@ def main():
         seeded_jobs(tmp)
         study_rows(tmp)
         assistant_rows(tmp)
+        ai_rows(tmp, book)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

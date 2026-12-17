@@ -223,7 +223,13 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
             // A named setting whose name is a time's (`inbox.seenAt`) holds a time as its value.
             let timed = map.get("name").and_then(Value::as_str).is_some_and(is_time_name);
             let mut out = Map::new();
+            // MCP's `initialize` names the server's own version (#268): each server has one of its own.
+            let server_info = key == Some("serverInfo");
             for (k, v) in map {
+                if server_info && k == "version" {
+                    out.insert(k.clone(), Value::String("<version>".into()));
+                    continue;
+                }
                 let numeric = v.is_number()
                     || v.as_str()
                         .is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()));
