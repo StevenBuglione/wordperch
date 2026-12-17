@@ -16,6 +16,7 @@ mod catalog_sync;
 mod export;
 mod inbox;
 mod keys;
+mod leases;
 mod library;
 mod limits;
 mod owner;
@@ -214,6 +215,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(reading::scenarios());
     all.extend(stored::scenarios());
     all.extend(tv::scenarios());
+    all.extend(leases::scenarios());
     all.extend(catalog::scenarios());
     all.extend(inbox::scenarios());
     all.extend(export::scenarios());

@@ -130,7 +130,7 @@ impl Command {
 }
 
 /// Kotlin's `uuidFormat`: lower-case hexadecimal in the 8-4-4-4-12 groups.
-fn is_uuid(text: &str) -> bool {
+pub fn is_uuid(text: &str) -> bool {
     text.len() == 36
         && text.bytes().enumerate().all(|(i, b)| {
             if matches!(i, 8 | 13 | 18 | 23) {

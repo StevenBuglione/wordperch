@@ -286,7 +286,10 @@ pub struct Start<'a> {
 /// `boot`, with the new `epoch`. Refused `invalid_anchor` for a place not in the section, `reading_revision_changed`
 /// when the place moved since the device read it, and `reading_writer_busy` while a shared session plays or another
 /// lease is live (any edition, any session).
-#[expect(clippy::too_many_arguments, reason = "Kotlin's own arguments, with the boot and the new epoch")]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Kotlin's own arguments, with the boot and the new epoch"
+)]
 pub fn start_writer(
     db: &Connection,
     user: &str,
@@ -385,7 +388,14 @@ pub fn stop_writer(db: &Connection, user: &str, session: &[u8], edition: &str, e
 }
 
 /// `saveRange`: `incoming` joins the ranges it touches in section `href`, which are replaced by the one merged range.
-pub fn save_range(db: &Connection, user: &str, edition: &str, href: &str, text: &str, incoming: ReadRange) -> Result<()> {
+pub fn save_range(
+    db: &Connection,
+    user: &str,
+    edition: &str,
+    href: &str,
+    text: &str,
+    incoming: ReadRange,
+) -> Result<()> {
     const OVERLAPS: &str = "principal_id=? AND edition_id=? AND href=? AND end_utf16>=? AND start_utf16<=?";
     let bound = params![user, edition, href, incoming.start, incoming.end];
     let overlapping: Vec<ReadRange> = db
@@ -401,7 +411,8 @@ pub fn save_range(db: &Connection, user: &str, edition: &str, href: &str, text: 
         .collect::<rusqlite::Result<_>>()?;
     let units = wordperch_domain::reading::units(text);
     // `checkNotNull(mergeReadRanges(...)).single()`: unreachable for ranges the writer checked.
-    let merged = rules::merged_range(&units, &overlapping, incoming).ok_or(Error::Internal("Required value was null."))?;
+    let merged =
+        rules::merged_range(&units, &overlapping, incoming).ok_or(Error::Internal("Required value was null."))?;
     db.execute(&format!("DELETE FROM confirmed_reading_range WHERE {OVERLAPS}"), bound)?;
     db.execute(
         "INSERT INTO confirmed_reading_range VALUES(?,?,?,?,?)",

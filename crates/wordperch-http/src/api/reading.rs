@@ -4,8 +4,8 @@
 //! and their ranges in a section; and the chapters they completed. Each but the recovery codes and the ranges has
 //! its paired-TV twin.
 //!
-//! Every route first checks the reader may read the edition's book ([`super::book`]). Reporting reading (the
-//! evidence writer's batches) and shared reading stay in Kotlin.
+//! Every route first checks the reader may read the edition's book ([`super::book`]). The evidence writer's lease and
+//! batches are [`super::writer`]'s, and shared reading with a TV is [`super::shared`]'s.
 
 use std::sync::Arc;
 
@@ -55,6 +55,10 @@ pub(super) enum Route {
     Stored(super::edition::Route),
     /// The phone and its TV (slice 7e).
     Tv(super::tv::Route),
+    /// The evidence writer's lease and batches (slice 8).
+    Writer(super::writer::Route),
+    /// Shared reading with a TV (slice 8).
+    Shared(super::shared::Route),
 }
 
 /// A recovery code's step.
@@ -70,6 +74,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(route) = super::tv::route(method, local) {
         return Some(Route::Tv(route));
     }
+    if let Some(route) = super::shared::route(method, local) {
+        return Some(Route::Shared(route));
+    }
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
         None => (false, local),
@@ -78,6 +85,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let edition = super::segment(edition)?;
     if let Some(route) = super::edition::route(method, display, &edition, action) {
         return Some(Route::Stored(route));
+    }
+    if let Some(route) = super::writer::route(method, display, &edition, action) {
+        return Some(Route::Writer(route));
     }
     Some(match (method, action) {
         (&Method::GET, "progress") => Route::Progress { display, edition },
@@ -105,6 +115,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let route = match route {
         Route::Stored(route) => return super::edition::serve(api, request, route).await,
         Route::Tv(route) => return super::tv::serve(api, request, route).await,
+        Route::Shared(route) => return super::shared::serve(api, request, route).await,
         route => route,
     };
     let (parts, body) = request.into_parts();
@@ -124,8 +135,16 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         }
         Route::Reach { display, edition } => (Private::Before, reach(api, &call.parts, display, edition).await),
         Route::Ranges(edition) => (Private::Before, ranges(api, &call.parts, edition).await),
+        Route::Writer(route) => {
+            let private = if route.private_before() {
+                Private::Before
+            } else {
+                Private::After
+            };
+            (private, super::writer::serve(api, &mut call, route).await)
+        }
         // Served above.
-        Route::Stored(_) | Route::Tv(_) => return Err(call.back()),
+        Route::Stored(_) | Route::Tv(_) | Route::Shared(_) => return Err(call.back()),
     };
     finish(call, private, result)
 }

@@ -662,11 +662,7 @@ impl shared::SharedBook for SharedFake<'_> {
 
     fn next_section(&mut self, href: &str) -> Result<Option<String>, Failure> {
         // `nextResource`: the first later section in spine order whose blocks end past 0.
-        let Some(at) = self
-            .sections
-            .iter()
-            .position(|(h, _, end)| h == href && end.is_some())
-        else {
+        let Some(at) = self.sections.iter().position(|(h, _, end)| h == href && end.is_some()) else {
             return Ok(None);
         };
         Ok(self.sections[at + 1..]

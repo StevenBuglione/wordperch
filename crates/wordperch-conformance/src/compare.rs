@@ -169,6 +169,8 @@ pub fn is_time_name(name: &str) -> bool {
     .any(|end| lower.ends_with(end))
         || lower.ends_with("_ms")
         || lower.ends_with("millis")
+        // Reading time is kept per hour (`reader_reading_time.hour`): the hour a run reads in.
+        || lower == "hour"
 }
 
 fn is_random_name(name: &str) -> bool {

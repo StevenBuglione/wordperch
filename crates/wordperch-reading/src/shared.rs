@@ -265,10 +265,7 @@ pub fn start(
         "DELETE FROM shared_reading WHERE owner_session=? OR display_id=?",
         params![web, request.device],
     )?;
-    db.execute(
-        "DELETE FROM display_reader_session WHERE device_id=?",
-        [request.device],
-    )?;
+    db.execute("DELETE FROM display_reader_session WHERE device_id=?", [request.device])?;
     let revision = position::checkpoint(db, user, edition)?.map_or(0, |c| c.revision);
     db.execute(
         "INSERT INTO shared_reading(display_id,edition_id,owner_session,title,href,offset,wpm,playing,started_ms,
@@ -344,8 +341,10 @@ impl SharedBook for Rows<'_> {
     type Error = Error;
 
     fn writer_busy(&mut self) -> Result<bool> {
-        Ok(evidence::shared_writer_active(self.db, self.user, self.boot, self.now_ms)?
-            || evidence::solo_writer_active(self.db, self.user, self.boot, self.now_ms)?)
+        Ok(
+            evidence::shared_writer_active(self.db, self.user, self.boot, self.now_ms)?
+                || evidence::solo_writer_active(self.db, self.user, self.boot, self.now_ms)?,
+        )
     }
 
     fn next_section(&mut self, href: &str) -> Result<Option<String>> {
@@ -428,7 +427,13 @@ pub fn command(
     write(db, &access.device, &update, &epoch)?;
     db.execute(
         "INSERT INTO shared_reading_receipt VALUES(?,?,?,?,?)",
-        params![access.device, command.operation_id, actor, command.payload(), update.revision],
+        params![
+            access.device,
+            command.operation_id,
+            actor,
+            command.payload(),
+            update.revision
+        ],
     )?;
     db.execute(
         "DELETE FROM shared_reading_receipt WHERE display_id=? AND revision<=?",

@@ -90,7 +90,7 @@ struct MoveBody {
 }
 
 /// A section's name as the display routes take it: 1 to 1024 UTF-16 units.
-fn href_fits(href: &str) -> bool {
+pub(super) fn href_fits(href: &str) -> bool {
     (1..=1024).contains(&kotlin::utf16_len(href))
 }
 
@@ -197,7 +197,7 @@ async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
 }
 
 /// Kotlin's `grantForDigest`: the reader whose session put the word on the TV, renewing the session when it's due.
-async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
+pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
             let now = now();

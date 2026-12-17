@@ -29,9 +29,11 @@ mod owner;
 mod reading;
 mod sessions;
 mod setup;
+mod shared;
 mod sign_in;
 pub(crate) mod support;
 mod tv;
+mod writer;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
