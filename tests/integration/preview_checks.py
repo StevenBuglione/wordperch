@@ -198,7 +198,9 @@ def install(number, previous):
     apk = ROOT / "releases" / str(number) / "preview.apk"
     badging = f.run(f.SDK / "build-tools/36.0.0/aapt", "dump", "badging", apk)
     assert badging.startswith(f"package: name='{APP}' ") and "application-debuggable" not in badging
-    assert f"versionCode='{number}'" in badging
+    # A build that didn't rebuild the TV app carries an earlier build's, with that build's versionCode.
+    code = int(re.search(r"versionCode='(\d+)'", badging).group(1))
+    assert 0 < code <= number, f"the release holds a TV app with versionCode {code}"
     f.run(f.SDK / "build-tools/36.0.0/apksigner", "verify", apk)
 
     def shell(*args):
@@ -219,7 +221,7 @@ def install(number, previous):
                 if release.parent.name.isdigit() and int(release.parent.name) <= number}
     assert installed in expected, "the TV has a Preview app this tool did not make"
     if installed == sha256(apk.read_bytes()).hexdigest():
-        print("The TV already has build", number, flush=True)
+        print("The TV already has the TV app of build", code, flush=True)
         return
     assert has_focus(shell, "launcher") or has_focus(shell, "com.google.android.apps.tv.dreamx") \
         or has_focus(shell, APP + "/"), "the TV is in use by another application"
@@ -229,10 +231,10 @@ def install(number, previous):
     path = shell("pm", "path", APP).removeprefix("package:")
     assert shell("sha256sum", path).split()[0] == sha256(apk.read_bytes()).hexdigest()
     info = shell("dumpsys", "package", APP)
-    for label in ("android.intent.category.LEANBACK_LAUNCHER", "primaryCpuAbi=armeabi-v7a", f"versionCode={number}"):
+    for label in ("android.intent.category.LEANBACK_LAUNCHER", "primaryCpuAbi=armeabi-v7a", f"versionCode={code}"):
         assert label in info, label
     assert originals == {p: shell("pm", "path", p) for p in originals}, "the regular WordPerch apps changed"
-    print(f"Updated the TV to build {number} in place; the regular apps are unchanged", flush=True)
+    print(f"Updated the TV to the TV app of build {code} in place; the regular apps are unchanged", flush=True)
 
 
 def tv(options):
