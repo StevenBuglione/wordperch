@@ -235,6 +235,55 @@ fn is_token(text: &str) -> bool {
         && !text.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
 }
 
+/// A reply with the values a server picks by the order of random IDs masked: a writer's cover in the list of writers
+/// is the book with the lowest ID (`min(book_id)`), and each server gives the books it syncs IDs of its own.
+fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value> {
+    let path = target.split('?').next().unwrap_or(target);
+    if !path.ends_with("/authors") {
+        return std::borrow::Cow::Borrowed(body);
+    }
+    let mut body = body.clone();
+    if let Some(authors) = body.get_mut("authors").and_then(Value::as_array_mut) {
+        for author in authors {
+            if let Some(cover) = author.get_mut("cover").filter(|c| c.is_string()) {
+                *cover = Value::String("<one of their books>".into());
+            }
+        }
+    }
+    std::borrow::Cow::Owned(body)
+}
+
+/// A sealed catalogue cursor (`nextCursor`): an AEAD ciphertext with a fresh nonce in unpadded base64url, so
+/// different on every server; a live one carries the prefix `live.`.
+fn is_sealed_cursor(text: &str) -> bool {
+    let sealed = text.strip_prefix("live.").unwrap_or(text);
+    sealed.len() >= 40
+        && sealed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// A request's `cursor=` value as `<cursor>` when it is a sealed one the server handed out.
+fn mask_cursor(target: &str) -> std::borrow::Cow<'_, str> {
+    let Some((path, query)) = target.split_once('?') else {
+        return target.into();
+    };
+    if !query
+        .split('&')
+        .any(|p| p.strip_prefix("cursor=").is_some_and(is_sealed_cursor))
+    {
+        return target.into();
+    }
+    let masked: Vec<&str> = query
+        .split('&')
+        .map(|p| match p.strip_prefix("cursor=") {
+            Some(c) if is_sealed_cursor(c) => "cursor=<cursor>",
+            _ => p,
+        })
+        .collect();
+    format!("{path}?{}", masked.join("&")).into()
+}
+
 /// A TV's pairing code: eight characters from an alphabet without vowels or look-alikes.
 fn is_pairing_code(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|b| b"23456789BCDFGHJKMNPQRSTVWXYZ".contains(&b))
@@ -255,6 +304,7 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
     }
     match key {
         Some("code") if is_pairing_code(text) => Some("<pairing code>".into()),
+        Some("nextCursor") if is_sealed_cursor(text) => Some("<cursor>".into()),
         _ if is_token(text) => Some("<token>".into()),
         _ => None,
     }
@@ -431,8 +481,8 @@ fn scenario_exchanges(
         });
     };
     for (x, y) in a.iter().zip(b) {
-        let target_a = normalize_text(&x.target, ids_a);
-        let target_b = normalize_text(&y.target, ids_b);
+        let target_a = normalize_text(&mask_cursor(&x.target), ids_a);
+        let target_b = normalize_text(&mask_cursor(&y.target), ids_b);
         let label = format!("{} {}", x.method, target_a);
         if (x.method.as_str(), &target_a) != (y.method.as_str(), &target_b) {
             note(format!("requests differ: {label} vs {} {target_b}", y.method));
@@ -469,8 +519,14 @@ fn scenario_exchanges(
                     .map_or_else(|| "none".to_owned(), |(n, h)| format!("{n} bytes {h:016x}"))
             ));
         }
-        let body_a = x.body.as_ref().map(|v| normalize(v, None, ids_a));
-        let body_b = y.body.as_ref().map(|v| normalize(v, None, ids_b));
+        let body_a = x
+            .body
+            .as_ref()
+            .map(|v| normalize(&chosen_by_id(&x.target, v), None, ids_a));
+        let body_b = y
+            .body
+            .as_ref()
+            .map(|v| normalize(&chosen_by_id(&y.target, v), None, ids_b));
         if body_a != body_b {
             note(format!(
                 "{label}: replies differ at {}",

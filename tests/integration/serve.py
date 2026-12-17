@@ -79,6 +79,9 @@ def server_for(kind, kotlin, env):
     if not rust.is_file():
         sys.exit("serve: set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)")
     env["WORDPERCH_KOTLIN_SERVER"] = str(kotlin)
+    # `off` gives every route back to Kotlin, for checking that the front door alone changes nothing.
+    if routes := os.environ.get("WORDPERCH_RUST_ROUTES"):
+        env["WORDPERCH_RUST_ROUTES"] = routes
     return rust, env
 
 
@@ -245,7 +248,7 @@ def main():
     # so their start-up times compare.
     os.environ.pop("WORDPERCH_TEST_SERVER", None)
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
-    with reading_server(flutter=True, owner=True, separate_libraries=True) as (wp, book, _):
+    with reading_server(flutter=True, owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         stop(wp.process)
         if arg.reader_admission == "closed":

@@ -11,12 +11,13 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 @contextmanager
 def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False,
-                   markdown=False, setup_data=None, web_root=None):
+                   markdown=False, setup_data=None, web_root=None, catalog=False):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
         if web_root is not None:
             # Preserve the current/web link across a staged reader switch.
             env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
         books.separate_libraries = separate_libraries
+        books.catalog = catalog
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
         )

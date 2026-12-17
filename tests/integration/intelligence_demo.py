@@ -60,6 +60,83 @@ KAVITA_ACCOUNTS = {
 KAVITA_ADMINS = {"synthetic-admin": "synthetic-install-0001", "synthetic-admin-moved": "synthetic-install-0002"}
 
 
+# A synthetic catalogue for the second account's "Archive" library, big enough to page, sort, search and group:
+# series 2 to 41. Only the conformance fixture turns it on; the first reader's "Stories" stays as it is.
+WRITERS = [(11, "Ana Ruiz"), (12, "Ben Okafor"), (13, "Élodie Marchand"), (14, "chen wei"), (15, "Dara Novak"),
+           (16, "Ivo Petrov"), (17, "Lena Berg"), (18, "Marta Silva")]
+GENRES = ["Fantasy", "Mystery", "Science Fiction", "History", "Poetry"]
+TITLES = ["Harbour Lights", "Harbour Lights Returns", "the quiet harbour", "Árbol de Luz", "Zebra Crossing", "Amber Road",
+          "Night Ferry", "Glass Orchard", "Copper Hill", "Salt and Cedar", "Winter Quay", "Paper Lanterns", "Ölberg",
+          "Kite Season", "Distant Bells", "Iron Meadow", "Blue Hour", "Fennel & Fog", "Moth Lantern", "River of Keys",
+          "Small Hours", "Tidewater", "Umber", "Velvet Map", "Wren's Atlas", "Yarrow", "Ash Garden", "Bramble Gate",
+          "Cinder Tales", "Dune Letters", "Echo Valley", "Fable Street", "Gull Island", "Hollow Pine", "Ivory Coast Line",
+          "Juniper", "Kestrel", "Lumen", "Marrow", "North Light"]
+
+
+def synthetic_catalog():
+    """Series 2 to 41: the first eight with several volumes (series 2 lacks volume 3), the rest one book each."""
+    series, books = [], {}
+    chapter = 1000
+    for n, title in enumerate(TITLES):
+        sid = n + 2
+        volumes = [1, 2, 4, 5] if sid == 2 else list(range(1, 4 + n % 3)) if sid < 10 else [None]
+        series.append(dict(id=sid, libraryId=2, name=title, sortName=title, created=f"2026-02-{1 + n % 28:02d}T08:00:00",
+                           lastChapterAdded="2026-03-01T00:00:00", lastFolderScanned="2026-03-01T00:00:00",
+                           wordCount=40000 * len(volumes), pages=100 * len(volumes)))
+        detail = []
+        for v, number in enumerate(volumes):
+            chapter += 1
+            writer = WRITERS[(n + v) % len(WRITERS)]
+            read = 100 if chapter % 7 == 0 else 40 if chapter % 5 == 0 else 0
+            book = dict(id=chapter, title=f"{title} {number}" if number else title, titleName="" if number else title,
+                        minNumber=number or 0, pages=100, pagesRead=read,
+                        lastReadingProgressUtc="2026-03-02T10:00:00" if read else None,
+                        summary=f"A synthetic story numbered {chapter}." if v == 0 else None,
+                        writers=[dict(id=writer[0], name=writer[1])] + ([dict(id=18, name="Marta Silva")] if n % 9 == 4 else []),
+                        genres=[dict(title=GENRES[n % len(GENRES)]), dict(title=GENRES[(n + v + 1) % len(GENRES)])],
+                        ageRating=0, releaseDate=f"{1990 + n % 30}-06-01T00:00:00", language="en", wordCount=40000 + 2000 * n,
+                        files=[dict(extension=".epub")], createdUtc=f"2026-02-{1 + (n * 3 + v) % 28:02d}T{v:02d}:30:00")
+            detail.append((number, book))
+        books[sid] = detail
+    return series, books
+
+
+def series_detail(found):
+    """Kavita's series detail: numbered books as volumes, a lone book as a loose chapter."""
+    volumes = [dict(name=str(number), minNumber=number, chapters=[book]) for number, book in found if number]
+    chapters = [book for number, book in found if not number]
+    return dict(volumes=volumes, chapters=chapters, specials=[], storylineChapters=[])
+
+
+CATALOG_SERIES, CATALOG_BOOKS = synthetic_catalog()
+# Reading lists: one with books (one of them twice, one the first library's series 1), an empty promoted one.
+READING_LISTS = [dict(id=7, title="Summer", itemCount=4, promoted=False), dict(id=8, title="Classics", itemCount=0, promoted=True),
+                 dict(id=9, title="awards", itemCount=2, promoted=False)]
+READING_ITEMS = {7: [dict(id=71, order=2, seriesId=3, chapterId=1005), dict(id=72, order=1, seriesId=2, chapterId=1001),
+                     dict(id=73, order=3, seriesId=1, chapterId=1), dict(id=74, order=4, seriesId=2, chapterId=1001)],
+                 9: [dict(id=91, order=1, seriesId=20, chapterId=CATALOG_BOOKS[20][0][1]["id"]),
+                     dict(id=92, order=2, seriesId=4, chapterId=CATALOG_BOOKS[4][1][1]["id"])]}
+
+
+def catalog_reply(path):
+    """The Archive's synthetic catalogue, or None for a path it doesn't answer."""
+    route, _, query = path.partition("?")
+    params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+    if route == "/api/Series/v2":
+        number, size = int(params.get("PageNumber", 1)), int(params.get("PageSize", 50))
+        return CATALOG_SERIES[(number - 1) * size:number * size]
+    if route == "/api/Series/series-detail" and int(params.get("seriesId", 0)) in CATALOG_BOOKS:
+        return series_detail(CATALOG_BOOKS[int(params["seriesId"])])
+    if route == "/api/Series/metadata":
+        totals = {2: 6, 3: 3, 4: 0}
+        return dict(summary=None, genres=[], releaseYear=0, writers=[], totalCount=totals.get(int(params.get("seriesId", 0)), 0))
+    if route == "/api/ReadingList/lists":
+        return READING_LISTS
+    if route == "/api/ReadingList/items":
+        return READING_ITEMS.get(int(params.get("readingListId", 0)), [])
+    return None
+
+
 class Books(BaseHTTPRequestHandler):
     # Keep connections alive across the authorization, markup and cover reads
     # that arrive together on return from a citation. Every reply has a length.
@@ -117,6 +194,8 @@ class Books(BaseHTTPRequestHandler):
         elif self.path == "/api/Account":
             body = dict(id=2 if other else 1, username="other" if other else "reader",
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
+        elif archive and getattr(self.server, "catalog", False) and catalog_reply(self.path) is not None:
+            body = catalog_reply(self.path)
         elif self.path == "/api/Library/libraries":
             body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):

@@ -66,6 +66,16 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
 }
 
 fn pair(cx: &Context<'_>) -> anyhow::Result<()> {
+    pair_tv(cx, cx.reader(), "notes-tv", "notes-tv-id")
+}
+
+/// Pairs a TV for `reader`, keeping its cookie and ID in the run's state under these names.
+pub(super) fn pair_tv(
+    cx: &Context<'_>,
+    reader: As<'_>,
+    cookie_key: &'static str,
+    id_key: &'static str,
+) -> anyhow::Result<()> {
     cx.pace("display-pairing", 4)?;
     let pending = cx
         .client
@@ -78,11 +88,11 @@ fn pair(cx: &Context<'_>) -> anyhow::Result<()> {
     let body = pending.json()?;
     let (id, code, proof) = (text(body, "id")?, text(body, "code")?, text(body, "proof")?);
     cx.client
-        .post(cx.reader(), "/api/v2/pairings/review", &json!({"code": code}))?
+        .post(reader, "/api/v2/pairings/review", &json!({"code": code}))?
         .expect(200)?;
     cx.client
         .post(
-            cx.reader(),
+            reader,
             &format!("/api/v2/pairings/{id}/approve"),
             &json!({"code": code}),
         )?
@@ -95,8 +105,8 @@ fn pair(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!({"proof": proof}),
         )?
         .expect(200)?;
-    cx.state.set("notes-tv", cookie(&exchanged, "wordperch-display")?);
-    cx.state.set("notes-tv-id", id);
+    cx.state.set(cookie_key, cookie(&exchanged, "wordperch-display")?);
+    cx.state.set(id_key, id);
     Ok(())
 }
 

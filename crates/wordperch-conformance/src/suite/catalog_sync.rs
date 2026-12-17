@@ -4,7 +4,7 @@
 use anyhow::{bail, ensure};
 use serde_json::Value;
 
-use super::{Context, Scenario};
+use super::{Context, Scenario, refused};
 use crate::client::As;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -14,14 +14,18 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     }]
 }
 
-/// The reader admitted earlier opens their books: a request queues their sync (Kotlin's), which runs, and the owner
-/// sees it done in Admin → Jobs. Their library (the stand-in's Archive) is empty, so their shelf is too.
+/// The reader admitted earlier opens a series before anything else: that request queues their sync, and their
+/// catalogue isn't ready yet, so one series or writer can't be opened and the lists of them come live from Kavita.
+/// The sync runs, and the owner sees it done in Admin → Jobs. Their shelf holds only their own library (the
+/// stand-in's Archive).
 fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         bail!("the admission scenario admitted no second reader");
     };
     // The request that queues the sync, then the run, which each server starts on its own schedule.
-    cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
+    for path in ["/api/v2/series/2", "/api/v2/authors/13"] {
+        refused(&cx.client.get(As::Cookie(&other), path)?, 503, "catalog_not_ready")?;
+    }
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 30, |reply| {
             reply.json().is_ok_and(|jobs| {
@@ -34,7 +38,9 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     // Read once more now that nothing runs, so both servers' last replies are alike.
     let shelf = cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
     ensure!(
-        shelf.json()?["books"].as_array().is_some_and(Vec::is_empty),
+        shelf.json()?["books"]
+            .as_array()
+            .is_some_and(|books| !books.is_empty() && books.iter().all(|b| b["library"] == "Archive")),
         "the new reader sees books outside their library: {}",
         shelf.json()?
     );
