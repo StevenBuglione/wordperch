@@ -2,6 +2,7 @@
 
     python3 tests/integration/serve.py --out server.json [--server kotlin|rust]
     python3 tests/integration/serve.py --out pair.json --pair kotlin,rust
+    python3 tests/integration/serve.py --out pair.json --pair kotlin,kotlin --oidc
 
 It prepares the same synthetic install as tests/integration/flutter_contract.py: the Kavita stand-in, a claimed
 installation, an owner, a reader with one prepared book and confirmed reading. It then writes a descriptor and
@@ -16,6 +17,11 @@ The descriptor (JSON):
      "book", "kavita"}
 startup_ms runs from starting the process to its first ready health check.
 Cookies are `name=value` pairs. Everything is disposable and synthetic; no real account is involved.
+
+With --oidc, one OpenID Connect stand-in (tests/integration/oidc_provider.py) serves every server, and each server
+is pointed at it as an owner does in Admin (PUT /api/v2/admin/sign-in). The descriptor then also has
+    "oidc": {"issuer", "client_id", "client_secret", "name", "admin_group", "control"}
+where `control` is the stand-in's URL for choosing the next user and minting logout tokens.
 """
 from argparse import ArgumentParser
 from pathlib import Path
@@ -34,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server  # noqa: E402
 from intelligence_demo import ROOT, stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
+from oidc_provider import TestProvider  # noqa: E402
 
 KINDS = ("kotlin", "rust")
 
@@ -88,6 +95,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
     parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER", "kotlin"))
     parser.add_argument("--pair", help="two kinds to compare, for example kotlin,rust or kotlin,kotlin")
+    parser.add_argument("--oidc", action="store_true", help="sign in through a shared OpenID Connect stand-in")
     arg = parser.parse_args()
     kinds = arg.pair.split(",") if arg.pair else [arg.server]
     if len(kinds) not in (1, 2) or any(k not in KINDS for k in kinds):
@@ -118,6 +126,7 @@ def main():
                 WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
                 WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))))
         servers, processes = [], []
+        provider = TestProvider().start() if arg.oidc else None
         try:
             for index, (kind, state, port, run_env) in enumerate(plans):
                 executable, run_env = server_for(kind, wp.server, run_env)
@@ -128,15 +137,20 @@ def main():
                 other.origin = f"http://127.0.0.1:{port}"
                 ready(other, process)
                 startup_ms = round((time.monotonic() - started) * 1000)
+                if provider:
+                    provider.register(other.origin)
+                    other.request("admin/sign-in", method="PUT", body=provider.sign_in_settings(), session=wp.owner_session)
                 servers.append(dict(describe(kind, other.origin, state, index), pid=process.pid, startup_ms=startup_ms))
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
-                "book": book, "kavita": kavita}, indent=2) + "\n")
+                "book": book, "kavita": kavita, **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")
             print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers)}; descriptor {arg.out}", flush=True)
             done.wait()
         finally:
             for process in processes:
                 stop(process)
+            if provider:
+                provider.stop()
 
 
 def describe(kind, origin, state, index):

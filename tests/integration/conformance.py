@@ -3,6 +3,7 @@
     python3 tests/integration/conformance.py                         # the suite against Kotlin
     python3 tests/integration/conformance.py --server rust           # ... against Rust
     python3 tests/integration/conformance.py --compare kotlin,rust   # both, compared reply by reply and row by row
+    python3 tests/integration/conformance.py --oidc                  # also sign in through an OpenID Connect stand-in
     python3 tests/integration/conformance.py --load 30 --workers 8   # performance numbers, as JSON
 
 It starts the servers with tests/integration/serve.py (synthetic library, Kavita stand-in, no real account), runs
@@ -38,6 +39,7 @@ def main():
     parser.add_argument("--compare", help="two kinds to compare, for example kotlin,rust")
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--oidc", action="store_true", help="add the OpenID Connect stand-in and its scenarios")
     arg = parser.parse_args()
     if arg.compare and arg.load:
         parser.error("--compare and --load are separate runs")
@@ -51,6 +53,7 @@ def main():
         descriptor = Path(tmp) / "servers.json"
         serve = [sys.executable, str(ROOT / "tests/integration/serve.py"), "--out", str(descriptor)]
         serve += ["--pair", arg.compare] if arg.compare else ["--server", arg.server]
+        serve += ["--oidc"] if arg.oidc else []
         server = subprocess.Popen(serve, stdin=subprocess.PIPE, cwd=ROOT)
         try:
             deadline = time.monotonic() + 600
