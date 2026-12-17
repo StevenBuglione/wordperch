@@ -1,6 +1,8 @@
 import 'lending.dart';
 import 'dart:typed_data';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show SignInRequest;
 
 class ReaderIdentity {
   ReaderIdentity.fromJson(Json data)
@@ -19,7 +21,7 @@ class Accounts {
   const Accounts(this.api);
   final Api api;
   Future<String> status() async =>
-      (await api.get(Operation.setupStatus))['state'] as String;
+      (await ApiCalls(api).setupStatus()).state.wire;
   Future<ReaderIdentity> me() async =>
       ReaderIdentity.fromJson(await api.get(Operation.currentOwner));
   Future<ReaderIdentity> signIn({
@@ -30,12 +32,12 @@ class Accounts {
   }) async => ReaderIdentity.fromJson(
     await api.get(
       Operation.signInKavita,
-      body: {
-        'key': key.trim(),
-        'username': ?username?.trim(),
-        'password': ?password,
-        'invitation': ?invitation,
-      },
+      body: SignInRequest(
+        key: key.trim(),
+        username: username?.trim(),
+        password: password,
+        invitation: invitation,
+      ).toJson(),
     ),
   );
   Future<void> signOut() => api.signOut();

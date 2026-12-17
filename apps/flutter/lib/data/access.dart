@@ -1,5 +1,7 @@
 import 'sign_in_result.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show ClaimRequest;
 import 'catalog.dart';
 
 class Access {
@@ -36,9 +38,8 @@ class Access {
   }
 
   Future<void> claim(String name, String code) async {
-    await api.call(
-      Operation.claimInstallation,
-      body: {'name': name.trim(), 'code': code.trim()},
+    await ApiCalls(api).claimInstallation(
+      body: ClaimRequest(name_: name.trim(), code: code.trim()),
     );
   }
 
@@ -47,9 +48,10 @@ class Access {
     if (needsOwner) {
       return Entrance(form: browser ? AccessForm.claim : AccessForm.wait);
     }
-    final caps = await api.get(Operation.capabilities);
+    final calls = ApiCalls(api);
+    final caps = await calls.capabilities();
     final admin = await owner() != null;
-    if (caps['libraryConfigured'] != true) {
+    if (!caps.libraryConfigured) {
       return Entrance(
         form: !browser
             ? AccessForm.wait
@@ -59,13 +61,13 @@ class Access {
         admin: admin,
       );
     }
-    final methods = await api.get(Operation.signInMethods);
-    final enabled = methods['kavita'] != false;
+    final methods = await calls.signInMethods();
+    final enabled = methods.kavita != false;
     return Entrance(
       form: enabled ? AccessForm.password : AccessForm.external,
       admin: admin,
       kavita: enabled,
-      oidc: (methods['oidc'] as Json?)?['name'] as String?,
+      oidc: methods.oidc?.name_,
     );
   }
 
