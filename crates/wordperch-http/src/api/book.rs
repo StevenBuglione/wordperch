@@ -13,7 +13,7 @@
 //! library, with no download check, no offline confirmation and no reading on while Kavita is down.
 //!
 //! A book another reader lent this one goes to Kotlin before anything is written for it: its access is the lender's
-//! (`withLoan`). Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
+//! (`withLoan`). [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
 //! (`LibraryWiring.shared` is `NONE`), so only the active library's copy is read here.
 
 use std::sync::Arc;
@@ -34,6 +34,16 @@ const WHOLE_SERIES: &str = "0";
 
 /// How long a confirmation of offline access holds before the next one is written (`rememberAccess`).
 const REMEMBER_SECONDS: i64 = 600;
+
+/// How much of the reader's access a route needs.
+#[derive(Clone, Copy)]
+enum Access {
+    /// `withBook`: the reader may open the book through the library.
+    Open,
+    /// `withReadableBook`: they may also download it, which confirms their offline access; with `live`, Kavita's own
+    /// reader's place is read too.
+    Read { live: bool },
+}
 
 /// What a route may use once the reader may read the edition's book.
 pub(super) struct Opened {
@@ -115,28 +125,43 @@ pub(super) async fn in_edition<T: Send + 'static>(
         .await?)
 }
 
-/// What a check of the reader's access to a book is for.
-#[derive(Clone, Copy)]
-enum Access {
-    /// `withReadableBook`: reading it, which needs downloads and confirms offline access; with `live`, Kavita's own
-    /// reader's place is read too.
-    Read { live: bool },
-    /// `withBook`'s own check: opening it, as a TV or the phone's remote asks to.
-    Open,
-}
-
-/// Kotlin's plain `withBook(grant, book) {}`: whether the reader may open `book` through the active library now.
+/// Kotlin's `withBook` with no action, for a reader who holds no loan of `book`: a borrowed book's access is the
+/// lender's, and goes to Kotlin before anything is written for it.
 pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
         return Err(Stop::Forward);
     }
+    open_loan(api, reader, book).await?;
     own_book(api, reader, book, Access::Open).await.map(|_| ())
+}
+
+/// `opensOwn`: whether the reader opens `book` through their own access, not a loan (`ownBook`, with no loans
+/// read). Only `book_not_found` is a no; any other refusal stands.
+pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<bool, Stop> {
+    match own_book(api, reader, book, Access::Open).await {
+        Ok(_) => Ok(true),
+        Err(Stop::Fail(Error::Failure("book_not_found"))) => Ok(false),
+        Err(other) => Err(other),
+    }
+}
+
+/// `Loans.open` in `withBook`: past-due loans end first, any reader's. A loan made since the caller looked is the
+/// lender's access, in Kotlin.
+async fn open_loan(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    let loan = api
+        .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
+        .await?;
+    if loan.is_some() { Err(Stop::Forward) } else { Ok(()) }
 }
 
 /// `withReadableBook`: [`own_book`], then the reader's offline access to the book follows the library's answer.
 async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
-    let opened = own_book(api, reader, book, Access::Read { live }).await;
+    let opened = match open_loan(api, reader, book).await {
+        Ok(()) => own_book(api, reader, book, Access::Read { live }).await,
+        Err(stop) => Err(stop),
+    };
     if let Err(Stop::Fail(Error::Failure(code))) = &opened
         && offline::REFUSALS.contains(code)
     {
@@ -145,30 +170,25 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
     opened
 }
 
-/// `withBook` and `ownBook` for the active library's copy, then `ownCopy`'s checks, `withReadableBook`'s action when
-/// reading, and `ownCopy`'s closing `stillCurrent`.
+/// `ownBook` for the active library's copy, then `ownCopy`'s checks, the action `access` asks for and `ownCopy`'s
+/// closing `stillCurrent`.
 async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -> Result<Opened, Stop> {
-    let (p, b, c) = (reader.grant.id.clone(), book.to_owned(), reader.connection.clone());
+    let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
-            // `Loans.open` ends past-due loans first.
-            if store.write(|tx| loans::open(tx, &p, &b, now()))?.is_some() {
-                return Ok(None);
-            }
             store.read(|db| {
                 let Some(copy) = copies::of(db, &c, &b)? else {
-                    return Ok(Some(None));
+                    return Ok(None);
                 };
                 let listed = match query::book_by_copy(db, &b, &copy.id)? {
                     Some(listed) => Some(listed),
                     None => query::book(db, &c, &b)?,
                 };
-                Ok(Some(Some((copy, listed))))
+                Ok(Some((copy, listed)))
             })
         })
         .await?;
-    // A loan made since the read before: the lender's access, in Kotlin.
-    let (copy, listed) = found.ok_or(Stop::Forward)?.ok_or_else(hidden)?;
+    let (copy, listed) = found.ok_or_else(hidden)?;
     let series = copy.series.clone();
     let reached = with_upstream_and(
         api,

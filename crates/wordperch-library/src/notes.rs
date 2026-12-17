@@ -2,8 +2,8 @@
 //! note whose passage a new file lost, leaving it unplaced, and dropping a TV's draft (Kotlin `ReaderNoteStore`,
 //! `NoteSuggestionStore.revisions`/`restore`, `NoteCarryOver.place`/`leave`, `Library.newestEdition`).
 //!
-//! Making a note stays in Kotlin: it may prepare the book first. Every function here takes the caller's
-//! transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
+//! Making a note or a TV's draft is here too ([`insert`], [`save_draft`]); the caller has found the edition first,
+//! which Kotlin may prepare (M6). Every function here takes the caller's transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
 //! deleting a note removes its reviews through the foreign keys, so the connection must have them on.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -573,4 +573,404 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
         })
     })?
     .collect()
+}
+
+/// `ReaderNoteInput`, read as strictly as Kotlin's `Json` reads it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+    pub quote: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default)]
+    pub chapter: Option<i32>,
+    /// Chosen by the device, so a note saved again after a lost reply is kept once.
+    #[serde(default)]
+    pub id: Option<String>,
+}
+
+/// Kotlin's `noteId`: a UUID in lower-case hex.
+fn note_id(id: &str) -> bool {
+    let parts: Vec<&str> = id.split('-').collect();
+    parts.len() == 5
+        && parts
+            .iter()
+            .zip([8, 4, 4, 4, 12])
+            .all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
+
+/// `ReaderNoteStore.validate`: a passage of 1 to 20,000 units in a section named in at most 1,024, a quote, words of
+/// at most 8,000 and no NUL; `invalid_note` otherwise.
+pub fn validate(input: &Input) -> Result<()> {
+    let span_ok = input.start >= 0 && input.end > input.start && input.end - input.start <= 20_000;
+    let ok = (1..=1024).contains(&kotlin::utf16_len(&input.href))
+        && span_ok
+        && !kotlin::is_blank(&input.quote)
+        && kotlin::utf16_len(&input.quote) <= 4000
+        && kotlin::utf16_len(&input.body) <= 8000
+        && !input.body.contains('\0')
+        && !input.quote.contains('\0')
+        && input.id.as_deref().is_none_or(note_id);
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::Failure("invalid_note"))
+    }
+}
+
+/// How long a section of an edition is, in UTF-16 units; `None` when the edition hasn't it (`sectionLength`).
+pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<usize>> {
+    Ok(section(db, edition, href)?.map(|text| kotlin::utf16_len(&text)))
+}
+
+/// The edition a reader's new note or bookmark goes on (`loadEditionSummaries`' choice): the one with their saved
+/// place, else the newest. `None` when the book has no edition yet, which Kotlin would prepare.
+pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row(
+        "SELECT e.id FROM reading_edition e
+         LEFT JOIN edition_metadata m ON m.edition_id = e.id
+         LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
+         WHERE e.series_id = ?
+         ORDER BY (c.revision IS NOT NULL) DESC, e.rowid DESC
+         LIMIT 1",
+        [principal, book],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
+/// Whether the book has any edition at all, anyone's.
+pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {
+    Ok(db
+        .query_row(
+            "SELECT 1 FROM reading_edition WHERE series_id=? LIMIT 1",
+            [book],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Saves a new note on `edition` (`ReaderNoteStore.insert`). An ID the reader used already answers with that note;
+/// another reader's is `invalid_note`; one a merge took in answers with the note it went into. A note saved with a
+/// draft's ID finishes the draft. Automations hear of it, unless the book is private.
+pub fn insert(db: &Connection, principal: &str, book: &str, edition: &str, input: &Input, now: i64) -> Result<Note> {
+    if let Some(id) = &input.id {
+        let owner: Option<String> = db
+            .query_row("SELECT principal_id FROM reader_note WHERE id=?", [id], |r| r.get(0))
+            .optional()?;
+        if owner.as_deref() == Some(principal) {
+            let stored = db.query_row(&format!("SELECT {COLUMNS} FROM reader_note WHERE id=?"), [id], read)?;
+            return Ok(stored.0);
+        }
+        if owner.is_some() {
+            return Err(Error::Failure("invalid_note"));
+        }
+        let into: Option<String> = db
+            .query_row(
+                "SELECT into_id FROM reader_note_absorbed WHERE id=? AND principal_id=?",
+                [id, principal],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(into) = into
+            && let Some((found, _)) = one(db, principal, &into)?
+        {
+            return Ok(found);
+        }
+    }
+    let id = match &input.id {
+        Some(id) => id.clone(),
+        None => wordperch_accounts::uuid()?,
+    };
+    discard_draft(db, principal, &id)?;
+    let (quote, body) = (kotlin::trim(&input.quote), kotlin::trim(&input.body));
+    db.execute(
+        "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, now, now],
+    )?;
+    let kind = if kotlin::is_blank(&input.body) {
+        crate::events::HIGHLIGHT_CREATED
+    } else {
+        crate::events::NOTE_CREATED
+    };
+    let data = serde_json::json!({ "note": id }).to_string();
+    crate::events::emit(db, principal, kind, &id, book, &data, now)?;
+    Ok(Note {
+        id,
+        book_id: book.to_owned(),
+        href: input.href.clone(),
+        start: input.start,
+        end: input.end,
+        quote: quote.to_owned(),
+        body: body.to_owned(),
+        chapter: input.chapter,
+        created_at: now,
+        updated_at: now,
+        placement: None,
+        revision: 1,
+    })
+}
+
+const DRAFT_COLUMNS: &str =
+    "id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at";
+
+fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
+    Ok(Draft {
+        id: r.get(0)?,
+        book_id: r.get(1)?,
+        href: r.get(2)?,
+        start: r.get(3)?,
+        end: r.get(4)?,
+        quote: r.get(5)?,
+        body: r.get(6)?,
+        chapter: r.get(7)?,
+        from_device: r.get(8)?,
+        created_at: r.get(9)?,
+    })
+}
+
+/// Keeps a note a TV heard for the reader to finish elsewhere (`ReaderNoteStore.saveDraft`). Its ID is the note's to
+/// be: sending it again keeps one draft, and a note saved already ends it. Another reader's ID is `invalid_note`.
+pub fn save_draft(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+    input: &Input,
+    device: Option<&str>,
+    now: i64,
+) -> Result<Draft> {
+    let id = input.id.as_deref().ok_or(Error::Failure("invalid_note"))?;
+    let owner_of = |table: &str| -> rusqlite::Result<Option<String>> {
+        db.query_row(&format!("SELECT principal_id FROM {table} WHERE id=?"), [id], |r| {
+            r.get(0)
+        })
+        .optional()
+    };
+    let note = owner_of("reader_note")?;
+    if note.as_deref().is_some_and(|n| n != principal) {
+        return Err(Error::Failure("invalid_note"));
+    }
+    let owner = owner_of("note_draft")?;
+    if owner.as_deref().is_some_and(|o| o != principal) {
+        return Err(Error::Failure("invalid_note"));
+    }
+    let (quote, body) = (kotlin::trim(&input.quote), kotlin::trim(&input.body));
+    if note.is_none() && owner.is_none() {
+        db.execute(
+            "INSERT INTO note_draft(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, device, now],
+        )?;
+    }
+    let stored = db
+        .query_row(
+            &format!("SELECT {DRAFT_COLUMNS} FROM note_draft WHERE id=? AND principal_id=?"),
+            [id, principal],
+            draft,
+        )
+        .optional()?;
+    Ok(stored.unwrap_or_else(|| Draft {
+        id: id.to_owned(),
+        book_id: book.to_owned(),
+        href: input.href.clone(),
+        start: input.start,
+        end: input.end,
+        quote: quote.to_owned(),
+        body: body.to_owned(),
+        chapter: input.chapter,
+        from_device: device.map(str::to_owned),
+        created_at: now,
+    }))
+}
+
+/// `NoteSpot`: where a note could go in the book's new text, and that text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Spot {
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+    pub text: String,
+    pub chapter: Option<i32>,
+}
+
+/// `NoteReview`: a note whose passage the book's new file lost, with the closest spot found.
+#[derive(Debug, Clone, Serialize)]
+pub struct Review {
+    pub note: Note,
+    pub spot: Option<Spot>,
+}
+
+/// An edition's sections in spine order, as UTF-16 text (`NoteCarryOver.texts`).
+fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u16>)>> {
+    let rows = db
+        .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    // `buildMap { put(…) }`: a section listed twice keeps its first place and its last text.
+    let mut out: Vec<(String, Vec<u16>)> = Vec::new();
+    for (href, text) in rows {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        match out.iter_mut().find(|(h, _)| *h == href) {
+            Some(entry) => entry.1 = units,
+            None => out.push((href, units)),
+        }
+    }
+    Ok(out)
+}
+
+/// Every place `quote` starts in `text`, in order (`String.indexOf` repeated one unit on).
+fn occurrences(text: &[u16], quote: &[u16]) -> Vec<usize> {
+    if quote.is_empty() || quote.len() > text.len() {
+        return Vec::new();
+    }
+    (0..=text.len() - quote.len())
+        .filter(|&at| text[at..at + quote.len()] == *quote)
+        .collect()
+}
+
+fn unit_is_whitespace(unit: u16) -> bool {
+    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+}
+
+/// `NoteCarryOver.suggest`: the longest opening of the passage (at least 24 units, at most 160) found in the new
+/// text, in its own section nearest the old place, else the one place in the book it occurs; spanning about as much
+/// as the old passage did, ending on a whole word, never past its paragraph. The spot's chapter is the caller's.
+fn suggest(texts: &[(String, Vec<u16>)], href: &str, start: i32, quote: &str) -> Option<Spot> {
+    let q: Vec<u16> = kotlin::trim(quote).encode_utf16().collect();
+    if q.len() < 24 {
+        return None;
+    }
+    let mut size = q.len().min(160);
+    while size >= 24 {
+        let head = &q[..size];
+        let near = texts.iter().find(|(h, _)| h == href).and_then(|(_, t)| {
+            // `minByOrNull`: the first of the nearest.
+            let mut best: Option<usize> = None;
+            for at in occurrences(t, head) {
+                let distance = |a: usize| (i64::try_from(a).unwrap_or(i64::MAX) - i64::from(start)).abs();
+                if best.is_none_or(|b| distance(at) < distance(b)) {
+                    best = Some(at);
+                }
+            }
+            best.map(|at| (href.to_owned(), at))
+        });
+        let found = near.or_else(|| {
+            let all: Vec<(String, usize)> = texts
+                .iter()
+                .flat_map(|(h, t)| occurrences(t, head).into_iter().map(|at| (h.clone(), at)))
+                .collect();
+            (all.len() == 1).then(|| all[0].clone())
+        });
+        if let Some((found_href, at)) = found {
+            return Some(spot_at(texts, found_href, at, q.len(), size));
+        }
+        size = size * 2 / 3;
+    }
+    None
+}
+
+/// The spot `suggest` found at `at`, as long as a quote of `length` units, its opening `head` units long.
+fn spot_at(texts: &[(String, Vec<u16>)], href: String, at: usize, length: usize, head: usize) -> Spot {
+    let text = texts
+        .iter()
+        .find(|(h, _)| *h == href)
+        .map_or(&[][..], |(_, t)| t.as_slice());
+    let mut end = text.len().min(at + length);
+    if let Some(newline) = text[at..].iter().position(|&u| u == u16::from(b'\n')).map(|p| p + at)
+        && newline > at
+        && newline < end
+    {
+        end = newline;
+    }
+    if end < text.len() && kotlin::unit_is_letter_or_digit(text[end]) {
+        let space = text[..=end].iter().rposition(|&u| u == u16::from(b' '));
+        if let Some(space) = space
+            && space > at + head / 2
+        {
+            end = space;
+        }
+    }
+    while end > at && unit_is_whitespace(text[end - 1]) {
+        end -= 1;
+    }
+    Spot {
+        href,
+        start: i32::try_from(at).unwrap_or(i32::MAX),
+        end: i32::try_from(end).unwrap_or(i32::MAX),
+        text: kotlin::from_units(&text[at..end]),
+        chapter: None,
+    }
+}
+
+/// `NoteCarryOver.reviews`: the reader's notes on `book` waiting for review, each with the closest spot in
+/// `edition` and that spot's chapter.
+pub fn reviews(db: &Connection, principal: &str, book: &str, edition: &str) -> rusqlite::Result<Vec<Review>> {
+    let waiting: Vec<Note> = for_book(db, principal, book)?
+        .into_iter()
+        .filter(|n| n.placement.as_deref() == Some("review"))
+        .collect();
+    if waiting.is_empty() {
+        return Ok(Vec::new());
+    }
+    let texts = texts(db, edition)?;
+    let mut out = Vec::with_capacity(waiting.len());
+    for note in waiting {
+        let spot = match suggest(&texts, &note.href, note.start, &note.quote) {
+            Some(mut spot) => {
+                spot.chapter = chapter(db, edition, &spot.href)?;
+                Some(spot)
+            }
+            None => None,
+        };
+        out.push(Review { note, spot });
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(sections: &[(&str, &str)]) -> Vec<(String, Vec<u16>)> {
+        sections
+            .iter()
+            .map(|(h, t)| ((*h).to_owned(), t.encode_utf16().collect()))
+            .collect()
+    }
+
+    #[test]
+    fn a_changed_passage_is_found_by_its_opening_and_ends_on_a_word() {
+        let book = texts(&[(
+            "a.xhtml",
+            "Intro.\nThe quick brown fox jumps over the lazy cat near the stream bank.\nNext",
+        )]);
+        let quote = "The quick brown fox jumps over the lazy dog near the river";
+        let spot = suggest(&book, "a.xhtml", 7, quote).expect("a spot");
+        assert_eq!((spot.start, spot.end), (7, 59));
+        assert_eq!(spot.text, "The quick brown fox jumps over the lazy cat near the");
+    }
+
+    #[test]
+    fn a_short_quote_or_an_opening_found_twice_elsewhere_has_no_spot() {
+        let book = texts(&[
+            ("a.xhtml", "Nothing like it here."),
+            ("b.xhtml", "Mara left the old iron key by the door."),
+            ("c.xhtml", "Mara left the old iron key by the door."),
+        ]);
+        assert!(suggest(&book, "a.xhtml", 0, "Mara left the key").is_none());
+        assert!(suggest(&book, "a.xhtml", 0, "Mara left the old iron key by the door.").is_none());
+        let once = suggest(&book[..2], "a.xhtml", 0, "Mara left the old iron key by the door.").expect("a spot");
+        assert_eq!((once.href.as_str(), once.start, once.end), ("b.xhtml", 0, 39));
+    }
 }

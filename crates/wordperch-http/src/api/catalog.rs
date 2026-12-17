@@ -133,6 +133,9 @@ pub(super) struct Reader {
     pub(super) connection: String,
     /// The paired TV's ID, for a TV's request.
     pub(super) device: Option<String>,
+    /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
+    /// holds their key's fence, and nothing else of it is read.
+    pub(super) scheduled: bool,
 }
 
 /// Kotlin's `grant(token)` (renewing the session) or `displayGrant(token)`.
@@ -159,6 +162,35 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
                     linked,
                     connection,
                     device,
+                    scheduled: false,
+                })
+            })
+        })
+        .await?)
+}
+
+/// `grantForSchedule`: the active reader `principal`, found without a session, or `sign_in_required`.
+pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader, Stop> {
+    let p = principal.to_owned();
+    Ok(api
+        .db(move |store| {
+            store.read(|db| {
+                let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                let linked = upstream::scheduled(db, &p, &connection)?;
+                let grant = Grant {
+                    id: linked.id.clone(),
+                    name: linked.name.clone(),
+                    digest: [0; 32],
+                    fence: linked.fence.clone(),
+                    renew: false,
+                    display: false,
+                };
+                Ok(Reader {
+                    grant,
+                    linked,
+                    connection,
+                    device: None,
+                    scheduled: true,
                 })
             })
         })
@@ -294,8 +326,17 @@ async fn reach(
             reader.connection.clone(),
             account.created_at.clone(),
         );
-        api.db(move |store| store.write(|tx| upstream::keep_created_for(tx, &g, &l, &c, &created, now())))
-            .await?;
+        let scheduled = reader.scheduled;
+        api.db(move |store| {
+            store.write(|tx| {
+                if scheduled {
+                    upstream::keep_created(tx, &l, &c, &created)
+                } else {
+                    upstream::keep_created_for(tx, &g, &l, &c, &created, now())
+                }
+            })
+        })
+        .await?;
     }
     let p = linked.id.clone();
     let mut listed: Vec<(String, String)> = Vec::new();
@@ -367,9 +408,22 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
 
 /// Whether the reader is still signed in the same way, read on its own (`stillCurrent`).
 pub(super) async fn current(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
-    let (g, c) = (reader.grant.clone(), reader.connection.clone());
+    let (g, l, c, scheduled) = (
+        reader.grant.clone(),
+        reader.linked.clone(),
+        reader.connection.clone(),
+        reader.scheduled,
+    );
     let still = api
-        .db(move |store| store.read(|db| reader::still_current(db, &g, &c, now())))
+        .db(move |store| {
+            store.read(|db| {
+                if scheduled {
+                    upstream::still_current(db, &l, &c)
+                } else {
+                    reader::still_current(db, &g, &c, now())
+                }
+            })
+        })
         .await?;
     if still {
         Ok(())

@@ -124,7 +124,7 @@ fn unpair(cx: &Context<'_>) -> anyhow::Result<()> {
 
 /// Refusals for who is asking: nobody signed in, a forged cookie, and a well-formed one nobody issued, of the
 /// reader's kind or a TV's.
-fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
+pub(super) fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
     let name = if path.starts_with("/api/v2/display/") {
         "wordperch-display"
     } else {
@@ -145,7 +145,7 @@ fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value
 }
 
 /// A request from a page elsewhere.
-fn untrusted(cx: &Context<'_>, method: Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
+pub(super) fn untrusted(cx: &Context<'_>, method: Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
     refused(
         &cx.client.send(method, cx.reader(), path, body, &[NO_ORIGIN])?,
         403,

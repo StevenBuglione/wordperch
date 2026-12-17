@@ -329,12 +329,14 @@ final class ApiCalls {
     await api.call(Operation.readerReorderUpNext, body: body.toJson(), reader: reader);
   }
 
-  Future<void> readerAddToList({required String id, required ReadingListAdd body, String? reader}) async {
-    await api.call(Operation.readerAddToList, path: {'id': id}, body: body.toJson(), reader: reader);
+  Future<ReadingLists> readerAddToList({required String id, required ReadingListAdd body, String? reader}) async {
+    final reply = await api.call(Operation.readerAddToList, path: {'id': id}, body: body.toJson(), reader: reader);
+    return _decode(() => ReadingLists.fromJson(_json(reply) as Json));
   }
 
-  Future<void> readerRemoveFromList({required String id, required String list, String? reader}) async {
-    await api.call(Operation.readerRemoveFromList, path: {'id': id, 'list': list}, reader: reader);
+  Future<ReadingLists> readerRemoveFromList({required String id, required String list, String? reader}) async {
+    final reply = await api.call(Operation.readerRemoveFromList, path: {'id': id, 'list': list}, reader: reader);
+    return _decode(() => ReadingLists.fromJson(_json(reply) as Json));
   }
 
   Future<AiConnections> listAiConnections({String? reader}) async {
@@ -2111,6 +2113,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerMarkBook, 200) => BookMarks.fromJson(json as Json),
     (Operation.readerReadingLists, 200) => ReadingLists.fromJson(json as Json),
     (Operation.readerReadingList, 200) => ReadingListDetail.fromJson(json as Json),
+    (Operation.readerAddToList, 200) => ReadingLists.fromJson(json as Json),
+    (Operation.readerRemoveFromList, 200) => ReadingLists.fromJson(json as Json),
     (Operation.listAiConnections, 200) => AiConnections.fromJson(json as Json),
     (Operation.getVoiceAvailability, 200) => VoiceAvailability.fromJson(json as Json),
     (Operation.disconnectAiProvider, 200) => AiDisconnected.fromJson(json as Json),
@@ -2257,7 +2261,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.listDisplayCredentials, 200) => CredentialList.fromJson(json as Json),
     (Operation.displayNextIssue, 200) => NextIssue.fromJson(json as Json),
     (Operation.displayBookNotes, 200) => ReaderNotes.fromJson(json as Json),
-    (Operation.postDisplayBooksIdNotes, 200) => ReaderNote.fromJson(json as Json),
+    (Operation.postDisplayBooksIdNotes, 201) => ReaderNote.fromJson(json as Json),
     (Operation.postDisplayBooksIdNoteDrafts, 201) => NoteDraft.fromJson(json as Json),
     (Operation.postDisplayBooksIdReadToPlace, 200) => ReadingReach.fromJson(json as Json),
     (Operation.postDisplayBooksIdOpen, 200) => DisplayBookOpen.fromJson(json as Json),

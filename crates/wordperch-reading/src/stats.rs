@@ -365,6 +365,77 @@ pub fn goals(db: &Connection, principal: &str) -> rusqlite::Result<Goals> {
         .unwrap_or_default())
 }
 
+/// The earliest finish a reader may enter: 1900-01-01 (`ReadingStatsStore.EARLIEST_FINISH`).
+pub const EARLIEST_FINISH: i64 = -2_208_988_800;
+
+/// `FinishChange`: a book's finish to add (`to`), move (`at` to `to`) or remove (`at`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct FinishChange {
+    pub book_id: String,
+    #[serde(default)]
+    pub at: Option<i64>,
+    #[serde(default)]
+    pub to: Option<i64>,
+}
+
+impl FinishChange {
+    /// A book ID of 1 to 200 units, and a finish to change.
+    pub fn valid(&self) -> bool {
+        (1..=200).contains(&wordperch_domain::kotlin::utf16_len(&self.book_id))
+            && (self.at.is_some() || self.to.is_some())
+    }
+}
+
+/// Corrects one of a book's finish dates (`ReadingStatsStore.changeFinish`); the book's finishes after it, oldest
+/// first. A date entered for today may be a little ahead of now: it counts as now.
+pub fn change_finish(db: &Connection, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>> {
+    let at = change.at;
+    let to = change
+        .to
+        .map(|t| if (now..=now + 86_400).contains(&t) { now } else { t });
+    if !change.valid() || to.is_some_and(|t| !(EARLIEST_FINISH..=now).contains(&t)) {
+        return Err(Error::Failure("invalid_finish"));
+    }
+    let has = |at: i64| -> rusqlite::Result<bool> {
+        Ok(db
+            .query_row(
+                "SELECT 1 FROM reader_finish_event WHERE principal_id=? AND book_id=? AND at=?",
+                params![principal, change.book_id, at],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    };
+    if let Some(at) = at
+        && !has(at)?
+    {
+        return Err(Error::Failure("invalid_finish"));
+    }
+    if let Some(to) = to
+        && Some(to) != at
+        && has(to)?
+    {
+        return Err(Error::Failure("finish_exists"));
+    }
+    if let Some(at) = at {
+        db.execute(
+            "DELETE FROM reader_finish_event WHERE principal_id=? AND book_id=? AND at=?",
+            params![principal, change.book_id, at],
+        )?;
+    }
+    if let Some(to) = to {
+        db.execute(
+            "INSERT INTO reader_finish_event(principal_id, book_id, at, source) VALUES(?,?,?,'reader')",
+            params![principal, change.book_id, to],
+        )?;
+    }
+    Ok(db
+        .prepare("SELECT at FROM reader_finish_event WHERE principal_id=? AND book_id=? ORDER BY at")?
+        .query_map(params![principal, change.book_id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 /// Sets or clears the reader's goals, if they are still the ones the reader saw.
 pub fn set_goals(db: &Connection, principal: &str, change: &GoalsChange, now: i64) -> Result<Goals> {
     if !change.valid() {

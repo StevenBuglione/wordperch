@@ -10,6 +10,7 @@
 
 mod admission;
 mod annotations;
+mod books;
 mod catalog;
 mod catalog_sync;
 mod export;
@@ -209,6 +210,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(keys::scenarios());
     all.extend(settings::scenarios());
     all.extend(annotations::scenarios());
+    all.extend(books::scenarios());
     all.extend(reading::scenarios());
     all.extend(stored::scenarios());
     all.extend(tv::scenarios());

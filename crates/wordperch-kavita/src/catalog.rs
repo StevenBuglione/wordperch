@@ -391,6 +391,75 @@ impl Kavita {
         Ok(items.into_iter().map(|Obj(i)| i).collect())
     }
 
+    /// Makes a reading list named `title` for the account (`Kavita.createReadingList`).
+    ///
+    /// # Errors
+    /// The contract's code for what went wrong.
+    pub async fn create_reading_list(&self, key: &str, title: &str) -> Result<ReadingList, Failure> {
+        let body = serde_json::json!({ "title": title }).to_string();
+        let Obj(list): Obj<ReadingList> = reply(
+            self.http
+                .post(self.endpoint("ReadingList/create"))
+                .header("x-api-key", key)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body)
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(list)
+    }
+
+    /// Adds one book of a series (`chapter`) or a whole series to reading list `list` (`Kavita.addToReadingList`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else what Kavita's status says.
+    pub async fn add_to_reading_list(
+        &self,
+        key: &str,
+        list: &str,
+        series: &str,
+        chapter: Option<&str>,
+    ) -> Result<(), Failure> {
+        let (list, series) = (id(list)?, id(series)?);
+        let (route, body) = match chapter.map(id).transpose()? {
+            Some(chapter) => (
+                "ReadingList/update-by-chapter",
+                format!(r#"{{"readingListId":{list},"seriesId":{series},"chapterId":{chapter}}}"#),
+            ),
+            None => (
+                "ReadingList/update-by-series",
+                format!(r#"{{"readingListId":{list},"seriesId":{series}}}"#),
+            ),
+        };
+        accepted(
+            self.http
+                .post(self.endpoint(route))
+                .header("x-api-key", key)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body)
+                .send()
+                .await,
+        )
+    }
+
+    /// Takes item `item` off reading list `list` (`Kavita.removeFromReadingList`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else what Kavita's status says.
+    pub async fn remove_from_reading_list(&self, key: &str, list: &str, item: &str) -> Result<(), Failure> {
+        let (list, item) = (id(list)?, id(item)?);
+        accepted(
+            self.http
+                .post(self.endpoint("ReadingList/delete-item"))
+                .header("x-api-key", key)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(format!(r#"{{"readingListId":{list},"readingListItemId":{item}}}"#))
+                .send()
+                .await,
+        )
+    }
+
     /// A series' expected number of books from its metadata, such as a comic's `ComicInfo` Count; `None` when
     /// Kavita doesn't know it (`Kavita.metadata` and `seriesMetadata(...).totalCount`).
     ///
@@ -593,6 +662,21 @@ fn book(c: DetailChapter, number: Option<f64>, volume_name: Option<String>) -> B
         formats: c.files.into_iter().map(|f| f.0.extension.unwrap_or_default()).collect(),
         created_at: c.created_utc.or(c.created),
         tags: c.tags.into_iter().filter_map(|t| t.0.text()).collect(),
+    }
+}
+
+/// `Kavita.accepted`: only the status counts. Any failure to exchange, a redirect included, is an unavailable
+/// upstream; the body isn't read.
+fn accepted(sent: reqwest::Result<reqwest::Response>) -> Result<(), Failure> {
+    let Ok(response) = sent else {
+        return Err(Failure("upstream_unavailable"));
+    };
+    match response.status().as_u16() {
+        200 | 204 => Ok(()),
+        401 => Err(Failure("upstream_key_rejected")),
+        403 => Err(Failure("upstream_access_denied")),
+        404 => Err(Failure("upstream_not_found")),
+        _ => Err(Failure("upstream_unavailable")),
     }
 }
 

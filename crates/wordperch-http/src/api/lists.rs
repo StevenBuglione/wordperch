@@ -40,7 +40,7 @@ fn readable(parts: &Parts) -> Result<(), Stop> {
 }
 
 /// `ReadingListItem.isBook`: the same series and, for a book in a series of several, the same chapter.
-fn is_book(item: &ReadingListItem, series: &str, chapter: &str) -> bool {
+pub(super) fn is_book(item: &ReadingListItem, series: &str, chapter: &str) -> bool {
     item.series_id.to_string() == series && (chapter == WHOLE_SERIES || item.chapter_id.to_string() == chapter)
 }
 
@@ -86,22 +86,30 @@ pub(super) async fn reading_lists(api: &Arc<Api>, parts: &Parts, display: bool) 
     let book = bounded(parts, "book", 64);
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
+    summaries(api, &reader, book).await
+}
+
+/// `upstreamOf`: the series and book of `book`'s copy in the active library, as Kavita knows it.
+pub(super) async fn upstream_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<(String, String), Stop> {
+    let c = reader.connection.clone();
+    let copy = api
+        .db(move |store| store.read(|db| Ok(copies::of(db, &c, &book)?)))
+        .await?
+        .ok_or(Stop::Fail(Error::Failure("book_not_found")))?;
+    Ok((copy.series, copy.chapter))
+}
+
+/// `readingLists(token, book)` once the reader is found: the reader's lists, each saying whether it holds `book`.
+pub(super) async fn summaries(api: &Arc<Api>, reader: &Reader, book: Option<String>) -> Result<Response, Stop> {
     let target = match book {
         None => None,
-        Some(book) => {
-            let c = reader.connection.clone();
-            let copy = api
-                .db(move |store| store.read(|db| Ok(copies::of(db, &c, &book)?)))
-                .await?
-                .ok_or(Stop::Fail(Error::Failure("book_not_found")))?;
-            Some((copy.series, copy.chapter))
-        }
+        Some(book) => Some(upstream_of(api, reader, book).await?),
     };
-    let upstream = with_upstream(api, &reader).await?;
+    let upstream = with_upstream(api, reader).await?;
     let mut out = Vec::new();
-    for list in lists(api, &reader, &upstream).await? {
+    for list in lists(api, reader, &upstream).await? {
         let has = match &target {
-            Some((series, chapter)) if list.item_count > 0 => items(api, &reader, &upstream, list.id)
+            Some((series, chapter)) if list.item_count > 0 => items(api, reader, &upstream, list.id)
                 .await?
                 .iter()
                 .any(|i| is_book(i, series, chapter)),

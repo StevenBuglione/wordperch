@@ -214,6 +214,7 @@ async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
                 linked,
                 connection,
                 device: None,
+                scheduled: false,
             })
         })
         .await?)

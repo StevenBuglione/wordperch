@@ -12,6 +12,7 @@ mod account;
 mod admission;
 mod annotations;
 mod book;
+mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
@@ -139,6 +140,7 @@ enum Route {
     Account(account::Route),
     Catalog(catalog::Route),
     Annotation(annotations::Route),
+    Book(books::Route),
     Reading(reading::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
@@ -316,6 +318,7 @@ impl Api {
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Catalog(route) => catalog::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
+            Route::Book(route) => books::serve(self, request, route).await,
             Route::Reading(route) => reading::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
@@ -389,7 +392,10 @@ impl Api {
                 (Some(route), _, _) => Route::Reading(route),
                 (None, Some(route), _) => Route::Catalog(route),
                 (None, None, Some(route)) => Route::Annotation(route),
-                (None, None, None) => Route::Account(account::route(method, local)?),
+                (None, None, None) => match books::route(method, local) {
+                    Some(route) => Route::Book(route),
+                    None => Route::Account(account::route(method, local)?),
+                },
             },
         })
     }

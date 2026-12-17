@@ -226,6 +226,27 @@ Slice 7b moves the reads of an edition's stored text, and slice 7e the word a ph
   - The phone's request checks the TV's ID before the reader, and the reader again after the book.
 - **Conformance data.** The scenarios pair a TV, read every route's refusals in the server's order, let a shared reading take the TV from the word, turn the reader's downloads off for the export and back on, and send the TV requests before it reports, on Home and while reading.
 
+Slices 7c and 7d move a reader's own things in one book: the routes are in `crates/wordperch-http/src/api/books.rs`, the storage in `wordperch_library::{notes, bookmarks, loans, events}` and `wordperch_reading::{marks, feedback, stats}`, and Kavita's reading-list writes in `wordperch_kavita::catalog`.
+
+- **Routes.** Each has its paired-TV twin where Kotlin has one.
+  - `GET /books/{id}/notes`, `…/notes/review` and `…/bookmarks`; `POST …/notes` and `…/bookmarks`; a TV's `POST /display/books/{id}/note-drafts`.
+  - `GET` and `POST /books/{id}/loans` (lending).
+  - `PUT /me/books/{id}/marks`, `POST …/start-over`, `POST /me/stats/finishes` and `POST /me/feedback`.
+  - `POST /me/books/{id}/lists` and `DELETE …/lists/{list}`: Kavita's `ReadingList/create`, `update-by-chapter` or `update-by-series` and `delete-item`, in Kotlin's order, then the reader's lists again.
+- **The book's access.** `book::with_book` (slice 7e) now ends past-due loans before the copy's check, as `withBook` does, rather than inside it, so that `book::opens_own` (`opensOwn`, asked of the lender and the borrower) reads no loans. A scheduled reader's grant (`grantForSchedule`) is `catalog::scheduled`.
+- **What still goes to Kotlin.**
+  - A book the reader borrowed (`withLoan`), except `GET …/loans`, which reads only the database.
+  - A note, bookmark or draft for a book with no edition yet: Kotlin prepares the book (M6). Rust checks for an edition before any other work.
+  - API keys, and bodies Rust can't read as Kotlin's `Json` does.
+- **Kotlin's behaviour, kept.**
+  - A note's own ID answers the note already kept; another reader's ID is `invalid_note`. A note saved with a draft's ID ends the draft. A highlight emits `highlight.created`, a note `note.created`; neither is emitted for a book the reader made private to AI.
+  - A bookmark at a place already marked answers the one kept. An excerpt's ASCII whitespace runs become one space. A reader keeps at most 500 bookmarks in a book.
+  - A TV marks a book, starts it over and sends feedback about it without the book's access check. Starting over is never private.
+  - A loan's end is midnight in the server's zone, read through SQLite's `localtime`.
+  - Adding to or removing from a list answers 200 with the reader's lists, not the 204 the contract said.
+- **Contract.** It now declares the 400, 413, 415 and 422 replies these routes send, a TV's note as 201, and the lists the list writes answer. The Dart client is generated again.
+- **Conformance data.** The Kavita stand-in answers `Series/{id}` for its catalogue's series and `ReadingList/create`, so a second reader's Archive book can go onto lists. That book has no edition, so its notes and bookmarks show the Kotlin path.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

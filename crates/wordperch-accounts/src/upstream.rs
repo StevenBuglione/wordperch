@@ -52,7 +52,7 @@ pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Link
 }
 
 /// `stillCurrent` for a grant with no session or paired TV: still active, in the active library, with the same key.
-fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
     Ok(db
         .query_row(
             "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id

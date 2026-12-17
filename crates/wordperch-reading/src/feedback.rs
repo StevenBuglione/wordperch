@@ -1,5 +1,5 @@
 //! What readers send the owner, and the owner's answers (Kotlin `ReaderAccountStore.feedback`, `markFeedback`,
-//! `replyFeedback`). Sending feedback about a book stays in Kotlin until the per-book access check moves.
+//! `replyFeedback`, `sendFeedback`). The caller checks a reader's access to the book their feedback is about.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -141,4 +141,49 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
         },
         now,
     )
+}
+
+/// `FeedbackInput`, read as strictly as Kotlin's `Json` reads it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Input {
+    pub kind: String,
+    pub body: String,
+    #[serde(default)]
+    pub book_id: Option<String>,
+    #[serde(default)]
+    pub diagnostics: Option<String>,
+}
+
+/// A reader sends the owner an idea, a problem or a report about a book (`ReaderAccountStore.sendFeedback`), under
+/// the name they have now.
+pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item> {
+    let invalid = !["idea", "problem", "book"].contains(&input.kind.as_str())
+        || kotlin::is_blank(&input.body)
+        || kotlin::utf16_len(&input.body) > 4000
+        || input.diagnostics.as_deref().map_or(0, kotlin::utf16_len) > 8000
+        || (input.kind == "book" && input.book_id.as_deref().is_none_or(kotlin::is_blank))
+        || input.body.contains('\0');
+    if invalid {
+        return Err(Error::Failure("invalid_feedback"));
+    }
+    let id = wordperch_accounts::uuid()?;
+    let body = kotlin::trim(&input.body);
+    db.execute(
+        "INSERT INTO reader_feedback(id, principal_id, reader_name, kind, book_id, body, diagnostics, created_at) VALUES(?,?,?,?,?,?,?,?)",
+        params![id, principal, reader, input.kind, input.book_id, body, input.diagnostics, now],
+    )?;
+    Ok(Item {
+        id,
+        reader: reader.to_owned(),
+        kind: input.kind.clone(),
+        book_id: input.book_id.clone(),
+        book_title: input.book_id.as_deref().map(|b| title(db, b)).transpose()?,
+        body: body.to_owned(),
+        diagnostics: input.diagnostics.clone(),
+        state: "new".to_owned(),
+        created_at: now,
+        reply: None,
+        reply_up_to: None,
+    })
 }

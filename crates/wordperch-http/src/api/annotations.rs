@@ -4,8 +4,8 @@
 //! notebook, highlights, grades and bookmark deletion have their paired-TV twins.
 //!
 //! Every route refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them (see
-//! [`Private`]). Making a note, bookmark or draft stays in Kotlin: it may prepare the book. So do routes that need
-//! the reader's Kavita libraries (the suggestions list, drafts list, per-book lists and lending).
+//! [`Private`]). Making a note, bookmark or draft, and a book's own lists and loans, are the per-book routes
+//! (`books.rs`).
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -562,11 +562,11 @@ async fn delete_bookmark(api: &Arc<Api>, parts: &Parts, display: bool, id: Strin
 /// `BorrowedLoan`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Borrowed {
-    id: String,
-    lender: String,
-    due_at: i64,
-    can_renew: bool,
+pub(super) struct Borrowed {
+    pub(super) id: String,
+    pub(super) lender: String,
+    pub(super) due_at: i64,
+    pub(super) can_renew: bool,
 }
 
 async fn renew_loan(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {

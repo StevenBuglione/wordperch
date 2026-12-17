@@ -144,6 +144,11 @@ def catalog_reply(path):
         return READING_LISTS
     if route == "/api/ReadingList/items":
         return READING_ITEMS.get(int(params.get("readingListId", 0)), [])
+    # One series, as a book's access check asks for it.
+    sid = route.removeprefix("/api/Series/")
+    if sid.isdigit() and int(sid) in CATALOG_BOOKS:
+        found = next(s for s in CATALOG_SERIES if s["id"] == int(sid))
+        return dict(id=found["id"], libraryId=found["libraryId"], name=found["name"])
     return None
 
 
@@ -164,7 +169,19 @@ class Books(BaseHTTPRequestHandler):
             return self.switch_down(body)
         if self.path == "/api/Account/login":
             return self.login(body)
+        if self.path == "/api/ReadingList/create" and not getattr(self.server, "down", False):
+            return self.created_list(body)
         self.do_GET()
+
+    def created_list(self, body):
+        """Kavita's new reading list, numbered after the stand-in's own; the stand-in's lists stay as they are."""
+        title = json.loads(body).get("title", "")
+        payload = json.dumps(dict(id=10, title=title, itemCount=0, promoted=False)).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
 
     def switch_down(self, body):
         """For a test: while down, every Kavita API call is answered 503, as a library that is briefly away."""
