@@ -61,6 +61,7 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 **Automatic upkeep.** Once a day, `tools/dev/cargo` prunes:
 - build folders older than 14 days;
+- build folders whose worktree no longer exists (each folder records its worktree in `.worktree`);
 - forge's store, above its cap or older than 21 days.
 
 `tools/dev/task finish` removes the finished worktree's folders.

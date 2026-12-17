@@ -68,6 +68,14 @@ prune() {
   [[ ${1:-} == --now || ! -e $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]] || return 0
   touch "$stamp"
   find "$root/build" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null || true
+  # Folders of worktrees that are gone (removed without tools/dev/task finish). Each folder names
+  # its worktree in .worktree; a folder from another clone is kept while that clone exists.
+  local marker owner
+  for marker in "$root"/build/*/.worktree; do
+    [[ -f $marker ]] || continue
+    owner=$(<"$marker")
+    [[ -n $owner && -e $owner/.git ]] || rm -rf "${marker%/.worktree}"
+  done
   if command -v cargo-sweep >/dev/null; then
     for dir in "$root"/build/*/; do [[ -d $dir ]] && cargo-sweep sweep --time 14 "$dir" >/dev/null 2>&1 || true; done
   fi
@@ -98,6 +106,8 @@ esac
 run_with() {
   local backend=$1; shift
   export CARGO_BUILD_BUILD_DIR=$root/build/$worktree/$backend
+  mkdir -p "$root/build/$worktree"
+  [[ $(cat "$root/build/$worktree/.worktree" 2>/dev/null) == "$repo" ]] || printf '%s\n' "$repo" >"$root/build/$worktree/.worktree"
   local flags="-Zthreads=8 -Zshare-generics=y"
   if command -v wild >/dev/null && command -v clang >/dev/null; then
     flags+=" -Clinker=clang -Clink-arg=--ld-path=wild"
