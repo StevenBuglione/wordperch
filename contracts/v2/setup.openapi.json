@@ -2932,10 +2932,12 @@
             "description": "Every chapter completed so far",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
@@ -4874,6 +4876,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"},
           "200": {
             "description": "Saved, or kept because another device saved a place since",
@@ -5023,10 +5027,12 @@
             "description": "Every chapter completed so far",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompletedChapters"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
@@ -9793,7 +9799,11 @@
         "properties": {
           "href": {"type": "string"},
           "offset": {"type": "integer", "minimum": 0},
-          "revision": {"type": "integer", "minimum": 1},
+          "revision": {
+            "type": "integer",
+            "description": "0 when a device opens at Kavita's place and the reader has saved none here yet.",
+            "minimum": 0
+          },
           "savedBy": {"type": ["string", "null"]},
           "savedAt": {"type": ["integer", "null"]}
         }

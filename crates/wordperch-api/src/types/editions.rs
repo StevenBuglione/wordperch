@@ -58,7 +58,8 @@ pub struct Checkpoint {
     pub href: String,
     #[wire(minimum = 0)]
     pub offset: i64,
-    #[wire(minimum = 1)]
+    /// 0 when a device opens at Kavita's place and the reader has saved none here yet.
+    #[wire(minimum = 0)]
     pub revision: i64,
     #[serde(default)]
     #[wire(optional, nullable)]

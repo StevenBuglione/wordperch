@@ -4565,6 +4565,7 @@ final class Checkpoint {
 
   final String href;
   final int offset;
+  /// 0 when a device opens at Kavita's place and the reader has saved none here yet.
   final int revision;
   final String? savedBy;
   final int? savedAt;
