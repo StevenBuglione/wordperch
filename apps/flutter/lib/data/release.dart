@@ -1,4 +1,5 @@
 import 'api.dart';
+import 'api/calls.g.dart';
 
 /// The release scripts inject the same values as the server and native hosts.
 /// A direct developer run without a build number cannot claim to be current.
@@ -24,9 +25,8 @@ class ReaderRelease {
 
   Future<int?> serverBuild() async {
     try {
-      final response = await api.get(Operation.release);
-      final build = response['build'];
-      return build is int && build > 0 && build <= 2147483647 ? build : null;
+      final build = (await ApiCalls(api).release()).build;
+      return build > 0 && build <= 2147483647 ? build : null;
     } on ApiFailure {
       return null;
     }
