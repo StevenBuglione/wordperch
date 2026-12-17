@@ -4,6 +4,7 @@
 #
 #   tools/dev/rust-gate
 #   tools/dev/rust-gate conformance   # the conformance suite (after the server package and reader are built)
+#   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
@@ -30,6 +31,12 @@ step() {
   printf '\n== %s\n' "$*"
 }
 trap '[[ -n $last_step ]] && printf "== %s took %ss (rust-gate %ss in all)\n" "$last_step" $((SECONDS - last)) $((SECONDS - started))' EXIT
+if [[ ${1:-} == conformance-build ]]; then
+  # Only the conformance binaries: flutter-gate builds them in the Rust lane while the other lanes run.
+  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server \
+    --package wordperch-content-helper
+  exit 0
+fi
 if [[ ${1:-} == conformance ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
   # alone and behind the Rust front door, on copies of one install, must answer and write alike.

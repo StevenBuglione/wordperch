@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Run on the builder. Source selection happens on the sending checkout because
 # a reused builder directory may still contain files from an older revision.
+#
+# Independent checks run side by side, each in its own lane with its own log:
+#   kotlin   Gradle `check` and the server distribution
+#   rust     tools/dev/rust-gate, then the release binaries the comparison runs
+#   flutter  Flutter review checks, then the Android app (both work in apps/flutter)
+#   reader   the web reader (built from its own staged copy of the app)
+# Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads
+# as before. The Kotlin-vs-Rust comparison runs last: it needs the server distribution and the reader
+# (its binaries are already built, so cargo finds nothing to do).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if (( $# > 1 )) || [[ $# == 1 && $1 != -Pkotlin.incremental=false ]]; then
@@ -8,26 +17,59 @@ if (( $# > 1 )) || [[ $# == 1 && $1 != -Pkotlin.incremental=false ]]; then
   exit 2
 fi
 export CI=true FLUTTER_SUPPRESS_ANALYTICS=true
-log=$(mktemp)
-trap 'rm -f -- "$log"' EXIT
-# Print how long each check took, so a slow gate shows where the time went.
-timed() {
-  local start=$SECONDS
-  "$@"
-  printf '== flutter-gate: %s took %ss\n' "$*" $((SECONDS - start))
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+started=$SECONDS
+touch "$work/started"   # outputs must be newer than this (the folder itself changes as lanes finish)
+
+# A lane runs its commands in order and stops at the first failure. It records how long each took and its result.
+lane() {
+  local name=$1; shift
+  (
+    set +e
+    lane_start=$SECONDS
+    for command in "$@"; do
+      start=$SECONDS
+      bash -c "$command"
+      status=$?
+      printf '== flutter-gate: %s took %ss\n' "$command" $((SECONDS - start))
+      if (( status != 0 )); then
+        echo "$status" >"$work/$name.status"
+        exit 0
+      fi
+    done
+    printf '== flutter-gate: lane %s took %ss\n' "$name" $((SECONDS - lane_start))
+    echo 0 >"$work/$name.status"
+  ) >"$work/$name.log" 2>&1 &
 }
-timed tools/dev/gradlew --no-daemon --continue check \
-  :services:server:distZip "$@" | tee "$log"
-grep -q '^BUILD SUCCESSFUL' "$log"
-timed tools/dev/rust-gate
-timed tools/dev/flutter-review check
-timed tools/dev/flutter-reader
-timed tools/dev/flutter-native android
-timed tools/dev/rust-gate conformance
+
+lanes=(kotlin rust flutter reader)
+lane kotlin "tools/dev/gradlew --no-daemon --continue check :services:server:distZip $*"
+lane rust tools/dev/rust-gate "tools/dev/rust-gate conformance-build"
+lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
+lane reader tools/dev/flutter-reader
+wait
+
+failed=()
+for name in "${lanes[@]}"; do
+  cat "$work/$name.log"
+  [[ $(cat "$work/$name.status" 2>/dev/null) == 0 ]] || failed+=("$name")
+done
+grep -q '^BUILD SUCCESSFUL' "$work/kotlin.log" || [[ " ${failed[*]} " == *" kotlin "* ]] || failed+=(kotlin)
+printf '== flutter-gate: parallel lanes took %ss\n' $((SECONDS - started))
+if (( ${#failed[@]} )); then
+  echo "flutter-gate: failed lanes: ${failed[*]}" >&2
+  exit 1
+fi
+
 for file in apps/flutter/build/{reader/main.dart.js,native/android/reader.apk}; do
-  if [[ ! -s $file || ! $file -nt $log ]]; then
+  if [[ ! -s $file || ! $file -nt $work/started ]]; then
     echo "Missing or stale Flutter output: $file" >&2
     exit 1
   fi
 done
+
+start=$SECONDS
+tools/dev/rust-gate conformance
+printf '== flutter-gate: conformance took %ss (gate %ss in all)\n' $((SECONDS - start)) $((SECONDS - started))
 echo 'WordPerch Flutter checks passed'
