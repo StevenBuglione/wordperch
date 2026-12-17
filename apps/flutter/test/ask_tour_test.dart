@@ -11,6 +11,45 @@ import 'library_test.dart' show visit, click;
 import 'review_test.dart' show button, checkpoint;
 
 void main() {
+  testWidgets(
+    'TV history handoff stays on the private phone even before resize',
+    (t) async {
+      // A slow host can report the old TV size during the first phone frame.
+      await checkpoint(t, Display.tv, 'ask-53');
+      expect(frameFor(Display.tv, 'ask-53'), Display.phone);
+      expect(find.text('All chats'), findsOneWidget);
+      expect(find.text('Recent chats'), findsNothing);
+      await t.enterText(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byType(TextField),
+        ),
+        'harbour',
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Search results'), findsOneWidget);
+      expect(find.text('The harbour map'), findsOneWidget);
+      await click(t, 'Close history');
+      expect(find.text('Search results'), findsNothing);
+      expect(find.text('A memory cue'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'phone history opens on swipe and returns to a selected conversation',
+    (t) async {
+      await checkpoint(t, Display.phone, 'ask-00');
+      await t.dragFrom(const Offset(3, 320), const Offset(325, 0));
+      await t.pumpAndSettle();
+      expect(button('All chats'), findsOneWidget);
+      await click(t, 'Archived');
+      expect(find.text('No matching chats'), findsOneWidget);
+      await click(t, 'All chats');
+      await click(t, 'Mara and the key');
+      expect(button('Close history'), findsNothing);
+      expect(button('Back'), findsWidgets);
+    },
+  );
+
   testWidgets('TV opens the remote book grid with My library focused', (
     t,
   ) async {

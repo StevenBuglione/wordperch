@@ -29,6 +29,8 @@ class AppChrome extends StatelessWidget {
     final shortChat = d.short && tab == Branch.ask;
     return Scaffold(
       backgroundColor: base,
+      drawer: d.mobile && tab == Branch.ask ? ChatDrawer(d) : null,
+      drawerEdgeDragWidth: d.short ? 82 : 36,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -237,7 +239,7 @@ class _Header extends StatelessWidget {
                   circle(
                     'Recent chats',
                     Icons.short_text_rounded,
-                    () => history(context, nav.data, nav.open),
+                    () => history(context, d),
                     flat: true,
                   ),
                 ],
