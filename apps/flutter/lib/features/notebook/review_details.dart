@@ -49,6 +49,54 @@ class _Details extends State<ReviewDetails> {
         : 'Look back at the passage. Which detail would you use to explain your answer to someone else?';
   }
 
+  Widget _passage() {
+    final inset = tv
+        ? 30.0
+        : d.split
+        ? 24.0
+        : 16.0;
+    final page = card.page;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          border: Border(left: BorderSide(color: gold, width: 3)),
+        ),
+        padding: EdgeInsets.only(left: inset, right: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            text(
+              'Chapter ${page.chapter}   ·   ${books[page.book].title}',
+              tv
+                  ? 26
+                  : d.split
+                  ? 17
+                  : 15,
+              color: gold,
+              weight: FontWeight.w500,
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: inset * .27),
+              child: text(
+                page.source,
+                (tv
+                        ? 30
+                        : d.split
+                        ? 18
+                        : 17) *
+                    1.19,
+                book: true,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final beside = d.w >= 960 || d.short;
@@ -200,15 +248,7 @@ class _Details extends State<ReviewDetails> {
                               tv: tv,
                             ),
                           ] else ...[
-                            if (card.page.source.isNotEmpty) ...[
-                              text(location, tv ? 26 : 16, color: gold),
-                              text(
-                                card.page.source,
-                                tv ? 33 : 21,
-                                book: true,
-                                height: 1.36,
-                              ),
-                            ],
+                            if (card.page.source.isNotEmpty) _passage(),
                             if (!tv && card.page.body.text.isNotEmpty) ...[
                               text('Your note', 16, color: gold),
                               text(card.page.body.text, 18, height: 1.38),

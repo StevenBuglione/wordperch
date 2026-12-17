@@ -31,6 +31,28 @@ class _Picker extends State<SourcePicker> {
   late final selected = context.read<AppNavigation>().data.scope.ids.toSet();
   String query = '';
   bool multiple = false;
+  Widget _shortcut(String title, IconData icon, VoidCallback onTap) => Press(
+    title,
+    onTap,
+    Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          WpGlyph(icon, size: 18, color: gold),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: text(title, 17, weight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppNavigation>().data;
@@ -115,21 +137,17 @@ class _Picker extends State<SourcePicker> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
-                child: action(
+                child: _shortcut(
                   'No book',
                   scope.free ? Icons.check : Icons.chat_bubble_outline,
                   () => choose(const ReadingScope.free()),
-                  flat: true,
-                  tv: d.couch,
                 ),
               ),
               Flexible(
-                child: action(
+                child: _shortcut(
                   'My library',
                   scope.library ? Icons.check : Icons.library_books_outlined,
                   () => choose(const ReadingScope.all()),
-                  flat: true,
-                  tv: d.couch,
                 ),
               ),
             ],
