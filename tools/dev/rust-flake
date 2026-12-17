@@ -15,7 +15,8 @@ stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
 if [[ $kind == source ]]; then
-  files+=(Cargo.toml Cargo.lock .cargo/config.toml gradle/wordperch-version.txt crates xtask)
+  files+=(Cargo.toml Cargo.lock .cargo/config.toml gradle/wordperch-version.txt crates xtask
+    services/server/src/main/resources/db/migration)
 fi
 (cd "$repo" && rsync -a --delete-excluded --relative --exclude target/ "${files[@]}" "$stage/")
 # Remove files that left the list or the repository since the last run.

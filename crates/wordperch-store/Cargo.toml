@@ -6,9 +6,19 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
+# The migrations are embedded from the Kotlin server's resources, the one copy both servers run.
+build = "build.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
+crc32fast = "1.5.0"
+rusqlite.workspace = true
+thiserror.workspace = true
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+tempfile = "3.27.0"

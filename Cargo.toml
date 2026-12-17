@@ -15,8 +15,10 @@ license = "MIT"
 anyhow = "1.0.100"
 clap = { version = "4.5", features = ["derive", "env"] }
 mimalloc = { version = "0.1.48", default-features = false }
+rusqlite = { version = "0.44.0", features = ["backup", "bundled"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.145", features = ["preserve_order"] }
+thiserror = "2.0.21"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

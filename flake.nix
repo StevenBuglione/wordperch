@@ -56,6 +56,8 @@
               ./crates
               ./xtask
               ./gradle/wordperch-version.txt
+              # wordperch-store embeds the Kotlin server's migrations, the one copy both servers run.
+              ./services/server/src/main/resources/db/migration
             ];
           };
           common = {

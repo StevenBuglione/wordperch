@@ -21,6 +21,7 @@ hashbrown = { version = "0.17" }
 memchr = { version = "2" }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+smallvec = { version = "1", default-features = false, features = ["const_generics"] }
 
 [build-dependencies]
 hashbrown = { version = "0.17" }
@@ -29,8 +30,33 @@ proc-macro2 = { version = "1" }
 quote = { version = "1" }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+smallvec = { version = "1", default-features = false, features = ["const_generics"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["full"] }
+
+[target.x86_64-unknown-linux-gnu.dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+libc = { version = "0.2" }
+once_cell = { version = "1", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+
+[target.x86_64-unknown-linux-gnu.build-dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+libc = { version = "0.2" }
+once_cell = { version = "1", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+
+[target.aarch64-unknown-linux-gnu.dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+libc = { version = "0.2" }
+once_cell = { version = "1", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+
+[target.aarch64-unknown-linux-gnu.build-dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+libc = { version = "0.2" }
+once_cell = { version = "1", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
 
 ### END HAKARI SECTION
 
