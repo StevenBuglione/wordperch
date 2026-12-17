@@ -1,0 +1,15 @@
+# bacon (in the development shell) re-runs a job whenever a file changes: `bacon`, `bacon clippy`, `bacon test`.
+# It runs tools/dev/cargo, so it uses the same fast backends and build folders.
+default_job = "check"
+
+[jobs.check]
+command = ["tools/dev/cargo", "check", "--workspace", "--all-targets"]
+need_stdout = false
+
+[jobs.clippy]
+command = ["tools/dev/cargo", "clippy", "--workspace", "--all-targets"]
+need_stdout = false
+
+[jobs.test]
+command = ["tools/dev/cargo", "nextest", "run", "--workspace", "--no-tests=pass"]
+need_stdout = true

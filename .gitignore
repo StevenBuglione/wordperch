@@ -54,3 +54,8 @@ __pycache__/
 /ios/App/App/config.xml
 /ios/App/App/public/
 /ios/capacitor-cordova-ios-plugins/
+
+# Rust build output (tools/dev/cargo keeps intermediate files outside the repository).
+/target/
+/result
+/result-*

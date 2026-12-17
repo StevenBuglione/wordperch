@@ -1,0 +1,14 @@
+[package]
+name = "wordperch-conformance"
+description = "The language-neutral conformance suite and the Kotlin-versus-Rust differential runner, run over HTTP against any server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -1,0 +1,4 @@
+# Settings valid on stable and nightly. Backend selection (forge, Cranelift, LLVM), the linker and the
+# build folders come from tools/dev/cargo, so that stable gate and release builds never see them.
+[alias]
+xtask = "run --quiet --package xtask --"

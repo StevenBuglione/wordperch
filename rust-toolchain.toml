@@ -1,0 +1,8 @@
+# The development toolchain, for machines that use rustup. Nix machines get the same pins from flake.nix.
+# The date matches the rustc that forge's backend plugin is built against; release builds use stable
+# 1.100.1 through `nix build .#wordperch-server`.
+[toolchain]
+channel = "nightly-2026-11-13"
+components = ["rustfmt", "clippy", "rust-src", "rust-analyzer", "rustc-codegen-cranelift-preview"]
+targets = ["wasm32-wasip2"]
+profile = "minimal"

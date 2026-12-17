@@ -1,0 +1,10 @@
+# Passed by tools/dev/cargo when the Cranelift backend is chosen (nightly only). Workspace crates use
+# Cranelift; dependencies keep LLVM, which they compile once, and which avoids Cranelift's SIMD gaps.
+[unstable]
+codegen-backend = true
+
+[profile.dev]
+codegen-backend = "cranelift"
+
+[profile.dev.package."*"]
+codegen-backend = "llvm"

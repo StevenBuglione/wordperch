@@ -106,6 +106,9 @@ def finish(arg):
         branch, dirty, _, _, shipped = describe(path)
         if dirty or not shipped:
             sys.exit(f"{path} still has work that isn't on origin/main. Commit and push it first.")
+        # Rust build folders live outside the worktree (tools/dev/cargo); remove this worktree's too.
+        if (path / "tools/dev/cargo").is_file():
+            subprocess.run([str(path / "tools/dev/cargo"), "forget"], cwd=path, check=False)
         run("git", "worktree", "remove", str(path))
         if branch != "(detached)":
             run("git", "branch", "-D", branch)

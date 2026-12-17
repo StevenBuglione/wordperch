@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+"""Build, switch and verify a numbered WordPerch Preview build: the isolated review install of the
+Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
+
+    tools/release/preview status
+    tools/release/preview update --web --tv [--server keep|rust] [--build N]
+    tools/release/preview verify [--checkout]
+    tools/release/preview check web [chromium] [webkit]
+    tools/release/preview check tv [pair] [approve] [restart] [navigate]
+    tools/release/preview rollback
+
+`update` builds from this checkout's HEAD, which must be clean and already on origin/main:
+  1. stages the source with the Preview identity (package com.wordperch.app.preview, "WordPerch Preview");
+  2. builds the web reader and the signed ARMv7 TV app with build number N (default: the next number);
+     a part not requested is copied unchanged from the current build;
+  3. reuses the current server unchanged (--server keep), or the Rust server from `nix build` (--server rust);
+  4. records the artifact hashes and source trees in baseline-N;
+  5. stops the Preview, backs up its database with the current server, verifies the backup, switches
+     `current` to releases/N and starts it again, rolling back automatically if it does not come up;
+  6. verifies the artifacts and the services, checks the PWA in Chromium and WebKit, and updates the TV
+     app in place (holding the `bravia` device lock) and checks it.
+Earlier releases stay on disk for rollback. The Preview's database, key, sessions, signing key and TV
+pairing are never reset. Nothing here touches the household install or the regular TV app.
+
+The Preview lives in WORDPERCH_PREVIEW_ROOT (default ~/.local/state/wordperch-flutter-preview). Its
+private/ folder (keys, origin, signing material) is read in place and never copied into the repository.
+Machine settings come from <root>/preview.env, for example:
+    PREVIEW_PYTHON=/path/to/python3-with-playwright
+    PREVIEW_PLAYWRIGHT_BROWSERS=/path/to/playwright-browsers
+    PREVIEW_DEV_STACK=/path/to/a/checkout/with/.env/and/.dev-stack   # the reader's Kavita key for checks
+See docs/contributing/rust.md#wordperch-preview.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("WORDPERCH_PREVIEW_ROOT", Path.home() / ".local/state/wordperch-flutter-preview"))
+PRIVATE = ROOT / "private"
+APP = "com.wordperch.app.preview"
+LABEL = "WordPerch Preview"
+PORT = 18798
+UNITS = ("wordperch-flutter-preview.service", "wordperch-flutter-proxy.service", "wordperch-flutter-tv.timer")
+SERVICE = UNITS[0]
+# Source trees whose exact hashes each baseline records, so a review names what it approved.
+TREES = ("apps/flutter", "contracts", "design/brand", "shared/i18n", "crates")
+BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
+
+
+def say(*parts):
+    print("preview:", *parts, flush=True)
+
+
+def fail(message):
+    sys.exit(f"preview: {message}")
+
+
+def run(*args, cwd=REPO, env=None, capture=False, check=True, timeout=None):
+    result = subprocess.run([str(a) for a in args], cwd=cwd, env=env, text=True, timeout=timeout,
+                            stdout=subprocess.PIPE if capture else None, check=False)
+    if check and result.returncode:
+        fail(f"{' '.join(str(a) for a in args[:3])} failed with exit status {result.returncode}")
+    return result.stdout.strip() if capture else result.returncode
+
+
+def settings():
+    values = {}
+    path = ROOT / "preview.env"
+    if path.is_file():
+        for line in path.read_text().splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not key.strip().startswith("#"):
+                values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+def releases():
+    return sorted(int(p.name) for p in (ROOT / "releases").iterdir() if p.name.isdigit())
+
+
+def current_build():
+    return int((ROOT / "current").resolve().name)
+
+
+def git(*args, cwd=REPO):
+    return run("git", *args, cwd=cwd, capture=True)
+
+
+def source_commit(allow_unpublished):
+    if git("status", "--porcelain", "--untracked-files=no"):
+        fail("commit your changes first; the Preview is built from a clean HEAD")
+    head = git("rev-parse", "HEAD")
+    run("git", "fetch", "--quiet", "origin", "main")
+    published = run("git", "merge-base", "--is-ancestor", head, "origin/main", check=False) == 0
+    if not published and not allow_unpublished:
+        fail("HEAD is not on origin/main; push the batch first (or pass --allow-unpublished for a trial)")
+    return head
+
+
+# --- staging ---------------------------------------------------------------------------------------
+
+def replace_once(path, old, new):
+    text = path.read_text()
+    if text.count(old) != 1:
+        fail(f"identity patch: expected exactly one {old!r} in {path}")
+    path.write_text(text.replace(old, new))
+
+
+def stage(commit, number):
+    """A clean copy of the commit with the Preview's package identity. Dart sources stay unchanged."""
+    src = ROOT / "build" / f"source{number}"
+    if src.exists():
+        shutil.rmtree(src)
+    src.mkdir(parents=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "source.tar"
+        run("git", "archive", "--format=tar", "-o", archive, commit)
+        with tarfile.open(archive) as tar:
+            tar.extractall(src, filter="data")
+    sdk = (REPO / ".android-sdk").resolve()
+    if not sdk.is_dir():
+        fail("this checkout has no .android-sdk link; create one with tools/dev/task start or tools/android/sdk.nix")
+    (src / ".android-sdk").symlink_to(sdk)
+    res = src / "apps/flutter/android/app/src/main"
+    replace_once(src / "apps/flutter/android/app/build.gradle.kts",
+                 'applicationId = "com.wordperch.app"', f'applicationId = "{APP}"')
+    replace_once(res / "AndroidManifest.xml", 'android:label="WordPerch"', f'android:label="{LABEL}"')
+    replace_once(res / "AndroidManifest.xml", 'android:banner="@mipmap/tv_banner"',
+                 'android:banner="@drawable/preview_banner"')
+    (res / "res/drawable").mkdir(parents=True, exist_ok=True)
+    (res / "res/drawable/preview_banner.xml").write_text(
+        '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <item android:drawable="@mipmap/tv_banner"/>\n'
+        '    <item android:gravity="top|end" android:top="8dp" android:right="9dp" android:width="10dp"'
+        ' android:height="10dp">\n'
+        '        <shape android:shape="oval"><solid android:color="#63B0FF"/></shape>\n'
+        '    </item>\n'
+        '</layer-list>\n')
+    manifest = src / "design/brand/web/manifest.webmanifest"
+    manifest.write_text(manifest.read_text().replace('"WordPerch"', f'"{LABEL}"'))
+    replace_once(src / "apps/flutter/web_reader/index.html", "<title>WordPerch</title>",
+                 f'<title>{LABEL}</title><meta name="apple-mobile-web-app-title" content="WP Preview">')
+    (ROOT / "build" / f"source{number}.tree").write_text(git("rev-parse", f"{commit}^{{tree}}") + "\n")
+    return src
+
+
+# --- packaging -------------------------------------------------------------------------------------
+
+def package_web(src, dest, env):
+    run("tools/dev/flutter-reader", cwd=src, env=env)
+    shutil.copytree(src / "apps/flutter/build/reader", dest / "web", symlinks=True)
+
+
+def package_tv(src, dest, env, number):
+    key, password = PRIVATE / "review.p12", PRIVATE / "review.pass"
+    if not key.is_file() or not password.is_file():
+        fail("the Preview signing key is missing; it is never recreated, because the TV would refuse the update")
+    run("tools/dev/flutter-native", "tv-household", "armeabi-v7a", cwd=src, env=env)
+    tools = src / BUILD_TOOLS
+    apk = dest / "preview.apk"
+    run(tools / "apksigner", "sign", "--ks", key, "--ks-pass", f"file:{password}", "--out", apk,
+        src / "apps/flutter/build/native/tv-household/armeabi-v7a/reader.apk", cwd=src)
+    run(tools / "apksigner", "verify", apk, cwd=src)
+    info = run(tools / "aapt", "dump", "badging", apk, cwd=src, capture=True)
+    (dest / "preview-info").write_text(info + "\n")
+    check_badging(info, number)
+
+
+def check_badging(info, number):
+    if not info.startswith(f"package: name='{APP}' ") or f"versionCode='{number}'" not in info:
+        fail(f"the TV app is not {APP} build {number}")
+    if f"application-label:'{LABEL}'" not in info or "application-debuggable" in info:
+        fail("the TV app has the wrong label or is debuggable")
+    if "native-code: 'armeabi-v7a'" not in info:
+        fail("the TV app is not the ARMv7 build")
+
+
+def package_server(dest, mode, previous):
+    if mode == "keep":
+        shutil.copytree(previous / "server", dest / "server", symlinks=True)
+        return "reused from build " + previous.name
+    # A Nix build output, kept alive by the out-link inside the release (an indirect GC root).
+    flake = run(REPO / "tools/dev/rust-flake", "source", capture=True)
+    run("nix", "build", "--out-link", dest / "server", f"{flake}#wordperch-server")
+    return "Rust server " + os.readlink(dest / "server")
+
+
+def baseline(number, commit):
+    """Artifact hashes and source trees for `verify`, in the format earlier baselines used."""
+    dest = ROOT / "releases" / str(number)
+    base = ROOT / f"baseline-{number}"
+    base.mkdir(exist_ok=True)
+    lines = []
+    for path in sorted(p for p in dest.rglob("*") if p.is_file()):
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        lines.append(f"{digest}  ./{path.relative_to(dest)}")
+    (base / "artifacts.sha256").write_text("\n".join(lines) + "\n")
+    trees = git("ls-tree", commit, "--", *TREES)
+    (base / "input.trees").write_text(trees + "\n")
+    (base / "source.tree").write_text(git("rev-parse", f"{commit}^{{tree}}") + "\n")
+    (base / "upstream").write_text(commit + "\n")
+    previous = ROOT / f"baseline-{current_build()}" / "Caddyfile"
+    if previous.is_file():
+        shutil.copy2(previous, base / "Caddyfile")
+
+
+# --- switching -------------------------------------------------------------------------------------
+
+def systemctl(*args, check=True):
+    return run("systemctl", "--user", *args, check=check, capture=True)
+
+
+def wait_ready(seconds=120):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health/ready", timeout=5) as ready, \
+                    urllib.request.urlopen(f"http://127.0.0.1:{PORT}/preview/api/v2/release", timeout=5) as release:
+                if ready.status == 200 and release.status == 200:
+                    return json.loads(release.read())
+        except OSError:
+            pass
+        time.sleep(1)
+    return None
+
+
+def point_current(number):
+    link = ROOT / "current.next"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    link.symlink_to(f"releases/{number}")
+    link.replace(ROOT / "current")
+
+
+def backup(number):
+    """A verified database backup taken by the server that wrote it, with the Preview stopped."""
+    folder = ROOT / "backups" / f"before-{number}-{datetime.datetime.now():%Y%m%dT%H%M%S}"
+    folder.parent.mkdir(exist_ok=True)
+    run(ROOT / "bin/run", "backup", "create", folder, cwd=ROOT, capture=True)
+    # Throws, and so fails the update before the switch, unless the copy matches its manifest.
+    run(ROOT / "bin/run", "backup", "verify", folder, cwd=ROOT, capture=True)
+    return folder
+
+
+def switch(number):
+    previous = current_build()
+    systemctl("stop", SERVICE)
+    try:
+        folder = backup(number)
+        say("database backed up to", folder)
+        point_current(number)
+    finally:
+        systemctl("start", SERVICE)
+    release = wait_ready()
+    if release is None:
+        say(f"build {number} did not become ready; rolling back to {previous}")
+        systemctl("stop", SERVICE)
+        point_current(previous)
+        systemctl("start", SERVICE)
+        if wait_ready() is None:
+            fail(f"build {previous} did not come back either; see journalctl --user -u {SERVICE}")
+        fail(f"build {number} failed to start and the Preview is back on {previous}")
+    say("serving build", number, "server release", release)
+    return previous
+
+
+# --- verification ----------------------------------------------------------------------------------
+
+def verify(check_checkout):
+    number = current_build()
+    base = ROOT / f"baseline-{number}"
+    run("sha256sum", "--check", "--quiet", base / "artifacts.sha256", cwd=ROOT / "current")
+    if check_checkout:
+        for line in (base / "input.trees").read_text().splitlines():
+            _, kind, digest, path = line.split(maxsplit=3)
+            if kind == "tree" and git("rev-parse", f"HEAD:{path}") != digest:
+                fail(f"{path} in this checkout differs from build {number}")
+    states = systemctl("is-active", *UNITS, check=False).split()
+    if states != ["active"] * len(UNITS):
+        fail(f"services not all active: {dict(zip(UNITS, states))}")
+    if wait_ready(30) is None:
+        fail("the Preview server is not ready")
+    say(f"build {number} matches its baseline and all services are active")
+
+
+def check_env():
+    config = settings()
+    env = os.environ.copy()
+    env["WORDPERCH_PREVIEW_ROOT"] = str(ROOT)
+    if config.get("PREVIEW_DEV_STACK"):
+        env["WORDPERCH_PREVIEW_DEV_STACK"] = config["PREVIEW_DEV_STACK"]
+    if config.get("PREVIEW_PLAYWRIGHT_BROWSERS"):
+        env["PLAYWRIGHT_BROWSERS_PATH"] = config["PREVIEW_PLAYWRIGHT_BROWSERS"]
+    return config.get("PREVIEW_PYTHON", sys.executable), env
+
+
+def check(kind, options):
+    python, env = check_env()
+    script = REPO / "tests/integration/preview_checks.py"
+    if kind == "web":
+        run(python, "-I", script, "web", *(options or ["chromium", "webkit"]), env=env)
+    else:
+        run(REPO / "tools/dev/lock", "bravia", "--", python, "-I", script, "tv", *(options or ["restart", "navigate"]), env=env)
+
+
+def update_tv(number, previous):
+    python, env = check_env()
+    run(REPO / "tools/dev/lock", "bravia", "--", python, "-I", REPO / "tests/integration/preview_checks.py",
+        "install", str(number), str(previous), env=env)
+
+
+# --- commands --------------------------------------------------------------------------------------
+
+def update(arg):
+    if not (arg.web or arg.tv or arg.server != "keep"):
+        fail("nothing to update: pass --web, --tv and/or --server rust")
+    commit = source_commit(arg.allow_unpublished)
+    existing = releases()
+    number = arg.build or existing[-1] + 1
+    if number in existing:
+        fail(f"build {number} already exists; builds are never rebuilt in place")
+    previous = ROOT / "releases" / str(current_build())
+    dest = ROOT / "releases" / str(number)
+    os.umask(0o077)
+    say(f"building {number} from {commit[:12]}")
+    env = os.environ.copy()
+    env["WORDPERCH_BUILD_NUMBER"] = str(number)
+    src = stage(commit, number) if (arg.web or arg.tv) else None
+    dest.mkdir(parents=True)
+    try:
+        if arg.web:
+            package_web(src, dest, env)
+        else:
+            shutil.copytree(previous / "web", dest / "web", symlinks=True)
+        if arg.tv:
+            package_tv(src, dest, env, number)
+        else:
+            for name in ("preview.apk", "preview-info"):
+                shutil.copy2(previous / name, dest / name)
+        server = package_server(dest, arg.server, previous)
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+    (dest / "report.json").write_text(json.dumps({
+        "build": number, "commit": commit, "web": "built" if arg.web else f"from {previous.name}",
+        "tv": "built" if arg.tv else f"from {previous.name}", "server": server,
+        "created": datetime.datetime.now().isoformat(timespec="seconds")}, indent=2) + "\n")
+    baseline(number, commit)
+    old = switch(number)
+    verify(False)
+    if arg.no_checks:
+        say("checks skipped (--no-checks)")
+        return
+    check("web", [])
+    if arg.tv:
+        update_tv(number, old)
+    check("tv", ["restart", "navigate"])
+    say(f"build {number} is live and verified")
+
+
+def status(_):
+    number = current_build()
+    say("current build", number, "of", releases())
+    report = ROOT / "releases" / str(number) / "report.json"
+    if report.is_file():
+        print(report.read_text().strip())
+    print(dict(zip(UNITS, systemctl("is-active", *UNITS, check=False).split())))
+
+
+def rollback(_):
+    builds = releases()
+    number = current_build()
+    earlier = [b for b in builds if b < number]
+    if not earlier:
+        fail("there is no earlier build")
+    systemctl("stop", SERVICE)
+    point_current(earlier[-1])
+    systemctl("start", SERVICE)
+    if wait_ready() is None:
+        fail(f"build {earlier[-1]} did not become ready")
+    say(f"web and server rolled back to build {earlier[-1]}; the TV keeps its newer app (Android refuses downgrades)")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status")
+    u = sub.add_parser("update")
+    u.add_argument("--web", action="store_true")
+    u.add_argument("--tv", action="store_true")
+    u.add_argument("--server", choices=("keep", "rust"), default="keep")
+    u.add_argument("--build", type=int)
+    u.add_argument("--no-checks", action="store_true")
+    u.add_argument("--allow-unpublished", action="store_true")
+    v = sub.add_parser("verify")
+    v.add_argument("--checkout", action="store_true", help="also compare this checkout's source trees")
+    c = sub.add_parser("check")
+    c.add_argument("kind", choices=("web", "tv"))
+    c.add_argument("options", nargs="*")
+    sub.add_parser("rollback")
+    arg = parser.parse_args()
+    if not (ROOT / "current").is_symlink():
+        fail(f"no Preview at {ROOT}")
+    {"status": status, "update": update, "verify": lambda a: verify(a.checkout),
+     "check": lambda a: check(a.kind, a.options), "rollback": rollback}[arg.command](arg)
+
+
+if __name__ == "__main__":
+    main()

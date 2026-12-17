@@ -1,0 +1,4 @@
+//! Pure WordPerch rules: anchors, coverage, edition maps, the spoiler fence, shelves, statistics, study scheduling and quality. No IO and no async runtime.
+
+// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
+use workspace_hack as _;

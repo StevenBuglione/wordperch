@@ -1,0 +1,7 @@
+[profile.default]
+# Every test process runs in a sealed temporary home (wordperch-testkit); slow means more than 30 s.
+slow-timeout = { period = "30s", terminate-after = 4 }
+fail-fast = false
+
+[profile.default.junit]
+path = "junit.xml"

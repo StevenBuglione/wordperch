@@ -33,6 +33,10 @@ Automated tests never use a real account. Every Gradle `Test` task and every Pyt
 
 For reader changes, start with the [Flutter code map](docs/contributing/README.md#find-the-code) and [Kotlin behavior reference](docs/tv-redesign/ux-lockdown-handoff.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
+## The Rust server
+
+The Kotlin server is being rewritten in Rust ([#259](https://github.com/StevenBuglione/wordperch/issues/259)), one milestone at a time behind a Rust front door. Read the [Rust server record](docs/v2.0/platform/rust-server.md) and [Rust development](docs/contributing/rust.md) first. Build with `tools/dev/cargo`, never a bare `cargo` outside the development shell, and run `tools/dev/rust-gate` before pushing Rust changes. Keep the wire format, database, keys and stored book text compatible with the Kotlin server until the switchover. Ship development builds only to WordPerch Preview with `tools/release/preview`.
+
 ## WordPerch UI and web ownership
 
 Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and the Playground. Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Keep the Kotlin design baseline pinned at `0fc2f152` and use the shipping revision in tests/integration/flutter_shipping.py for rollback tests. Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the comparison. Keep the Playground synthetic. Preserve the Kotlin service and database migrations.

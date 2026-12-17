@@ -1,0 +1,14 @@
+[package]
+name = "wordperch-openui"
+description = "A parser for openui-lang, ported from the MIT-licensed JVM library."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

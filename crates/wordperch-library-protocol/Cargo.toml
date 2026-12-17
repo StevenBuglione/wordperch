@@ -1,0 +1,14 @@
+[package]
+name = "wordperch-library-protocol"
+description = "Client for the native WordPerch Library Protocol (`contracts/library/v1.openapi.json`)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

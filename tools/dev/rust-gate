@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The Rust part of the main gate: stable LLVM only, exactly the toolchain that ships.
+# Run by tools/dev/flutter-gate on the builder; run it yourself before pushing Rust changes.
+#
+#   tools/dev/rust-gate
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+# Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
+if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
+  stable=$(sed -nE 's/.*rust-bin\.stable\."([0-9.]+)".*/\1/p' flake.nix)
+  [[ $stable == "${WORDPERCH_RUST_STABLE:-}" ]] ||
+    { echo "rust-gate: run tools/dev/builder-setup --rust again for Rust $stable" >&2; exit 1; }
+  export RUSTUP_TOOLCHAIN=$stable
+elif [[ ${WORDPERCH_RUST_SHELL:-} != ci ]]; then
+  exec nix develop --quiet "$(tools/dev/rust-flake shell)#ci" --command "$0" "$@"
+fi
+root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
+export CARGO_BUILD_BUILD_DIR=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
+export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
+step() { printf '\n== %s\n' "$*"; }
+step format;        cargo fmt --all --check
+step boundaries;    cargo xtask deps-check
+step clippy;        cargo clippy --workspace --all-targets --locked -- -D warnings
+step tests;         cargo nextest run --workspace --locked --no-tests=pass
+step doctests;      cargo test --workspace --doc --locked --quiet
+step dependencies;  cargo deny --locked check
+step workspace-hack; cargo hakari verify
+if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
+  step release-build; cargo build --release --locked --package wordperch-server
+else
+  step release-build; nix build --no-link --print-out-paths "$(tools/dev/rust-flake source)#wordperch-server"
+fi
+echo 'WordPerch Rust checks passed'

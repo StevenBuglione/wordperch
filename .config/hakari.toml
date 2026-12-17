@@ -1,0 +1,9 @@
+# cargo-hakari keeps one feature set per dependency across the workspace, so building one crate or
+# running one test never rebuilds tokio or serde with different features. Regenerate with
+# `tools/dev/cargo hakari generate` after changing dependencies; the gate runs `cargo hakari verify`.
+hakari-package = "workspace-hack"
+dep-format-version = "4"
+resolver = "3"
+platforms = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+[traversal-excludes]
+workspace-members = ["xtask"]

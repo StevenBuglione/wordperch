@@ -1,0 +1,161 @@
+# The Rust server
+
+WordPerch's server is being rewritten from Kotlin/JVM to Rust ([#259](https://github.com/StevenBuglione/wordperch/issues/259)). The owner approved this record on 2026-12-17. It answers the research questions of [#97](https://github.com/StevenBuglione/wordperch/issues/97) (a systems-language server) and [#98](https://github.com/StevenBuglione/wordperch/issues/98) (separating the clients from the Kotlin server through contracts).
+
+**Status:** M0, the workspace and tooling. The Kotlin server still serves every request. For how to build, see [Rust development](../../contributing/rust.md).
+
+## Goals
+
+- **Open what exists.** The Rust server opens existing installations unchanged: the SQLite database and its migration history, the Tink installation key, the vault, readers' sessions and cookies, display pairings, stored book text, and reading positions.
+- **Keep the wire format.** The frozen Flutter build works against either server. The API contract, error bodies, cookies, headers, stream framing and OPDS documents stay byte-compatible. One change is planned: plugin uploads move from JVM archives to signed WebAssembly packages (M9).
+- **Generate the client.** The Dart client is generated from the server. The checks refuse a stale contract or client.
+- **Use fewer resources.** The targets are less memory and a faster start than the JVM, with response times no worse, measured against the Kotlin baseline recorded in M2.
+- **Stay modular.** The crates are separate, their boundaries are checked, and heavy dependencies are kept to the one crate that adapts them.
+
+## How the port proceeds
+
+The port is gradual, behind a Rust front door.
+
+- **The front door (M3).** From M3, the `wordperch` Rust binary is the only process that listens. It serves the routes it implements. It starts the unchanged Kotlin server as a child on a loopback port and passes every other request through, including NDJSON streams and the voice WebSocket.
+- **The database.** Both processes share the SQLite database in WAL mode, with `BEGIN IMMEDIATE` and a busy timeout.
+- **Moving routes.** Groups of routes move to Rust one milestone at a time. Each move is checked by the conformance suite and the Kotlin-versus-Rust differential runner, and ships as a numbered WordPerch Preview build.
+- **The switchover (M10).** The Kotlin child is removed when nothing is passed through any more.
+
+Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
+
+| Milestone | Scope |
+| --- | --- |
+| M0 [#260](https://github.com/StevenBuglione/wordperch/issues/260) | Workspace, toolchains, fast development builds, the Rust gate, the Preview release command, connector retirement |
+| M1 [#261](https://github.com/StevenBuglione/wordperch/issues/261) | Rust wire types; the contract generated from them; the generated Dart client |
+| M2 [#262](https://github.com/StevenBuglione/wordperch/issues/262) | Conformance suite, differential runner, Kotlin performance baseline, cache audit |
+| M3 [#263](https://github.com/StevenBuglione/wordperch/issues/263) | Front door, storage, Tink-compatible encryption, reader static files |
+| M4 [#264](https://github.com/StevenBuglione/wordperch/issues/264) | Accounts, sign-in, OpenID Connect, pairing, API keys, permissions |
+| M5 [#265](https://github.com/StevenBuglione/wordperch/issues/265) | Library and reading |
+| M6 [#266](https://github.com/StevenBuglione/wordperch/issues/266) | Book formats |
+| M7 [#267](https://github.com/StevenBuglione/wordperch/issues/267) | OPDS, push, automations, jobs, backups, metadata, study |
+| M8 [#268](https://github.com/StevenBuglione/wordperch/issues/268) | Intelligence: tasks, providers, sandbox, MCP, voice, OpenUI |
+| M9 [#269](https://github.com/StevenBuglione/wordperch/issues/269) | WebAssembly plugin host |
+| M10 [#270](https://github.com/StevenBuglione/wordperch/issues/270) | Rust only; Kotlin server archived |
+
+## Decisions
+
+### The contract comes from Rust, the Dart client from the contract
+
+- **The source.** Rust wire types (`serde` with `utoipa`) in `wordperch-api` are the source of truth. `cargo xtask contract` writes `contracts/v2/setup.openapi.json` from them.
+- **Bootstrap.** The first version is bootstrapped from today's hand-written file. A checker proves the two documents mean the same thing, ignoring key order and the order of `required` lists. After that, the file must match the generated output byte for byte.
+- **The Kotlin server stays in step** through `ContractCoverageTest` until it is retired.
+- **The Dart client.** `cargo xtask dart` generates `apps/flutter/lib/data/api/` from the same document. It contains:
+  - immutable models with strict `fromJson` and `toJson`;
+  - the `Operation` table;
+  - a typed call per operation;
+  - NDJSON and WebSocket helpers;
+  - the display (TV) route mapping, from `x-wordperch-display-twin` annotations, which replaces hand-written server knowledge in `paired_routes.dart`.
+
+  The transport in `api.dart` stays hand-written, because headers, cookies and size limits are policy.
+- **Why our own generator.** The common generators produce `build_runner`, freezed or dio code, which this Wasm-first app does not use, and they don't cover WordPerch's streams. `flutter_rust_bridge` is for Rust code running inside the app; the clients talk to the server over HTTP.
+- **Where the checks run.** The contract and client checks run in the main gate (`tools/dev/rust-gate` and `tools/dev/flutter-review check`) and in the pre-push hook. GitHub Actions stays reserved for Release Please, as [AGENTS.md](../../../AGENTS.md) requires.
+
+This answers #98:
+- client wire types are generated, not shared;
+- realtime channels are described in the contract with `x-wordperch-*` extensions;
+- rules both sides need are fixed by shared fixtures (`tests/fixtures`) checked in Kotlin, Dart and Rust.
+
+### Storage keeps its format
+
+- **Driver.** `rusqlite` with bundled SQLite: one writer connection on its own thread, and a pool of readers.
+- **Migrations.** The runner is compatible with Flyway:
+  - it reads and writes `flyway_schema_history`, including Flyway's CRC32 checksums, which are checked against existing rows;
+  - it takes the `.schema.lock` lock, makes the pre-upgrade copy, and refuses a database from a newer build;
+  - it runs `executeInTransaction=false` migrations outside a transaction.
+
+  The SQL files stay unchanged. So yes, the schema and migrations are part of the portable contract, which was #98's open question.
+- **Checking SQL.** A test prepares every SQL statement in the workspace against the fully migrated schema. That gives the safety of compile-time query checking without its build cost.
+
+### Encryption reads existing keys
+
+`wordperch-crypto` reads the cleartext Tink keyset (AES-256-GCM) and the Tink ciphertext format: the `0x01` prefix, the 4-byte key ID, a 12-byte nonce, then the ciphertext and tag. It also unwraps the vault's per-reader data keys. Golden vectors from the Kotlin code, made with a throwaway key, prove compatibility. No test reads a real key.
+
+### Book text never moves
+
+- **Byte-identical output.** Extraction for EPUB, KEPUB, FB2 and comics must reproduce the Kotlin output byte for byte on the fixture corpus, under the same `textVersion` values (`wp-fb2-1`, `wp-comic-1`, …).
+- **PDF.** If PDF text cannot match exactly, it gets a new `textVersion`, and the existing edition maps carry positions across.
+- **Stored text.** Text already stored in `reading_resource` and `reading_block` is reused, so highlights, notes and positions keep their anchors.
+
+### Plugins become WebAssembly components
+
+JVM archives cannot load into a Rust process. They are developer-only and off by default, and no third party ships one.
+
+- **The host.** The plugin host becomes wasmtime with the component model: WIT contracts in `plugins/wit`, fuel and epoch limits, memory limits, and an instance per reader. This completes the direction of [#94](https://github.com/StevenBuglione/wordperch/issues/94).
+- **What stays.** Signed packages (ed25519 over `wordperch-plugin-package-v1:` and the package digest), the registry format, permission approval and plugin views stay as they are.
+- **What gets rewritten.** Open Library, the samples and the test plugins are rewritten as Rust components with a `wordperch-plugin` SDK.
+
+### The desktop connector is retired
+
+The device-side personal runtime (`apps/connector`), its server routes and the Flutter computer-linking screens are removed in M0. This is the part of [#171](https://github.com/StevenBuglione/wordperch/issues/171) that is ready.
+
+- **Covered:**
+  - server-side Codex with model choice (#241) covers ChatGPT plan explanations;
+  - OpenRouter runs through OpenCode on the server.
+- **Dropped:** the passage, highlight, notes, plan and voice trials. They were loopback-only previews with no readers.
+- **Kept:** `shared/accounts` stays while the native Android and iOS builds use it.
+
+### What stays as it is
+
+- The Go helpers that run inside agent containers (egress proxy, launcher, relay, turn tools). Nix builds them and they install beside the server.
+- SQLite FTS5 for search.
+- The Docker/Podman socket protocol for agent containers, now through `bollard`.
+
+### Libraries
+
+| Area | Choice |
+| --- | --- |
+| Runtime and HTTP | tokio, axum, tower-http, hyper (pass-through) |
+| API description | utoipa with utoipa-axum |
+| Storage | rusqlite (bundled) |
+| Outbound HTTP | reqwest with rustls (OpenSSL is refused) |
+| OpenID Connect | openidconnect |
+| MCP | rmcp (the official SDK) |
+| Containers | bollard |
+| Plugins | wasmtime and wit-bindgen |
+| Book formats | pdfium-render, zip, sevenz-rust2, unrar, image, quick-xml |
+| Errors | thiserror in libraries, anyhow in binaries |
+| Observability | tracing |
+| Allocator | mimalloc |
+| Tests | cargo-nextest, insta, proptest |
+
+**Deliberately not used:**
+- `tower-sessions` and `axum-login`, because sessions live in the existing tables and cookies.
+- RFC 9457 problem bodies, because the existing `{"code": …}` errors stay.
+- AGPL MuPDF bindings, because WordPerch is MIT-licensed. cargo-deny enforces the licence list.
+
+## Workspace
+
+| Crate | Owns |
+| --- | --- |
+| `wordperch-server` | The `wordperch` binary: command line, `WORDPERCH_*` configuration, wiring, and the Kotlin child until M10 |
+| `wordperch-api` | Wire types and the generated OpenAPI document. No IO. |
+| `wordperch-http` | axum routers, extractors, error mapping, rate limits, static reader files, streams |
+| `wordperch-domain` | Pure rules: anchors, coverage, edition maps, the spoiler fence, shelves, statistics, study. No IO. |
+| `wordperch-store` | SQLite pool, transactions, Flyway-compatible runner, backups |
+| `wordperch-crypto` | Tink-compatible AEAD, vault keys, token verifiers, signatures |
+| `wordperch-content` | Book formats and fonts. Synchronous, no database. |
+| `wordperch-accounts`, `-library`, `-reading`, `-study`, `-intelligence`, `-jobs`, `-notify`, `-opds` | One area each, with its SQL |
+| `wordperch-kavita`, `-library-protocol` | Upstream library adapters |
+| `wordperch-agents` | Container engine, recipes, volumes, egress, agent harnesses |
+| `wordperch-mcp`, `-openui`, `-plugins` | MCP server, the openui-lang parser, the WebAssembly host |
+| `wordperch-testkit`, `-conformance` | Test support; the black-box suite and differential runner |
+| `workspace-hack`, `xtask` | One feature set per dependency; workspace tasks |
+
+`cargo xtask deps-check` enforces these boundaries in the gate:
+- axum only in the HTTP adapter and the binary;
+- wasmtime only in the plugin host;
+- bollard only in the agent runtime;
+- no IO in the pure crates;
+- the conformance suite reaches the server only over HTTP.
+
+## Builds
+
+- **Development.** Builds use [forge](https://github.com/0xtlt/forge), then rustc's Cranelift backend, then LLVM, through `tools/dev/cargo`. Each step is taken only when the compiler crashes.
+- **What ships.** Only stable Rust 1.100.1 with LLVM, through `nix build .#wordperch-server` (crane), and the gate checks exactly that toolchain.
+
+Details are in [Rust development](../../contributing/rust.md).

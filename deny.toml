@@ -1,0 +1,33 @@
+# cargo-deny: run by tools/dev/rust-gate. WordPerch is MIT licensed, so copyleft dependencies are refused.
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+  "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+  "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "BSL-1.0", "MPL-2.0", "CDLA-Permissive-2.0", "0BSD", "bzip2-1.0.6",
+]
+# Exceptions are listed with the crate that needs them and the reason, for example the unRAR licence
+# for reading CBR comics (M6).
+exceptions = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  # MuPDF bindings are AGPL.
+  { name = "mupdf" },
+  { name = "mupdf-sys" },
+  # OpenSSL: use rustls for every TLS connection.
+  { name = "openssl-sys" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

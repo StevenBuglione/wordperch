@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Cargo for WordPerch development: fast backends first, the standard compiler as the fallback.
+#
+#   tools/dev/cargo build | check | test | nextest run | clippy | run | xtask ...
+#
+# Backends, tried in order (WP_RUST_BACKEND=forge|cranelift|llvm picks one and turns the fallback off):
+#   forge      forge's own code generator and shared store (github.com/0xtlt/forge), development only
+#   cranelift  rustc's Cranelift backend for workspace crates, LLVM for dependencies (nightly)
+#   llvm       the standard compiler
+# A backend is only skipped when the compiler itself fails: a signal, an internal compiler error or a
+# forge backend error. Ordinary compile errors are reported once and never retried. Fallbacks are logged
+# to ~/.cache/wordperch/rust-fallbacks.log.
+#
+# What ships is never built here: the gate and releases use stable LLVM (tools/dev/rust-gate and
+# `nix build .#wordperch-server`). See docs/contributing/rust.md.
+#
+# Machine settings, never committed, come from ~/.config/wordperch/rust.env:
+#   RUST_BUILD_ROOT=/big/disk/wordperch-rust   # build folders, forge's home and store (default ~/.cache/wordperch/rust)
+#   RUST_FORGE_STORE_MAX=60G                   # forge store size cap
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
+# shellcheck disable=SC1090
+[[ -f $config ]] && . "$config"
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/wordperch
+root=${RUST_BUILD_ROOT:-$cache/rust}
+mkdir -p "$root" "$cache"
+
+# Enter the pinned development shell once, then reuse its environment until flake.nix or flake.lock change.
+# The profile link keeps the toolchain safe from Nix garbage collection.
+if [[ ${WORDPERCH_RUST_SHELL:-} != dev ]]; then
+  if command -v nix >/dev/null; then
+    key=$(cat "$repo/flake.nix" "$repo/flake.lock" | sha256sum | cut -c1-16)
+    env_file=$root/shell/dev-$key.sh
+    if [[ ! -s $env_file ]]; then
+      mkdir -p "$root/shell"
+      echo "tools/dev/cargo: preparing the development shell (first run after a toolchain change)" >&2
+      nix print-dev-env --profile "$root/shell/dev-profile" "$("$repo/tools/dev/rust-flake" shell)#default" >"$env_file.tmp"
+      mv "$env_file.tmp" "$env_file"
+      find "$root/shell" -name 'dev-*.sh' ! -name "dev-$key.sh" -delete
+    fi
+    # shellcheck disable=SC1090
+    . "$env_file"
+  elif ! command -v rustup >/dev/null; then
+    echo "tools/dev/cargo: needs Nix (preferred) or rustup; see docs/contributing/rust.md" >&2
+    exit 1
+  fi
+fi
+
+# Refuse to fill a nearly full disk; a Rust build folder easily grows by several gigabytes.
+free_gb=$(df -Pk "$root" | awk 'NR==2 { print int($4 / 1048576) }')
+if (( free_gb < ${RUST_MIN_FREE_GB:-20} )); then
+  echo "tools/dev/cargo: only ${free_gb} GB free under $root; set RUST_BUILD_ROOT in $config to a larger disk" >&2
+  echo "or free space with: tools/dev/cargo prune" >&2
+  exit 1
+fi
+
+# One build folder per worktree and backend, outside the repository. Backends never share one:
+# their outputs are not interchangeable (and forge#1202 makes them rebuild each other's dependencies).
+worktree=$(printf %s "$repo" | sha256sum | cut -c1-12)
+export FORGE_HOME=$root/forge
+export FORGE_NO_V512=1          # keep binaries portable between the build machines
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/target}
+
+prune() {
+  # Daily upkeep: old build folders, forge's store above its cap, Cargo's own download cache.
+  local stamp=$root/.pruned
+  [[ ${1:-} == --now || ! -e $stamp || -n $(find "$stamp" -mmin +1440 2>/dev/null) ]] || return 0
+  touch "$stamp"
+  find "$root/build" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} + 2>/dev/null || true
+  if command -v cargo-sweep >/dev/null; then
+    for dir in "$root"/build/*/; do [[ -d $dir ]] && cargo-sweep sweep --time 14 "$dir" >/dev/null 2>&1 || true; done
+  fi
+  if command -v forge >/dev/null && [[ -d $FORGE_HOME/store ]]; then
+    forge store gc --older-than 21d --max-size "${RUST_FORGE_STORE_MAX:-60G}" >/dev/null 2>&1 || true
+  fi
+}
+
+case ${1:-} in
+  prune)
+    prune --now
+    du -sh "$root" 2>/dev/null
+    exit 0 ;;
+  where)
+    echo "build root: $root"; echo "this worktree: $root/build/$worktree"; exit 0 ;;
+  forget)
+    # This worktree's build folders; tools/dev/task finish calls it.
+    rm -rf "$root/build/$worktree"; exit 0 ;;
+esac
+(prune &) >/dev/null 2>&1
+
+# Commands that do not compile anything go straight to cargo.
+compiles=0
+case ${1:-} in
+  build|b|check|c|test|t|run|r|clippy|bench|doc|nextest|xtask|install|rustc|hakari) compiles=1 ;;
+esac
+
+run_with() {
+  local backend=$1; shift
+  export CARGO_BUILD_BUILD_DIR=$root/build/$worktree/$backend
+  local flags="-Zthreads=8 -Zshare-generics=y"
+  if command -v wild >/dev/null && command -v clang >/dev/null; then
+    flags+=" -Clinker=clang -Clink-arg=--ld-path=wild"
+  fi
+  case $backend in
+    forge)
+      RUSTFLAGS="${RUSTFLAGS:-} $flags" forge "$@" ;;
+    cranelift)
+      RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo --config "$repo/.cargo/cranelift.toml" "$@" ;;
+    llvm)
+      RUSTFLAGS="${RUSTFLAGS:-} $flags" cargo "$@" ;;
+  esac
+}
+
+if (( ! compiles )); then
+  exec cargo "$@"
+fi
+
+# A compiler crash: an explicit crash report, or a crate that failed without any diagnostic explaining why.
+compiler_crashed() {
+  local plain
+  plain=$(sed 's/\x1b\[[0-9;]*m//g' "$1")
+  grep -qE 'internal compiler error|\(signal: [0-9]+|forge: error|the backend crashed|thread .rustc. panicked|failed to load codegen backend' <<<"$plain" && return 0
+  grep -q 'could not compile' <<<"$plain" || return 1
+  ! grep -E '^error(\[E[0-9]{4}\])?: ' <<<"$plain" | grep -vqE '^error: (could not compile|aborting due to)'
+}
+
+backends=(forge cranelift llvm)
+if [[ -n ${WP_RUST_BACKEND:-} ]]; then
+  backends=("$WP_RUST_BACKEND")
+elif ! command -v forge >/dev/null; then
+  backends=(cranelift llvm)
+fi
+
+[[ -t 2 ]] && export CARGO_TERM_COLOR=${CARGO_TERM_COLOR:-always}
+log=$(mktemp)
+trap 'rm -f -- "$log"' EXIT
+for i in "${!backends[@]}"; do
+  backend=${backends[$i]}
+  set +e
+  run_with "$backend" "$@" 2> >(tee "$log" >&2)
+  status=$?
+  wait $! 2>/dev/null || true
+  set -e
+  (( status == 0 )) && exit 0
+  last=$(( i == ${#backends[@]} - 1 ))
+  # Only a crashed compiler moves on; a program run by `cargo run` or a failing test stays a failure.
+  if (( ! last )) && compiler_crashed "$log"; then
+    printf '%s %s fell back from %s: %s\n' "$(date +%FT%T)" "$repo" "$backend" "$*" >>"$cache/rust-fallbacks.log"
+    echo "tools/dev/cargo: the $backend backend crashed; retrying with ${backends[$((i + 1))]}" >&2
+    continue
+  fi
+  exit "$status"
+done

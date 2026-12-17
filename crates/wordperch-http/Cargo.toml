@@ -1,0 +1,14 @@
+[package]
+name = "wordperch-http"
+description = "The axum adapter: routers per area, sign-in extractors, error mapping, rate limits, reader static files and streams."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
