@@ -1,4 +1,10 @@
 (() => {
+  // WebKit may omit resultingClientId on navigation. Bind the document to
+  // its release before the bootloader requests the expensive engine files.
+  const release = document.querySelector('meta[name="wordperch-shell"]')?.content;
+  try {
+    if (release) navigator.serviceWorker?.controller?.postMessage({ shell: release });
+  } catch (_) { /* The reader can start even when site data is blocked. */ }
   const opening = document.getElementById('opening');
   const recovery = document.getElementById('recovery');
   const lifecycle = new AbortController();
@@ -26,7 +32,12 @@
   window.addEventListener('error', event => {
     if (event.target === window || event.target instanceof HTMLScriptElement) fail();
   }, { capture: true, signal });
-  window.addEventListener('unhandledrejection', fail, { signal });
+  window.addEventListener('unhandledrejection', event => {
+    // Dynamic import and Wasm compilation reject promises on network failure.
+    // The recovery dialog owns these during startup only.
+    event.preventDefault();
+    fail();
+  }, { signal });
   const slow = setTimeout(() => {
     if (!failed) problem('Loading is taking longer than usual. You can wait or try again.');
   }, 30000);
@@ -65,6 +76,18 @@
 })();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-    .catch(() => { /* A denied cache must not block connected reading. */ });
+  // Finish the first frame before filling the offline cache. Ask for
+  // exactly the renderer that loaded, including on a compatibility retry.
+  window.addEventListener('flutter-first-frame', () => {
+    const loaded = performance.getEntriesByType('resource').map(r => new URL(r.name).pathname);
+    const engine = ['skwasm_heavy', 'skwasm', 'webparagraph/canvaskit',
+      'chromium/canvaskit', 'canvaskit'].find(id =>
+        loaded.some(path => path.endsWith('/canvaskit/' + id + '.wasm')));
+    const id = document.querySelector('meta[name="wordperch-shell"]').content;
+    const worker = new URL('sw.js', document.baseURI);
+    if (engine) worker.searchParams.set('engine', engine);
+    worker.searchParams.set('release', id);
+    navigator.serviceWorker.register(worker.href, { updateViaCache: 'none' })
+      .catch(() => { /* A denied cache must not block reading. */ });
+  }, { once: true });
 }

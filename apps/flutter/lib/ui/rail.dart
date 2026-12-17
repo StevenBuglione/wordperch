@@ -1,8 +1,8 @@
-import '../../ui/wp_glyph.dart';
+import 'wp_glyph.dart';
 import 'package:flutter/material.dart';
-import '../../kit.dart';
-import '../../presets.dart';
-import 'covers.dart';
+import '../kit.dart';
+import '../presets.dart';
+import 'browse_layout.dart';
 
 /// A shelf owns its own focus reveal, arrows and scroll position.
 class Rail extends StatefulWidget {
@@ -13,6 +13,7 @@ class Rail extends StatefulWidget {
     this.item, {
     super.key,
     this.more,
+    this.heading,
     this.open,
     this.size,
     this.height,
@@ -26,6 +27,7 @@ class Rail extends StatefulWidget {
   final int count, initial;
   final bool shelf, audio, chapters;
   final String? more;
+  final Widget? heading;
   final VoidCallback? open;
   final double? size, height;
   final Widget Function(int index, double width) item;
@@ -111,7 +113,7 @@ class _RailState extends State<Rail> {
               label: label,
               button: true,
               enabled: false,
-              child: Opacity(opacity: .36, child: face),
+              child: Center(child: WpGlyph(icon, size: 19, color: muted)),
             ),
     );
   }
@@ -152,7 +154,9 @@ class _RailState extends State<Rail> {
               ),
               child: Row(
                 children: [
-                  if (widget.chapters)
+                  if (widget.heading != null)
+                    Expanded(child: widget.heading!)
+                  else if (widget.chapters)
                     Press(
                       widget.title,
                       widget.open!,

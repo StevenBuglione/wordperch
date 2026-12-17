@@ -25,12 +25,16 @@ def verify_assets(origin):
             assert response.status == 200
             return response.headers, response.read()
 
-    for asset in ("main.dart.js", "canvaskit/canvaskit.wasm", "canvaskit/chromium/canvaskit.wasm"):
+    for asset in ("main.dart.js", "main.dart.wasm", "main.dart.mjs", "assets/AssetManifest.bin.json",
+                  "canvaskit/skwasm.wasm", "canvaskit/skwasm_heavy.wasm",
+                  "canvaskit/canvaskit.wasm", "canvaskit/chromium/canvaskit.wasm"):
         headers, plain = fetch(asset, "identity")
         compressed_headers, wire = fetch(asset, "gzip")
         assert not headers.get("Content-Encoding")
         assert compressed_headers.get("Content-Encoding") == "gzip"
         assert headers.get_content_type() == compressed_headers.get_content_type()
+        if asset.endswith(".mjs"):
+            assert headers.get_content_type() in ("text/javascript", "application/javascript")
         if asset.endswith(".wasm"):
             assert headers.get_content_type() == "application/wasm"
         assert len(wire) < len(plain) and gzip.decompress(wire) == plain

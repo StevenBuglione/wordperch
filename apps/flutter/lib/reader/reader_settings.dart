@@ -27,7 +27,7 @@ import 'components.dart';
 import 'inbox.dart';
 import 'library_session.dart';
 import 'connections/library.dart';
-import 'owner_page.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'provider_sign_in.dart';
 

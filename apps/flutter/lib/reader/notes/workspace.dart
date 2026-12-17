@@ -75,21 +75,23 @@ class NoteWorkspace extends StatelessWidget {
                                       304.0,
                                       396.0,
                                     ),
-                                    child: browse,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: pane(
+                                        radius: 20,
+                                        fill: Tones.of(
+                                          context,
+                                        ).ink.withValues(alpha: .05),
+                                      ),
+                                      child: browse,
+                                    ),
                                   ),
                                 ),
                               )
                             else if (!single)
                               Expanded(flex: 94, child: browse),
                             if (split && !hideList)
-                              if (tv)
-                                gap(52)
-                              else
-                                VerticalDivider(
-                                  width: 40,
-                                  thickness: 1,
-                                  color: Tones.of(c).ink.withValues(alpha: .10),
-                                ),
+                              if (tv) gap(52) else gap(32),
                             if (single || split)
                               Expanded(
                                 key: const ValueKey('detail'),

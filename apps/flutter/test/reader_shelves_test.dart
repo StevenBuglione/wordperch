@@ -226,7 +226,12 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Library');
-      await click(t, 'Shelves');
+      await t.tap(find.byTooltip('More filters'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Shelves'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Shelves'));
+      await t.pumpAndSettle();
       expect(
         button('New smart shelf'),
         d.couch ? findsNothing : findsOneWidget,

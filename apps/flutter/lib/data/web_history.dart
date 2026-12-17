@@ -19,7 +19,14 @@ class WebHistory implements BrowserHistory {
         : web.window.onPopState.listen((event) {
             final target = event.state.dartify();
             change(
-              target is int && target > 0 ? target : null,
+              // Wasm exposes JavaScript numbers as doubles even for depths
+              // written with int.toJS. Preserve Back's overlay-first behavior.
+              target is num &&
+                      target.isFinite &&
+                      target > 0 &&
+                      target == target.truncate()
+                  ? target.toInt()
+                  : null,
               ReaderLocation.parse(web.window.location.hash),
             );
           });

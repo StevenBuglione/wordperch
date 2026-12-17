@@ -5,7 +5,7 @@ import '../domain/ai_account.dart';
 import 'offline_home.dart';
 import 'welcome.dart';
 import 'device_style.dart';
-import 'owner_page.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'setup_page.dart';
 import 'session_host.dart';
 import 'television.dart';

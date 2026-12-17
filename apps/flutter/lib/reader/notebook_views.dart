@@ -43,9 +43,9 @@ class NotebookViews extends StatelessWidget {
                       ? 18
                       : d.mobile
                       ? 6
-                      : 30,
+                      : 12,
                   side,
-                  d.short ? 0 : 10,
+                  d.short ? 0 : 4,
                 ),
                 child: Row(
                   spacing: tv ? 42 : 22,
@@ -69,7 +69,7 @@ class NotebookViews extends StatelessWidget {
                                 child: text(
                                   value
                                       ? context.words.notesKindHighlights
-                                      : context.words.notesKindNotes,
+                                      : context.words.appTabNotes,
                                   value == highlights ? d.titleSize : d.meta,
                                   book: value == highlights,
                                   color: value == highlights ? white : muted,

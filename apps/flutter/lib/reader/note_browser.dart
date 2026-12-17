@@ -185,9 +185,9 @@ class NoteBrowser extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: tv ? 24 : 16),
           alignment: Alignment.centerLeft,
           constraints: BoxConstraints(minHeight: tv ? 68 : 46),
-          decoration: pane(
-            fill: Tones.of(context).ink.withValues(alpha: on ? .16 : .055),
-          ),
+          decoration: on
+              ? pane(fill: Tones.of(context).ink.withValues(alpha: .14))
+              : null,
           child: Row(
             children: [
               Expanded(child: text(label, tv ? 24 : 15, lines: 1)),

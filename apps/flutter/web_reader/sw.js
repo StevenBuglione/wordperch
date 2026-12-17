@@ -6,11 +6,31 @@ const release = '@DIGEST@';
 const SHELL = 'wordperch-flutter-shell-' + release;
 const PATHS = /* @ASSETS@ */ {};
 const scope = self.registration.scope;
-const assets = new Map(Object.entries(PATHS).map(([path, hash]) => [new URL(path, scope).href, hash]));
+const engine = new URL(self.location.href).searchParams.get('engine');
+function needed(path) {
+  // If resource timing is disabled, cache the entire pinned shell.
+  if (!engine || !Object.hasOwn(PATHS, 'canvaskit/' + engine + '.wasm')) return true;
+  if (path.startsWith('canvaskit/')) return path.startsWith('canvaskit/' + engine + '.');
+  const wasm = engine.startsWith('skwasm');
+  if (path.startsWith('main.dart.js')) return !wasm;
+  if (path.endsWith('.wasm') || path.endsWith('.mjs')) return wasm;
+  return true;
+}
+const assets = new Map(Object.entries(PATHS).filter(([path]) => needed(path)).map(([path, hash]) => [new URL(path, scope).href, hash]));
 const entry = new URL('index.html', scope).href;
 // A client ID is scoped to one navigation. Forgetting it on a worker
 // restart is safe. That document resumes network-first requests.
 const current = new Map();
+function remember(id, matches) {
+  current.set(id, matches);
+  if (current.size > 64) current.delete(current.keys().next().value);
+}
+self.addEventListener('message', event => {
+  if (event.source?.id && event.source.url?.startsWith(scope) &&
+      typeof event.data?.shell === 'string') {
+    remember(event.source.id, event.data.shell === release);
+  }
+});
 // Returning from Kotlin can reinstall an earlier release. Only reuse
 // cached responses whose bytes match the current build's integrity pins.
 async function matches(response, integrity) {
@@ -39,10 +59,19 @@ self.addEventListener('install', event => {
       }
       missing.push(new Request(url, {
         integrity,
-        mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'reload'
+        mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: url === entry ? 'reload' : self.registration.active ? 'no-cache' : 'force-cache'
       }));
     }
-    if (missing.length) await cache.addAll(missing);
+    // Reuse the freshly downloaded response if its integrity pin agrees.
+    // A stale HTTP cache after an upgrade must never block an offline update.
+    for (let i = 0; i < missing.length; i += 4) {
+      const batch = missing.slice(i, i + 4);
+      try {
+        await cache.addAll(batch);
+      } catch (_) {
+        await cache.addAll(batch.map(r => new Request(r, { cache: 'reload' })));
+      }
+    }
     const stored = new Set((await cache.keys()).map(request => request.url));
     if ([...assets.keys()].some(url => !stored.has(url))) {
       throw new Error('Incomplete WordPerch reader cache');
@@ -89,8 +118,7 @@ self.addEventListener('fetch', event => {
     if (navigation && key === entry && response.ok && event.resultingClientId) {
       const html = await response.clone().text().catch(() => '');
       const matches = html.includes('<meta name="wordperch-shell" content="' + release + '">');
-      current.set(event.resultingClientId, matches);
-      if (current.size > 64) current.delete(current.keys().next().value);
+      remember(event.resultingClientId, matches);
     }
     return response;
   })());

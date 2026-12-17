@@ -42,52 +42,62 @@ class BookCover extends StatelessWidget {
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
-    return ExcludeSemantics(
-      child: Container(
-        width: width,
-        height: height,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: glass,
-          borderRadius: radius,
-          boxShadow: const [
-            BoxShadow(
-              color: Colors.black45,
-              offset: Offset(0, 12),
-              blurRadius: 22,
-            ),
-          ],
-        ),
-        foregroundDecoration:
-            lifted && width >= 90 && !AccessScope.opaque(context)
-            ? BoxDecoration(
-                borderRadius: radius,
-                border: Border.all(color: const Color(0x1fffffff)),
-                gradient: const LinearGradient(
-                  stops: [0, .012, .028, .042, .054, .09, .985, 1],
-                  colors: [
-                    Color(0x3d000000),
-                    Color(0x2effffff),
-                    Color(0x08000000),
-                    Color(0x2e000000),
-                    Color(0x1affffff),
-                    Color(0x00ffffff),
-                    Color(0x00ffffff),
-                    Color(0x29000000),
-                  ],
-                ),
-              )
-            : null,
-        child: FutureBuilder(
-          future: session.cover(book.id),
-          builder: (c, s) => s.data == null
-              ? fallback
-              : Image(
-                  image: s.data!,
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => fallback,
-                ),
+    final pixels = MediaQuery.devicePixelRatioOf(context);
+    return RepaintBoundary(
+      child: ExcludeSemantics(
+        child: Container(
+          width: width,
+          height: height,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: glass,
+            borderRadius: radius,
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black45,
+                offset: Offset(0, 12),
+                blurRadius: 22,
+              ),
+            ],
+          ),
+          foregroundDecoration:
+              lifted && width >= 90 && !AccessScope.opaque(context)
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: const Color(0x1fffffff)),
+                  gradient: const LinearGradient(
+                    stops: [0, .012, .028, .042, .054, .09, .985, 1],
+                    colors: [
+                      Color(0x3d000000),
+                      Color(0x2effffff),
+                      Color(0x08000000),
+                      Color(0x2e000000),
+                      Color(0x1affffff),
+                      Color(0x00ffffff),
+                      Color(0x00ffffff),
+                      Color(0x29000000),
+                    ],
+                  ),
+                )
+              : null,
+          child: FutureBuilder(
+            key: ValueKey(book.id),
+            future: session.cover(book.id),
+            builder: (c, s) => s.data == null
+                ? fallback
+                : Image(
+                    image: ResizeImage(
+                      s.data!,
+                      width: (width * pixels).ceil().clamp(1, 1536),
+                      height: (height * pixels).ceil().clamp(1, 2048),
+                      policy: ResizeImagePolicy.fit,
+                    ),
+                    filterQuality: FilterQuality.low,
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => fallback,
+                  ),
+          ),
         ),
       ),
     );
@@ -120,8 +130,17 @@ class BookLight extends StatelessWidget {
           builder: (c, s) => s.data == null
               ? const SizedBox.shrink()
               : LayoutBuilder(
-                  builder: (_, b) =>
-                      CoverLight.fromImage(s.data!, b.biggest, dim),
+                  builder: (_, b) => RepaintBoundary(
+                    child: CoverLight.fromImage(
+                      ResizeImage(
+                        s.data!,
+                        width: 120,
+                        policy: ResizeImagePolicy.fit,
+                      ),
+                      b.biggest,
+                      dim,
+                    ),
+                  ),
                 ),
         ),
       child,

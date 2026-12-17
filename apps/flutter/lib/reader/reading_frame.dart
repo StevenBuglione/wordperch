@@ -1,3 +1,4 @@
+import 'artwork.dart';
 import 'focus/remote.dart';
 import 'focus/frame.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +38,13 @@ class ReadingFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final pageMode = page != null;
+    final content = SafeArea(
+      child: r.focus && d.couch
+          ? RemotePlayer(session, book, r)
+          : r.focus
+          ? FocusFrame(session, book, r, close: close, busy: busy, dock: dock)
+          : page!,
+    );
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): escape,
@@ -85,23 +93,12 @@ class ReadingFrame extends StatelessWidget {
       },
       child: Focus(
         autofocus: !d.couch || r.focus,
-        child: ColoredBox(
-          color: r.focus ? Colors.black : pageColor(r),
-          child: SafeArea(
-            child: r.focus && d.couch
-                ? RemotePlayer(session, book, r)
-                : r.focus
-                ? FocusFrame(
-                    session,
-                    book,
-                    r,
-                    close: close,
-                    busy: busy,
-                    dock: dock,
-                  )
-                : page!,
-          ),
-        ),
+        child: r.focus && !r.playing
+            ? BookLight(session, book, content, dim: .66)
+            : ColoredBox(
+                color: r.focus ? Colors.black : pageColor(r),
+                child: content,
+              ),
       ),
     );
   }

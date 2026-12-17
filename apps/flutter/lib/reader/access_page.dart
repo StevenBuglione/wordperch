@@ -11,7 +11,7 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'components.dart';
-import 'owner_page.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 
 class AccessPage extends StatefulWidget {
   const AccessPage(

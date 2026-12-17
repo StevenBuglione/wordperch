@@ -26,5 +26,25 @@ new MutationObserver(changes => {
   }
 }).observe(document.body, {subtree: true, childList: true, attributeFilter: ['aria-label', 'role']});
 
-const webKit = /AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
-_flutter.loader.load({config: {canvasKitBaseUrl: "canvaskit/", canvasKitForceCpuOnly: webKit}});
+// The 3.47 loader probes WasmGC and WebGL. Older WebKit builds can
+// expose GC without supporting the exception instructions Dart needs.
+// A standalone Home Screen app may omit the Safari version altogether.
+const webKit = navigator.vendor === 'Apple Computer, Inc.' ||
+  (/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent));
+function webKitWasm() {
+  const version = /Version\/(\d+)\.(\d+)/.exec(navigator.userAgent);
+  if (version && (+version[1] < 26 || (+version[1] === 26 && +version[2] < 2))) return false;
+  // A void function containing an empty try_table.
+  return WebAssembly.validate(new Uint8Array([
+    0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 3,2,1,0, 10,8,1,6,0,31,64,0,11,11
+  ]));
+}
+let compatible = false;
+try { compatible = sessionStorage.getItem('wordperch.compatible') === '1'; } catch (_) {}
+const config = {
+  canvasKitBaseUrl: 'canvaskit/',
+  canvasKitForceCpuOnly: webKit,
+  wasmAllowList: { webkit: webKit && webKitWasm() },
+};
+if (compatible) config.renderer = 'canvaskit';
+_flutter.loader.load({config});

@@ -1,12 +1,12 @@
 /// Reads the device's existing home.rows value. Unknown rows from another
-/// version don't displace known ones, and missing keys use Kotlin's order.
+/// version don't displace known ones, and missing keys use the default shelf order.
 class HomeRows {
   static const labels = {
-    'catchup': 'Catch up',
-    'also': 'Also reading',
+    'also': 'Continue reading',
     'upnext': 'Up next',
     'borrowed': 'Borrowed',
     'recent': 'Recently added',
+    'catchup': 'Catch up',
     'series': 'Next in your series',
     'authors': 'Unread from authors you finish',
     'short': 'Short reads for tonight',

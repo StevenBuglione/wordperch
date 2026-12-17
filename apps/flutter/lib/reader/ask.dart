@@ -1,3 +1,4 @@
+import 'chat/welcome.dart';
 import 'artwork.dart';
 import 'chat/pick_book.dart';
 import 'i18n/language.dart';
@@ -208,12 +209,54 @@ class _AskPage extends State<AskPage> {
                   widget.thread == null;
               final conversation =
                   widget.paneHeader != null && widget.origin == null;
+              final welcome =
+                  conversation &&
+                  freeContext &&
+                  m.messages.isEmpty &&
+                  !m.responding &&
+                  !tight;
+              final topModel =
+                  conversation &&
+                  m.thread == null &&
+                  box.maxWidth < 620 &&
+                  !tv &&
+                  !tight;
+              final composer = ChatComposer(
+                m,
+                models: models,
+                send: send,
+                pick: freeContext ? pickBook : null,
+                modelInHeader: topModel,
+              );
+              final centered =
+                  welcome &&
+                  !displayOf(context).mobile &&
+                  !tv &&
+                  box.maxHeight > 550 &&
+                  m.error == null;
               final content = Padding(
                 padding: insets,
                 child: Column(
                   children: [
                     if (widget.paneHeader != null && (!conversation || !tight))
-                      widget.paneHeader!(title)
+                      if (topModel)
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            widget.paneHeader!(title),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: (box.maxWidth - 210).clamp(
+                                  96.0,
+                                  240.0,
+                                ),
+                              ),
+                              child: ChatModel(m, models),
+                            ),
+                          ],
+                        )
+                      else
+                        widget.paneHeader!(title)
                     else if (widget.header && (!tight || unavailable))
                       Padding(
                         padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
@@ -268,12 +311,21 @@ class _AskPage extends State<AskPage> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 760),
                               child: m.messages.isEmpty && !m.responding
-                                  ? _EmptyChat(
-                                      m,
-                                      tv,
-                                      session: widget.session,
-                                      choose: freeContext ? pickBook : null,
-                                    )
+                                  ? welcome
+                                        ? ReaderWelcome(
+                                            m,
+                                            widget.session,
+                                            pickBook,
+                                            centered ? composer : null,
+                                          )
+                                        : _EmptyChat(
+                                            m,
+                                            tv,
+                                            session: widget.session,
+                                            choose: freeContext
+                                                ? pickBook
+                                                : null,
+                                          )
                                   : Transcript(m, send),
                             ),
                           ),
@@ -283,31 +335,28 @@ class _AskPage extends State<AskPage> {
                         text(m.error!, 15, color: gold, lines: tight ? 1 : 2),
                       if (m.busy || m.responding)
                         const LinearProgressIndicator(),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: tv ? double.infinity : 784,
-                          maxHeight:
-                              (box.maxHeight -
-                                      insets.vertical -
-                                      (widget.paneHeader != null
-                                          ? 66
-                                          : tight
-                                          ? 26
-                                          : 100))
-                                  .clamp(54.0, 410.0),
+                      if (!centered)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: tv ? double.infinity : 784,
+                            maxHeight:
+                                (box.maxHeight -
+                                        insets.vertical -
+                                        (widget.paneHeader != null
+                                            ? 66
+                                            : tight
+                                            ? 26
+                                            : 100))
+                                    .clamp(54.0, 410.0),
+                          ),
+                          child: composer,
                         ),
-                        child: ChatComposer(
-                          m,
-                          models: models,
-                          send: send,
-                          pick: freeContext ? pickBook : null,
-                        ),
-                      ),
                     ],
                   ],
                 ),
               );
               if (conversation) {
+                if (welcome && m.bookContext == null) return content;
                 final showCover = m.messages.isEmpty && m.bookContext != null;
                 return BookLight(
                   widget.session,

@@ -76,8 +76,8 @@ def run(browser, web, phone, mode, *, flutter=False):
         if not url.startswith(START):
             return r.abort()
         name = urlsplit(url).path[len("/private/reader/"):] or "index.html"
-        failed_file = {"guard": "startup.js", "entry": "main.dart.js"}.get(mode)
-        if flutter and name == failed_file and name not in scripts:
+        failed_files = {"guard": {"startup.js"}, "entry": {"main.dart.js", "main.dart.wasm"}}.get(mode, set())
+        if flutter and name in failed_files and not failed_files.intersection(scripts):
             scripts.append(name)
             return r.abort()
         if flutter and name == "flutter_bootstrap.js":

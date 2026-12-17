@@ -7,7 +7,7 @@ import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'covers.dart';
-import 'rail.dart';
+import '../../ui/rail.dart';
 
 class Bibliography {
   Bibliography(this.id);

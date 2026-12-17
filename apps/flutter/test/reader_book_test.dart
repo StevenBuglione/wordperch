@@ -74,12 +74,48 @@ void main() {
       ],
     });
     final window = ChapterWindow(v);
-    expect(window.visible.map((s) => s['chapter']), [2, 3, 4, 5]);
+    expect(window.visible.map((s) => s['chapter']), [1, 2, 3, 4, 5]);
+    expect(window.initial, 3);
     expect(window.fraction, .5);
     expect(v.annotations, 15);
     expect(v.starting, isFalse);
   });
 
+  testWidgets(
+    'the current chapter opens centered and the first remains reachable',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final data = Details.fromJson({
+        ...detail,
+        'book': {...book, 'chapter': 10, 'chapters': 15, 'progressPercent': 67},
+        'sections': [
+          for (int i = 1; i <= 15; i++)
+            {
+              'chapter': i,
+              'href': 'part$i',
+              'title': 'Scene $i',
+              'length': 100,
+            },
+        ],
+      });
+      String? opened;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BookChapters(data, 20, (value) => opened = value),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.getCenter(button('Chapter 10')).dx, closeTo(195, 12));
+      await t.drag(find.byType(ListView), const Offset(2800, 0));
+      await t.pumpAndSettle();
+      await click(t, 'Chapter 1');
+      expect(opened, 'part1');
+    },
+  );
   testWidgets('large chapter labels reflow on a narrow phone', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(320, 680);
@@ -160,7 +196,8 @@ void main() {
         expect(primary.top, greaterThan(cover.bottom));
         expect(find.text('X-Ray stays spoiler-safe'), findsOneWidget);
       } else if (d.short) {
-        expect(cover.right, lessThan(primary.left));
+        expect(cover.center.dx, closeTo(d.w / 2, 1));
+        expect(primary.top, greaterThan(cover.bottom));
       } else {
         expect(cover.center.dx, closeTo(d.w / 2, 1));
         if (d.wide) {

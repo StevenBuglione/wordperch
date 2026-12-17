@@ -11,7 +11,7 @@ import 'detail_header.dart';
 import 'home.dart';
 import 'covers.dart';
 import 'edition.dart';
-import 'rail.dart';
+import '../../ui/rail.dart';
 import 'reading_list.dart';
 
 class Details extends StatefulWidget {

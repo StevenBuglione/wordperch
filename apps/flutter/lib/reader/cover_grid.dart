@@ -31,16 +31,6 @@ class CoverGrid extends StatelessWidget {
     final spacing = d.spacing;
     final rowGap = spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
-    final caption =
-        MediaQuery.textScalerOf(context).scale(
-              d.couch
-                  ? 26
-                  : d.mobile
-                  ? 14
-                  : 15,
-            ) *
-            (d.couch ? 2.7 : 3.9) +
-        2;
     // Sliver constraints change at each scroll offset. Keep the delegate
     // for this build while the width is stable. A new book list, text scale
     // or display rebuild creates a fresh builder and resets both values.
@@ -67,7 +57,7 @@ class CoverGrid extends StatelessWidget {
               crossAxisCount: columns,
               mainAxisSpacing: rowGap,
               crossAxisSpacing: spacing,
-              mainAxisExtent: h + track + (d.couch ? 32 : 16) + caption,
+              mainAxisExtent: h + track + (d.couch ? 12 : 4),
             ),
             itemCount: books.length,
             itemBuilder: (context, i) => _LibraryTile(
@@ -85,7 +75,7 @@ class CoverGrid extends StatelessWidget {
   }
 }
 
-class _LibraryTile extends StatefulWidget {
+class _LibraryTile extends StatelessWidget {
   const _LibraryTile(
     this.session,
     this.book,
@@ -99,90 +89,33 @@ class _LibraryTile extends StatefulWidget {
   final BookAction open;
   final double height, track;
   @override
-  State<_LibraryTile> createState() => _LibraryTileState();
-}
-
-class _LibraryTileState extends State<_LibraryTile> {
-  bool focused = false;
-  @override
   Widget build(BuildContext context) {
-    final d = displayOf(context);
-    final b = widget.book;
-    final tv = d.couch;
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      includeSemantics: false,
-      onFocusChange: (v) {
-        if (tv && mounted) setState(() => focused = v);
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: tv ? 16 : 8,
-        children: [
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          child: Press(
+            book.title,
+            () => open(book),
+            BookCover(session, book, height, lifted: true),
+            radius: displayOf(context).couch ? 10 : 7,
+          ),
+        ),
+        const Spacer(),
+        if (book.percent > 0 && book.percent < 100)
           Semantics(
             container: true,
-            child: Press(
-              b.title,
-              () => widget.open(b),
-              BookCover(widget.session, b, widget.height, lifted: true),
-              radius: tv
-                  ? 10
-                  : d.mobile
-                  ? 6
-                  : 7,
+            child: LinearProgressIndicator(
+              minHeight: track,
+              semanticsLabel: context.words.libraryPercentRead(book.percent),
+              value: book.percent / 100,
+              color: Tones.of(context).ink,
+              backgroundColor: Tones.of(context).control,
+              borderRadius: BorderRadius.circular(5),
             ),
           ),
-          SizedBox(
-            height: widget.track,
-            child: b.percent <= 0
-                ? null
-                : Semantics(
-                    container: true,
-                    child: LinearProgressIndicator(
-                      semanticsLabel: context.words.libraryPercentRead(
-                        b.percent,
-                      ),
-                      value: b.percent.clamp(0, 100) / 100,
-                      color: Tones.of(context).ink,
-                      backgroundColor: Tones.of(context).control,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-          ),
-          Expanded(
-            child: ExcludeSemantics(
-              child: AnimatedSlide(
-                duration: motion(context, 160),
-                curve: curve,
-                offset: tv && !focused ? const Offset(0, .08) : Offset.zero,
-                child: AnimatedOpacity(
-                  duration: motion(context, 160),
-                  opacity: !tv || focused ? 1 : 0,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      text(
-                        b.title,
-                        tv
-                            ? 26
-                            : d.mobile
-                            ? 14
-                            : 15,
-                        bold: true,
-                        lines: tv ? 1 : 2,
-                      ),
-                      if (b.author case final writer?)
-                        text(writer, tv ? 24 : 13, color: muted, lines: 1),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

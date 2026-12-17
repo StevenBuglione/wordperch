@@ -220,13 +220,7 @@ class PageControls extends StatelessWidget {
             ),
           ),
         ] else
-          TweenAnimationBuilder<double>(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            tween: Tween(begin: 0, end: 1),
-            builder: (c, f, v) => Opacity(opacity: f, child: v),
+          _RevealControls(
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -343,5 +337,39 @@ class PageControls extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// Animate the overlay independently from the paginated text.
+class _RevealControls extends StatefulWidget {
+  const _RevealControls({required this.child});
+  final Widget child;
+  @override
+  State<_RevealControls> createState() => _RevealControlsState();
+}
+
+class _RevealControlsState extends State<_RevealControls>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController animation;
+  @override
+  void initState() {
+    super.initState();
+    animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    )..forward();
+  }
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
+      ? widget.child
+      : FadeTransition(
+          opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+          child: RepaintBoundary(child: widget.child),
+        );
+  @override
+  void dispose() {
+    animation.dispose();
+    super.dispose();
   }
 }

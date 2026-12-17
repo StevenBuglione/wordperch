@@ -96,10 +96,7 @@ class _MovingCover extends StatelessWidget {
         final fraction = (position.pixels / 246).clamp(0.0, 1.0);
         return Transform.translate(
           offset: Offset(0, position.pixels * .16),
-          child: Transform.scale(
-            scale: 1 - fraction * .12,
-            child: Opacity(opacity: 1 - fraction, child: art),
-          ),
+          child: Transform.scale(scale: 1 - fraction * .12, child: art),
         );
       },
     );
@@ -131,7 +128,10 @@ class _BookIntroduction extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final caption = [?book.author, ?position].join('  ·  ');
+    final caption = [
+      if (!d.mobile || position == null) ?book.author,
+      ?position,
+    ].join('  ·  ');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -191,6 +191,7 @@ class _HomeButtons extends StatelessWidget {
             d.mobile ? words.libraryDetails : words.libraryHomeAboutBook,
             Icons.info_outline,
             details,
+            caption: words.libraryDetails,
             tv: d.couch,
             size: d.couch
                 ? 76
@@ -213,6 +214,9 @@ class _HomeButtons extends StatelessWidget {
             label,
             icon,
             read!,
+            caption: book.percent > 0 && state.data != ReadingWay.listen
+                ? words.libraryBookResume
+                : null,
             primary: true,
             tv: d.couch,
             first: d.couch,
@@ -226,15 +230,6 @@ class _HomeButtons extends StatelessWidget {
         },
       ),
     );
-    if (phone) {
-      return Row(
-        children: [
-          Expanded(child: primary),
-          gap(10),
-          about,
-        ],
-      );
-    }
     return Wrap(
       spacing: d.couch ? 20 : 12,
       alignment: WrapAlignment.center,

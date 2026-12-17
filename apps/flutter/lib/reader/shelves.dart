@@ -53,99 +53,95 @@ class DiscoveryView extends StatelessWidget {
           retry: session.refresh,
         );
       }
-      return BookLight(
-        session,
-        book,
-        RefreshIndicator(
-          onRefresh: () async {
-            session.refresh();
-            try {
-              await session.home;
-            } on ApiFailure {
-              /* Pending renders the connection error. */
-            }
-          },
-          child: ListView(
-            key: const PageStorageKey('discovery'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              if (home.offline)
-                ListTile(
-                  leading: WpGlyph(Icons.cloud_off),
-                  title: Text(context.words.clientLibraryOffline),
+      return RefreshIndicator(
+        onRefresh: () async {
+          session.refresh();
+          try {
+            await session.home;
+          } on ApiFailure {
+            /* Pending renders the connection error. */
+          }
+        },
+        child: ListView(
+          key: const PageStorageKey('discovery'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            if (home.offline)
+              ListTile(
+                leading: WpGlyph(Icons.cloud_off),
+                title: Text(context.words.clientLibraryOffline),
+              ),
+            if (book != null)
+              HomeHero(
+                session,
+                book,
+                () => details(book),
+                home.canRead ? () => read(book) : null,
+                passage: home.passage,
+                source: home.passageChapter,
+                resume: resume,
+              )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
+                child: text(
+                  context.words.clientYourLibrary,
+                  d.couch ? 54 : 34,
+                  book: true,
                 ),
-              if (book != null)
-                HomeHero(
+              ),
+            if (!session.api.isDisplay) OnTv(session),
+            for (final group in rows.layout)
+              if (group == 'catchup' && book != null && !session.offline)
+                CatchUp(
                   session,
+                  home,
                   book,
-                  () => details(book),
-                  home.canRead ? () => read(book) : null,
-                  passage: home.passage,
-                  source: home.passageChapter,
-                  resume: resume,
+                  notebook,
+                  ask,
+                  key: ValueKey(('catchup', book.id)),
+                )
+              else if (group == 'personal' && !session.offline)
+                FutureBuilder(
+                  key: const ValueKey('personal'),
+                  future: session.personal(StyleScope.pace(context).wpm),
+                  builder: (context, snapshot) => Column(
+                    children: [
+                      if (snapshot.hasData)
+                        for (final item in snapshot.data!.entries)
+                          BookShelf(
+                            session,
+                            item.value,
+                            details,
+                            key: ValueKey(item.key),
+                            seeAll: d.couch
+                                ? null
+                                : () => openShelf(
+                                    context,
+                                    session,
+                                    details,
+                                    item.key,
+                                    item.value.title,
+                                  ),
+                          ),
+                    ],
+                  ),
                 )
               else
-                Padding(
-                  padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
-                  child: text(
-                    context.words.clientYourLibrary,
-                    d.couch ? 54 : 34,
-                    book: true,
-                  ),
-                ),
-              if (!session.api.isDisplay) OnTv(session),
-              for (final group in rows.layout)
-                if (group == 'catchup' && book != null && !session.offline)
-                  CatchUp(
+                for (final (index, row)
+                    in (home.groups[group] ?? const <BookRow>[]).indexed)
+                  BookShelf(
                     session,
-                    home,
-                    book,
-                    notebook,
-                    ask,
-                    key: ValueKey(('catchup', book.id)),
-                  )
-                else if (group == 'personal' && !session.offline)
-                  FutureBuilder(
-                    key: const ValueKey('personal'),
-                    future: session.personal(StyleScope.pace(context).wpm),
-                    builder: (context, snapshot) => Column(
-                      children: [
-                        if (snapshot.hasData)
-                          for (final item in snapshot.data!.entries)
-                            BookShelf(
-                              session,
-                              item.value,
-                              details,
-                              key: ValueKey(item.key),
-                              seeAll: d.couch
-                                  ? null
-                                  : () => openShelf(
-                                      context,
-                                      session,
-                                      details,
-                                      item.key,
-                                      item.value.title,
-                                    ),
-                            ),
-                      ],
-                    ),
-                  )
-                else
-                  for (final (index, row)
-                      in (home.groups[group] ?? const <BookRow>[]).indexed)
-                    BookShelf(
-                      session,
-                      row,
-                      details,
-                      key: ValueKey((group, index)),
-                      upNext: group == 'upnext',
-                      seeAll: group == 'recent' && !d.couch ? library : null,
-                    ),
-              if (d.couch && !session.offline)
-                PluginSurface(PluginViews(session.api, PluginSlot.home)),
-              gap(34),
-            ],
-          ),
+                    row,
+                    details,
+                    key: ValueKey((group, index)),
+                    upNext: group == 'upnext',
+                    seeAll: group == 'recent' && !d.couch ? library : null,
+                  ),
+            if (d.couch && !session.offline)
+              PluginSurface(PluginViews(session.api, PluginSlot.home)),
+            gap(34),
+          ],
         ),
       );
     }, retry: session.refresh),
@@ -216,7 +212,7 @@ class _BookShelf extends State<BookShelf> {
                 child: text(
                   switch (row.builtIn) {
                     'recent' => context.words.libraryRecentlyAdded,
-                    'also' => context.words.libraryHomeAlsoReading,
+                    'also' => context.words.libraryContinueReading,
                     'upnext' => context.words.libraryUpNext,
                     _ => row.title,
                   },
@@ -286,10 +282,11 @@ class _BookShelf extends State<BookShelf> {
                 final selected = widget.seriesBook == book.id;
                 final child = Stack(
                   children: [
-                    Opacity(
-                      opacity: selected ? .65 : 1,
-                      child: BookCover(widget.session, book, height),
-                    ),
+                    BookCover(widget.session, book, height),
+                    if (selected)
+                      const Positioned.fill(
+                        child: ColoredBox(color: Color(0x59000000)),
+                      ),
                     Positioned(
                       left: 6,
                       bottom: 6,

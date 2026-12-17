@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'edition.dart';
-import 'rail.dart';
+import '../../ui/rail.dart';
 
 class ChapterRail extends StatelessWidget {
   const ChapterRail(this.d, this.e, this.select, {super.key});

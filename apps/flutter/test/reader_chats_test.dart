@@ -20,6 +20,51 @@ const saved = {
   'updatedAt': 1234,
 };
 void main() {
+  testWidgets(
+    'Ask stages a recap without sending, keeps the question on detach and uses one composer row',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final writes = <String>[];
+      await t.pumpWidget(
+        ReaderApplication(
+          fixture(
+            intercept: (request) async {
+              if (request.url.path.contains('/ai/') &&
+                  request.method != 'GET') {
+                writes.add(request.url.path);
+              }
+              return null;
+            },
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await click(t, 'Ask');
+      final field = find.byType(TextField).last;
+      expect(t.getCenter(button('Send')).dy, closeTo(t.getCenter(field).dy, 6));
+      expect(
+        t.getCenter(find.text('Choose a model')).dy,
+        lessThan(t.getTopLeft(field).dy),
+      );
+      expect(
+        find.byTooltip('Don’t include The Lantern · up to Chapter 1'),
+        findsNothing,
+      );
+      await click(t, 'Catch me up');
+      final draft = t.widget<TextField>(field).controller!.text;
+      expect(draft, contains('recap'));
+      await t.tap(
+        find.byTooltip('Don’t include The Lantern · up to Chapter 1'),
+      );
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(field).controller!.text, draft);
+      expect(writes, isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    },
+  );
   test('Chats use Kotlin ordering, date boundaries and task status', () {
     const day = 86400000;
     final groups = chatGroups([
