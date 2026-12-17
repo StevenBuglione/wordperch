@@ -344,13 +344,7 @@ enum WpSymbol {
 
   // Decode each subpath separately. Several strokes start with a relative
   // move, so joining the source strings would move the next stroke.
-  Path _decode() {
-    final builder = _Builder();
-    for (final command in _commands) {
-      writeSvgPathDataToPath(command, builder);
-    }
-    return builder.path;
-  }
+  Path _decode() => decodeVector(_commands);
 
   void paint(Canvas canvas, Size size, Color color) {
     final path = _decoded.putIfAbsent(this, _decode);
@@ -365,6 +359,14 @@ enum WpSymbol {
     canvas.drawPath(path, paint);
     canvas.restore();
   }
+}
+
+Path decodeVector(Iterable<String> commands) {
+  final builder = _Builder();
+  for (final command in commands) {
+    writeSvgPathDataToPath(command, builder);
+  }
+  return builder.path;
 }
 
 final class _Builder implements PathProxy {

@@ -311,7 +311,7 @@ class AskMatch extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded),
+            WpGlyph(Icons.chevron_right, size: tv ? 22 : 16, color: muted),
           ],
         ),
       ),

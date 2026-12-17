@@ -1,4 +1,4 @@
-import '../../ui/wp_glyph.dart';
+import '../../ui/person_badge.dart';
 import 'package:flutter/material.dart';
 import '../../app/destination.dart';
 import '../../kit.dart';
@@ -233,23 +233,6 @@ class _Symbol extends StatelessWidget {
         : d.mobile
         ? 54.0
         : 80.0;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white24),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white24, Colors.white10],
-        ),
-      ),
-      child: WpGlyph(
-        [Icons.explore_outlined, Icons.architecture, Icons.map_outlined][i],
-        size: size * .53,
-        color: white,
-      ),
-    );
+    return PersonBadge(StoryMark.from(people[i].mark), size);
   }
 }

@@ -16,7 +16,10 @@ WINDOW = demo.ROOT / "apps/flutter/build/approval-linux/wordperch_approval"
 
 class Display:
     def __init__(self, display, directory, shots):
-        self.env = dict(DISPLAY=display, HOME=str(directory), LANG="C.UTF-8", PATH=os.environ["PATH"])
+        # Prevent GTK from activating a desktop portal and mounting a document
+        # store inside the disposable home while the fixture is shutting down.
+        self.env = dict(DISPLAY=display, HOME=str(directory), LANG="C.UTF-8", PATH=os.environ["PATH"],
+                        DBUS_SESSION_BUS_ADDRESS="disabled:", GTK_USE_PORTAL="0")
         self.shots = shots
 
     def run(self, *args):

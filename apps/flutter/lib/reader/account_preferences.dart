@@ -179,7 +179,7 @@ class YourData extends StatelessWidget {
           AccountGroup(context.words.settingsSectionPrivacy, [
             if (!account.api.isDisplay)
               ListTile(
-                leading: const Icon(Icons.history_outlined),
+                trailing: const WpGlyph(Icons.chevron_right),
                 title: Text(context.words.settingsForgetBook),
                 subtitle: Text(context.words.settingsForgetBookNote),
                 onTap: () async {

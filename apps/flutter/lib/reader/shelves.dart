@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'catch_up.dart';
@@ -70,7 +71,7 @@ class DiscoveryView extends StatelessWidget {
             children: [
               if (home.offline)
                 ListTile(
-                  leading: Icon(Icons.cloud_off_outlined),
+                  leading: WpGlyph(Icons.cloud_off),
                   title: Text(context.words.clientLibraryOffline),
                 ),
               if (book != null)
