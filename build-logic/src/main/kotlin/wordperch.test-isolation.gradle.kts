@@ -38,5 +38,10 @@ tasks.withType<Test>().configureEach {
         systemProperty("user.home", home.absolutePath)
         systemProperty("wordperch.test", "true")
         systemProperty("wordperch.test.home", home.absolutePath)
+        // Temporary files too: the SQLite driver unpacks its native library on every JVM start and tests create
+        // folders that outlive them. In the shared /tmp they built up by tens of gigabytes; here the next run wipes them.
+        val tmp = home.resolve("tmp")
+        check(tmp.mkdirs() || tmp.isDirectory) { "Could not create $tmp" }
+        systemProperty("java.io.tmpdir", tmp.absolutePath)
     }
 }

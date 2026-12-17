@@ -69,9 +69,17 @@ def free_port():
         return s.getsockname()[1]
 
 
+def own_temp(env):
+    """Points the server's JVMs at a temporary folder inside its disposable install, removed with it: the SQLite driver
+    unpacks its native library on every start and never removes it from a shared /tmp."""
+    folder = Path(env["WORDPERCH_STATE_DIR"]).parent / "java-tmp"
+    folder.mkdir(parents=True, exist_ok=True)
+    return dict(env, JAVA_OPTS=f"{env.get('JAVA_OPTS', '')} -Djava.io.tmpdir={folder}".strip())
+
+
 def server_for(kind, kotlin, env):
     """The executable and environment that run a server of [kind] on a prepared state copy."""
-    env = dict(env)
+    env = own_temp(env)
     if kind == "kotlin":
         env.pop("WORDPERCH_KOTLIN_SERVER", None)
         return kotlin, env
@@ -170,6 +178,7 @@ def fresh_install(kotlin, env, tmp: Path):
                    WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))
     run_env.pop("WORDPERCH_KAVITA_URL", None)
+    run_env = own_temp(run_env)
 
     def admin(task):
         return subprocess.check_output([kotlin, "admin", task], env=run_env, stderr=subprocess.DEVNULL, text=True).strip()
