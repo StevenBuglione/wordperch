@@ -165,15 +165,6 @@ final class ApiCalls {
     return _decode(() => ModelReceipt.fromJson(_json(reply) as Json));
   }
 
-  Future<List<LinkedDevice>> connectorDevices({String? reader}) async {
-    final reply = await api.call(Operation.connectorDevices, reader: reader);
-    return _decode(() => [for (final e in _json(reply) as List) LinkedDevice.fromJson(e as Json)]);
-  }
-
-  Future<void> disconnectConnector({required String id, String? reader}) async {
-    await api.call(Operation.disconnectConnector, path: {'id': id}, reader: reader);
-  }
-
   Future<ReaderPreferences> readerPreferences({String? reader}) async {
     final reply = await api.call(Operation.readerPreferences, reader: reader);
     return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
@@ -1105,21 +1096,6 @@ final class ApiCalls {
     return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
-  Future<CompanionHandoff> displayCompanionRequest({required CompanionRequest body, String? reader}) async {
-    final reply = await api.call(Operation.displayCompanionRequest, body: body.toJson(), reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
-  Future<CompanionHandoff> displayCompanionStatus({required String id, String? reader}) async {
-    final reply = await api.call(Operation.displayCompanionStatus, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
-  Future<CompanionHandoff> displayCompanionCancel({required String id, String? reader}) async {
-    final reply = await api.call(Operation.displayCompanionCancel, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
   Future<ReaderPreferences> displayPreferences({String? reader}) async {
     final reply = await api.call(Operation.displayPreferences, reader: reader);
     return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
@@ -2000,80 +1976,14 @@ final class ApiCalls {
     return api.call(Operation.readerHighlightExport, query: {'format': ?format, 'q': ?q, 'book': ?book, 'tag': ?tag, 'from': ?from?.toString(), 'to': ?to?.toString(), 'ticket': ?ticket}, reader: reader);
   }
 
-  Future<LinkCode> connectorStatus({String? reader}) async {
-    final reply = await api.call(Operation.connectorStatus, reader: reader);
-    return _decode(() => LinkCode.fromJson(_json(reply) as Json));
+  Future<StudyOperation> readerStudyStatus({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerStudyStatus, path: {'id': id}, reader: reader);
+    return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
-  Future<LinkCode> startConnector({String? reader}) async {
-    final reply = await api.call(Operation.startConnector, reader: reader);
-    return _decode(() => LinkCode.fromJson(_json(reply) as Json));
-  }
-
-  Future<void> cancelConnectorPairing({required LinkCancellation body, String? reader}) async {
-    await api.call(Operation.cancelConnectorPairing, body: body.toJson(), reader: reader);
-  }
-
-  Future<LinkedDevice> confirmConnector({required LinkConfirmation body, String? reader}) async {
-    final reply = await api.call(Operation.confirmConnector, body: body.toJson(), reader: reader);
-    return _decode(() => LinkedDevice.fromJson(_json(reply) as Json));
-  }
-
-  Future<PairOffer> connectorOffer({required RuntimeLookup body, String? reader}) async {
-    final reply = await api.call(Operation.connectorOffer, body: body.toJson(), reader: reader);
-    return _decode(() => PairOffer.fromJson(_json(reply) as Json));
-  }
-
-  Future<RuntimeReply> connectorEnroll({required Enrollment body, String? reader}) async {
-    final reply = await api.call(Operation.connectorEnroll, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
-  }
-
-  Future<RuntimeReply> connectorChallenge({required RuntimeLookup body, String? reader}) async {
-    final reply = await api.call(Operation.connectorChallenge, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
-  }
-
-  Future<RuntimeReply> connectorEvent({required RuntimeEvent body, String? reader}) async {
-    final reply = await api.call(Operation.connectorEvent, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
-  }
-
-  Future<DemoResult> connectorDemo({required DemoRequest body, String? reader}) async {
-    final reply = await api.call(Operation.connectorDemo, body: body.toJson(), reader: reader);
-    return _decode(() => DemoResult.fromJson(_json(reply) as Json));
-  }
-
-  Future<CompanionHandoff> readerCompanionRequest({required CompanionRequest body, String? reader}) async {
-    final reply = await api.call(Operation.readerCompanionRequest, body: body.toJson(), reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
-  Future<CompanionHandoff> readerCompanionStatus({required String id, String? reader}) async {
-    final reply = await api.call(Operation.readerCompanionStatus, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
-  Future<CompanionHandoff> readerCompanionCancel({required String id, String? reader}) async {
-    final reply = await api.call(Operation.readerCompanionCancel, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
-  }
-
-  Future<void> reviewCompanionRequest({required CompanionReview body, String? reader}) async {
-    await api.call(Operation.reviewCompanionRequest, body: body.toJson(), reader: reader);
-  }
-
-  Future<DemoResult> connectorPlanTrial({required TrialRequest body, String? reader}) async {
-    final reply = await api.call(Operation.connectorPlanTrial, body: body.toJson(), reader: reader);
-    return _decode(() => DemoResult.fromJson(_json(reply) as Json));
-  }
-
-  Future<Reply> connectorOperation({required String id, String? reader}) async {
-    return api.call(Operation.connectorOperation, path: {'id': id}, reader: reader);
-  }
-
-  Future<Reply> cancelConnectorOperation({required String id, String? reader}) async {
-    return api.call(Operation.cancelConnectorOperation, path: {'id': id}, reader: reader);
+  Future<StudyOperation> readerStudyCancel({required String id, String? reader}) async {
+    final reply = await api.call(Operation.readerStudyCancel, path: {'id': id}, reader: reader);
+    return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
   Future<AssistantTurnResponse> postAssistantTurns({required AssistantTurnRequest body, String? reader}) async {
@@ -2163,7 +2073,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerModelUsage, 200) => [for (final e in json as List) ModelReceipt.fromJson(e as Json)],
     (Operation.readerModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
     (Operation.resolveModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
-    (Operation.connectorDevices, 200) => [for (final e in json as List) LinkedDevice.fromJson(e as Json)],
     (Operation.readerPreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readerChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.readingStats, 200) => ReadingStats.fromJson(json as Json),
@@ -2313,9 +2222,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.changeDisplayAiThread, 200) => AiThread.fromJson(json as Json),
     (Operation.sendDisplayAiMessage, 200) => AiSendResult.fromJson(json as Json),
     (Operation.stopDisplayAiThread, 200) => AiThread.fromJson(json as Json),
-    (Operation.displayCompanionRequest, 200) => CompanionHandoff.fromJson(json as Json),
-    (Operation.displayCompanionStatus, 200) => CompanionHandoff.fromJson(json as Json),
-    (Operation.displayCompanionCancel, 200) => CompanionHandoff.fromJson(json as Json),
     (Operation.displayPreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.displayChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
     (Operation.displayReaderShelves, 200) => ReaderShelves.fromJson(json as Json),
@@ -2465,20 +2371,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerNotebook, 200) => NotebookPage.fromJson(json as Json),
     (Operation.readerHighlights, 200) => HighlightPage.fromJson(json as Json),
     (Operation.readerHighlightExportLink, 200) => ExportLink.fromJson(json as Json),
-    (Operation.connectorStatus, 200) => LinkCode.fromJson(json as Json),
-    (Operation.startConnector, 200) => LinkCode.fromJson(json as Json),
-    (Operation.confirmConnector, 200) => LinkedDevice.fromJson(json as Json),
-    (Operation.connectorOffer, 200) => PairOffer.fromJson(json as Json),
-    (Operation.connectorEnroll, 200) => RuntimeReply.fromJson(json as Json),
-    (Operation.connectorChallenge, 200) => RuntimeReply.fromJson(json as Json),
-    (Operation.connectorEvent, 200) => RuntimeReply.fromJson(json as Json),
-    (Operation.connectorDemo, 200) => DemoResult.fromJson(json as Json),
-    (Operation.readerCompanionRequest, 200) => CompanionHandoff.fromJson(json as Json),
-    (Operation.readerCompanionStatus, 200) => CompanionHandoff.fromJson(json as Json),
-    (Operation.readerCompanionCancel, 200) => CompanionHandoff.fromJson(json as Json),
-    (Operation.connectorPlanTrial, 200) => DemoResult.fromJson(json as Json),
-    (Operation.connectorOperation, 200) => json,
-    (Operation.cancelConnectorOperation, 200) => json,
+    (Operation.readerStudyStatus, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.readerStudyCancel, 200) => StudyOperation.fromJson(json as Json),
     (Operation.postAssistantTurns, 200) => AssistantTurnResponse.fromJson(json as Json),
     (Operation.postDisplaysIdPresentation, 200) => DisplayPresentationView.fromJson(json as Json),
     (Operation.postDisplaysIdPresentationSaveDraft, 200) => StudyNote.fromJson(json as Json),

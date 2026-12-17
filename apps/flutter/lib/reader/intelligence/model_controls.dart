@@ -1,7 +1,5 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../../data/computer_links.dart';
-import 'personal_sample.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
 import '../../data/api.dart';
@@ -15,8 +13,6 @@ import 'model_guide.dart';
 import '../../data/model_usage.dart';
 import 'usage_section.dart';
 import 'model_overview.dart';
-import 'companion_panel.dart';
-import 'computers.dart';
 
 class ModelControls extends StatefulWidget {
   const ModelControls(
@@ -143,29 +139,12 @@ class _ModelControlsState extends State<ModelControls> {
               onTap: reload,
             );
     }
-    final personal = widget.store.api.personal;
-    if (!shared &&
-        widget.account == null &&
-        !widget.byFeature &&
-        state.pairing &&
-        personal != null &&
-        personal.sampleOnly) {
-      return PersonalSample(
-        personal,
-        ComputerLinks(widget.store.api, widget.store.reader),
-        key: ValueKey((personal, widget.store.reader)),
-      );
-    }
     return Semantics(
       container: true,
       explicitChildNodes: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.companionPractice &&
-              widget.account == null &&
-              !widget.byFeature)
-            CompanionPanel(widget.store),
           if (saving) const LinearProgressIndicator(),
           if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
           IgnorePointer(
@@ -206,11 +185,6 @@ class _ModelControlsState extends State<ModelControls> {
                   : _account(widget.account!, state),
             ),
           ),
-          if (!shared &&
-              widget.account == null &&
-              !widget.byFeature &&
-              state.pairing)
-            ComputerRow(widget.store, state.trials),
           if (!shared && widget.account == null && !widget.byFeature)
             UsageSection(
               ModelUsage(widget.store.api, widget.store.reader),

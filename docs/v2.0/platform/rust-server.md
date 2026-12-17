@@ -50,7 +50,7 @@ Rollback at any point means switching the Preview's `current` link back. Until M
   - the `Operation` table;
   - a typed call per operation;
   - NDJSON and WebSocket helpers;
-  - the display (TV) route mapping, from `x-wordperch-display-twin` annotations, which replaces hand-written server knowledge in `paired_routes.dart`.
+  - the display (TV) route mapping, from `x-wordperch-display` annotations (`same` or the twin operation), which replaced the hand-written `paired_routes.dart`.
 
   The transport in `api.dart` stays hand-written, because headers, cookies and size limits are policy.
 - **Why our own generator.** The common generators produce `build_runner`, freezed or dio code, which this Wasm-first app does not use, and they don't cover WordPerch's streams. `flutter_rust_bridge` is for Rust code running inside the app; the clients talk to the server over HTTP.

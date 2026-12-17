@@ -113,14 +113,16 @@ class SignIns(TestCase):
             self.assertFalse(harness["confirm"]())
 
     def test_allowlist_excludes_generation_pairing_and_duplicates(self):
-        desktop["validate"](["antigravity", "claude-console", "openrouter", "chatgpt"])
-        for names in ([], ["claude"], ["openrouter", "openrouter"], ["chatgpt-explain"], ["chatgpt-reader"], ["--check"]):
+        desktop["validate"](["antigravity", "claude-console"])
+        # The device-side ChatGPT and OpenRouter checks were retired with the connector (#260).
+        for names in ([], ["claude"], ["antigravity", "antigravity"], ["openrouter"], ["chatgpt"], ["chatgpt-explain"],
+                      ["chatgpt-reader"], ["--check"]):
             with self.assertRaises(ValueError):
                 desktop["validate"](names)
 
     def test_status_never_accepts_a_url_or_private_cli_output(self):
         for text in ("claude https://example.com", "claude-console models 101", "claude-console models -1",
-                     "antigravity models 9", "openrouter key-verified fixture-secret", "other ready"):
+                     "antigravity models 9", "antigravity cleaned fixture-secret", "openrouter ready", "other ready"):
             self.assertFalse(desktop["safe_status"](text))
 
     def test_model_count_and_logout_are_the_only_anthropic_results(self):
@@ -147,11 +149,18 @@ class SignIns(TestCase):
         with receiver, sender, mock.patch.object(sys.stdin, "isatty", return_value=True), \
                 mock.patch.object(sys.stdout, "isatty", return_value=True), \
                 mock.patch("builtins.print"), mock.patch("builtins.input", return_value=""), \
-                mock.patch("subprocess.run") as run:
-            for code, expected in ((2, "skipped"), (1, "incomplete"), (0, "key-verified")):
-                run.return_value = subprocess.CompletedProcess([], code, stdout="fixture-private")
-                desktop["window"](["openrouter"], sender)
-                self.assertEqual(["openrouter starting", "openrouter ready", "openrouter " + expected],
+                mock.patch("runpy.run_path") as load:
+            def harness_ending(outcome):
+                def run_check(name, report):
+                    report("ready")
+                    if outcome == "incomplete":
+                        raise RuntimeError("fixture-private")
+                    report(outcome)
+                return {"run_check": run_check}
+            for expected in ("skipped", "incomplete", "cleaned"):
+                load.return_value = harness_ending(expected)
+                desktop["window"](["antigravity"], sender)
+                self.assertEqual(["antigravity starting", "antigravity ready", "antigravity " + expected],
                                  [receiver.recv(128).decode() for _ in range(3)])
 
 

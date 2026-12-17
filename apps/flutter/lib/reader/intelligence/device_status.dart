@@ -8,19 +8,13 @@ String deviceStatus(DeviceController c) {
     if (c.cancelFailed) {
       return 'Couldn’t confirm cancellation. Close the sign-in window or try Cancel again.';
     }
-    return reply?.liveSample == false && c.accounts.sampleOnly
-        ? 'Preparing your sample…'
-        : 'Finish sign-in in your browser.';
+    return 'Finish sign-in in your browser.';
   }
-  if (c.busy == PersonalAction.revoke) {
-    return c.accounts.sampleOnly && reply?.liveSample == false
-        ? 'Ending practice…'
-        : 'Revoking this session…';
-  }
+  if (c.busy == PersonalAction.revoke) return 'Revoking this session…';
   if (c.busy == PersonalAction.remove) return 'Removing the key…';
   if (reply == null || c.busy?.model == false) return 'Checking this device…';
   if (reply.notice == 'UNAVAILABLE') {
-    return 'The desktop link closed. Reopen WordPerch Personal to reconnect.';
+    return 'The account connection on this device closed. Reopen WordPerch to reconnect.';
   }
   if (reply.state == 'UNKNOWN') {
     return 'Can’t verify local storage. Unlock your device or keyring and try again.';
@@ -49,9 +43,7 @@ String deviceStatus(DeviceController c) {
       'IDENTITY' =>
         'Signed in, but ChatGPT didn’t allow WordPerch to use your plan.',
       'PLAN' =>
-        c.accounts.passages
-            ? 'Choose a model, then use Explain with ChatGPT on a saved highlight. You approve each passage on this computer.'
-            : 'Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage.',
+        'Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage.',
       'KEY' =>
         'Personal key saved on this device. Nothing from your books is sent with it yet.',
       _ =>

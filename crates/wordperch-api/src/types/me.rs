@@ -1829,27 +1829,10 @@ pub struct IntelligenceState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub book_revision: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub pairing_available: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, default = "false")]
-    pub companion_practice: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, default = "false")]
-    pub personal_passages: Option<bool>,
     /// The reader's own totals. Absent on shared screens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub usage: Option<UsageSummary>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub plan_trial_available: Option<bool>,
-    /// One-time companion choices for this reader session and book. Each handle is bound to one model, link,
-    /// destination and billing source.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub highlight_choices: Option<Vec<TrialChoice>>,
     /// Matched model evaluations for this reader. Empty on displays or without sufficient evidence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

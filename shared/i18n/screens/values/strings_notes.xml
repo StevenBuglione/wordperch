@@ -24,7 +24,6 @@
     <string name="notes_reveal_answer">Reveal answer</string>
     <string name="notes_flashcard_saved">Flashcard saved</string>
     <string name="notes_saved_to_notes">Saved to Notes</string>
-    <string name="notes_using_plan">Using ChatGPT plan</string>
     <string name="notes_manage_usage">Manage usage</string>
     <plurals name="notes_entries_count">
         <item quantity="one">%1$d entry</item>
@@ -128,14 +127,12 @@
 
     <!-- Explaining a highlight with a connected model -->
     <string name="notes_open_usage">Open ChatGPT settings to review usage.</string>
-    <string name="notes_practice_title">Notes practice</string>
     <string name="notes_connection_failed">Couldn’t check this connection.</string>
     <string name="notes_connection_checking">Checking your connection…</string>
     <string name="notes_connection_ended">This one-time request has ended. You can close the preview or return to your notes.</string>
     <string name="notes_connection_unavailable">This connection isn’t available. End this session and open a new preview.</string>
     <string name="notes_connection_live">Choose Explain in the sample note, then ChatGPT. Review the model and passage before using your plan.</string>
     <string name="notes_connection_practice">Choose Explain in the sample note, then Practice models. The answer is simulated.</string>
-    <string name="notes_open_sample">Open sample note</string>
     <string name="notes_check_again">Check again</string>
     <string name="notes_explain_unavailable">Explanation unavailable</string>
     <string name="notes_explain_checking">Checking your explanation…</string>
@@ -157,27 +154,17 @@
     <string name="notes_changed_detail">The account or model changed. Check your connection before trying again.</string>
     <string name="notes_failed_live">No verified explanation came back. A sent request may have used plan allowance. WordPerch won’t retry.</string>
     <string name="notes_failed">The request was declined, expired or couldn’t be verified. No other model was used.</string>
-    <string name="notes_pending_personal">%1$s · Account %2$d. Review this passage in WordPerch Personal. Stopping after approval may still use your plan.</string>
-    <string name="notes_pending_live">Approve once in WordPerch Personal. After dispatch, stopping may still use your ChatGPT plan or credits.</string>
-    <string name="notes_pending">Check this passage in WordPerch Personal. Choose Allow once or Cancel.</string>
     <string name="notes_unsupported_answer">The passage didn’t support the returned explanation.</string>
     <string name="notes_supporting_passage">Supporting passage  ·  Chapter %1$d</string>
     <string name="notes_model_using_plan">%1$s  ·  Using ChatGPT plan</string>
     <string name="notes_model_simulated">%1$s  ·  Simulated answer</string>
     <string name="notes_live_intro">Only this fictional passage goes to OpenAI after approval. This uses your ChatGPT plan or credits. Your note stays private.</string>
     <string name="notes_practice_intro">Try an explanation with a simulated model. Your note stays private. No account or credits needed.</string>
-    <string name="notes_practice_reader">Practice reader · No charge</string>
-    <string name="notes_computer_intro">Only this passage goes to the practice reader on your computer. Your note stays private. No account or credits needed.</string>
     <string name="notes_plan_model">ChatGPT plan  ·  %1$s</string>
-    <string name="notes_my_computer">My computer</string>
     <string name="notes_stop">Stop</string>
-    <string name="notes_send_for_approval">Send for approval</string>
-    <string name="notes_restore_explanation">Restore explanation</string>
     <string name="notes_chapter_short">Ch. %1$d</string>
     <string name="notes_read_in_chapter">Read passage in chapter %1$d</string>
     <string name="notes_save_to_notes">Save to Notes</string>
-    <string name="notes_manage_connection">Manage connection</string>
-    <string name="notes_practice_settings">Practice settings</string>
 
     <!-- Finishing a note started on the TV -->
     <string name="notes_finish_title">Finish your note</string>

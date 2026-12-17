@@ -12,7 +12,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 | `prepare_books` | One background task per book in a metadata job. Each chapter is a step. | The owner stops it in Admin. The job ends partial or failed with `ai_task_stopped`. |
 | `home_edition` | Each Home rows or Home tags call, as a background task. | Stopping it falls back to the rules, as any model failure does. |
 | `talk` | One task per live voice session, with a listening or answering step. | It ends the session, as End does. |
-| `preview` | Every connector sample, plan trial, companion practice and paired-runtime Explain, on the `RuntimeBroker` action. | It withdraws the request, as the screen's own Cancel does. |
+| `preview` | Nothing since #260. The connector sample, plan trial, companion practice and paired-runtime Explain that registered here were removed. The kind stays in the contract for existing records. | Not applicable. |
 
 - **Status:**
   - `queued`, while waiting for a model that answers one request at a time; the step says so.

@@ -2,6 +2,8 @@
 
 This is every AI process WordPerch can start, recorded on 2026-12-14 against `main` at 1cfd3d38 for [#211](https://github.com/StevenBuglione/wordperch/issues/211). An AI process is anything that sends a reader's text, a book's text or audio to a model.
 
+**Update · December 17, 2026.** Rows 9, 13 and 14 and the in-memory `RuntimeBroker` actions were removed with the device-side runtime in [#260](https://github.com/StevenBuglione/wordperch/issues/260). Their file references below describe the code at 1cfd3d38. See [Device-side runtime retired](implementation.md#device-side-runtime-retired-2026-12-17).
+
 #211 redesigns these into one chat engine with visible activity, and that redesign has to cover every row below. File and line references point to `main` at that commit. Paths are relative to `services/server/src/main/kotlin/wordperch/server/` (server), `ui/screens/src/commonMain/kotlin/wordperch/ui/screens/` (UI) and `shared/client/src/commonMain/kotlin/wordperch/client/WordPerchClient.kt` (client).
 
 ## Summary
@@ -40,7 +42,7 @@ This is every AI process WordPerch can start, recorded on 2026-12-14 against `ma
 
 ## Processes
 
-"Study path" below means the client's `study()` (client:410/502). It POSTs `…/books/{id}/intelligence/prepare`, then `…/intelligence/run`, and reads NDJSON frames back. A cancel is `POST …/intelligence/operations/{id}/cancel` (`intelligence/ConnectorRoutes.kt:159`). Older servers fall back to `POST …/books/{id}/study`. TV calls use the same paths with an `/api/v2/display` prefix.
+"Study path" below means the client's `study()` (client:410/502). It POSTs `…/books/{id}/intelligence/prepare`, then `…/intelligence/run`, and reads NDJSON frames back. A cancel is `POST …/intelligence/operations/{id}/cancel` (`intelligence/ConnectorRoutes.kt:159` at that commit, now `intelligence/StudyOperationRoutes.kt`). Older servers fall back to `POST …/books/{id}/study`. TV calls use the same paths with an `/api/v2/display` prefix.
 
 ### Reader-facing, on a household server
 
@@ -54,7 +56,7 @@ This is every AI process WordPerch can start, recorded on 2026-12-14 against `ma
 | 6 | **Word: Define and Translate** | Long-press a word (`reader/TouchReader.kt:2207`). Define runs when the sheet opens; Translate runs when its tab is chosen. **Not on TV.** | Fg | `POST /api/v2/books/{id}/word` (`AssistantRoutes.kt:209`). The local dictionary is tried first. | Home Library or OpenRouter | No | Closing the sheet drops the request only | "Looking up {word}", then "Defined by your server's AI" or "Server dictionary" (`reader/WordSheet.kt:121`). No picker on the sheet. |
 | 7 | **X-Ray Describe** | X-Ray → a person or place → Describe (`reader/Xray.kt:264`, `TvReader.kt:987`). The X-Ray list and pages themselves run no model. | Fg | `POST /api/v2/books/{id}/xray/person` (`AssistantRoutes.kt:201`) | Home Library or OpenRouter | No | Its button turns into Stop, which drops the request only: "Stopped. The server may have started work." (`Xray.kt:171`) | "Preparing a description…", then "From your reading · {model}" |
 | 8 | **Talk** (voice conversation) | Reader → Talk (`TouchReader.kt:1185`). Android, iPhone, iPad and web; the TV has no voice transport (`AppModel.kt:761`). Offered only when `GET /api/v2/me/voice` allows it. | Fg session, up to 15 min | WebSocket `/api/v2/me/voice/live` (`providers/VoiceRoutes.kt:123`) | The operator's ChatGPT voice only | **Yes**: partial "Heard" and "Answer" frames and audio | Stop sends a cancel frame; End closes the socket | Phase text, a "Microphone on" chip and "Account: ChatGPT" (`voice/VoicePanel.kt:97`). No picker. |
-| 9 | **Explain on your computer / with your ChatGPT plan** | Model picker → highlight or personal options (`StudySurface.kt:515`) → `notebook/HighlightReview.kt:62` | Fg, waits for approval on the reader's device | Study path, routed by `RuntimeBroker` | The reader's paired device | NDJSON | Back cancels on the server and stops the device | "Waiting for approval", "Plan limit reached", "Request declined". Server side this is a preview; see row 13. |
+| 9 | **Explain on your computer / with your ChatGPT plan** (retired in #260) | Model picker → highlight or personal options (`StudySurface.kt:515`) → `notebook/HighlightReview.kt:62` | Fg, waits for approval on the reader's device | Study path, routed by `RuntimeBroker` | The reader's paired device | NDJSON | Back cancels on the server and stops the device | "Waiting for approval", "Plan limit reached", "Request declined". Server side this is a preview; see row 13. |
 
 ### Owner and server background
 
@@ -68,8 +70,8 @@ This is every AI process WordPerch can start, recorded on 2026-12-14 against `ma
 
 | # | Process | Trigger | Route | Notes |
 |---|---|---|---|---|
-| 13 | **Explain through the paired runtime** (row 9's server side) | As row 9 | Study path → `RuntimeBroker.explain` (`intelligence/RuntimeBroker.kt:406`). The device polls `POST /api/v2/intelligence/runtime/events`. | Needs `WORDPERCH_PERSONAL_PASSAGES` or `WORDPERCH_CONNECTOR_DEMO` (`Main.kt:321`). Holds the request up to 70 s. |
-| 14 | **Connector demo, plan trial, companion practice** | Settings → Intelligence → "Try sample", "Request sample", "Request explanation" (`settings/CompanionPractice.kt`, `Settings.kt:2036, 2115`) | `POST /api/v2/intelligence/demo`, `/plan-trial`, `…/intelligence/companion` (`ConnectorRoutes.kt:81-97`), polled every 1.5–1.8 s | Uses sample text; a live plan trial runs on the reader's own ChatGPT plan. **Status is kept in memory only, with no receipt.** It can be cancelled. |
+| 13 | **Explain through the paired runtime** (row 9's server side, retired in #260) | As row 9 | Study path → `RuntimeBroker.explain` (`intelligence/RuntimeBroker.kt:406`). The device polls `POST /api/v2/intelligence/runtime/events`. | Needs `WORDPERCH_PERSONAL_PASSAGES` or `WORDPERCH_CONNECTOR_DEMO` (`Main.kt:321`). Holds the request up to 70 s. |
+| 14 | **Connector demo, plan trial, companion practice** (retired in #260) | Settings → Intelligence → "Try sample", "Request sample", "Request explanation" (`settings/CompanionPractice.kt`, `Settings.kt:2036, 2115`) | `POST /api/v2/intelligence/demo`, `/plan-trial`, `…/intelligence/companion` (`ConnectorRoutes.kt:81-97`), polled every 1.5–1.8 s | Uses sample text; a live plan trial runs on the reader's own ChatGPT plan. **Status is kept in memory only, with no receipt.** It can be cancelled. |
 
 ### Looks like AI, but runs no model
 
@@ -121,7 +123,7 @@ Nothing lists running AI tasks in one place, and nothing shows elapsed time. Sta
 2. The `study_prompt_job` table.
 3. The `metadata_job` table.
 4. In-memory study tickets (`StudyOperations`). These are readable one id at a time.
-5. In-memory `RuntimeBroker` actions. Also readable one id at a time.
+5. In-memory `RuntimeBroker` actions. Also readable one id at a time. Removed in #260.
 6. `ReaderProviders.running`: one running task per reader per account (`ReaderProviders.kt:277`). There is no route to list it, and only signing out stops it.
 7. The Home edition loop, which keeps no record.
 

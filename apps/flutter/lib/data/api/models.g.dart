@@ -3908,38 +3908,6 @@ final class AutomationTestResult {
   };
 }
 
-final class Binding {
-  const Binding({
-    required this.origin,
-    required this.installation,
-    required this.reader,
-    required this.device,
-    required this.key,
-  });
-
-  factory Binding.fromJson(Json json) => Binding(
-    origin: switch (json['origin']) { final v? => v as String, _ => throw const FormatException('origin') },
-    installation: switch (json['installation']) { final v? => v as String, _ => throw const FormatException('installation') },
-    reader: switch (json['reader']) { final v? => v as String, _ => throw const FormatException('reader') },
-    device: switch (json['device']) { final v? => v as String, _ => throw const FormatException('device') },
-    key: switch (json['key']) { final v? => v as String, _ => throw const FormatException('key') },
-  );
-
-  final String origin;
-  final String installation;
-  final String reader;
-  final String device;
-  final String key;
-
-  Json toJson() => {
-    'origin': origin,
-    'installation': installation,
-    'reader': reader,
-    'device': device,
-    'key': key,
-  };
-}
-
 final class BlockDescriptor {
   const BlockDescriptor({
     required this.id,
@@ -4712,93 +4680,6 @@ final class ClaimRequest {
   };
 }
 
-enum CompanionHandoffTarget {
-  reader('Reader'),
-  tv('TV');
-
-  const CompanionHandoffTarget(this.wire);
-  final String wire;
-
-  static CompanionHandoffTarget fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown CompanionHandoffTarget: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class CompanionHandoff {
-  const CompanionHandoff({
-    required this.operation,
-    required this.target,
-    required this.code,
-    this.status = 'waiting',
-    this.answer,
-  });
-
-  factory CompanionHandoff.fromJson(Json json) => CompanionHandoff(
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-    target: switch (json['target']) { final v? => CompanionHandoffTarget.fromJson(v), _ => throw const FormatException('target') },
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    status: switch (json['status']) { null => 'waiting', final v => v as String },
-    answer: switch (json['answer']) { null => null, final v => v as String },
-  );
-
-  final String operation;
-  final CompanionHandoffTarget target;
-  final String code;
-  final String status;
-  final String? answer;
-
-  Json toJson() => {
-    'operation': operation,
-    'target': target.toJson(),
-    'code': code,
-    'status': status,
-    if (answer != null) 'answer': answer!,
-  };
-}
-
-final class CompanionRequest {
-  const CompanionRequest({
-    required this.operation,
-  });
-
-  factory CompanionRequest.fromJson(Json json) => CompanionRequest(
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-  );
-
-  final String operation;
-
-  Json toJson() => {
-    'operation': operation,
-  };
-}
-
-final class CompanionReview {
-  const CompanionReview({
-    required this.operation,
-    required this.code,
-    this.model,
-  });
-
-  factory CompanionReview.fromJson(Json json) => CompanionReview(
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    model: switch (json['model']) { null => null, final v => v as String },
-  );
-
-  final String operation;
-  final String code;
-  final String? model;
-
-  Json toJson() => {
-    'operation': operation,
-    'code': code,
-    if (model != null) 'model': model!,
-  };
-}
-
 enum CompletedChapterMode {
   page('page'),
   focus('focus'),
@@ -5401,77 +5282,6 @@ final class DeletedScheduleView {
     'id': id,
     'deleted': deleted,
     'activeJobs': [for (final e in activeJobs) e.toJson()],
-  };
-}
-
-final class DemoRequest {
-  const DemoRequest({
-    required this.device,
-    required this.operation,
-  });
-
-  factory DemoRequest.fromJson(Json json) => DemoRequest(
-    device: switch (json['device']) { final v? => v as String, _ => throw const FormatException('device') },
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-  );
-
-  final String device;
-  final String operation;
-
-  Json toJson() => {
-    'device': device,
-    'operation': operation,
-  };
-}
-
-enum DemoResultKind {
-  demo('demo'),
-  highlightPractice('highlight-practice'),
-  notesFixture('notes-fixture'),
-  notesChatgptLab('notes-chatgpt-lab'),
-  chatgptFixture('chatgpt-fixture'),
-  chatgptLab('chatgpt-lab');
-
-  const DemoResultKind(this.wire);
-  final String wire;
-
-  static DemoResultKind fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown DemoResultKind: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class DemoResult {
-  const DemoResult({
-    required this.operation,
-    required this.status,
-    this.answer,
-    this.model,
-    this.kind,
-  });
-
-  factory DemoResult.fromJson(Json json) => DemoResult(
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-    status: switch (json['status']) { final v? => v as String, _ => throw const FormatException('status') },
-    answer: switch (json['answer']) { null => null, final v => v as String },
-    model: switch (json['model']) { null => null, final v => v as String },
-    kind: switch (json['kind']) { null => null, final v => DemoResultKind.fromJson(v) },
-  );
-
-  final String operation;
-  final String status;
-  final String? answer;
-  final String? model;
-  final DemoResultKind? kind;
-
-  Json toJson() => {
-    'operation': operation,
-    'status': status,
-    if (answer != null) 'answer': answer!,
-    if (model != null) 'model': model!,
-    if (kind != null) 'kind': kind!.toJson(),
   };
 }
 
@@ -6348,53 +6158,6 @@ final class EnrichmentProjection {
   Json toJson() => {
     'editionId': editionId,
     'fields': [for (final e in fields) e.toJson()],
-  };
-}
-
-enum EnrollmentKind {
-  demo('demo'),
-  highlightPractice('highlight-practice'),
-  notesFixture('notes-fixture'),
-  notesChatgptLab('notes-chatgpt-lab'),
-  chatgptFixture('chatgpt-fixture'),
-  chatgptLab('chatgpt-lab');
-
-  const EnrollmentKind(this.wire);
-  final String wire;
-
-  static EnrollmentKind fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown EnrollmentKind: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class Enrollment {
-  const Enrollment({
-    required this.code,
-    required this.publicKey,
-    required this.signature,
-    this.kind,
-  });
-
-  factory Enrollment.fromJson(Json json) => Enrollment(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    publicKey: switch (json['publicKey']) { final v? => v as String, _ => throw const FormatException('publicKey') },
-    signature: switch (json['signature']) { final v? => v as String, _ => throw const FormatException('signature') },
-    kind: switch (json['kind']) { null => null, final v => EnrollmentKind.fromJson(v) },
-  );
-
-  final String code;
-  final String publicKey;
-  final String signature;
-  final EnrollmentKind? kind;
-
-  Json toJson() => {
-    'code': code,
-    'publicKey': publicKey,
-    'signature': signature,
-    if (kind != null) 'kind': kind!.toJson(),
   };
 }
 
@@ -7734,12 +7497,7 @@ final class IntelligenceState {
     this.localState,
     this.bookPrivate,
     this.bookRevision,
-    this.pairingAvailable,
-    this.companionPractice = false,
-    this.personalPassages = false,
     this.usage,
-    this.planTrialAvailable,
-    this.highlightChoices,
     this.reviews,
     this.automaticModelId,
   });
@@ -7752,12 +7510,7 @@ final class IntelligenceState {
     localState: switch (json['localState']) { null => null, final v => v as String },
     bookPrivate: switch (json['bookPrivate']) { null => null, final v => v as bool },
     bookRevision: switch (json['bookRevision']) { null => null, final v => (v as num).toInt() },
-    pairingAvailable: switch (json['pairingAvailable']) { null => null, final v => v as bool },
-    companionPractice: switch (json['companionPractice']) { null => false, final v => v as bool },
-    personalPassages: switch (json['personalPassages']) { null => false, final v => v as bool },
     usage: switch (json['usage']) { null => null, final v => UsageSummary.fromJson(v as Json) },
-    planTrialAvailable: switch (json['planTrialAvailable']) { null => null, final v => v as bool },
-    highlightChoices: switch (json['highlightChoices']) { null => null, final v => [for (final e in v as List) TrialChoice.fromJson(e as Json)] },
     reviews: switch (json['reviews']) { null => null, final v => [for (final e in v as List) ModelReview.fromJson(e as Json)] },
     automaticModelId: switch (json['automaticModelId']) { null => null, final v => v as String },
   );
@@ -7769,15 +7522,8 @@ final class IntelligenceState {
   final String? localState;
   final bool? bookPrivate;
   final int? bookRevision;
-  final bool? pairingAvailable;
-  final bool companionPractice;
-  final bool personalPassages;
   /// The reader's own totals. Absent on shared screens.
   final UsageSummary? usage;
-  final bool? planTrialAvailable;
-  /// One-time companion choices for this reader session and book. Each handle is bound to one model, link,
-  /// destination and billing source.
-  final List<TrialChoice>? highlightChoices;
   /// Matched model evaluations for this reader. Empty on displays or without sufficient evidence.
   final List<ModelReview>? reviews;
   /// The authorized model Automatic resolves to before dispatch.
@@ -7791,12 +7537,7 @@ final class IntelligenceState {
     if (localState != null) 'localState': localState!,
     if (bookPrivate != null) 'bookPrivate': bookPrivate!,
     if (bookRevision != null) 'bookRevision': bookRevision!,
-    if (pairingAvailable != null) 'pairingAvailable': pairingAvailable!,
-    'companionPractice': companionPractice,
-    'personalPassages': personalPassages,
     if (usage != null) 'usage': usage!.toJson(),
-    if (planTrialAvailable != null) 'planTrialAvailable': planTrialAvailable!,
-    if (highlightChoices != null) 'highlightChoices': [for (final e in highlightChoices!) e.toJson()],
     if (reviews != null) 'reviews': [for (final e in reviews!) e.toJson()],
     if (automaticModelId != null) 'automaticModelId': automaticModelId!,
   };
@@ -8049,148 +7790,6 @@ final class LibraryOrder {
 
   Json toJson() => {
     'ids': ids,
-  };
-}
-
-final class LinkCancellation {
-  const LinkCancellation({
-    required this.code,
-  });
-
-  factory LinkCancellation.fromJson(Json json) => LinkCancellation(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-  );
-
-  final String code;
-
-  Json toJson() => {
-    'code': code,
-  };
-}
-
-enum LinkCodeKind {
-  demo('demo'),
-  highlightPractice('highlight-practice'),
-  notesFixture('notes-fixture'),
-  notesChatgptLab('notes-chatgpt-lab'),
-  chatgptFixture('chatgpt-fixture'),
-  chatgptLab('chatgpt-lab');
-
-  const LinkCodeKind(this.wire);
-  final String wire;
-
-  static LinkCodeKind fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown LinkCodeKind: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class LinkCode {
-  const LinkCode({
-    required this.code,
-    required this.expires,
-    this.confirmation,
-    this.kind,
-  });
-
-  factory LinkCode.fromJson(Json json) => LinkCode(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    expires: switch (json['expires']) { final v? => (v as num).toInt(), _ => throw const FormatException('expires') },
-    confirmation: switch (json['confirmation']) { null => null, final v => v as String },
-    kind: switch (json['kind']) { null => null, final v => LinkCodeKind.fromJson(v) },
-  );
-
-  final String code;
-  final int expires;
-  final String? confirmation;
-  final LinkCodeKind? kind;
-
-  Json toJson() => {
-    'code': code,
-    'expires': expires,
-    if (confirmation != null) 'confirmation': confirmation!,
-    if (kind != null) 'kind': kind!.toJson(),
-  };
-}
-
-final class LinkConfirmation {
-  const LinkConfirmation({
-    required this.code,
-    required this.confirmation,
-  });
-
-  factory LinkConfirmation.fromJson(Json json) => LinkConfirmation(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    confirmation: switch (json['confirmation']) { final v? => v as String, _ => throw const FormatException('confirmation') },
-  );
-
-  final String code;
-  final String confirmation;
-
-  Json toJson() => {
-    'code': code,
-    'confirmation': confirmation,
-  };
-}
-
-enum LinkedDeviceKind {
-  demo('demo'),
-  highlightPractice('highlight-practice'),
-  notesFixture('notes-fixture'),
-  notesChatgptLab('notes-chatgpt-lab'),
-  chatgptFixture('chatgpt-fixture'),
-  chatgptLab('chatgpt-lab');
-
-  const LinkedDeviceKind(this.wire);
-  final String wire;
-
-  static LinkedDeviceKind fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown LinkedDeviceKind: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class LinkedDevice {
-  const LinkedDevice({
-    required this.id,
-    required this.online,
-    this.kind,
-    this.choices,
-    this.closed,
-    this.handoff,
-    this.trial,
-  });
-
-  factory LinkedDevice.fromJson(Json json) => LinkedDevice(
-    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
-    online: switch (json['online']) { final v? => v as bool, _ => throw const FormatException('online') },
-    kind: switch (json['kind']) { null => null, final v => LinkedDeviceKind.fromJson(v) },
-    choices: switch (json['choices']) { null => null, final v => [for (final e in v as List) TrialChoice.fromJson(e as Json)] },
-    closed: switch (json['closed']) { null => null, final v => v as bool },
-    handoff: switch (json['handoff']) { null => null, final v => CompanionHandoff.fromJson(v as Json) },
-    trial: switch (json['trial']) { null => null, final v => DemoResult.fromJson(v as Json) },
-  );
-
-  final String id;
-  final bool online;
-  final LinkedDeviceKind? kind;
-  final List<TrialChoice>? choices;
-  final bool? closed;
-  final CompanionHandoff? handoff;
-  final DemoResult? trial;
-
-  Json toJson() => {
-    'id': id,
-    'online': online,
-    if (kind != null) 'kind': kind!.toJson(),
-    if (choices != null) 'choices': [for (final e in choices!) e.toJson()],
-    if (closed != null) 'closed': closed!,
-    if (handoff != null) 'handoff': handoff!.toJson(),
-    if (trial != null) 'trial': trial!.toJson(),
   };
 }
 
@@ -9350,38 +8949,6 @@ final class Owner {
   };
 }
 
-final class PairOffer {
-  const PairOffer({
-    required this.code,
-    required this.origin,
-    required this.installation,
-    required this.reader,
-    required this.expires,
-  });
-
-  factory PairOffer.fromJson(Json json) => PairOffer(
-    code: switch (json['code']) { final v? => v as String, _ => throw const FormatException('code') },
-    origin: switch (json['origin']) { final v? => v as String, _ => throw const FormatException('origin') },
-    installation: switch (json['installation']) { final v? => v as String, _ => throw const FormatException('installation') },
-    reader: switch (json['reader']) { final v? => v as String, _ => throw const FormatException('reader') },
-    expires: switch (json['expires']) { final v? => (v as num).toInt(), _ => throw const FormatException('expires') },
-  );
-
-  final String code;
-  final String origin;
-  final String installation;
-  final String reader;
-  final int expires;
-
-  Json toJson() => {
-    'code': code,
-    'origin': origin,
-    'installation': installation,
-    'reader': reader,
-    'expires': expires,
-  };
-}
-
 final class Passage {
   const Passage({
     required this.text,
@@ -9572,70 +9139,6 @@ final class PdfWords {
   Json toJson() => {
     'href': href,
     'words': [for (final e in words) e.toJson()],
-  };
-}
-
-final class PendingTask {
-  const PendingTask({
-    required this.id,
-    required this.binding,
-    required this.initiator,
-    required this.session,
-    required this.recipe,
-    required this.model,
-    required this.destination,
-    required this.billing,
-    required this.revision,
-    required this.passage,
-    required this.context,
-    required this.expires,
-    required this.nonce,
-  });
-
-  factory PendingTask.fromJson(Json json) => PendingTask(
-    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
-    binding: switch (json['binding']) { final v? => v as String, _ => throw const FormatException('binding') },
-    initiator: switch (json['initiator']) { final v? => v as String, _ => throw const FormatException('initiator') },
-    session: switch (json['session']) { final v? => v as String, _ => throw const FormatException('session') },
-    recipe: switch (json['recipe']) { final v? => v as String, _ => throw const FormatException('recipe') },
-    model: switch (json['model']) { final v? => v as String, _ => throw const FormatException('model') },
-    destination: switch (json['destination']) { final v? => v as String, _ => throw const FormatException('destination') },
-    billing: switch (json['billing']) { final v? => v as String, _ => throw const FormatException('billing') },
-    revision: switch (json['revision']) { final v? => v as String, _ => throw const FormatException('revision') },
-    passage: switch (json['passage']) { final v? => v as String, _ => throw const FormatException('passage') },
-    context: switch (json['context']) { final v? => v as String, _ => throw const FormatException('context') },
-    expires: switch (json['expires']) { final v? => (v as num).toInt(), _ => throw const FormatException('expires') },
-    nonce: switch (json['nonce']) { final v? => v as String, _ => throw const FormatException('nonce') },
-  );
-
-  final String id;
-  final String binding;
-  final String initiator;
-  final String session;
-  final String recipe;
-  final String model;
-  final String destination;
-  final String billing;
-  final String revision;
-  final String passage;
-  final String context;
-  final int expires;
-  final String nonce;
-
-  Json toJson() => {
-    'id': id,
-    'binding': binding,
-    'initiator': initiator,
-    'session': session,
-    'recipe': recipe,
-    'model': model,
-    'destination': destination,
-    'billing': billing,
-    'revision': revision,
-    'passage': passage,
-    'context': context,
-    'expires': expires,
-    'nonce': nonce,
   };
 }
 
@@ -12334,90 +11837,6 @@ final class RemoteNow {
   };
 }
 
-final class RuntimeEvent {
-  const RuntimeEvent({
-    required this.device,
-    required this.challenge,
-    required this.action,
-    required this.signature,
-    this.plan,
-    this.result,
-  });
-
-  factory RuntimeEvent.fromJson(Json json) => RuntimeEvent(
-    device: switch (json['device']) { final v? => v as String, _ => throw const FormatException('device') },
-    challenge: switch (json['challenge']) { final v? => v as String, _ => throw const FormatException('challenge') },
-    action: switch (json['action']) { final v? => v as String, _ => throw const FormatException('action') },
-    signature: switch (json['signature']) { final v? => v as String, _ => throw const FormatException('signature') },
-    plan: switch (json['plan']) { null => null, final v => v as String },
-    result: switch (json['result']) { null => null, final v => v as String },
-  );
-
-  final String device;
-  final String challenge;
-  final String action;
-  final String signature;
-  final String? plan;
-  final String? result;
-
-  Json toJson() => {
-    'device': device,
-    'challenge': challenge,
-    'action': action,
-    'signature': signature,
-    if (plan != null) 'plan': plan!,
-    if (result != null) 'result': result!,
-  };
-}
-
-final class RuntimeLookup {
-  const RuntimeLookup({
-    required this.id,
-  });
-
-  factory RuntimeLookup.fromJson(Json json) => RuntimeLookup(
-    id: switch (json['id']) { final v? => v as String, _ => throw const FormatException('id') },
-  );
-
-  final String id;
-
-  Json toJson() => {
-    'id': id,
-  };
-}
-
-final class RuntimeReply {
-  const RuntimeReply({
-    required this.status,
-    this.challenge,
-    this.binding,
-    this.task,
-    this.dispatch,
-  });
-
-  factory RuntimeReply.fromJson(Json json) => RuntimeReply(
-    status: switch (json['status']) { final v? => v as String, _ => throw const FormatException('status') },
-    challenge: switch (json['challenge']) { null => null, final v => v as String },
-    binding: switch (json['binding']) { null => null, final v => Binding.fromJson(v as Json) },
-    task: switch (json['task']) { null => null, final v => PendingTask.fromJson(v as Json) },
-    dispatch: switch (json['dispatch']) { null => null, final v => v as String },
-  );
-
-  final String status;
-  final String? challenge;
-  final Binding? binding;
-  final PendingTask? task;
-  final String? dispatch;
-
-  Json toJson() => {
-    'status': status,
-    if (challenge != null) 'challenge': challenge!,
-    if (binding != null) 'binding': binding!.toJson(),
-    if (task != null) 'task': task!.toJson(),
-    if (dispatch != null) 'dispatch': dispatch!,
-  };
-}
-
 final class SaveDisplayDraftRequest {
   const SaveDisplayDraftRequest({
     required this.operationId,
@@ -14860,49 +14279,6 @@ final class TrialChoice {
   Json toJson() => {
     'id': id,
     'label': label,
-  };
-}
-
-enum TrialRequestKind {
-  chatgptFixture('chatgpt-fixture'),
-  chatgptLab('chatgpt-lab');
-
-  const TrialRequestKind(this.wire);
-  final String wire;
-
-  static TrialRequestKind fromJson(Object? value) => values.firstWhere(
-    (v) => v.wire == value,
-    orElse: () => throw FormatException('Unknown TrialRequestKind: $value'),
-  );
-
-  String toJson() => wire;
-}
-
-final class TrialRequest {
-  const TrialRequest({
-    required this.device,
-    required this.operation,
-    required this.model,
-    required this.kind,
-  });
-
-  factory TrialRequest.fromJson(Json json) => TrialRequest(
-    device: switch (json['device']) { final v? => v as String, _ => throw const FormatException('device') },
-    operation: switch (json['operation']) { final v? => v as String, _ => throw const FormatException('operation') },
-    model: switch (json['model']) { final v? => v as String, _ => throw const FormatException('model') },
-    kind: switch (json['kind']) { final v? => TrialRequestKind.fromJson(v), _ => throw const FormatException('kind') },
-  );
-
-  final String device;
-  final String operation;
-  final String model;
-  final TrialRequestKind kind;
-
-  Json toJson() => {
-    'device': device,
-    'operation': operation,
-    'model': model,
-    'kind': kind.toJson(),
   };
 }
 

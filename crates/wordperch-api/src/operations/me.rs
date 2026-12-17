@@ -824,55 +824,6 @@ pub(super) const PATHS: &[PathItem] = &[
         ],
     },
     PathItem {
-        path: "/api/v2/me/intelligence/devices",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Get,
-            id: "connectorDevices",
-            summary: None,
-            description: None,
-            public: false,
-            parameters: &[],
-            body: None,
-            responses: &[
-                reply(
-                    "200",
-                    "Private synthetic trial links",
-                    &[Media {
-                        media_type: "application/json",
-                        schema: Schema::of::<Vec<t::LinkedDevice>>(),
-                    }],
-                ),
-                error("401"),
-                error("404"),
-                error("503"),
-            ],
-            display: Display::No,
-        }],
-    },
-    PathItem {
-        path: "/api/v2/me/intelligence/devices/{id}",
-        parameters: &[],
-        operations: &[Operation {
-            method: Method::Delete,
-            id: "disconnectConnector",
-            summary: None,
-            description: None,
-            public: false,
-            parameters: &[Parameter {
-                name: "id",
-                location: Location::Path,
-                required: Some(true),
-                description: None,
-                deprecated: false,
-                schema: Schema::Json(r#"{"type": "string"}"#),
-            }],
-            body: None,
-            responses: &[reply("204", "Device disconnected", &[]), error("409")],
-            display: Display::No,
-        }],
-    },
-    PathItem {
         path: "/api/v2/me/preferences",
         parameters: &[],
         operations: &[

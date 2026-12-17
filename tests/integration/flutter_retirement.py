@@ -103,20 +103,9 @@ def run(directory):
     check(sys.executable, "tools/i18n/flutter_catalog.py", "--check")
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
     check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
-          ":plugins:open-library:jar", ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
+          ":plugins:open-library:jar", ":shared:client:desktopTest",
           ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
-    # Build the same connector launcher as a developer, including its reader
-    # and native approval window. Packaging must not start an account session.
-    check("tools/dev/package-personal-desktop", "--explain")
-    launcher = directory / "apps/connector/build/personal-flutter-explain/wordperch-personal"
-    window = directory / "apps/flutter/build/approval-linux/wordperch_approval"
-    if not all(os.access(file, os.X_OK) for file in (launcher, window)):
-        raise AssertionError("Missing Flutter account package")
-    if "wordperch.connector.PassageWindowKt" not in launcher.read_text() or "apps/personal/" in launcher.read_text():
-        raise AssertionError("Wrong account approval launcher")
-    check("bash", "-n", launcher)
     check("tools/dev/flutter-reader", "--voice-lab")
-    check("tools/dev/flutter-approval")
     check("tools/dev/flutter-native", "android")
     verify_web(directory)
     check(sys.executable, "tests/integration/flutter_install.py")

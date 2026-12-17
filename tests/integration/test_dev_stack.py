@@ -29,7 +29,7 @@ class DevStackPortTest(unittest.TestCase):
         source = (ROOT / "tools/dev/stack.py").read_text()
         self.assertIn('os.environ.get("WORDPERCH_DEV_PORT", "18791")', source)
         self.assertEqual(self.stack["HOUSEHOLD_PORT"], 18790)
-        # The Playground preview and the personal desktop package use 18792.
+        # The Playground preview uses 18792.
         self.assertNotIn('"18792"', source)
 
     def test_contributor_guide_points_development_at_the_dev_port(self):
@@ -78,32 +78,22 @@ class DevStackPortTest(unittest.TestCase):
             (root / "apps/web-kmp/build").mkdir(parents=True)
             # Exercise argument parsing and inspect the generated launchers.
             # No compilers, package managers or provider programs run here.
-            for name in ("python3", "nix", "java", "secret-tool", "xdg-open", "gradlew",
-                         "flutter-reader", "flutter-approval", "flutter-approval-linux"):
+            for name in ("python3", "nix", "java", "gradlew", "flutter-reader"):
                 tool = dev / name
                 tool.write_text('#!/bin/sh\necho "$0 $*" >> calls\n')
                 tool.chmod(0o755)
             (root / "gradlew").symlink_to(dev / "gradlew")
             env = dict(PATH=str(dev) + os.pathsep + os.environ["PATH"], WP_PACKAGE_SHELL="1")
-            for name, args in (("personal-desktop", ["--explain"]), ("reader-preview", []), ("voice-preview", [])):
-                script = dev / ("package-" + name)
-                shutil.copy(ROOT / "tools/dev" / script.name, script)
-                subprocess.run(["bash", script, *args], cwd=root, env=env, check=True, capture_output=True)
+            # The personal desktop and reader preview packages went with the connector (#260).
+            script = dev / "package-voice-preview"
+            shutil.copy(ROOT / "tools/dev" / script.name, script)
+            subprocess.run(["bash", script], cwd=root, env=env, check=True, capture_output=True)
             calls = (root / "calls").read_text()
             self.assertNotIn(":apps:web-kmp", calls)
-            self.assertEqual(calls.count("tools/dev/flutter-reader"), 3)
+            self.assertEqual(calls.count("tools/dev/flutter-reader"), 1)
             self.assertIn("tools/dev/flutter-reader --voice-lab", calls)
-            personal = root / "apps/connector/build/personal-flutter-explain/wordperch-personal"
-            self.assertIn("wordperch.connector.PassageWindowKt", personal.read_text())
-            build = root / "apps/flutter/build"
-            voice = build / "voice-desktop/wordperch-voice"
+            voice = root / "apps/flutter/build/voice-desktop/wordperch-voice"
             self.assertIn("--try-sample --flutter", voice.read_text())
-            readers = sorted((build / "reader-preview").glob("*.desktop"))
-            self.assertEqual(len(readers), 4)
-            for desktop in readers:
-                script = desktop.with_suffix("")
-                self.assertIn("--flutter", script.read_text())
-                self.assertNotIn("--chatgpt", script.read_text())
 
     def test_refuses_household_port_when_household_is_configured(self):
         port_problem = self.stack["port_problem"]

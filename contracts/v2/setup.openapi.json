@@ -560,29 +560,6 @@
         }
       }
     },
-    "/api/v2/me/intelligence/devices": {
-      "get": {
-        "operationId": "connectorDevices",
-        "responses": {
-          "200": {
-            "description": "Private synthetic trial links",
-            "content": {
-              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/LinkedDevice"}}}
-            }
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/me/intelligence/devices/{id}": {
-      "delete": {
-        "operationId": "disconnectConnector",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {"204": {"description": "Device disconnected"}, "409": {"$ref": "#/components/responses/Error"}}
-      }
-    },
     "/api/v2/me/preferences": {
       "get": {
         "operationId": "readerPreferences",
@@ -4306,69 +4283,6 @@
         }
       }
     },
-    "/api/v2/display/intelligence/companion": {
-      "post": {
-        "operationId": "displayCompanionRequest",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Start a fixed no-charge sample in an isolated practice installation.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/display/intelligence/companion/{id}": {
-      "get": {
-        "operationId": "displayCompanionStatus",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {
-          "200": {
-            "description": "Only the initiating session receives the sample answer.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/display/intelligence/companion/{id}/cancel": {
-      "post": {
-        "operationId": "displayCompanionCancel",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {
-          "200": {
-            "description": "Stop the initiating session’s sample request.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/display/me/preferences": {
       "get": {
         "operationId": "displayPreferences",
@@ -7889,301 +7803,14 @@
         }
       }
     },
-    "/api/v2/intelligence/pairings": {
-      "get": {
-        "operationId": "connectorStatus",
-        "responses": {
-          "200": {
-            "description": "Reader confirmation for the pending device",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkCode"}}}
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      },
-      "post": {
-        "operationId": "startConnector",
-        "responses": {
-          "200": {
-            "description": "Two-minute connector code for the signed-in reader",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkCode"}}}
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/pairings/cancel": {
-      "post": {
-        "operationId": "cancelConnectorPairing",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkCancellation"}}}
-        },
-        "responses": {"204": {"description": "Link code invalidated"}, "409": {"$ref": "#/components/responses/Error"}}
-      }
-    },
-    "/api/v2/intelligence/pairings/confirm": {
-      "post": {
-        "operationId": "confirmConnector",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkConfirmation"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Confirmed device",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LinkedDevice"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/runtime/offer": {
-      "post": {
-        "operationId": "connectorOffer",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeLookup"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PairOffer"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/runtime/enroll": {
-      "post": {
-        "operationId": "connectorEnroll",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Enrollment"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeReply"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/runtime/challenge": {
-      "post": {
-        "operationId": "connectorChallenge",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeLookup"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeReply"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/runtime/events": {
-      "post": {
-        "operationId": "connectorEvent",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeEvent"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Synthetic connector protocol. Unavailable unless the local trial is enabled.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RuntimeReply"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/demo": {
-      "post": {
-        "operationId": "connectorDemo",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DemoRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Fixed sample only",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DemoResult"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/companion": {
-      "post": {
-        "operationId": "readerCompanionRequest",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Start a fixed no-charge sample in an isolated practice installation.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        },
-        "x-wordperch-display": "displayCompanionRequest"
-      }
-    },
-    "/api/v2/intelligence/companion/{id}": {
-      "get": {
-        "operationId": "readerCompanionStatus",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {
-          "200": {
-            "description": "Only the initiating session receives the sample answer.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        },
-        "x-wordperch-display": "displayCompanionStatus"
-      }
-    },
-    "/api/v2/intelligence/companion/{id}/cancel": {
-      "post": {
-        "operationId": "readerCompanionCancel",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {
-          "200": {
-            "description": "Stop the initiating session’s sample request.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionHandoff"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        },
-        "x-wordperch-display": "displayCompanionCancel"
-      }
-    },
-    "/api/v2/intelligence/companion/review": {
-      "post": {
-        "operationId": "reviewCompanionRequest",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CompanionReview"}}}
-        },
-        "responses": {
-          "204": {
-            "description": "Pairing reader only. Omit model to decline. Selecting a sample still requires local approval."
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/intelligence/plan-trial": {
-      "post": {
-        "operationId": "connectorPlanTrial",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TrialRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Loopback trial only. Request a single fixed example for separate approval on the paired computer.",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DemoResult"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/intelligence/operations/{id}": {
       "get": {
-        "operationId": "connectorOperation",
+        "operationId": "readerStudyStatus",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
-            "description": "Study or connector request state for the initiating session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {"$ref": "#/components/schemas/StudyOperation"},
-                    {"$ref": "#/components/schemas/DemoResult"}
-                  ]
-                }
-              }
-            }
+            "description": "Study request state for the initiating session",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyOperation"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -8195,21 +7822,12 @@
     },
     "/api/v2/intelligence/operations/{id}/cancel": {
       "post": {
-        "operationId": "cancelConnectorOperation",
+        "operationId": "readerStudyCancel",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
           "200": {
-            "description": "Study or connector request state for the initiating session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {"$ref": "#/components/schemas/StudyOperation"},
-                    {"$ref": "#/components/schemas/DemoResult"}
-                  ]
-                }
-              }
-            }
+            "description": "Study request state for the initiating session",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyOperation"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -9843,17 +9461,6 @@
           "detail": {"type": "string"}
         }
       },
-      "Binding": {
-        "type": "object",
-        "required": ["origin", "installation", "reader", "device", "key"],
-        "properties": {
-          "origin": {"type": "string"},
-          "installation": {"type": "string"},
-          "reader": {"type": "string"},
-          "device": {"type": "string"},
-          "key": {"type": "string"}
-        }
-      },
       "BlockDescriptor": {
         "type": "object",
         "required": ["id", "href", "spineIndex", "start", "end", "sha256"],
@@ -10105,31 +9712,6 @@
           "name": {"type": "string", "minLength": 1, "maxLength": 80}
         }
       },
-      "CompanionHandoff": {
-        "type": "object",
-        "required": ["operation", "target", "code"],
-        "properties": {
-          "operation": {"type": "string", "format": "uuid"},
-          "target": {"type": "string", "enum": ["Reader", "TV"]},
-          "code": {"type": "string", "pattern": "^[0-9]{6}$"},
-          "status": {"type": "string", "default": "waiting"},
-          "answer": {"type": ["string", "null"]}
-        }
-      },
-      "CompanionRequest": {
-        "type": "object",
-        "required": ["operation"],
-        "properties": {"operation": {"type": "string", "format": "uuid"}}
-      },
-      "CompanionReview": {
-        "type": "object",
-        "required": ["operation", "code"],
-        "properties": {
-          "operation": {"type": "string", "format": "uuid"},
-          "code": {"type": "string", "pattern": "^[0-9]{6}$"},
-          "model": {"type": ["string", "null"]}
-        }
-      },
       "CompletedChapter": {
         "type": "object",
         "required": ["href", "at", "mode"],
@@ -10309,33 +9891,6 @@
           "id": {"type": "string", "format": "uuid"},
           "deleted": {"type": "boolean"},
           "activeJobs": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataJobSummary"}}
-        }
-      },
-      "DemoRequest": {
-        "type": "object",
-        "required": ["device", "operation"],
-        "properties": {"device": {"type": "string"}, "operation": {"type": "string"}}
-      },
-      "DemoResult": {
-        "type": "object",
-        "required": ["operation", "status"],
-        "properties": {
-          "operation": {"type": "string"},
-          "status": {"type": "string"},
-          "answer": {"type": ["string", "null"]},
-          "model": {"type": ["string", "null"]},
-          "kind": {
-            "type": "string",
-            "enum": [
-              "demo",
-              "highlight-practice",
-              "notes-fixture",
-              "notes-chatgpt-lab",
-              "chatgpt-fixture",
-              "chatgpt-lab"
-            ],
-            "default": "demo"
-          }
         }
       },
       "DisplayApproval": {
@@ -10664,27 +10219,6 @@
         "properties": {
           "editionId": {"type": "string"},
           "fields": {"type": "array", "items": {"$ref": "#/components/schemas/EnrichmentField"}}
-        }
-      },
-      "Enrollment": {
-        "type": "object",
-        "required": ["code", "publicKey", "signature"],
-        "properties": {
-          "code": {"type": "string"},
-          "publicKey": {"type": "string"},
-          "signature": {"type": "string"},
-          "kind": {
-            "type": "string",
-            "enum": [
-              "demo",
-              "highlight-practice",
-              "notes-fixture",
-              "notes-chatgpt-lab",
-              "chatgpt-fixture",
-              "chatgpt-lab"
-            ],
-            "default": "demo"
-          }
         }
       },
       "Error": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}},
@@ -11135,18 +10669,9 @@
           "localState": {"type": "string"},
           "bookPrivate": {"type": "boolean"},
           "bookRevision": {"type": "integer"},
-          "pairingAvailable": {"type": "boolean"},
-          "companionPractice": {"type": "boolean", "default": false},
-          "personalPassages": {"type": "boolean", "default": false},
           "usage": {
             "$ref": "#/components/schemas/UsageSummary",
             "description": "The reader's own totals. Absent on shared screens."
-          },
-          "planTrialAvailable": {"type": "boolean"},
-          "highlightChoices": {
-            "type": "array",
-            "items": {"$ref": "#/components/schemas/TrialChoice"},
-            "description": "One-time companion choices for this reader session and book. Each handle is bound to one model, link, destination and billing source."
           },
           "reviews": {
             "type": "array",
@@ -11251,57 +10776,6 @@
             "items": {"type": "string", "maxLength": 128},
             "description": "Every library beside the first, once each."
           }
-        }
-      },
-      "LinkCancellation": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string"}}},
-      "LinkCode": {
-        "type": "object",
-        "required": ["code", "expires"],
-        "properties": {
-          "code": {"type": "string"},
-          "expires": {"type": "integer"},
-          "confirmation": {"type": ["string", "null"]},
-          "kind": {
-            "type": "string",
-            "enum": [
-              "demo",
-              "highlight-practice",
-              "notes-fixture",
-              "notes-chatgpt-lab",
-              "chatgpt-fixture",
-              "chatgpt-lab"
-            ],
-            "default": "demo"
-          }
-        }
-      },
-      "LinkConfirmation": {
-        "type": "object",
-        "required": ["code", "confirmation"],
-        "properties": {"code": {"type": "string"}, "confirmation": {"type": "string"}}
-      },
-      "LinkedDevice": {
-        "type": "object",
-        "required": ["id", "online"],
-        "properties": {
-          "id": {"type": "string"},
-          "online": {"type": "boolean"},
-          "kind": {
-            "type": "string",
-            "enum": [
-              "demo",
-              "highlight-practice",
-              "notes-fixture",
-              "notes-chatgpt-lab",
-              "chatgpt-fixture",
-              "chatgpt-lab"
-            ],
-            "default": "demo"
-          },
-          "choices": {"type": "array", "items": {"$ref": "#/components/schemas/TrialChoice"}},
-          "closed": {"type": "boolean"},
-          "handoff": {"oneOf": [{"$ref": "#/components/schemas/CompanionHandoff"}, {"type": "null"}]},
-          "trial": {"oneOf": [{"$ref": "#/components/schemas/DemoResult"}, {"type": "null"}]}
         }
       },
       "LoanCandidate": {
@@ -11724,17 +11198,6 @@
         "required": ["name", "role"],
         "properties": {"name": {"type": "string"}, "role": {"type": "string", "const": "instance_administrator"}}
       },
-      "PairOffer": {
-        "type": "object",
-        "required": ["code", "origin", "installation", "reader", "expires"],
-        "properties": {
-          "code": {"type": "string"},
-          "origin": {"type": "string"},
-          "installation": {"type": "string"},
-          "reader": {"type": "string"},
-          "expires": {"type": "integer"}
-        }
-      },
       "Passage": {
         "type": "object",
         "required": ["text"],
@@ -11802,39 +11265,6 @@
         "properties": {
           "href": {"type": "string", "description": "The chapter the page's words are in."},
           "words": {"type": "array", "items": {"$ref": "#/components/schemas/PdfWord"}}
-        }
-      },
-      "PendingTask": {
-        "type": "object",
-        "required": [
-          "id",
-          "binding",
-          "initiator",
-          "session",
-          "recipe",
-          "model",
-          "destination",
-          "billing",
-          "revision",
-          "passage",
-          "context",
-          "expires",
-          "nonce"
-        ],
-        "properties": {
-          "id": {"type": "string"},
-          "binding": {"type": "string"},
-          "initiator": {"type": "string"},
-          "session": {"type": "string"},
-          "recipe": {"type": "string"},
-          "model": {"type": "string"},
-          "destination": {"type": "string"},
-          "billing": {"type": "string"},
-          "revision": {"type": "string"},
-          "passage": {"type": "string"},
-          "context": {"type": "string"},
-          "expires": {"type": "integer"},
-          "nonce": {"type": "string"}
         }
       },
       "PersonResult": {
@@ -12734,30 +12164,6 @@
           "updatedAt": {"type": ["integer", "null"]}
         }
       },
-      "RuntimeEvent": {
-        "type": "object",
-        "required": ["device", "challenge", "action", "signature"],
-        "properties": {
-          "device": {"type": "string"},
-          "challenge": {"type": "string"},
-          "action": {"type": "string"},
-          "signature": {"type": "string"},
-          "plan": {"type": "string"},
-          "result": {"type": "string"}
-        }
-      },
-      "RuntimeLookup": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}}},
-      "RuntimeReply": {
-        "type": "object",
-        "required": ["status"],
-        "properties": {
-          "status": {"type": "string"},
-          "challenge": {"type": ["string", "null"]},
-          "binding": {"oneOf": [{"$ref": "#/components/schemas/Binding"}, {"type": "null"}]},
-          "task": {"oneOf": [{"$ref": "#/components/schemas/PendingTask"}, {"type": "null"}]},
-          "dispatch": {"type": ["string", "null"]}
-        }
-      },
       "SaveDisplayDraftRequest": {
         "type": "object",
         "required": ["operationId"],
@@ -13626,16 +13032,6 @@
         "type": "object",
         "required": ["id", "label"],
         "properties": {"id": {"type": "string"}, "label": {"type": "string"}}
-      },
-      "TrialRequest": {
-        "type": "object",
-        "required": ["device", "operation", "model", "kind"],
-        "properties": {
-          "device": {"type": "string"},
-          "operation": {"type": "string"},
-          "model": {"type": "string"},
-          "kind": {"type": "string", "enum": ["chatgpt-fixture", "chatgpt-lab"]}
-        }
       },
       "UndoDisplayNoteRequest": {
         "type": "object",

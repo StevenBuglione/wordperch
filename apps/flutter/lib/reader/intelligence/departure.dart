@@ -17,10 +17,7 @@ Future<bool> reviewOnExit(
   Departure reason,
 ) async {
   final accounts = session.api.personal;
-  if (session.api.isDisplay ||
-      displayOf(context).couch ||
-      accounts == null ||
-      accounts.sampleOnly) {
+  if (session.api.isDisplay || displayOf(context).couch || accounts == null) {
     return true;
   }
   final proceed = await showGeneralDialog<bool>(

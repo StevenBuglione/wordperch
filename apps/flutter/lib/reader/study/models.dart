@@ -1,8 +1,5 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
-import '../../data/highlight_routes.dart';
-import '../../data/computer_links.dart';
-import 'highlight_actions.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/book_privacy.dart';
@@ -24,10 +21,6 @@ class StudyModels extends StatefulWidget {
     this.original,
     this.compare,
     this.highlight = false,
-    this.quote,
-    this.onHighlight,
-    this.onPersonal,
-    this.setup,
   });
   final Study study;
   final String task;
@@ -36,10 +29,6 @@ class StudyModels extends StatefulWidget {
   final StudyPlan? original;
   final ValueChanged<ReadingModel>? compare;
   final bool highlight;
-  final String? quote;
-  final ValueChanged<List<Choice>>? onHighlight;
-  final ValueChanged<PersonalModel>? onPersonal;
-  final VoidCallback? setup;
   @override
   State<StudyModels> createState() => _StudyModelsState();
 }
@@ -183,8 +172,7 @@ class _StudyModelsState extends State<StudyModels> {
           configure &&
           resolved == 'source' &&
           available.isEmpty &&
-          !state.tasks.containsKey(task) &&
-          (data['highlightChoices'] as List? ?? const []).isEmpty;
+          !state.tasks.containsKey(task);
       return Wrap(
         spacing: 12,
         runSpacing: 6,
@@ -196,20 +184,6 @@ class _StudyModelsState extends State<StudyModels> {
             tv: tv,
             flat: true,
           ),
-          if (configure &&
-              task == 'explain' &&
-              widget.quote != null &&
-              widget.onHighlight != null &&
-              widget.onPersonal != null)
-            HighlightActions(
-              study,
-              data,
-              widget.quote!,
-              widget.onHighlight!,
-              widget.onPersonal!,
-              widget.setup,
-              key: ValueKey((data, study.reader, study.book, widget.quote)),
-            ),
           if (!private &&
               answered != null &&
               widget.original?.comparable == true &&

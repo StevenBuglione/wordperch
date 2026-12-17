@@ -10,18 +10,5 @@
     <!-- %1$s is the page a back control returns to. -->
     <string name="kit_back_to">Back to %1$s</string>
 
-    <!-- The review window that asks before a passage leaves the computer. -->
-    <string name="kit_approval_match">Match %1$s</string>
-    <string name="kit_approval_explain_title">Explain with ChatGPT?</string>
-    <string name="kit_approval_practice_title">Practice an explanation?</string>
-    <string name="kit_approval_openai_plan">OpenAI · Using ChatGPT plan</string>
-    <string name="kit_approval_local_free">On this computer · Free</string>
-    <string name="kit_approval_openai_note">OpenAI receives this sample and an instruction to explain it. One request uses your plan or credits, even if you leave before it finishes.</string>
-    <string name="kit_approval_local_note">Only this sample will be used. No account, network provider or credits are involved.</string>
-    <string name="kit_approval_target_note">Check the code on the requesting screen. Only that screen receives the answer.</string>
-    <string name="kit_approval_private_note">The answer returns to this reader. Your books and notes stay private.</string>
-    <!-- %1$s is the provider's name, %2$d the account's number. -->
-    <string name="kit_approval_account">%1$s · Account %2$d</string>
-    <string name="kit_approval_account_note">OpenAI receives this passage and instructions to explain it. This uses your ChatGPT plan or credits, even if you stop after sending.</string>
     <string name="kit_allow_once">Allow once</string>
 </resources>

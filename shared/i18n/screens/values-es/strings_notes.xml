@@ -24,7 +24,6 @@
     <string name="notes_reveal_answer">Mostrar la respuesta</string>
     <string name="notes_flashcard_saved">Tarjeta guardada</string>
     <string name="notes_saved_to_notes">Guardado en Notas</string>
-    <string name="notes_using_plan">Con tu plan de ChatGPT</string>
     <string name="notes_manage_usage">Gestionar el uso</string>
     <plurals name="notes_entries_count">
         <item quantity="one">%1$d entrada</item>
@@ -128,14 +127,12 @@
 
     <!-- Explaining a highlight with a connected model -->
     <string name="notes_open_usage">Abre los ajustes de ChatGPT para revisar el uso.</string>
-    <string name="notes_practice_title">Práctica de notas</string>
     <string name="notes_connection_failed">No se pudo comprobar esta conexión.</string>
     <string name="notes_connection_checking">Comprobando tu conexión…</string>
     <string name="notes_connection_ended">Esta solicitud única terminó. Puedes cerrar la vista previa o volver a tus notas.</string>
     <string name="notes_connection_unavailable">Esta conexión no está disponible. Termina esta sesión y abre una vista previa nueva.</string>
     <string name="notes_connection_live">Elige Explicar en la nota de ejemplo y luego ChatGPT. Revisa el modelo y el pasaje antes de usar tu plan.</string>
     <string name="notes_connection_practice">Elige Explicar en la nota de ejemplo y luego Modelos de práctica. La respuesta es simulada.</string>
-    <string name="notes_open_sample">Abrir la nota de ejemplo</string>
     <string name="notes_check_again">Volver a comprobar</string>
     <string name="notes_explain_unavailable">Explicación no disponible</string>
     <string name="notes_explain_checking">Comprobando tu explicación…</string>
@@ -157,27 +154,17 @@
     <string name="notes_changed_detail">La cuenta o el modelo cambiaron. Revisa tu conexión antes de volver a intentarlo.</string>
     <string name="notes_failed_live">No llegó ninguna explicación verificada. Una solicitud enviada puede haber usado parte de tu plan. WordPerch no lo volverá a intentar.</string>
     <string name="notes_failed">La solicitud se rechazó, caducó o no se pudo verificar. No se usó ningún otro modelo.</string>
-    <string name="notes_pending_personal">%1$s · Cuenta %2$d. Revisa este pasaje en WordPerch Personal. Detenerla después de aprobarla puede usar igualmente tu plan.</string>
-    <string name="notes_pending_live">Aprueba una vez en WordPerch Personal. Tras el envío, detenerla puede usar igualmente tu plan o tus créditos de ChatGPT.</string>
-    <string name="notes_pending">Revisa este pasaje en WordPerch Personal. Elige Permitir una vez o Cancelar.</string>
     <string name="notes_unsupported_answer">El pasaje no respaldaba la explicación recibida.</string>
     <string name="notes_supporting_passage">Pasaje de apoyo  ·  Capítulo %1$d</string>
     <string name="notes_model_using_plan">%1$s  ·  Con tu plan de ChatGPT</string>
     <string name="notes_model_simulated">%1$s  ·  Respuesta simulada</string>
     <string name="notes_live_intro">Solo este pasaje ficticio va a OpenAI tras tu aprobación. Esto usa tu plan o tus créditos de ChatGPT. Tu nota sigue siendo privada.</string>
     <string name="notes_practice_intro">Prueba una explicación con un modelo simulado. Tu nota sigue siendo privada. No necesitas cuenta ni créditos.</string>
-    <string name="notes_practice_reader">Lector de práctica · Sin coste</string>
-    <string name="notes_computer_intro">Solo este pasaje va al lector de práctica de tu ordenador. Tu nota sigue siendo privada. No necesitas cuenta ni créditos.</string>
     <string name="notes_plan_model">Plan de ChatGPT  ·  %1$s</string>
-    <string name="notes_my_computer">Mi ordenador</string>
     <string name="notes_stop">Detener</string>
-    <string name="notes_send_for_approval">Enviar para aprobar</string>
-    <string name="notes_restore_explanation">Recuperar la explicación</string>
     <string name="notes_chapter_short">Cap. %1$d</string>
     <string name="notes_read_in_chapter">Leer el pasaje en el capítulo %1$d</string>
     <string name="notes_save_to_notes">Guardar en Notas</string>
-    <string name="notes_manage_connection">Gestionar la conexión</string>
-    <string name="notes_practice_settings">Ajustes de práctica</string>
 
     <!-- Finishing a note started on the TV -->
     <string name="notes_finish_title">Termina tu nota</string>

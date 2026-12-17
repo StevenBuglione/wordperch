@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a developer-only login check outside the server, Playground, CI and shipped connector.
+# Run a developer-only provider check outside the household server, Playground and CI.
+# The device-side ChatGPT and OpenRouter checks went with the connector (#260); see Git history.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [[ ${1:-} == desktop ]]; then
@@ -9,25 +10,8 @@ fi
 if [[ $# == 1 && ( $1 == claude-console || $1 == antigravity ) ]]; then
     exec python3 -I tools/dev/intelligence_harness_lab.py "$1"
 fi
-if [[ ${1:-} == openrouter-free ]]; then
-    # Free-route lab: one pinned free model, fixture text only. Confirmations are read
-    # from standard input, so an operator can run it from a non-interactive shell.
-    shift
-    unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
-    if [[ -e /etc/NIXOS ]]; then
-        wrapper=tools/dev/gradlew
-        runtime=(nix shell nixpkgs#jdk17 -c java)
-    else
-        wrapper=./gradlew
-        runtime=(java)
-    fi
-    "$wrapper" --quiet :apps:connector:installDist :apps:connector:labClasses
-    exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-      -cp 'apps/connector/build/classes/kotlin/lab:apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
-      wordperch.connector.FreeRouterLab "$@"
-fi
 if [[ ${1:-} == openrouter-server ]]; then
-    # The server's own OpenRouter provider (#17) with the key openrouter-free keeps: a :free model
+    # The server's own OpenRouter provider (#17) with the key the retired free-route lab kept: a :free model
     # only, every price zero, fixture text only. It never creates, replaces or removes that key.
     shift
     unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
@@ -60,22 +44,5 @@ if [[ ${1:-} == openrouter-recap ]]; then
       -cp 'services/server/build/classes/kotlin/lab:services/server/build/classes/kotlin/test:services/server/build/install/wordperch/lib/*' \
       wordperch.server.RecapScoreLab "$@"
 fi
-if [[ $# == 2 && $1 == chatgpt-reader && $2 =~ ^http://127[.]0[.]0[.]1:[0-9]{1,5}$ ]]; then
-    :
-elif [[ $# != 1 || ( $1 != chatgpt && $1 != chatgpt-explain && $1 != openrouter ) ]]; then
-    echo "Usage: tools/dev/intelligence-lab chatgpt|chatgpt-explain|openrouter|claude-console|antigravity, openrouter-free [--keep-signin] status|explain|cancel, openrouter-free --sign-out, openrouter-server check|explain|cancel|record GEN, openrouter-recap models|score [--space SECONDS] MODEL..., or chatgpt-reader http://127.0.0.1:PORT or desktop <sign-in checks...>" >&2
-    exit 2
-fi
-[[ -t 0 && -t 1 ]] || { echo 'Run interactively on your own Linux desktop.' >&2; exit 2; }
-unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
-if [[ -e /etc/NIXOS ]]; then
-    wrapper=tools/dev/gradlew
-    runtime=(nix shell nixpkgs#jdk17 nixpkgs#libsecret -c java)
-else
-    wrapper=./gradlew
-    runtime=(java)
-fi
-"$wrapper" --quiet :apps:connector:installDist :apps:connector:labClasses
-exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-  -cp 'apps/connector/build/classes/kotlin/lab:apps/connector/build/classes/kotlin/test:apps/connector/build/install/wordperch-connector/lib/*' \
-  wordperch.connector.ProviderLab "$@"
+echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, openrouter-server check|explain|cancel|record GEN, openrouter-recap models|score [--space SECONDS] MODEL..., or desktop <sign-in checks...>" >&2
+exit 2

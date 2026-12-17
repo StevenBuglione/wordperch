@@ -82,11 +82,11 @@ internal object RecapScoreLab {
             "Usage: RecapScoreLab models | score [--space SECONDS] MODEL[:free] [MODEL [MODEL]]"
         }
         val keys = RouterLab.KeptKey.open() ?: run {
-            say("No kept OpenRouter lab key. Create one with: tools/dev/intelligence-lab openrouter-free --keep-signin status")
+            say("No kept OpenRouter lab key at the lab's openrouter/key.json. The free-route lab that created it was retired with the device connector (#260).")
             exitProcess(2)
         }
         val code = if (mode == "models") list(keys) else runBlocking { score(keys, models, space!!) }
-        say("The kept key is unchanged. End it only with: tools/dev/intelligence-lab openrouter-free --sign-out")
+        say("The kept key is unchanged. To end it, disable it at openrouter.ai and remove the lab's openrouter folder.")
         exitProcess(code)
     }
 

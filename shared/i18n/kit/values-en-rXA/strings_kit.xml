@@ -8,16 +8,5 @@
     <string name="kit_discard">⟦Đîšçåŕđ ŏñ⟧</string>
     <string name="kit_cancel">⟦Çåñçéļ ŏñ⟧</string>
     <string name="kit_back_to">⟦Ɓåçķ ţö %1$s ŏñ⟧</string>
-    <string name="kit_approval_match">⟦Ṁåţçĥ %1$s ŏñ⟧</string>
-    <string name="kit_approval_explain_title">⟦Éхþļåîñ ŵîţĥ ÇĥåţĜÞŢ? ŏñé ţŵ⟧</string>
-    <string name="kit_approval_practice_title">⟦Þŕåçţîçé åñ éхþļåñåţîöñ? ŏñé ţŵŏ⟧</string>
-    <string name="kit_approval_openai_plan">⟦ÖþéñÅÎ · Ûšîñĝ ÇĥåţĜÞŢ þļåñ ŏñé ţŵŏ⟧</string>
-    <string name="kit_approval_local_free">⟦Öñ ţĥîš çöɱþûţéŕ · Ƒŕéé ŏñé ţŵŏ⟧</string>
-    <string name="kit_approval_openai_note">⟦ÖþéñÅÎ ŕéçéîʋéš ţĥîš šåɱþļé åñđ åñ îñšţŕûçţîöñ ţö éхþļåîñ îţ. Öñé ŕéǫûéšţ ûšéš ýöûŕ þļåñ öŕ çŕéđîţš, éʋéñ îƒ ýöû ļéåʋé ƀéƒöŕé îţ ƒîñîšĥéš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñ⟧</string>
-    <string name="kit_approval_local_note">⟦Öñļý ţĥîš šåɱþļé ŵîļļ ƀé ûšéđ. Ñö åççöûñţ, ñéţŵöŕķ þŕöʋîđéŕ öŕ çŕéđîţš åŕé îñʋöļʋéđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé š⟧</string>
-    <string name="kit_approval_target_note">⟦Çĥéçķ ţĥé çöđé öñ ţĥé ŕéǫûéšţîñĝ šçŕééñ. Öñļý ţĥåţ šçŕééñ ŕéçéîʋéš ţĥé åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧</string>
-    <string name="kit_approval_private_note">⟦Ţĥé åñšŵéŕ ŕéţûŕñš ţö ţĥîš ŕéåđéŕ. Ýöûŕ ƀööķš åñđ ñöţéš šţåý þŕîʋåţé. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
-    <string name="kit_approval_account">⟦%1$s · Åççöûñţ %2$d ŏñé⟧</string>
-    <string name="kit_approval_account_note">⟦ÖþéñÅÎ ŕéçéîʋéš ţĥîš þåššåĝé åñđ îñšţŕûçţîöñš ţö éхþļåîñ îţ. Ţĥîš ûšéš ýöûŕ ÇĥåţĜÞŢ þļåñ öŕ çŕéđîţš, éʋéñ îƒ ýöû šţöþ åƒţéŕ šéñđîñĝ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ⟧</string>
     <string name="kit_allow_once">⟦Åļļöŵ öñçé ŏñé⟧</string>
 </resources>

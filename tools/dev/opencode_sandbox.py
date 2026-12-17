@@ -131,7 +131,8 @@ def check_key_file(path: Path) -> Path:
     try:
         info, folder = path.lstat(), path.parent.lstat()
     except FileNotFoundError:
-        raise Refused("no kept OpenRouter lab key; run tools/dev/intelligence-lab openrouter-free --keep-signin status")
+        raise Refused("no kept OpenRouter lab key at the lab's openrouter/key.json; the free-route lab that created it "
+                      "was retired with the device connector (#260)")
     if not stat.S_ISREG(info.st_mode) or info.st_uid != me or stat.S_IMODE(info.st_mode) != 0o600:
         raise Refused("the kept key must be a 0600 regular file owned by you")
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != me or stat.S_IMODE(folder.st_mode) != 0o700:

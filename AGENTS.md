@@ -47,6 +47,6 @@ Use the [archived Kotlin clients](docs/contributing/flutter-migration.md#source-
 - Put reader screens in `apps/flutter/lib/reader`, reusable widgets in the Flutter kit and `lib/ui`, deterministic rules in `lib/domain` and API adapters in `lib/data`. Use `apps/flutter/web_reader` for browser integration and the native hosts for platform bridges.
 - Keep the Kotlin server, shared contracts, API formats, account boundaries and database migrations intact. Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
 - Build the reader with `tools/dev/flutter-reader`. Exercise it against an isolated server with `./tools/verify household --flutter` after the [sample build](docs/contributing/README.md#run-a-sample-library). Follow the [client verification guide](docs/contributing/flutter-client.md) for browser, accessibility, native device and upgrade tests.
-- Use `tools/dev/gradlew` on the NixOS workstation. Gradle builds the server, connector and shared contracts. Keep the frozen Kotlin Playground in its separate checkout.
+- Use `tools/dev/gradlew` on the NixOS workstation. Gradle builds the server and shared contracts. Keep the frozen Kotlin Playground in its separate checkout.
 
 See [the contributor guide](docs/contributing/README.md#wordperch-20) for the production output, local server and other platform checks.

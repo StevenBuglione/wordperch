@@ -7,8 +7,6 @@ import '../domain/reading_models.dart';
 import '../domain/study_page.dart';
 import '../domain/study_plan.dart';
 import '../domain/study_quality.dart';
-import '../domain/highlight_target.dart';
-import 'computer_links.dart';
 import 'api.dart';
 import 'study_frames.dart';
 
@@ -61,19 +59,6 @@ class Study {
     if (!plan.restored(page, quiz)) throw _conflict;
     if (original != null) _checkComparison(original, page);
     return page;
-  }
-
-  Future<StudyPage> restoreHighlight(StudyPlan plan, Json source) async {
-    final choice = (id: plan.modelId ?? '', label: plan.model ?? '');
-    final target = HighlightTarget.of(choice.id);
-    if (api.isDisplay ||
-        target == null ||
-        !target.matches(plan, choice, source)) {
-      throw _conflict;
-    }
-    final result = await restore(plan);
-    if (!target.verified(result, source, plan.through)) throw _conflict;
-    return result;
   }
 
   Future<StudyPage> progress() =>
@@ -165,25 +150,6 @@ class StudyRun {
       preview: preview,
       legacy: request['resumeOnly'] != true,
     );
-  }
-
-  Future<StudyPage> highlight(String note, Json source, Choice choice) async {
-    final route = HighlightTarget.of(choice.id);
-    if (_study.api.isDisplay ||
-        note.isEmpty ||
-        route == null ||
-        !route.accepts(choice) ||
-        route.fixed && source['quote'] != samplePassage) {
-      throw _approval;
-    }
-    final page = await _execute({
-      'mode': 'explain',
-      'noteId': note,
-      'choice': choice.id,
-      'operationId': id,
-    }, (plan) => route.approves(plan, choice, source, id));
-    if (!route.verified(page, source, _plan!.through)) throw _conflict;
-    return page;
   }
 
   Future<StudyPage> compare(
@@ -280,7 +246,7 @@ class StudyRun {
           rethrow;
         }
         final status = await _study.api.get(
-          Operation.connectorOperation,
+          Operation.readerStudyStatus,
           path: {'id': id},
           reader: _study.reader,
         );
@@ -313,7 +279,7 @@ class StudyRun {
   Future<void> _stop() async {
     try {
       await _study.api.call(
-        Operation.cancelConnectorOperation,
+        Operation.readerStudyCancel,
         path: {'id': id},
         reader: _study.reader,
         requestTimeout: const Duration(seconds: 2),
