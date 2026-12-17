@@ -32,11 +32,48 @@ class AskPanels {
       );
       return;
     }
-    sheet(context, switch (kind) {
+    final title = switch (kind) {
       PickKind.books => 'Choose books',
       PickKind.clips => 'Notes & highlights',
       PickKind.passages => 'Passages',
-    }, picker);
+    };
+    if (!d.couch && (d.split || d.short)) {
+      showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xc4000000),
+        useSafeArea: false,
+        builder: (c) => Dialog(
+          backgroundColor: const Color(0xff1c1c1e),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
+          insetPadding: EdgeInsets.fromLTRB(12, d.top + 10, 12, d.bottom + 10),
+          constraints: const BoxConstraints(maxWidth: 490, maxHeight: 760),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: text(title, 22, bold: true)),
+                    circle(
+                      'Cancel',
+                      Icons.close,
+                      () => Navigator.pop(c),
+                      flat: true,
+                    ),
+                  ],
+                ),
+                picker,
+              ],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    sheet(context, title, picker);
   }
 
   Future<void> models([bool all = false]) async {

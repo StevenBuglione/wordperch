@@ -3,6 +3,7 @@ import '../../kit.dart';
 import '../../presets.dart';
 import '../../books.dart';
 import 'study_deck.dart';
+import 'review_details.dart';
 import 'paper.dart';
 
 class ComposeCard extends StatefulWidget {
@@ -112,6 +113,7 @@ class StudyReview extends StatefulWidget {
 }
 
 class _ReviewState extends State<StudyReview> {
+  bool hint = false;
   late StudyCard? last = widget.deck.current;
   @override
   Widget build(BuildContext context) {
@@ -120,30 +122,35 @@ class _ReviewState extends State<StudyReview> {
     final stage = deck.step;
     final tv = d.couch;
     final main = tv
-            ? 49.0
-            : d.mobile
-            ? 29.0
-            : 38.0,
-        body = tv ? 29.0 : 19.0;
+            ? 54.0
+            : d.wide
+            ? 39.0
+            : 29.0,
+        body = tv ? 34.0 : 21.0;
     void go(ReviewStep step) => setState(() => deck.step = step);
     void rate(bool value) => setState(() {
       last = card;
       deck.rate(value);
     });
     final history = stage == ReviewStep.history || card == null;
+    if (card != null &&
+        (stage == ReviewStep.explain || stage == ReviewStep.source)) {
+      return ReviewDetails(d, card, stage, widget.close, go, widget.explain);
+    }
     return Column(
       children: [
         Row(
           children: [
             Expanded(
               child: text(
-                'Notebook    /    Review',
+                d.mobile ? 'Review' : 'Notebook   /   Review',
                 tv ? 26 : 16,
                 color: muted,
                 lines: 1,
               ),
             ),
-            if (!history)
+            if (!history) text('1 of 1', tv ? 25 : 15, color: gold),
+            if (!history && !tv && deck.history.isNotEmpty)
               action(
                 'History',
                 Icons.history,
@@ -155,6 +162,7 @@ class _ReviewState extends State<StudyReview> {
               'Close review',
               Icons.close,
               widget.close,
+              flat: true,
               size: tv ? 64 : 44,
             ),
           ],
@@ -202,6 +210,7 @@ class _ReviewState extends State<StudyReview> {
                           'Next card',
                           Icons.chevron_right,
                           () => setState(() {
+                            hint = false;
                             deck.begin();
                             last = deck.current;
                           }),
@@ -210,11 +219,19 @@ class _ReviewState extends State<StudyReview> {
                           first: true,
                         ),
                     ] else ...[
-                      if (!d.short) Jacket(card.page.book, tv ? 140 : 92),
+                      if (!d.short)
+                        Jacket(
+                          card.page.book,
+                          tv
+                              ? 180
+                              : d.h >= 700
+                              ? 112
+                              : 66,
+                        ),
                       gap(16),
                       text(
                         '${books[card.page.book].title}   ·   Ch. ${card.page.chapter}',
-                        body - 2,
+                        tv ? 26 : 16,
                         color: gold,
                       ),
                       gap(14),
@@ -224,35 +241,32 @@ class _ReviewState extends State<StudyReview> {
                         book: true,
                         align: TextAlign.center,
                       ),
+                      if (stage == ReviewStep.recall && hint) ...[
+                        gap(16),
+                        text(
+                          card.page.source == quote
+                              ? 'What had already ended before this scene?'
+                              : card.page.source.isEmpty
+                              ? 'Recall the moment you stopped to write this note.'
+                              : 'Picture the scene. What changed from the beginning to the end?',
+                          tv ? 31 : 19,
+                          color: muted,
+                          align: TextAlign.center,
+                        ),
+                      ],
                       if (stage != ReviewStep.recall) ...[
                         gap(18),
-                        text(card.answer, body, align: TextAlign.center),
-                        if (stage == ReviewStep.source) ...[
-                          gap(22),
-                          text(
-                            card.page.source,
-                            body + 2,
-                            book: true,
-                            align: TextAlign.center,
-                          ),
-                        ] else if (stage == ReviewStep.explain) ...[
-                          gap(22),
-                          text(
-                            card.question.startsWith('What did Jory')
-                                ? 'Look at what happens after his watch ends. Could he have gone home?'
-                                : 'Find one line that supports your answer. What changed?',
-                            body,
-                            color: muted,
-                            align: TextAlign.center,
-                          ),
-                          if (!tv)
-                            action(
-                              'Discuss in Ask',
-                              Icons.forum_outlined,
-                              widget.explain,
-                              flat: true,
-                            ),
+                        if (tv && card.page.source == quote) ...[
+                          text('One interpretation', 25, color: gold),
+                          gap(16),
                         ],
+                        text(
+                          card.answer,
+                          body,
+                          height: 1.42,
+                          color: muted,
+                          align: TextAlign.center,
+                        ),
                         gap(20),
                         Wrap(
                           alignment: WrapAlignment.center,
@@ -268,18 +282,10 @@ class _ReviewState extends State<StudyReview> {
                               ),
                             action(
                               'Explain',
-                              Icons.tips_and_updates_outlined,
+                              Icons.chat_bubble_outline,
                               () => go(ReviewStep.explain),
                               tv: tv,
                             ),
-                            if (stage != ReviewStep.answer)
-                              action(
-                                'Back to card',
-                                Icons.undo,
-                                () => go(ReviewStep.answer),
-                                flat: true,
-                                tv: tv,
-                              ),
                           ],
                         ),
                       ],
@@ -296,16 +302,22 @@ class _ReviewState extends State<StudyReview> {
             child: Wrap(
               spacing: 14,
               children: [
-                if (stage == ReviewStep.recall)
+                if (stage == ReviewStep.recall) ...[
                   action(
-                    'Reveal answer',
-                    Icons.visibility_outlined,
+                    hint ? 'Hide hint' : 'Hint',
+                    Icons.lightbulb_outline,
+                    () => setState(() => hint = !hint),
+                    tv: tv,
+                  ),
+                  action(
+                    'Show answer',
+                    null,
                     () => go(ReviewStep.answer),
                     tv: tv,
                     primary: true,
                     first: true,
-                  )
-                else ...[
+                  ),
+                ] else ...[
                   action('Again', Icons.replay, () => rate(false), tv: tv),
                   action(
                     'Got it',

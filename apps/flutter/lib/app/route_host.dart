@@ -347,6 +347,7 @@ class _VisitBody extends StatelessWidget {
         blank: v.scene == Scene.blank,
         panel: v.target,
         sample: v.key,
+        chrome: (content) => AppChrome(v, d, content),
         present: context.select<AppNavigation, bool>((n) => n.current == v),
       ),
       final dest when quizRoutes.contains(dest) => Quiz(d, dest),
@@ -357,6 +358,6 @@ class _VisitBody extends StatelessWidget {
       final item when readingTools.contains(item) => ReadingTools(d, item),
       _ => throw StateError('Unregistered destination ${v.target.name}'),
     };
-    return AppChrome(v, d, child);
+    return child is Notebook ? child : AppChrome(v, d, child);
   }
 }
