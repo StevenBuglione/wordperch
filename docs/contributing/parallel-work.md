@@ -67,7 +67,7 @@ Hold the matching lock for any command that uses one of these. A lock is release
 | `household` | Anything that touches `~/wordperch-stable` (the updater also has its own lock) |
 
 ```bash
-tools/dev/lock emulator-tv -- python tests/integration/tv_home_focus.py
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
 - **Browser checks need no lock.** `tests/integration` starts its fixture server on a free port, so several can run at once.

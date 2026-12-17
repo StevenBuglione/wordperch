@@ -1,4 +1,4 @@
-"""Start a fresh, local Android test device and install only the debug package."""
+"""Start a fresh, local Android test device and install the specified test package."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -8,7 +8,6 @@ import time
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
-APK = ROOT / "apps/android/build/outputs/apk/debug/android-debug.apk"
 
 
 def free_pair():
@@ -24,7 +23,7 @@ def free_pair():
 
 
 @contextmanager
-def emulator_app(tmp, *, tv, apk=APK, tablet=False):
+def emulator_app(tmp, *, tv, apk, tablet=False):
     if tv and tablet:
         raise ValueError("Choose one device class")
     image = "android-tv" if tv else "default"
@@ -32,7 +31,7 @@ def emulator_app(tmp, *, tv, apk=APK, tablet=False):
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk")).resolve()
     manager = next((sdk / "cmdline-tools").glob("*/bin/avdmanager"), None)
     if not manager or not apk.is_file():
-        raise RuntimeError("Build :apps:android:assembleDebug or the supplied debug APK and install Android SDK command line tools first")
+        raise RuntimeError("Build the test APK and install Android SDK command line tools first")
     name = "Study" + uuid4().hex[:12]
     avd, home = tmp / "avd", tmp / "android"
     avd.mkdir()
