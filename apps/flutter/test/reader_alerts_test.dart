@@ -4,19 +4,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show InboxItem;
 import 'package:wordperch_playground/data/alerts/alerts.dart';
 import 'package:wordperch_playground/data/alerts/device.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
 
-News item(int at, {String kind = 'book', bool read = false}) => News.fromJson({
-  'id': '$at',
-  'kind': kind,
-  'title': 'New',
-  'body': 'A book',
-  'at': at,
-  'unread': !read,
-});
+News item(int at, {String kind = 'book', bool read = false}) => News(
+  InboxItem.fromJson({
+    'id': '$at',
+    'kind': kind,
+    'title': 'New',
+    'body': 'A book',
+    'at': at,
+    'unread': !read,
+  }),
+);
 
 class _Phone implements AlertDevice {
   @override

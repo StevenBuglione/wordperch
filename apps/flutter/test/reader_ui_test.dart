@@ -178,9 +178,12 @@ Api fixture({
           ],
         },
         'me/inbox' => {
+          'unread': seen ? 0 : 1,
           'items': [
             {
               'id': 'x',
+              'kind': 'admin',
+              'at': 1,
               'title': 'Your reply',
               'body': 'A future spoiler',
               'waitsFor': 5,
@@ -197,7 +200,12 @@ Api fixture({
         'me/ai-log' => {'entries': <Json>[]},
         'me/libraries' => {
           'libraries': [
-            {'id': 'test', 'name': 'Stories', 'state': 'not_linked'},
+            {
+              'id': 'test',
+              'name': 'Stories',
+              'credential': 'library/test',
+              'state': 'not_linked',
+            },
           ],
         },
         'me' || 'display' => {
