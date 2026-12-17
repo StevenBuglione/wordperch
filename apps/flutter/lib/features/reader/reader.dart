@@ -133,14 +133,31 @@ class _FocusLayout extends StatelessWidget {
   final bool active;
   @override
   Widget build(BuildContext context) {
-    final bottom = d.bottom + (d.short ? 5 : 12);
-    final edge = d.short
-        ? 70.0
-        : d.split
-        ? d.w * .05
-        : d.w < 380
-        ? 12.0
-        : 18.0;
+    final bottom =
+        d.bottom +
+        (d.short
+            ? 2
+            : d.couch
+            ? 20
+            : 10);
+    final edge =
+        d.side +
+        (d.mobile
+            ? 16.0
+            : d.couch
+            ? 20.0
+            : d.wide
+            ? (d.w < 1200 ? 38.0 : 64.0)
+            : d.split
+            ? 44.0
+            : 20.0);
+    final spacing = d.short
+        ? 3.0
+        : d.h <= 640
+        ? 8.0
+        : d.couch
+        ? 28.0
+        : 16.0;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -148,16 +165,21 @@ class _FocusLayout extends StatelessWidget {
         WordStage(d, r, key: const ValueKey('word')),
         if (active)
           Positioned(
-            left: d.w * .27,
-            right: d.w * .27,
-            bottom: bottom + 12,
-            child: ChapterLine(d),
+            left: edge,
+            right: edge,
+            bottom: d.bottom + spacing + 8,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: d.couch ? 1000 : 660),
+                child: ChapterLine(d),
+              ),
+            ),
           )
         else ...[
           Positioned(
             left: edge,
             right: edge,
-            top: d.top + 11,
+            top: d.top + (d.short ? 5 : 12),
             child: _ReaderHeader(d, true),
           ),
           FocusTransport(d, r),
@@ -168,7 +190,7 @@ class _FocusLayout extends StatelessWidget {
             child: Column(
               children: [
                 PaceControl(d),
-                if (!d.short) gap(10),
+                if (!d.short) gap(spacing * .45),
                 ReaderBar(d, Destination.focus),
               ],
             ),
@@ -268,7 +290,7 @@ class _ReaderHeader extends StatelessWidget {
     final nav = context.read<AppNavigation>();
     final r = context.read<ReadingController>();
     final marked = context.select<ReadingController, bool>((r) => r.bookmarked);
-    final size = d.couch ? 68.0 : 44.0;
+    final size = d.couch ? 66.0 : 44.0;
     return Row(
       children: [
         circle(
@@ -276,7 +298,7 @@ class _ReaderHeader extends StatelessWidget {
           focus ? Icons.close : Icons.chevron_left,
           nav.back,
           size: size,
-          flat: !focus,
+          surface: controlSurface(d.split),
         ),
         Expanded(
           child: focus
@@ -299,10 +321,10 @@ class _ReaderHeader extends StatelessWidget {
         ),
         circle(
           'Bookmark',
-          marked ? Icons.bookmark : Icons.bookmark_border,
+          marked ? Icons.check : Icons.bookmark_border,
           r.bookmark,
           size: size,
-          flat: !focus,
+          surface: controlSurface(d.split),
           tint: marked ? gold : white,
         ),
       ],

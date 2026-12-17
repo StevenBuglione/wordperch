@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -126,7 +127,7 @@ class PrivateHandoff extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                WpGlyph(
                   denied ? Icons.lock_outline : Icons.smartphone,
                   size: d.couch ? 66 : 44,
                   color: gold,

@@ -1,3 +1,4 @@
+import 'wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app/navigation.dart';
@@ -32,7 +33,7 @@ class ToolPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        lead ?? Icon(icon, color: gold, size: d.couch ? 49 : 30),
+        lead ?? WpGlyph(icon, color: gold, size: d.couch ? 49 : 30),
         gap(14),
         text(
           title,
@@ -166,7 +167,7 @@ class ToolRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (icon != null) ...[Icon(icon, size: d.meta * 1.33), gap(12)],
+            if (icon != null) ...[WpGlyph(icon, size: d.meta * 1.33), gap(12)],
             Expanded(
               flex: 3,
               child: Column(
@@ -193,7 +194,7 @@ class ToolRow extends StatelessWidget {
               ),
               gap(6),
             ],
-            Icon(
+            WpGlyph(
               checked == true
                   ? Icons.check_circle_outline
                   : checked == false

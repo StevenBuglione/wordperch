@@ -93,6 +93,7 @@ class _PivotWord extends StatelessWidget {
               : 52.0) +
           prefs.font * 5,
       book: true,
+      weight: FontWeight.w500,
       height: 1.1,
     );
     final span = TextSpan(
@@ -158,9 +159,11 @@ class FocusTransport extends StatelessWidget {
   Widget build(BuildContext context) {
     final side = d.couch
         ? 78.0
-        : d.w < 380
-        ? 46.0
-        : 52.0;
+        : d.short
+        ? 44.0
+        : d.split
+        ? 58.0
+        : 48.0;
     return Center(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -169,27 +172,42 @@ class FocusTransport extends StatelessWidget {
             'Previous sentence',
             Icons.replay_rounded,
             () => r.sentence(-1),
+            surface: controlSurface(d.split),
             size: side,
           ),
-          gap(d.couch ? 38 : 18),
+          gap(
+            d.couch
+                ? 42
+                : d.split
+                ? 30
+                : 19,
+          ),
           circle(
             'Play',
             Icons.play_arrow_rounded,
             r.toggle,
             size: d.couch
-                ? 112
+                ? 110
                 : d.short
-                ? 65
+                ? 54
                 : d.split
-                ? 82
+                ? 84
                 : 70,
+            surface: controlSurface(d.split),
             first: d.couch,
           ),
-          gap(d.couch ? 38 : 18),
+          gap(
+            d.couch
+                ? 42
+                : d.split
+                ? 30
+                : 19,
+          ),
           circle(
             'Next sentence',
             Icons.refresh_rounded,
             () => r.sentence(1),
+            surface: controlSurface(d.split),
             size: side,
           ),
         ],
@@ -206,7 +224,7 @@ class ChapterLine extends StatelessWidget {
     semanticsLabel: 'Chapter progress',
     value: context.select<ReadingController, double>((r) => r.progress),
     color: context.select<ReaderPreferences, Color>((p) => p.lineColor),
-    minHeight: d.couch ? 4 : 2.5,
-    backgroundColor: glass,
+    minHeight: d.couch ? 4 : 2,
+    backgroundColor: const Color(0x30ffffff),
   );
 }

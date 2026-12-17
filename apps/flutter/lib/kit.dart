@@ -1,3 +1,4 @@
+import 'ui/wp_glyph.dart';
 import 'ui/cover_light.dart';
 import 'catalog/typeset_jacket.dart';
 import 'dart:ui' as ui;
@@ -6,10 +7,10 @@ import 'books.dart';
 import 'presets.dart';
 
 const base = Color(0xff0a0a0b),
-    gold = Color(0xffffc35c),
-    muted = Color(0xffc6c5c4),
-    glass = Color(0x20ffffff),
-    white = Color(0xfff8f8fa);
+    gold = Color(0xfff4c26b),
+    muted = Color(0xffd1d1d6),
+    glass = Color(0x1fffffff),
+    white = Color(0xfff5f5f7);
 const curve = Curves.easeOutCubic;
 Duration motion(BuildContext c, int ms) => MediaQuery.disableAnimationsOf(c)
     ? Duration.zero
@@ -19,6 +20,8 @@ TextStyle type(
   double size, {
   bool book = false,
   bool bold = false,
+  double tracking = 0,
+  FontWeight? weight,
   Color color = white,
   double height = 1.26,
 }) => TextStyle(
@@ -26,11 +29,10 @@ TextStyle type(
   color: color,
   fontSize: size,
   height: height,
-  letterSpacing: book ? -size * .014 : -size * .013,
-  fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+  letterSpacing: tracking,
+  fontWeight: weight ?? (bold ? FontWeight.w600 : FontWeight.w400),
   fontVariations: [
-    ui.FontVariation('wght', bold ? 620 : 420),
-    if (book) ui.FontVariation('opsz', size.clamp(14, 72)),
+    ui.FontVariation('wght', weight?.value.toDouble() ?? (bold ? 600 : 400)),
   ],
 );
 Widget text(
@@ -38,13 +40,23 @@ Widget text(
   double size, {
   bool book = false,
   bool bold = false,
+  double tracking = 0,
+  FontWeight? weight,
   Color color = white,
   double height = 1.26,
   int? lines,
   TextAlign? align,
 }) => Text(
   title,
-  style: type(size, book: book, bold: bold, color: color, height: height),
+  style: type(
+    size,
+    book: book,
+    bold: bold,
+    color: color,
+    height: height,
+    tracking: tracking,
+    weight: weight,
+  ),
   maxLines: lines,
   textAlign: align,
   overflow: lines == null ? null : TextOverflow.ellipsis,
@@ -58,6 +70,20 @@ BoxDecoration pane({double radius = 100, Color fill = glass, Color? line}) =>
     );
 Widget between(List<Widget> children) =>
     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: children);
+
+// The frozen review uses a shaded surface on compact displays and
+// the dark fallback of wpGlass on split layouts.
+BoxDecoration controlSurface(bool split) => split
+    ? pane(fill: const Color(0xdb0a0a0b), line: const Color(0x14ffffff))
+    : BoxDecoration(
+        borderRadius: BorderRadius.circular(100),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xff29292b), Color(0xff1c1c1e), Color(0xff29292b)],
+        ),
+        border: Border.all(color: const Color(0x18ffffff)),
+      );
 
 class Press extends StatefulWidget {
   const Press(
@@ -155,6 +181,7 @@ Widget action(
   double? size,
   Color? tint,
   bool arrow = false,
+  BoxDecoration? surface,
 }) {
   final h = size ?? (tv ? 66 : 46);
   final ink = tint ?? (primary ? base : white);
@@ -175,17 +202,21 @@ Widget action(
       ),
       decoration: flat
           ? null
-          : pane(fill: primary ? white : glass, line: const Color(0x18ffffff)),
+          : surface ??
+                pane(
+                  fill: primary ? white : glass,
+                  line: const Color(0x18ffffff),
+                ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null)
-            Icon(
+            WpGlyph(
               icon,
               color: ink,
               size: only
-                  ? h * .47
+                  ? h * (icon == Icons.play_arrow_rounded ? .48 : .50)
                   : tv
                   ? 28
                   : 20,
@@ -195,11 +226,16 @@ Widget action(
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: text(name, tv ? 24 : 16, color: ink, bold: primary),
+                child: text(
+                  name,
+                  tv ? 25 : 16,
+                  color: ink,
+                  weight: FontWeight.w500,
+                ),
               ),
             ),
             if (arrow)
-              Icon(Icons.keyboard_arrow_down_rounded, color: ink, size: 18),
+              WpGlyph(Icons.keyboard_arrow_down_rounded, color: ink, size: 18),
           ],
         ],
       ),
@@ -217,6 +253,7 @@ Widget circle(
   double size = 44,
   bool first = false,
   Color? tint,
+  BoxDecoration? surface,
 }) => action(
   name,
   icon,
@@ -227,6 +264,7 @@ Widget circle(
   size: size,
   first: first,
   tint: tint,
+  surface: surface,
 );
 
 Future<void> sheet(BuildContext context, String title, Widget child) {
@@ -285,10 +323,10 @@ Widget option(
       decoration: pane(radius: 14, fill: selected ? glass : Colors.transparent),
       child: Row(
         children: [
-          Icon(icon, size: tv ? 34 : 22, color: selected ? gold : muted),
+          WpGlyph(icon, size: tv ? 34 : 22, color: selected ? gold : muted),
           gap(14),
           Expanded(child: text(name, tv ? 28 : 17, lines: 1)),
-          if (selected) const Icon(Icons.check, color: gold),
+          if (selected) const WpGlyph(Icons.check, color: gold),
         ],
       ),
     ),
@@ -411,7 +449,7 @@ class DisclosureLabel extends StatelessWidget {
   final bool leading;
   @override
   Widget build(BuildContext context) {
-    final icon = Icon(
+    final icon = WpGlyph(
       Icons.expand_more_rounded,
       color: color,
       size: size * 1.14,

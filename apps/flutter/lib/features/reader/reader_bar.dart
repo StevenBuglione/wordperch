@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -49,7 +50,7 @@ class ReaderBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    WpGlyph(
                       e.value.$2,
                       color: e.key == mode ? gold : white,
                       size: d.couch ? 36 : 22,
@@ -64,7 +65,7 @@ class ReaderBar extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (e.key == mode) const Icon(Icons.check, color: gold),
+                    if (e.key == mode) const WpGlyph(Icons.check, color: gold),
                   ],
                 ),
               ),
@@ -79,31 +80,73 @@ class ReaderBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
-    final side = d.couch ? 68.0 : 44.0;
+    final tv = d.couch;
+    final tight = d.w <= 402;
+    final side = tv ? 66.0 : 44.0;
+    final label = tv ? 25.0 : 16.0;
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Container(
-        padding: const EdgeInsets.all(5),
-        decoration: pane(fill: const Color(0x9919191d), line: glass),
+        padding: EdgeInsets.symmetric(
+          horizontal: tv
+              ? 20
+              : tight
+              ? 6
+              : 12,
+          vertical: 5,
+        ),
+        decoration: controlSurface(d.split),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          spacing: tv
+              ? 24
+              : tight
+              ? 5
+              : 14,
           children: [
-            action(
+            Press(
               modes[mode]!.$1,
-              null,
               () => picker(context, nav),
-              arrow: true,
-              tv: d.couch,
-              first: d.couch && mode == Destination.page,
+              Container(
+                constraints: BoxConstraints(minWidth: tv ? 167 : 95),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                height: side,
+                decoration: pane(fill: const Color(0x17f5f5f7)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 7,
+                  children: [
+                    text(modes[mode]!.$1, label, bold: true),
+                    WpGlyph(
+                      Icons.expand_more,
+                      size: tv ? 21 : 15,
+                      color: muted,
+                    ),
+                  ],
+                ),
+              ),
+              first: tv && mode == Destination.page,
             ),
-            action(
+            Press(
               'X-Ray',
-              Icons.auto_awesome_outlined,
               () => nav.go(Destination.xray),
-              flat: true,
-              tv: d.couch,
+              Container(
+                height: side,
+                padding: EdgeInsets.symmetric(horizontal: tight ? 6 : 10),
+                child: Row(
+                  spacing: 7,
+                  children: [
+                    WpGlyph(
+                      Icons.auto_awesome_outlined,
+                      size: tv ? 26 : 18,
+                      color: gold,
+                    ),
+                    text('X-Ray', label, weight: FontWeight.w500),
+                  ],
+                ),
+              ),
             ),
-            Container(width: 1, height: d.couch ? 29 : 18, color: glass),
+            Container(width: 1, height: tv ? 29 : 18, color: glass),
             circle(
               'Display',
               Icons.text_fields,
@@ -176,17 +219,9 @@ class PaceControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = context.watch<ReadingController>(),
         nav = context.read<AppNavigation>();
-    final tv = d.couch,
-        side = tv
-            ? 68.0
-            : d.w < 380
-            ? 40.0
-            : 46.0;
-    final size = tv
-        ? 24.0
-        : d.w < 380
-        ? 14.0
-        : 16.0;
+    final tv = d.couch;
+    final side = tv ? 64.0 : 44.0;
+    final size = tv ? 23.0 : 13.0;
     return Column(
       children: [
         Row(
@@ -195,13 +230,35 @@ class PaceControl extends StatelessWidget {
               child: Press(
                 'Chapters',
                 () => nav.go(Destination.queue),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!d.short)
-                      text(r.title, size * .82, color: muted, lines: 1),
-                    text(r.heading, size * 1.28, bold: true, lines: 1),
-                  ],
+                Container(
+                  constraints: BoxConstraints(minHeight: tv ? 70 : 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    spacing: 6,
+                    children: [
+                      Flexible(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!d.short)
+                              text(r.title, size, color: muted, lines: 1),
+                            text(
+                              r.heading,
+                              tv
+                                  ? 39
+                                  : d.split
+                                  ? 25
+                                  : 17,
+                              bold: true,
+                              lines: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      WpGlyph(Icons.expand_more, size: size, color: muted),
+                    ],
+                  ),
                 ),
                 radius: 10,
               ),
@@ -220,10 +277,10 @@ class PaceControl extends StatelessWidget {
                 height: side,
                 child: Row(
                   children: [
-                    text('${r.wpm}', size * 1.12, bold: true),
+                    text('${r.wpm}', tv ? 29 : 18, bold: true),
                     gap(5),
-                    text('WPM', size * .74, color: gold),
-                    const Icon(Icons.expand_more, size: 17),
+                    text('WPM', tv ? 20 : 12, color: gold),
+                    const WpGlyph(Icons.expand_more, size: 17),
                   ],
                 ),
               ),
@@ -239,11 +296,11 @@ class PaceControl extends StatelessWidget {
         ),
         Row(
           children: [
-            text('${(r.progress * 100).round()}%', size * .8),
-            Expanded(child: WordScrubber(r)),
+            text('${(r.progress * 100).round()}%', size, color: muted),
+            Expanded(child: WordScrubber(r, tv: tv)),
             text(
               r.remaining == 0 ? 'End' : '${r.remaining}s left',
-              size * .8,
+              size,
               color: muted,
             ),
           ],
@@ -254,22 +311,40 @@ class PaceControl extends StatelessWidget {
 }
 
 class WordScrubber extends StatelessWidget {
-  const WordScrubber(this.r, {super.key});
+  const WordScrubber(this.r, {this.tv = false, super.key});
   final ReadingController r;
+  final bool tv;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Reading position',
-    child: Slider(
-      activeColor: context.watch<ReaderPreferences>().lineColor,
-      inactiveColor: glass,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      value: r.progress,
-      divisions: r.last > 0 ? r.last : 1,
-      semanticFormatterCallback: (v) =>
-          'Word ${(v * r.last).round() + 1} of ${r.last + 1}',
-      onChanged: (v) => r.seek((v * r.last).round()),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final radius = tv ? 10.0 : 6.0;
+    final tint = context.watch<ReaderPreferences>().lineColor;
+    return Semantics(
+      label: 'Reading position',
+      child: SizedBox(
+        height: tv ? 58 : 44,
+        child: SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: tv ? 6 : 4,
+            trackShape: const RoundedRectSliderTrackShape(),
+            thumbShape: RoundSliderThumbShape(enabledThumbRadius: radius),
+            tickMarkShape: SliderTickMarkShape.noTickMark,
+            inactiveTrackColor: const Color(0x2ef5f5f7),
+            activeTrackColor: tint,
+            thumbColor: tint,
+          ),
+          child: Slider(
+            padding: EdgeInsets.symmetric(horizontal: radius + (tv ? 20 : 9)),
+            value: r.progress,
+            divisions: r.last > 0 ? r.last : 1,
+            semanticFormatterCallback: (v) =>
+                'Word ${(v * r.last).round() + 1} of ${r.last + 1}',
+            onChanged: (v) => r.seek((v * r.last).round()),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class FollowTransport extends StatelessWidget {

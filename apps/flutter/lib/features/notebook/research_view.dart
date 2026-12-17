@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -111,7 +112,7 @@ class _ResearchView extends State<ResearchView> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, color: muted),
+                  const WpGlyph(Icons.chevron_right, color: muted),
                 ],
               ),
             ),

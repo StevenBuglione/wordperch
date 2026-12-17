@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -143,6 +144,15 @@ class _Lockup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final series = e.audio ? null : e.book.series;
+    final heading = d.couch
+        ? 89.0
+        : d.short
+        ? 33.0
+        : d.wide
+        ? d.w * .046
+        : d.split
+        ? 61.0
+        : 40.0;
     return Column(
       crossAxisAlignment: d.wide || d.short
           ? CrossAxisAlignment.start
@@ -156,12 +166,13 @@ class _Lockup extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: text(
-                '${series.toUpperCase().split("").join(" ")}     ·     B O O K  ${e.book.volume}',
+                '${series.toUpperCase()}   ·   BOOK ${e.book.volume}',
                 d.couch
-                    ? 20
+                    ? 23
                     : d.split
-                    ? 12
-                    : 10,
+                    ? 15
+                    : 12,
+                tracking: d.couch ? 3.2 : 1.6,
                 bold: true,
               ),
             ),
@@ -173,21 +184,26 @@ class _Lockup extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: text(
             e.name,
-            d.couch
-                ? 86
-                : d.short
-                ? 32
-                : d.wide
-                ? 65
-                : d.split
-                ? 52
-                : 39,
+            heading,
             book: true,
-            height: 1.04,
+            weight: FontWeight.w500,
+            tracking: -heading * .025,
+            height: 1.07,
           ),
         ),
-        gap(9),
-        text(e.facts, d.meta, lines: 1),
+        gap(d.couch ? 11 : 6),
+        text(
+          e.facts,
+          d.couch
+              ? 30
+              : d.mobile
+              ? 14
+              : d.split
+              ? 18
+              : 16,
+          height: 1.32,
+          lines: 1,
+        ),
       ],
     );
   }
@@ -247,7 +263,7 @@ class _Actions extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  WpGlyph(
                     e.audio
                         ? Icons.play_arrow_outlined
                         : Icons.menu_book_outlined,

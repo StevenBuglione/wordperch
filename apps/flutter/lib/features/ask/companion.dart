@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -117,7 +118,7 @@ class _Companion extends State<Companion> {
     final items = <Widget>[
       ...switch (view) {
         RemoteView.invite || RemoteView.consent => [
-          Icon(Icons.devices_outlined, size: tv ? 80 : 40, color: gold),
+          WpGlyph(Icons.devices_outlined, size: tv ? 80 : 40, color: gold),
           gap(18),
           text(
             tv ? 'Ask from your phone' : 'Connect to Living Room TV?',

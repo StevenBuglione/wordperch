@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -184,7 +185,7 @@ class _Choice extends StatelessWidget {
       child: Column(
         children: [
           if (visual) ...[
-            Icon(
+            WpGlyph(
               [
                 Icons.key_outlined,
                 Icons.map_outlined,
@@ -198,7 +199,7 @@ class _Choice extends StatelessWidget {
           Row(
             children: [
               if (mark)
-                const Icon(Icons.check, color: gold)
+                const WpGlyph(Icons.check, color: gold)
               else if (active && !a.pairs) ...[
                 text('${a.selected.indexOf(i) + 1}', d.meta, color: gold),
                 gap(8),

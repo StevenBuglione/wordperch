@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
 import 'package:flutter/material.dart';
 import '../../app/destination.dart';
@@ -149,7 +150,7 @@ class Operations extends StatelessWidget {
       child: SectionList(d, [
         Row(
           children: [
-            Icon(Icons.check_circle_outline, size: d.meta + 6, color: gold),
+            WpGlyph(Icons.check_circle_outline, size: d.meta + 6, color: gold),
             gap(10),
             Expanded(
               child: text(

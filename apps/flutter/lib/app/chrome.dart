@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import '../features/accounts/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -149,9 +150,11 @@ class _TabIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: short ? 56 : 68,
-    height: 44,
-    decoration: pane(fill: selected ? glass : Colors.transparent),
-    child: Icon(
+    height: 42,
+    decoration: pane(
+      fill: selected ? const Color(0x15f5f5f7) : Colors.transparent,
+    ),
+    child: WpGlyph(
       switch (branch) {
         Branch.home => Icons.home_outlined,
         Branch.library => Icons.auto_stories_outlined,
@@ -159,7 +162,7 @@ class _TabIcon extends StatelessWidget {
         Branch.notes => Icons.edit_note_rounded,
       },
       size: 22,
-      color: selected ? white : muted,
+      color: selected ? white : const Color(0xffa1a1a6),
     ),
   );
 }
@@ -171,18 +174,18 @@ class _TabText extends StatelessWidget {
   final bool selected;
   @override
   Widget build(BuildContext context) => Container(
-    height: d.couch ? 72 : 52,
+    height: d.couch ? 60 : 46,
     padding: EdgeInsets.symmetric(
       horizontal: d.couch
-          ? 30
+          ? 37
           : d.narrow
-          ? 10
-          : 22,
+          ? 12
+          : 21.5,
     ),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        gap(9),
+        const Spacer(),
         text(
           branch.label,
           d.couch
@@ -190,13 +193,13 @@ class _TabText extends StatelessWidget {
               : d.narrow
               ? 15
               : 17,
-          bold: selected,
+          weight: selected ? FontWeight.w600 : FontWeight.w500,
           color: selected ? white : muted,
         ),
-        gap(9),
+        const Spacer(),
         Container(
-          width: d.couch ? 42 : 24,
-          height: 2,
+          width: d.couch ? 36 : 24,
+          height: d.couch ? 4 : 2,
           color: selected ? gold : Colors.transparent,
         ),
       ],
@@ -256,7 +259,7 @@ class _Header extends StatelessWidget {
                     Icons.search,
                     () => nav.go(Destination.find),
                     flat: true,
-                    size: d.couch ? 62 : 44,
+                    size: d.couch ? 64 : 44,
                   )
                 else if (!d.couch)
                   circle(
@@ -273,7 +276,7 @@ class _Header extends StatelessWidget {
                     },
                     flat: true,
                   ),
-                if (!d.narrow) gap(13),
+                if (!d.narrow) gap(d.couch ? 22 : 12),
                 _Profile(d),
               ],
             ),
@@ -290,21 +293,66 @@ class _Profile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
+    final profile = context.watch<Profile>();
+    final running = !profile.on('Stopped');
+    final unread = !profile.on('Read alerts');
+    final side = d.couch ? 68.0 : 46.0;
     return Press(
       'Reading profile',
       () => nav.go(Destination.profile),
       Container(
-        width: d.couch ? 62 : 44,
-        height: d.couch ? 62 : 44,
+        width: side,
+        height: side,
+        padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: gold),
-          gradient: const RadialGradient(
-            colors: [Color(0xff526e9c), Color(0xff0c1d37)],
+          color: running ? null : glass,
+          gradient: running
+              ? const SweepGradient(
+                  colors: [gold, Color(0xffef9179), Color(0xff879fde), gold],
+                )
+              : null,
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: base),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xff5e718a), Color(0xff293548)],
+                  ),
+                ),
+                child: Center(
+                  child: text(
+                    profile.name[0],
+                    d.couch ? 29 : 18,
+                    weight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (unread)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: d.couch ? 16 : 12,
+                    height: d.couch ? 16 : 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xff5fabff),
+                      border: Border.all(width: 2, color: base),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        alignment: Alignment.center,
-        child: text(context.read<Profile>().name[0], d.couch ? 28 : 17),
       ),
     );
   }

@@ -31,7 +31,7 @@ class _Selection extends StatelessWidget {
                   backgroundColor: hue,
                   radius: d.couch ? 34 : 23,
                   child: i == mark
-                      ? const Icon(Icons.check, color: base)
+                      ? const WpGlyph(Icons.check, color: base)
                       : null,
                 ),
               ),

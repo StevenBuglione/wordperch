@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../kit.dart';
@@ -119,7 +120,7 @@ class SearchRow extends StatelessWidget {
             else
               SizedBox(
                 width: size,
-                child: Icon(
+                child: WpGlyph(
                   switch (hit.kind) {
                     Kind.person => Icons.person_outline,
                     Kind.passage => Icons.format_quote,
@@ -140,7 +141,7 @@ class SearchRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right, color: muted),
+            const WpGlyph(Icons.chevron_right, color: muted),
           ],
         ),
       ),
