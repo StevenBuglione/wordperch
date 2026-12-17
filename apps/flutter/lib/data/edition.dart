@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
 
 typedef Block = ({
   String id,
@@ -125,15 +126,22 @@ class Editions {
       }
       return checkedBlock(text, descriptor);
     }
-    final payload = await api.get(
-      Operation.readBlock,
-      path: {'edition': edition, 'id': descriptor.id},
-    );
-    final text = payload['text'] as String;
-    if (_block(payload['descriptor'] as Json) != descriptor) {
+    final payload = await ApiCalls(
+      api,
+    ).readBlock(edition: edition, id: descriptor.id);
+    final served = payload.descriptor;
+    if ((
+          id: served.id,
+          href: served.href,
+          spine: served.spineIndex,
+          start: served.start,
+          end: served.end,
+          digest: served.sha256,
+        ) !=
+        descriptor) {
       throw const ApiFailure(409, 'block_changed');
     }
-    return checkedBlock(text, descriptor);
+    return checkedBlock(payload.text, descriptor);
   }
 
   static String checkedBlock(String text, Block descriptor) {
