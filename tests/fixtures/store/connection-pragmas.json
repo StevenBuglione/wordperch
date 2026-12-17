@@ -1,0 +1,27 @@
+{
+  "pragmas": {
+    "journal_mode": "wal",
+    "foreign_keys": "1",
+    "busy_timeout": "5000",
+    "synchronous": "2",
+    "locking_mode": "normal",
+    "temp_store": "0",
+    "cache_size": "-2000",
+    "cache_spill": "483",
+    "mmap_size": "0",
+    "wal_autocheckpoint": "1000",
+    "journal_size_limit": "-1",
+    "secure_delete": "0",
+    "recursive_triggers": "0",
+    "automatic_index": "1",
+    "cell_size_check": "0",
+    "defer_foreign_keys": "0",
+    "ignore_check_constraints": "0",
+    "legacy_alter_table": "0",
+    "query_only": "0",
+    "read_uncommitted": "0",
+    "reverse_unordered_selects": "0",
+    "trusted_schema": "1",
+    "threads": "0"
+  }
+}

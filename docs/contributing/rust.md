@@ -140,6 +140,23 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
 - **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (the Rust front door and its Kotlin child count as one). The Kotlin baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
 - **Contract coverage.** Kotlin's `ContractCoverageTest` also checks nulls: Ktor writes every property, so a schema must allow `null` wherever the Kotlin property is nullable. Schemas named differently from their Kotlin class (`Home` is `DisplayCinemaHome`) are matched by their set of properties.
 
+## Storage
+
+`crates/wordperch-store` opens the SQLite database the Rust and Kotlin servers share.
+
+- **Connections.** Each connection gets the settings the Kotlin store sets: foreign keys on, a 5-second busy timeout and the WAL journal. Reads use a small pool of `query_only` connections. Writes use one connection, one `BEGIN IMMEDIATE` transaction at a time. Keep writes short: a Kotlin write that waits longer than the busy timeout fails with `storage_unavailable`.
+- **Migrations.** `build.rs` embeds the Kotlin server's Flyway migrations from `services/server/src/main/resources/db/migration`, so both servers run the same files. Until M10 Rust never migrates. `Store::verify` checks `flyway_schema_history` against the embedded files, using Flyway's checksums, and refuses a database from a newer build. A new migration needs no Rust change.
+- **Proof against Kotlin.** `FlywayHistoryFixtureTest` in `services/server` migrates a temporary database with the real Kotlin `Store`. It checks two fixtures against what Flyway wrote and what a Kotlin connection reports:
+  - `tests/fixtures/store/flyway-history.json`, every history row with its checksum;
+  - `tests/fixtures/store/connection-pragmas.json`, the connection settings.
+
+  The crate's tests compare its checksums and its connections with the same files. After adding a migration, or updating Flyway or the SQLite driver, write the fixtures again:
+
+  ```sh
+  WORDPERCH_WRITE_STORE_FIXTURES=1 tools/dev/gradlew :services:server:test \
+    --tests 'wordperch.server.install.FlywayHistoryFixtureTest' --rerun
+  ```
+
 ## WordPerch Preview
 
 `tools/release/preview` builds, switches and verifies the numbered Preview builds that every milestone ships, for the web PWA and the BRAVIA app:
