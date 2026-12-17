@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
@@ -25,7 +26,7 @@ class LibraryConnections extends StatelessWidget {
         ListTile(
           title: Text(title),
           subtitle: Text(description),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const WpGlyph(Icons.chevron_right),
           onTap: () => showPage<void>(context, page),
         );
     Widget grant(ReaderGrant kind, String description) => destination(
@@ -51,7 +52,7 @@ class LibraryConnections extends StatelessWidget {
                   ListTile(
                     title: Text(context.words.settingsUseOtherServer),
                     subtitle: Text(context.words.settingsUseOtherServerNote),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const WpGlyph(Icons.chevron_right),
                     onTap: () => changeReaderServer(context, session, change),
                   ),
                 if (personal)

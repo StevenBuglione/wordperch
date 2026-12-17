@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -194,7 +195,7 @@ class _Chapter extends StatelessWidget {
       backgroundColor: glass,
       borderRadius: BorderRadius.circular(6),
     );
-    final check = Icon(
+    final check = WpGlyph(
       Icons.check,
       size: tv ? 26 : 16,
       color: Tones.of(context).resolve(ink),
@@ -217,7 +218,7 @@ class _Chapter extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 4,
                         children: [
-                          Icon(
+                          WpGlyph(
                             Icons.edit_note,
                             size: 16,
                             color: Tones.of(context).secondary,

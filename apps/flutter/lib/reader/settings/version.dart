@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -104,7 +105,7 @@ class _VersionDetailsState extends State<VersionDetails> {
           ListTile(
             title: Text(w.settingsReleaseNotes),
             subtitle: Text(w.settingsReleaseNotesNote),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const WpGlyph(Icons.open_in_new),
             onTap: _notes,
           ),
         ListTile(
@@ -144,7 +145,11 @@ class SignInServer extends StatelessWidget {
                 radius: 10,
                 fill: tones.ink.withValues(alpha: .06),
               ),
-              child: Icon(Icons.dns_outlined, size: 18, color: tones.secondary),
+              child: WpGlyph(
+                Icons.dns_outlined,
+                size: 18,
+                color: tones.secondary,
+              ),
             ),
           Expanded(
             child: Column(

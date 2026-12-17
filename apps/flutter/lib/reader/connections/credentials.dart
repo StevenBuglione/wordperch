@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -106,7 +107,7 @@ class VaultRow extends StatelessWidget {
       subtitle: Text(
         entry.kavita ? status : '$status · Not offered by your server',
       ),
-      trailing: readOnly ? null : const Icon(Icons.chevron_right),
+      trailing: readOnly ? null : const WpGlyph(Icons.chevron_right),
       onTap: readOnly
           ? null
           : () async {

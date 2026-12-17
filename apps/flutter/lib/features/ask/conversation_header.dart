@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'source_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -110,7 +111,7 @@ class ConversationHeader extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const Icon(Icons.expand_more, size: 18),
+                            const WpGlyph(Icons.expand_more, size: 18),
                           ],
                         ),
                       ),

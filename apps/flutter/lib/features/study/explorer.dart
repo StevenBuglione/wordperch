@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -207,7 +208,7 @@ class _IndexState extends State<_Index> {
             onChanged: (s) => setState(() => query = s),
             decoration: const InputDecoration(
               hintText: 'Find a person, place or object',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: WpGlyph(Icons.search),
             ),
           ),
         SingleChildScrollView(
@@ -350,7 +351,7 @@ class _Node extends StatelessWidget {
               ? 50
               : 38,
           backgroundColor: glass,
-          child: Icon(_badges[id], color: gold, size: d.meta * 2),
+          child: WpGlyph(_badges[id], color: gold, size: d.meta * 2),
         ),
         gap(8),
         text(people[id].name, d.meta * 1.2, book: true),

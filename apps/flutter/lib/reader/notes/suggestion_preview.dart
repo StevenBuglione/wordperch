@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -75,7 +76,7 @@ class SuggestionSummary extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              Icon(Icons.edit_note, color: tones.secondary, size: 18),
+              WpGlyph(Icons.edit_note, color: tones.secondary, size: 18),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,7 +87,7 @@ class SuggestionSummary extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: tones.secondary, size: 18),
+              WpGlyph(Icons.chevron_right, color: tones.secondary, size: 18),
             ],
           ),
         ),

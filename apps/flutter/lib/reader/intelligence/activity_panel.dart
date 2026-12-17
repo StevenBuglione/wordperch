@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -142,7 +143,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
               tooltip: context.words.clientCloseActivity,
               autofocus: tv && first == null,
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
+              icon: const WpGlyph(Icons.close),
             ),
           ],
         ),
@@ -172,7 +173,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.words.aiUsageLink),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () => Navigator.pop<JobDestination>(context, (
               job: null,
               action: JobAction.review,
@@ -231,7 +232,7 @@ class _JobTile extends StatelessWidget {
                                   color: tint,
                                 ),
                               )
-                            : Icon(
+                            : WpGlyph(
                                 switch (job.status) {
                                   'queued' => Icons.hourglass_empty,
                                   'done' => Icons.check,

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
@@ -245,7 +246,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
               shape: BoxShape.circle,
               color: danger ? const Color(0xffbc3138) : colors.control,
             ),
-            child: Icon(
+            child: WpGlyph(
               icon,
               size: 26,
               color: danger ? Colors.white : colors.ink,

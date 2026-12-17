@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'provider_mark.dart';
@@ -37,7 +38,7 @@ class PassageApproval extends StatelessWidget {
               if (live)
                 ProviderMark.openai.glyph(25)
               else
-                const Icon(Icons.menu_book_rounded, size: 25),
+                const WpGlyph(Icons.menu_book_rounded, size: 25),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -183,7 +184,7 @@ class PassageApproval extends StatelessWidget {
                             children: [
                               const Row(
                                 children: [
-                                  Icon(
+                                  WpGlyph(
                                     Icons.verified_user_outlined,
                                     size: 19,
                                     color: _gold,

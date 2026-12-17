@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
@@ -91,7 +92,7 @@ class _Keyboard extends State<TvKeyboard> {
                   onChanged: widget.change,
                   style: type(32 * s, bold: q.isNotEmpty),
                   decoration: InputDecoration(
-                    prefixIcon: Icon(Icons.search, size: 30 * s),
+                    prefixIcon: WpGlyph(Icons.search, size: 30 * s),
                     hintText: w.tvSearchHint,
                     hintStyle: type(28 * s, color: muted),
                     filled: true,
@@ -209,7 +210,7 @@ class _Key extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8 * scale,
             children: [
-              if (function) Icon(icon, size: 24 * scale),
+              if (function) WpGlyph(icon, size: 24 * scale),
               Text(
                 label,
                 style: TextStyle(
@@ -242,7 +243,7 @@ class _Suggestion extends StatelessWidget {
         child: Row(
           spacing: 14 * scale,
           children: [
-            Icon(
+            WpGlyph(
               author ? Icons.person_outline : Icons.search,
               size: 22 * scale,
               color: muted,

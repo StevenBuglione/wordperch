@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
@@ -16,7 +17,7 @@ class LoanLine extends StatelessWidget {
   final BorrowedCopy loan;
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.people_outline),
+    leading: const WpGlyph(Icons.people_outline),
     title: Text(
       'Borrowed from ${loan.lender} until ${_date(context, loan.dueAt)}',
     ),
@@ -68,7 +69,7 @@ class _LoanActions extends State<LoanActions> {
                   loans.enabled ||
                   loans.lent.isNotEmpty))
             ListTile(
-              leading: const Icon(Icons.people_outline),
+              leading: const WpGlyph(Icons.people_outline),
               title: Text(
                 loans.borrowed != null
                     ? 'Borrowed from ${loans.borrowed!.lender}'
@@ -129,7 +130,7 @@ class _LoanPage extends State<_Loans> {
 
   Widget row(IconData icon, String label, Future<String?> Function() write) =>
       ListTile(
-        leading: Icon(icon),
+        leading: WpGlyph(icon),
         title: Text(label),
         onTap: busy ? null : () => change(write),
       );

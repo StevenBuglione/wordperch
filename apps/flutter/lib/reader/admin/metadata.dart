@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -210,7 +211,7 @@ class _PrepareState extends State<_Prepare> {
         suffixIcon: IconButton(
           tooltip: context.words.adminSearch,
           onPressed: busy ? null : () => load(false),
-          icon: const Icon(Icons.search),
+          icon: const WpGlyph(Icons.search),
         ),
       ),
     ),

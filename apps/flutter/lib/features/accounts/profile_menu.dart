@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -180,11 +181,11 @@ class _MenuItem extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: d.meta * 1.32),
+          WpGlyph(icon, size: d.meta * 1.32),
           gap(14),
           Expanded(child: text(label, d.meta * 1.1)),
           if (subtitle != null) text(subtitle!, d.meta, color: gold),
-          if (checked == true) const Icon(Icons.check, color: gold),
+          if (checked == true) const WpGlyph(Icons.check, color: gold),
         ],
       ),
     ),

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/picker.dart'
@@ -27,7 +28,7 @@ class OwnerPlugins extends StatelessWidget {
                 await api.call(Operation.adminInstallPlugin, archive: bytes);
               }
             }),
-            icon: const Icon(Icons.add),
+            icon: const WpGlyph(Icons.add),
             label: Text(context.words.clientInstallPlugin),
           ),
         ]),

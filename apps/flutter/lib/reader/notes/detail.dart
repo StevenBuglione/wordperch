@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../study/entry_controls.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -291,7 +292,7 @@ class NoteContent extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, size: 18 * k),
+            WpGlyph(Icons.chevron_right, size: 18 * k),
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/personal.dart';
@@ -41,7 +42,7 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
           gap(20),
           Row(
             children: [
-              const Icon(Icons.lock_outline, size: 18),
+              const WpGlyph(Icons.lock_outline, size: 18),
               gap(10),
               Expanded(
                 child: Semantics(
@@ -80,7 +81,9 @@ class _DeviceCapabilitiesState extends State<DeviceCapabilities> {
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(context.words.optionsModelCapabilities),
-              trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+              trailing: WpGlyph(
+                expanded ? Icons.expand_less : Icons.expand_more,
+              ),
               onTap: () => setState(() => expanded = !expanded),
             ),
           ),

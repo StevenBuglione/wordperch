@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -83,8 +84,10 @@ class ModelOverview extends StatelessWidget {
           ListTile(
             title: Text(title),
             subtitle: Text(detail),
-            leading: Icon(available ? Icons.memory : Icons.menu_book_outlined),
-            trailing: canChoose ? const Icon(Icons.chevron_right) : null,
+            leading: WpGlyph(
+              available ? Icons.memory : Icons.menu_book_outlined,
+            ),
+            trailing: canChoose ? const WpGlyph(Icons.chevron_right) : null,
             onTap: canChoose ? choose : null,
           ),
         ),
@@ -121,7 +124,7 @@ class ModelOverview extends StatelessWidget {
                     ? context.words.settingsOffline
                     : context.words.clientRestricted,
               ),
-              trailing: const Icon(Icons.refresh),
+              trailing: const WpGlyph(Icons.refresh),
               onTap: reload,
             ),
           if (!{
@@ -138,7 +141,7 @@ class ModelOverview extends StatelessWidget {
                     ? context.words.optionsUseDefault
                     : '${state.tasks.length} overrides',
               ),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: features,
             ),
           if (missing.isNotEmpty || ranked.isNotEmpty) ...[

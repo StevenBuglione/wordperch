@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../app/destination.dart';
 import '../../kit.dart';
@@ -244,7 +245,7 @@ class _Symbol extends StatelessWidget {
           colors: [Colors.white24, Colors.white10],
         ),
       ),
-      child: Icon(
+      child: WpGlyph(
         [Icons.explore_outlined, Icons.architecture, Icons.map_outlined][i],
         size: size * .53,
         color: white,

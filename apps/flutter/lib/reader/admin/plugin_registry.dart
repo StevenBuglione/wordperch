@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -62,7 +63,7 @@ class PluginRegistries extends StatelessWidget {
         actions([
           TextButton.icon(
             onPressed: () => add(c, page),
-            icon: const Icon(Icons.add),
+            icon: const WpGlyph(Icons.add),
             label: Text(context.words.adminAddRegistry),
           ),
         ]),

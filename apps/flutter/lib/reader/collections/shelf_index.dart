@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -83,7 +84,7 @@ class ShelfIndex extends StatelessWidget {
       return ListTile(
         title: Text(title, style: TextStyle(fontSize: d.couch ? 26 : 18)),
         subtitle: Text(meta, style: TextStyle(fontSize: d.couch ? 20 : 14)),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const WpGlyph(Icons.chevron_right),
         onTap: () => openShelf(context, session, open, id, title, list: lists),
       );
     }

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'package:flutter/material.dart';
@@ -95,7 +96,7 @@ class _ArchiveActions extends State<ArchiveActions> {
       children: [
         if (widget.includeFiles)
           ListTile(
-            leading: const Icon(Icons.file_download_outlined),
+            leading: const WpGlyph(Icons.file_download_outlined),
             title: Text(context.words.settingsExportData),
             subtitle: Text(context.words.settingsExportDataNote),
             onTap: busy

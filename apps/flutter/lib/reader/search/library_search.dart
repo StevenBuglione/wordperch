@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -233,7 +234,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                     child: Row(
                       spacing: 12,
                       children: [
-                        const Icon(Icons.history, size: 18, color: muted),
+                        const WpGlyph(Icons.history, size: 18, color: muted),
                         Expanded(child: text(term, 16, lines: 1)),
                       ],
                     ),
@@ -263,7 +264,7 @@ class _LibrarySearch extends State<LibrarySearch> {
               ],
             ] else ...[
               gap(24),
-              const Icon(Icons.search, size: 32),
+              const WpGlyph(Icons.search, size: 32),
               gap(12),
               text(
                 w.librarySearchYourLibrary,
@@ -329,7 +330,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                   filled: true,
                   isDense: true,
                   fillColor: Tones.of(context).ink.withValues(alpha: .06),
-                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIcon: const WpGlyph(Icons.search, size: 20),
                   prefixIconConstraints: const BoxConstraints(
                     minHeight: 44,
                     minWidth: 44,

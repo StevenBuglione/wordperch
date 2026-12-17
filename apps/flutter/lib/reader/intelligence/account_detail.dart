@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/ai_accounts.dart';
@@ -168,7 +169,7 @@ class _AccountDetailState extends State<AccountDetail> {
                 ListTile(
                   title: Text('Open ${a.label}'),
                   subtitle: Text(a.domain),
-                  trailing: const Icon(Icons.open_in_new),
+                  trailing: const WpGlyph(Icons.open_in_new),
                   onTap: () => openProvider(context, Uri.https(a.domain)),
                 ),
               if (!tv && a.available)

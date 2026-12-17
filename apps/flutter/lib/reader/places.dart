@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'page_icons.dart';
 import 'i18n/language.dart';
 import 'panel_row.dart';
@@ -217,12 +218,12 @@ class _ContentsState extends State<_Contents> {
                 selected: i == r.section,
                 autofocus: displayOf(context).couch && i == r.section,
                 trailing: r.completed.contains(chapters[i])
-                    ? Icon(
+                    ? WpGlyph(
                         Icons.check_circle_outline,
                         semanticLabel: context.words.libraryBookCompleted,
                       )
                     : i == r.section
-                    ? Icon(
+                    ? WpGlyph(
                         Icons.check,
                         semanticLabel: context.words.clientCurrentChapter,
                       )
@@ -258,7 +259,7 @@ class _ContentsState extends State<_Contents> {
                   final i = chapters.indexOf(mark.href);
                   return PanelRow(
                     ListTile(
-                      leading: const Icon(Icons.bookmark),
+                      leading: const WpGlyph(Icons.bookmark),
                       enabled: i >= 0,
                       title: Text(
                         i < 0

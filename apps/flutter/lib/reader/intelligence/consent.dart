@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/spending.dart';
@@ -55,7 +56,7 @@ class _ConsentRowState extends State<ConsentRow> {
               terms?.summary ??
                   (s.hasError ? 'Couldn’t check. Try again.' : 'Checking…'),
             ),
-            trailing: Icon(s.hasError ? Icons.refresh : Icons.chevron_right),
+            trailing: WpGlyph(s.hasError ? Icons.refresh : Icons.chevron_right),
             onTap: terms == null
                 ? (s.hasError ? reload : null)
                 : () async {

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -123,7 +124,7 @@ class _OfflineHome extends State<OfflineHome> {
               contentPadding: EdgeInsets.zero,
               title: Text(e.book.title),
               subtitle: Text(entryLabel(e)),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: () => read(e.book),
             ),
         ],

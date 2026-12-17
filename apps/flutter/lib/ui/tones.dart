@@ -2,10 +2,10 @@ import 'access_scope.dart';
 import 'package:flutter/material.dart';
 
 const base = Color(0xff0a0a0b),
-    gold = Color(0xffffc35c),
-    muted = Color(0xffc6c5c4),
-    glass = Color(0x20ffffff),
-    white = Color(0xfff8f8fa);
+    gold = Color(0xfff4c26b),
+    muted = Color(0xffd1d1d6),
+    glass = Color(0x1fffffff),
+    white = Color(0xfff5f5f7);
 
 /// Semantic colours from the Kotlin theme. A nested dark surface (such as
 /// Focus) can retain its own ink while the rest of the app uses paper.

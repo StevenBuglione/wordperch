@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -199,7 +200,7 @@ class _GuideState extends State<_Guide> {
                         ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
                         : '${e['mentions']} here · ${e['total']} so far',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () => select(e['name'] as String),
                 ),
             ],

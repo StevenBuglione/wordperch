@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/computer_links.dart';
@@ -25,7 +26,7 @@ class ComputerRow extends StatelessWidget {
             ? context.words.settingsPairedComputerTrial
             : context.words.settingsPairedComputerSample,
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const WpGlyph(Icons.chevron_right),
       onTap: () => showPage<void>(
         context,
         Computers(title, ComputerLinks(store.api, store.reader), trials),
@@ -92,7 +93,7 @@ class _ComputersState extends State<Computers> {
                       title: Text(context.words.settingsLinkComputer),
                       subtitle: Text(context.words.settingsLinkComputerNote),
                       onTap: c.busy ? null : c.start,
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const WpGlyph(Icons.chevron_right),
                     ),
                   for (final d in demo) _PracticeDevice(c, d),
                 ]),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/discovery.dart';
@@ -74,7 +75,7 @@ class Inbox extends StatelessWidget {
                   : const SizedBox(width: 10),
               title: Text(row.title),
               subtitle: Text(row.body),
-              trailing: id != null ? const Icon(Icons.chevron_right) : null,
+              trailing: id != null ? const WpGlyph(Icons.chevron_right) : null,
               onTap: id == null
                   ? null
                   : () => fromAccount(c, session, id, open),

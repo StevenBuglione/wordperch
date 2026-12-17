@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -125,7 +126,7 @@ class _SearchState extends State<_Search> {
                   autofocus: widget.initial.isEmpty,
                   decoration: InputDecoration(
                     labelText: context.words.clientFindInBook,
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: WpGlyph(Icons.search),
                   ),
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => FocusScope.of(context).unfocus(),

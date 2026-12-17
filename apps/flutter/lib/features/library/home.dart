@@ -131,13 +131,14 @@ class _CoverHero extends StatelessWidget {
                     ? 45
                     : 34,
                 book: true,
+                tracking: -.6,
                 height: 1.09,
                 lines: 1,
               ),
             ),
             if (!d.short) ...[
               gap(space * .42),
-              text(caption, d.meta, color: muted),
+              text(caption, tv ? 27 : d.meta, color: muted),
             ],
             gap(space),
             Row(

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -57,7 +58,7 @@ class _ExportPage extends State<ExportPage> {
   ) => ListTile(
     title: Text(label),
     subtitle: Text(detail),
-    leading: Icon(
+    leading: WpGlyph(
       selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
     ),
     selected: selected,
@@ -171,7 +172,7 @@ class _ExportPage extends State<ExportPage> {
                     ),
                     FilledButton.icon(
                       onPressed: allowed ? download : null,
-                      icon: const Icon(Icons.download_outlined),
+                      icon: const WpGlyph(Icons.download_outlined),
                       label: Text(context.words.notesExportDownload),
                     ),
                   ],

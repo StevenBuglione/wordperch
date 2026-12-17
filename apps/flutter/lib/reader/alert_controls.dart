@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/alerts/alerts.dart';
@@ -76,7 +77,7 @@ class _Controls extends State<AlertControls> {
                 subtitle: Text(
                   'Checks that news reaches this $form while WordPerch is closed.',
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const WpGlyph(Icons.chevron_right),
                 onTap: working
                     ? null
                     : () => _attempt(

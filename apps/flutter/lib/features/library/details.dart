@@ -61,10 +61,16 @@ class _DetailsState extends State<Details> {
           padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, d.bottom + 90),
           children: [
             DetailHeader(d, e, read, discover),
-            gap(d.couch ? 55 : 32),
+            gap(
+              d.couch
+                  ? 55
+                  : d.wide
+                  ? 20
+                  : 32,
+            ),
             if (e.parts.isNotEmpty) ChapterRail(d, e, read),
             if (!e.audio) ...[
-              gap(20),
+              gap(d.wide && !d.couch ? 12 : 20),
               _Credits(d, e),
               gap(30),
               _Metadata(d, e),

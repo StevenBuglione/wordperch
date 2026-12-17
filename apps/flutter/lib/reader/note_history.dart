@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/notes.dart';
@@ -108,7 +109,7 @@ class _NoteHistory extends State<NoteHistory> {
                   if (!current && number < widget.original.revision) ...[
                     gap(16),
                     TextButton.icon(
-                      icon: const Icon(Icons.restore),
+                      icon: const WpGlyph(Icons.restore),
                       onPressed: saving ? null : () => restore(number),
                       label: Text('Restore version $number'),
                     ),

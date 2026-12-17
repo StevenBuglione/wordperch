@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import '../data/book_privacy.dart';
 import 'intelligence/book_privacy.dart';
@@ -73,7 +74,7 @@ class _BookActions extends State<BookActions> {
       Widget toggle(String key, IconData icon, String add, String remove) {
         final active = marks[key] == true;
         return ListTile(
-          leading: Icon(icon),
+          leading: WpGlyph(icon),
           title: Text(active ? remove : add),
           onTap: busy
               ? null
@@ -119,7 +120,7 @@ class _BookActions extends State<BookActions> {
                 children: [
                   for (final device in snapshot.data ?? const <RemoteNow>[])
                     ListTile(
-                      leading: const Icon(Icons.tv),
+                      leading: const WpGlyph(Icons.tv),
                       title: Text('Read on ${device.name}'),
                       onTap: busy ? null : () => send(device),
                     ),
@@ -130,7 +131,7 @@ class _BookActions extends State<BookActions> {
           if (!widget.session.api.isDisplay)
             for (final lists in [false, true])
               ListTile(
-                leading: Icon(
+                leading: WpGlyph(
                   lists
                       ? Icons.playlist_add_check
                       : Icons.collections_bookmark_outlined,

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -28,7 +29,7 @@ class OwnerJobs extends StatelessWidget {
             onPressed: backing || page.busy
                 ? null
                 : () => page.send(Operation.startBackupJob),
-            icon: const Icon(Icons.download_outlined),
+            icon: const WpGlyph(Icons.download_outlined),
             label: Text(
               backing
                   ? context.words.adminBackupQueued

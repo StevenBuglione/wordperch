@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -76,7 +77,7 @@ class _ExportHighlights extends State<ExportHighlights> {
                 : context.words.clientForASpreadsheetEachRowIncludesThe,
           ),
           trailing: (format == 'markdown') == md
-              ? const Icon(Icons.check)
+              ? const WpGlyph(Icons.check)
               : null,
           onTap: busy
               ? null
@@ -85,7 +86,7 @@ class _ExportHighlights extends State<ExportHighlights> {
       if (busy) const LinearProgressIndicator(),
       FilledButton.icon(
         onPressed: busy ? null : export,
-        icon: Icon(kIsWeb ? Icons.download_outlined : Icons.share_outlined),
+        icon: WpGlyph(kIsWeb ? Icons.download_outlined : Icons.share_outlined),
         label: Text(
           kIsWeb
               ? context.words.notesExportDownload

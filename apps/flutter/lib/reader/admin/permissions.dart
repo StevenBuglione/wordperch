@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -90,7 +91,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
           IconButton(
             tooltip: context.words.commonClose,
             onPressed: saving ? null : () => Navigator.pop(context),
-            icon: const Icon(Icons.close),
+            icon: const WpGlyph(Icons.close),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../notebook_index.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -186,7 +187,7 @@ class _CreateNote extends State<CreateNote> {
                   onChanged: change,
                   decoration: InputDecoration(
                     hintText: w.notesFindBook,
-                    prefixIcon: const Icon(Icons.search),
+                    prefixIcon: const WpGlyph(Icons.search),
                   ),
                 ),
                 gap(10),

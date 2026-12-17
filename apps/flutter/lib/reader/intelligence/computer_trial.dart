@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/computer_links.dart';
@@ -47,7 +48,7 @@ class _ComputerTrialState extends State<ComputerTrial> {
               ListTile(
                 title: Text(item.label),
                 selected: choice == item,
-                trailing: choice == item ? const Icon(Icons.check) : null,
+                trailing: choice == item ? const WpGlyph(Icons.check) : null,
                 onTap: () => Navigator.pop(c, item),
               ),
           ],
@@ -75,7 +76,7 @@ class _ComputerTrialState extends State<ComputerTrial> {
             child: ListTile(
               title: Text(context.words.settingsModel),
               subtitle: Text(model.label),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const WpGlyph(Icons.chevron_right),
               onTap: c.busy ? null : () => choose(model),
             ),
           ),
@@ -129,7 +130,7 @@ class _ComputerTrialState extends State<ComputerTrial> {
         if (!d.simulation)
           ListTile(
             title: Text(context.words.optionsManageUsage),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const WpGlyph(Icons.open_in_new),
             onTap: () => openProvider(
               context,
               Uri.parse('https://chatgpt.com/settings/usage'),

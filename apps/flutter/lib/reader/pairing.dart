@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
@@ -128,7 +129,7 @@ class _DevicesPage extends State<DevicesPage> {
                 children: [
                   for (final d in devices)
                     ListTile(
-                      leading: const Icon(Icons.tv),
+                      leading: const WpGlyph(Icons.tv),
                       title: Text(d['name'] as String),
                       subtitle: Text(context.words.settingsRemote),
                       onTap: busy

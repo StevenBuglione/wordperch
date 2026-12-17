@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -205,7 +206,7 @@ class EvidenceState extends State<Evidence> {
                   onPressed: at == 0
                       ? null
                       : () => select(() => offsets[key] = at - 1),
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const WpGlyph(Icons.chevron_left),
                 ),
                 IconButton(
                   tooltip: w.studyLaterPassage,
@@ -213,7 +214,7 @@ class EvidenceState extends State<Evidence> {
                   onPressed: at == items.length - 1
                       ? null
                       : () => select(() => offsets[key] = at + 1),
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const WpGlyph(Icons.chevron_right),
                 ),
               ],
             ],

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../domain/home_rows.dart';
@@ -57,7 +58,7 @@ class HomeSettings extends StatelessWidget {
                       ? context.words.settingsNoRows
                       : rows.shown.map(label).join(', '),
                 ),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: const WpGlyph(Icons.chevron_right),
                 onTap: () async {
                   final selected = await showPanel<String>(
                     context,
@@ -72,7 +73,7 @@ class HomeSettings extends StatelessWidget {
                           ListTile(
                             title: Text(label(id)),
                             trailing: id == rows.visible.keys.first
-                                ? const Icon(Icons.check)
+                                ? const WpGlyph(Icons.check)
                                 : null,
                             onTap: () => Navigator.pop(context, id),
                           ),

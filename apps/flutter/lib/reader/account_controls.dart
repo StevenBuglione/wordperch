@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../kit.dart';
@@ -85,7 +86,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
       IconButton(
         tooltip: context.words.adminRefresh,
         onPressed: saving ? null : reload,
-        icon: const Icon(Icons.refresh),
+        icon: const WpGlyph(Icons.refresh),
       ),
     ],
   );

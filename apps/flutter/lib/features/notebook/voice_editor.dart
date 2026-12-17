@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../kit.dart';
@@ -101,7 +102,7 @@ class _VoiceEditor extends State<VoiceEditor> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    WpGlyph(
                       item.keep
                           ? Icons.check_circle_outline
                           : Icons.circle_outlined,
@@ -171,10 +172,10 @@ class _VoiceEditor extends State<VoiceEditor> {
           textInputAction: TextInputAction.send,
           onSubmitted: send,
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.edit_outlined, size: 18),
+            prefixIcon: const WpGlyph(Icons.edit_outlined, size: 18),
             suffixIcon: IconButton(
               tooltip: 'Send instruction',
-              icon: const Icon(Icons.arrow_upward),
+              icon: const WpGlyph(Icons.arrow_upward),
               onPressed: () => send(field.text),
             ),
             hintText: s.dictate ? 'Dictate a paragraph' : 'Ask for an edit',

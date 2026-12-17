@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
@@ -32,7 +33,7 @@ class HighlightFilters extends StatelessWidget {
                 style: TextStyle(fontSize: tv ? 25 : 16),
               ),
               trailing: entry.key == (selected ?? '')
-                  ? const Icon(Icons.check)
+                  ? const WpGlyph(Icons.check)
                   : null,
               onTap: () => Navigator.pop(context, entry.key),
             ),
@@ -72,7 +73,7 @@ class HighlightFilters extends StatelessWidget {
                 style: TextStyle(fontSize: tv ? 25 : 15),
               ),
             ),
-            const Icon(Icons.expand_more),
+            const WpGlyph(Icons.expand_more),
           ],
         ),
       ),
@@ -129,7 +130,7 @@ class HighlightFilters extends StatelessWidget {
             IconButton(
               tooltip: context.words.notesShowAll,
               onPressed: clear,
-              icon: const Icon(Icons.close),
+              icon: const WpGlyph(Icons.close),
             ),
         ],
       ),

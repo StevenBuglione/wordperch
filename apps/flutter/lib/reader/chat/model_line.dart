@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../domain/chat_models.dart';
@@ -148,15 +149,15 @@ class ModelRow extends StatelessWidget {
                     ? 'Remove $label from favorites'
                     : 'Add $label to favorites',
                 onPressed: toggle,
-                icon: Icon(
+                icon: WpGlyph(
                   starred ? Icons.star_rounded : Icons.star_border_rounded,
                   color: starred ? gold : muted,
                 ),
               )
             else if (tv && starred)
-              const Icon(Icons.star_rounded, color: gold),
+              const WpGlyph(Icons.star_rounded, color: gold),
             if (current)
-              Icon(Icons.check, semanticLabel: context.words.studySelected),
+              WpGlyph(Icons.check, semanticLabel: context.words.studySelected),
           ],
         ),
         onTap: m.enabled ? pick : null,

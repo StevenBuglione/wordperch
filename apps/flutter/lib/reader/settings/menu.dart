@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -68,7 +69,8 @@ class SettingsMenu extends StatelessWidget {
             ],
           ),
         ),
-        if (phone) Icon(Icons.chevron_right, size: 18, color: tones.secondary),
+        if (phone)
+          WpGlyph(Icons.chevron_right, size: 18, color: tones.secondary),
       ],
     );
     final shape = RoundedRectangleBorder(
@@ -114,10 +116,10 @@ class SettingsMenu extends StatelessWidget {
                         fill: tones.surface(context),
                         radius: 10,
                       ),
-                      child: Icon(item.icon, size: 19, color: tones.ink),
+                      child: WpGlyph(item.icon, size: 19, color: tones.ink),
                     )
                   else
-                    Icon(item.icon, size: tv ? 28 : 18, color: tones.ink),
+                    WpGlyph(item.icon, size: tv ? 28 : 18, color: tones.ink),
                   SizedBox(width: tv ? 18 : 12),
                   Expanded(
                     child: LayoutBuilder(
@@ -159,7 +161,11 @@ class SettingsMenu extends StatelessWidget {
                   ),
                   if (phone) const SizedBox(width: 6),
                   if (phone)
-                    Icon(Icons.chevron_right, size: 18, color: tones.secondary),
+                    WpGlyph(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: tones.secondary,
+                    ),
                 ],
               ),
             ),
@@ -203,7 +209,7 @@ class SettingsMenu extends StatelessWidget {
                   foregroundColor: tones.ink,
                 ),
                 onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.chevron_left),
+                icon: const WpGlyph(Icons.chevron_left),
                 label: Text(w.appTabHome),
               ),
             ),

@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -55,7 +56,7 @@ class _OnTv extends State<OnTv> {
     final tv = current;
     if (tv == null) return const SizedBox.shrink();
     return ListTile(
-      leading: const Icon(Icons.tv),
+      leading: const WpGlyph(Icons.tv),
       title: Text('Reading on ${tv.name}'),
       subtitle: Text(tv.book.title),
       trailing: Text(context.words.settingsRemote),

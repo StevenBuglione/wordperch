@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
@@ -14,7 +15,7 @@ class GroupRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final series = group.type == GroupType.series, cover = group.cover;
-    final icon = Icon(
+    final icon = WpGlyph(
       series ? Icons.collections_bookmark_outlined : Icons.person_outline,
     );
     final count = group.count;
@@ -45,7 +46,7 @@ class GroupRow extends StatelessWidget {
           if (count != null) '${group.read} of $count read',
         ].join('  ·  '),
       ),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const WpGlyph(Icons.chevron_right),
       onTap: () => showGroup(context, session, open, group.type, group.id),
     );
   }
@@ -93,7 +94,7 @@ class _GroupIndex extends State<GroupIndex> {
                   padding: const EdgeInsets.all(16),
                   child: TextField(
                     decoration: InputDecoration(
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: WpGlyph(Icons.search),
                       hintText: context.words.clientFindByName,
                     ),
                     onChanged: (v) =>

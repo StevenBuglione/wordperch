@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/activity.dart';
@@ -152,7 +153,7 @@ class _ActivityPage extends State<ActivityPage> {
             children: [
               ListTile(
                 title: Text(context.words.notesOpenBook),
-                leading: const Icon(Icons.menu_book),
+                leading: const WpGlyph(Icons.menu_book),
                 onTap: () => fromAccount(
                   c,
                   widget.session,
@@ -163,7 +164,7 @@ class _ActivityPage extends State<ActivityPage> {
               for (var i = 0; i < dates.length; i++)
                 ListTile(
                   title: Text(local.formatFullDate(stats.day(dates[i]))),
-                  leading: const Icon(Icons.check),
+                  leading: const WpGlyph(Icons.check),
                   onTap: editable && i < instants.length
                       ? () => finish(
                           row,
@@ -183,7 +184,7 @@ class _ActivityPage extends State<ActivityPage> {
               if (editable)
                 ListTile(
                   title: Text(context.words.clientAddFinishDate),
-                  leading: const Icon(Icons.add),
+                  leading: const WpGlyph(Icons.add),
                   onTap: () => finish(row),
                 ),
             ],

@@ -1,3 +1,4 @@
+import '../../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../../data/api.dart';
 import '../../../data/note_changes.dart';
@@ -116,7 +117,7 @@ class _Review extends State<ProposalPage> {
           if (n == 0)
             FilledButton.icon(
               onPressed: null,
-              icon: const Icon(Icons.check),
+              icon: const WpGlyph(Icons.check),
               label: Text(w.notesProposalApply(0, 0)),
             )
           else
@@ -178,7 +179,7 @@ class _Review extends State<ProposalPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: 10,
                             children: [
-                              const Icon(
+                              const WpGlyph(
                                 Icons.verified_user_outlined,
                                 size: 18,
                               ),

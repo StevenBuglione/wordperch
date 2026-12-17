@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../../data/computer_links.dart';
 import 'personal_sample.dart';
@@ -138,7 +139,7 @@ class _ModelControlsState extends State<ModelControls> {
           ? const LinearProgressIndicator()
           : ListTile(
               title: Text(notice ?? 'Models unavailable'),
-              trailing: const Icon(Icons.refresh),
+              trailing: const WpGlyph(Icons.refresh),
               onTap: reload,
             );
     }
@@ -188,7 +189,7 @@ class _ModelControlsState extends State<ModelControls> {
                                   ? state.label(state.tasks[task]!)
                                   : context.words.optionsScopeDefault,
                             ),
-                            trailing: const Icon(Icons.chevron_right),
+                            trailing: const WpGlyph(Icons.chevron_right),
                             onTap: () => pick(task),
                           ),
                       ],
@@ -277,7 +278,7 @@ class _ModelControlsState extends State<ModelControls> {
           ListTile(
             title: Text(context.words.settingsByFeature),
             subtitle: Text(context.words.settingsChooseModelEach),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: features,
           ),
         ] else if (account.harness == 'OpenCode')

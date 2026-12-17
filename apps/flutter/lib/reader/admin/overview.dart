@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'common.dart';
@@ -49,7 +50,7 @@ class OwnerOverview extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.words.clientConnectYourFirstLibrary),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: libraries,
           ),
         if (urgent) Text(context.words.clientStorageIsNearlyFullCheckTheDisk),
@@ -69,7 +70,7 @@ class OwnerOverview extends StatelessWidget {
             title: const Text('Kavita'),
             subtitle: Text(value['kavitaOrigin'] as String),
             onTap: libraries,
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
           ),
       ],
     );

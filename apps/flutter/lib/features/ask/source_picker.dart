@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -94,7 +95,7 @@ class _Picker extends State<SourcePicker> {
         TextField(
           onChanged: (v) => setState(() => query = v.toLowerCase().trim()),
           decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search),
+            prefixIcon: const WpGlyph(Icons.search),
             hintText: switch (widget.kind) {
               PickKind.books => 'Search title or author',
               PickKind.passages => 'Search passages',
@@ -165,7 +166,7 @@ class _Picker extends State<SourcePicker> {
                             ],
                           ),
                         ),
-                        if (checked) const Icon(Icons.check, color: gold),
+                        if (checked) const WpGlyph(Icons.check, color: gold),
                       ],
                     ),
                   ),
@@ -250,7 +251,7 @@ class _Passages extends StatelessWidget {
                     ),
                   ),
                   if (store.attachments.contains(clip.key))
-                    const Icon(Icons.check, color: gold),
+                    const WpGlyph(Icons.check, color: gold),
                 ],
               ),
             ),

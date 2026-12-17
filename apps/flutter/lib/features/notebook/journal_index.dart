@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../../books.dart';
@@ -106,7 +107,7 @@ class _Index extends State<JournalIndex> {
             autofocus: journal.query.isEmpty,
             decoration: InputDecoration(
               hintText: 'Search notes and passages',
-              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIcon: const WpGlyph(Icons.search, size: 20),
               filled: true,
               fillColor: glass,
               border: OutlineInputBorder(
@@ -116,7 +117,7 @@ class _Index extends State<JournalIndex> {
               suffixIcon: journal.query.isNotEmpty
                   ? IconButton(
                       tooltip: 'Save search',
-                      icon: const Icon(Icons.bookmark_add_outlined),
+                      icon: const WpGlyph(Icons.bookmark_add_outlined),
                       onPressed: menu.save,
                     )
                   : null,
@@ -150,7 +151,7 @@ class _Index extends State<JournalIndex> {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: muted),
+                const WpGlyph(Icons.chevron_right, color: muted),
               ],
             ),
           ),
@@ -320,12 +321,12 @@ class _Entry extends StatelessWidget {
           child: Row(
             children: [
               if (selecting)
-                Icon(
+                WpGlyph(
                   chosen ? Icons.check_circle : Icons.circle_outlined,
                   color: chosen ? gold : muted,
                 )
               else if (n.inbox)
-                const Icon(Icons.edit_note_outlined, color: muted)
+                const WpGlyph(Icons.edit_note_outlined, color: muted)
               else
                 Jacket(n.book, compact ? 42 : 50),
               gap(12),
@@ -336,7 +337,11 @@ class _Entry extends StatelessWidget {
                     Row(
                       children: [
                         if (n.favorite)
-                          const Icon(Icons.star_outline, color: gold, size: 17),
+                          const WpGlyph(
+                            Icons.star_outline,
+                            color: gold,
+                            size: 17,
+                          ),
                         Expanded(
                           child: text(
                             n.name,

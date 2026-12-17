@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import '../data/api.dart';
 import '../domain/study_forms.dart';
 import 'study/entry_controls.dart';
@@ -302,7 +303,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                 : () async {
                     if (await canLeave() && mounted) change();
                   },
-            icon: const Icon(Icons.menu_book_outlined),
+            icon: const WpGlyph(Icons.menu_book_outlined),
             label: Text(
               '${widget.bookTitle} · ${context.words.notesChangeBook}',
               maxLines: 1,
@@ -365,7 +366,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         appBar: AppBar(
           leading: IconButton(
             tooltip: context.words.commonClose,
-            icon: const Icon(Icons.close),
+            icon: const WpGlyph(Icons.close),
             onPressed: leave,
           ),
           titleSpacing: 0,
@@ -386,7 +387,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                     ? context.words.clientShowNotes
                     : context.words.clientHideNotes,
                 onPressed: () => setState(() => collapsed = !collapsed),
-                icon: const Icon(Icons.view_sidebar_outlined),
+                icon: const WpGlyph(Icons.view_sidebar_outlined),
               ),
             IconButton(
               tooltip: context.words.readerUndo,
@@ -395,7 +396,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                   : accessible
                   ? history.undo
                   : manuscript.undo,
-              icon: const Icon(Icons.undo),
+              icon: const WpGlyph(Icons.undo),
             ),
             if (widget.original != null)
               PopupMenuButton<String>(

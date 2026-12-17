@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
@@ -315,7 +316,7 @@ class _PaneHeaderState extends State<_PaneHeader> {
           IconButton(
             tooltip: context.words.adminBackToReading,
             onPressed: widget.close,
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+            icon: const WpGlyph(Icons.arrow_back_ios_new, size: 18),
           ),
         Expanded(
           child: Semantics(
@@ -327,17 +328,17 @@ class _PaneHeaderState extends State<_PaneHeader> {
           IconButton(
             tooltip: context.words.aiOpenFullScreen,
             onPressed: widget.expand,
-            icon: const Icon(Icons.open_in_new, size: 18),
+            icon: const WpGlyph(Icons.open_in_new, size: 18),
           ),
           IconButton(
             tooltip: context.words.studyMinimize,
             onPressed: widget.minimize,
-            icon: const Icon(Icons.remove, size: 18),
+            icon: const WpGlyph(Icons.remove, size: 18),
           ),
           IconButton(
             tooltip: context.words.commonClose,
             onPressed: widget.close,
-            icon: const Icon(Icons.close, size: 18),
+            icon: const WpGlyph(Icons.close, size: 18),
           ),
         ],
       ],

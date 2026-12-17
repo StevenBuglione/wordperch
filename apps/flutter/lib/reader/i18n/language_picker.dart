@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,7 +27,7 @@ class LanguagePicker extends StatelessWidget {
       leading: const Icon(Icons.language),
       title: Text(words.languageTitle),
       subtitle: Text(choices[current] ?? words.languageDevice),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const WpGlyph(Icons.chevron_right),
       onTap: () async {
         final selection = await showPanel<String>(
           context,
@@ -51,7 +52,7 @@ class LanguagePicker extends StatelessWidget {
                     selected: current == item.key,
                     title: Text(item.value),
                     trailing: current == item.key
-                        ? const Icon(Icons.check)
+                        ? const WpGlyph(Icons.check)
                         : null,
                     onTap: () => Navigator.pop(ctx, item.key),
                   ),

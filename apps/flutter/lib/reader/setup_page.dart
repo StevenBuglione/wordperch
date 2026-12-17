@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/access.dart';
@@ -298,7 +299,7 @@ class _StepState extends State<_Step> {
           for (final title in titles)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const WpGlyph(Icons.menu_book_outlined),
               title: Text(title.toString()),
             ),
           if (count is int && titles.isNotEmpty && count > titles.length)

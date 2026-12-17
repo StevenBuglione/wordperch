@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'focus/progress.dart';
 import 'page_icons.dart';
 import 'package:flutter/material.dart';
@@ -81,7 +82,7 @@ class PageControls extends StatelessWidget {
           children: [
             for (final (i, item) in options.indexed)
               ListTile(
-                leading: Icon(item.$1),
+                leading: WpGlyph(item.$1),
                 title: Text(item.$2),
                 onTap: () => Navigator.pop(c, i),
               ),

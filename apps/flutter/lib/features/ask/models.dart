@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../kit.dart';
@@ -34,7 +35,7 @@ class _AssistantPicker extends State<AssistantPicker> {
           TextField(
             onChanged: (v) => setState(() => query = v.toLowerCase().trim()),
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: WpGlyph(Icons.search),
               hintText: 'Find a model or provider',
               filled: true,
             ),

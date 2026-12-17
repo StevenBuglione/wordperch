@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../../data/api.dart';
@@ -166,7 +167,7 @@ class HighlightViewState extends State<HighlightView> {
                           style: TextStyle(fontSize: tv ? 24 : 16),
                           decoration: InputDecoration(
                             hintText: context.words.notesHighlightsSearch,
-                            prefixIcon: const Icon(Icons.search),
+                            prefixIcon: const WpGlyph(Icons.search),
                             suffixIcon: search.text.isEmpty
                                 ? null
                                 : IconButton(
@@ -175,7 +176,7 @@ class HighlightViewState extends State<HighlightView> {
                                       search.clear();
                                       index.search('');
                                     },
-                                    icon: const Icon(Icons.close),
+                                    icon: const WpGlyph(Icons.close),
                                   ),
                           ),
                         ),

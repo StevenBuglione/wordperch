@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -81,7 +82,8 @@ class Option extends StatelessWidget {
                         child: trailing!,
                       ),
                     ),
-                  if (onTap != null) const Icon(Icons.chevron_right, size: 19),
+                  if (onTap != null)
+                    const WpGlyph(Icons.chevron_right, size: 19),
                 ],
               ),
               if (hint != null) ...[
@@ -186,7 +188,7 @@ class OptionPicker<T> extends StatelessWidget {
                   autofocus: entry.key == current,
                   title: Text(entry.value),
                   trailing: entry.key == current
-                      ? const Icon(Icons.check)
+                      ? const WpGlyph(Icons.check)
                       : null,
                   onTap: () => Navigator.pop(c, entry.key),
                 ),

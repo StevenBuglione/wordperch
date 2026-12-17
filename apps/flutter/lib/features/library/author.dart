@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -308,7 +309,7 @@ class _AllTitlesState extends State<_AllTitles> {
             autofocus: !d.couch,
             onChanged: (s) => setState(() => search = s),
             decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: WpGlyph(Icons.search),
               hintText: 'Search by title or series',
             ),
           ),

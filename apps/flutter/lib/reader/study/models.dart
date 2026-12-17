@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../../data/highlight_routes.dart';
 import '../../data/computer_links.dart';
@@ -134,7 +135,7 @@ class _StudyModelsState extends State<StudyModels> {
                       subtitle: Text(model.service),
                       selected: model.id == resolved,
                       trailing: model.id == resolved
-                          ? const Icon(Icons.check)
+                          ? const WpGlyph(Icons.check)
                           : null,
                       onTap: () => Navigator.pop(ctx, model.id),
                     ),

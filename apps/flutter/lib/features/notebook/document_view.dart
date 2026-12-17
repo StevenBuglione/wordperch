@@ -1,4 +1,5 @@
 import 'paper.dart' show BlockKind;
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -115,7 +116,7 @@ class _Header extends State<_Title> {
           Row(
             children: [
               if (n.inbox)
-                const Icon(Icons.edit_note_outlined, color: gold)
+                const WpGlyph(Icons.edit_note_outlined, color: gold)
               else
                 Jacket(n.book, 30),
               gap(10),
@@ -233,7 +234,7 @@ class _Related extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: muted),
+                      const WpGlyph(Icons.chevron_right, color: muted),
                     ],
                   ),
                 ),

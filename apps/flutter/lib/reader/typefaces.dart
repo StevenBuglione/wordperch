@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import '../data/api.dart';
@@ -79,7 +80,7 @@ class _Typefaces extends State<Typefaces> {
               children: [
                 if (!tv)
                   ListTile(
-                    leading: const Icon(Icons.add),
+                    leading: const WpGlyph(Icons.add),
                     title: Text(context.words.clientAddFont),
                     onTap: busy ? null : add,
                   ),
@@ -107,7 +108,7 @@ class _Typefaces extends State<Typefaces> {
                       style: TextStyle(fontSize: tv ? 25 : 18),
                     ),
                     subtitle: Text(summary(group.value)),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const WpGlyph(Icons.chevron_right),
                     onTap: busy ? null : () => show(group.key),
                   ),
               ],
@@ -237,7 +238,7 @@ class _FamilyState extends State<_Family> {
                       context.words.clientForThisDeviceYouCanChooseAnother,
                     ),
                     trailing: chosen
-                        ? const Icon(Icons.check)
+                        ? const WpGlyph(Icons.check)
                         : Text(context.words.settingsUse),
                     onTap: busy || chosen
                         ? null
@@ -256,7 +257,7 @@ class _FamilyState extends State<_Family> {
                         ? null
                         : IconButton(
                             tooltip: 'Remove ${f.style}',
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const WpGlyph(Icons.delete_outline),
                             onPressed: busy
                                 ? null
                                 : () => update(f, remove: true),

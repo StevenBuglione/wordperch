@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'device_accounts.dart';
 import '../connections/credentials.dart';
@@ -186,7 +187,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
               ),
               IconButton(
                 tooltip: context.words.commonClose,
-                icon: const Icon(Icons.close),
+                icon: const WpGlyph(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -252,7 +253,7 @@ class AccountRow extends StatelessWidget {
             if (chat && open != null) text(a.action, 15, bold: true),
           ],
         ),
-        trailing: open == null ? null : const Icon(Icons.chevron_right),
+        trailing: open == null ? null : const WpGlyph(Icons.chevron_right),
         onTap: open,
       ),
     );

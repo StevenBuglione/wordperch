@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -58,7 +59,7 @@ class PhoneHistory extends StatelessWidget {
                         height: 54,
                         child: Row(
                           children: [
-                            const Icon(
+                            const WpGlyph(
                               Icons.folder_outlined,
                               size: 24,
                               color: muted,
@@ -66,7 +67,7 @@ class PhoneHistory extends StatelessWidget {
                             gap(17),
                             Expanded(child: text(entry.value, 18, lines: 1)),
                             if (store.group == entry.key)
-                              const Icon(Icons.check, size: 18, color: gold),
+                              const WpGlyph(Icons.check, size: 18, color: gold),
                           ],
                         ),
                       ),
@@ -112,13 +113,17 @@ class PhoneHistory extends StatelessWidget {
                       ),
                       gap(12),
                       if (t.unread)
-                        const Icon(
+                        const WpGlyph(
                           Icons.circle,
                           size: 10,
                           color: Color(0xff4794ef),
                         )
                       else if (t.pinned)
-                        const Icon(Icons.star_outline, size: 18, color: muted),
+                        const WpGlyph(
+                          Icons.star_outline,
+                          size: 18,
+                          color: muted,
+                        ),
                       circle(
                         'Options for ${t.title}',
                         Icons.more_horiz,

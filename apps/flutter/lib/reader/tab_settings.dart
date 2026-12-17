@@ -1,3 +1,4 @@
+import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../domain/personalization.dart';
 import 'components.dart';
@@ -35,7 +36,7 @@ class TabSettings extends StatelessWidget {
           ListTile(
             title: Text(words.settingsHome),
             subtitle: Text(words.settingsRowOrder),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () => showPage<void>(
               context,
               const HomeSettings(),
@@ -51,7 +52,7 @@ class TabSettings extends StatelessWidget {
           ListTile(
             title: Text(words.settingsOpenOn),
             subtitle: Text(start.title(words)),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () async {
               final selected = await showPanel<String>(
                 context,
@@ -62,7 +63,7 @@ class TabSettings extends StatelessWidget {
                       ListTile(
                         title: Text(Destination.byId(key).title(words)),
                         trailing: key == prefs.start
-                            ? const Icon(Icons.check)
+                            ? const WpGlyph(Icons.check)
                             : null,
                         onTap: () => Navigator.pop(context, key),
                       ),
@@ -75,7 +76,7 @@ class TabSettings extends StatelessWidget {
           toggle('labels', words.settingsShowLabels),
           ListTile(
             title: Text(words.settingsArrangeTabs),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const WpGlyph(Icons.chevron_right),
             onTap: () => showPage<void>(context, _ArrangeTabs(chats)),
           ),
           if (phone) ...[
@@ -118,19 +119,19 @@ class _ArrangeTabs extends StatelessWidget {
           for (final (i, tab) in tabs.indexed)
             ListTile(
               key: ValueKey(tab),
-              leading: Icon(tab.icon),
+              leading: WpGlyph(tab.icon),
               title: Text(tab.title(words)),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: words.settingsMoveTabLeft(tab.title(words)),
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const WpGlyph(Icons.arrow_back),
                     onPressed: i > 0 ? () => move(i, -1) : null,
                   ),
                   IconButton(
                     tooltip: words.settingsMoveTabRight(tab.title(words)),
-                    icon: const Icon(Icons.arrow_forward),
+                    icon: const WpGlyph(Icons.arrow_forward),
                     onPressed: i < tabs.length - 1 ? () => move(i, 1) : null,
                   ),
                 ],

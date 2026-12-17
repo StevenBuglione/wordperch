@@ -1,3 +1,4 @@
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/material.dart';
@@ -124,7 +125,7 @@ class _ModelMenuState extends State<ModelMenu> {
                 IconButton(
                   tooltip: context.words.commonClose,
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: const WpGlyph(Icons.close),
                 ),
               ],
             ),
@@ -178,7 +179,7 @@ class _ModelMenuState extends State<ModelMenu> {
                           autofocus: !tv && !d.mobile,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
-                            prefixIcon: Icon(Icons.search),
+                            prefixIcon: WpGlyph(Icons.search),
                           ),
                           textInputAction: TextInputAction.search,
                           onChanged: (s) {
@@ -198,7 +199,7 @@ class _ModelMenuState extends State<ModelMenu> {
                         IconButton(
                           tooltip: context.words.commonClose,
                           onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close),
+                          icon: const WpGlyph(Icons.close),
                         ),
                     ],
                   ),
@@ -254,7 +255,9 @@ class _ModelMenuState extends State<ModelMenu> {
                                   return PanelRow(
                                     ListTile(
                                       title: Text('Show all ${row.count}'),
-                                      trailing: const Icon(Icons.expand_more),
+                                      trailing: const WpGlyph(
+                                        Icons.expand_more,
+                                      ),
                                       onTap: () =>
                                           setState(() => opened.add(row.key)),
                                     ),
@@ -283,7 +286,7 @@ class _ModelMenuState extends State<ModelMenu> {
           ),
           if (!tv && !compact && widget.connect != null)
             ListTile(
-              leading: const Icon(Icons.add),
+              leading: const WpGlyph(Icons.add),
               title: Text(context.words.aiConnectTitle),
               onTap: () {
                 Navigator.pop(context);
