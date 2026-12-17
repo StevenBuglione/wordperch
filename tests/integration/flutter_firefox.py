@@ -8,12 +8,13 @@ from playwright.sync_api import sync_playwright
 from flutter_history import verify as history
 from flutter_saved import verify as saved
 from flutter_shell_update import verify as upgrade
+from flutter_shipping import shipping_web
 
 
 def rollback(firefox):
     # The frozen Compose host requires WebGL 2, unavailable on the headless
     # Firefox backend. Use a throwaway X display, never the user's desktop.
-    with subprocess.Popen(
+    with shipping_web() as previous, subprocess.Popen(
         ["Xvfb", "-displayfd", "1", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"],
         stdout=subprocess.PIPE, text=True,
     ) as server:
@@ -28,7 +29,7 @@ def rollback(firefox):
                 if not probe.evaluate("!!document.createElement('canvas').getContext('webgl2')"):
                     raise RuntimeError("The Kotlin baseline requires WebGL 2 on the isolated X display")
                 probe.close()
-                upgrade(browser)
+                upgrade(browser, previous)
         finally:
             server.terminate()
 

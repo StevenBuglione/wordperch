@@ -472,6 +472,18 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 Build the Flutter reader and run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
 
+On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` also compares scrolling through 61 synthetic titles, opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It builds Kotlin from the pinned shipping Git revision and alternates which reader goes first. Use a checkout with that revision available, JDK 17, Chromium and Playwright.
+
+The table shows medians of three pairs in Chromium 156 on Linux with software graphics, on a shared build machine. Each cell gives Kotlin then Flutter. Home measures time until the signed-in Start control appears. Page starts at the click. Transfer counts use the browser resource timing API with service workers blocked. Memory is the largest observed single renderer RSS high-water mark across the interaction sequence.
+
+| Viewport | Cold Home (ms) | Cold Page (ms) | Warm Home (ms) | Warm transfer (bytes) | Renderer (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 402 × 874 | 3,667 / 1,623 | 910 / 473 | 2,240 / 1,527 | 25,660 / 25,986 | 355 / 313 |
+| 1,194 × 834 | 1,933 / 1,677 | 1,009 / 505 | 1,983 / 1,564 | 27,300 / 26,970 | 374 / 352 |
+| 1,440 × 900 | 2,036 / 1,660 | 951 / 542 | 1,930 / 1,573 | 27,956 / 27,626 | 366 / 375 |
+
+A desktop pilot before revalidation reported 4,017,395 warm bytes for Flutter. WebKit and Firefox passed the conditional HTTP checks but reported substantially more warm transfer than Chromium. The script also reports browser animation callback intervals. At desktop size the median of the run-level 95th percentiles during scrolling was 33 ms for Kotlin and 50 ms for Flutter. Both measured about 17 ms during Focus and typing. The results include automation and scheduling delays. They cannot establish how many frames reached a device display.
+
 Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
 
 ```sh
