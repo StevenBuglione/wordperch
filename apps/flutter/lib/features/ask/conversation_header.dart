@@ -52,7 +52,7 @@ class ConversationHeader extends StatelessWidget {
                 circle(
                   answered ? 'Back' : 'History',
                   answered ? Icons.chevron_left : Icons.short_text,
-                  answered ? back : () => history(context, data, nav.open),
+                  answered ? back : () => history(context, d),
                 ),
               if (!tv)
                 action(data.model, null, models, arrow: true, flat: true),
@@ -73,7 +73,7 @@ class ConversationHeader extends StatelessWidget {
                 circle(
                   'Recent chats',
                   Icons.short_text_rounded,
-                  () => history(context, data, nav.open),
+                  () => history(context, d),
                   flat: true,
                 ),
               ],

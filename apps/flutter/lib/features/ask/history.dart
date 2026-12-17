@@ -7,23 +7,30 @@ import '../../presets.dart';
 import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
 import '../library/covers.dart';
-import '../../books.dart';
+import 'phone_history.dart';
 import 'conversations.dart';
 
-void history(BuildContext c, Session data, Open open) {
-  final d = MediaQuery.sizeOf(c);
-  final nav = c.read<AppNavigation>();
-  if (d.width >= 1800) {
-    nav.go(Destination.sceneHistory);
-    return;
+void history(BuildContext c, Display d) {
+  // A phone handoff can mount before WebKit has resized the TV iframe.
+  if (d.mobile) {
+    Scaffold.of(c).openDrawer();
+  } else if (d.couch) {
+    c.read<AppNavigation>().go(Destination.sceneHistory);
+  } else {
+    sheet(c, 'Recent chats', HistoryList(d, close: () => Navigator.pop(c)));
   }
-  sheet(
-    c,
-    'Recent chats',
-    HistoryList(
-      Display.fromSize(d.width, d.height),
-      close: () => Navigator.pop(c),
-    ),
+}
+
+class ChatDrawer extends StatelessWidget {
+  const ChatDrawer(this.d, {super.key});
+  final Display d;
+  @override
+  Widget build(BuildContext context) => Drawer(
+    width: d.short ? 380 : d.w - 46,
+    shape: const RoundedRectangleBorder(),
+    elevation: 0,
+    backgroundColor: base,
+    child: HistoryList(d, close: Scaffold.of(context).closeDrawer),
   );
 }
 
@@ -48,6 +55,22 @@ class HistoryList extends StatelessWidget {
       nav.open(Scene.answer);
     }
 
+    void create() {
+      close?.call();
+      store.start();
+      nav.data.contextBook = null;
+      nav.open(Scene.ask);
+    }
+
+    void manage(Thread t) {
+      close?.call();
+      store.open(t);
+      nav.go(Destination.manageChat);
+    }
+
+    if (d.mobile && close != null) {
+      return PhoneHistory(d, close!, create, resume, manage);
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,12 +89,7 @@ class HistoryList extends StatelessWidget {
                 ),
               ),
             ),
-            circle('New chat', Icons.edit_outlined, () {
-              close?.call();
-              store.start();
-              nav.data.contextBook = null;
-              nav.open(Scene.ask);
-            }, primary: true),
+            circle('New chat', Icons.edit_outlined, create, primary: true),
           ],
         ),
         gap(12),
@@ -125,11 +143,12 @@ class HistoryList extends StatelessWidget {
                   ),
                 ),
               ),
-              circle('Options for ${t.title}', Icons.more_horiz, () {
-                close?.call();
-                store.open(t);
-                nav.go(Destination.manageChat);
-              }, flat: true),
+              circle(
+                'Options for ${t.title}',
+                Icons.more_horiz,
+                () => manage(t),
+                flat: true,
+              ),
             ],
           ),
         ],
