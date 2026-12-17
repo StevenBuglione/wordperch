@@ -2,6 +2,8 @@ import '../domain/study_forms.dart';
 import 'offline/cards.dart';
 import 'package:uuid/uuid.dart';
 import 'api.dart';
+import 'api/models.g.dart'
+    show AcceptSuggestions, CardGrade, NotePlace, NoteRestore, ReaderNoteInput;
 import 'notes.dart';
 import 'discovery.dart';
 
@@ -40,7 +42,10 @@ class Notebook {
           Operation.postNotesNoteRestore,
           path: {'note': note.id},
           reader: notes.reader,
-          body: {'revision': revision, 'expectedRevision': note.revision},
+          body: NoteRestore(
+            revision: revision,
+            expectedRevision: note.revision,
+          ).toJson(),
         ),
       );
   Future<void> remove(Annotation note) => notes.remove(note);
@@ -79,15 +84,15 @@ class Notebook {
       Operation.postDisplayBooksIdNoteDrafts,
       path: {'id': book},
       display: notes.reader,
-      body: {
-        'id': id,
-        'href': href,
-        'start': start,
-        'end': end,
-        'chapter': chapter,
-        'quote': quote,
-        'body': body,
-      },
+      body: ReaderNoteInput(
+        id: id,
+        href: href,
+        start: start,
+        end: end,
+        chapter: chapter,
+        quote: quote,
+        body: body,
+      ).toJson(),
     );
   }
 
@@ -95,7 +100,7 @@ class Notebook {
       items(await api.get(Operation.getNotesSuggestions), 'suggestions');
   Future<Json> accept(List<String> ids, String operation) => api.get(
     Operation.postNotesSuggestionsAccept,
-    body: {'ids': ids, 'operation': operation},
+    body: AcceptSuggestions(ids: ids, operation: operation).toJson(),
   );
   Future<void> skip(String id) async {
     await api.call(
@@ -116,9 +121,11 @@ class Notebook {
       path: {'note': id},
       body: spot == null
           ? null
-          : {
-              for (final key in ['href', 'start', 'end']) key: spot[key],
-            },
+          : NotePlace(
+              href: spot['href'] as String,
+              start: spot['start'] as int,
+              end: spot['end'] as int,
+            ).toJson(),
     );
   }
 
@@ -127,11 +134,11 @@ class Notebook {
         Operation.readerGradeCard,
         reader: notes.reader,
         display: api.isDisplay ? notes.reader : null,
-        body: {
-          'reviewId': review['id'],
-          'revision': review['revision'],
-          'recalled': recalled,
-          'operationId': operation ?? const Uuid().v4(),
-        },
+        body: CardGrade(
+          reviewId: review['id'] as String,
+          revision: review['revision'] as int,
+          recalled: recalled,
+          operationId: operation ?? const Uuid().v4(),
+        ).toJson(),
       )).object;
 }
