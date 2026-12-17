@@ -424,10 +424,10 @@ async fn words(api: &Arc<Api>, parts: &Parts, display: bool, edition: String, pa
 }
 
 /// The original as it is downloaded (`OriginalEpub`).
-struct Original {
-    path: std::path::PathBuf,
-    digest: String,
-    size: u64,
+pub(in crate::api) struct Original {
+    pub(in crate::api) path: std::path::PathBuf,
+    pub(in crate::api) digest: String,
+    pub(in crate::api) size: u64,
     pdf: bool,
     /// A KEPUB or FB2, downloaded as it came rather than as the EPUB made from it.
     ebook: Option<ebooks::Format>,
@@ -486,7 +486,7 @@ impl Original {
 }
 
 /// `originalFor`: a borrowed book is read here, never downloaded; the kept original must still be whole.
-async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<Original, Stop> {
+pub(in crate::api) async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<Original, Stop> {
     let (p, e) = (reader.grant.id.clone(), edition.to_owned());
     let borrowed = api
         .db(move |store| {

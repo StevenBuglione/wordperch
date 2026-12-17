@@ -4,8 +4,10 @@
 //! streams and WebSockets included, unchanged to the Kotlin server it runs as a child (see
 //! `docs/v2.0/platform/rust-server.md`). The rule for each request is simple and conservative: Rust answers only
 //! what it can answer exactly as Kotlin would, and anything else goes to Kotlin, which then answers as it always
-//! has. So a request with an `Authorization` header always goes to Kotlin, whose API-key check runs on every path;
-//! so does a reader file whose type Rust hasn't been checked against.
+//! has. So a request with an `Authorization` header goes to Kotlin, whose API-key check runs on every path, unless
+//! it is OPDS under `{base}/opds` with a single `Basic` header: that check reads `Bearer` values only, and a
+//! reading-app password is checked by Rust as Kotlin checks it ([`api`]). A reader file whose type Rust hasn't been
+//! checked against goes to Kotlin too.
 //!
 //! `/internal/` paths are Kotlin's hooks for this process alone and are never passed on.
 //!

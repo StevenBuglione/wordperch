@@ -28,7 +28,7 @@ The port is gradual, behind a Rust front door.
 `wordperch` without a command serves; any command (`backup …`, `admin …`, `agents check`, `relay`) replaces the process with the Kotlin server running it, until M10. `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
 
 - **What Rust answers.** Rust answers a request only when it can answer exactly as Kotlin does; everything else goes to Kotlin unchanged.
-  - Rust answers only `GET` requests without an `Authorization` header, because Kotlin's API-key check runs on every path.
+  - Rust answers only `GET` requests without an `Authorization` header, because Kotlin's API-key check runs on every path. From M7, a single `Basic` header under `{base}/opds` is the one exception ([OPDS](#opds-for-reading-apps-slice-s3)).
   - `/health/live`, `{base}/api/v2/release` and `{base}/release-notes`. The changelog renderer is a line-for-line port.
   - `{base}/reader/…` for files that exist: Kotlin's content types, `Cache-Control`, SHA-256 ETags, gzip copies and 304 replies.
   - A missing file, a folder, a path with `..` or a dot segment, or an unknown file type goes to Kotlin, which answers 404 as before.
@@ -599,6 +599,27 @@ The routes that only read and write rows answer in Rust. The storage code is in 
   | The same with `WORDPERCH_RUST_ROUTES=off` | 2,964 exchanges, 0 differences; fresh pair 0 differences |
   | Kotlin child stopped with `SIGSTOP` | The front door answers metadata batches, jobs and schedules, reading-app passwords, study notes and jobs, an edition's fields, an export, the owner's metadata jobs, curators and Intelligence page |
   | `tools/dev/rust-gate`, `fixture-parity`, `ContractCoverage`, `flutter-review check` | Pass |
+
+#### OPDS for reading apps (slice 3)
+
+- **Routes Rust answers.** Every route under `{base}/opds` (`opds/Opds.kt`): the redirect from `/opds`, the root feed, `reading`, `recent`, `series`, `series/{id}`, `authors`, `authors/{id}`, `search.xml`, `search`, `books/{id}/cover` and `books/{id}/file`. The feeds are written by `crates/wordperch-opds` as the JDK's `XMLStreamWriter` writes them, byte for byte; the routes are in `crates/wordperch-http/src/api/opds.rs`. A path Kotlin's routing wouldn't match (a trailing slash, another method) goes to Kotlin, which answers 404.
+- **The `Authorization` exception.** Everywhere else a request with `Authorization` goes to Kotlin, because Kotlin's API-key check runs on every path. That check reads only `Bearer` values, so under `/opds` Rust takes a request with no `Authorization` header or exactly one `Basic` header (any case, visible ASCII). It reads the password as `ReadingApps.basic` does (at most 300 characters, Java's Base64 decoder, strict UTF-8, login and password trimmed and lower-cased, both in WordPerch's form) and checks it as `ReadingApps.authenticate` does, in one transaction: an unrevoked login whose reader is active in this library, the password's SHA-256 compared in constant time, the same work for an unknown login, and `last_used_at` written at most once a minute. Any other `Authorization`, a `Bearer` one included, still goes to Kotlin.
+- **Rate limit.** The `reading-apps` bucket (600 a minute for the installation) moved with the routes: every route spends from it before anything else, a refused sign-in and the redirect included, and the 429 is Kotlin's.
+- **Readers and cursors.** An app's reader is found without a session (`grantForSchedule`), and checked still current by their key fence alone, as Kotlin's `appGrant` is. Shelf cursors are sealed with the `app` marker in their context, so an app's cursor never opens a reader's screen or the other way round; a cursor longer than 200 characters starts the shelf again.
+- **What still goes to Kotlin.** A reader whose first catalogue sync hasn't finished is listed live from Kavita, so their shelves, series, writers and searches go to Kotlin, as `browse.rs` hands over a reader's own screens; so does a `live.` cursor. A book the reader borrowed goes to Kotlin. A query Ktor wouldn't decode (a bad escape, bytes that aren't UTF-8) goes to Kotlin. A request handed over this way also spends from Kotlin's own bucket.
+- **Downloads.** `books/{id}/file` prepares the book as the reader's own screens do (`prepare::prepare`, with the next book), sends the kept original whole with `application/epub+zip`, a file name from `Opds.fileName` and `ETag` from its digest, and notes the download against the password. As in Kotlin, a PDF, KEPUB or comic is named and typed as an EPUB here. A cover is Kavita's, as the reader's own, and never goes on the sign-in wall.
+- **Vectors.** `OpdsVectorsTest` writes `tests/fixtures/opds/vectors.json` with `-Pwordperch.test.writeOpdsVectors=true` and checks it otherwise: seven feeds (an empty one, the root, a page with a `next` link, markup in every field, control characters, Unicode, empty strings), the OpenSearch document, path segments, download names, series numbers, Basic headers, and every route served by a synthetic library with IDs, cursors and times masked. They hold nothing that depends on the JDK's patch release. `crates/wordperch-opds/tests/vectors.rs` renders every feed and checks every rule against them, and `api::opds` checks the download names' `Content-Disposition`. `tools/verify fixture-parity` runs both.
+- **Residuals.** Search shows only `SearchResults.books`, so Rust doesn't work out the series, writers, spelling or people Kotlin computes beside them: Kotlin's people search may ask Kavita about a started book the catalogue doesn't list, which Rust never does. Kotlin's `peopleNamed` swallows every failure, so no reply differs.
+- **Conformance.** `suite/opds.rs` makes reading-app passwords for the Archive reader and the first reader, then covers the redirect, refusals (none, a wrong password, an unknown login, a Basic header that isn't WordPerch's), the scheme in any case with the password in capitals and without Base64 padding, the root and OpenSearch, `recent` page by page through its own `next` links, a cursor that doesn't open and one too long, `reading`, series and writers with one of each and ones that aren't there, searches (accents, markup, blanks, too long), covers Kavita has and lacks, the first reader's download and its log, and a revoked password. A late scenario runs the bucket out. The client compares a feed element by element, with its times and sealed cursors masked, and masks reading-app logins.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `OpdsVectorsTest` on the workstation (Nix JDK 17.0.20) and on venus (Temurin 17.0.21) | Pass |
+  | Kotlin alone (`--server kotlin --oidc`) | RESULT_KOTLIN |
+  | `--compare kotlin,rust --oidc` | RESULT_COMPARE |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | RESULT_OFF |
+  | `tools/dev/rust-gate` | RESULT_GATE |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

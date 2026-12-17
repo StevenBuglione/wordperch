@@ -117,11 +117,21 @@ pub(super) async fn in_edition<T: Send + 'static>(
     reader: &Reader,
     block: impl FnOnce(&Connection, &str, i64) -> wordperch_accounts::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
-    let grant = reader.grant.clone();
+    let reader = reader.clone();
     Ok(api
         .db(move |store| {
             let now = now();
-            accounts::account(store, &grant, true, now, |db| block(db, &grant.id, now))
+            if !reader.scheduled {
+                let grant = &reader.grant;
+                return accounts::account(store, grant, true, now, |db| block(db, &grant.id, now));
+            }
+            // A reader found without a session (a reading app's): still active, with the same key, in this library.
+            store.write(|tx| {
+                if !super::prepare::still(tx, &reader)? {
+                    return Err(Error::Failure("sign_in_required"));
+                }
+                block(tx, &reader.grant.id, now)
+            })
         })
         .await?)
 }

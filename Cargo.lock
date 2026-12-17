@@ -3045,6 +3045,7 @@ dependencies = [
  "wordperch-kavita",
  "wordperch-library",
  "wordperch-library-protocol",
+ "wordperch-opds",
  "wordperch-reading",
  "wordperch-store",
  "wordperch-study",
@@ -3138,6 +3139,9 @@ dependencies = [
 name = "wordperch-opds"
 version = "0.0.0"
 dependencies = [
+ "base64",
+ "serde_json",
+ "wordperch-domain",
  "workspace-hack",
 ]
 

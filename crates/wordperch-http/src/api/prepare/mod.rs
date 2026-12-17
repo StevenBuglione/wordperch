@@ -460,7 +460,7 @@ fn read_file(
 }
 
 /// `stillCurrent` on the caller's connection.
-fn still(db: &Connection, reader: &Reader) -> wordperch_accounts::Result<bool> {
+pub(in crate::api) fn still(db: &Connection, reader: &Reader) -> wordperch_accounts::Result<bool> {
     if reader.scheduled {
         upstream::still_current(db, &reader.linked, &reader.connection)
     } else {

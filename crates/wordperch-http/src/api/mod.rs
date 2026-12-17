@@ -1,7 +1,9 @@
 //! The `/api/v2` routes Rust answers, moved from Kotlin one group at a time.
 //!
 //! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path, and carries no
-//! `Authorization` header (an API key is checked and logged by Kotlin on every path). Anything else is returned to
+//! `Authorization` header (an API key is checked and logged by Kotlin on every path). The one exception is OPDS
+//! under `{base}/opds` ([`opds`]): a single `Basic` header there is a reading-app password, which Kotlin's API-key
+//! check never looks at, and Rust checks it as Kotlin does. Anything else is returned to
 //! the caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
 //! doesn't handle yet, such as an API key in a reader cookie.
 
@@ -28,6 +30,7 @@ mod limit;
 mod lists;
 mod metadata;
 mod oidc;
+mod opds;
 mod owner;
 mod prepare;
 mod reading;
@@ -99,6 +102,8 @@ pub struct Api {
     kavita: std::sync::Mutex<Option<(String, wordperch_kavita::Kavita)>>,
     /// `oidc-sign-in`: 60 requests a minute for the whole installation.
     oidc_limit: limit::Bucket,
+    /// `reading-apps`: 600 OPDS requests a minute for the whole installation.
+    reading_apps: limit::Bucket,
     identity: sign_in::Identity,
     /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
     /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
@@ -165,6 +170,7 @@ enum Route {
     Study(study::Route),
     Metadata(metadata::Route),
     ReadingApps(reading_apps::Route),
+    Opds(opds::Route),
 }
 
 impl Route {
@@ -183,6 +189,16 @@ impl Route {
     /// Kotlin's `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
     const fn oidc(&self) -> bool {
         matches!(self, Self::OidcStart | Self::OidcCallback | Self::OidcLogout)
+    }
+}
+
+/// Whether Rust may answer `route` for `request`: one without `Authorization`, or an OPDS one whose only
+/// `Authorization` is `Basic` (the API-key check Kotlin runs on every path reads `Bearer` values alone).
+fn admits(route: &Route, request: &Request) -> bool {
+    if matches!(route, Route::Opds(_)) {
+        opds::basic_only(request.headers())
+    } else {
+        !request.headers().contains_key(header::AUTHORIZATION)
     }
 }
 
@@ -226,6 +242,7 @@ impl Api {
             sign_in: limit::Bucket::new(15, 60),
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),
+            reading_apps: limit::Bucket::new(600, 60),
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
@@ -274,18 +291,19 @@ impl Api {
         Some(prepare::internal::router(self.clone(), secret.to_owned()))
     }
 
-    /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.
+    /// Whether `request` names a route Rust has taken over and carries no `Authorization` header (or, for OPDS, a
+    /// `Basic` one only).
     pub(crate) fn owns(&self, request: &Request) -> bool {
-        !request.headers().contains_key(header::AUTHORIZATION)
-            && self.route(request.method(), request.uri().path()).is_some()
+        self.route(request.method(), request.uri().path())
+            .is_some_and(|route| admits(&route, request))
     }
 
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
-        if request.headers().contains_key(header::AUTHORIZATION) {
-            return Err(request);
-        }
-        let Some(route) = self.route(request.method(), request.uri().path()) else {
+        let Some(route) = self
+            .route(request.method(), request.uri().path())
+            .filter(|route| admits(route, &request))
+        else {
             return Err(request);
         };
         let ready = if matches!(route, Route::KavitaSignIn) {
@@ -302,6 +320,8 @@ impl Api {
             Some(&self.oidc_limit)
         } else if ready.is_some() {
             Some(&self.sign_in)
+        } else if matches!(route, Route::Opds(_)) {
+            Some(&self.reading_apps)
         } else {
             None
         };
@@ -359,6 +379,7 @@ impl Api {
             Route::Study(route) => study::serve(self, request, route).await,
             Route::Metadata(route) => metadata::serve(self, request, route).await,
             Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
+            Route::Opds(route) => opds::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -367,7 +388,11 @@ impl Api {
     }
 
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
-        let local = path.strip_prefix(self.base.as_str())?.strip_prefix("/api/v2/")?;
+        let local = path.strip_prefix(self.base.as_str())?;
+        if local.starts_with("/opds") {
+            return opds::route(method, local).map(Route::Opds);
+        }
+        let local = local.strip_prefix("/api/v2/")?;
         Some(match (method, local) {
             (&Method::GET, "setup/status") => Route::SetupStatus,
             (&Method::POST, "setup/claim") => Route::SetupClaim,

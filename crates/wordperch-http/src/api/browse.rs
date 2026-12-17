@@ -171,6 +171,21 @@ pub(super) struct ShelfBook {
     pub(super) status: &'static str,
 }
 
+impl ShelfBook {
+    /// The book as a reading app's feed shows it.
+    pub(super) fn opds(&self) -> wordperch_opds::Book {
+        wordperch_opds::Book {
+            id: self.id.clone(),
+            title: self.title.clone(),
+            library: self.library.clone(),
+            author: self.author.clone(),
+            series: self.series.clone(),
+            number: self.number.map(|n| n.0),
+            year: self.year,
+        }
+    }
+}
+
 /// `shelfBook`.
 pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Option<&BookState>) -> ShelfBook {
     ShelfBook {
@@ -218,9 +233,12 @@ struct Cursor {
 }
 
 /// `cursorContext`: the cursor is bound to the library, the reader and their session (or "display"), and the scope.
+/// A reader found without a session browses only as a reading app (`appGrant`), whose cursors are marked "app".
 fn context(reader: &Reader, scope: &str) -> Vec<u8> {
     let session = if reader.grant.display {
         "display".to_owned()
+    } else if reader.scheduled {
+        "app".to_owned()
     } else {
         reader.grant.digest.iter().fold(String::new(), |mut hex, b| {
             use std::fmt::Write as _;
@@ -330,10 +348,17 @@ async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool),
 /// The reader for a browse route, or Kotlin's when their catalogue isn't ready yet.
 async fn ready_reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     let reader = reader(api, token, display).await?;
-    if !ready(api, &reader).await? {
-        return Err(forward(api, &reader));
-    }
+    require_ready(api, &reader).await?;
     Ok(reader)
+}
+
+/// Goes on once the reader's catalogue is ready; otherwise the request is Kotlin's, which lists the books live.
+pub(super) async fn require_ready(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
+    if ready(api, reader).await? {
+        Ok(())
+    } else {
+        Err(forward(api, reader))
+    }
 }
 
 /// Hands the request to Kotlin, whose `refresh` checks the catalogue's format for this reader as it reaches Kavita.
@@ -379,41 +404,74 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
         return Err(Stop::Forward);
     }
     let reader = ready_reader(api, token, display).await?;
-    let (upstream, view, is_ready) = view(api, &reader).await?;
-    if !is_ready {
-        return Err(forward(api, &reader));
-    }
     let bound = match &reader.device {
         Some(device) => format!("display/{device}/"),
         None => String::new(),
     };
-    let scope = ask.scope(&bound, "catalog");
-    let at = cursor.map(|c| decode(api, &reader, &scope, &c)).transpose()?;
-    let (g, c, libraries) = (
-        reader.grant.clone(),
-        reader.connection.clone(),
-        upstream.libraries.clone(),
-    );
+    Ok(ok(&catalog_shelf(api, &reader, ask, cursor.as_deref(), &bound).await?))
+}
+
+/// `appShelf` for a reading app: one page of the reader's books with `status`, newest first, and the cursor for the
+/// next. A list Kotlin keeps live (a `live.` cursor, a catalogue not ready) is Kotlin's.
+pub(super) async fn app_shelf(
+    api: &Arc<Api>,
+    reader: &Reader,
+    status: &str,
+    cursor: Option<&str>,
+) -> Result<(Vec<ShelfBook>, Option<String>), Stop> {
+    if cursor.is_some_and(|c| c.starts_with("live.")) {
+        return Err(Stop::Forward);
+    }
+    require_ready(api, reader).await?;
+    let ask = Ask {
+        query: String::new(),
+        author: None,
+        series: None,
+        status: status.to_owned(),
+        sort: "added".into(),
+        shelf: None,
+        wpm: None,
+    };
+    let shelf = catalog_shelf(api, reader, ask, cursor, "").await?;
+    Ok((shelf.books, shelf.next_cursor))
+}
+
+/// `catalogShelf` from its `readerView` on: one page of the catalogue shelf with the cursor for the next, or Kotlin's
+/// when the catalogue turned out not to be ready.
+async fn catalog_shelf(
+    api: &Arc<Api>,
+    reader: &Reader,
+    ask: Ask,
+    cursor: Option<&str>,
+    bound: &str,
+) -> Result<Shelf, Stop> {
+    let (upstream, view, is_ready) = view(api, reader).await?;
+    if !is_ready {
+        return Err(forward(api, reader));
+    }
+    let scope = ask.scope(bound, "catalog");
+    let at = cursor.map(|c| decode(api, reader, &scope, c)).transpose()?;
+    let (r, libraries) = (reader.clone(), upstream.libraries.clone());
     let (shelf, next) = api
-        .db(move |store| store.read(|db| shelf_page(db, &g, &c, &view, &libraries, &ask, at.as_ref())))
+        .db(move |store| store.read(|db| shelf_page(db, &r, &view, &libraries, &ask, at.as_ref())))
         .await?;
-    let next_cursor = next.map(|n| encode(api, &reader, &scope, &n)).transpose()?;
-    Ok(ok(&Shelf { next_cursor, ..shelf }))
+    let next_cursor = next.map(|n| encode(api, reader, &scope, &n)).transpose()?;
+    Ok(Shelf { next_cursor, ..shelf })
 }
 
 /// One page of the catalogue shelf, read as Kotlin reads it, with the cursor for the next.
 fn shelf_page(
     db: &Connection,
-    grant: &reader::Grant,
-    connection: &str,
+    reader: &Reader,
     view: &View,
     libraries: &[(String, String)],
     ask: &Ask,
     at: Option<&Cursor>,
 ) -> wordperch_accounts::Result<(Shelf, Option<Cursor>)> {
-    if !reader::still_current(db, grant, connection, now())? {
+    if !super::prepare::still(db, reader)? {
         return Err(Error::Failure("sign_in_required"));
     }
+    let (grant, connection) = (&reader.grant, reader.connection.as_str());
     let states = states::reading_states(db, &grant.id, connection)?;
     let (reading, finished) = split(&states);
     let asked = Query {
@@ -716,13 +774,13 @@ fn first_max<T>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> i64) -> 
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SeriesGroup {
+pub(super) struct SeriesGroup {
     #[serde(serialize_with = "provider_json")]
-    id: String,
-    name: String,
-    books: Option<i64>,
-    author: Option<String>,
-    cover: Option<String>,
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) books: Option<i64>,
+    pub(super) author: Option<String>,
+    pub(super) cover: Option<String>,
     first_year: Option<i32>,
     last_year: Option<i32>,
     read: i64,
@@ -777,9 +835,15 @@ fn series_groups(
 pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = ready_reader(api, token, display).await?;
-    let (_, view, is_ready) = view(api, &reader).await?;
+    let series = series_list(api, &reader).await?;
+    Ok(ok(&json!({ "series": series })))
+}
+
+/// `catalogSeries` for a reader whose catalogue is ready (checked first), or Kotlin's when it turned out not to be.
+pub(super) async fn series_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
+    let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, &reader));
+        return Err(forward(api, reader));
     }
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     let series = api
@@ -790,17 +854,17 @@ pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
             })
         })
         .await?;
-    Ok(ok(&json!({ "series": series })))
+    Ok(series)
 }
 
 #[derive(Debug, Serialize)]
-struct AuthorRow {
+pub(super) struct AuthorRow {
     #[serde(serialize_with = "provider_json")]
-    id: String,
-    name: String,
-    books: Option<i64>,
-    series: Option<i64>,
-    cover: Option<String>,
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) books: Option<i64>,
+    pub(super) series: Option<i64>,
+    pub(super) cover: Option<String>,
     read: i64,
     status: &'static str,
 }
@@ -809,9 +873,15 @@ struct AuthorRow {
 pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = ready_reader(api, token, display).await?;
-    let (_, view, is_ready) = view(api, &reader).await?;
+    let authors = author_list(api, &reader).await?;
+    Ok(ok(&json!({ "authors": authors })))
+}
+
+/// `authorsFor` for a reader whose catalogue is ready (checked first), or Kotlin's when it turned out not to be.
+pub(super) async fn author_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
+    let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, &reader));
+        return Err(forward(api, reader));
     }
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     let authors = api
@@ -859,19 +929,19 @@ pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Res
             })
         })
         .await?;
-    Ok(ok(&json!({ "authors": authors })))
+    Ok(authors)
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SeriesDetail {
+pub(super) struct SeriesDetail {
     #[serde(serialize_with = "provider_json")]
     id: String,
-    name: String,
+    pub(super) name: String,
     author: Option<String>,
     #[serde(serialize_with = "provider_json_opt")]
     author_id: Option<String>,
-    books: Vec<ShelfBook>,
+    pub(super) books: Vec<ShelfBook>,
     summary: Option<String>,
     genres: Vec<String>,
     first_year: Option<i32>,
@@ -894,11 +964,17 @@ async fn detail_reader(
         return Err(Stop::Reply(super::support::failure(&Error::Failure(missing))));
     }
     let reader = reader(api, token, display).await?;
-    let (upstream, view, is_ready) = view(api, &reader).await?;
+    let (upstream, view) = detail_view(api, &reader).await?;
+    Ok((reader, upstream, view))
+}
+
+/// The reader's library for a detail: a catalogue that isn't ready is `catalog_not_ready`.
+async fn detail_view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View), Stop> {
+    let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
         return Err(Stop::Fail(Error::Failure("catalog_not_ready")));
     }
-    Ok((reader, upstream, view))
+    Ok((upstream, view))
 }
 
 /// `GET /api/v2/series/{id}` and its TV twin.
@@ -909,6 +985,23 @@ pub(super) async fn series_detail(
     id: String,
 ) -> Result<axum::response::Response, Stop> {
     let (reader, upstream, view) = detail_reader(api, parts, display, &id, "series_not_found").await?;
+    Ok(ok(&series_of(api, &reader, upstream, view, id).await?))
+}
+
+/// `seriesDetailFor` for a reading app: the series' books, in order.
+pub(super) async fn app_series(api: &Arc<Api>, reader: &Reader, id: String) -> Result<SeriesDetail, Stop> {
+    let (upstream, view) = detail_view(api, reader).await?;
+    series_of(api, reader, upstream, view, id).await
+}
+
+/// One series with what the reader has read of it and, unless they hide them, the volumes missing from the library.
+async fn series_of(
+    api: &Arc<Api>,
+    reader: &Reader,
+    upstream: Upstream,
+    view: View,
+    id: String,
+) -> Result<SeriesDetail, Stop> {
     let (p, c, libraries, i) = (
         reader.grant.id.clone(),
         reader.connection.clone(),
@@ -920,10 +1013,10 @@ pub(super) async fn series_detail(
         .await?;
     if !hide {
         let owned: Vec<Option<f64>> = detail.books.iter().map(|b| b.number.map(|n| n.0)).collect();
-        let total = series_total(api, &reader, &upstream, &id).await?;
+        let total = series_total(api, reader, &upstream, &id).await?;
         detail.missing = missing(&owned, total);
     }
-    Ok(ok(&detail))
+    Ok(detail)
 }
 
 fn series_page(
@@ -1011,11 +1104,11 @@ async fn series_total(api: &Arc<Api>, reader: &Reader, upstream: &Upstream, id: 
 }
 
 #[derive(Debug, Serialize)]
-struct AuthorDetail {
+pub(super) struct AuthorDetail {
     #[serde(serialize_with = "provider_json")]
     id: String,
-    name: String,
-    books: Vec<ShelfBook>,
+    pub(super) name: String,
+    pub(super) books: Vec<ShelfBook>,
     read: i64,
     reading: i64,
     series: i64,
@@ -1029,6 +1122,23 @@ pub(super) async fn author_detail(
     id: String,
 ) -> Result<axum::response::Response, Stop> {
     let (reader, upstream, view) = detail_reader(api, parts, display, &id, "author_not_found").await?;
+    Ok(ok(&author_of(api, &reader, &upstream, view, id).await?))
+}
+
+/// `authorDetailFor` for a reading app: the writer's books, series first.
+pub(super) async fn app_author(api: &Arc<Api>, reader: &Reader, id: String) -> Result<AuthorDetail, Stop> {
+    let (upstream, view) = detail_view(api, reader).await?;
+    author_of(api, reader, &upstream, view, id).await
+}
+
+/// One writer's books, series first, each in its own order, then single books by year.
+async fn author_of(
+    api: &Arc<Api>,
+    reader: &Reader,
+    upstream: &Upstream,
+    view: View,
+    id: String,
+) -> Result<AuthorDetail, Stop> {
     let (p, c, libraries) = (
         reader.grant.id.clone(),
         reader.connection.clone(),
@@ -1084,7 +1194,41 @@ pub(super) async fn author_detail(
             })
         })
         .await?;
-    Ok(ok(&detail))
+    Ok(detail)
+}
+
+/// `searchFor`'s books for a reading app, once the reader's catalogue is ready: the 30 that match best, by title.
+/// Before then Kotlin searches the library live.
+pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
+    require_ready(api, reader).await?;
+    let (upstream, view, is_ready) = view(api, reader).await?;
+    if !is_ready {
+        return Err(forward(api, reader));
+    }
+    let (p, c, libraries) = (
+        reader.grant.id.clone(),
+        reader.connection.clone(),
+        upstream.libraries.clone(),
+    );
+    Ok(api
+        .db(move |store| {
+            store.read(|db| {
+                let states = states::reading_states(db, &p, &c)?;
+                let query = Query {
+                    text: Some(text),
+                    sort: "title".into(),
+                    limit: 30,
+                    ..Query::default()
+                };
+                Ok(view
+                    .books(db, &query)?
+                    .rows
+                    .iter()
+                    .map(|b| shelf_book(b, &libraries, states.get(&b.id)))
+                    .collect())
+            })
+        })
+        .await?)
 }
 
 /// `POST /api/v2/me/shelves/preview`: how many books a smart shelf's rules hold now, with the first few.
