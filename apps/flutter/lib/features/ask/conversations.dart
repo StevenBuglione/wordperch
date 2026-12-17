@@ -198,7 +198,13 @@ class Conversations extends ChangeNotifier {
   void submit(Turn turn, {bool follow = true}) {
     final t = active;
     if (!follow || t == null) {
-      active = Thread(turn.prompt, turn.scope.book, []);
+      final sample = turn.example;
+      final title = sample == null || turn.prompt != sample.prompt
+          ? String.fromCharCodes(turn.prompt.runes.take(80))
+          : sample.recapStep
+          ? 'The story so far'
+          : turn.title;
+      active = Thread(title, turn.scope.book, []);
     } else {
       _threads.remove(t);
       if (t.turns.lastOrNull?.example?.pending == true) t.turns.removeLast();

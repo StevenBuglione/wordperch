@@ -19,6 +19,10 @@ void main() {
       expect(frameFor(Display.tv, 'ask-53'), Display.phone);
       expect(find.text('All chats'), findsOneWidget);
       expect(find.text('Recent chats'), findsNothing);
+      expect(
+        t.getTopLeft(button('Mara and the key')).dy,
+        lessThan(t.getTopLeft(button('Remembering what you read')).dy),
+      );
       await t.enterText(
         find.descendant(
           of: find.byType(Drawer),
