@@ -874,6 +874,8 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
 
 
 def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=False):
+    if wordperch and not (ROOT / "apps/web-kmp/build.gradle.kts").is_file():
+        flutter = True
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)

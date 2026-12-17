@@ -4,6 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 client=kotlin
+if [[ ! -f apps/web-kmp/build.gradle.kts ]]; then client=flutter; fi
 if [[ ${1:-} == --flutter ]]; then
     client=flutter
     shift

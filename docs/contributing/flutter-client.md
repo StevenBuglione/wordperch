@@ -25,13 +25,13 @@ tools/verify household --flutter --same-origin-replacement
 python3 -I tests/integration/offhost_restore.py local --flutter
 ```
 
-Despite its name, `tools/verify household` provisions a temporary stock Kavita and a disposable server. It never uses household settings. The first two cases open a private synthetic EPUB at a saved offset in Chromium and check the visible title, passage and reader controls. The private CA check needs OpenSSL. The replacement case checks that only the new library is active, and that a reader can explicitly restore the matching checkpoint without inheriting a different account’s access. Omit `--flutter` for the Kotlin reference.
+Despite its name, `tools/verify household` provisions a temporary stock Kavita and a disposable server. It never uses household settings. The first two cases open a private synthetic EPUB at a saved offset in Chromium and check the visible title, passage and reader controls. The private CA check needs OpenSSL. The replacement case checks that only the new library is active, and that a reader can explicitly restore the matching checkpoint without inheriting a different account’s access. Omit `--flutter` for the Kotlin reference only in a checkout with the original build module.
 
 The local restore check uses the same recovery set as the second-host rehearsal, entirely in a temporary folder. It needs the pinned stock image already present and a Linux host able to run that image’s Kavita binary, including ICU and OpenSSL. It verifies the restored release files served over loopback, two independent readers, positions, originals, notes, bookmarks, session revocation, display reapproval, new writes and incomplete recovery sets. No device or deployed state is involved.
 
 Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
 
-For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. Without the flag the existing development command still selects the Kotlin reader.
+For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. When that flag is omitted, only a checkout that includes the original Kotlin build module uses the old client. Removing the module also switches the desktop launchers to Flutter.
 
 ## Interface language
 

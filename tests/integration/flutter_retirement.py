@@ -128,7 +128,7 @@ def run(directory):
           ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
     # Build the same connector launcher as a developer, including its reader
     # and native approval window. Packaging must not start an account session.
-    check("tools/dev/package-personal-desktop", "--flutter", "--explain")
+    check("tools/dev/package-personal-desktop", "--explain")
     launcher = directory / "apps/connector/build/personal-flutter-explain/wordperch-personal"
     window = directory / "apps/flutter/build/approval-linux/wordperch_approval"
     if not all(os.access(file, os.X_OK) for file in (launcher, window)):
@@ -146,7 +146,7 @@ def run(directory):
     check(sys.executable, "tests/integration/flutter_reader.py")
     check(sys.executable, "tests/integration/flutter_version.py")
     check(sys.executable, "tests/integration/flutter_kavita.py")
-    check(sys.executable, "tests/integration/kavita_contract.py", "--wordperch", "--flutter", "--subpath")
+    check(sys.executable, "tests/integration/kavita_contract.py", "--wordperch", "--subpath")
     print("Server, contract tests, reader and native builds passed without Compose.", flush=True)
 
 

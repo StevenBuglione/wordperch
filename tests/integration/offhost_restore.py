@@ -1,7 +1,8 @@
 """Rehearse recovering WordPerch and Kavita on a second Linux host from disposable content (#10).
 
-    tools/dev/gradlew :services:server:installDist :apps:web-kmp:verifyWebDistribution
-    python3 -I tests/integration/offhost_restore.py rehearse --host NAME
+    tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist
+    tools/dev/flutter-reader
+    python3 -I tests/integration/offhost_restore.py rehearse --host NAME --flutter
 
 For a Flutter recovery rehearsal on the same Linux host, with the pinned image already local:
 
@@ -835,7 +836,8 @@ def main():
     r.add_argument("--keep", action="store_true", help="Leave the target directory in place for inspection")
     local = sub.add_parser("local", help="Restore into a new temporary folder without contacting a second host")
     for action in (r, local):
-        action.add_argument("--flutter", action="store_true", help="recover the verified Flutter release reader")
+        action.add_argument("--flutter", action="store_true", default=not (ROOT / "apps/web-kmp/build.gradle.kts").is_file(),
+                            help="recover the verified Flutter release reader")
     t = sub.add_parser("target", help="Restore a copied recovery set (runs on the target host)")
     t.add_argument("bundle", type=Path)
     t.add_argument("work", type=Path)

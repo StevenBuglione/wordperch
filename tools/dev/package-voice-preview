@@ -3,6 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+if [[ $# -eq 0 && ! -f apps/web-kmp/build.gradle.kts ]]; then set -- --flutter; fi
 python3 -I tools/dev/codex_voice_check.py
 case "$*" in
   "")

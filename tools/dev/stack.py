@@ -6,11 +6,12 @@ starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT)
 and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
-  ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution
-  python3 -I tools/dev/stack.py            # runs until Ctrl-C, then removes everything
+  ./gradlew -Pwordperch.serverOnly=true :services:server:installDist :plugins:open-library:jar
+  tools/dev/flutter-reader
+  python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
-For the Flutter rehearsal, replace :apps:web-kmp:verifyWebDistribution with a separate
-tools/dev/flutter-reader build and use python3 -I tools/dev/stack.py --flutter.
+The original Kotlin checkout can use :apps:web-kmp:verifyWebDistribution and omit --flutter.
+A checkout without that build module always uses the verified Flutter reader.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -193,6 +194,8 @@ def fixture_container():
 
 
 def reader_build(root, flutter, *, recover=False):
+    # Gradle output can outlive the source tree after switching branches.
+    flutter = flutter or not (root / "apps/web-kmp/build.gradle.kts").is_file()
     web = root / ("apps/flutter/build/reader" if flutter else "apps/web-kmp/build/dist/wasmJs/productionExecutable")
     if recover:
         return web  # The owner command runs without serving the reader.

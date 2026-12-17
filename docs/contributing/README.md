@@ -43,7 +43,7 @@ tools/dev/flutter-reader
 python3 -I tools/dev/stack.py --flutter
 ```
 
-To compare with the original reader in a checkout that still includes it, remove `-Pwordperch.serverOnly=true`, add `:apps:web-kmp:verifyWebDistribution` to the Gradle command and start the stack without `--flutter`. Use separate disposable data for each run.
+To compare with the original reader in a checkout that still includes it, remove `-Pwordperch.serverOnly=true`, add `:apps:web-kmp:verifyWebDistribution` to the Gradle command and start the stack without `--flutter`. Use separate disposable data for each run. After the original module is removed, the development stack, desktop packages, Kavita check and restore rehearsal select Flutter even if an old Kotlin build directory remains.
 
 Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, creates a test reader and starts WordPerch. It prints the path to a disposable `reader.key` under `.dev-stack-sample/`. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
 
