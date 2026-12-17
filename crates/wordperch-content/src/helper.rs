@@ -71,6 +71,17 @@ pub enum Job {
         text: bool,
         output: PathBuf,
     },
+    /// A RAR comic's pages and ComicInfo.xml ([`crate::comic::ComicBook`]), each page written to `extract` too.
+    ComicRead { path: PathBuf, extract: Option<PathBuf> },
+    /// Page `page` (from 0) of a comic drawn at most `width` pixels wide into `output` as a JPEG; a 7z or RAR page
+    /// is read from `extracted` when it was kept there.
+    ComicRender {
+        path: PathBuf,
+        page: u32,
+        width: u32,
+        extracted: Option<PathBuf>,
+        output: PathBuf,
+    },
 }
 
 /// What a job produced.
@@ -93,6 +104,8 @@ pub enum JobResult {
     },
     Pdf(crate::pdf::PdfSource),
     PdfPage(crate::pdf::DrawnPage),
+    Comic(crate::comic::ComicBook),
+    ComicPage(crate::pdf::DrawnPage),
 }
 
 /// The helper's one answer.

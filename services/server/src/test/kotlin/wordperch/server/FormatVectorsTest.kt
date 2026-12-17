@@ -46,6 +46,23 @@ import kotlin.test.assertTrue
  */
 private val PICTURES = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
 
+/**
+ * Pictures (or damaged copies, by their damage) whose size depends on the JDK's libjpeg, left out of `images.json` so
+ * it is the same on every JDK 17. Nix's JDK links libjpeg-turbo 3.1, which reads 12-bit and lossless JPEGs and
+ * refuses an unknown marker code where a marker should be; Temurin's bundles IJG libjpeg 6b, which does the reverse.
+ */
+private val LIBJPEG_DEPENDENT = setOf(
+    "corpus/images/jpeg-12-bit.jpg",
+    "corpus/images/jpeg-lossless.jpg",
+    "corpus/images/jpeg-cmyk.jpg [[3,16],[28,228],[56,74],[51,250]]",
+    "corpus/images/jpeg-cmyk.jpg [[30,136],[13,47],[33,195],[3,80]]",
+    "corpus/images/jpeg-colour.jpg [[31,220],[3,103],[8,45]]",
+    "corpus/images/jpeg-grey.jpg [[3,166]]",
+    "corpus/images/jpeg-icc.jpg [[53,79],[27,98],[41,140],[12,53]]",
+    "corpus/images/jpeg-progressive.jpg [[38,170],[4,195],[45,225],[3,190]]",
+    "corpus/images/jpeg-progressive.jpg [[3,252],[51,141],[46,34]]",
+)
+
 class FormatVectorsTest {
     @get:Rule val folder = TemporaryFolder()
 
@@ -175,13 +192,17 @@ class FormatVectorsTest {
                 val variants = listOf(emptyList<Pair<Int, Int>>()) + List(12) {
                     List(1 + random.nextInt(4)) { random.nextInt(minOf(original.size, 64)) to random.nextInt(256) }
                 } + listOf(listOf(-1 to original.size / 2), listOf(-1 to minOf(original.size - 1, 30)))
-                for (damage in variants) addJsonObject {
-                    put("input", input)
+                for (damage in variants) {
                     // [offset, byte] writes one byte; [-1, n] cuts the picture to its first n bytes.
-                    put("damage", JsonArray(damage.map { (at, value) -> buildJsonArray { add(at); add(value) } }))
-                    var bytes = original.copyOf()
-                    for ((at, value) in damage) if (at < 0) bytes = bytes.copyOf(value) else bytes[at] = value.toByte()
-                    put("size", Comic.size(bytes)?.let { (w, h) -> "${w.toInt()}x${h.toInt()}" })
+                    val written = JsonArray(damage.map { (at, value) -> buildJsonArray { add(at); add(value) } })
+                    if (input in LIBJPEG_DEPENDENT || "$input $written" in LIBJPEG_DEPENDENT) continue
+                    addJsonObject {
+                        put("input", input)
+                        put("damage", written)
+                        var bytes = original.copyOf()
+                        for ((at, value) in damage) if (at < 0) bytes = bytes.copyOf(value) else bytes[at] = value.toByte()
+                        put("size", Comic.size(bytes)?.let { (w, h) -> "${w.toInt()}x${h.toInt()}" })
+                    }
                 }
             }
         }

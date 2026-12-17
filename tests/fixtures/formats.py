@@ -1266,7 +1266,10 @@ def comics():
     loose = images()
     for name, data in loose:
         yield "images/" + name, data
-    yield "comics/images.cbz", zip_bytes([entry(name, data, method=0) for name, data in loose])
+    # Without the JPEGs only libjpeg-turbo reads (FormatVectorsTest's LIBJPEG_DEPENDENT), so the vector is the same on
+    # every JDK 17.
+    paged = [(name, data) for name, data in loose if name not in ("jpeg-12-bit.jpg", "jpeg-lossless.jpg")]
+    yield "comics/images.cbz", zip_bytes([entry(name, data, method=0) for name, data in paged])
     # Of entries with one name, the page is the last picture ImageIO can size, wherever it is in the archive.
     yield "comics/duplicates.cbz", zip_bytes([entry(n, d, method=0) for n, d in [
         ("a.png", b"not a picture"), ("a.png", png(30, 15, (200, 0, 0))), ("b.png", png(10, 20, (0, 200, 0))),

@@ -11,9 +11,19 @@ allow = [
   "MIT", "MIT-0", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
   "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "BSL-1.0", "MPL-2.0", "CDLA-Permissive-2.0", "0BSD", "bzip2-1.0.6",
 ]
-# Exceptions are listed with the crate that needs them and the reason, for example the unRAR licence
-# for reading CBR comics (M6), which only wordperch-content-helper may link (xtask deps-check).
-exceptions = []
+# Exceptions are listed with the crate that needs them and the reason.
+exceptions = [
+  # CBR comics (M6, #266): RARLAB's UnRAR source, which unrar_sys builds. Its licence lets any program use it to
+  # read RAR archives and to ship it, but not to write RAR. Only wordperch-content-helper may link it (xtask
+  # deps-check), so it runs in the helper process and never in the server's.
+  { crate = "unrar_sys", allow = ["LicenseRef-UnRAR"] },
+]
+
+# unrar_sys says MIT OR Apache-2.0, which covers its bindings; the C++ it compiles is under the UnRAR licence.
+[[licenses.clarify]]
+crate = "unrar_sys"
+expression = "(MIT OR Apache-2.0) AND LicenseRef-UnRAR"
+license-files = [{ path = "vendor/unrar/license.txt", hash = 0x46456911 }]
 
 [bans]
 multiple-versions = "warn"

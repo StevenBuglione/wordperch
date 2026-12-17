@@ -2,8 +2,10 @@
 //!
 //! It caps its own resources from its arguments, then reads one request from standard input, writes one reply to
 //! standard output and exits 0. A request it can't read, or from another protocol version, exits 2 with the reason
-//! on standard error. The PDF jobs run pdfium ([`pdf`]); a job that panics is answered as an unreadable file.
+//! on standard error. The PDF jobs run pdfium ([`pdf`]), the comic jobs `UnRAR` and the picture decoders ([`comic`]);
+//! a job that panics is answered as an unreadable file.
 
+mod comic;
 mod pdf;
 
 use std::io::{Read, Write};
@@ -65,6 +67,14 @@ fn run(job: Job) -> Reply {
             text,
             output,
         } => pdf::render(&path, page, width, text, &output),
+        Job::ComicRead { path, extract } => comic::read(&path, extract.as_deref()),
+        Job::ComicRender {
+            path,
+            page,
+            width,
+            extracted,
+            output,
+        } => comic::render(&path, page, width, extracted.as_deref(), &output),
     }
 }
 
@@ -83,11 +93,13 @@ fn serve() -> Result<Reply, String> {
         return Err(format!("protocol {} is not {PROTOCOL}", request.protocol));
     }
     // pdfium-render asserts on some answers from pdfium; a broken file must not read as a broken helper.
-    Ok(
-        std::panic::catch_unwind(AssertUnwindSafe(|| run(request.job))).unwrap_or_else(|_| Reply::Failed {
-            code: "invalid_pdf".into(),
-        }),
-    )
+    let code = if matches!(request.job, Job::ComicRead { .. } | Job::ComicRender { .. }) {
+        "invalid_comic"
+    } else {
+        "invalid_pdf"
+    };
+    Ok(std::panic::catch_unwind(AssertUnwindSafe(|| run(request.job)))
+        .unwrap_or_else(|_| Reply::Failed { code: code.into() }))
 }
 
 #[allow(clippy::print_stderr)]

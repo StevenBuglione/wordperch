@@ -28,6 +28,8 @@ use wordperch_content::java::uri::{Uri, url_decode};
 use wordperch_content::order::{natural_order, sort_pages};
 use wordperch_content::zip::ZipFile;
 
+#[path = "vectors/comic.rs"]
+mod comic;
 #[path = "vectors/ebooks.rs"]
 mod ebooks;
 #[path = "vectors/pdf.rs"]

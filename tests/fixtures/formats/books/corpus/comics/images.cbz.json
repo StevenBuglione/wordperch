@@ -1,6 +1,6 @@
 {
   "input": "corpus/comics/images.cbz",
-  "sha256": "beb1c752954473d7c629199395fb00272d4a8faafde63f3bf5aea7079dbacfc3",
+  "sha256": "bf3f88f097ffa0dad8d96c973cefdb53f219513969497a888483e7a2e3a86c7f",
   "pdf": false,
   "comic": "ZIP",
   "ebook": null,
@@ -34,9 +34,7 @@
     {"href":"comic-page-0026","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
     {"href":"comic-page-0027","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
     {"href":"comic-page-0028","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"href":"comic-page-0029","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"href":"comic-page-0030","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"href":"comic-page-0031","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    {"href":"comic-page-0029","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   ],
   "blocks": [
     {"id":"d96ed249bc68544521f606a2c23188373dad278b92a9e2f046b65ca066976ac0","href":"comic-page-0001","spineIndex":0,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
@@ -67,9 +65,7 @@
     {"id":"6ea19112eaa3bbea9f36e6199aa5d31cce1faeced77faf06655c5aa07e32c540","href":"comic-page-0026","spineIndex":25,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
     {"id":"5d82ec00c3b88f81202778de127350430e9630c447a4bd99327d1384162c0486","href":"comic-page-0027","spineIndex":26,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
     {"id":"41de59154a566463456413e32c617ccfc20269d3022172f336b2ee9aa276fd38","href":"comic-page-0028","spineIndex":27,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"id":"7487cd2227d3dbb065e604961aeb3a3d770dc503d65d1c5b920ebaf37cd6dbf1","href":"comic-page-0029","spineIndex":28,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"id":"984796a1e9a16796beb2375381b5dbf5bea8c96bed49706016d6f36ddd1e5239","href":"comic-page-0030","spineIndex":29,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
-    {"id":"662c42dd1f7fae4a83e648931d5ea29bfaadecae09d20e7b40f6843f8218ccf4","href":"comic-page-0031","spineIndex":30,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    {"id":"7487cd2227d3dbb065e604961aeb3a3d770dc503d65d1c5b920ebaf37cd6dbf1","href":"comic-page-0029","spineIndex":28,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   ],
   "metadata": "{\"title\":null,\"creators\":[],\"languages\":[],\"publisher\":null}",
   "markup": {
@@ -102,11 +98,9 @@
     "comic-page-0027": "{\"href\":\"comic-page-0027\",\"marks\":[]}",
     "comic-page-0028": "{\"href\":\"comic-page-0028\",\"marks\":[]}",
     "comic-page-0029": "{\"href\":\"comic-page-0029\",\"marks\":[]}",
-    "comic-page-0030": "{\"href\":\"comic-page-0030\",\"marks\":[]}",
-    "comic-page-0031": "{\"href\":\"comic-page-0031\",\"marks\":[]}",
     "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
   },
-  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":11.0,\"height\":9.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":10.0,\"height\":9.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":16.0,\"height\":9.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":7.0,\"height\":9.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":13.0,\"height\":9.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":17.0,\"height\":9.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":8.0,\"height\":9.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":9.0,\"height\":9.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":13.0,\"height\":9.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":16.0,\"height\":9.0,\"href\":\"comic-page-0010\",\"offset\":0},{\"width\":14.0,\"height\":9.0,\"href\":\"comic-page-0011\",\"offset\":0},{\"width\":24.0,\"height\":28.0,\"href\":\"comic-page-0012\",\"offset\":0},{\"width\":22.0,\"height\":26.0,\"href\":\"comic-page-0013\",\"offset\":0},{\"width\":21.0,\"height\":25.0,\"href\":\"comic-page-0014\",\"offset\":0},{\"width\":28.0,\"height\":32.0,\"href\":\"comic-page-0015\",\"offset\":0},{\"width\":19.0,\"height\":23.0,\"href\":\"comic-page-0016\",\"offset\":0},{\"width\":26.0,\"height\":30.0,\"href\":\"comic-page-0017\",\"offset\":0},{\"width\":25.0,\"height\":29.0,\"href\":\"comic-page-0018\",\"offset\":0},{\"width\":23.0,\"height\":27.0,\"href\":\"comic-page-0019\",\"offset\":0},{\"width\":27.0,\"height\":31.0,\"href\":\"comic-page-0020\",\"offset\":0},{\"width\":31.0,\"height\":17.0,\"href\":\"comic-page-0021\",\"offset\":0},{\"width\":31.0,\"height\":17.0,\"href\":\"comic-page-0022\",\"offset\":0},{\"width\":42.0,\"height\":21.0,\"href\":\"comic-page-0023\",\"offset\":0},{\"width\":41.0,\"height\":21.0,\"href\":\"comic-page-0024\",\"offset\":0},{\"width\":38.0,\"height\":21.0,\"href\":\"comic-page-0025\",\"offset\":0},{\"width\":37.0,\"height\":21.0,\"href\":\"comic-page-0026\",\"offset\":0},{\"width\":39.0,\"height\":21.0,\"href\":\"comic-page-0027\",\"offset\":0},{\"width\":36.0,\"height\":21.0,\"href\":\"comic-page-0028\",\"offset\":0},{\"width\":9002.0,\"height\":5376.0,\"href\":\"comic-page-0029\",\"offset\":0},{\"width\":34.0,\"height\":21.0,\"href\":\"comic-page-0030\",\"offset\":0},{\"width\":33.0,\"height\":21.0,\"href\":\"comic-page-0031\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\"}",
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":11.0,\"height\":9.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":10.0,\"height\":9.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":16.0,\"height\":9.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":7.0,\"height\":9.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":13.0,\"height\":9.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":17.0,\"height\":9.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":8.0,\"height\":9.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":9.0,\"height\":9.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":13.0,\"height\":9.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":16.0,\"height\":9.0,\"href\":\"comic-page-0010\",\"offset\":0},{\"width\":14.0,\"height\":9.0,\"href\":\"comic-page-0011\",\"offset\":0},{\"width\":22.0,\"height\":26.0,\"href\":\"comic-page-0012\",\"offset\":0},{\"width\":21.0,\"height\":25.0,\"href\":\"comic-page-0013\",\"offset\":0},{\"width\":28.0,\"height\":32.0,\"href\":\"comic-page-0014\",\"offset\":0},{\"width\":19.0,\"height\":23.0,\"href\":\"comic-page-0015\",\"offset\":0},{\"width\":26.0,\"height\":30.0,\"href\":\"comic-page-0016\",\"offset\":0},{\"width\":23.0,\"height\":27.0,\"href\":\"comic-page-0017\",\"offset\":0},{\"width\":27.0,\"height\":31.0,\"href\":\"comic-page-0018\",\"offset\":0},{\"width\":31.0,\"height\":17.0,\"href\":\"comic-page-0019\",\"offset\":0},{\"width\":31.0,\"height\":17.0,\"href\":\"comic-page-0020\",\"offset\":0},{\"width\":42.0,\"height\":21.0,\"href\":\"comic-page-0021\",\"offset\":0},{\"width\":41.0,\"height\":21.0,\"href\":\"comic-page-0022\",\"offset\":0},{\"width\":38.0,\"height\":21.0,\"href\":\"comic-page-0023\",\"offset\":0},{\"width\":37.0,\"height\":21.0,\"href\":\"comic-page-0024\",\"offset\":0},{\"width\":39.0,\"height\":21.0,\"href\":\"comic-page-0025\",\"offset\":0},{\"width\":36.0,\"height\":21.0,\"href\":\"comic-page-0026\",\"offset\":0},{\"width\":9002.0,\"height\":5376.0,\"href\":\"comic-page-0027\",\"offset\":0},{\"width\":34.0,\"height\":21.0,\"href\":\"comic-page-0028\",\"offset\":0},{\"width\":33.0,\"height\":21.0,\"href\":\"comic-page-0029\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\"}",
   "drawn": [
     "11x9",
     "10x9",
@@ -119,13 +113,11 @@
     "13x9",
     "16x9",
     "14x9",
-    "invalid_comic",
     "22x26",
     "21x25",
     "28x32",
     "19x23",
     "26x30",
-    "invalid_comic",
     "invalid_comic",
     "27x31",
     "invalid_comic",

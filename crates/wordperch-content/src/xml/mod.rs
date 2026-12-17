@@ -98,7 +98,86 @@ pub fn with_document<T>(bytes: &[u8], read: impl FnOnce(&Xml<'_, '_>) -> T) -> R
     }))
 }
 
+/// Parses `bytes` as Xerces does with namespaces off (`ComicInfo.xml`): a prefix no one declares is only part of a
+/// name, so it is declared here, on the document element, for roxmltree. A colon Xerces would take in other places
+/// (`a:b:c`, `xmlns:p=""`) is still refused.
+pub fn with_document_without_namespaces<T>(bytes: &[u8], read: impl FnOnce(&Xml<'_, '_>) -> T) -> Result<T, XmlError> {
+    let (text, version) = decode(bytes)?;
+    let xml11_document = version.as_deref() == Some("1.1");
+    let (mut text, stand_ins) = if xml11_document { xml11(&text)? } else { (text, false) };
+    let mut read = Some(read);
+    for _ in 0..64 {
+        match attempt(&text, xml11_document, stand_ins, &mut read)? {
+            Ok(value) => return Ok(value),
+            Err(prefix) => {
+                text = declare(&text, &prefix).ok_or_else(|| XmlError::Parse(format!("unknown prefix {prefix}")))?;
+            }
+        }
+    }
+    Err(XmlError::Parse("too many undeclared prefixes".into()))
+}
+
+/// One parse: the answer, or the prefix no one declared.
+fn attempt<T, F: FnOnce(&Xml<'_, '_>) -> T>(
+    text: &str,
+    xml11_document: bool,
+    stand_ins: bool,
+    read: &mut Option<F>,
+) -> Result<Result<T, String>, XmlError> {
+    let options = ParsingOptions {
+        allow_dtd: false,
+        ..ParsingOptions::default()
+    };
+    match Document::parse_with_options(text, options) {
+        Ok(document) => {
+            check(&document, xml11_document)?;
+            let read = read.take().ok_or_else(|| XmlError::Parse("read twice".into()))?;
+            Ok(Ok(read(&Xml {
+                document: &document,
+                stand_ins,
+            })))
+        }
+        Err(roxmltree::Error::UnknownNamespace(prefix, _)) => Ok(Err(prefix)),
+        Err(e) => Err(XmlError::Parse(e.to_string())),
+    }
+}
+
+/// `text` with `prefix` declared on its document element, after the element's name.
+fn declare(text: &str, prefix: &str) -> Option<String> {
+    let mut at = 0;
+    let start = loop {
+        let open = at + text[at..].find('<')?;
+        let rest = &text[open..];
+        at = if rest.starts_with("<?") {
+            open + rest.find("?>")? + 2
+        } else if rest.starts_with("<!--") {
+            open + rest.find("-->")? + 3
+        } else if rest.starts_with("<!") {
+            open + rest.find('>')? + 1
+        } else {
+            break open;
+        };
+    };
+    let name_end = start + text[start..].find(|c: char| c.is_whitespace() || c == '>' || c == '/')?;
+    Some(format!(
+        "{} xmlns:{prefix}=\"urn:wordperch:undeclared:{prefix}\"{}",
+        &text[..name_end],
+        &text[name_end..]
+    ))
+}
+
 impl<'a, 'input> Xml<'a, 'input> {
+    /// `getElementsByTagName(name)` on the document element with namespaces off: its descendants whose name, as
+    /// written with any prefix, is `name`.
+    pub fn elements_by_tag_name(&self, name: &'a str) -> impl Iterator<Item = Node<'a, 'input>> {
+        let input = self.document.input_text();
+        self.document
+            .root_element()
+            .descendants()
+            .skip(1)
+            .filter(move |n| n.is_element() && qualified_name(input, *n) == name)
+    }
+
     /// `getElementsByTagNameNS(namespace, local)` on the document element: its descendants, in document order.
     pub fn elements_by_tag_name_ns(
         &self,
@@ -201,6 +280,14 @@ fn declarations(tag: &str) -> Vec<&str> {
         };
         rest = &value[end + 2..];
     }
+}
+
+/// An element's name as written: the text after its `<` up to a space, `/` or `>`.
+fn qualified_name<'i>(input: &'i str, node: Node<'_, '_>) -> &'i str {
+    let tag = &input[node.range().start + 1..];
+    &tag[..tag
+        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+        .unwrap_or(tag.len())]
 }
 
 /// What Xerces refuses that roxmltree takes: over-long names, too many attributes, `<?XML ...?>`.

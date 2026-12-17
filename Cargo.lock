@@ -3230,10 +3230,8 @@ version = "0.1.0"
 dependencies = [
  "bitflags",
  "bytes",
- "crc32fast",
  "digest",
  "fastrand",
- "flate2",
  "futures-channel",
  "futures-core",
  "futures-sink",
@@ -3267,7 +3265,7 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
- "zlib-rs",
+ "zerocopy",
 ]
 
 [[package]]
