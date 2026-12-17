@@ -45,7 +45,10 @@ class CatalogBook {
   CatalogBook.fromJson(Json book)
     : id = book['id'] as String,
       title = book['title'] as String,
-      loan = BorrowedCopy.read(book['loan']),
+      loan = switch (book['loan']) {
+        final Json v => BorrowedCopy.fromJson(v),
+        _ => null,
+      },
       chapter = book['chapter'] as int?,
       chapters = book['chapters'] as int?,
       minutes = book['minutes'] as int?,
