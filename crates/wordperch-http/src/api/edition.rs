@@ -88,13 +88,7 @@ async fn block(api: &Arc<Api>, parts: &Parts, edition: String, id: String) -> Re
 /// Private once the answer is known. Exporting needs the download permission, checked before anything else.
 async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: bool) -> Result<Response, Stop> {
     if export {
-        // A script's key in the reader cookie is resolved by Kotlin, before its permission check.
-        if cookie(&parts.headers, READER_COOKIE).is_some_and(|t| t.starts_with(API_KEY_PREFIX)) {
-            return Err(Stop::Forward);
-        }
-        if !may_download(api, parts).await? {
-            return Err(Stop::Reply(error(StatusCode::FORBIDDEN, "permission_denied")));
-        }
+        permitted(api, parts, |p| p.download).await?;
     }
     let reader = signed_in(api, parts, false, false).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -118,32 +112,41 @@ async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: boo
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// Kotlin's `enforceReaderPermissions` for an export (`Permission.DOWNLOAD`): the reader a session cookie names, else
-/// the one a TV's names, must be allowed downloads. A request that names nobody passes, and is refused later.
-async fn may_download(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
+/// Kotlin's `enforceReaderPermissions`, run before anything else of the route: the reader a session cookie names, else
+/// the one a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody
+/// passes, and is refused later. A script's key in the reader cookie is resolved by Kotlin before its check.
+pub(super) async fn permitted(
+    api: &Arc<Api>,
+    parts: &Parts,
+    allows: fn(&permissions::ReaderPermissions) -> bool,
+) -> Result<(), Stop> {
+    if cookie(&parts.headers, READER_COOKIE).is_some_and(|t| t.starts_with(API_KEY_PREFIX)) {
+        return Err(Stop::Forward);
+    }
     let reader = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let display = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
-    Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                let now = now();
-                let found = |sql: &str, token: Option<&str>| -> wordperch_accounts::Result<Option<String>> {
-                    principal(db, sql, token, now)
-                };
-                let principal = match found(
-                    "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
-                    reader.as_deref(),
-                )? {
-                    Some(p) => Some(p),
-                    None => found(
-                        "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
-                        display.as_deref(),
-                    )?,
-                };
-                principal.map_or(Ok(true), |p| Ok(permissions::read(db, &p)?.download))
-            })
+    api.db(move |store| {
+        store.read(|db| {
+            let now = now();
+            let found = |sql: &str, token: Option<&str>| -> wordperch_accounts::Result<Option<String>> {
+                principal(db, sql, token, now)
+            };
+            let principal = match found(
+                "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
+                reader.as_deref(),
+            )? {
+                Some(p) => Some(p),
+                None => found(
+                    "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
+                    display.as_deref(),
+                )?,
+            };
+            principal.map_or(Ok(true), |p| Ok(allows(&permissions::read(db, &p)?)))
         })
-        .await?)
+    })
+    .await?
+    .then_some(())
+    .ok_or_else(|| Stop::Reply(error(StatusCode::FORBIDDEN, "permission_denied")))
 }
 
 /// `principalFor`'s lookup: the principal a well-formed token names through `sql`.

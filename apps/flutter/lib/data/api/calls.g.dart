@@ -1782,9 +1782,9 @@ final class ApiCalls {
     return _decode(() => [for (final e in _json(reply) as List) CuratorGrant.fromJson(e as Json)]);
   }
 
-  Future<List<CuratorGrant>> putAdminCuratorGrantsId({required String id, required CuratorGrantUpdate body, String? reader}) async {
+  Future<CuratorGrant> putAdminCuratorGrantsId({required String id, required CuratorGrantUpdate body, String? reader}) async {
     final reply = await api.call(Operation.putAdminCuratorGrantsId, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => [for (final e in _json(reply) as List) CuratorGrant.fromJson(e as Json)]);
+    return _decode(() => CuratorGrant.fromJson(_json(reply) as Json));
   }
 
   Future<AdminMetadataJobs> getAdminMetadataJobs({String? reader}) async {
@@ -2355,7 +2355,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.workMatches, 200) => WorkMatches.fromJson(json as Json),
     (Operation.splitWorkCopy, 200) => WorkSplit.fromJson(json as Json),
     (Operation.getAdminCuratorGrants, 200) => [for (final e in json as List) CuratorGrant.fromJson(e as Json)],
-    (Operation.putAdminCuratorGrantsId, 200) => [for (final e in json as List) CuratorGrant.fromJson(e as Json)],
+    (Operation.putAdminCuratorGrantsId, 200) => CuratorGrant.fromJson(json as Json),
     (Operation.getAdminMetadataJobs, 200) => AdminMetadataJobs.fromJson(json as Json),
     (Operation.postAdminMetadataJobsIdCancel, 200) => MetadataJobSummary.fromJson(json as Json),
     (Operation.postAdminMetadataJobsIdRetry, 200) => MetadataJobSummary.fromJson(json as Json),

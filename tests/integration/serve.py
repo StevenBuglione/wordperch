@@ -191,6 +191,105 @@ def seeded_jobs(state: Path):
                         1 if failure else 0, now - 7200 + offset, finished))
 
 
+STUDY_JOB = "5eed1000-0000-4000-8000-0000000000{:02d}".format
+STUDY_NOTE = "5eed2000-0000-4000-8000-0000000000{:02d}".format
+
+
+def study_rows(state: Path):
+    """Study work and reading-app passwords the prepared reader left, for the routes that read and change them: in the
+    first section of the reader's book, a finished question kept as a note with a later reflection, another kept with
+    one carried over from an older note, a finished question not kept, a queued one, and one whose run stopped (the
+    start-up sweep fails it); one reading-app password with two downloads, and a revoked one. Every row outlives the
+    run."""
+    now, later = int(time.time()), int(time.time()) + 400 * 86400
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        edition, href = db.execute("SELECT edition_id, href FROM confirmed_reading_range WHERE principal_id=?"
+                                   " LIMIT 1", (reader,)).fetchone()
+
+        def prompt(n):
+            return json.dumps({"question": f"Why does the lantern stay lit ({n})?", "quote": "The lamp burned.\nAll night.",
+                               "href": href, "start": 0, "end": 4}, separators=(",", ":"))
+        jobs = ((1, "succeeded", prompt(1), None, None), (2, "succeeded", prompt(2), None, None),
+                (3, "succeeded", prompt(3), None, None), (4, "queued", None, None, None),
+                (5, "running", None, None, now - 30))
+        for n, state_, result, reason, lease in jobs:
+            db.execute("INSERT INTO study_prompt_job(id, principal_id, owner_session, edition_id, href, profile, operation,"
+                       " state, result, reason, expires_at, lease_until, fence, created_at) VALUES(?, ?, x'00', ?, ?,"
+                       " 'ollama', ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (STUDY_JOB(n), reader, edition, href, f"op-{n}", state_, result, reason, later, lease,
+                        "fence" if lease else None, now - 600 + n))
+        for n, original in ((1, ""), (2, "Kept from the old notebook.")):
+            db.execute("INSERT INTO saved_study_note(id, principal_id, edition_id, href, source_job, content, created_at,"
+                       " original_reflection) VALUES(?, ?, ?, ?, ?, ?, ?, ?)",
+                       (STUDY_NOTE(n), reader, edition, href, STUDY_JOB(n), prompt(n), now - 500 + n, original))
+        db.execute("INSERT INTO study_note_revision VALUES(?, 2, 'A first thought.', 'op-r1', '{}', ?, NULL)",
+                   (STUDY_NOTE(1), now - 400))
+        for n, revoked in ((1, None), (2, now - 50)):
+            db.execute("INSERT INTO reading_app_password(id, principal_id, label, login, verifier, created_at,"
+                       " last_used_at, revoked_at) VALUES(?, ?, ?, ?, zeroblob(32), ?, ?, ?)",
+                       (f"5eed3000-0000-4000-8000-00000000000{n}", reader, f"E-reader {n}", f"wp-seededapp{n + 1}",
+                        now - 900 + n, now - 60 if n == 1 else None, revoked))
+        for n in (1, 2):
+            db.execute("INSERT INTO reading_app_download(principal_id, password_id, book_id, title, downloaded_at)"
+                       " VALUES(?, '5eed3000-0000-4000-8000-000000000001', ?, ?, ?)",
+                       (reader, f"book-{n}", f"Downloaded {n}", now - 100 + n))
+        metadata_rows(db, reader, edition, href, now)
+
+
+METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
+
+
+def metadata_rows(db, reader, edition, href, now):
+    """The reader's metadata work and an edition's fields, beside the study rows: a batch of four jobs (finished,
+    queued, failed, one whose run stopped, which the start-up sweep blocks), a shared batch with a failed job, a running
+    schedule at a fixed offset with a batch of its own, a paused shared one and a one-off in a region's zone with no
+    next run; the reader may use the local model `ollama`. The edition holds the reader's own summary, made from what
+    they have read, a field made from further on, and a shared field a person protected with a newer imported
+    candidate."""
+    (series,) = db.execute("SELECT series_id FROM reading_edition WHERE id=?", (edition,)).fetchone()
+    later = now + 30 * 86400
+    db.execute("INSERT INTO local_provider_grant(principal_id, profile, granted_at, can_schedule) VALUES(?, 'ollama', ?, 1)",
+               (reader, now - 1000))
+    schedules = ((1, "daily", "09:00", None, "+01:00", "private", 0, later),
+                 (2, "weekly", "18:30", 6, "UTC", "shared", 1, later),
+                 (3, "once", "07:15", None, "Europe/Paris", "private", 1, None))
+    for n, rule, time_, day, zone, visibility, paused, next_run in schedules:
+        db.execute("INSERT INTO metadata_schedule(id, principal_id, etag, rule, local_time, day_of_week, zone_id, recipe,"
+                   " language, visibility, provider_profile, paused, next_run_utc, skipped_missed_count, created_at,"
+                   " updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, 'chapter_summary', 'en', ?, 'ollama', ?, ?, 0, ?, ?)",
+                   (METADATA(40 + n), reader, f"etag-{n}", rule, time_, day, zone, visibility, paused, next_run,
+                    now - 800 + n, now - 800 + n))
+        db.execute("INSERT INTO metadata_schedule_item VALUES(?, ?, ?, NULL)", (METADATA(40 + n), series, edition))
+    for n, schedule, visibility in ((1, None, "private"), (2, METADATA(41), "private"), (3, None, "shared")):
+        db.execute("INSERT INTO metadata_batch(id, principal_id, operation_id, request_hash, recipe, language, visibility,"
+                   " provider_profile, schedule_id, created_at) VALUES(?, ?, ?, 'hash', 'chapter_summary', 'en',"
+                   " ?, 'ollama', ?, ?)", (METADATA(n), reader, f"batch-op-{n}", visibility, schedule, now - 700 + n))
+    jobs = ((10, 1, "succeeded", "private", None, None), (11, 1, "queued", "private", None, None),
+            (12, 1, "failed", "private", "provider_failed", None), (13, 1, "running", "private", None, now - 30),
+            (14, 3, "failed", "shared", "provider_failed", None), (15, 2, "queued", "private", None, None),
+            (16, 1, "queued", "private", None, None))
+    for n, batch, state, visibility, reason, lease in jobs:
+        db.execute("INSERT INTO metadata_job(id, batch_id, principal_id, series_id, edition_id, recipe, language,"
+                   " visibility, provider_profile, state, reason, fence, lease_until, created_at, updated_at)"
+                   " VALUES(?, ?, ?, ?, ?, 'chapter_summary', 'en', ?, 'ollama', ?, ?, ?, ?, ?, ?)",
+                   (METADATA(n), METADATA(batch), reader, series, edition, visibility, state, reason,
+                    "fence" if lease else None, lease, now - 600 + n, now - 600 + n))
+    fields = ((1, "private", reader, "summary/chapter-1", 1, "generated", "The lamp burns all night.", href, 4, 0,
+               "published"),
+              (2, "private", reader, "spoiler/ending", 1, "generated", "The lamp goes out.", href, 10 ** 6, 0,
+               "published"),
+              (3, "shared", "", "characters/lantern", 1, "human", "A keeper of the light.", "", 0, 1, "published"),
+              (4, "shared", "", "characters/lantern", 2, "imported", "The lantern's keeper.", "", 0, 0, "candidate"))
+    for n, audience, owner, key, revision, origin, value, scope_href, scope_end, protected, review in fields:
+        db.execute("INSERT INTO enrichment_field_revision(id, edition_id, audience, owner_principal_id, field_key,"
+                   " revision, origin, value_text, max_input_spine_index, max_input_href, max_input_end_utf16,"
+                   " protected, review_state, editor_principal_id, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?,"
+                   " ?, ?, ?, ?)",
+                   (METADATA(20 + n), edition, audience, owner, key, revision, origin, value, scope_href, scope_end,
+                    protected, review, reader, now - 500 + n))
+
+
 def fresh_install(kotlin, env, tmp: Path):
     """A claimed install with no library, as an owner has it before connecting Kavita: its state, environment and the
     owner's cookie. Prepared on Kotlin, which is stopped again."""
@@ -287,6 +386,7 @@ def main():
         lapsed = expired_invitation(tmp)
         owner_libraries(tmp, book)
         seeded_jobs(tmp)
+        study_rows(tmp)
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []

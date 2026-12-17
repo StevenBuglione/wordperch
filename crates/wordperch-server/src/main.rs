@@ -128,6 +128,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             .unwrap_or_default()
             .split(',')
             .any(|n| n.trim() == "catalog-sync"),
+        local_model: std::env::var("WORDPERCH_LOCAL_OLLAMA_MODEL").is_ok_and(|m| !m.trim().is_empty()),
         // Set once the front door makes this start's boot ID (see `serve`).
         boot: String::new(),
     })
@@ -286,6 +287,7 @@ mod tests {
             kavita_ca: None,
             admit_readers: false,
             catalog_syncs: true,
+            local_model: false,
             boot: String::new(),
         });
         let boot = share_boot(&mut api).unwrap();

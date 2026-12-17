@@ -21,6 +21,7 @@ mod keys;
 mod leases;
 mod library;
 mod limits;
+mod metadata;
 mod owner;
 mod pairing;
 pub mod prepare;
@@ -29,6 +30,7 @@ mod reading;
 mod recovery;
 mod settings;
 mod stored;
+mod study;
 mod tv;
 
 use std::collections::{BTreeMap, HashMap};
@@ -229,6 +231,8 @@ pub fn scenarios() -> Vec<Scenario> {
     // Before `prepare`: the pages jobs it leaves end in whichever second each server draws them, so they would list
     // in another order on each.
     all.extend(jobs::scenarios());
+    all.extend(study::scenarios());
+    all.extend(metadata::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.

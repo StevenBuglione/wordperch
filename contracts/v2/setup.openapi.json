@@ -1673,8 +1673,11 @@
             "description": "The new password and its secret",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReadingAppCreated"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
@@ -2445,10 +2448,14 @@
             "description": "Saved study note",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyNote"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -2470,6 +2477,7 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -3005,6 +3013,7 @@
             "description": "Metadata batch status",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataBatchStatus"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -3018,6 +3027,7 @@
             "description": "Metadata job status",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -3031,6 +3041,8 @@
             "description": "Cancelled metadata job",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -3044,6 +3056,7 @@
             "description": "Retried metadata job",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataJobSummary"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"}
@@ -3061,7 +3074,8 @@
                 "schema": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataScheduleView"}}
               }
             }
-          }
+          },
+          "401": {"$ref": "#/components/responses/Error"}
         }
       },
       "post": {
@@ -3089,6 +3103,7 @@
             "description": "Metadata schedule",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataScheduleView"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -3103,8 +3118,11 @@
             "description": "Updated metadata schedule",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataScheduleView"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"}
+          "409": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
         }
       },
       "delete": {
@@ -3114,6 +3132,8 @@
             "description": "Deleted schedule and remaining active jobs",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeletedScheduleView"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -3130,7 +3150,10 @@
             "description": "Portable .wordperch.zip metadata bundle",
             "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}
           },
-          "403": {"$ref": "#/components/responses/Error"}
+          "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -3146,6 +3169,7 @@
             "description": "Dry-run or committed import counts",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MetadataImportSummary"}}}
           },
+          "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
@@ -6089,6 +6113,7 @@
             }
           },
           "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -7003,6 +7028,7 @@
             }
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -7019,9 +7045,7 @@
         "responses": {
           "200": {
             "description": "OK",
-            "content": {
-              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/CuratorGrant"}}}
-            }
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CuratorGrant"}}}
           },
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
@@ -7040,6 +7064,7 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminMetadataJobs"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }

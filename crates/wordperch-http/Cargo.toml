@@ -37,6 +37,7 @@ wordperch-library = { path = "../wordperch-library" }
 wordperch-library-protocol = { path = "../wordperch-library-protocol" }
 wordperch-reading = { path = "../wordperch-reading" }
 wordperch-store = { path = "../wordperch-store" }
+wordperch-study = { path = "../wordperch-study" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
 

@@ -26,14 +26,17 @@ mod keys;
 mod library_setup;
 mod limit;
 mod lists;
+mod metadata;
 mod oidc;
 mod owner;
 mod prepare;
 mod reading;
+mod reading_apps;
 mod sessions;
 mod setup;
 mod shared;
 mod sign_in;
+mod study;
 pub(crate) mod support;
 mod tv;
 mod writer;
@@ -72,6 +75,8 @@ pub struct ApiConfig {
     /// Whether readers' requests queue their catalogue syncs: unless `WORDPERCH_KOTLIN_OFF` names `catalog-sync`
     /// (Kotlin's `Catalog.syncs`).
     pub catalog_syncs: bool,
+    /// `WORDPERCH_LOCAL_OLLAMA_MODEL` is set: Kotlin has a local model, so its routes that list or use one stay there.
+    pub local_model: bool,
     /// The boot ID the front door gave the Kotlin child as `WORDPERCH_BOOT_ID` (Kotlin `BootId.current`). Reading
     /// leases (an evidence writer's, a shared session's) are live only under the boot they were written in, so both
     /// servers check them against this one ID: a lease either takes holds for the other, and none survives a restart
@@ -157,6 +162,9 @@ enum Route {
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
     Jobs(jobs::Route),
+    Study(study::Route),
+    Metadata(metadata::Route),
+    ReadingApps(reading_apps::Route),
 }
 
 impl Route {
@@ -257,6 +265,7 @@ impl Api {
         catalog_sync::spawn(self);
         prepare::start(self);
         jobs::spawn(self);
+        study::spawn_sweep(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -347,6 +356,9 @@ impl Api {
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
             Route::Jobs(route) => jobs::serve(self, request, route).await,
+            Route::Study(route) => study::serve(self, request, route).await,
+            Route::Metadata(route) => metadata::serve(self, request, route).await,
+            Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -411,6 +423,13 @@ impl Api {
             }
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)
+            }
+            (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
+            (method, local) if metadata::route(method, local).is_some() => {
+                Route::Metadata(metadata::route(method, local)?)
+            }
+            (method, local) if local.starts_with("me/reading-apps") => {
+                Route::ReadingApps(reading_apps::route(method, local)?)
             }
             (method, local) => match (
                 reading::route(method, local),

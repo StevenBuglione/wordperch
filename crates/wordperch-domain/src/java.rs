@@ -46,8 +46,14 @@ pub fn zone(name: Option<&str>) -> Zone {
 
 /// `ZoneId.of(name)`, with every `DateTimeException` read as UTC.
 fn zone_of(name: &str) -> Zone {
+    zone_of_strict(name).unwrap_or_else(Zone::utc)
+}
+
+/// `ZoneId.of(name)`: `None` where Java throws for a name it reads without the time-zone database (`+25:00`, `A`,
+/// `UTC+x`). A region's name, real or not, is [`Zone::Region`].
+pub fn zone_of_strict(name: &str) -> Option<Zone> {
     if crate::kotlin::utf16_len(name) <= 1 || name.starts_with('+') || name.starts_with('-') {
-        return offset(name).map_or_else(Zone::utc, |seconds| Zone::Fixed {
+        return offset(name).map(|seconds| Zone::Fixed {
             id: offset_id(seconds),
             offset: seconds,
         });
@@ -58,32 +64,31 @@ fn zone_of(name: &str) -> Zone {
     if name.starts_with("UT") {
         return prefixed(name, 2);
     }
-    Zone::Region
+    Some(Zone::Region)
 }
 
 /// `ZoneId.ofWithPrefix`.
-fn prefixed(name: &str, length: usize) -> Zone {
+fn prefixed(name: &str, length: usize) -> Option<Zone> {
     let (prefix, rest) = name.split_at(length);
     if rest.is_empty() {
-        return Zone::Fixed {
+        return Some(Zone::Fixed {
             id: prefix.into(),
             offset: 0,
-        };
+        });
     }
     if !rest.starts_with('+') && !rest.starts_with('-') {
-        return Zone::Region;
+        return Some(Zone::Region);
     }
-    match offset(rest) {
-        None => Zone::utc(),
-        Some(0) => Zone::Fixed {
+    Some(match offset(rest)? {
+        0 => Zone::Fixed {
             id: prefix.into(),
             offset: 0,
         },
-        Some(seconds) => Zone::Fixed {
+        seconds => Zone::Fixed {
             id: format!("{prefix}{}", offset_id(seconds)),
             offset: seconds,
         },
-    }
+    })
 }
 
 /// `ZoneOffset.of(id)`: `Z`, `+h`, `+hh`, `+hhmm`, `+hh:mm`, `+hhmmss` or `+hh:mm:ss`, at most 18 hours. The total in

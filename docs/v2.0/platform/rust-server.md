@@ -562,7 +562,6 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **Limits.**
   - Kotlin and Rust both fail a backup when an original is over 512 MiB. Comics can be larger.
   - An estimate needs two seconds of progress, so the conformance suite can't see one. `wordperch-jobs`' tests cover it with the rest of `JobsTest`.
-
 - **Results.**
 
   | Check | Result |
@@ -573,6 +572,33 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
   | `database_backup.py` with `WORDPERCH_TEST_SERVER=rust` | A backup the owner starts, and one queued while the Kotlin child is stopped (`SIGSTOP`), each verify and restore with Kotlin's `backup verify` and `backup restore`, and every table restore keeps equals the live one |
   | Kotlin runs no backup with `backup-runs` set | `FrontDoorTest`: a queued backup stays queued, and one running in the front door isn't put back at start |
   | `tools/dev/rust-gate`, `fixture-parity` | Pass |
+
+#### Database routes (slice 1)
+
+The routes that only read and write rows answer in Rust. The storage code is in `crates/wordperch-study` (study notes and jobs, metadata batches, jobs and schedules, an edition's fields and their bundles, curator and local-model grants) and `wordperch_accounts::reading_apps`; the routes are in `wordperch-http`'s `api/study.rs`, `api/metadata.rs` and `api/reading_apps.rs`.
+
+- **Routes.**
+  - Reading-app passwords: `GET`, `POST /me/reading-apps`, `DELETE /me/reading-apps/{id}`.
+  - Study: `GET`, `POST …/study-notes`, `GET …/study-notes/{note}/history`, `POST …/revisions`, `GET …/markdown`; `GET …/study-jobs` (the latest), `GET`, `DELETE …/study-jobs/{job}`; `GET /admin/intelligence`, `GET /admin/local-provider/grants?model=`, `PUT /admin/local-provider/grants/{reader}`.
+  - Metadata: `GET /metadata/batches`, `…/batches/{id}`, `GET /metadata/jobs/{id}`, `POST …/jobs/{id}/cancel|retry`, `GET /metadata/schedules`, `GET`, `PATCH`, `DELETE /metadata/schedules/{id}`, `POST /metadata/exports`, `POST /metadata/imports`; `GET`, `PATCH /editions/{edition}/enrichments[/{field…}]`; `GET /admin/metadata/jobs`, `POST /admin/metadata/jobs/{id}/cancel|retry`, `GET /admin/curator-grants`, `PUT /admin/curator-grants/{reader}`.
+- **The expiry sweep.** The front door runs the study and metadata half of Kotlin's sweep (expired study jobs deleted, stopped runs failed or blocked) once Kotlin is ready and every minute after. Kotlin's sweep keeps running; every step is a conditional update or delete, so running both is harmless.
+- **What stays in Kotlin, and why.**
+  - Starting AI work: `POST …/study-prompt`, `POST …/study-jobs`, and creating a metadata batch or schedule, which need the model registry (M8).
+  - With a local model configured (`WORDPERCH_LOCAL_OLLAMA_MODEL`), `GET /admin/intelligence` and the grant routes, which ask the model (M8). Without one, Rust gives Kotlin's answers: no models, `provider_not_found`, `local_provider_unavailable`.
+  - A schedule whose zone, stored or new, is a region (`Europe/Paris`): Rust has no time-zone database, so it hands the request on before writing. Offsets and fixed zones (`UTC`, `GMT+2`, `+01:00`) answer in Rust, with Java's `ZonedDateTime.toString` for `nextRunLocal`.
+  - A bundle laid out in a way only `ZipInputStream` should judge (a data descriptor, encryption, another compression method, a bad checksum, sizes that don't add up), and a manifest `serde` refuses, before anything is written.
+  - As before, anything reached with an API key, and a JSON body that isn't UTF-8 or doesn't parse, which Kotlin refuses with 400 and the route's code.
+- **Contract.** Kotlin's undeclared replies are now declared: `latestStudyJob` 422; `saveStudyNote` 400, 413, 415, 422; `listProviderGrants` 404; `readingAppCreate` 400, 413, 415; `updateMetadataSchedule` 403, 422; `deleteMetadataSchedule` and `cancelMetadataJob` 403; `exportMetadataBundle` 404, 422; `getAdminMetadataJobs` and `getAdminCuratorGrants` 403; 401 on every reader metadata route. `PUT /admin/curator-grants/{reader}` answers the one changed grant, not a list, so the generated Dart `putAdminCuratorGrantsId` now returns a `CuratorGrant` (nothing called it).
+- **Conformance.** `tests/integration/serve.py` seeds study jobs, notes and reading-app passwords (`study_rows`), and metadata batches, jobs, schedules (one in a region's zone), a local-model grant and an edition's fields (`metadata_rows`). Ten scenarios in `suite/study.rs` and `suite/metadata.rs` cover each route's success, every error code, permissions (Intelligence, Metadata, Upload), owner, reader and no session, and untrusted origins.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | Kotlin alone (`--server kotlin --oidc`) | 117 of 117 scenarios, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc` | 2,964 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 2,964 exchanges, 0 differences; fresh pair 0 differences |
+  | Kotlin child stopped with `SIGSTOP` | The front door answers metadata batches, jobs and schedules, reading-app passwords, study notes and jobs, an edition's fields, an export, the owner's metadata jobs, curators and Intelligence page |
+  | `tools/dev/rust-gate`, `fixture-parity`, `ContractCoverage`, `flutter-review check` | Pass |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

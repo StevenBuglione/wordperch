@@ -20,6 +20,7 @@ pub mod owner;
 pub mod permissions;
 pub mod provider_sessions;
 pub mod reader;
+pub mod reading_apps;
 pub mod upstream;
 pub mod vault;
 

@@ -7,7 +7,7 @@
 //!   date become `<time>`;
 //! - the per-row random parts listed in [`RANDOM`], such as encryption nonces and token verifiers;
 //! - secrets handed out in replies ([`mask_secret`]): session and invitation tokens, pairing codes and proofs, API
-//!   keys. Error codes (`{"code": "owner_exists"}`) are never masked;
+//!   keys, reading-app logins. Error codes (`{"code": "owner_exists"}`) are never masked;
 //! - in headers ([`normalize_header`]): cookie values, rate-limit reset times, `Retry-After` seconds and the
 //!   random query values of a redirect;
 //! - a PDF's own reading ([`pdf_text`]): Kotlin reads a PDF as `wp-pdf-text-1` with `PDFBox`, the front door as
@@ -318,6 +318,12 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
     match key {
         Some("code") if is_pairing_code(text) => Some("<pairing code>".into()),
         Some("nextCursor") if is_sealed_cursor(text) => Some("<cursor>".into()),
+        // A reading app's generated login (`wp-` and ten letters or digits), in a reply and its column.
+        Some("login")
+            if text.len() == 13 && text.starts_with("wp-") && text[3..].bytes().all(|b| b.is_ascii_alphanumeric()) =>
+        {
+            Some("<app login>".into())
+        }
         _ if is_token(text) => Some("<token>".into()),
         _ => None,
     }

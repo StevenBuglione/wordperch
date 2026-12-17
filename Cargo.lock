@@ -3047,6 +3047,7 @@ dependencies = [
  "wordperch-library-protocol",
  "wordperch-reading",
  "wordperch-store",
+ "wordperch-study",
  "workspace-hack",
  "zeroize",
 ]
@@ -3212,6 +3213,18 @@ dependencies = [
 name = "wordperch-study"
 version = "0.0.0"
 dependencies = [
+ "crc32fast",
+ "miniz_oxide 0.8.9",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "wordperch-accounts",
+ "wordperch-crypto",
+ "wordperch-domain",
+ "wordperch-reading",
+ "wordperch-store",
  "workspace-hack",
 ]
 
