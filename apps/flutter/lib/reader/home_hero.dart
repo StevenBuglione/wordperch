@@ -1,7 +1,5 @@
 import 'book_labels.dart';
-import 'dart:math' as math;
-
-import 'package:flutter/foundation.dart';
+import '../ui/cover_layout.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
@@ -36,134 +34,47 @@ class HomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final tv = d.couch;
-    final web = !tv && kIsWeb && d.w >= 1100;
-    final narrow = !tv && d.w < 880;
-    final scale = tv ? math.min(1.0, d.w / 1920) : 1.0;
-    final coverHeight = tv
-        ? 540 * scale
-        : d.short
-        ? 166.0
-        : d.mobile
-        ? 246.0
-        : narrow
-        ? 262.0
-        : web
-        ? 439.0
-        : 375.0;
-    final cover = BookCover(session, book, coverHeight, lifted: true);
-    final art = tv ? cover : Press(book.title, details, cover, radius: 10);
-    final size = tv
-        ? (book.title.length <= 16
-                  ? 132.0
-                  : book.title.length <= 28
-                  ? 100.0
-                  : 84.0) *
-              scale
-        : d.short
-        ? 32.0
-        : d.mobile
-        ? 44.0
-        : narrow
-        ? 46.0
-        : web
-        ? 74.0
-        : 68.0;
-    final intro = _BookIntroduction(book, size, passage, source);
-    final controls = _HomeButtons(session, book, read, details, resume);
-
-    if (d.mobile && !d.short) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 40, 20, 4),
-        child: Column(
-          children: [_MovingCover(art), gap(15), intro, gap(23), controls],
-        ),
-      );
-    }
-    if (d.short) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-        child: Row(
-          children: [
-            art,
-            gap(24),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [intro, gap(16), controls],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // The tab strip already occupies the top of the viewport.
-    final margin = tv
-        ? 90 * scale
-        : web
-        ? d.w * .05
-        : 40.0;
-    final artTop = tv
-        ? 170 * scale - 102
-        : web
-        ? 43.0
-        : 10.0;
-    final copyTop = tv
-        ? (book.title.length > 16
-                      ? 150
-                      : passage == null
-                      ? 246
-                      : 190) *
-                  scale -
-              102
-        : web
-        ? (passage == null ? 122.0 : 58.0)
-        : (passage == null ? 70.0 : 30.0);
+    final space = d.homeGap;
+    final cover = Hero(
+      tag: ('featured', book.id),
+      child: BookCover(session, book, d.homeWidth / .704, lifted: true),
+    );
+    final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        margin,
-        0,
-        tv ? 210 * scale : margin,
-        tv ? 0 : 16,
+        16,
+        d.mobile && !d.short ? 56 : space,
+        16,
+        space + 6,
       ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: tv
-              ? 604 * scale
-              : web
-              ? 482
-              : 385,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
+      child: Column(
+        children: [
+          _MovingCover(art),
+          gap(space),
+          _BookIntroduction(book, d.homeTitle),
+          gap(space),
+          _HomeButtons(session, book, read, details, resume),
+          if (passage != null && !d.mobile)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: d.couch ? 950 : 640),
               child: Padding(
-                padding: EdgeInsets.only(top: math.max(12, copyTop)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    intro,
-                    gap(
-                      tv
-                          ? 32
-                          : passage != null
-                          ? 30
-                          : 24,
-                    ),
-                    controls,
-                  ],
+                padding: EdgeInsets.only(top: space),
+                child: Semantics(
+                  label: source == null
+                      ? context.words.libraryHomeWhereLeftOff
+                      : context.words.libraryHomeWhereLeftOffChapter(source),
+                  child: text(
+                    passage!,
+                    d.couch ? 23 : 15,
+                    lines: 2,
+                    align: TextAlign.center,
+                    book: true,
+                    color: muted,
+                  ),
                 ),
               ),
             ),
-            gap(tv ? 80 * scale : 32),
-            Padding(
-              padding: EdgeInsets.only(top: math.max(0, artTop)),
-              child: art,
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -196,15 +107,13 @@ class _MovingCover extends StatelessWidget {
 }
 
 class _BookIntroduction extends StatelessWidget {
-  const _BookIntroduction(this.book, this.size, this.passage, this.source);
+  const _BookIntroduction(this.book, this.size);
   final CatalogBook book;
   final double size;
-  final String? passage;
-  final int? source;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final centered = d.mobile && !d.short;
+
     final words = context.words;
     final minutes = StyleScope.pace(
       context,
@@ -222,11 +131,8 @@ class _BookIntroduction extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final narrow = d.w < 370 * MediaQuery.textScalerOf(context).scale(1);
+    final caption = [?book.author, ?position].join('  ·  ');
     return Column(
-      crossAxisAlignment: centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
@@ -235,95 +141,24 @@ class _BookIntroduction extends StatelessWidget {
             book.title,
             size,
             book: true,
-            lines: 2,
-            align: centered ? TextAlign.center : TextAlign.start,
-            height: 1.02,
+            tracking: -.6,
+            lines: d.short ? 1 : 2,
+            height: 1.09,
+            align: TextAlign.center,
           ),
         ),
-        if (book.author case final author?) ...[
-          gap(d.mobile ? 10 : 14),
+        if (caption.isNotEmpty && !d.short) ...[
+          gap(d.homeGap * .42),
           text(
-            author,
+            caption,
             d.couch
-                ? 32
+                ? 27
                 : d.mobile
-                ? 16
+                ? 15
                 : 18,
             lines: 1,
-          ),
-        ],
-        if (position != null) ...[
-          gap(
-            d.couch
-                ? 22
-                : d.mobile
-                ? 10
-                : 15,
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: d.couch
-                    ? 150
-                    : narrow
-                    ? 48
-                    : 88,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    minHeight: d.couch ? 6 : 3,
-                    value: book.percent / 100,
-                    backgroundColor: Tones.of(
-                      context,
-                    ).ink.withValues(alpha: .22),
-                    color: Tones.of(context).ink,
-                  ),
-                ),
-              ),
-              gap(10),
-              Flexible(child: text(position, d.couch ? 24 : 15, lines: 2)),
-            ],
-          ),
-        ],
-        if (passage != null && !d.mobile) ...[
-          gap(18),
-          Container(
-            constraints: BoxConstraints(maxWidth: d.couch ? 700 : 459),
-            padding: EdgeInsets.only(left: d.couch ? 22 : 16),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  width: d.couch ? 3 : 2,
-                  color: Tones.of(context).ink.withValues(alpha: .32),
-                ),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  passage!,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: type(
-                    d.couch ? 34 : 22,
-                    book: true,
-                    color: Tones.of(context).ink,
-                    height: 1.35,
-                  ).copyWith(fontStyle: FontStyle.italic),
-                ),
-                gap(6),
-                text(
-                  source == null
-                      ? words.libraryHomeWhereLeftOff
-                      : words.libraryHomeWhereLeftOffChapter(source),
-                  d.couch ? 24 : 13,
-                  color: muted,
-                  lines: 1,
-                ),
-              ],
-            ),
+            color: muted,
+            align: TextAlign.center,
           ),
         ],
       ],
@@ -402,6 +237,7 @@ class _HomeButtons extends StatelessWidget {
     }
     return Wrap(
       spacing: d.couch ? 20 : 12,
+      alignment: WrapAlignment.center,
       runSpacing: 12,
       children: [primary, about],
     );

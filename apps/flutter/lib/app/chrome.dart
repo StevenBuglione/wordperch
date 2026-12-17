@@ -1,4 +1,4 @@
-import '../ui/wp_glyph.dart';
+import '../ui/tab_face.dart';
 import '../features/accounts/profile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -134,76 +134,21 @@ class _Tabs extends StatelessWidget {
               branch.label,
               () => context.read<AppNavigation>().select(branch),
               d.mobile
-                  ? _TabIcon(branch, active == branch, d.short)
-                  : _TabText(d, branch, active == branch),
+                  ? TabIcon(
+                      switch (branch) {
+                        Branch.home => Icons.home_outlined,
+                        Branch.library => Icons.auto_stories_outlined,
+                        Branch.ask => Icons.chat_bubble_outline_rounded,
+                        Branch.notes => Icons.edit_note_rounded,
+                      },
+                      active == branch,
+                      d.short,
+                    )
+                  : TabText(d, branch.label, active == branch),
             ),
           ),
         ),
     ],
-  );
-}
-
-class _TabIcon extends StatelessWidget {
-  const _TabIcon(this.branch, this.selected, this.short);
-  final Branch branch;
-  final bool selected, short;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: short ? 56 : 68,
-    height: 42,
-    decoration: pane(
-      fill: selected ? const Color(0x15f5f5f7) : Colors.transparent,
-    ),
-    child: WpGlyph(
-      switch (branch) {
-        Branch.home => Icons.home_outlined,
-        Branch.library => Icons.auto_stories_outlined,
-        Branch.ask => Icons.chat_bubble_outline_rounded,
-        Branch.notes => Icons.edit_note_rounded,
-      },
-      size: 22,
-      color: selected ? white : const Color(0xffa1a1a6),
-    ),
-  );
-}
-
-class _TabText extends StatelessWidget {
-  const _TabText(this.d, this.branch, this.selected);
-  final Display d;
-  final Branch branch;
-  final bool selected;
-  @override
-  Widget build(BuildContext context) => Container(
-    height: d.couch ? 60 : 46,
-    padding: EdgeInsets.symmetric(
-      horizontal: d.couch
-          ? 37
-          : d.narrow
-          ? 12
-          : 21.5,
-    ),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Spacer(),
-        text(
-          branch.label,
-          d.couch
-              ? 26
-              : d.narrow
-              ? 15
-              : 17,
-          weight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: selected ? white : muted,
-        ),
-        const Spacer(),
-        Container(
-          width: d.couch ? 36 : 24,
-          height: d.couch ? 4 : 2,
-          color: selected ? gold : Colors.transparent,
-        ),
-      ],
-    ),
   );
 }
 

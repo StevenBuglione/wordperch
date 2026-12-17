@@ -1,4 +1,5 @@
-import 'notes/strip.dart';
+import '../kit.dart';
+import '../ui/browse_layout.dart';
 import 'i18n/language.dart';
 import 'package:flutter/material.dart';
 import 'components.dart';
@@ -46,24 +47,41 @@ class NotebookViews extends StatelessWidget {
                   side,
                   d.short ? 0 : 10,
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: SizedBox(
-                    width: d.mobile
-                        ? double.infinity
-                        : tv
-                        ? 440
-                        : 340,
-                    child: NoteStrip(
-                      [
-                        context.words.notesKindNotes,
-                        context.words.notesKindHighlights,
-                      ],
-                      highlights ? 1 : 0,
-                      (i) => switchTo(i == 1),
-                      lastFocus: highlightsFocus,
-                    ),
-                  ),
+                child: Row(
+                  spacing: tv ? 42 : 22,
+                  children: [
+                    for (final value in [false, true])
+                      Flexible(
+                        child: Semantics(
+                          selected: value == highlights,
+                          header: value == highlights,
+                          child: Press(
+                            value
+                                ? context.words.notesKindHighlights
+                                : context.words.notesKindNotes,
+                            () => switchTo(value),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: tv ? 68 : 44,
+                              ),
+                              child: Center(
+                                widthFactor: 1,
+                                child: text(
+                                  value
+                                      ? context.words.notesKindHighlights
+                                      : context.words.notesKindNotes,
+                                  value == highlights ? d.titleSize : d.meta,
+                                  book: value == highlights,
+                                  color: value == highlights ? white : muted,
+                                  lines: 1,
+                                ),
+                              ),
+                            ),
+                            focusNode: value ? highlightsFocus : null,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

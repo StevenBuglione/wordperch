@@ -3,7 +3,6 @@ import 'focus/frame.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/catalog.dart';
-import '../kit.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'library_session.dart';
@@ -22,6 +21,7 @@ class ReadingFrame extends StatelessWidget {
     required this.controls,
     required this.busy,
     required this.page,
+    required this.dock,
     super.key,
   });
   final ReadingSession r;
@@ -31,6 +31,7 @@ class ReadingFrame extends StatelessWidget {
   final VoidCallback close, escape, find;
   final bool controls, busy;
   final Widget? page;
+  final Widget dock;
 
   @override
   Widget build(BuildContext context) {
@@ -85,12 +86,19 @@ class ReadingFrame extends StatelessWidget {
       child: Focus(
         autofocus: !d.couch || r.focus,
         child: ColoredBox(
-          color: r.focus ? base : pageColor(r),
+          color: r.focus ? Colors.black : pageColor(r),
           child: SafeArea(
             child: r.focus && d.couch
                 ? RemotePlayer(session, book, r)
                 : r.focus
-                ? FocusFrame(session, book, r, close: close, busy: busy)
+                ? FocusFrame(
+                    session,
+                    book,
+                    r,
+                    close: close,
+                    busy: busy,
+                    dock: dock,
+                  )
                 : page!,
           ),
         ),

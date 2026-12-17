@@ -1,3 +1,5 @@
+import 'artwork.dart';
+import 'chat/pick_book.dart';
 import 'i18n/language.dart';
 import '../domain/reading_question.dart';
 import 'chat/message.dart';
@@ -137,6 +139,26 @@ class _AskPage extends State<AskPage> {
     }
   }
 
+  Future<void> pickBook() async {
+    if (_dialog ||
+        controller.busy ||
+        controller.thread != null ||
+        widget.origin != null) {
+      return;
+    }
+    _dialog = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      final book = await showPage<CatalogBook>(
+        context,
+        ChatBookPicker(widget.session),
+      );
+      if (mounted && book != null) controller.selectBook(book);
+    } finally {
+      _dialog = false;
+    }
+  }
+
   Future<void> send([String? prompt]) async {
     if (_dialog ||
         controller.busy ||
@@ -180,11 +202,17 @@ class _AskPage extends State<AskPage> {
                       vertical: tight ? 0 : 8,
                     );
               final unavailable = widget.thread != null && m.thread == null;
-              return Padding(
+              final freeContext =
+                  widget.origin == null &&
+                  m.thread == null &&
+                  widget.thread == null;
+              final conversation =
+                  widget.paneHeader != null && widget.origin == null;
+              final content = Padding(
                 padding: insets,
                 child: Column(
                   children: [
-                    if (widget.paneHeader != null)
+                    if (widget.paneHeader != null && (!conversation || !tight))
                       widget.paneHeader!(title)
                     else if (widget.header && (!tight || unavailable))
                       Padding(
@@ -240,7 +268,12 @@ class _AskPage extends State<AskPage> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 760),
                               child: m.messages.isEmpty && !m.responding
-                                  ? _EmptyChat(m, tv)
+                                  ? _EmptyChat(
+                                      m,
+                                      tv,
+                                      session: widget.session,
+                                      choose: freeContext ? pickBook : null,
+                                    )
                                   : Transcript(m, send),
                             ),
                           ),
@@ -263,12 +296,27 @@ class _AskPage extends State<AskPage> {
                                           : 100))
                                   .clamp(54.0, 410.0),
                         ),
-                        child: ChatComposer(m, models: models, send: send),
+                        child: ChatComposer(
+                          m,
+                          models: models,
+                          send: send,
+                          pick: freeContext ? pickBook : null,
+                        ),
                       ),
                     ],
                   ],
                 ),
               );
+              if (conversation) {
+                final showCover = m.messages.isEmpty && m.bookContext != null;
+                return BookLight(
+                  widget.session,
+                  showCover ? m.book : null,
+                  content,
+                  dim: .45,
+                );
+              }
+              return content;
             },
           );
         },
@@ -278,7 +326,9 @@ class _AskPage extends State<AskPage> {
 }
 
 class _EmptyChat extends StatelessWidget {
-  const _EmptyChat(this.chat, this.tv);
+  const _EmptyChat(this.chat, this.tv, {required this.session, this.choose});
+  final LibrarySession session;
+  final VoidCallback? choose;
   final AskController chat;
   final bool tv;
   @override
@@ -289,23 +339,106 @@ class _EmptyChat extends StatelessWidget {
         : book == null
         ? 'Ask about your books'
         : 'Ask about $book';
-    return ListView(
-      padding: EdgeInsets.fromLTRB(8, tv ? 52 : 36, 8, 12),
-      children: [
-        if (chat.selection?['quote'] case final String quote) ...[
-          SelectionQuote(quote),
-          gap(10),
-        ],
-        text(title, tv ? 40 : 24, bold: true, book: true),
-        gap(10),
-        text(
-          book == null
-              ? context.words.aiEmptyAnyNote
-              : context.words.aiEmptyBookNote,
-          tv ? 24 : 15,
-          color: muted,
+    final d = displayOf(context);
+    final selected = chat.bookContext == null ? null : chat.book;
+    final showArt = selected != null && choose != null && !d.short;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (chat.selection?['quote'] case final String quote) ...[
+              SelectionQuote(quote),
+              gap(10),
+            ],
+            if (showArt) ...[
+              Press(
+                context.words.notesChooseBook,
+                choose!,
+                BookCover(
+                  session,
+                  selected,
+                  tv
+                      ? 232
+                      : d.mobile
+                      ? 130
+                      : 180,
+                  lifted: true,
+                ),
+                radius: 10,
+              ),
+              gap(tv ? 24 : 18),
+            ],
+            text(
+              title,
+              tv
+                  ? 52
+                  : d.mobile
+                  ? 28
+                  : 38,
+              book: true,
+              align: TextAlign.center,
+              height: 1.12,
+              lines: 3,
+            ),
+            if (!d.short) ...[
+              gap(10),
+              text(
+                book == null
+                    ? context.words.aiEmptyAnyNote
+                    : context.words.aiEmptyBookNote,
+                tv ? 24 : 16,
+                color: muted,
+                align: TextAlign.center,
+              ),
+              if (choose != null && selected == null)
+                FutureBuilder(
+                  future: session.home,
+                  builder: (context, s) {
+                    final candidate = s.data?.askBook;
+                    if (candidate == null) return const SizedBox.shrink();
+                    return Padding(
+                      padding: EdgeInsets.only(top: tv ? 36 : 24),
+                      child: Press(
+                        context.words.aiAskAboutBook(candidate.title),
+                        () => chat.selectBook(candidate),
+                        Container(
+                          decoration: pane(radius: 18),
+                          padding: const EdgeInsets.all(10),
+                          constraints: BoxConstraints(maxWidth: tv ? 520 : 360),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              BookCover(session, candidate, tv ? 96 : 58),
+                              gap(14),
+                              Flexible(
+                                child: text(
+                                  candidate.title,
+                                  tv ? 25 : 16,
+                                  lines: 2,
+                                  bold: true,
+                                ),
+                              ),
+                              gap(12),
+                              Icon(
+                                Icons.add_rounded,
+                                size: tv ? 30 : 21,
+                                color: Tones.of(context).secondary,
+                              ),
+                              gap(6),
+                            ],
+                          ),
+                        ),
+                        radius: 18,
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 }

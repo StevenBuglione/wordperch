@@ -6,6 +6,7 @@ import '../components.dart';
 class NoteWorkspace extends StatelessWidget {
   const NoteWorkspace({
     required this.single,
+    required this.hideList,
     required this.split,
     required this.toolbar,
     required this.empty,
@@ -13,7 +14,7 @@ class NoteWorkspace extends StatelessWidget {
     required this.detail,
     super.key,
   });
-  final bool single, split;
+  final bool single, split, hideList;
   final Widget toolbar, browse, detail;
   final Widget? empty;
   @override
@@ -64,14 +65,44 @@ class NoteWorkspace extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (!single)
-                              Expanded(flex: tv ? 94 : 88, child: browse),
-                            if (split) gap(tv ? 52 : 30),
+                            if (split && !tv)
+                              ExcludeFocus(
+                                excluding: hideList,
+                                child: Offstage(
+                                  offstage: hideList,
+                                  child: SizedBox(
+                                    width: (box.maxWidth * .33).clamp(
+                                      304.0,
+                                      396.0,
+                                    ),
+                                    child: browse,
+                                  ),
+                                ),
+                              )
+                            else if (!single)
+                              Expanded(flex: 94, child: browse),
+                            if (split && !hideList)
+                              if (tv)
+                                gap(52)
+                              else
+                                VerticalDivider(
+                                  width: 40,
+                                  thickness: 1,
+                                  color: Tones.of(c).ink.withValues(alpha: .10),
+                                ),
                             if (single || split)
                               Expanded(
                                 key: const ValueKey('detail'),
                                 flex: 123,
-                                child: detail,
+                                child: Align(
+                                  alignment: Alignment.topCenter,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: tv ? double.infinity : 856,
+                                    ),
+                                    child: SizedBox.expand(child: detail),
+                                  ),
+                                ),
                               ),
                           ],
                         ),

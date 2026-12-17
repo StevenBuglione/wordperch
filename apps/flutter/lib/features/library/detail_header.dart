@@ -1,3 +1,4 @@
+import '../../ui/cover_layout.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -16,25 +17,9 @@ class DetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = d.wide || d.short;
-    final h =
-        d.h *
-        (d.short
-            ? .4
-            : wide
-            ? .415
-            : d.split
-            ? .375
-            : .322);
+    final h = d.detailHeight;
     final w = e.audio ? h : h * (e.id == 0 ? .71 : .68);
-    final top =
-        d.top +
-        (d.couch
-            ? 34
-            : d.short
-            ? 18
-            : wide
-            ? 47
-            : 64);
+    final top = d.detailTop;
     final cover = Hero(
       tag: e.audio ? 'recording-${e.id}' : e.id,
       child: e.audio ? Album(e.id, w) : Jacket(e.id, w),

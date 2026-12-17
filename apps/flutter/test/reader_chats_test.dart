@@ -44,6 +44,46 @@ void main() {
     );
   });
   for (final d in Display.values) {
+    testWidgets(
+      'Ask keeps a private draft across book and history changes on ${d.name}',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(d.w, d.h);
+        addTearDown(t.view.reset);
+        final writes = <String>[];
+        final api = fixture(
+          tv: d.couch,
+          intercept: (r) async {
+            if (r.url.path.contains('/ai/') && r.method != 'GET') {
+              writes.add(r.url.path);
+            }
+            return null;
+          },
+        );
+        await t.pumpWidget(ReaderApplication(api));
+        await t.pumpAndSettle();
+        await click(t, 'Ask');
+        if (!d.couch) {
+          await t.enterText(find.byType(TextField).last, 'Which river?');
+          await t.pumpAndSettle();
+        }
+        await click(t, 'Choose a book');
+        await click(t, 'The Lantern');
+        final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 1';
+        expect(find.text(label), findsOneWidget);
+        await click(t, 'Chats');
+        await click(t, 'Close');
+        await click(t, 'Library');
+        await click(t, 'Ask');
+        expect(find.text(label), findsOneWidget);
+        await t.tap(find.byTooltip('Don’t include $label'));
+        await t.pumpAndSettle();
+        expect(find.text(label), findsNothing);
+        if (!d.couch) expect(find.text('Which river?'), findsOneWidget);
+        expect(writes, isEmpty);
+      },
+    );
+
     testWidgets('reopen, review scope and return to Chats on ${d.name}', (
       t,
     ) async {
@@ -104,6 +144,8 @@ void main() {
       );
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
+      await click(t, 'Ask');
+      expect(button('Send'), d.couch ? findsNothing : findsOneWidget);
       await click(t, 'Chats');
       expect(
         button('More for The crossing'),

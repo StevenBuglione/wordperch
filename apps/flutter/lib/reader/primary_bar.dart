@@ -1,3 +1,4 @@
+import '../ui/tab_face.dart';
 import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../domain/personalization.dart';
@@ -36,80 +37,47 @@ class PrimaryBar extends StatelessWidget {
         : tabs.contains(selected)
         ? selected
         : Destination.library;
-    final labels = prefs.enabled('labels');
+    final labels = prefs.enabled('labels', fallback: !d.mobile);
     final tones = Tones.of(context);
     Widget item(Destination dest, {bool tight = false}) {
       final on = dest == current;
       final title = dest.title(context.words);
-      final size = d.couch ? 25.0 : 16.0;
-      final small = d.mobile;
-      final showText = labels && !tight;
-      final ink = on ? white : muted;
+      final face = d.mobile && labels
+          ? SizedBox(
+              height: 54,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  WpGlyph(
+                    dest.icon,
+                    size: 21,
+                    color: on ? tones.ink : tones.secondary,
+                  ),
+                  gap(3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: text(
+                      title,
+                      12,
+                      color: on ? white : muted,
+                      bold: on,
+                      lines: 1,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : !d.mobile && labels && !tight
+          ? TabText(d, title, on)
+          : TabIcon(dest.icon, on, d.short);
       return Semantics(
         selected: on,
         child: Press(
           title,
           () => select(dest),
-          AnimatedContainer(
-            duration: motion(context, 210),
-            curve: curve,
-            alignment: Alignment.center,
-            width: small
-                ? null
-                : d.couch
-                ? (showText ? 148 : 86)
-                : !showText
-                ? 48
-                : d.w < 840
-                ? 80
-                : 102,
-            height: small
-                ? (labels ? 54 : 46)
-                : d.couch
-                ? 64
-                : 46,
-            padding: EdgeInsets.symmetric(horizontal: small ? 1 : 4),
-            decoration: pane(
-              fill: on
-                  ? tones.ink.withValues(
-                      alpha: AccessScope.opaque(context) ? 0.25 : 0.17,
-                    )
-                  : Colors.transparent,
-            ),
-            child: small
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      WpGlyph(
-                        dest.icon,
-                        size: labels ? 21 : 23,
-                        color: tones.resolve(ink),
-                      ),
-                      if (labels) ...[
-                        gap(3),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: text(
-                            title,
-                            d.short || d.w < 356 ? 11 : 12,
-                            color: ink,
-                            bold: on,
-                            lines: 1,
-                          ),
-                        ),
-                      ],
-                    ],
-                  )
-                : showText
-                ? FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: text(title, size, bold: on, color: ink, lines: 1),
-                  )
-                : WpGlyph(
-                    dest.icon,
-                    size: d.couch ? 30 : 22,
-                    color: tones.resolve(ink),
-                  ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: face,
           ),
           first: d.couch && on,
           focusNode: !d.couch
@@ -123,26 +91,15 @@ class PrimaryBar extends StatelessWidget {
       );
     }
 
-    Widget shell(Widget child) => DecoratedBox(
-      decoration: pane(
-        fill: AccessScope.opaque(context)
-            ? tones.raised
-            : Color.alphaBlend(tones.ink.withValues(alpha: .075), tones.canvas),
-        line: tones.ink.withValues(alpha: .25),
-      ),
-      child: Padding(padding: const EdgeInsets.all(5), child: child),
-    );
     if (d.short) {
       return Center(
         child: SingleChildScrollView(
           child: SizedBox(
-            width: 70,
-            child: shell(
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [for (final tab in tabs) item(tab)],
-              ),
+            width: 68,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [for (final tab in tabs) item(tab)],
             ),
           ),
         ),
@@ -150,21 +107,18 @@ class PrimaryBar extends StatelessWidget {
     }
     if (d.mobile) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 436),
-          child: shell(
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ?resume,
-                Row(
-                  children: [
-                    for (final tab in tabs) Expanded(child: item(tab)),
-                  ],
-                ),
-              ],
-            ),
+          constraints: const BoxConstraints(maxWidth: 376),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ?resume,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [for (final tab in tabs) Flexible(child: item(tab))],
+              ),
+            ],
           ),
         ),
       );
@@ -176,14 +130,12 @@ class PrimaryBar extends StatelessWidget {
             (d.w < 620 || MediaQuery.textScalerOf(context).scale(1) > 1.4);
         return FittedBox(
           fit: BoxFit.scaleDown,
-          child: shell(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final tab in tabs) item(tab, tight: tight),
-                ?ask,
-              ],
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final tab in tabs) item(tab, tight: tight),
+              ?ask,
+            ],
           ),
         );
       },

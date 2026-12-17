@@ -1,3 +1,4 @@
+import 'reading_dock.dart';
 import 'tv_page.dart';
 import 'focus/next.dart';
 import 'xray.dart';
@@ -60,9 +61,14 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late Future<ReadingSession> opened;
   late final talkAccount = voiceAccount(widget.session);
   TvPlaces? tvPlaces;
-  bool busy = false, controls = false;
+  bool busy = false, controls = false, showModes = false;
   void hide() {
-    if (mounted && controls) setState(() => controls = false);
+    if (mounted && controls) {
+      setState(() {
+        controls = false;
+        showModes = false;
+      });
+    }
   }
 
   void reveal() {
@@ -400,8 +406,33 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   final canAsk =
                       widget.session.reader.canAsk && !widget.session.offline;
                   void ask() {
+                    r.stopVoice?.call();
                     r.pause();
                     askFromReading(c, widget.session, widget.book);
+                  }
+
+                  void showContents() => chapters(
+                    context,
+                    r,
+                    places,
+                    load,
+                    offline: widget.session.offline,
+                  );
+                  Widget dock() {
+                    final tools = ReadingTools(widget.session, widget.book, r);
+                    void paused(VoidCallback open) {
+                      r.stopVoice?.call();
+                      r.pause();
+                      open();
+                    }
+
+                    return ReadingDock(
+                      r,
+                      contents: () => paused(showContents),
+                      ask: canAsk ? ask : null,
+                      xray: canAsk ? () => paused(() => tools.xray(c)) : null,
+                      chooseMode: () => paused(() => tools.mode(c)),
+                    );
                   }
 
                   if (r.listening) {
@@ -411,11 +442,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                         widget.session,
                         widget.book,
                         close,
-                        () => ReadingTools(
-                          widget.session,
-                          widget.book,
-                          r,
-                        ).mode(context),
+                        dock(),
                       ),
                     );
                   }
@@ -470,13 +497,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     findInBook(context, r, widget.book.id);
                   }
 
-                  void showContents() => chapters(
-                    context,
-                    r,
-                    places,
-                    load,
-                    offline: widget.session.offline,
-                  );
                   Widget page() => Stack(
                     fit: StackFit.expand,
                     children: [
@@ -515,6 +535,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                           places,
                           expanded: controls,
                           reveal: reveal,
+                          switchModes: () {
+                            showModes = true;
+                            reveal();
+                          },
+                          showModes: showModes,
                           hide: hide,
                           back: close,
                           find: find,
@@ -551,6 +576,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     close: close,
                     find: find,
                     controls: controls,
+                    dock: dock(),
                     busy: busy,
                     page: pageMode ? page() : null,
                     escape: () {

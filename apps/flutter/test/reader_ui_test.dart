@@ -390,11 +390,14 @@ void main() {
       expect(button('Play').hitTestable(), findsOneWidget);
       await click(t, 'Close book');
       await click(t, 'Back');
+      await click(t, 'Ask');
+      expect(button('Send'), findsOneWidget);
       await click(t, 'Chats');
       expect(find.text('No chats yet'), findsOneWidget);
       await click(t, 'New chat');
       expect(button('Send'), findsOneWidget);
       await click(t, 'Back');
+      await click(t, 'Close');
       await click(t, 'Notebook');
       expect(find.text('Keep a passage'), findsOneWidget);
       await t.pumpWidget(const SizedBox());

@@ -136,7 +136,8 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    for (var i = 0; i < 5; i++) {
+    // Home → Library → Ask → Notebook.
+    for (var i = 0; i < 3; i++) {
       await press(LogicalKeyboardKey.arrowRight);
     }
     await press(LogicalKeyboardKey.select);

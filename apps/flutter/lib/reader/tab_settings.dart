@@ -22,7 +22,10 @@ class TabSettings extends StatelessWidget {
     void save(String key, Object value) =>
         style.change((s) => s.setChrome(s.chrome.change(key, value)));
     Widget toggle(String field, String label) => SwitchListTile(
-      value: prefs.enabled(field),
+      value: prefs.enabled(
+        field,
+        fallback: field != 'libraryTabs' && (field != 'labels' || !phone),
+      ),
       title: Text(label),
       onChanged: (v) => save(field, v),
     );

@@ -55,7 +55,8 @@ class Personalization {
   List<String> tabs({required bool phone, required bool chats}) => [
     for (final item in order)
       if (switch (item) {
-        'series' || 'authors' => !phone && enabled('libraryTabs'),
+        'series' ||
+        'authors' => !phone && enabled('libraryTabs', fallback: false),
         'chats' => chats,
         _ => true,
       })

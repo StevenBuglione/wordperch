@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import '../../data/conversations.dart';
+import '../../kit.dart';
+import '../ask.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import 'chats.dart';
+
+/// History is a secondary surface. Keep the active composer mounted while
+/// reading a saved conversation, changing tabs or rotating a tablet.
+class AskWorkspace extends StatelessWidget {
+  const AskWorkspace(
+    this.session, {
+    super.key,
+    required this.active,
+    required this.history,
+    required this.toggleHistory,
+    required this.onThread,
+    required this.open,
+    this.activityButton,
+  });
+  final LibrarySession session;
+  final bool active, history;
+  final ValueChanged<bool> toggleHistory;
+  final ValueChanged<String> onThread;
+  final Future<void> Function(String?) open;
+  final Widget? activityButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final inline = d.wide && !d.couch;
+    final words = context.words;
+    final width = inline
+        ? (d.w * .28).clamp(308.0, 380.0)
+        : d.couch
+        ? 690.0
+        : d.w.clamp(0.0, 480.0);
+    final duration = motion(context, 265);
+    final modal = history && !inline;
+    void toggle(bool value) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      toggleHistory(value);
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedPadding(
+          duration: duration,
+          curve: curve,
+          padding: EdgeInsets.only(left: history && inline ? width : 0),
+          child: ExcludeFocus(
+            excluding: modal,
+            child: ExcludeSemantics(
+              excluding: modal,
+              child: AskPage(
+                session,
+                onThread: onThread,
+                paneHeader: (title) => Row(
+                  children: [
+                    if (!inline || !history)
+                      circle(
+                        words.appTabChats,
+                        Icons.short_text_rounded,
+                        () => toggle(true),
+                        flat: true,
+                        size: d.couch ? 64 : 44,
+                      ),
+                    if (title != words.appTabAsk)
+                      Expanded(
+                        child: text(
+                          title,
+                          d.couch ? 28 : 16,
+                          align: TextAlign.center,
+                          lines: 1,
+                          bold: true,
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    ?activityButton,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (modal)
+          ModalBarrier(
+            color: Colors.black45,
+            onDismiss: () => toggle(false),
+            semanticsLabel: words.commonClose,
+          ),
+        if (history)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TweenAnimationBuilder<double>(
+              duration: duration,
+              curve: curve,
+              tween: Tween(begin: -1, end: 0),
+              builder: (c, x, child) => FractionalTranslation(
+                translation: Offset(x, 0),
+                child: child,
+              ),
+              child: FocusScope(
+                autofocus: !inline,
+                child: Material(
+                  color: Tones.of(context).raised,
+                  borderRadius: const BorderRadius.horizontal(
+                    right: Radius.circular(24),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SizedBox(
+                    width: width,
+                    child: Chats(
+                      Conversations(session.api, session.reader.id),
+                      feed: session.activity,
+                      active: active,
+                      close: () => toggle(false),
+                      open: open,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

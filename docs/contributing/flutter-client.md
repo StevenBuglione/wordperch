@@ -2,6 +2,23 @@
 
 Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. The [deployment checks](https://github.com/StevenBuglione/wordperch/issues/253) remain separate from merging source changes. Verify signing identities, continuity and rollback before replacing an installed client.
 
+## Connected screen review
+
+[Issue #256](https://github.com/StevenBuglione/wordperch/issues/256) tracks the interactive layouts in the connected reader. Use the reader build for this review. The Playground still uses synthetic books and scripted responses. The two entry points share the display presets, tab faces, cover geometry, library spacing and AppFlowy document surface. Keep sample session objects and scripted actions out of the reader.
+
+| Surface | What to try with a disposable account |
+| --- | --- |
+| Home and details | Open the centered cover for details. Check the chapter list and resume action against a saved position. Verify the fallback jacket on a book with no art. |
+| Library and Search | Sort a filtered shelf, search, then go back. Check that the order and scroll position survive. Search from Home should return to Home. Series and Authors also have an optional tab setting. |
+| Page, Focus and Listen | Reveal controls, switch modes, change speed, pause and reopen the book. Check X-Ray → Mentions against the reading boundary. On TV use the dedicated remote transport. |
+| Ask | With Intelligence access, open a blank draft. Attach and remove a book with the plus and close controls. Switch tabs and open history without sending. Reload a saved thread and verify its chapter boundary. |
+| Notebook | Open a note, hide and restore the list on a wide screen, edit and save, then reopen the source. On TV follow a highlight back to its page. |
+| Account | Check the existing settings, administration and sign-out paths for each role. A restricted reader must have no Ask tab or X-Ray shortcut. |
+
+An empty Ask draft does not attach the library. Only supported context can go into a request. Model, speech and voice availability still depends on the connected account, permissions, client and server. Do not use the Playground's simulated voice editor, generated media or scripted study results as evidence of a connected capability.
+
+Run the Flutter checks and the disposable server checks below. The browser scenarios in `tests/integration/flutter_reader.py`, `flutter_chats.py`, `flutter_lookup.py` and `flutter_history.py` cover the main transitions. Use `flutter_pane.py`, `flutter_study.py`, `flutter_focus.py`, `flutter_listen.py` and `flutter_voice.py` for the in-book interactions. The voice tests use fixtures. They do not qualify a live provider.
+
 ## Development container
 
 The development image in `deploy/Dockerfile` now packages the production Flutter reader. Build from the repository root. The test uses a random loopback port, a temporary database and volumes, the existing unprivileged service account and a read-only root filesystem. It requires Docker and Python Playwright with Chromium, WebKit and Firefox.

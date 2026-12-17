@@ -65,6 +65,22 @@ void main() {
   );
 
   for (final d in Display.values) {
+    testWidgets('Home search returns to the same hero on ${d.name}', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture(tv: d.couch)));
+      await t.pumpAndSettle();
+      await click(t, 'Search');
+      expect(button('Continue reading'), findsNothing);
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Back');
+      }
+      expect(button('Continue reading'), findsOneWidget);
+    });
     testWidgets('${d.name} catalogue status, sorting and search return', (
       t,
     ) async {
@@ -153,6 +169,7 @@ void main() {
       await click(t, 'Library');
       expect(find.byType(TextField), findsNothing);
       expect(button('A winter lantern'), findsOneWidget);
+      expect(find.byTooltip('Sort by Title'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }

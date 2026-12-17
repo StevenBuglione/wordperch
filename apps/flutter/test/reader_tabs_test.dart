@@ -78,7 +78,7 @@ void main() {
       final storage = {
         'welcomed': '1',
         Personalization.key:
-            '{"start":"library","compactNotes":true,"playerProgress":true}',
+            '{"start":"library","libraryTabs":true,"compactNotes":true,"playerProgress":true}',
       };
       final style = await stored(storage);
       await t.pumpWidget(ReaderApplication(fixture(), style: style));

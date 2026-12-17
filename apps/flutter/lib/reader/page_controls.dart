@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'page_heading.dart';
-import 'page_modes.dart';
+import 'reading_dock.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'display_options.dart';
@@ -25,6 +25,8 @@ class PageControls extends StatelessWidget {
     this.r,
     this.places, {
     required this.expanded,
+    required this.showModes,
+    required this.switchModes,
     required this.hide,
     required this.reveal,
     required this.back,
@@ -42,7 +44,8 @@ class PageControls extends StatelessWidget {
   final CatalogBook book;
   final ReadingSession r;
   final Places places;
-  final bool expanded;
+  final bool expanded, showModes;
+  final VoidCallback switchModes;
   final VoidCallback hide, reveal, back, find, contents;
   final VoidCallback? ask, about, notebook;
   final Future<String?> account;
@@ -64,12 +67,6 @@ class PageControls extends StatelessWidget {
           }
         },
       ),
-      if (session.reader.canAsk)
-        (
-          Icons.auto_awesome_outlined,
-          words.settingsXray,
-          () => ReadingTools(session, book, r).xray(context),
-        ),
       if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
       if (about != null)
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
@@ -155,8 +152,6 @@ class PageControls extends StatelessWidget {
         short ||
         d.h < 620 ||
         settings?.enabled('compactPlayer', fallback: false) == true;
-    final stacked = d.w < 520 || !short && d.h > d.w && d.w < 820;
-    final below = stacked && !short;
     final margin = short
         ? 22.0
         : compact
@@ -164,14 +159,23 @@ class PageControls extends StatelessWidget {
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
     final background = Tones.of(context).canvas;
-    final actions = PageActions(
-      ask: ask,
-      account: account,
-      hide: hide,
-      contents: contents,
-      talk: talk,
-      below: below,
-      slim: slim,
+    final actions = FutureBuilder<String?>(
+      future: ask == null ? null : account,
+      // Hiding the dock disposes this builder. X-Ray must return mentions
+      // and Ask to the longer-lived page context.
+      builder: (_, s) => ReadingDock(
+        r,
+        contents: () => open(contents),
+        xray: !session.reader.canAsk
+            ? null
+            : () => open(() => ReadingTools(session, book, r).xray(context)),
+        ask: ask == null ? null : () => open(ask!),
+        talk: s.data == null || ask == null
+            ? null
+            : () => open(() => talk(s.data!)),
+        close: hide,
+        initiallyChoosing: showModes,
+      ),
     );
     final top = (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
       58.0,
@@ -212,7 +216,7 @@ class PageControls extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
-              child: PageTimeline(r, showLabel: progress, open: reveal),
+              child: PageTimeline(r, showLabel: progress, open: switchModes),
             ),
           ),
         ] else
@@ -251,7 +255,7 @@ class PageControls extends StatelessWidget {
                           upper,
                           upper * 1.6,
                           .44,
-                          stacked && !slim ? 0.68 : 0.76,
+                          compact && !slim ? 0.68 : 0.76,
                           1,
                         ],
                       ),
@@ -272,7 +276,7 @@ class PageControls extends StatelessWidget {
                           PageIcon.chevronLeft,
                           back,
                         ),
-                        Expanded(child: PageModes(r, hide)),
+                        const Spacer(),
                         pageButton(
                           words.readerChromeMore,
                           PageIcon.ellipsis,
@@ -316,18 +320,6 @@ class PageControls extends StatelessWidget {
                                       quiet: false,
                                     ),
                                   ),
-                                  if (!below) ...[
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.centerRight,
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: actions,
-                                        ),
-                                      ),
-                                    ),
-                                    gap(12),
-                                  ],
                                   display(quiet: false),
                                 ],
                               ),
@@ -337,7 +329,8 @@ class PageControls extends StatelessWidget {
                                 toggleInfo: toggle,
                                 hideInfo: hideInfo,
                               ),
-                              if (below) ...[gap(slim ? 6 : 16), actions],
+                              gap(slim ? 4 : 10),
+                              actions,
                             ],
                           ),
                         ),

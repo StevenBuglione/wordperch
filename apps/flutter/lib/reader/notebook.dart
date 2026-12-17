@@ -56,6 +56,7 @@ class NotebookPageState extends State<NotebookPage> {
   final search = TextEditingController();
   final find = FocusNode(debugLabel: 'Find notes');
   String? selected;
+  bool hideList = false;
   bool _inspect = false;
   Set<String>? chosen;
   void choose(Json item) {
@@ -428,6 +429,7 @@ class NotebookPageState extends State<NotebookPage> {
       final focus = selectedItem ?? (split ? list.firstOrNull : null);
       final detail = split || (expanded && selectedItem != null);
       final single = !split && detail;
+      final collapsible = split && !tv && chosen == null && focus != null;
       updateChrome(single);
       final empty =
           index.catalog.entries.isEmpty &&
@@ -472,10 +474,15 @@ class NotebookPageState extends State<NotebookPage> {
             const SingleActivator(LogicalKeyboardKey.escape): back,
         },
         child: NoteWorkspace(
+          hideList: collapsible && hideList,
           split: split,
           single: single,
           toolbar: NotesToolbar(
             index,
+            hideList: hideList,
+            toggleList: collapsible
+                ? () => setState(() => hideList = !hideList)
+                : null,
             create: display || tv ? null : createNote,
             tool: tool,
             chosen: chosen?.length,

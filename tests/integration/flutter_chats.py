@@ -23,7 +23,13 @@ def verify(engine, width, height):
         try:
             click(page, "Close book")
             click(page, "Back")
+            click(page, "Ask")
+            expect(page).to_have_url(re.compile("#/ask$"))
+            page.reload()
+            accessible(page)
+            expect(button(page, "Send")).to_be_visible()
             click(page, "Chats")
+            expect(page).to_have_url(re.compile("#/chats$"))
             saved = page.get_by_role("button", name=re.compile("^Ferry crossing, Ask"))
             expect(saved).to_be_visible()
             click(page, "More for " + title)

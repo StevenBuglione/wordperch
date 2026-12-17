@@ -78,26 +78,8 @@ class NoteDetail extends StatelessWidget {
       related: related,
       split: split,
     );
-    final paper = split ? t.raised : t.canvas;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color.alphaBlend(t.ink.withValues(alpha: .045), paper),
-            paper,
-          ],
-        ),
-        borderRadius: BorderRadius.circular(
-          tv
-              ? 36
-              : split
-              ? 28
-              : 0,
-        ),
-        border: split ? Border.all(color: t.ink.withValues(alpha: .075)) : null,
-      ),
+    return ColoredBox(
+      color: t.canvas,
       child: LayoutBuilder(
         builder: (context, box) {
           final tiny = box.maxHeight < 120;

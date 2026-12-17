@@ -4,10 +4,10 @@ import 'i18n/language.dart';
 
 enum Destination {
   home('home', Icons.home_outlined),
-  library('library', Icons.menu_book_outlined),
+  library('library', Icons.auto_stories_outlined),
   series('series', Icons.grid_view_rounded),
   authors('authors', Icons.people_outline),
-  ask('chats', Icons.chat_bubble_outline),
+  ask('chats', Icons.chat_bubble_outline_rounded),
   notebook('notebook', Icons.edit_note_rounded);
 
   const Destination(this.id, this.icon);
@@ -18,7 +18,7 @@ enum Destination {
     Destination.library => words.appTabLibrary,
     Destination.series => words.appTabSeries,
     Destination.authors => words.appTabAuthors,
-    Destination.ask => words.appTabChats,
+    Destination.ask => words.appTabAsk,
     Destination.notebook => words.appTabNotes,
   };
   static Destination byId(String id) =>

@@ -15,6 +15,8 @@ class NotesToolbar extends StatelessWidget {
     required this.tool,
     required this.opening,
     required this.split,
+    this.hideList = false,
+    this.toggleList,
     this.inline,
     this.chosen,
     super.key,
@@ -22,7 +24,8 @@ class NotesToolbar extends StatelessWidget {
   final NotebookIndex index;
   final VoidCallback? create;
   final ValueChanged<String> tool;
-  final bool opening, split;
+  final bool opening, split, hideList;
+  final VoidCallback? toggleList;
   final Widget? inline;
   final int? chosen;
 
@@ -99,38 +102,27 @@ class NotesToolbar extends StatelessWidget {
           ? 4
           : 10,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(
-                container: true,
-                header: true,
-                child: text(
-                  w.notesTitle,
-                  tv
-                      ? 54
-                      : d.short
-                      ? 26
-                      : d.mobile
-                      ? 34
-                      : 40,
-                  bold: true,
-                  lines: 1,
-                ),
-              ),
-              if (!d.short && total > 0)
-                text(
-                  total == shown
-                      ? '${w.notesEntriesCount(total, total)}  ·  $order'
-                      : w.notesEntriesShown(total, shown, total),
-                  tv ? 23 : 14,
-                  color: muted,
-                  lines: 1,
-                ),
-            ],
+        if (toggleList != null)
+          IconButton(
+            tooltip: hideList ? w.clientShowNotes : w.clientHideNotes,
+            onPressed: toggleList,
+            icon: const WpGlyph(Icons.view_sidebar_outlined),
           ),
-        ),
+        if (!d.short)
+          Expanded(
+            child: total == 0
+                ? const SizedBox.shrink()
+                : text(
+                    total != shown
+                        ? w.notesEntriesShown(total, shown, total)
+                        : d.mobile
+                        ? w.notesEntriesCount(total, total)
+                        : '${w.notesEntriesCount(total, total)}  ·  $order',
+                    tv ? 23 : 15,
+                    color: muted,
+                    lines: 1,
+                  ),
+          ),
         if (inline != null) Expanded(flex: 2, child: inline!),
         if (index.loading || opening)
           const SizedBox.square(
