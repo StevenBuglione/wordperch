@@ -29,7 +29,9 @@ class WebAppServingTest {
         val root = directory.newFolder().toPath()
         val config = WebConfig(setOf("https://example.test"), "", root)
         Files.writeString(root.resolve("index.html"), "<script src='assets/main.js'></script>")
-        assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
+        val diagnostic = assertFailsWith<IllegalArgumentException> { config.requireReaderClient() }
+        assertTrue(diagnostic.message.orEmpty().contains("tools/dev/flutter-reader"))
+        assertTrue(diagnostic.message.orEmpty().contains("apps/flutter/build/reader"))
         Files.writeString(root.resolve("index.html"), "<script src='wordperch.js'></script><!-- sw.js -->")
         Files.writeString(root.resolve("wordperch.js"), "// loader")
         Files.writeString(root.resolve("sw.js"), "// worker")
