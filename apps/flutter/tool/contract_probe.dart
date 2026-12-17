@@ -9,6 +9,8 @@ import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/data/access.dart';
 import 'package:http/http.dart' as http;
+
+import 'wire_record.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/edition.dart';
@@ -41,7 +43,7 @@ Future<void> main(List<String> args) async {
   final vault = _Memory();
   Api connect() => Api(
     server,
-    client: http.Client(),
+    client: WireRecorder(http.Client()),
     cookies: NativeSession(server.origin, vault),
   );
   var api = connect();
@@ -265,7 +267,7 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
   final vault = _Memory();
   Api connect() => Api(
     server,
-    client: http.Client(),
+    client: WireRecorder(http.Client()),
     isDisplay: true,
     cookies: NativeSession(server.origin, vault),
   );

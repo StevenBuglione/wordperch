@@ -5740,9 +5740,9 @@ final class DisplayDevice {
   };
 }
 
-extension type const DisplayDevices(Object? json) {
-  factory DisplayDevices.fromJson(Object? json) => DisplayDevices(json);
-  Object? toJson() => json;
+extension type const DisplayDevices(List<DisplayDevice> value) {
+  factory DisplayDevices.fromJson(Object? json) => DisplayDevices([for (final e in json! as List) DisplayDevice.fromJson(e as Json)]);
+  Object? toJson() => [for (final e in value) e.toJson()];
 }
 
 final class DisplayExchange {
@@ -10307,9 +10307,9 @@ final class ProviderDescriptor {
 /// an ID that is a plain number as a JSON number, so apps from before #90 keep working; send either form back.
 /// With several libraries (#186), another library's IDs are written @<key>/<id>, and a first library's ID that
 /// starts with @ is written @/<id>.
-extension type const ProviderId(Object? json) {
-  factory ProviderId.fromJson(Object? json) => ProviderId(json);
-  Object? toJson() => json;
+extension type const ProviderId(Object value) {
+  factory ProviderId.fromJson(Object? json) => ProviderId(json!);
+  Object? toJson() => value;
 }
 
 final class PublicationMetadata {

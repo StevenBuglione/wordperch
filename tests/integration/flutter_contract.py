@@ -1,7 +1,9 @@
 """Exercise the Dart repositories against the packaged Kotlin server on loopback."""
 from contextlib import contextmanager
 from pathlib import Path
+import os
 import subprocess
+import tempfile
 import signal
 
 from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
@@ -61,9 +63,15 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
 
 def run():
     root = Path(__file__).resolve().parents[2]
-    with reading_server(flutter=True) as (wp, book):
-        subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
-                       check=True, timeout=90)
+    with tempfile.TemporaryDirectory() as tmp:
+        # Record every JSON reply, then decode each with the generated client's strict models.
+        log = Path(tmp) / "wire.ndjson"
+        env = {**os.environ, "WORDPERCH_WIRE_LOG": str(log)}
+        with reading_server(flutter=True) as (wp, book):
+            subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
+                           check=True, timeout=90, env=env)
+        subprocess.run(["dart", "run", "tool/wire_check.dart", str(log)], cwd=root / "apps/flutter", check=True,
+                       timeout=120)
 
 
 if __name__ == "__main__":

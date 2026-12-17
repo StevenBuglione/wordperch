@@ -138,7 +138,23 @@ fn operations(contract: &Value) -> anyhow::Result<String> {
         }
         let _ = writeln!(out, "    Operation.{id} => Operation.{twin},");
     }
-    out.push_str("    _ => throw UnsupportedError('Unavailable on a shared display'),\n  };\n}\n");
+    out.push_str("    _ => throw UnsupportedError('Unavailable on a shared display'),\n  };\n}\n\n");
+    out.push_str(
+        "/// The operation a request was for, matched by method and path (without the server's base path).\n\
+         Operation? operationFor(String method, String path) {\n  \
+         final segments = path.split('/');\n  \
+         for (final operation in Operation.values) {\n    \
+         if (operation.method != method) continue;\n    \
+         final template = operation.path.split('/');\n    \
+         if (template.length != segments.length) continue;\n    \
+         var matches = true;\n    \
+         for (var i = 0; i < template.length && matches; i++) {\n      \
+         matches = template[i].startsWith('{') ? segments[i].isNotEmpty : template[i] == segments[i];\n    \
+         }\n    \
+         if (matches) return operation;\n  \
+         }\n  \
+         return null;\n}\n",
+    );
     Ok(out)
 }
 
@@ -415,11 +431,20 @@ impl Models<'_> {
         let mut required = BTreeSet::new();
         self.collect(schema, &mut properties, &mut required)?;
         if properties.is_empty() && schema.get("allOf").is_none() && schema.get("properties").is_none() {
-            // A shape the client keeps as JSON (a map, or an alternative of several shapes).
+            // A list, map or single value with a name of its own: a typed wrapper around it. Alternatives of
+            // several shapes stay JSON.
+            let kind = self.kind(schema, &format!("{dart}Value"))?;
             doc(&mut self.out, "", description);
             let _ = writeln!(
                 self.out,
-                "extension type const {dart}(Object? json) {{\n  factory {dart}.fromJson(Object? json) => {dart}(json);\n  Object? toJson() => json;\n}}\n"
+                "extension type const {dart}({} value) {{\n  factory {dart}.fromJson(Object? json) => {dart}({});\n  Object? toJson() => {};\n}}\n",
+                kind.dart,
+                if kind.dart == "Object" {
+                    "json!".to_owned()
+                } else {
+                    kind.decode.replace('@', "json!")
+                },
+                kind.encode.replace('@', "value"),
             );
             return Ok(());
         }
@@ -457,6 +482,13 @@ impl Models<'_> {
         self.schemas
             .get(name)
             .with_context(|| format!("unknown schema {reference}"))
+    }
+
+    /// The Dart type for a `$ref` and how to decode it from `@`.
+    fn ref_decode(&self, reference: &str) -> anyhow::Result<(String, String)> {
+        let dart = self.ref_name(reference)?;
+        let kind = self.named_kind(&dart, &self.resolve(reference)?.clone());
+        Ok((dart, kind.decode))
     }
 
     fn ref_name(&self, reference: &str) -> anyhow::Result<String> {
@@ -729,10 +761,11 @@ impl Models<'_> {
 fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
     let mut out = String::from(HEADER);
     out.push_str(
-        "library;\n\nimport 'dart:typed_data';\n\nimport '../api.dart';\nimport 'models.g.dart';\n\n\
+        "library;\n\nimport 'dart:convert';\nimport 'dart:typed_data';\n\nimport '../api.dart';\nimport 'models.g.dart';\n\n\
          T _decode<T>(T Function() read) {\n  try {\n    return read();\n  } on FormatException {\n    \
          throw const ApiFailure(502, 'invalid_response');\n  } on TypeError {\n    \
          throw const ApiFailure(502, 'invalid_response');\n  }\n}\n\n\
+         Object? _json(Reply reply) => jsonDecode(utf8.decode(reply.bytes));\n\n\
          /// A typed method for every operation of the contract. Each one goes through [Api.call], which keeps\n\
          /// the transport's rules (sessions, display routes, limits and cancellation).\n\
          final class ApiCalls {\n  const ApiCalls(this.api);\n  final Api api;\n\n",
@@ -840,8 +873,8 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
         let has_content = success.as_ref().and_then(|r| r.get("content")).is_some();
         let (ret, read) = match schema.as_ref().and_then(|s| s.get("$ref")).and_then(Value::as_str) {
             Some(reference) => {
-                let dart = models.ref_name(reference)?;
-                (dart.clone(), format!("_decode(() => {dart}.fromJson(reply.object))"))
+                let (dart, decode) = models.ref_decode(reference)?;
+                (dart, format!("_decode(() => {})", decode.replace('@', "_json(reply)")))
             }
             None => match schema
                 .as_ref()
@@ -850,10 +883,13 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
                 .and_then(Value::as_str)
             {
                 Some(reference) => {
-                    let dart = models.ref_name(reference)?;
+                    let (dart, decode) = models.ref_decode(reference)?;
                     (
                         format!("List<{dart}>"),
-                        format!("_decode(() => [for (final e in reply.objects) {dart}.fromJson(e)])"),
+                        format!(
+                            "_decode(() => [for (final e in _json(reply) as List) {}])",
+                            decode.replace('@', "e")
+                        ),
                     )
                 }
                 None if has_content => ("Reply".into(), "reply".into()),
@@ -887,6 +923,45 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
         }
         out.push_str("  }\n\n");
     }
-    out.push_str("}\n");
+    out.push_str("}\n\n");
+    out.push_str(&replies(contract, models)?);
+    Ok(out)
+}
+
+/// `decodeReply`: the generated model for any JSON reply, so a recorded exchange can be checked.
+fn replies(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
+    let mut out = String::from(
+        "/// The JSON reply to [operation] with [status], decoded strictly into its generated model. Throws a\n\
+         /// [FormatException] or [TypeError] when the reply doesn't match the contract.\n\
+         Object? decodeReply(Operation operation, int status, Object? json) {\n  \
+         if (status >= 400) return ApiError.fromJson(json as Json);\n  \
+         return switch ((operation, status)) {\n",
+    );
+    for (_path, _method, op) in each_operation(contract) {
+        let id = op["operationId"].as_str().unwrap_or_default();
+        let Some(responses) = op.get("responses").and_then(Value::as_object) else {
+            continue;
+        };
+        for (status, reply) in responses {
+            if !status.starts_with('2') && !status.starts_with('3') {
+                continue;
+            }
+            let Some(schema) = reply.pointer("/content/application~1json/schema") else {
+                continue;
+            };
+            let decode = if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
+                models.ref_decode(reference)?.1.replace('@', "json")
+            } else if let Some(reference) = schema.pointer("/items/$ref").and_then(Value::as_str) {
+                format!(
+                    "[for (final e in json as List) {}]",
+                    models.ref_decode(reference)?.1.replace('@', "e")
+                )
+            } else {
+                "json".into()
+            };
+            let _ = writeln!(out, "    (Operation.{id}, {status}) => {decode},");
+        }
+    }
+    out.push_str("    _ => json,\n  };\n}\n");
     Ok(out)
 }

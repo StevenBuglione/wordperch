@@ -90,6 +90,21 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 **Builders without direct internet.** A builder that gets its downloads through `tools/dev/remote`'s relay can't use Nix, because its Nix daemon doesn't see the relay. On these machines, run `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --rust` once. It installs the same stable toolchain and cargo tools with rustup, in the user's home. The gate there builds the release with `cargo build --release` instead of Nix.
 
+## The contract and the Dart client
+
+The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `apps/flutter/lib/data/api/*.g.dart` by hand.
+
+1. Change or add the wire types in `crates/wordperch-api/src/types/` and the operation in `crates/wordperch-api/src/operations/`. Doc comments become descriptions. `#[wire(...)]` adds what serde can't say: `optional`, `nullable`, `format`, `pattern`, lengths, ranges, `default`, or a whole `schema = "..."` for a shape the derive doesn't model. A paired display's access goes in the operation's `display` field.
+2. Run `tools/dev/cargo xtask contract` to write the contract, then `tools/dev/cargo xtask dart` to write the Dart client.
+3. `tools/dev/rust-gate` checks both files byte for byte.
+
+The Dart client has three parts:
+- `operations.g.dart`: the `Operation` table, `forDisplay` and `operationFor`.
+- `models.g.dart`: an immutable class with strict `fromJson`/`toJson` for every schema.
+- `calls.g.dart`: `ApiCalls`, a typed method per operation, and `decodeReply`.
+
+**Checking real replies.** `tests/integration/flutter_contract.py` records every JSON reply of the Dart probe against a disposable Kotlin server. `tool/wire_check.dart` then decodes each one with its generated model, so the contract stays true to what the server sends. Set `WORDPERCH_WIRE_LOG` to a file to record the replies of any integration script that uses `kavita_contract.WordPerch`.
+
 ## WordPerch Preview
 
 `tools/release/preview` builds, switches and verifies the numbered Preview builds that every milestone ships, for the web PWA and the BRAVIA app:

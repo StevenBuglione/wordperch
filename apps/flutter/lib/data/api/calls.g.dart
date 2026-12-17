@@ -2,6 +2,7 @@
 // dart format off
 library;
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
@@ -17,6 +18,8 @@ T _decode<T>(T Function() read) {
   }
 }
 
+Object? _json(Reply reply) => jsonDecode(utf8.decode(reply.bytes));
+
 /// A typed method for every operation of the contract. Each one goes through [Api.call], which keeps
 /// the transport's rules (sessions, display routes, limits and cancellation).
 final class ApiCalls {
@@ -25,12 +28,12 @@ final class ApiCalls {
 
   Future<SetupStatus> setupStatus({String? reader}) async {
     final reply = await api.call(Operation.setupStatus, reader: reader);
-    return _decode(() => SetupStatus.fromJson(reply.object));
+    return _decode(() => SetupStatus.fromJson(_json(reply) as Json));
   }
 
   Future<SetupStatus> claimInstallation({required ClaimRequest body, String? reader}) async {
     final reply = await api.call(Operation.claimInstallation, body: body.toJson(), reader: reader);
-    return _decode(() => SetupStatus.fromJson(reply.object));
+    return _decode(() => SetupStatus.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> currentOwner({String? reader}) async {
@@ -43,7 +46,7 @@ final class ApiCalls {
 
   Future<ReaderSignIn> readerSignInMethods({String? reader}) async {
     final reply = await api.call(Operation.readerSignInMethods, reader: reader);
-    return _decode(() => ReaderSignIn.fromJson(reply.object));
+    return _decode(() => ReaderSignIn.fromJson(_json(reply) as Json));
   }
 
   Future<void> unlinkOidc({String? reader}) async {
@@ -52,23 +55,23 @@ final class ApiCalls {
 
   Future<IntelligenceState> readerIntelligence({String? book, String? reader}) async {
     final reply = await api.call(Operation.readerIntelligence, query: {'book': ?book}, reader: reader);
-    return _decode(() => IntelligenceState.fromJson(reply.object));
+    return _decode(() => IntelligenceState.fromJson(_json(reply) as Json));
   }
 
   Future<IntelligenceState> changeReaderIntelligence({required IntelligenceChange body, String? reader}) async {
     final reply = await api.call(Operation.changeReaderIntelligence, body: body.toJson(), reader: reader);
-    return _decode(() => IntelligenceState.fromJson(reply.object));
+    return _decode(() => IntelligenceState.fromJson(_json(reply) as Json));
   }
 
   Future<BookPrivacy> changeBookPrivacy({required String id, required BookPrivacy body, String? reader}) async {
     final reply = await api.call(Operation.changeBookPrivacy, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => BookPrivacy.fromJson(reply.object));
+    return _decode(() => BookPrivacy.fromJson(_json(reply) as Json));
   }
 
   /// The reader's AI tasks: running now, and the last seven days, newest first (#212).
   Future<AiTasks> listReaderAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listReaderAiTasks, reader: reader);
-    return _decode(() => AiTasks.fromJson(reply.object));
+    return _decode(() => AiTasks.fromJson(_json(reply) as Json));
   }
 
   /// One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece
@@ -80,52 +83,52 @@ final class ApiCalls {
   /// One of the reader's tasks.
   Future<AiTask> readReaderAiTask({required String id, String? reader}) async {
     final reply = await api.call(Operation.readReaderAiTask, path: {'id': id}, reader: reader);
-    return _decode(() => AiTask.fromJson(reply.object));
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
   /// Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with
   /// ai_task_stopped. A task that already ended is returned as it is.
   Future<AiTask> cancelReaderAiTask({required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelReaderAiTask, path: {'id': id}, reader: reader);
-    return _decode(() => AiTask.fromJson(reply.object));
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
   /// The chat composer's model sheet (#211) for the reader: the accounts and models offered, what each costs
   /// and where text goes, and the default per mode. Discovery sends no book text.
   Future<AiModels> readerAiModels({String? reader}) async {
     final reply = await api.call(Operation.readerAiModels, reader: reader);
-    return _decode(() => AiModels.fromJson(reply.object));
+    return _decode(() => AiModels.fromJson(_json(reply) as Json));
   }
 
   /// Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed
   /// first on every device.
   Future<AiModelFavorites> readerAiModelFavorites({required AiModelFavorites body, String? reader}) async {
     final reply = await api.call(Operation.readerAiModelFavorites, body: body.toJson(), reader: reader);
-    return _decode(() => AiModelFavorites.fromJson(reply.object));
+    return _decode(() => AiModelFavorites.fromJson(_json(reply) as Json));
   }
 
   /// The reader's saved AI conversations (#211), pinned first, then the most recently used.
   Future<AiThreads> listReaderAiThreads({String? book, String? mode, String? q, String? archived, String? reader}) async {
     final reply = await api.call(Operation.listReaderAiThreads, query: {'book': ?book, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
-    return _decode(() => AiThreads.fromJson(reply.object));
+    return _decode(() => AiThreads.fromJson(_json(reply) as Json));
   }
 
   /// Starts a conversation in one mode, about a book the reader may open.
   Future<AiThread> createReaderAiThread({required NewAiThread body, String? reader}) async {
     final reply = await api.call(Operation.createReaderAiThread, body: body.toJson(), reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   /// A thread and its messages, oldest first.
   Future<AiThreadPage> readReaderAiThread({required String id, String? reader}) async {
     final reply = await api.call(Operation.readReaderAiThread, path: {'id': id}, reader: reader);
-    return _decode(() => AiThreadPage.fromJson(reply.object));
+    return _decode(() => AiThreadPage.fromJson(_json(reply) as Json));
   }
 
   /// Renames, pins, archives or picks the model for a thread.
   Future<AiThread> changeReaderAiThread({required String id, required AiThreadChange body, String? reader}) async {
     final reply = await api.call(Operation.changeReaderAiThread, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   /// Deletes a thread and its messages, stopping an answer being written.
@@ -138,33 +141,33 @@ final class ApiCalls {
   /// answer is written at a time (ai_thread_busy).
   Future<AiSendResult> sendReaderAiMessage({required String id, required AiSend body, String? reader}) async {
     final reply = await api.call(Operation.sendReaderAiMessage, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AiSendResult.fromJson(reply.object));
+    return _decode(() => AiSendResult.fromJson(_json(reply) as Json));
   }
 
   /// Stops the answer being written in a thread; the thread saves that it was stopped.
   Future<AiThread> stopReaderAiThread({required String id, String? reader}) async {
     final reply = await api.call(Operation.stopReaderAiThread, path: {'id': id}, reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   Future<List<ModelReceipt>> readerModelUsage({String? reader}) async {
     final reply = await api.call(Operation.readerModelUsage, reader: reader);
-    return _decode(() => [for (final e in reply.objects) ModelReceipt.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) ModelReceipt.fromJson(e as Json)]);
   }
 
   Future<ModelReceipt> readerModelReceipt({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerModelReceipt, path: {'id': id}, reader: reader);
-    return _decode(() => ModelReceipt.fromJson(reply.object));
+    return _decode(() => ModelReceipt.fromJson(_json(reply) as Json));
   }
 
   Future<ModelReceipt> resolveModelReceipt({required String id, required ReceiptResolution body, String? reader}) async {
     final reply = await api.call(Operation.resolveModelReceipt, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ModelReceipt.fromJson(reply.object));
+    return _decode(() => ModelReceipt.fromJson(_json(reply) as Json));
   }
 
   Future<List<LinkedDevice>> connectorDevices({String? reader}) async {
     final reply = await api.call(Operation.connectorDevices, reader: reader);
-    return _decode(() => [for (final e in reply.objects) LinkedDevice.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) LinkedDevice.fromJson(e as Json)]);
   }
 
   Future<void> disconnectConnector({required String id, String? reader}) async {
@@ -173,62 +176,62 @@ final class ApiCalls {
 
   Future<ReaderPreferences> readerPreferences({String? reader}) async {
     final reply = await api.call(Operation.readerPreferences, reader: reader);
-    return _decode(() => ReaderPreferences.fromJson(reply.object));
+    return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPreferences> readerChangePreferences({required ReaderPreferencesChange body, String? reader}) async {
     final reply = await api.call(Operation.readerChangePreferences, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPreferences.fromJson(reply.object));
+    return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingStats> readingStats({String? zone, String? reader}) async {
     final reply = await api.call(Operation.readingStats, query: {'zone': ?zone}, reader: reader);
-    return _decode(() => ReadingStats.fromJson(reply.object));
+    return _decode(() => ReadingStats.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingGoals> setReadingGoals({required GoalsChange body, String? reader}) async {
     final reply = await api.call(Operation.setReadingGoals, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingGoals.fromJson(reply.object));
+    return _decode(() => ReadingGoals.fromJson(_json(reply) as Json));
   }
 
   Future<FinishDates> changeFinish({required FinishChange body, String? reader}) async {
     final reply = await api.call(Operation.changeFinish, body: body.toJson(), reader: reader);
-    return _decode(() => FinishDates.fromJson(reply.object));
+    return _decode(() => FinishDates.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderData> readerData({String? reader}) async {
     final reply = await api.call(Operation.readerData, reader: reader);
-    return _decode(() => ReaderData.fromJson(reply.object));
+    return _decode(() => ReaderData.fromJson(_json(reply) as Json));
   }
 
   Future<AiReadLog> readerAiLog({String? reader}) async {
     final reply = await api.call(Operation.readerAiLog, reader: reader);
-    return _decode(() => AiReadLog.fromJson(reply.object));
+    return _decode(() => AiReadLog.fromJson(_json(reply) as Json));
   }
 
   Future<FeedbackItem> readerSendFeedback({required FeedbackInput body, String? reader}) async {
     final reply = await api.call(Operation.readerSendFeedback, body: body.toJson(), reader: reader);
-    return _decode(() => FeedbackItem.fromJson(reply.object));
+    return _decode(() => FeedbackItem.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelves> readerShelves({String? book, String? reader}) async {
     final reply = await api.call(Operation.readerShelves, query: {'book': ?book}, reader: reader);
-    return _decode(() => ReaderShelves.fromJson(reply.object));
+    return _decode(() => ReaderShelves.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelf> createReaderShelf({required ShelfInput body, String? reader}) async {
     final reply = await api.call(Operation.createReaderShelf, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderShelf.fromJson(reply.object));
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelf> readerShelfInfo({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerShelfInfo, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderShelf.fromJson(reply.object));
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelf> updateReaderShelf({required String id, required ShelfInput body, String? reader}) async {
     final reply = await api.call(Operation.updateReaderShelf, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderShelf.fromJson(reply.object));
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
   Future<void> removeReaderShelf({required String id, String? reader}) async {
@@ -241,12 +244,12 @@ final class ApiCalls {
 
   Future<ShelfPreview> previewReaderShelf({int? wpm, required ShelfRules body, String? reader}) async {
     final reply = await api.call(Operation.previewReaderShelf, query: {'wpm': ?wpm?.toString()}, body: body.toJson(), reader: reader);
-    return _decode(() => ShelfPreview.fromJson(reply.object));
+    return _decode(() => ShelfPreview.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelf> changeReaderShelfBooks({required String id, required ShelfBooksChange body, String? reader}) async {
     final reply = await api.call(Operation.changeReaderShelfBooks, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderShelf.fromJson(reply.object));
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
   Future<void> orderReaderShelfBooks({required String id, required ShelfOrder body, String? reader}) async {
@@ -255,12 +258,12 @@ final class ApiCalls {
 
   Future<ReaderFonts> readerFonts({String? reader}) async {
     final reply = await api.call(Operation.readerFonts, reader: reader);
-    return _decode(() => ReaderFonts.fromJson(reply.object));
+    return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderFont> addReaderFont({String? name_, required Uint8List bytes, String? reader}) async {
     final reply = await api.call(Operation.addReaderFont, query: {'name': ?name_}, archive: bytes, reader: reader);
-    return _decode(() => ReaderFont.fromJson(reply.object));
+    return _decode(() => ReaderFont.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> readerFontFile({required String id, String? reader}) async {
@@ -269,7 +272,7 @@ final class ApiCalls {
 
   Future<ReaderFonts> renameReaderFont({required String id, required FontRename body, String? reader}) async {
     final reply = await api.call(Operation.renameReaderFont, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderFonts.fromJson(reply.object));
+    return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
   }
 
   Future<void> removeReaderFont({required String id, String? reader}) async {
@@ -290,12 +293,12 @@ final class ApiCalls {
 
   Future<ExportLink> readerExportLink({String? reader}) async {
     final reply = await api.call(Operation.readerExportLink, reader: reader);
-    return _decode(() => ExportLink.fromJson(reply.object));
+    return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 
   Future<Inbox> readerInbox({String? reader}) async {
     final reply = await api.call(Operation.readerInbox, reader: reader);
-    return _decode(() => Inbox.fromJson(reply.object));
+    return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
   Future<void> readerInboxSeen({String? reader}) async {
@@ -304,12 +307,12 @@ final class ApiCalls {
 
   Future<BookMarks> readerBookMarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookMarks, path: {'id': id}, reader: reader);
-    return _decode(() => BookMarks.fromJson(reply.object));
+    return _decode(() => BookMarks.fromJson(_json(reply) as Json));
   }
 
   Future<BookMarks> readerMarkBook({required String id, required BookMarksChange body, String? reader}) async {
     final reply = await api.call(Operation.readerMarkBook, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => BookMarks.fromJson(reply.object));
+    return _decode(() => BookMarks.fromJson(_json(reply) as Json));
   }
 
   Future<void> readerStartOver({required String id, String? reader}) async {
@@ -318,12 +321,12 @@ final class ApiCalls {
 
   Future<ReadingLists> readerReadingLists({String? book, String? reader}) async {
     final reply = await api.call(Operation.readerReadingLists, query: {'book': ?book}, reader: reader);
-    return _decode(() => ReadingLists.fromJson(reply.object));
+    return _decode(() => ReadingLists.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingListDetail> readerReadingList({required String list, String? reader}) async {
     final reply = await api.call(Operation.readerReadingList, path: {'list': list}, reader: reader);
-    return _decode(() => ReadingListDetail.fromJson(reply.object));
+    return _decode(() => ReadingListDetail.fromJson(_json(reply) as Json));
   }
 
   Future<void> readerReorderUpNext({required UpNextOrder body, String? reader}) async {
@@ -340,27 +343,27 @@ final class ApiCalls {
 
   Future<AiConnections> listAiConnections({String? reader}) async {
     final reply = await api.call(Operation.listAiConnections, reader: reader);
-    return _decode(() => AiConnections.fromJson(reply.object));
+    return _decode(() => AiConnections.fromJson(_json(reply) as Json));
   }
 
   Future<VoiceAvailability> getVoiceAvailability({String? reader}) async {
     final reply = await api.call(Operation.getVoiceAvailability, reader: reader);
-    return _decode(() => VoiceAvailability.fromJson(reply.object));
+    return _decode(() => VoiceAvailability.fromJson(_json(reply) as Json));
   }
 
   Future<AiDisconnected> disconnectAiProvider({required String provider, String? reader}) async {
     final reply = await api.call(Operation.disconnectAiProvider, path: {'provider': provider}, reader: reader);
-    return _decode(() => AiDisconnected.fromJson(reply.object));
+    return _decode(() => AiDisconnected.fromJson(_json(reply) as Json));
   }
 
   Future<ConsentTerms> getAiConsent({required String provider, String? reader}) async {
     final reply = await api.call(Operation.getAiConsent, path: {'provider': provider}, reader: reader);
-    return _decode(() => ConsentTerms.fromJson(reply.object));
+    return _decode(() => ConsentTerms.fromJson(_json(reply) as Json));
   }
 
   Future<SpendConsent> allowAiProvider({required String provider, required ConsentChange body, String? reader}) async {
     final reply = await api.call(Operation.allowAiProvider, path: {'provider': provider}, body: body.toJson(), reader: reader);
-    return _decode(() => SpendConsent.fromJson(reply.object));
+    return _decode(() => SpendConsent.fromJson(_json(reply) as Json));
   }
 
   Future<void> withdrawAiProvider({required String provider, String? reader}) async {
@@ -369,17 +372,17 @@ final class ApiCalls {
 
   Future<AiSignInStarted> beginAiSignIn({required String provider, String? reader}) async {
     final reply = await api.call(Operation.beginAiSignIn, path: {'provider': provider}, reader: reader);
-    return _decode(() => AiSignInStarted.fromJson(reply.object));
+    return _decode(() => AiSignInStarted.fromJson(_json(reply) as Json));
   }
 
   Future<AiSignInProgress> aiSignInProgress({required String provider, required String flow, String? reader}) async {
     final reply = await api.call(Operation.aiSignInProgress, path: {'provider': provider, 'flow': flow}, reader: reader);
-    return _decode(() => AiSignInProgress.fromJson(reply.object));
+    return _decode(() => AiSignInProgress.fromJson(_json(reply) as Json));
   }
 
   Future<AiAccount> completeAiSignIn({required String provider, required String flow, required AiCode body, String? reader}) async {
     final reply = await api.call(Operation.completeAiSignIn, path: {'provider': provider, 'flow': flow}, body: body.toJson(), reader: reader);
-    return _decode(() => AiAccount.fromJson(reply.object));
+    return _decode(() => AiAccount.fromJson(_json(reply) as Json));
   }
 
   Future<void> cancelAiSignIn({required String provider, required String flow, String? reader}) async {
@@ -388,22 +391,22 @@ final class ApiCalls {
 
   Future<AiHandoff> startAiHandoff({required String provider, String? reader}) async {
     final reply = await api.call(Operation.startAiHandoff, path: {'provider': provider}, reader: reader);
-    return _decode(() => AiHandoff.fromJson(reply.object));
+    return _decode(() => AiHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<AiSignInStarted> redeemAiHandoff({required String provider, required AiHandoffRedeem body, String? reader}) async {
     final reply = await api.call(Operation.redeemAiHandoff, path: {'provider': provider}, body: body.toJson(), reader: reader);
-    return _decode(() => AiSignInStarted.fromJson(reply.object));
+    return _decode(() => AiSignInStarted.fromJson(_json(reply) as Json));
   }
 
   Future<CredentialList> listCredentials({String? reader}) async {
     final reply = await api.call(Operation.listCredentials, reader: reader);
-    return _decode(() => CredentialList.fromJson(reply.object));
+    return _decode(() => CredentialList.fromJson(_json(reply) as Json));
   }
 
   Future<CredentialStatus> linkCredential({required String kind, required String provider, required CredentialInput body, String? reader}) async {
     final reply = await api.call(Operation.linkCredential, path: {'kind': kind, 'provider': provider}, body: body.toJson(), reader: reader);
-    return _decode(() => CredentialStatus.fromJson(reply.object));
+    return _decode(() => CredentialStatus.fromJson(_json(reply) as Json));
   }
 
   Future<void> removeCredential({required String handle, String? reader}) async {
@@ -412,32 +415,32 @@ final class ApiCalls {
 
   Future<LibraryAccounts> libraryAccounts({String? reader}) async {
     final reply = await api.call(Operation.libraryAccounts, reader: reader);
-    return _decode(() => LibraryAccounts.fromJson(reply.object));
+    return _decode(() => LibraryAccounts.fromJson(_json(reply) as Json));
   }
 
   Future<LibraryAccounts> linkLibraryAccount({required String id, required CredentialInput body, String? reader}) async {
     final reply = await api.call(Operation.linkLibraryAccount, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => LibraryAccounts.fromJson(reply.object));
+    return _decode(() => LibraryAccounts.fromJson(_json(reply) as Json));
   }
 
   Future<LibraryAccounts> unlinkLibraryAccount({required String id, String? reader}) async {
     final reply = await api.call(Operation.unlinkLibraryAccount, path: {'id': id}, reader: reader);
-    return _decode(() => LibraryAccounts.fromJson(reply.object));
+    return _decode(() => LibraryAccounts.fromJson(_json(reply) as Json));
   }
 
   Future<PushConfig> pushConfig({String? reader}) async {
     final reply = await api.call(Operation.pushConfig, reader: reader);
-    return _decode(() => PushConfig.fromJson(reply.object));
+    return _decode(() => PushConfig.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingAppList> readingAppsList({String? reader}) async {
     final reply = await api.call(Operation.readingAppsList, reader: reader);
-    return _decode(() => ReadingAppList.fromJson(reply.object));
+    return _decode(() => ReadingAppList.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingAppCreated> readingAppCreate({required ReadingAppInput body, String? reader}) async {
     final reply = await api.call(Operation.readingAppCreate, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingAppCreated.fromJson(reply.object));
+    return _decode(() => ReadingAppCreated.fromJson(_json(reply) as Json));
   }
 
   Future<void> readingAppRevoke({required String id, String? reader}) async {
@@ -446,17 +449,17 @@ final class ApiCalls {
 
   Future<AutomationList> automationsList({String? reader}) async {
     final reply = await api.call(Operation.automationsList, reader: reader);
-    return _decode(() => AutomationList.fromJson(reply.object));
+    return _decode(() => AutomationList.fromJson(_json(reply) as Json));
   }
 
   Future<AutomationCreated> automationCreate({required AutomationInput body, String? reader}) async {
     final reply = await api.call(Operation.automationCreate, body: body.toJson(), reader: reader);
-    return _decode(() => AutomationCreated.fromJson(reply.object));
+    return _decode(() => AutomationCreated.fromJson(_json(reply) as Json));
   }
 
   Future<Automation> automationChange({required String id, required AutomationChange body, String? reader}) async {
     final reply = await api.call(Operation.automationChange, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => Automation.fromJson(reply.object));
+    return _decode(() => Automation.fromJson(_json(reply) as Json));
   }
 
   Future<void> automationDelete({required String id, String? reader}) async {
@@ -465,27 +468,27 @@ final class ApiCalls {
 
   Future<AutomationDeliveries> automationDeliveries({required String id, String? reader}) async {
     final reply = await api.call(Operation.automationDeliveries, path: {'id': id}, reader: reader);
-    return _decode(() => AutomationDeliveries.fromJson(reply.object));
+    return _decode(() => AutomationDeliveries.fromJson(_json(reply) as Json));
   }
 
   Future<AutomationTestResult> automationTest({required String id, String? reader}) async {
     final reply = await api.call(Operation.automationTest, path: {'id': id}, reader: reader);
-    return _decode(() => AutomationTestResult.fromJson(reply.object));
+    return _decode(() => AutomationTestResult.fromJson(_json(reply) as Json));
   }
 
   Future<Automation> automationRetry({required String id, String? reader}) async {
     final reply = await api.call(Operation.automationRetry, path: {'id': id}, reader: reader);
-    return _decode(() => Automation.fromJson(reply.object));
+    return _decode(() => Automation.fromJson(_json(reply) as Json));
   }
 
   Future<ApiKeyList> apiKeysList({String? reader}) async {
     final reply = await api.call(Operation.apiKeysList, reader: reader);
-    return _decode(() => ApiKeyList.fromJson(reply.object));
+    return _decode(() => ApiKeyList.fromJson(_json(reply) as Json));
   }
 
   Future<ApiKeyCreated> apiKeyCreate({required ApiKeyInput body, String? reader}) async {
     final reply = await api.call(Operation.apiKeyCreate, body: body.toJson(), reader: reader);
-    return _decode(() => ApiKeyCreated.fromJson(reply.object));
+    return _decode(() => ApiKeyCreated.fromJson(_json(reply) as Json));
   }
 
   Future<void> apiKeyRevoke({required String id, String? reader}) async {
@@ -494,17 +497,17 @@ final class ApiCalls {
 
   Future<AgentTokenList> agentTokensList({String? reader}) async {
     final reply = await api.call(Operation.agentTokensList, reader: reader);
-    return _decode(() => AgentTokenList.fromJson(reply.object));
+    return _decode(() => AgentTokenList.fromJson(_json(reply) as Json));
   }
 
   Future<AgentTokenCreated> agentTokenCreate({required AgentTokenInput body, String? reader}) async {
     final reply = await api.call(Operation.agentTokenCreate, body: body.toJson(), reader: reader);
-    return _decode(() => AgentTokenCreated.fromJson(reply.object));
+    return _decode(() => AgentTokenCreated.fromJson(_json(reply) as Json));
   }
 
   Future<AgentToken> agentTokenChange({required String id, required AgentTokenChange body, String? reader}) async {
     final reply = await api.call(Operation.agentTokenChange, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AgentToken.fromJson(reply.object));
+    return _decode(() => AgentToken.fromJson(_json(reply) as Json));
   }
 
   Future<void> agentTokenRevoke({required String id, String? reader}) async {
@@ -521,52 +524,52 @@ final class ApiCalls {
 
   Future<PushTestResult> pushTest({required String device, String? reader}) async {
     final reply = await api.call(Operation.pushTest, path: {'device': device}, reader: reader);
-    return _decode(() => PushTestResult.fromJson(reply.object));
+    return _decode(() => PushTestResult.fromJson(_json(reply) as Json));
   }
 
   Future<ImportReport> postMeImport({required Uint8List bytes, String? reader}) async {
     final reply = await api.call(Operation.postMeImport, archive: bytes, reader: reader);
-    return _decode(() => ImportReport.fromJson(reply.object));
+    return _decode(() => ImportReport.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPlugins> readerPluginsList({String? reader}) async {
     final reply = await api.call(Operation.readerPluginsList, reader: reader);
-    return _decode(() => ReaderPlugins.fromJson(reply.object));
+    return _decode(() => ReaderPlugins.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPlugin> readerPluginChoose({required String id, required ReaderPluginChange body, String? reader}) async {
     final reply = await api.call(Operation.readerPluginChoose, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPlugin.fromJson(reply.object));
+    return _decode(() => ReaderPlugin.fromJson(_json(reply) as Json));
   }
 
   Future<Features> capabilities({int? displayMajor, String? reader}) async {
     final reply = await api.call(Operation.capabilities, query: {'displayMajor': ?displayMajor?.toString()}, reader: reader);
-    return _decode(() => Features.fromJson(reply.object));
+    return _decode(() => Features.fromJson(_json(reply) as Json));
   }
 
   Future<List<ProviderDescriptor>> listProviders({String? reader}) async {
     final reply = await api.call(Operation.listProviders, reader: reader);
-    return _decode(() => [for (final e in reply.objects) ProviderDescriptor.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) ProviderDescriptor.fromJson(e as Json)]);
   }
 
   Future<EnrichmentProjection> readEditionEnrichments({required String edition, String? reader}) async {
     final reply = await api.call(Operation.readEditionEnrichments, path: {'edition': edition}, reader: reader);
-    return _decode(() => EnrichmentProjection.fromJson(reply.object));
+    return _decode(() => EnrichmentProjection.fromJson(_json(reply) as Json));
   }
 
   Future<EnrichmentField> editEditionEnrichment({required String edition, required String field, required EnrichmentEditRequest body, String? reader}) async {
     final reply = await api.call(Operation.editEditionEnrichment, path: {'edition': edition, 'field': field}, body: body.toJson(), reader: reader);
-    return _decode(() => EnrichmentField.fromJson(reply.object));
+    return _decode(() => EnrichmentField.fromJson(_json(reply) as Json));
   }
 
   Future<SharedSnapshot> readWebSharedPlayback({required String edition, String? reader}) async {
     final reply = await api.call(Operation.readWebSharedPlayback, path: {'edition': edition}, reader: reader);
-    return _decode(() => SharedSnapshot.fromJson(reply.object));
+    return _decode(() => SharedSnapshot.fromJson(_json(reply) as Json));
   }
 
   Future<SharedSnapshot> startSharedPlayback({required String edition, required SharedStart body, String? reader}) async {
     final reply = await api.call(Operation.startSharedPlayback, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => SharedSnapshot.fromJson(reply.object));
+    return _decode(() => SharedSnapshot.fromJson(_json(reply) as Json));
   }
 
   Future<void> stopSharedPlayback({required String edition, String? reader}) async {
@@ -575,57 +578,57 @@ final class ApiCalls {
 
   Future<SharedText> readWebSharedText({required String edition, required String href, String? reader}) async {
     final reply = await api.call(Operation.readWebSharedText, path: {'edition': edition}, query: {'href': href}, reader: reader);
-    return _decode(() => SharedText.fromJson(reply.object));
+    return _decode(() => SharedText.fromJson(_json(reply) as Json));
   }
 
   Future<SharedReply> commandWebSharedPlayback({required String edition, required SharedCommand body, String? reader}) async {
     final reply = await api.call(Operation.commandWebSharedPlayback, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => SharedReply.fromJson(reply.object));
+    return _decode(() => SharedReply.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayRevision> shareReadingWord({required String edition, required DisplayReadingInput body, String? reader}) async {
     final reply = await api.call(Operation.shareReadingWord, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayRevision.fromJson(reply.object));
+    return _decode(() => DisplayRevision.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayRevision> updateDisplayWord({required String edition, required DisplayCommand body, String? reader}) async {
     final reply = await api.call(Operation.updateDisplayWord, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayRevision.fromJson(reply.object));
+    return _decode(() => DisplayRevision.fromJson(_json(reply) as Json));
   }
 
   Future<CheckpointRecoveryCode> exportCheckpointRecovery({required String edition, String? reader}) async {
     final reply = await api.call(Operation.exportCheckpointRecovery, path: {'edition': edition}, reader: reader);
-    return _decode(() => CheckpointRecoveryCode.fromJson(reply.object));
+    return _decode(() => CheckpointRecoveryCode.fromJson(_json(reply) as Json));
   }
 
   Future<CheckpointRecoveryPreview> previewCheckpointRecovery({required String edition, required CheckpointRecoveryInput body, String? reader}) async {
     final reply = await api.call(Operation.previewCheckpointRecovery, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => CheckpointRecoveryPreview.fromJson(reply.object));
+    return _decode(() => CheckpointRecoveryPreview.fromJson(_json(reply) as Json));
   }
 
   Future<Checkpoint> restoreCheckpointRecovery({required String edition, required CheckpointRecoveryInput body, String? reader}) async {
     final reply = await api.call(Operation.restoreCheckpointRecovery, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => Checkpoint.fromJson(reply.object));
+    return _decode(() => Checkpoint.fromJson(_json(reply) as Json));
   }
 
   Future<PublicationMetadata> getPublicationMetadata({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getPublicationMetadata, path: {'edition': edition}, reader: reader);
-    return _decode(() => PublicationMetadata.fromJson(reply.object));
+    return _decode(() => PublicationMetadata.fromJson(_json(reply) as Json));
   }
 
   Future<PublicationMetadataExport> exportPublicationMetadata({required String edition, String? reader}) async {
     final reply = await api.call(Operation.exportPublicationMetadata, path: {'edition': edition}, reader: reader);
-    return _decode(() => PublicationMetadataExport.fromJson(reply.object));
+    return _decode(() => PublicationMetadataExport.fromJson(_json(reply) as Json));
   }
 
   Future<List<StudyNoteRevision>> studyNoteHistory({required String edition, required String note, String? reader}) async {
     final reply = await api.call(Operation.studyNoteHistory, path: {'edition': edition, 'note': note}, reader: reader);
-    return _decode(() => [for (final e in reply.objects) StudyNoteRevision.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) StudyNoteRevision.fromJson(e as Json)]);
   }
 
   Future<StudyNote> changeStudyNote({required String edition, required String note, required StudyNoteChange body, String? reader}) async {
     final reply = await api.call(Operation.changeStudyNote, path: {'edition': edition, 'note': note}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(reply.object));
+    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> downloadStudyNoteMarkdown({required String edition, required String note, String? reader}) async {
@@ -634,52 +637,52 @@ final class ApiCalls {
 
   Future<List<StudyNote>> listStudyNotes({required String edition, String? reader}) async {
     final reply = await api.call(Operation.listStudyNotes, path: {'edition': edition}, reader: reader);
-    return _decode(() => [for (final e in reply.objects) StudyNote.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) StudyNote.fromJson(e as Json)]);
   }
 
   Future<StudyNote> saveStudyNote({required String edition, required StudyNoteInput body, String? reader}) async {
     final reply = await api.call(Operation.saveStudyNote, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(reply.object));
+    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
   }
 
   Future<StudyJobStatus> latestStudyJob({required String edition, required String href, String? reader}) async {
     final reply = await api.call(Operation.latestStudyJob, path: {'edition': edition}, query: {'href': href}, reader: reader);
-    return _decode(() => StudyJobStatus.fromJson(reply.object));
+    return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
   }
 
   Future<StudyJobStatus> queueStudyJob({required String edition, required QueueStudyPrompt body, String? reader}) async {
     final reply = await api.call(Operation.queueStudyJob, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyJobStatus.fromJson(reply.object));
+    return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
   }
 
   Future<StudyJobStatus> readStudyJob({required String edition, required String id, String? reader}) async {
     final reply = await api.call(Operation.readStudyJob, path: {'edition': edition, 'id': id}, reader: reader);
-    return _decode(() => StudyJobStatus.fromJson(reply.object));
+    return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
   }
 
   Future<StudyJobStatus> cancelStudyJob({required String edition, required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelStudyJob, path: {'edition': edition, 'id': id}, reader: reader);
-    return _decode(() => StudyJobStatus.fromJson(reply.object));
+    return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
   }
 
   Future<StudyPrompt> createLocalStudyPrompt({required String edition, required StudyPromptRequest body, String? reader}) async {
     final reply = await api.call(Operation.createLocalStudyPrompt, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyPrompt.fromJson(reply.object));
+    return _decode(() => StudyPrompt.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingEvidence> readEvidence({required String edition, required String href, String? reader}) async {
     final reply = await api.call(Operation.readEvidence, path: {'edition': edition}, query: {'href': href}, reader: reader);
-    return _decode(() => ReadingEvidence.fromJson(reply.object));
+    return _decode(() => ReadingEvidence.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingAck> acknowledgeReading({required String edition, required ReadingBatch body, String? reader}) async {
     final reply = await api.call(Operation.acknowledgeReading, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingAck.fromJson(reply.object));
+    return _decode(() => ReadingAck.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingWriter> startReadingWriter({required String edition, required ReadingWriterInput body, String? reader}) async {
     final reply = await api.call(Operation.startReadingWriter, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingWriter.fromJson(reply.object));
+    return _decode(() => ReadingWriter.fromJson(_json(reply) as Json));
   }
 
   Future<void> releaseReadingWriter({required String edition, required String epoch, String? reader}) async {
@@ -688,27 +691,27 @@ final class ApiCalls {
 
   Future<Checkpoint> getCheckpoint({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getCheckpoint, path: {'edition': edition}, reader: reader);
-    return _decode(() => Checkpoint.fromJson(reply.object));
+    return _decode(() => Checkpoint.fromJson(_json(reply) as Json));
   }
 
   Future<Checkpoint> saveCheckpoint({required String edition, required CheckpointRequest body, String? reader}) async {
     final reply = await api.call(Operation.saveCheckpoint, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => Checkpoint.fromJson(reply.object));
+    return _decode(() => Checkpoint.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingManifest> readingManifest({required String edition, String? reader}) async {
     final reply = await api.call(Operation.readingManifest, path: {'edition': edition}, reader: reader);
-    return _decode(() => ReadingManifest.fromJson(reply.object));
+    return _decode(() => ReadingManifest.fromJson(_json(reply) as Json));
   }
 
   Future<ExportLink> originalLink({required String edition, String? reader}) async {
     final reply = await api.call(Operation.originalLink, path: {'edition': edition}, reader: reader);
-    return _decode(() => ExportLink.fromJson(reply.object));
+    return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 
   Future<PdfLayout> readerPdfLayout({required String edition, String? reader}) async {
     final reply = await api.call(Operation.readerPdfLayout, path: {'edition': edition}, reader: reader);
-    return _decode(() => PdfLayout.fromJson(reply.object));
+    return _decode(() => PdfLayout.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> readerPdfPage({required String edition, required String page, required int width, String? reader}) async {
@@ -717,7 +720,7 @@ final class ApiCalls {
 
   Future<PdfWords> readerPdfWords({required String edition, required String page, String? reader}) async {
     final reply = await api.call(Operation.readerPdfWords, path: {'edition': edition, 'page': page}, reader: reader);
-    return _decode(() => PdfWords.fromJson(reply.object));
+    return _decode(() => PdfWords.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> getOriginalEpub({required String edition, String? ticket, String? reader}) async {
@@ -726,12 +729,12 @@ final class ApiCalls {
 
   Future<TextBlock> readBlock({required String edition, required String id, String? reader}) async {
     final reply = await api.call(Operation.readBlock, path: {'edition': edition, 'id': id}, reader: reader);
-    return _decode(() => TextBlock.fromJson(reply.object));
+    return _decode(() => TextBlock.fromJson(_json(reply) as Json));
   }
 
   Future<ChapterMarkup> readerChapterMarkup({required String edition, required String href, String? reader}) async {
     final reply = await api.call(Operation.readerChapterMarkup, path: {'edition': edition}, query: {'href': href}, reader: reader);
-    return _decode(() => ChapterMarkup.fromJson(reply.object));
+    return _decode(() => ChapterMarkup.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> readerBookImage({required String edition, required String path, String? reader}) async {
@@ -740,72 +743,72 @@ final class ApiCalls {
 
   Future<ReadingReach> getEditionsEditionReadRangesReach({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getEditionsEditionReadRangesReach, path: {'edition': edition}, reader: reader);
-    return _decode(() => ReadingReach.fromJson(reply.object));
+    return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
   Future<CompletedChapters> getCompletedChapters({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getCompletedChapters, path: {'edition': edition}, reader: reader);
-    return _decode(() => CompletedChapters.fromJson(reply.object));
+    return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
   Future<CompletedChapters> completeChapter({required String edition, required ChapterCompleteInput body, String? reader}) async {
     final reply = await api.call(Operation.completeChapter, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => CompletedChapters.fromJson(reply.object));
+    return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataBatchStatus> createMetadataBatch({required CreateMetadataBatchRequest body, String? reader}) async {
     final reply = await api.call(Operation.createMetadataBatch, body: body.toJson(), reader: reader);
-    return _decode(() => MetadataBatchStatus.fromJson(reply.object));
+    return _decode(() => MetadataBatchStatus.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataBatchList> getMetadataBatches({String? reader}) async {
     final reply = await api.call(Operation.getMetadataBatches, reader: reader);
-    return _decode(() => MetadataBatchList.fromJson(reply.object));
+    return _decode(() => MetadataBatchList.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataBatchStatus> getMetadataBatch({required String id, String? reader}) async {
     final reply = await api.call(Operation.getMetadataBatch, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataBatchStatus.fromJson(reply.object));
+    return _decode(() => MetadataBatchStatus.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataJobSummary> getMetadataJob({required String id, String? reader}) async {
     final reply = await api.call(Operation.getMetadataJob, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataJobSummary.fromJson(reply.object));
+    return _decode(() => MetadataJobSummary.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataJobSummary> cancelMetadataJob({required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelMetadataJob, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataJobSummary.fromJson(reply.object));
+    return _decode(() => MetadataJobSummary.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataJobSummary> retryMetadataJob({required String id, String? reader}) async {
     final reply = await api.call(Operation.retryMetadataJob, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataJobSummary.fromJson(reply.object));
+    return _decode(() => MetadataJobSummary.fromJson(_json(reply) as Json));
   }
 
   Future<List<MetadataScheduleView>> listMetadataSchedules({String? reader}) async {
     final reply = await api.call(Operation.listMetadataSchedules, reader: reader);
-    return _decode(() => [for (final e in reply.objects) MetadataScheduleView.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) MetadataScheduleView.fromJson(e as Json)]);
   }
 
   Future<MetadataScheduleView> createMetadataSchedule({required CreateMetadataScheduleRequest body, String? reader}) async {
     final reply = await api.call(Operation.createMetadataSchedule, body: body.toJson(), reader: reader);
-    return _decode(() => MetadataScheduleView.fromJson(reply.object));
+    return _decode(() => MetadataScheduleView.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataScheduleView> getMetadataSchedule({required String id, String? reader}) async {
     final reply = await api.call(Operation.getMetadataSchedule, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataScheduleView.fromJson(reply.object));
+    return _decode(() => MetadataScheduleView.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataScheduleView> updateMetadataSchedule({required String id, required UpdateMetadataScheduleRequest body, String? reader}) async {
     final reply = await api.call(Operation.updateMetadataSchedule, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => MetadataScheduleView.fromJson(reply.object));
+    return _decode(() => MetadataScheduleView.fromJson(_json(reply) as Json));
   }
 
   Future<DeletedScheduleView> deleteMetadataSchedule({required String id, String? reader}) async {
     final reply = await api.call(Operation.deleteMetadataSchedule, path: {'id': id}, reader: reader);
-    return _decode(() => DeletedScheduleView.fromJson(reply.object));
+    return _decode(() => DeletedScheduleView.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> exportMetadataBundle({required MetadataExportRequest body, String? reader}) async {
@@ -814,12 +817,12 @@ final class ApiCalls {
 
   Future<MetadataImportSummary> importMetadataBundle({String? audience, String? dryRun, String? reader}) async {
     final reply = await api.call(Operation.importMetadataBundle, query: {'audience': ?audience, 'dryRun': ?dryRun}, reader: reader);
-    return _decode(() => MetadataImportSummary.fromJson(reply.object));
+    return _decode(() => MetadataImportSummary.fromJson(_json(reply) as Json));
   }
 
   Future<Reader> signInKavita({required SignInRequest body, String? reader}) async {
     final reply = await api.call(Operation.signInKavita, body: body.toJson(), reader: reader);
-    return _decode(() => Reader.fromJson(reply.object));
+    return _decode(() => Reader.fromJson(_json(reply) as Json));
   }
 
   Future<void> signOut({String? reader}) async {
@@ -828,7 +831,7 @@ final class ApiCalls {
 
   Future<SignInMethods> signInMethods({String? reader}) async {
     final reply = await api.call(Operation.signInMethods, reader: reader);
-    return _decode(() => SignInMethods.fromJson(reply.object));
+    return _decode(() => SignInMethods.fromJson(_json(reply) as Json));
   }
 
   Future<void> startOidcSignIn({String? intent, String? reader}) async {
@@ -845,12 +848,12 @@ final class ApiCalls {
 
   Future<DisplayCode> requestDisplayPairing({required DisplayRequest body, String? reader}) async {
     final reply = await api.call(Operation.requestDisplayPairing, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayCode.fromJson(reply.object));
+    return _decode(() => DisplayCode.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayCandidate> reviewDisplayPairing({required DisplayApproval body, String? reader}) async {
     final reply = await api.call(Operation.reviewDisplayPairing, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayCandidate.fromJson(reply.object));
+    return _decode(() => DisplayCandidate.fromJson(_json(reply) as Json));
   }
 
   Future<void> approveDisplayPairing({required String id, required DisplayApproval body, String? reader}) async {
@@ -863,32 +866,32 @@ final class ApiCalls {
 
   Future<DisplayDevice> exchangeDisplayPairing({required String id, required DisplayExchange body, String? reader}) async {
     final reply = await api.call(Operation.exchangeDisplayPairing, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayDevice.fromJson(reply.object));
+    return _decode(() => DisplayDevice.fromJson(_json(reply) as Json));
   }
 
   Future<SharedSnapshot> readTvSharedPlayback({String? reader}) async {
     final reply = await api.call(Operation.readTvSharedPlayback, reader: reader);
-    return _decode(() => SharedSnapshot.fromJson(reply.object));
+    return _decode(() => SharedSnapshot.fromJson(_json(reply) as Json));
   }
 
   Future<SharedText> readTvSharedText({required String href, String? reader}) async {
     final reply = await api.call(Operation.readTvSharedText, query: {'href': href}, reader: reader);
-    return _decode(() => SharedText.fromJson(reply.object));
+    return _decode(() => SharedText.fromJson(_json(reply) as Json));
   }
 
   Future<SharedReply> commandTvSharedPlayback({required SharedCommand body, String? reader}) async {
     final reply = await api.call(Operation.commandTvSharedPlayback, body: body.toJson(), reader: reader);
-    return _decode(() => SharedReply.fromJson(reply.object));
+    return _decode(() => SharedReply.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayReading> displayReading({String? reader}) async {
     final reply = await api.call(Operation.displayReading, reader: reader);
-    return _decode(() => DisplayReading.fromJson(reply.object));
+    return _decode(() => DisplayReading.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayDevice> currentDisplay({String? reader}) async {
     final reply = await api.call(Operation.currentDisplay, reader: reader);
-    return _decode(() => DisplayDevice.fromJson(reply.object));
+    return _decode(() => DisplayDevice.fromJson(_json(reply) as Json));
   }
 
   Future<void> disconnectDisplay({String? reader}) async {
@@ -897,57 +900,57 @@ final class ApiCalls {
 
   Future<Home> displayHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
     final reply = await api.call(Operation.displayHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
-    return _decode(() => Home.fromJson(reply.object));
+    return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
   Future<BookDetail> displayBookDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayBookDetail, path: {'id': id}, reader: reader);
-    return _decode(() => BookDetail.fromJson(reply.object));
+    return _decode(() => BookDetail.fromJson(_json(reply) as Json));
   }
 
   Future<Shelf> displayShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? reader}) async {
     final reply = await api.call(Operation.displayShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString()}, reader: reader);
-    return _decode(() => Shelf.fromJson(reply.object));
+    return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
   Future<Authors> displayAuthors({String? reader}) async {
     final reply = await api.call(Operation.displayAuthors, reader: reader);
-    return _decode(() => Authors.fromJson(reply.object));
+    return _decode(() => Authors.fromJson(_json(reply) as Json));
   }
 
   Future<SeriesGroups> displaySeries({String? reader}) async {
     final reply = await api.call(Operation.displaySeries, reader: reader);
-    return _decode(() => SeriesGroups.fromJson(reply.object));
+    return _decode(() => SeriesGroups.fromJson(_json(reply) as Json));
   }
 
   Future<ServerJobs> displayJobs({String? reader}) async {
     final reply = await api.call(Operation.displayJobs, reader: reader);
-    return _decode(() => ServerJobs.fromJson(reply.object));
+    return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
   Future<SeriesDetail> displaySeriesDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.displaySeriesDetail, path: {'id': id}, reader: reader);
-    return _decode(() => SeriesDetail.fromJson(reply.object));
+    return _decode(() => SeriesDetail.fromJson(_json(reply) as Json));
   }
 
   Future<AuthorDetail> displayAuthorDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayAuthorDetail, path: {'id': id}, reader: reader);
-    return _decode(() => AuthorDetail.fromJson(reply.object));
+    return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
   }
 
   Future<SearchResults> displaySearch({String? query, String? reader}) async {
     final reply = await api.call(Operation.displaySearch, query: {'query': ?query}, reader: reader);
-    return _decode(() => SearchResults.fromJson(reply.object));
+    return _decode(() => SearchResults.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmarks> displayBookmarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayBookmarks, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderBookmarks.fromJson(reply.object));
+    return _decode(() => ReaderBookmarks.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmark> displayAddBookmark({required String id, required ReaderBookmarkInput body, String? reader}) async {
     final reply = await api.call(Operation.displayAddBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(reply.object));
+    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
   }
 
   Future<void> displayDeleteBookmark({required String bookmark, String? reader}) async {
@@ -956,22 +959,22 @@ final class ApiCalls {
 
   Future<RecapScopes> displayRecapScopes({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayRecapScopes, path: {'id': id}, reader: reader);
-    return _decode(() => RecapScopes.fromJson(reply.object));
+    return _decode(() => RecapScopes.fromJson(_json(reply) as Json));
   }
 
   Future<PreparedStudy> displayStudyPrepare({required String id, required StudyRequest body, String? reader}) async {
     final reply = await api.call(Operation.displayStudyPrepare, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => PreparedStudy.fromJson(reply.object));
+    return _decode(() => PreparedStudy.fromJson(_json(reply) as Json));
   }
 
   Future<SavedParagraph> displaySaveParagraph({required String id, required StudySave body, String? reader}) async {
     final reply = await api.call(Operation.displaySaveParagraph, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => SavedParagraph.fromJson(reply.object));
+    return _decode(() => SavedParagraph.fromJson(_json(reply) as Json));
   }
 
   Future<StudyPage> displayStudyRestore({required String id, required StudyRun body, String? reader}) async {
     final reply = await api.call(Operation.displayStudyRestore, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyPage.fromJson(reply.object));
+    return _decode(() => StudyPage.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> displayStudyRun({required String id, required StudyRun body, String? reader}) async {
@@ -980,17 +983,17 @@ final class ApiCalls {
 
   Future<StudyOperation> displayStudyStatus({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayStudyStatus, path: {'id': id}, reader: reader);
-    return _decode(() => StudyOperation.fromJson(reply.object));
+    return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
   Future<StudyOperation> displayStudyCancel({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayStudyCancel, path: {'id': id}, reader: reader);
-    return _decode(() => StudyOperation.fromJson(reply.object));
+    return _decode(() => StudyOperation.fromJson(_json(reply) as Json));
   }
 
   Future<HighlightPage> displayHighlights({String? q, String? book, String? tag, int? from, int? to, String? cursor, String? reader}) async {
     final reply = await api.call(Operation.displayHighlights, query: {'q': ?q, 'book': ?book, 'tag': ?tag, 'from': ?from?.toString(), 'to': ?to?.toString(), 'cursor': ?cursor}, reader: reader);
-    return _decode(() => HighlightPage.fromJson(reply.object));
+    return _decode(() => HighlightPage.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> displayStudy({required String id, required StudyRequest body, String? reader}) async {
@@ -999,29 +1002,29 @@ final class ApiCalls {
 
   Future<CardReview> displayGradeCard({required CardGrade body, String? reader}) async {
     final reply = await api.call(Operation.displayGradeCard, body: body.toJson(), reader: reader);
-    return _decode(() => CardReview.fromJson(reply.object));
+    return _decode(() => CardReview.fromJson(_json(reply) as Json));
   }
 
   Future<NotebookPage> displayNotebook({int? before, String? afterId, String? reader}) async {
     final reply = await api.call(Operation.displayNotebook, query: {'before': ?before?.toString(), 'afterId': ?afterId}, reader: reader);
-    return _decode(() => NotebookPage.fromJson(reply.object));
+    return _decode(() => NotebookPage.fromJson(_json(reply) as Json));
   }
 
   Future<AskAnswer> displayAsk({required String id, required AskRequest body, String? reader}) async {
     final reply = await api.call(Operation.displayAsk, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AskAnswer.fromJson(reply.object));
+    return _decode(() => AskAnswer.fromJson(_json(reply) as Json));
   }
 
   Future<IntelligenceState> displayIntelligence({String? book, String? reader}) async {
     final reply = await api.call(Operation.displayIntelligence, query: {'book': ?book}, reader: reader);
-    return _decode(() => IntelligenceState.fromJson(reply.object));
+    return _decode(() => IntelligenceState.fromJson(_json(reply) as Json));
   }
 
   /// The reader's AI tasks: running now, and the last seven days, newest first (#212). A paired TV sees its
   /// reader's tasks.
   Future<AiTasks> listDisplayAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listDisplayAiTasks, reader: reader);
-    return _decode(() => AiTasks.fromJson(reply.object));
+    return _decode(() => AiTasks.fromJson(_json(reply) as Json));
   }
 
   /// One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece
@@ -1033,53 +1036,53 @@ final class ApiCalls {
   /// One of the reader's tasks. A paired TV sees its reader's tasks.
   Future<AiTask> readDisplayAiTask({required String id, String? reader}) async {
     final reply = await api.call(Operation.readDisplayAiTask, path: {'id': id}, reader: reader);
-    return _decode(() => AiTask.fromJson(reply.object));
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
   /// Stops one of the reader's tasks on the server, whatever its kind. The request that waits for it ends with
   /// ai_task_stopped. A task that already ended is returned as it is. A paired TV sees its reader's tasks.
   Future<AiTask> cancelDisplayAiTask({required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelDisplayAiTask, path: {'id': id}, reader: reader);
-    return _decode(() => AiTask.fromJson(reply.object));
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
   /// The chat composer's model sheet (#211) for the paired TV's reader: the accounts and models offered, what
   /// each costs and where text goes, and the default per mode. Discovery sends no book text.
   Future<AiModels> displayAiModels({String? reader}) async {
     final reply = await api.call(Operation.displayAiModels, reader: reader);
-    return _decode(() => AiModels.fromJson(reply.object));
+    return _decode(() => AiModels.fromJson(_json(reply) as Json));
   }
 
   /// Stars models in the chat's model menu (#241): at most 24 of the reader's own accounts' models, listed
   /// first on every device.
   Future<AiModelFavorites> displayAiModelFavorites({required AiModelFavorites body, String? reader}) async {
     final reply = await api.call(Operation.displayAiModelFavorites, body: body.toJson(), reader: reader);
-    return _decode(() => AiModelFavorites.fromJson(reply.object));
+    return _decode(() => AiModelFavorites.fromJson(_json(reply) as Json));
   }
 
   /// The reader's saved AI conversations (#211), pinned first, then the most recently used. A paired TV uses
   /// its reader's.
   Future<AiThreads> listDisplayAiThreads({String? book, String? mode, String? q, String? archived, String? reader}) async {
     final reply = await api.call(Operation.listDisplayAiThreads, query: {'book': ?book, 'mode': ?mode, 'q': ?q, 'archived': ?archived}, reader: reader);
-    return _decode(() => AiThreads.fromJson(reply.object));
+    return _decode(() => AiThreads.fromJson(_json(reply) as Json));
   }
 
   /// Starts a conversation in one mode, about a book the reader may open. A paired TV uses its reader's.
   Future<AiThread> createDisplayAiThread({required NewAiThread body, String? reader}) async {
     final reply = await api.call(Operation.createDisplayAiThread, body: body.toJson(), reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   /// A thread and its messages, oldest first. A paired TV uses its reader's.
   Future<AiThreadPage> readDisplayAiThread({required String id, String? reader}) async {
     final reply = await api.call(Operation.readDisplayAiThread, path: {'id': id}, reader: reader);
-    return _decode(() => AiThreadPage.fromJson(reply.object));
+    return _decode(() => AiThreadPage.fromJson(_json(reply) as Json));
   }
 
   /// Renames, pins, archives or picks the model for a thread. A paired TV uses its reader's.
   Future<AiThread> changeDisplayAiThread({required String id, required AiThreadChange body, String? reader}) async {
     final reply = await api.call(Operation.changeDisplayAiThread, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   /// Deletes a thread and its messages, stopping an answer being written. A paired TV uses its reader's.
@@ -1092,54 +1095,54 @@ final class ApiCalls {
   /// answer is written at a time (ai_thread_busy). A paired TV uses its reader's.
   Future<AiSendResult> sendDisplayAiMessage({required String id, required AiSend body, String? reader}) async {
     final reply = await api.call(Operation.sendDisplayAiMessage, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AiSendResult.fromJson(reply.object));
+    return _decode(() => AiSendResult.fromJson(_json(reply) as Json));
   }
 
   /// Stops the answer being written in a thread; the thread saves that it was stopped. A paired TV uses its
   /// reader's.
   Future<AiThread> stopDisplayAiThread({required String id, String? reader}) async {
     final reply = await api.call(Operation.stopDisplayAiThread, path: {'id': id}, reader: reader);
-    return _decode(() => AiThread.fromJson(reply.object));
+    return _decode(() => AiThread.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> displayCompanionRequest({required CompanionRequest body, String? reader}) async {
     final reply = await api.call(Operation.displayCompanionRequest, body: body.toJson(), reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> displayCompanionStatus({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayCompanionStatus, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> displayCompanionCancel({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayCompanionCancel, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPreferences> displayPreferences({String? reader}) async {
     final reply = await api.call(Operation.displayPreferences, reader: reader);
-    return _decode(() => ReaderPreferences.fromJson(reply.object));
+    return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPreferences> displayChangePreferences({required ReaderPreferencesChange body, String? reader}) async {
     final reply = await api.call(Operation.displayChangePreferences, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPreferences.fromJson(reply.object));
+    return _decode(() => ReaderPreferences.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelves> displayReaderShelves({String? book, String? reader}) async {
     final reply = await api.call(Operation.displayReaderShelves, query: {'book': ?book}, reader: reader);
-    return _decode(() => ReaderShelves.fromJson(reply.object));
+    return _decode(() => ReaderShelves.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderShelf> displayReaderShelfInfo({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayReaderShelfInfo, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderShelf.fromJson(reply.object));
+    return _decode(() => ReaderShelf.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderFonts> displayReaderFonts({String? reader}) async {
     final reply = await api.call(Operation.displayReaderFonts, reader: reader);
-    return _decode(() => ReaderFonts.fromJson(reply.object));
+    return _decode(() => ReaderFonts.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> displayReaderFontFile({required String id, String? reader}) async {
@@ -1148,27 +1151,27 @@ final class ApiCalls {
 
   Future<ReadingStats> displayReadingStats({String? zone, String? reader}) async {
     final reply = await api.call(Operation.displayReadingStats, query: {'zone': ?zone}, reader: reader);
-    return _decode(() => ReadingStats.fromJson(reply.object));
+    return _decode(() => ReadingStats.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderData> displayData({String? reader}) async {
     final reply = await api.call(Operation.displayData, reader: reader);
-    return _decode(() => ReaderData.fromJson(reply.object));
+    return _decode(() => ReaderData.fromJson(_json(reply) as Json));
   }
 
   Future<AiReadLog> displayAiLog({String? reader}) async {
     final reply = await api.call(Operation.displayAiLog, reader: reader);
-    return _decode(() => AiReadLog.fromJson(reply.object));
+    return _decode(() => AiReadLog.fromJson(_json(reply) as Json));
   }
 
   Future<FeedbackItem> displaySendFeedback({required FeedbackInput body, String? reader}) async {
     final reply = await api.call(Operation.displaySendFeedback, body: body.toJson(), reader: reader);
-    return _decode(() => FeedbackItem.fromJson(reply.object));
+    return _decode(() => FeedbackItem.fromJson(_json(reply) as Json));
   }
 
   Future<Inbox> displayInbox({String? reader}) async {
     final reply = await api.call(Operation.displayInbox, reader: reader);
-    return _decode(() => Inbox.fromJson(reply.object));
+    return _decode(() => Inbox.fromJson(_json(reply) as Json));
   }
 
   Future<void> displayInboxSeen({String? reader}) async {
@@ -1177,12 +1180,12 @@ final class ApiCalls {
 
   Future<BookMarks> displayBookMarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayBookMarks, path: {'id': id}, reader: reader);
-    return _decode(() => BookMarks.fromJson(reply.object));
+    return _decode(() => BookMarks.fromJson(_json(reply) as Json));
   }
 
   Future<BookMarks> displayMarkBook({required String id, required BookMarksChange body, String? reader}) async {
     final reply = await api.call(Operation.displayMarkBook, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => BookMarks.fromJson(reply.object));
+    return _decode(() => BookMarks.fromJson(_json(reply) as Json));
   }
 
   Future<void> displayStartOver({required String id, String? reader}) async {
@@ -1191,27 +1194,27 @@ final class ApiCalls {
 
   Future<XrayIndex> displayXray({required String id, required String scope, String? href, int? from, int? to, String? reader}) async {
     final reply = await api.call(Operation.displayXray, path: {'id': id}, query: {'scope': scope, 'href': ?href, 'from': ?from?.toString(), 'to': ?to?.toString()}, reader: reader);
-    return _decode(() => XrayIndex.fromJson(reply.object));
+    return _decode(() => XrayIndex.fromJson(_json(reply) as Json));
   }
 
   Future<XrayPerson> displayXrayPerson({required String id, required String name_, String? describe, String? reader}) async {
     final reply = await api.call(Operation.displayXrayPerson, path: {'id': id}, query: {'name': name_, 'describe': ?describe}, reader: reader);
-    return _decode(() => XrayPerson.fromJson(reply.object));
+    return _decode(() => XrayPerson.fromJson(_json(reply) as Json));
   }
 
   Future<XrayPerson> displayRequestXrayDescription({required String id, required XrayDescription body, String? reader}) async {
     final reply = await api.call(Operation.displayRequestXrayDescription, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => XrayPerson.fromJson(reply.object));
+    return _decode(() => XrayPerson.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingLists> displayReadingLists({String? book, String? reader}) async {
     final reply = await api.call(Operation.displayReadingLists, query: {'book': ?book}, reader: reader);
-    return _decode(() => ReadingLists.fromJson(reply.object));
+    return _decode(() => ReadingLists.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingListDetail> displayReadingList({required String list, String? reader}) async {
     final reply = await api.call(Operation.displayReadingList, path: {'list': list}, reader: reader);
-    return _decode(() => ReadingListDetail.fromJson(reply.object));
+    return _decode(() => ReadingListDetail.fromJson(_json(reply) as Json));
   }
 
   Future<void> displayReorderUpNext({required UpNextOrder body, String? reader}) async {
@@ -1220,7 +1223,7 @@ final class ApiCalls {
 
   Future<CredentialList> listDisplayCredentials({String? reader}) async {
     final reply = await api.call(Operation.listDisplayCredentials, reader: reader);
-    return _decode(() => CredentialList.fromJson(reply.object));
+    return _decode(() => CredentialList.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> getDisplayCoversId({required String id, String? reader}) async {
@@ -1229,62 +1232,62 @@ final class ApiCalls {
 
   Future<NextIssue> displayNextIssue({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayNextIssue, path: {'id': id}, reader: reader);
-    return _decode(() => NextIssue.fromJson(reply.object));
+    return _decode(() => NextIssue.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderNotes> displayBookNotes({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayBookNotes, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderNotes.fromJson(reply.object));
+    return _decode(() => ReaderNotes.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderNote> postDisplayBooksIdNotes({required String id, required ReaderNoteInput body, String? reader}) async {
     final reply = await api.call(Operation.postDisplayBooksIdNotes, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderNote.fromJson(reply.object));
+    return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
   Future<NoteDraft> postDisplayBooksIdNoteDrafts({required String id, required ReaderNoteInput body, String? reader}) async {
     final reply = await api.call(Operation.postDisplayBooksIdNoteDrafts, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => NoteDraft.fromJson(reply.object));
+    return _decode(() => NoteDraft.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingReach> postDisplayBooksIdReadToPlace({required String id, String? reader}) async {
     final reply = await api.call(Operation.postDisplayBooksIdReadToPlace, path: {'id': id}, reader: reader);
-    return _decode(() => ReadingReach.fromJson(reply.object));
+    return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayBookOpen> postDisplayBooksIdOpen({required String id, String? reader}) async {
     final reply = await api.call(Operation.postDisplayBooksIdOpen, path: {'id': id}, reader: reader);
-    return _decode(() => DisplayBookOpen.fromJson(reply.object));
+    return _decode(() => DisplayBookOpen.fromJson(_json(reply) as Json));
   }
 
   Future<DisplaySectionContent> getDisplayEditionsEditionSection({required String edition, String? href, String? reader}) async {
     final reply = await api.call(Operation.getDisplayEditionsEditionSection, path: {'edition': edition}, query: {'href': ?href}, reader: reader);
-    return _decode(() => DisplaySectionContent.fromJson(reply.object));
+    return _decode(() => DisplaySectionContent.fromJson(_json(reply) as Json));
   }
 
   Future<DisplaySaveReply> putDisplayEditionsEditionProgress({required String edition, required DisplayProgressSave body, String? reader}) async {
     final reply = await api.call(Operation.putDisplayEditionsEditionProgress, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplaySaveReply.fromJson(reply.object));
+    return _decode(() => DisplaySaveReply.fromJson(_json(reply) as Json));
   }
 
   Future<Checkpoint> getDisplayEditionsEditionProgress({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getDisplayEditionsEditionProgress, path: {'edition': edition}, reader: reader);
-    return _decode(() => Checkpoint.fromJson(reply.object));
+    return _decode(() => Checkpoint.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingReach> getDisplayEditionsEditionReadRangesReach({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getDisplayEditionsEditionReadRangesReach, path: {'edition': edition}, reader: reader);
-    return _decode(() => ReadingReach.fromJson(reply.object));
+    return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingAck> postDisplayEditionsEditionReadRanges({required String edition, required ReadingBatch body, String? reader}) async {
     final reply = await api.call(Operation.postDisplayEditionsEditionReadRanges, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingAck.fromJson(reply.object));
+    return _decode(() => ReadingAck.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingWriter> postDisplayEditionsEditionReadRangesWriter({required String edition, required ReadingWriterInput body, String? reader}) async {
     final reply = await api.call(Operation.postDisplayEditionsEditionReadRangesWriter, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => ReadingWriter.fromJson(reply.object));
+    return _decode(() => ReadingWriter.fromJson(_json(reply) as Json));
   }
 
   Future<void> deleteDisplayEditionsEditionReadRangesWriterEpoch({required String edition, required String epoch, String? reader}) async {
@@ -1293,33 +1296,33 @@ final class ApiCalls {
 
   Future<DisplayNowReply> putDisplayNow({required DisplayNowInput body, String? reader}) async {
     final reply = await api.call(Operation.putDisplayNow, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayNowReply.fromJson(reply.object));
+    return _decode(() => DisplayNowReply.fromJson(_json(reply) as Json));
   }
 
   Future<CompletedChapters> getDisplayCompletedChapters({required String edition, String? reader}) async {
     final reply = await api.call(Operation.getDisplayCompletedChapters, path: {'edition': edition}, reader: reader);
-    return _decode(() => CompletedChapters.fromJson(reply.object));
+    return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
   Future<CompletedChapters> displayCompleteChapter({required String edition, required ChapterCompleteInput body, String? reader}) async {
     final reply = await api.call(Operation.displayCompleteChapter, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => CompletedChapters.fromJson(reply.object));
+    return _decode(() => CompletedChapters.fromJson(_json(reply) as Json));
   }
 
   /// A chapter's debrief for the reader shown on this TV, up to their confirmed reading.
   Future<ChapterDebrief> displayChapterDebrief({required String id, required int chapter, String? reader}) async {
     final reply = await api.call(Operation.displayChapterDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
-    return _decode(() => ChapterDebrief.fromJson(reply.object));
+    return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
   Future<PdfLayout> displayPdfLayout({required String edition, String? reader}) async {
     final reply = await api.call(Operation.displayPdfLayout, path: {'edition': edition}, reader: reader);
-    return _decode(() => PdfLayout.fromJson(reply.object));
+    return _decode(() => PdfLayout.fromJson(_json(reply) as Json));
   }
 
   Future<PdfWords> displayPdfWords({required String edition, required String page, String? reader}) async {
     final reply = await api.call(Operation.displayPdfWords, path: {'edition': edition, 'page': page}, reader: reader);
-    return _decode(() => PdfWords.fromJson(reply.object));
+    return _decode(() => PdfWords.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> displayPdfPage({required String edition, required String page, required int width, String? reader}) async {
@@ -1328,7 +1331,7 @@ final class ApiCalls {
 
   Future<ChapterMarkup> displayReaderChapterMarkup({required String edition, required String href, String? reader}) async {
     final reply = await api.call(Operation.displayReaderChapterMarkup, path: {'edition': edition}, query: {'href': href}, reader: reader);
-    return _decode(() => ChapterMarkup.fromJson(reply.object));
+    return _decode(() => ChapterMarkup.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> displayReaderBookImage({required String edition, required String path, String? reader}) async {
@@ -1337,7 +1340,7 @@ final class ApiCalls {
 
   Future<DisplayDevices> listDisplays({String? reader}) async {
     final reply = await api.call(Operation.listDisplays, reader: reader);
-    return _decode(() => DisplayDevices.fromJson(reply.object));
+    return _decode(() => DisplayDevices.fromJson(_json(reply)));
   }
 
   Future<void> revokeDisplay({required String id, String? reader}) async {
@@ -1346,7 +1349,7 @@ final class ApiCalls {
 
   Future<RemoteNow> getDevicesIdNow({required String id, String? reader}) async {
     final reply = await api.call(Operation.getDevicesIdNow, path: {'id': id}, reader: reader);
-    return _decode(() => RemoteNow.fromJson(reply.object));
+    return _decode(() => RemoteNow.fromJson(_json(reply) as Json));
   }
 
   Future<void> postDevicesIdCommands({required String id, required RemoteCommandInput body, String? reader}) async {
@@ -1355,22 +1358,22 @@ final class ApiCalls {
 
   Future<ReaderCapabilities> readerCapabilities({String? reader}) async {
     final reply = await api.call(Operation.readerCapabilities, reader: reader);
-    return _decode(() => ReaderCapabilities.fromJson(reply.object));
+    return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
   }
 
   Future<LocalProviderStatus> localProviderStatus({String? reader}) async {
     final reply = await api.call(Operation.localProviderStatus, reader: reader);
-    return _decode(() => LocalProviderStatus.fromJson(reply.object));
+    return _decode(() => LocalProviderStatus.fromJson(_json(reply) as Json));
   }
 
   Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? reader}) async {
     final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString()}, reader: reader);
-    return _decode(() => Shelf.fromJson(reply.object));
+    return _decode(() => Shelf.fromJson(_json(reply) as Json));
   }
 
   Future<ShelfBook> bookDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.bookDetail, path: {'id': id}, reader: reader);
-    return _decode(() => ShelfBook.fromJson(reply.object));
+    return _decode(() => ShelfBook.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> bookCover({required String id, String? reader}) async {
@@ -1379,42 +1382,42 @@ final class ApiCalls {
 
   Future<ReadingCopy> prepareBook({required String id, String? reader}) async {
     final reply = await api.call(Operation.prepareBook, path: {'id': id}, reader: reader);
-    return _decode(() => ReadingCopy.fromJson(reply.object));
+    return _decode(() => ReadingCopy.fromJson(_json(reply) as Json));
   }
 
   Future<BookDetail> readerBookDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookDetail, path: {'id': id}, reader: reader);
-    return _decode(() => BookDetail.fromJson(reply.object));
+    return _decode(() => BookDetail.fromJson(_json(reply) as Json));
   }
 
   Future<NextIssue> readerNextIssue({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerNextIssue, path: {'id': id}, reader: reader);
-    return _decode(() => NextIssue.fromJson(reply.object));
+    return _decode(() => NextIssue.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderNotes> readerBookNotes({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookNotes, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderNotes.fromJson(reply.object));
+    return _decode(() => ReaderNotes.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderNote> readerAddNote({required String id, required ReaderNoteInput body, String? reader}) async {
     final reply = await api.call(Operation.readerAddNote, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderNote.fromJson(reply.object));
+    return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
   Future<VoiceBookmarkGrant> prepareVoiceBookmark({required String id, required VoiceBookmarkStart body, String? reader}) async {
     final reply = await api.call(Operation.prepareVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => VoiceBookmarkGrant.fromJson(reply.object));
+    return _decode(() => VoiceBookmarkGrant.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmark> commitVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
     final reply = await api.call(Operation.commitVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(reply.object));
+    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmark> receiptVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
     final reply = await api.call(Operation.receiptVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(reply.object));
+    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
   }
 
   Future<void> undoVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
@@ -1427,42 +1430,42 @@ final class ApiCalls {
 
   Future<BookLoans> readerBookLoans({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookLoans, path: {'id': id}, reader: reader);
-    return _decode(() => BookLoans.fromJson(reply.object));
+    return _decode(() => BookLoans.fromJson(_json(reply) as Json));
   }
 
   Future<BookLoans> readerLendBook({required String id, required LendInput body, String? reader}) async {
     final reply = await api.call(Operation.readerLendBook, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => BookLoans.fromJson(reply.object));
+    return _decode(() => BookLoans.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmarks> readerBookmarks({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerBookmarks, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderBookmarks.fromJson(reply.object));
+    return _decode(() => ReaderBookmarks.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderBookmark> readerAddBookmark({required String id, required ReaderBookmarkInput body, String? reader}) async {
     final reply = await api.call(Operation.readerAddBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(reply.object));
+    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
   }
 
   Future<RecapScopes> readerRecapScopes({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerRecapScopes, path: {'id': id}, reader: reader);
-    return _decode(() => RecapScopes.fromJson(reply.object));
+    return _decode(() => RecapScopes.fromJson(_json(reply) as Json));
   }
 
   Future<PreparedStudy> readerStudyPrepare({required String id, required StudyRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerStudyPrepare, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => PreparedStudy.fromJson(reply.object));
+    return _decode(() => PreparedStudy.fromJson(_json(reply) as Json));
   }
 
   Future<SavedParagraph> readerSaveParagraph({required String id, required StudySave body, String? reader}) async {
     final reply = await api.call(Operation.readerSaveParagraph, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => SavedParagraph.fromJson(reply.object));
+    return _decode(() => SavedParagraph.fromJson(_json(reply) as Json));
   }
 
   Future<StudyPage> readerStudyRestore({required String id, required StudyRun body, String? reader}) async {
     final reply = await api.call(Operation.readerStudyRestore, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyPage.fromJson(reply.object));
+    return _decode(() => StudyPage.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> readerStudyRun({required String id, required StudyRun body, String? reader}) async {
@@ -1475,102 +1478,102 @@ final class ApiCalls {
 
   Future<AskAnswer> readerAsk({required String id, required AskRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerAsk, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AskAnswer.fromJson(reply.object));
+    return _decode(() => AskAnswer.fromJson(_json(reply) as Json));
   }
 
   Future<WordLookup> readerWord({required String id, required WordRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerWord, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => WordLookup.fromJson(reply.object));
+    return _decode(() => WordLookup.fromJson(_json(reply) as Json));
   }
 
   Future<XrayIndex> readerXray({required String id, required String scope, String? href, int? from, int? to, String? reader}) async {
     final reply = await api.call(Operation.readerXray, path: {'id': id}, query: {'scope': scope, 'href': ?href, 'from': ?from?.toString(), 'to': ?to?.toString()}, reader: reader);
-    return _decode(() => XrayIndex.fromJson(reply.object));
+    return _decode(() => XrayIndex.fromJson(_json(reply) as Json));
   }
 
   Future<XrayPerson> readerXrayPerson({required String id, required String name_, String? describe, String? reader}) async {
     final reply = await api.call(Operation.readerXrayPerson, path: {'id': id}, query: {'name': name_, 'describe': ?describe}, reader: reader);
-    return _decode(() => XrayPerson.fromJson(reply.object));
+    return _decode(() => XrayPerson.fromJson(_json(reply) as Json));
   }
 
   Future<XrayPerson> readerRequestXrayDescription({required String id, required XrayDescription body, String? reader}) async {
     final reply = await api.call(Operation.readerRequestXrayDescription, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => XrayPerson.fromJson(reply.object));
+    return _decode(() => XrayPerson.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingReach> postBooksIdReadToPlace({required String id, String? reader}) async {
     final reply = await api.call(Operation.postBooksIdReadToPlace, path: {'id': id}, reader: reader);
-    return _decode(() => ReadingReach.fromJson(reply.object));
+    return _decode(() => ReadingReach.fromJson(_json(reply) as Json));
   }
 
   Future<ChapterDebrief> getBooksIdDebrief({required String id, required int chapter, String? reader}) async {
     final reply = await api.call(Operation.getBooksIdDebrief, path: {'id': id}, query: {'chapter': chapter.toString()}, reader: reader);
-    return _decode(() => ChapterDebrief.fromJson(reply.object));
+    return _decode(() => ChapterDebrief.fromJson(_json(reply) as Json));
   }
 
   Future<NoteReviews> getBooksIdNotesReview({required String id, String? reader}) async {
     final reply = await api.call(Operation.getBooksIdNotesReview, path: {'id': id}, reader: reader);
-    return _decode(() => NoteReviews.fromJson(reply.object));
+    return _decode(() => NoteReviews.fromJson(_json(reply) as Json));
   }
 
   Future<Suggestions> bookMetadataSuggestions({required String id, String? reader}) async {
     final reply = await api.call(Operation.bookMetadataSuggestions, path: {'id': id}, reader: reader);
-    return _decode(() => Suggestions.fromJson(reply.object));
+    return _decode(() => Suggestions.fromJson(_json(reply) as Json));
   }
 
   Future<List<ModelOption>> adminIntelligence({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligence, reader: reader);
-    return _decode(() => [for (final e in reply.objects) ModelOption.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) ModelOption.fromJson(e as Json)]);
   }
 
   Future<List<LocalProviderGrant>> listProviderGrants({String? model, String? reader}) async {
     final reply = await api.call(Operation.listProviderGrants, query: {'model': ?model}, reader: reader);
-    return _decode(() => [for (final e in reply.objects) LocalProviderGrant.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) LocalProviderGrant.fromJson(e as Json)]);
   }
 
   Future<LocalProviderGrant> changeProviderGrant({String? model, required String id, required LocalProviderGrantUpdate body, String? reader}) async {
     final reply = await api.call(Operation.changeProviderGrant, path: {'id': id}, query: {'model': ?model}, body: body.toJson(), reader: reader);
-    return _decode(() => LocalProviderGrant.fromJson(reply.object));
+    return _decode(() => LocalProviderGrant.fromJson(_json(reply) as Json));
   }
 
   Future<SourceReplacementPreview> previewSourceReplacement({required LibraryConfiguration body, String? reader}) async {
     final reply = await api.call(Operation.previewSourceReplacement, body: body.toJson(), reader: reader);
-    return _decode(() => SourceReplacementPreview.fromJson(reply.object));
+    return _decode(() => SourceReplacementPreview.fromJson(_json(reply) as Json));
   }
 
   Future<SourceReplacementResult> activateSourceReplacement({required SourceReplacementInput body, String? reader}) async {
     final reply = await api.call(Operation.activateSourceReplacement, body: body.toJson(), reader: reader);
-    return _decode(() => SourceReplacementResult.fromJson(reply.object));
+    return _decode(() => SourceReplacementResult.fromJson(_json(reply) as Json));
   }
 
   Future<SetupProgress> setupProgress({String? reader}) async {
     final reply = await api.call(Operation.setupProgress, reader: reader);
-    return _decode(() => SetupProgress.fromJson(reply.object));
+    return _decode(() => SetupProgress.fromJson(_json(reply) as Json));
   }
 
   Future<SetupProgress> changeSetup({required SetupChange body, String? reader}) async {
     final reply = await api.call(Operation.changeSetup, body: body.toJson(), reader: reader);
-    return _decode(() => SetupProgress.fromJson(reply.object));
+    return _decode(() => SetupProgress.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderInvitation> inviteReader({required InviteReaderRequest body, String? reader}) async {
     final reply = await api.call(Operation.inviteReader, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderInvitation.fromJson(reply.object));
+    return _decode(() => ReaderInvitation.fromJson(_json(reply) as Json));
   }
 
   Future<LibraryConfigured> connectKavita({required LibraryConfiguration body, String? reader}) async {
     final reply = await api.call(Operation.connectKavita, body: body.toJson(), reader: reader);
-    return _decode(() => LibraryConfigured.fromJson(reply.object));
+    return _decode(() => LibraryConfigured.fromJson(_json(reply) as Json));
   }
 
   Future<ApiKeyList> adminApiKeysList({String? reader}) async {
     final reply = await api.call(Operation.adminApiKeysList, reader: reader);
-    return _decode(() => ApiKeyList.fromJson(reply.object));
+    return _decode(() => ApiKeyList.fromJson(_json(reply) as Json));
   }
 
   Future<ApiKeyCreated> adminApiKeyCreate({required ApiKeyInput body, String? reader}) async {
     final reply = await api.call(Operation.adminApiKeyCreate, body: body.toJson(), reader: reader);
-    return _decode(() => ApiKeyCreated.fromJson(reply.object));
+    return _decode(() => ApiKeyCreated.fromJson(_json(reply) as Json));
   }
 
   Future<void> adminApiKeyRevoke({required String id, String? reader}) async {
@@ -1579,27 +1582,27 @@ final class ApiCalls {
 
   Future<ServerJobs> adminJobs({String? reader}) async {
     final reply = await api.call(Operation.adminJobs, reader: reader);
-    return _decode(() => ServerJobs.fromJson(reply.object));
+    return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
   Future<ServerJobs> startBackupJob({String? reader}) async {
     final reply = await api.call(Operation.startBackupJob, reader: reader);
-    return _decode(() => ServerJobs.fromJson(reply.object));
+    return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
   Future<ServerJobs> controlJob({required String id, required String action, String? reader}) async {
     final reply = await api.call(Operation.controlJob, path: {'id': id, 'action': action}, reader: reader);
-    return _decode(() => ServerJobs.fromJson(reply.object));
+    return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
   Future<AdminOverview> adminOverview({String? reader}) async {
     final reply = await api.call(Operation.adminOverview, reader: reader);
-    return _decode(() => AdminOverview.fromJson(reply.object));
+    return _decode(() => AdminOverview.fromJson(_json(reply) as Json));
   }
 
   Future<AgentRuntimeStatus> adminAgentRuntime({String? reader}) async {
     final reply = await api.call(Operation.adminAgentRuntime, reader: reader);
-    return _decode(() => AgentRuntimeStatus.fromJson(reply.object));
+    return _decode(() => AgentRuntimeStatus.fromJson(_json(reply) as Json));
   }
 
   Future<void> adminUpdateAgentImage({required String program, String? reader}) async {
@@ -1612,147 +1615,147 @@ final class ApiCalls {
 
   Future<AdminReaders> adminReaders({String? reader}) async {
     final reply = await api.call(Operation.adminReaders, reader: reader);
-    return _decode(() => AdminReaders.fromJson(reply.object));
+    return _decode(() => AdminReaders.fromJson(_json(reply) as Json));
   }
 
   Future<List<ReaderUsage>> adminIntelligenceUsage({String? reader}) async {
     final reply = await api.call(Operation.adminIntelligenceUsage, reader: reader);
-    return _decode(() => [for (final e in reply.objects) ReaderUsage.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) ReaderUsage.fromJson(e as Json)]);
   }
 
   Future<ReaderPermissionsPage> adminReaderPermissions({required String id, String? reader}) async {
     final reply = await api.call(Operation.adminReaderPermissions, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(reply.object));
+    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderPermissionsPage> changeAdminReaderPermissions({required String id, required ReaderPermissions body, String? reader}) async {
     final reply = await api.call(Operation.changeAdminReaderPermissions, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(reply.object));
+    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
   /// Hands the reader back to their provider groups, keeping the owner's request limits
   Future<ReaderPermissionsPage> useGroupPermissions({required String id, String? reader}) async {
     final reply = await api.call(Operation.useGroupPermissions, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(reply.object));
+    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
   /// Sets or clears the email the owner expects this reader to sign in with at the provider
   Future<ReaderPermissionsPage> setReaderSignInEmail({required String id, required ReaderSignInEmail body, String? reader}) async {
     final reply = await api.call(Operation.setReaderSignInEmail, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(reply.object));
+    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
   /// Unlinks the reader's identity-provider account
   Future<ReaderPermissionsPage> unlinkReaderProviderAccount({required String id, String? reader}) async {
     final reply = await api.call(Operation.unlinkReaderProviderAccount, path: {'id': id}, reader: reader);
-    return _decode(() => ReaderPermissionsPage.fromJson(reply.object));
+    return _decode(() => ReaderPermissionsPage.fromJson(_json(reply) as Json));
   }
 
   /// The owner's identity provider, password sign-in and group permissions
   Future<IdentitySetup> adminSignIn({String? reader}) async {
     final reply = await api.call(Operation.adminSignIn, reader: reader);
-    return _decode(() => IdentitySetup.fromJson(reply.object));
+    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
   /// Sets up the identity provider after checking its discovery document
   Future<IdentitySetup> setAdminSignIn({required IdentitySetupChange body, String? reader}) async {
     final reply = await api.call(Operation.setAdminSignIn, body: body.toJson(), reader: reader);
-    return _decode(() => IdentitySetup.fromJson(reply.object));
+    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
   /// Removes the identity provider; refused while password sign-in is off
   Future<IdentitySetup> removeAdminSignIn({String? reader}) async {
     final reply = await api.call(Operation.removeAdminSignIn, reader: reader);
-    return _decode(() => IdentitySetup.fromJson(reply.object));
+    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
   /// Turns Kavita password and key sign-in on or off; off needs a provider
   Future<IdentitySetup> setPasswordSignIn({required PasswordSignInChange body, String? reader}) async {
     final reply = await api.call(Operation.setPasswordSignIn, body: body.toJson(), reader: reader);
-    return _decode(() => IdentitySetup.fromJson(reply.object));
+    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
   /// Replaces the permissions for each provider group
   Future<IdentitySetup> setGroupPermissions({required Object body, String? reader}) async {
     final reply = await api.call(Operation.setGroupPermissions, body: body, reader: reader);
-    return _decode(() => IdentitySetup.fromJson(reply.object));
+    return _decode(() => IdentitySetup.fromJson(_json(reply) as Json));
   }
 
   /// The owner's Home controls with today's and tomorrow's editions
   Future<AdminHome> adminHome({String? reader}) async {
     final reply = await api.call(Operation.adminHome, reader: reader);
-    return _decode(() => AdminHome.fromJson(reply.object));
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
   /// Turns the household model, a theme or freezing on or off, or pins a theme
   Future<AdminHome> updateAdminHome({required AdminHomeChange body, String? reader}) async {
     final reply = await api.call(Operation.updateAdminHome, body: body.toJson(), reader: reader);
-    return _decode(() => AdminHome.fromJson(reply.object));
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
   /// Adds a date of the owner's, such as a book club meeting
   Future<AdminHome> addAdminHomeDate({required AdminHomeDateInput body, String? reader}) async {
     final reply = await api.call(Operation.addAdminHomeDate, body: body.toJson(), reader: reader);
-    return _decode(() => AdminHome.fromJson(reply.object));
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
   /// Removes a date of the owner's
   Future<AdminHome> removeAdminHomeDate({required String id, String? reader}) async {
     final reply = await api.call(Operation.removeAdminHomeDate, path: {'id': id}, reader: reader);
-    return _decode(() => AdminHome.fromJson(reply.object));
+    return _decode(() => AdminHome.fromJson(_json(reply) as Json));
   }
 
   Future<AdminLibraries> adminLibraries({String? reader}) async {
     final reply = await api.call(Operation.adminLibraries, reader: reader);
-    return _decode(() => AdminLibraries.fromJson(reply.object));
+    return _decode(() => AdminLibraries.fromJson(_json(reply) as Json));
   }
 
   Future<AdminLibraries> adminLibraryAdd({required NewLibrary body, String? reader}) async {
     final reply = await api.call(Operation.adminLibraryAdd, body: body.toJson(), reader: reader);
-    return _decode(() => AdminLibraries.fromJson(reply.object));
+    return _decode(() => AdminLibraries.fromJson(_json(reply) as Json));
   }
 
   Future<AdminLibraries> adminLibraryOrder({required LibraryOrder body, String? reader}) async {
     final reply = await api.call(Operation.adminLibraryOrder, body: body.toJson(), reader: reader);
-    return _decode(() => AdminLibraries.fromJson(reply.object));
+    return _decode(() => AdminLibraries.fromJson(_json(reply) as Json));
   }
 
   Future<AdminLibraries> adminLibraryEnable({required String id, required LibraryChange body, String? reader}) async {
     final reply = await api.call(Operation.adminLibraryEnable, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => AdminLibraries.fromJson(reply.object));
+    return _decode(() => AdminLibraries.fromJson(_json(reply) as Json));
   }
 
   Future<AdminLibraries> adminLibraryRemove({required String id, String? reader}) async {
     final reply = await api.call(Operation.adminLibraryRemove, path: {'id': id}, reader: reader);
-    return _decode(() => AdminLibraries.fromJson(reply.object));
+    return _decode(() => AdminLibraries.fromJson(_json(reply) as Json));
   }
 
   Future<ServerSettings> adminSettings({String? reader}) async {
     final reply = await api.call(Operation.adminSettings, reader: reader);
-    return _decode(() => ServerSettings.fromJson(reply.object));
+    return _decode(() => ServerSettings.fromJson(_json(reply) as Json));
   }
 
   Future<ServerSettings> updateAdminSettings({required ServerSettings body, String? reader}) async {
     final reply = await api.call(Operation.updateAdminSettings, body: body.toJson(), reader: reader);
-    return _decode(() => ServerSettings.fromJson(reply.object));
+    return _decode(() => ServerSettings.fromJson(_json(reply) as Json));
   }
 
   /// Background AI work (Prepare books, Home edition) running and recent, and how many reader tasks are
   /// running. Never a reader's question or book.
   Future<AdminAiTasks> listAdminAiTasks({String? reader}) async {
     final reply = await api.call(Operation.listAdminAiTasks, reader: reader);
-    return _decode(() => AdminAiTasks.fromJson(reply.object));
+    return _decode(() => AdminAiTasks.fromJson(_json(reply) as Json));
   }
 
   /// Stops a background AI task.
   Future<AiTask> cancelAdminAiTask({required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelAdminAiTask, path: {'id': id}, reader: reader);
-    return _decode(() => AiTask.fromJson(reply.object));
+    return _decode(() => AiTask.fromJson(_json(reply) as Json));
   }
 
   Future<FeedbackList> adminFeedback({String? reader}) async {
     final reply = await api.call(Operation.adminFeedback, reader: reader);
-    return _decode(() => FeedbackList.fromJson(reply.object));
+    return _decode(() => FeedbackList.fromJson(_json(reply) as Json));
   }
 
   Future<void> adminMarkFeedback({required String id, required FeedbackChange body, String? reader}) async {
@@ -1761,12 +1764,12 @@ final class ApiCalls {
 
   Future<WorkMatches> workMatches({String? reader}) async {
     final reply = await api.call(Operation.workMatches, reader: reader);
-    return _decode(() => WorkMatches.fromJson(reply.object));
+    return _decode(() => WorkMatches.fromJson(_json(reply) as Json));
   }
 
   Future<WorkSplit> splitWorkCopy({required String work, required String copy, String? reader}) async {
     final reply = await api.call(Operation.splitWorkCopy, path: {'work': work, 'copy': copy}, reader: reader);
-    return _decode(() => WorkSplit.fromJson(reply.object));
+    return _decode(() => WorkSplit.fromJson(_json(reply) as Json));
   }
 
   Future<void> decideDifferentWorks({required WorkPair body, String? reader}) async {
@@ -1783,37 +1786,37 @@ final class ApiCalls {
 
   Future<List<CuratorGrant>> getAdminCuratorGrants({String? reader}) async {
     final reply = await api.call(Operation.getAdminCuratorGrants, reader: reader);
-    return _decode(() => [for (final e in reply.objects) CuratorGrant.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) CuratorGrant.fromJson(e as Json)]);
   }
 
   Future<List<CuratorGrant>> putAdminCuratorGrantsId({required String id, required CuratorGrantUpdate body, String? reader}) async {
     final reply = await api.call(Operation.putAdminCuratorGrantsId, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => [for (final e in reply.objects) CuratorGrant.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) CuratorGrant.fromJson(e as Json)]);
   }
 
   Future<AdminMetadataJobs> getAdminMetadataJobs({String? reader}) async {
     final reply = await api.call(Operation.getAdminMetadataJobs, reader: reader);
-    return _decode(() => AdminMetadataJobs.fromJson(reply.object));
+    return _decode(() => AdminMetadataJobs.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataJobSummary> postAdminMetadataJobsIdCancel({required String id, String? reader}) async {
     final reply = await api.call(Operation.postAdminMetadataJobsIdCancel, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataJobSummary.fromJson(reply.object));
+    return _decode(() => MetadataJobSummary.fromJson(_json(reply) as Json));
   }
 
   Future<MetadataJobSummary> postAdminMetadataJobsIdRetry({required String id, String? reader}) async {
     final reply = await api.call(Operation.postAdminMetadataJobsIdRetry, path: {'id': id}, reader: reader);
-    return _decode(() => MetadataJobSummary.fromJson(reply.object));
+    return _decode(() => MetadataJobSummary.fromJson(_json(reply) as Json));
   }
 
   Future<PluginList> getAdminPlugins({String? reader}) async {
     final reply = await api.call(Operation.getAdminPlugins, reader: reader);
-    return _decode(() => PluginList.fromJson(reply.object));
+    return _decode(() => PluginList.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> adminInstallPlugin({required Uint8List bytes, String? reader}) async {
     final reply = await api.call(Operation.adminInstallPlugin, archive: bytes, reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<void> deleteAdminPluginsId({required String id, String? deleteData, String? reader}) async {
@@ -1822,12 +1825,12 @@ final class ApiCalls {
 
   Future<PluginRegistryList> pluginRegistriesList({String? reader}) async {
     final reply = await api.call(Operation.pluginRegistriesList, reader: reader);
-    return _decode(() => PluginRegistryList.fromJson(reply.object));
+    return _decode(() => PluginRegistryList.fromJson(_json(reply) as Json));
   }
 
   Future<PluginRegistry> pluginRegistryAdd({required PluginRegistryInput body, String? reader}) async {
     final reply = await api.call(Operation.pluginRegistryAdd, body: body.toJson(), reader: reader);
-    return _decode(() => PluginRegistry.fromJson(reply.object));
+    return _decode(() => PluginRegistry.fromJson(_json(reply) as Json));
   }
 
   Future<void> pluginRegistryRemove({required String registry, String? reader}) async {
@@ -1836,62 +1839,62 @@ final class ApiCalls {
 
   Future<PluginRegistryListing> pluginRegistryListing({required String registry, String? reader}) async {
     final reply = await api.call(Operation.pluginRegistryListing, path: {'registry': registry}, reader: reader);
-    return _decode(() => PluginRegistryListing.fromJson(reply.object));
+    return _decode(() => PluginRegistryListing.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> pluginRegistryInstall({required String registry, required PluginRegistryInstall body, String? reader}) async {
     final reply = await api.call(Operation.pluginRegistryInstall, path: {'registry': registry}, body: body.toJson(), reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> adminPluginApprove({required String id, required Approval body, String? reader}) async {
     final reply = await api.call(Operation.adminPluginApprove, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> adminPluginEnable({required String id, String? reader}) async {
     final reply = await api.call(Operation.adminPluginEnable, path: {'id': id}, reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> adminPluginDisable({required String id, String? reader}) async {
     final reply = await api.call(Operation.adminPluginDisable, path: {'id': id}, reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<PluginInfo> adminPluginSettings({required String id, required SettingsChange body, String? reader}) async {
     final reply = await api.call(Operation.adminPluginSettings, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => PluginInfo.fromJson(reply.object));
+    return _decode(() => PluginInfo.fromJson(_json(reply) as Json));
   }
 
   Future<Home> readerHome({String? query, int? wpm, int? utcOffset, String? reader}) async {
     final reply = await api.call(Operation.readerHome, query: {'query': ?query, 'wpm': ?wpm?.toString(), 'utcOffset': ?utcOffset?.toString()}, reader: reader);
-    return _decode(() => Home.fromJson(reply.object));
+    return _decode(() => Home.fromJson(_json(reply) as Json));
   }
 
   Future<Authors> readerAuthors({String? reader}) async {
     final reply = await api.call(Operation.readerAuthors, reader: reader);
-    return _decode(() => Authors.fromJson(reply.object));
+    return _decode(() => Authors.fromJson(_json(reply) as Json));
   }
 
   Future<AuthorDetail> readerAuthorDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerAuthorDetail, path: {'id': id}, reader: reader);
-    return _decode(() => AuthorDetail.fromJson(reply.object));
+    return _decode(() => AuthorDetail.fromJson(_json(reply) as Json));
   }
 
   Future<SeriesGroups> readerSeries({String? reader}) async {
     final reply = await api.call(Operation.readerSeries, reader: reader);
-    return _decode(() => SeriesGroups.fromJson(reply.object));
+    return _decode(() => SeriesGroups.fromJson(_json(reply) as Json));
   }
 
   Future<SeriesDetail> readerSeriesDetail({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerSeriesDetail, path: {'id': id}, reader: reader);
-    return _decode(() => SeriesDetail.fromJson(reply.object));
+    return _decode(() => SeriesDetail.fromJson(_json(reply) as Json));
   }
 
   Future<Showcase> showcase({String? reader}) async {
     final reply = await api.call(Operation.showcase, reader: reader);
-    return _decode(() => Showcase.fromJson(reply.object));
+    return _decode(() => Showcase.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> showcaseCover({required String slot, String? reader}) async {
@@ -1900,22 +1903,22 @@ final class ApiCalls {
 
   Future<ServerRelease> release({String? reader}) async {
     final reply = await api.call(Operation.release, reader: reader);
-    return _decode(() => ServerRelease.fromJson(reply.object));
+    return _decode(() => ServerRelease.fromJson(_json(reply) as Json));
   }
 
   Future<ServerJobs> readerJobs({String? reader}) async {
     final reply = await api.call(Operation.readerJobs, reader: reader);
-    return _decode(() => ServerJobs.fromJson(reply.object));
+    return _decode(() => ServerJobs.fromJson(_json(reply) as Json));
   }
 
   Future<SearchResults> readerSearch({String? query, String? reader}) async {
     final reply = await api.call(Operation.readerSearch, query: {'query': ?query}, reader: reader);
-    return _decode(() => SearchResults.fromJson(reply.object));
+    return _decode(() => SearchResults.fromJson(_json(reply) as Json));
   }
 
   Future<BorrowedLoan> readerRenewLoan({required String loan, String? reader}) async {
     final reply = await api.call(Operation.readerRenewLoan, path: {'loan': loan}, reader: reader);
-    return _decode(() => BorrowedLoan.fromJson(reply.object));
+    return _decode(() => BorrowedLoan.fromJson(_json(reply) as Json));
   }
 
   Future<void> readerEndLoan({required String loan, String? reader}) async {
@@ -1928,7 +1931,7 @@ final class ApiCalls {
 
   Future<ReaderNote> readerChangeNote({required String note, required ReaderNoteChange body, String? reader}) async {
     final reply = await api.call(Operation.readerChangeNote, path: {'note': note}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderNote.fromJson(reply.object));
+    return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
   Future<void> readerDeleteNote({required String note, String? reader}) async {
@@ -1937,12 +1940,12 @@ final class ApiCalls {
 
   Future<List<NoteSearchHit>> getNotesSearch({String? q, String? reader}) async {
     final reply = await api.call(Operation.getNotesSearch, query: {'q': ?q}, reader: reader);
-    return _decode(() => [for (final e in reply.objects) NoteSearchHit.fromJson(e)]);
+    return _decode(() => [for (final e in _json(reply) as List) NoteSearchHit.fromJson(e as Json)]);
   }
 
   Future<ReaderNote> postNotesNotePlace({required String note, required NotePlace body, String? reader}) async {
     final reply = await api.call(Operation.postNotesNotePlace, path: {'note': note}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderNote.fromJson(reply.object));
+    return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
   Future<void> postNotesNoteLeave({required String note, String? reader}) async {
@@ -1951,12 +1954,12 @@ final class ApiCalls {
 
   Future<NoteSuggestions> getNotesSuggestions({String? book, String? reader}) async {
     final reply = await api.call(Operation.getNotesSuggestions, query: {'book': ?book}, reader: reader);
-    return _decode(() => NoteSuggestions.fromJson(reply.object));
+    return _decode(() => NoteSuggestions.fromJson(_json(reply) as Json));
   }
 
   Future<SuggestionsAccepted> postNotesSuggestionsAccept({required AcceptSuggestions body, String? reader}) async {
     final reply = await api.call(Operation.postNotesSuggestionsAccept, body: body.toJson(), reader: reader);
-    return _decode(() => SuggestionsAccepted.fromJson(reply.object));
+    return _decode(() => SuggestionsAccepted.fromJson(_json(reply) as Json));
   }
 
   Future<void> postNotesSuggestionsSuggestionSkip({required String suggestion, String? reader}) async {
@@ -1965,32 +1968,32 @@ final class ApiCalls {
 
   Future<NoteRevisions> getNotesNoteRevisions({required String note, String? reader}) async {
     final reply = await api.call(Operation.getNotesNoteRevisions, path: {'note': note}, reader: reader);
-    return _decode(() => NoteRevisions.fromJson(reply.object));
+    return _decode(() => NoteRevisions.fromJson(_json(reply) as Json));
   }
 
   Future<ReaderNote> postNotesNoteRestore({required String note, required NoteRestore body, String? reader}) async {
     final reply = await api.call(Operation.postNotesNoteRestore, path: {'note': note}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderNote.fromJson(reply.object));
+    return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
   }
 
   Future<CardReview> readerGradeCard({required CardGrade body, String? reader}) async {
     final reply = await api.call(Operation.readerGradeCard, body: body.toJson(), reader: reader);
-    return _decode(() => CardReview.fromJson(reply.object));
+    return _decode(() => CardReview.fromJson(_json(reply) as Json));
   }
 
   Future<NotebookPage> readerNotebook({int? before, String? afterId, String? reader}) async {
     final reply = await api.call(Operation.readerNotebook, query: {'before': ?before?.toString(), 'afterId': ?afterId}, reader: reader);
-    return _decode(() => NotebookPage.fromJson(reply.object));
+    return _decode(() => NotebookPage.fromJson(_json(reply) as Json));
   }
 
   Future<HighlightPage> readerHighlights({String? q, String? book, String? tag, int? from, int? to, String? cursor, String? reader}) async {
     final reply = await api.call(Operation.readerHighlights, query: {'q': ?q, 'book': ?book, 'tag': ?tag, 'from': ?from?.toString(), 'to': ?to?.toString(), 'cursor': ?cursor}, reader: reader);
-    return _decode(() => HighlightPage.fromJson(reply.object));
+    return _decode(() => HighlightPage.fromJson(_json(reply) as Json));
   }
 
   Future<ExportLink> readerHighlightExportLink({required HighlightExportRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerHighlightExportLink, body: body.toJson(), reader: reader);
-    return _decode(() => ExportLink.fromJson(reply.object));
+    return _decode(() => ExportLink.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> readerHighlightExport({String? format, String? q, String? book, String? tag, int? from, int? to, String? ticket, String? reader}) async {
@@ -1999,12 +2002,12 @@ final class ApiCalls {
 
   Future<LinkCode> connectorStatus({String? reader}) async {
     final reply = await api.call(Operation.connectorStatus, reader: reader);
-    return _decode(() => LinkCode.fromJson(reply.object));
+    return _decode(() => LinkCode.fromJson(_json(reply) as Json));
   }
 
   Future<LinkCode> startConnector({String? reader}) async {
     final reply = await api.call(Operation.startConnector, reader: reader);
-    return _decode(() => LinkCode.fromJson(reply.object));
+    return _decode(() => LinkCode.fromJson(_json(reply) as Json));
   }
 
   Future<void> cancelConnectorPairing({required LinkCancellation body, String? reader}) async {
@@ -2013,47 +2016,47 @@ final class ApiCalls {
 
   Future<LinkedDevice> confirmConnector({required LinkConfirmation body, String? reader}) async {
     final reply = await api.call(Operation.confirmConnector, body: body.toJson(), reader: reader);
-    return _decode(() => LinkedDevice.fromJson(reply.object));
+    return _decode(() => LinkedDevice.fromJson(_json(reply) as Json));
   }
 
   Future<PairOffer> connectorOffer({required RuntimeLookup body, String? reader}) async {
     final reply = await api.call(Operation.connectorOffer, body: body.toJson(), reader: reader);
-    return _decode(() => PairOffer.fromJson(reply.object));
+    return _decode(() => PairOffer.fromJson(_json(reply) as Json));
   }
 
   Future<RuntimeReply> connectorEnroll({required Enrollment body, String? reader}) async {
     final reply = await api.call(Operation.connectorEnroll, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(reply.object));
+    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
   }
 
   Future<RuntimeReply> connectorChallenge({required RuntimeLookup body, String? reader}) async {
     final reply = await api.call(Operation.connectorChallenge, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(reply.object));
+    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
   }
 
   Future<RuntimeReply> connectorEvent({required RuntimeEvent body, String? reader}) async {
     final reply = await api.call(Operation.connectorEvent, body: body.toJson(), reader: reader);
-    return _decode(() => RuntimeReply.fromJson(reply.object));
+    return _decode(() => RuntimeReply.fromJson(_json(reply) as Json));
   }
 
   Future<DemoResult> connectorDemo({required DemoRequest body, String? reader}) async {
     final reply = await api.call(Operation.connectorDemo, body: body.toJson(), reader: reader);
-    return _decode(() => DemoResult.fromJson(reply.object));
+    return _decode(() => DemoResult.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> readerCompanionRequest({required CompanionRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerCompanionRequest, body: body.toJson(), reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> readerCompanionStatus({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerCompanionStatus, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<CompanionHandoff> readerCompanionCancel({required String id, String? reader}) async {
     final reply = await api.call(Operation.readerCompanionCancel, path: {'id': id}, reader: reader);
-    return _decode(() => CompanionHandoff.fromJson(reply.object));
+    return _decode(() => CompanionHandoff.fromJson(_json(reply) as Json));
   }
 
   Future<void> reviewCompanionRequest({required CompanionReview body, String? reader}) async {
@@ -2062,7 +2065,7 @@ final class ApiCalls {
 
   Future<DemoResult> connectorPlanTrial({required TrialRequest body, String? reader}) async {
     final reply = await api.call(Operation.connectorPlanTrial, body: body.toJson(), reader: reader);
-    return _decode(() => DemoResult.fromJson(reply.object));
+    return _decode(() => DemoResult.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> connectorOperation({required String id, String? reader}) async {
@@ -2075,12 +2078,12 @@ final class ApiCalls {
 
   Future<AssistantTurnResponse> postAssistantTurns({required AssistantTurnRequest body, String? reader}) async {
     final reply = await api.call(Operation.postAssistantTurns, body: body.toJson(), reader: reader);
-    return _decode(() => AssistantTurnResponse.fromJson(reply.object));
+    return _decode(() => AssistantTurnResponse.fromJson(_json(reply) as Json));
   }
 
   Future<DisplayPresentationView> postDisplaysIdPresentation({required String id, required PresentOnDisplayRequest body, String? reader}) async {
     final reply = await api.call(Operation.postDisplaysIdPresentation, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayPresentationView.fromJson(reply.object));
+    return _decode(() => DisplayPresentationView.fromJson(_json(reply) as Json));
   }
 
   Future<void> deleteDisplaysIdPresentation({required String id, String? reader}) async {
@@ -2089,17 +2092,17 @@ final class ApiCalls {
 
   Future<StudyNote> postDisplaysIdPresentationSaveDraft({required String id, required SaveDisplayDraftRequest body, String? reader}) async {
     final reply = await api.call(Operation.postDisplaysIdPresentationSaveDraft, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(reply.object));
+    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
   }
 
   Future<StudyNote> postDisplaysIdPresentationUndo({required String id, required UndoDisplayNoteRequest body, String? reader}) async {
     final reply = await api.call(Operation.postDisplaysIdPresentationUndo, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(reply.object));
+    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
   }
 
   Future<NoteDrafts> getNoteDrafts({String? reader}) async {
     final reply = await api.call(Operation.getNoteDrafts, reader: reader);
-    return _decode(() => NoteDrafts.fromJson(reply.object));
+    return _decode(() => NoteDrafts.fromJson(_json(reply) as Json));
   }
 
   Future<void> deleteNoteDraftsDraft({required String draft, String? reader}) async {
@@ -2108,12 +2111,12 @@ final class ApiCalls {
 
   Future<PluginViews> pluginViews({required String slot, String? book, String? href, String? reader}) async {
     final reply = await api.call(Operation.pluginViews, query: {'slot': slot, 'book': ?book, 'href': ?href}, reader: reader);
-    return _decode(() => PluginViews.fromJson(reply.object));
+    return _decode(() => PluginViews.fromJson(_json(reply) as Json));
   }
 
   Future<PluginViewOut> pluginViewAction({required String id, required String view, required ViewActionInput body, String? reader}) async {
     final reply = await api.call(Operation.pluginViewAction, path: {'id': id, 'view': view}, body: body.toJson(), reader: reader);
-    return _decode(() => PluginViewOut.fromJson(reply.object));
+    return _decode(() => PluginViewOut.fromJson(_json(reply) as Json));
   }
 
   Future<Reply> pluginEndpointGet({required String id, required String path, String? reader}) async {
@@ -2132,4 +2135,361 @@ final class ApiCalls {
     return api.call(Operation.pluginEndpointDelete, path: {'id': id, 'path': path}, reader: reader);
   }
 
+}
+
+/// The JSON reply to [operation] with [status], decoded strictly into its generated model. Throws a
+/// [FormatException] or [TypeError] when the reply doesn't match the contract.
+Object? decodeReply(Operation operation, int status, Object? json) {
+  if (status >= 400) return ApiError.fromJson(json as Json);
+  return switch ((operation, status)) {
+    (Operation.setupStatus, 200) => SetupStatus.fromJson(json as Json),
+    (Operation.claimInstallation, 201) => SetupStatus.fromJson(json as Json),
+    (Operation.currentOwner, 200) => json,
+    (Operation.readerSignInMethods, 200) => ReaderSignIn.fromJson(json as Json),
+    (Operation.readerIntelligence, 200) => IntelligenceState.fromJson(json as Json),
+    (Operation.changeReaderIntelligence, 200) => IntelligenceState.fromJson(json as Json),
+    (Operation.changeBookPrivacy, 200) => BookPrivacy.fromJson(json as Json),
+    (Operation.listReaderAiTasks, 200) => AiTasks.fromJson(json as Json),
+    (Operation.readReaderAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.cancelReaderAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.readerAiModels, 200) => AiModels.fromJson(json as Json),
+    (Operation.readerAiModelFavorites, 200) => AiModelFavorites.fromJson(json as Json),
+    (Operation.listReaderAiThreads, 200) => AiThreads.fromJson(json as Json),
+    (Operation.createReaderAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.readReaderAiThread, 200) => AiThreadPage.fromJson(json as Json),
+    (Operation.changeReaderAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.sendReaderAiMessage, 200) => AiSendResult.fromJson(json as Json),
+    (Operation.stopReaderAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.readerModelUsage, 200) => [for (final e in json as List) ModelReceipt.fromJson(e as Json)],
+    (Operation.readerModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
+    (Operation.resolveModelReceipt, 200) => ModelReceipt.fromJson(json as Json),
+    (Operation.connectorDevices, 200) => [for (final e in json as List) LinkedDevice.fromJson(e as Json)],
+    (Operation.readerPreferences, 200) => ReaderPreferences.fromJson(json as Json),
+    (Operation.readerChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
+    (Operation.readingStats, 200) => ReadingStats.fromJson(json as Json),
+    (Operation.setReadingGoals, 200) => ReadingGoals.fromJson(json as Json),
+    (Operation.changeFinish, 200) => FinishDates.fromJson(json as Json),
+    (Operation.readerData, 200) => ReaderData.fromJson(json as Json),
+    (Operation.readerAiLog, 200) => AiReadLog.fromJson(json as Json),
+    (Operation.readerSendFeedback, 201) => FeedbackItem.fromJson(json as Json),
+    (Operation.readerShelves, 200) => ReaderShelves.fromJson(json as Json),
+    (Operation.createReaderShelf, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.readerShelfInfo, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.updateReaderShelf, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.previewReaderShelf, 200) => ShelfPreview.fromJson(json as Json),
+    (Operation.changeReaderShelfBooks, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.readerFonts, 200) => ReaderFonts.fromJson(json as Json),
+    (Operation.addReaderFont, 200) => ReaderFont.fromJson(json as Json),
+    (Operation.renameReaderFont, 200) => ReaderFonts.fromJson(json as Json),
+    (Operation.readerExportLink, 200) => ExportLink.fromJson(json as Json),
+    (Operation.readerInbox, 200) => Inbox.fromJson(json as Json),
+    (Operation.readerBookMarks, 200) => BookMarks.fromJson(json as Json),
+    (Operation.readerMarkBook, 200) => BookMarks.fromJson(json as Json),
+    (Operation.readerReadingLists, 200) => ReadingLists.fromJson(json as Json),
+    (Operation.readerReadingList, 200) => ReadingListDetail.fromJson(json as Json),
+    (Operation.listAiConnections, 200) => AiConnections.fromJson(json as Json),
+    (Operation.getVoiceAvailability, 200) => VoiceAvailability.fromJson(json as Json),
+    (Operation.disconnectAiProvider, 200) => AiDisconnected.fromJson(json as Json),
+    (Operation.getAiConsent, 200) => ConsentTerms.fromJson(json as Json),
+    (Operation.allowAiProvider, 200) => SpendConsent.fromJson(json as Json),
+    (Operation.beginAiSignIn, 200) => AiSignInStarted.fromJson(json as Json),
+    (Operation.aiSignInProgress, 200) => AiSignInProgress.fromJson(json as Json),
+    (Operation.completeAiSignIn, 200) => AiAccount.fromJson(json as Json),
+    (Operation.startAiHandoff, 200) => AiHandoff.fromJson(json as Json),
+    (Operation.redeemAiHandoff, 200) => AiSignInStarted.fromJson(json as Json),
+    (Operation.listCredentials, 200) => CredentialList.fromJson(json as Json),
+    (Operation.linkCredential, 200) => CredentialStatus.fromJson(json as Json),
+    (Operation.libraryAccounts, 200) => LibraryAccounts.fromJson(json as Json),
+    (Operation.linkLibraryAccount, 200) => LibraryAccounts.fromJson(json as Json),
+    (Operation.unlinkLibraryAccount, 200) => LibraryAccounts.fromJson(json as Json),
+    (Operation.pushConfig, 200) => PushConfig.fromJson(json as Json),
+    (Operation.readingAppsList, 200) => ReadingAppList.fromJson(json as Json),
+    (Operation.readingAppCreate, 201) => ReadingAppCreated.fromJson(json as Json),
+    (Operation.automationsList, 200) => AutomationList.fromJson(json as Json),
+    (Operation.automationCreate, 201) => AutomationCreated.fromJson(json as Json),
+    (Operation.automationChange, 200) => Automation.fromJson(json as Json),
+    (Operation.automationDeliveries, 200) => AutomationDeliveries.fromJson(json as Json),
+    (Operation.automationTest, 200) => AutomationTestResult.fromJson(json as Json),
+    (Operation.automationRetry, 200) => Automation.fromJson(json as Json),
+    (Operation.apiKeysList, 200) => ApiKeyList.fromJson(json as Json),
+    (Operation.apiKeyCreate, 201) => ApiKeyCreated.fromJson(json as Json),
+    (Operation.agentTokensList, 200) => AgentTokenList.fromJson(json as Json),
+    (Operation.agentTokenCreate, 201) => AgentTokenCreated.fromJson(json as Json),
+    (Operation.agentTokenChange, 200) => AgentToken.fromJson(json as Json),
+    (Operation.pushTest, 200) => PushTestResult.fromJson(json as Json),
+    (Operation.postMeImport, 200) => ImportReport.fromJson(json as Json),
+    (Operation.readerPluginsList, 200) => ReaderPlugins.fromJson(json as Json),
+    (Operation.readerPluginChoose, 200) => ReaderPlugin.fromJson(json as Json),
+    (Operation.capabilities, 200) => Features.fromJson(json as Json),
+    (Operation.listProviders, 200) => [for (final e in json as List) ProviderDescriptor.fromJson(e as Json)],
+    (Operation.readEditionEnrichments, 200) => EnrichmentProjection.fromJson(json as Json),
+    (Operation.editEditionEnrichment, 200) => EnrichmentField.fromJson(json as Json),
+    (Operation.readWebSharedPlayback, 200) => SharedSnapshot.fromJson(json as Json),
+    (Operation.startSharedPlayback, 200) => SharedSnapshot.fromJson(json as Json),
+    (Operation.readWebSharedText, 200) => SharedText.fromJson(json as Json),
+    (Operation.commandWebSharedPlayback, 200) => SharedReply.fromJson(json as Json),
+    (Operation.shareReadingWord, 200) => DisplayRevision.fromJson(json as Json),
+    (Operation.updateDisplayWord, 200) => DisplayRevision.fromJson(json as Json),
+    (Operation.exportCheckpointRecovery, 200) => CheckpointRecoveryCode.fromJson(json as Json),
+    (Operation.previewCheckpointRecovery, 200) => CheckpointRecoveryPreview.fromJson(json as Json),
+    (Operation.restoreCheckpointRecovery, 200) => Checkpoint.fromJson(json as Json),
+    (Operation.getPublicationMetadata, 200) => PublicationMetadata.fromJson(json as Json),
+    (Operation.exportPublicationMetadata, 200) => PublicationMetadataExport.fromJson(json as Json),
+    (Operation.studyNoteHistory, 200) => [for (final e in json as List) StudyNoteRevision.fromJson(e as Json)],
+    (Operation.changeStudyNote, 200) => StudyNote.fromJson(json as Json),
+    (Operation.listStudyNotes, 200) => [for (final e in json as List) StudyNote.fromJson(e as Json)],
+    (Operation.saveStudyNote, 200) => StudyNote.fromJson(json as Json),
+    (Operation.latestStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
+    (Operation.queueStudyJob, 202) => StudyJobStatus.fromJson(json as Json),
+    (Operation.readStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
+    (Operation.cancelStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
+    (Operation.createLocalStudyPrompt, 200) => StudyPrompt.fromJson(json as Json),
+    (Operation.readEvidence, 200) => ReadingEvidence.fromJson(json as Json),
+    (Operation.acknowledgeReading, 200) => ReadingAck.fromJson(json as Json),
+    (Operation.startReadingWriter, 200) => ReadingWriter.fromJson(json as Json),
+    (Operation.getCheckpoint, 200) => Checkpoint.fromJson(json as Json),
+    (Operation.saveCheckpoint, 200) => Checkpoint.fromJson(json as Json),
+    (Operation.readingManifest, 200) => ReadingManifest.fromJson(json as Json),
+    (Operation.originalLink, 200) => ExportLink.fromJson(json as Json),
+    (Operation.readerPdfLayout, 200) => PdfLayout.fromJson(json as Json),
+    (Operation.readerPdfWords, 200) => PdfWords.fromJson(json as Json),
+    (Operation.readBlock, 200) => TextBlock.fromJson(json as Json),
+    (Operation.readerChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
+    (Operation.getEditionsEditionReadRangesReach, 200) => ReadingReach.fromJson(json as Json),
+    (Operation.getCompletedChapters, 200) => CompletedChapters.fromJson(json as Json),
+    (Operation.completeChapter, 200) => CompletedChapters.fromJson(json as Json),
+    (Operation.createMetadataBatch, 202) => MetadataBatchStatus.fromJson(json as Json),
+    (Operation.getMetadataBatches, 200) => MetadataBatchList.fromJson(json as Json),
+    (Operation.getMetadataBatch, 200) => MetadataBatchStatus.fromJson(json as Json),
+    (Operation.getMetadataJob, 200) => MetadataJobSummary.fromJson(json as Json),
+    (Operation.cancelMetadataJob, 200) => MetadataJobSummary.fromJson(json as Json),
+    (Operation.retryMetadataJob, 200) => MetadataJobSummary.fromJson(json as Json),
+    (Operation.listMetadataSchedules, 200) => [for (final e in json as List) MetadataScheduleView.fromJson(e as Json)],
+    (Operation.createMetadataSchedule, 201) => MetadataScheduleView.fromJson(json as Json),
+    (Operation.getMetadataSchedule, 200) => MetadataScheduleView.fromJson(json as Json),
+    (Operation.updateMetadataSchedule, 200) => MetadataScheduleView.fromJson(json as Json),
+    (Operation.deleteMetadataSchedule, 200) => DeletedScheduleView.fromJson(json as Json),
+    (Operation.importMetadataBundle, 200) => MetadataImportSummary.fromJson(json as Json),
+    (Operation.signInKavita, 200) => Reader.fromJson(json as Json),
+    (Operation.signInMethods, 200) => SignInMethods.fromJson(json as Json),
+    (Operation.requestDisplayPairing, 201) => DisplayCode.fromJson(json as Json),
+    (Operation.reviewDisplayPairing, 200) => DisplayCandidate.fromJson(json as Json),
+    (Operation.exchangeDisplayPairing, 200) => DisplayDevice.fromJson(json as Json),
+    (Operation.readTvSharedPlayback, 200) => SharedSnapshot.fromJson(json as Json),
+    (Operation.readTvSharedText, 200) => SharedText.fromJson(json as Json),
+    (Operation.commandTvSharedPlayback, 200) => SharedReply.fromJson(json as Json),
+    (Operation.displayReading, 200) => DisplayReading.fromJson(json as Json),
+    (Operation.currentDisplay, 200) => DisplayDevice.fromJson(json as Json),
+    (Operation.displayHome, 200) => Home.fromJson(json as Json),
+    (Operation.displayBookDetail, 200) => BookDetail.fromJson(json as Json),
+    (Operation.displayShelf, 200) => Shelf.fromJson(json as Json),
+    (Operation.displayAuthors, 200) => Authors.fromJson(json as Json),
+    (Operation.displaySeries, 200) => SeriesGroups.fromJson(json as Json),
+    (Operation.displayJobs, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.displaySeriesDetail, 200) => SeriesDetail.fromJson(json as Json),
+    (Operation.displayAuthorDetail, 200) => AuthorDetail.fromJson(json as Json),
+    (Operation.displaySearch, 200) => SearchResults.fromJson(json as Json),
+    (Operation.displayBookmarks, 200) => ReaderBookmarks.fromJson(json as Json),
+    (Operation.displayAddBookmark, 201) => ReaderBookmark.fromJson(json as Json),
+    (Operation.displayRecapScopes, 200) => RecapScopes.fromJson(json as Json),
+    (Operation.displayStudyPrepare, 200) => PreparedStudy.fromJson(json as Json),
+    (Operation.displaySaveParagraph, 200) => SavedParagraph.fromJson(json as Json),
+    (Operation.displayStudyRestore, 200) => StudyPage.fromJson(json as Json),
+    (Operation.displayStudyStatus, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displayStudyCancel, 200) => StudyOperation.fromJson(json as Json),
+    (Operation.displayHighlights, 200) => HighlightPage.fromJson(json as Json),
+    (Operation.displayGradeCard, 200) => CardReview.fromJson(json as Json),
+    (Operation.displayNotebook, 200) => NotebookPage.fromJson(json as Json),
+    (Operation.displayAsk, 200) => AskAnswer.fromJson(json as Json),
+    (Operation.displayIntelligence, 200) => IntelligenceState.fromJson(json as Json),
+    (Operation.listDisplayAiTasks, 200) => AiTasks.fromJson(json as Json),
+    (Operation.readDisplayAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.cancelDisplayAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.displayAiModels, 200) => AiModels.fromJson(json as Json),
+    (Operation.displayAiModelFavorites, 200) => AiModelFavorites.fromJson(json as Json),
+    (Operation.listDisplayAiThreads, 200) => AiThreads.fromJson(json as Json),
+    (Operation.createDisplayAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.readDisplayAiThread, 200) => AiThreadPage.fromJson(json as Json),
+    (Operation.changeDisplayAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.sendDisplayAiMessage, 200) => AiSendResult.fromJson(json as Json),
+    (Operation.stopDisplayAiThread, 200) => AiThread.fromJson(json as Json),
+    (Operation.displayCompanionRequest, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.displayCompanionStatus, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.displayCompanionCancel, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.displayPreferences, 200) => ReaderPreferences.fromJson(json as Json),
+    (Operation.displayChangePreferences, 200) => ReaderPreferences.fromJson(json as Json),
+    (Operation.displayReaderShelves, 200) => ReaderShelves.fromJson(json as Json),
+    (Operation.displayReaderShelfInfo, 200) => ReaderShelf.fromJson(json as Json),
+    (Operation.displayReaderFonts, 200) => ReaderFonts.fromJson(json as Json),
+    (Operation.displayReadingStats, 200) => ReadingStats.fromJson(json as Json),
+    (Operation.displayData, 200) => ReaderData.fromJson(json as Json),
+    (Operation.displayAiLog, 200) => AiReadLog.fromJson(json as Json),
+    (Operation.displaySendFeedback, 201) => FeedbackItem.fromJson(json as Json),
+    (Operation.displayInbox, 200) => Inbox.fromJson(json as Json),
+    (Operation.displayBookMarks, 200) => BookMarks.fromJson(json as Json),
+    (Operation.displayMarkBook, 200) => BookMarks.fromJson(json as Json),
+    (Operation.displayXray, 200) => XrayIndex.fromJson(json as Json),
+    (Operation.displayXrayPerson, 200) => XrayPerson.fromJson(json as Json),
+    (Operation.displayRequestXrayDescription, 200) => XrayPerson.fromJson(json as Json),
+    (Operation.displayReadingLists, 200) => ReadingLists.fromJson(json as Json),
+    (Operation.displayReadingList, 200) => ReadingListDetail.fromJson(json as Json),
+    (Operation.listDisplayCredentials, 200) => CredentialList.fromJson(json as Json),
+    (Operation.displayNextIssue, 200) => NextIssue.fromJson(json as Json),
+    (Operation.displayBookNotes, 200) => ReaderNotes.fromJson(json as Json),
+    (Operation.postDisplayBooksIdNotes, 200) => ReaderNote.fromJson(json as Json),
+    (Operation.postDisplayBooksIdNoteDrafts, 200) => NoteDraft.fromJson(json as Json),
+    (Operation.postDisplayBooksIdReadToPlace, 200) => ReadingReach.fromJson(json as Json),
+    (Operation.postDisplayBooksIdOpen, 200) => DisplayBookOpen.fromJson(json as Json),
+    (Operation.getDisplayEditionsEditionSection, 200) => DisplaySectionContent.fromJson(json as Json),
+    (Operation.putDisplayEditionsEditionProgress, 200) => DisplaySaveReply.fromJson(json as Json),
+    (Operation.getDisplayEditionsEditionProgress, 200) => Checkpoint.fromJson(json as Json),
+    (Operation.getDisplayEditionsEditionReadRangesReach, 200) => ReadingReach.fromJson(json as Json),
+    (Operation.postDisplayEditionsEditionReadRanges, 200) => ReadingAck.fromJson(json as Json),
+    (Operation.postDisplayEditionsEditionReadRangesWriter, 200) => ReadingWriter.fromJson(json as Json),
+    (Operation.putDisplayNow, 200) => DisplayNowReply.fromJson(json as Json),
+    (Operation.getDisplayCompletedChapters, 200) => CompletedChapters.fromJson(json as Json),
+    (Operation.displayCompleteChapter, 200) => CompletedChapters.fromJson(json as Json),
+    (Operation.displayChapterDebrief, 200) => ChapterDebrief.fromJson(json as Json),
+    (Operation.displayPdfLayout, 200) => PdfLayout.fromJson(json as Json),
+    (Operation.displayPdfWords, 200) => PdfWords.fromJson(json as Json),
+    (Operation.displayReaderChapterMarkup, 200) => ChapterMarkup.fromJson(json as Json),
+    (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
+    (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
+    (Operation.readerCapabilities, 200) => ReaderCapabilities.fromJson(json as Json),
+    (Operation.localProviderStatus, 200) => LocalProviderStatus.fromJson(json as Json),
+    (Operation.readerShelf, 200) => Shelf.fromJson(json as Json),
+    (Operation.bookDetail, 200) => ShelfBook.fromJson(json as Json),
+    (Operation.prepareBook, 200) => ReadingCopy.fromJson(json as Json),
+    (Operation.readerBookDetail, 200) => BookDetail.fromJson(json as Json),
+    (Operation.readerNextIssue, 200) => NextIssue.fromJson(json as Json),
+    (Operation.readerBookNotes, 200) => ReaderNotes.fromJson(json as Json),
+    (Operation.readerAddNote, 201) => ReaderNote.fromJson(json as Json),
+    (Operation.prepareVoiceBookmark, 200) => VoiceBookmarkGrant.fromJson(json as Json),
+    (Operation.commitVoiceBookmark, 200) => ReaderBookmark.fromJson(json as Json),
+    (Operation.receiptVoiceBookmark, 200) => ReaderBookmark.fromJson(json as Json),
+    (Operation.readerBookLoans, 200) => BookLoans.fromJson(json as Json),
+    (Operation.readerLendBook, 201) => BookLoans.fromJson(json as Json),
+    (Operation.readerBookmarks, 200) => ReaderBookmarks.fromJson(json as Json),
+    (Operation.readerAddBookmark, 201) => ReaderBookmark.fromJson(json as Json),
+    (Operation.readerRecapScopes, 200) => RecapScopes.fromJson(json as Json),
+    (Operation.readerStudyPrepare, 200) => PreparedStudy.fromJson(json as Json),
+    (Operation.readerSaveParagraph, 200) => SavedParagraph.fromJson(json as Json),
+    (Operation.readerStudyRestore, 200) => StudyPage.fromJson(json as Json),
+    (Operation.readerAsk, 200) => AskAnswer.fromJson(json as Json),
+    (Operation.readerWord, 200) => WordLookup.fromJson(json as Json),
+    (Operation.readerXray, 200) => XrayIndex.fromJson(json as Json),
+    (Operation.readerXrayPerson, 200) => XrayPerson.fromJson(json as Json),
+    (Operation.readerRequestXrayDescription, 200) => XrayPerson.fromJson(json as Json),
+    (Operation.postBooksIdReadToPlace, 200) => ReadingReach.fromJson(json as Json),
+    (Operation.getBooksIdDebrief, 200) => ChapterDebrief.fromJson(json as Json),
+    (Operation.getBooksIdNotesReview, 200) => NoteReviews.fromJson(json as Json),
+    (Operation.bookMetadataSuggestions, 200) => Suggestions.fromJson(json as Json),
+    (Operation.adminIntelligence, 200) => [for (final e in json as List) ModelOption.fromJson(e as Json)],
+    (Operation.listProviderGrants, 200) => [for (final e in json as List) LocalProviderGrant.fromJson(e as Json)],
+    (Operation.changeProviderGrant, 200) => LocalProviderGrant.fromJson(json as Json),
+    (Operation.previewSourceReplacement, 200) => SourceReplacementPreview.fromJson(json as Json),
+    (Operation.activateSourceReplacement, 200) => SourceReplacementResult.fromJson(json as Json),
+    (Operation.setupProgress, 200) => SetupProgress.fromJson(json as Json),
+    (Operation.changeSetup, 200) => SetupProgress.fromJson(json as Json),
+    (Operation.inviteReader, 201) => ReaderInvitation.fromJson(json as Json),
+    (Operation.connectKavita, 200) => LibraryConfigured.fromJson(json as Json),
+    (Operation.adminApiKeysList, 200) => ApiKeyList.fromJson(json as Json),
+    (Operation.adminApiKeyCreate, 201) => ApiKeyCreated.fromJson(json as Json),
+    (Operation.adminJobs, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.startBackupJob, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.controlJob, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.adminOverview, 200) => AdminOverview.fromJson(json as Json),
+    (Operation.adminAgentRuntime, 200) => AgentRuntimeStatus.fromJson(json as Json),
+    (Operation.adminRollBackAgentImage, 200) => json,
+    (Operation.adminReaders, 200) => AdminReaders.fromJson(json as Json),
+    (Operation.adminIntelligenceUsage, 200) => [for (final e in json as List) ReaderUsage.fromJson(e as Json)],
+    (Operation.adminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.changeAdminReaderPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.useGroupPermissions, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.setReaderSignInEmail, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.unlinkReaderProviderAccount, 200) => ReaderPermissionsPage.fromJson(json as Json),
+    (Operation.adminSignIn, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.setAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.removeAdminSignIn, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.setPasswordSignIn, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.setGroupPermissions, 200) => IdentitySetup.fromJson(json as Json),
+    (Operation.adminHome, 200) => AdminHome.fromJson(json as Json),
+    (Operation.updateAdminHome, 200) => AdminHome.fromJson(json as Json),
+    (Operation.addAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
+    (Operation.removeAdminHomeDate, 200) => AdminHome.fromJson(json as Json),
+    (Operation.adminLibraries, 200) => AdminLibraries.fromJson(json as Json),
+    (Operation.adminLibraryAdd, 201) => AdminLibraries.fromJson(json as Json),
+    (Operation.adminLibraryOrder, 200) => AdminLibraries.fromJson(json as Json),
+    (Operation.adminLibraryEnable, 200) => AdminLibraries.fromJson(json as Json),
+    (Operation.adminLibraryRemove, 200) => AdminLibraries.fromJson(json as Json),
+    (Operation.adminSettings, 200) => ServerSettings.fromJson(json as Json),
+    (Operation.updateAdminSettings, 200) => ServerSettings.fromJson(json as Json),
+    (Operation.listAdminAiTasks, 200) => AdminAiTasks.fromJson(json as Json),
+    (Operation.cancelAdminAiTask, 200) => AiTask.fromJson(json as Json),
+    (Operation.adminFeedback, 200) => FeedbackList.fromJson(json as Json),
+    (Operation.workMatches, 200) => WorkMatches.fromJson(json as Json),
+    (Operation.splitWorkCopy, 200) => WorkSplit.fromJson(json as Json),
+    (Operation.getAdminCuratorGrants, 200) => [for (final e in json as List) CuratorGrant.fromJson(e as Json)],
+    (Operation.putAdminCuratorGrantsId, 200) => [for (final e in json as List) CuratorGrant.fromJson(e as Json)],
+    (Operation.getAdminMetadataJobs, 200) => AdminMetadataJobs.fromJson(json as Json),
+    (Operation.postAdminMetadataJobsIdCancel, 200) => MetadataJobSummary.fromJson(json as Json),
+    (Operation.postAdminMetadataJobsIdRetry, 200) => MetadataJobSummary.fromJson(json as Json),
+    (Operation.getAdminPlugins, 200) => PluginList.fromJson(json as Json),
+    (Operation.adminInstallPlugin, 201) => PluginInfo.fromJson(json as Json),
+    (Operation.pluginRegistriesList, 200) => PluginRegistryList.fromJson(json as Json),
+    (Operation.pluginRegistryAdd, 201) => PluginRegistry.fromJson(json as Json),
+    (Operation.pluginRegistryListing, 200) => PluginRegistryListing.fromJson(json as Json),
+    (Operation.pluginRegistryInstall, 201) => PluginInfo.fromJson(json as Json),
+    (Operation.adminPluginApprove, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.adminPluginEnable, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.adminPluginDisable, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.adminPluginSettings, 200) => PluginInfo.fromJson(json as Json),
+    (Operation.readerHome, 200) => Home.fromJson(json as Json),
+    (Operation.readerAuthors, 200) => Authors.fromJson(json as Json),
+    (Operation.readerAuthorDetail, 200) => AuthorDetail.fromJson(json as Json),
+    (Operation.readerSeries, 200) => SeriesGroups.fromJson(json as Json),
+    (Operation.readerSeriesDetail, 200) => SeriesDetail.fromJson(json as Json),
+    (Operation.showcase, 200) => Showcase.fromJson(json as Json),
+    (Operation.release, 200) => ServerRelease.fromJson(json as Json),
+    (Operation.readerJobs, 200) => ServerJobs.fromJson(json as Json),
+    (Operation.readerSearch, 200) => SearchResults.fromJson(json as Json),
+    (Operation.readerRenewLoan, 200) => BorrowedLoan.fromJson(json as Json),
+    (Operation.readerChangeNote, 200) => ReaderNote.fromJson(json as Json),
+    (Operation.getNotesSearch, 200) => [for (final e in json as List) NoteSearchHit.fromJson(e as Json)],
+    (Operation.postNotesNotePlace, 200) => ReaderNote.fromJson(json as Json),
+    (Operation.getNotesSuggestions, 200) => NoteSuggestions.fromJson(json as Json),
+    (Operation.postNotesSuggestionsAccept, 200) => SuggestionsAccepted.fromJson(json as Json),
+    (Operation.getNotesNoteRevisions, 200) => NoteRevisions.fromJson(json as Json),
+    (Operation.postNotesNoteRestore, 200) => ReaderNote.fromJson(json as Json),
+    (Operation.readerGradeCard, 200) => CardReview.fromJson(json as Json),
+    (Operation.readerNotebook, 200) => NotebookPage.fromJson(json as Json),
+    (Operation.readerHighlights, 200) => HighlightPage.fromJson(json as Json),
+    (Operation.readerHighlightExportLink, 200) => ExportLink.fromJson(json as Json),
+    (Operation.connectorStatus, 200) => LinkCode.fromJson(json as Json),
+    (Operation.startConnector, 200) => LinkCode.fromJson(json as Json),
+    (Operation.confirmConnector, 200) => LinkedDevice.fromJson(json as Json),
+    (Operation.connectorOffer, 200) => PairOffer.fromJson(json as Json),
+    (Operation.connectorEnroll, 200) => RuntimeReply.fromJson(json as Json),
+    (Operation.connectorChallenge, 200) => RuntimeReply.fromJson(json as Json),
+    (Operation.connectorEvent, 200) => RuntimeReply.fromJson(json as Json),
+    (Operation.connectorDemo, 200) => DemoResult.fromJson(json as Json),
+    (Operation.readerCompanionRequest, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.readerCompanionStatus, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.readerCompanionCancel, 200) => CompanionHandoff.fromJson(json as Json),
+    (Operation.connectorPlanTrial, 200) => DemoResult.fromJson(json as Json),
+    (Operation.connectorOperation, 200) => json,
+    (Operation.cancelConnectorOperation, 200) => json,
+    (Operation.postAssistantTurns, 200) => AssistantTurnResponse.fromJson(json as Json),
+    (Operation.postDisplaysIdPresentation, 200) => DisplayPresentationView.fromJson(json as Json),
+    (Operation.postDisplaysIdPresentationSaveDraft, 200) => StudyNote.fromJson(json as Json),
+    (Operation.postDisplaysIdPresentationUndo, 200) => StudyNote.fromJson(json as Json),
+    (Operation.getNoteDrafts, 200) => NoteDrafts.fromJson(json as Json),
+    (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
+    (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),
+    (Operation.pluginEndpointGet, 200) => json,
+    (Operation.pluginEndpointPost, 200) => json,
+    (Operation.pluginEndpointPut, 200) => json,
+    (Operation.pluginEndpointDelete, 200) => json,
+    _ => json,
+  };
 }

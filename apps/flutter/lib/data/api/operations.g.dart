@@ -536,3 +536,19 @@ Operation forDisplay(Operation operation) {
     _ => throw UnsupportedError('Unavailable on a shared display'),
   };
 }
+
+/// The operation a request was for, matched by method and path (without the server's base path).
+Operation? operationFor(String method, String path) {
+  final segments = path.split('/');
+  for (final operation in Operation.values) {
+    if (operation.method != method) continue;
+    final template = operation.path.split('/');
+    if (template.length != segments.length) continue;
+    var matches = true;
+    for (var i = 0; i < template.length && matches; i++) {
+      matches = template[i].startsWith('{') ? segments[i].isNotEmpty : template[i] == segments[i];
+    }
+    if (matches) return operation;
+  }
+  return null;
+}

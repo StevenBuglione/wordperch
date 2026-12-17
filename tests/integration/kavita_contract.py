@@ -247,6 +247,19 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
 study_prompt_probe = None
 
 
+def record_wire(method, url, status, headers, data):
+    """Append a JSON reply to WORDPERCH_WIRE_LOG, when set, for apps/flutter/tool/wire_check.dart."""
+    log = os.environ.get("WORDPERCH_WIRE_LOG")
+    if not log or not (headers.get("Content-Type") or "").startswith("application/json"):
+        return
+    try:
+        body = json.loads(data) if data else None
+    except ValueError:
+        return
+    with open(log, "a", encoding="utf-8") as out:
+        out.write(json.dumps({"method": method, "path": urlsplit(url).path, "status": status, "body": body}) + "\n")
+
+
 class WordPerch(Kavita):
     def __init__(self, port):
         super().__init__(port)
@@ -265,6 +278,7 @@ class WordPerch(Kavita):
             if response.code not in ((status,) if isinstance(status, int) else status):
                 raise AssertionError(f"WordPerch {request.get_method()} /api/v2/{path}: HTTP {response.code}, expected {status}")
             data = response.read()
+            record_wire(request.get_method(), request.full_url, response.code, response.headers, data)
             if binary:
                 return data, response.headers
             return (json.loads(data) if data else None), (response.headers.get("Set-Cookie") or "").split(";", 1)[0]
