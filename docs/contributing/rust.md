@@ -210,6 +210,7 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
 tools/release/preview status
 tools/release/preview update --web --tv            # next build from HEAD, which must be on origin/main
 tools/release/preview update --server rust         # from M3: the Rust front door in front of the Kotlin server
+tools/release/preview update --server rust --kotlin build   # from M4: the Kotlin child built from the same commit
 tools/release/preview verify --checkout
 tools/release/preview check web chromium webkit
 tools/release/preview check tv restart navigate
@@ -227,7 +228,7 @@ An update does these steps in order:
 7. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
 8. Checks both browsers and the TV. Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
 
-With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root; `kotlin`, the Kotlin server it runs as its child, taken from the previous release; and `server/bin/wordperch`, a script that starts the one with the other, so the Preview's own launcher doesn't change. `--server keep` carries all three forward, and `rollback` returns to a Kotlin-only release like any other.
+With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root; `kotlin`, the Kotlin server it runs as its child, taken from the previous release, or built from the same commit with `--kotlin build` (needed whenever the ported routes rely on a Kotlin hook or switch that the previous Kotlin server doesn't have, as from M4 on); and `server/bin/wordperch`, a script that starts the one with the other, so the Preview's own launcher doesn't change. `--server keep` carries all three forward, and `rollback` returns to a Kotlin-only release like any other.
 
 To run the front door yourself, build it with `tools/dev/cargo build -p wordperch-server` and point it at an unpacked Kotlin server: `WORDPERCH_KOTLIN_SERVER=…/bin/wordperch target/debug/wordperch`, with the same `WORDPERCH_*` settings you would give Kotlin. `tests/integration/serve.py --server rust` does this against a disposable install.
 
