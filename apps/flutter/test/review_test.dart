@@ -1,3 +1,4 @@
+import 'package:wordperch_playground/app/route_host.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:wordperch_playground/features/notebook/document_view.dart';
 import 'package:wordperch_playground/features/notebook/paper.dart';
@@ -24,6 +25,23 @@ Future<void> start(
   addTearDown(t.view.resetDevicePixelRatio);
   await t.pumpWidget(Playground(preset, s, still: still, key: UniqueKey()));
   await t.pump(const Duration(milliseconds: 52));
+}
+
+Future<void> checkpoint(WidgetTester t, Display d, String id) async {
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(d.w, d.h);
+  addTearDown(t.view.resetPhysicalSize);
+  addTearDown(t.view.resetDevicePixelRatio);
+  await t.pumpWidget(
+    Playground(
+      d,
+      Scene.home,
+      target: reviewLinks[id],
+      checkpoint: id,
+      still: true,
+    ),
+  );
+  await t.pumpAndSettle();
 }
 
 void main() {

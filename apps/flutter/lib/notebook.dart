@@ -1,5 +1,6 @@
 import 'features/notebook/voice_editor.dart';
 import 'features/notebook/desk_panel.dart';
+import 'features/notebook/pinned_passages.dart';
 import 'features/notebook/connections.dart';
 import 'features/notebook/study_review.dart';
 import 'features/notebook/study_deck.dart';
@@ -284,6 +285,7 @@ class _NotebookState extends State<Notebook> {
           ),
           const Divider(color: glass),
         ],
+        PinnedPassages(note, short: d.short),
         Expanded(
           child: DocumentView(
             note,
@@ -308,6 +310,30 @@ class _NotebookState extends State<Notebook> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
+    final book = d.couch ? 0 : note.book;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AnimatedSwitcher(
+          duration: motion(context, 500),
+          child: SizedBox.expand(
+            key: ValueKey(book),
+            child: Light(
+              book,
+              dim: d.couch
+                  ? .13
+                  : d.split || widget.blank
+                  ? .64
+                  : .54,
+            ),
+          ),
+        ),
+        _content(d),
+      ],
+    );
+  }
+
+  Widget _content(Display d) {
     if (review) {
       return Padding(
         padding: EdgeInsets.fromLTRB(d.inset, d.header, d.inset, d.footer + 8),

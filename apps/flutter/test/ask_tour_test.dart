@@ -8,24 +8,7 @@ import 'package:wordperch_playground/features/ask/companion.dart';
 import 'package:wordperch_playground/main.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'library_test.dart' show visit, click;
-import 'review_test.dart' show button;
-
-Future<void> checkpoint(WidgetTester t, Display d, String id) async {
-  t.view.devicePixelRatio = 1;
-  t.view.physicalSize = Size(d.w, d.h);
-  addTearDown(t.view.resetPhysicalSize);
-  addTearDown(t.view.resetDevicePixelRatio);
-  await t.pumpWidget(
-    Playground(
-      d,
-      Scene.home,
-      target: reviewLinks[id],
-      checkpoint: id,
-      still: true,
-    ),
-  );
-  await t.pumpAndSettle();
-}
+import 'review_test.dart' show button, checkpoint;
 
 void main() {
   testWidgets('TV opens the remote book grid with My library focused', (
