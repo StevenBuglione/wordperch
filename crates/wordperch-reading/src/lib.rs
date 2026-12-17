@@ -9,6 +9,11 @@
 use workspace_hack as _;
 
 pub mod account;
+pub mod archive;
+pub mod export;
 pub mod feedback;
 pub mod marks;
+pub mod remote;
 pub mod stats;
+mod text;
+pub mod zip;

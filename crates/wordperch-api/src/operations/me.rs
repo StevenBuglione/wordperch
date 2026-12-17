@@ -1600,7 +1600,7 @@ pub(super) const PATHS: &[PathItem] = &[
             responses: &[
                 reply(
                     "200",
-                    "A ZIP of notes.md, reading.csv and ask.json",
+                    "The reader's export: a ZIP, or wordperch.json alone (application/json) when the link chose json",
                     &[Media {
                         media_type: "application/zip",
                         schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
@@ -1685,8 +1685,12 @@ pub(super) const PATHS: &[PathItem] = &[
                         schema: Schema::of::<t::ExportLink>(),
                     }],
                 ),
+                error("400"),
                 error("401"),
                 error("403"),
+                error("413"),
+                error("415"),
+                error("422"),
                 error("503"),
             ],
             display: Display::No,
@@ -2596,6 +2600,7 @@ pub(super) const PATHS: &[PathItem] = &[
                             schema: Schema::of::<t::LibraryAccounts>(),
                         }],
                     ),
+                    error("400"),
                     error("401"),
                     error("403"),
                     error("404"),

@@ -14,7 +14,8 @@ both. This is how crates/wordperch-conformance compares the Kotlin and Rust serv
 
 Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
 scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`
-that expired an hour earlier. With --reader-admission closed the servers run without
+that expired an hour earlier, two libraries beside the first, and books for the owner's works view (see
+owner_libraries). With --reader-admission closed the servers run without
 WORDPERCH_ALLOW_READER_ADMISSION, so a new Kavita account needs an invitation; the install is prepared the same way.
 Apart from their ports, state folders and recovery codes, the servers of a pair are identical.
 
@@ -112,6 +113,46 @@ def expired_invitation(state: Path):
     return code
 
 
+def owner_libraries(state: Path, book: str):
+    """Adds two libraries beside the first, for the owner's library routes: `Shelf`, and `Attic`, turned off, whose
+    readers link their own accounts, the prepared reader among them. Neither is served, as no kind of library beside
+    the first is built in, so neither has a catalog.
+
+    For the owner's works view it adds books to the first library, in a Kavita library of their own no reader sees and
+    no sync touches: a copy that joined the prepared book by itself, a book whose title only looks like it, and two
+    books that share an ISBN."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (home,) = db.execute("SELECT connection_id FROM library_active_source").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        for position, (key, name, enabled, accounts) in enumerate((("shelf", "Shelf", 1, 0), ("attic", "Attic", 0, 1)), 1):
+            db.execute("INSERT INTO library_connection(id, generation, base_url) VALUES(?, NULL, ?)",
+                       (f"member-{key}", f"https://{key}.example"))
+            db.execute("INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link,"
+                       " added_at, reader_accounts) VALUES(?, ?, ?, 'opds', ?, ?, x'00', ?, ?)",
+                       (f"member-{key}", key, name, position, enabled, now, accounts))
+        db.execute("INSERT INTO library_member_account VALUES(?, 'member-attic', 'a-7', 'Attic reader', ?)", (reader, now))
+        books = (("11", book, "identifier", "The Lantern", None, ()),
+                 ("12", None, "origin", "The Lantern (EPUB)", None, ()),
+                 ("13", None, "origin", "Moth Songs", "0-306-40615-2", ("Ann Reed",)),
+                 ("14", None, "origin", "Moth Songs", "978-0-306-40615-7", ("Reed, Ann",)))
+        for number, work, link, title, isbn, writers in books:
+            copy, series = f"5eed0000-0000-4000-8000-0000000000{number}", f"90{number}"
+            if work is None:
+                work = copy
+                db.execute("INSERT INTO library_series(id) VALUES(?)", (work,))
+            db.execute("INSERT INTO library_copy VALUES(?, ?, ?, ?, '1', ?, ?, NULL)",
+                       (copy, work, home, series, link, now - int(number)))
+            db.execute("INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at,"
+                       " changed_at, seen) VALUES(?, ?, '90', ?, ?, '', '', ?)", (home, series, title, title, now))
+            db.execute("INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, copy_id, book_id,"
+                       " position, title, sort_title, isbn, added_at) VALUES(?, ?, '1', ?, ?, 0, ?, ?, ?, '')",
+                       (home, series, copy, work, title, title, isbn))
+            for position, writer in enumerate(writers):
+                db.execute("INSERT INTO catalog_writer VALUES(?, ?, '1', ?, ?, ?)",
+                           (home, series, f"p-{number}", writer, position))
+
+
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
@@ -141,6 +182,7 @@ def main():
         if arg.reader_admission == "closed":
             env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
         lapsed = expired_invitation(tmp)
+        owner_libraries(tmp, book)
         plans = []
         for index, kind in enumerate(kinds):
             if index == 0:

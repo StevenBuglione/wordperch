@@ -13,9 +13,12 @@ workspace = true
 [dependencies]
 base64 = "0.23"
 getrandom = "0.4"
+regex = "1"
 rusqlite.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
+unicode-general-category = "1.1"
+unicode-normalization = "0.1.25"
 wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-domain = { path = "../wordperch-domain" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

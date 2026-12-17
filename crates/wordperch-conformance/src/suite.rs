@@ -10,8 +10,10 @@
 
 mod admission;
 mod annotations;
+mod export;
 mod keys;
 mod limits;
+mod owner;
 mod pairing;
 mod principals;
 mod recovery;
@@ -199,6 +201,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(keys::scenarios());
     all.extend(settings::scenarios());
     all.extend(annotations::scenarios());
+    all.extend(export::scenarios());
+    all.extend(owner::scenarios());
     all.extend(oidc::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
     all.extend(limits::scenarios());

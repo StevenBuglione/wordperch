@@ -35,6 +35,7 @@ pub const COMPARED: &[&str] = &[
     "cache-control",
     "x-content-type-options",
     "content-type",
+    "content-disposition",
     "etag",
     "content-security-policy",
     "location",
@@ -352,8 +353,14 @@ impl Client {
         if let Some(bucket) = bucket(&name, path) {
             self.track_window(bucket, status, &headers);
         }
+        let zip = headers
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.starts_with("application/zip"));
         let body: Option<Value> = if json && !bytes.is_empty() && (record || self.record) {
             serde_json::from_slice(&bytes).ok()
+        } else if zip {
+            unzipped(&bytes)
         } else {
             None
         };
@@ -430,6 +437,125 @@ fn recorded_target(target: &str) -> String {
         })
         .collect();
     format!("{path}?{}", query.join("&"))
+}
+
+/// A ZIP reply as its entries, in order: `{"zip": [{"name", "lines"}]}`, each file's text split into lines with its
+/// times masked ([`mask_times`]). Two servers' archives differ in their bytes (compression, entry times) but must
+/// hold the same files, in the same order, with the same text. `None` when it isn't a ZIP this reads.
+pub fn unzipped(zip: &[u8]) -> Option<Value> {
+    let le16 =
+        |at: usize| -> Option<usize> { Some(usize::from(u16::from_le_bytes(zip.get(at..at + 2)?.try_into().ok()?))) };
+    let le32 = |at: usize| -> Option<usize> {
+        usize::try_from(u32::from_le_bytes(zip.get(at..at + 4)?.try_into().ok()?)).ok()
+    };
+    let end = (0..=zip.len().checked_sub(22)?)
+        .rev()
+        .find(|&at| zip[at..at + 4] == *b"PK\x05\x06")?;
+    let (count, mut at) = (le16(end + 10)?, le32(end + 16)?);
+    let mut entries = Vec::with_capacity(count);
+    for _ in 0..count {
+        if zip.get(at..at + 4)? != b"PK\x01\x02" {
+            return None;
+        }
+        let (method, size) = (le16(at + 10)?, le32(at + 20)?);
+        let (name_length, extra, comment) = (le16(at + 28)?, le16(at + 30)?, le16(at + 32)?);
+        let local = le32(at + 42)?;
+        let name = String::from_utf8_lossy(zip.get(at + 46..at + 46 + name_length)?).into_owned();
+        let data_at = local + 30 + le16(local + 26)? + le16(local + 28)?;
+        let raw = zip.get(data_at..data_at + size)?;
+        let data = match method {
+            0 => raw.to_vec(),
+            8 => miniz_oxide::inflate::decompress_to_vec(raw).ok()?,
+            _ => return None,
+        };
+        let lines: Vec<Value> = String::from_utf8_lossy(&data)
+            .split('\n')
+            .map(|line| Value::String(mask_times(line)))
+            .collect();
+        entries.push(serde_json::json!({"name": name, "lines": lines}));
+        at += 46 + name_length + extra + comment;
+    }
+    Some(serde_json::json!({ "zip": entries }))
+}
+
+/// A line of an exported file with what depends on the moment masked: ISO instants (`<instant>`), dates written
+/// `2026-03-04` or `2026/03/04` (`<date>`), and a JSON number under a key named like a time (`<time>`).
+pub fn mask_times(line: &str) -> String {
+    let b = line.as_bytes();
+    let digits = |from: usize, n: usize| b.get(from..from + n).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
+    let date = |at: usize| {
+        digits(at, 4)
+            && digits(at + 5, 2)
+            && digits(at + 8, 2)
+            && b[at + 4] == b[at + 7]
+            && matches!(b[at + 4], b'-' | b'/')
+    };
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < b.len() {
+        if !line.is_char_boundary(i) || !date(i) {
+            let c = line[i..].chars().next().unwrap_or_default();
+            out.push(c);
+            i += c.len_utf8().max(1);
+            continue;
+        }
+        let mut end = i + 10;
+        let clock = b.get(end) == Some(&b'T')
+            && digits(end + 1, 2)
+            && b.get(end + 3) == Some(&b':')
+            && digits(end + 4, 2)
+            && b.get(end + 6) == Some(&b':')
+            && digits(end + 7, 2);
+        if clock {
+            end += 9;
+            if b.get(end) == Some(&b'.') {
+                end += 1;
+                while b.get(end).is_some_and(u8::is_ascii_digit) {
+                    end += 1;
+                }
+            }
+            if b.get(end) == Some(&b'Z') {
+                out.push_str("<instant>");
+                i = end + 1;
+                continue;
+            }
+        }
+        out.push_str("<date>");
+        i += 10;
+    }
+    timed_numbers(&out)
+}
+
+/// `"startedAt": 1772625600` or `"startedAt":1772625600` with the number as `<time>`, for keys named like a time.
+fn timed_numbers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('"') {
+        // The string's end, past any escaped quote.
+        let bytes = rest.as_bytes();
+        let mut close = open + 1;
+        while close < bytes.len() && bytes[close] != b'"' {
+            close += if bytes[close] == b'\\' { 2 } else { 1 };
+        }
+        if close >= bytes.len() {
+            break;
+        }
+        let key = &rest[open + 1..close];
+        let after = &rest[close + 1..];
+        out.push_str(&rest[..=close]);
+        rest = after;
+        let Some(value) = after.strip_prefix(": ").or_else(|| after.strip_prefix(':')) else {
+            continue;
+        };
+        let number = value.bytes().take_while(|c| c.is_ascii_digit() || *c == b'-').count();
+        if number > 0 && crate::compare::is_time_name(key) {
+            out.push_str(&after[..after.len() - value.len()]);
+            out.push_str("<time>");
+            rest = &value[number..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// FNV-1a, for comparing bodies that aren't JSON.

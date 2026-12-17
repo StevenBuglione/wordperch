@@ -14,10 +14,13 @@ pub mod fonts;
 pub mod highlights;
 pub mod inbox;
 pub mod loans;
+pub mod matching;
+pub mod members;
 pub mod notebook;
 pub mod notes;
 pub mod shelves;
 pub mod suggestions;
+pub mod works;
 
 use wordperch_accounts::{Error, Result};
 

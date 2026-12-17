@@ -12,10 +12,12 @@ mod account;
 mod admission;
 mod annotations;
 mod display;
+mod export;
 mod failure;
 mod keys;
 mod limit;
 mod oidc;
+mod owner;
 mod sessions;
 mod setup;
 mod sign_in;
@@ -69,6 +71,8 @@ pub struct Api {
     /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
     /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
     served: Arc<AtomicBool>,
+    /// One-use links to a reader's export, five minutes each (Kotlin `exportTickets`, S11).
+    exports: export::Tickets,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -109,6 +113,7 @@ enum Route {
     AdminGroups,
     Account(account::Route),
     Annotation(annotations::Route),
+    Owner(owner::Route),
 }
 
 impl Route {
@@ -164,6 +169,7 @@ impl Api {
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),
             identity: sign_in::Identity::default(),
+            exports: export::Tickets::default(),
         }
     }
 
@@ -270,6 +276,7 @@ impl Api {
             Route::AdminGroups => sign_in::groups(self, request).await,
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
+            Route::Owner(route) => owner::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -325,6 +332,9 @@ impl Api {
             }
             (&Method::DELETE, device) if device.starts_with("devices/") => {
                 Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
+            }
+            (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
+                Route::Owner(owner::route(method, local)?)
             }
             (method, local) => match annotations::route(method, local) {
                 Some(route) => Route::Annotation(route),

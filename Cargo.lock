@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "aead"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1137,6 +1143,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
+]
+
+[[package]]
 name = "mio"
 version = "1.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1883,6 +1898,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "tokio"
 version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2044,6 +2065,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "universal-hash"
@@ -2377,6 +2407,7 @@ dependencies = [
  "anyhow",
  "clap",
  "jsonschema",
+ "miniz_oxide",
  "reqwest",
  "rusqlite",
  "rustls",
@@ -2482,10 +2513,13 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "getrandom 0.4.4",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-general-category",
+ "unicode-normalization",
  "wordperch-accounts",
  "wordperch-domain",
  "wordperch-store",
@@ -2538,10 +2572,13 @@ dependencies = [
 name = "wordperch-reading"
 version = "0.0.0"
 dependencies = [
+ "crc32fast",
+ "miniz_oxide",
  "rusqlite",
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-general-category",
  "wordperch-accounts",
  "wordperch-domain",
  "wordperch-library",

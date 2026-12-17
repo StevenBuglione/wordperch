@@ -386,6 +386,32 @@ fn md5(bytes: &[u8]) -> [u8; 16] {
     out
 }
 
+/// `LocalDate.toString()` for an epoch day: `2026-12-17`, a year past 9999 with a `+`.
+pub fn local_date(day: i64) -> String {
+    let (year, month, date) = civil(day);
+    let year = if year > 9999 {
+        format!("+{year}")
+    } else if year < 0 {
+        format!("-{:04}", year.unsigned_abs())
+    } else {
+        format!("{year:04}")
+    };
+    format!("{year}-{month:02}-{date:02}")
+}
+
+/// `Instant.ofEpochSecond(seconds).toString()`: `2026-12-17T09:05:00Z`, seconds always written.
+pub fn instant(seconds: i64) -> String {
+    let day = seconds.div_euclid(86_400);
+    let time = seconds.rem_euclid(86_400);
+    format!(
+        "{}T{:02}:{:02}:{:02}Z",
+        local_date(day),
+        time / 3600,
+        time % 3600 / 60,
+        time % 60
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

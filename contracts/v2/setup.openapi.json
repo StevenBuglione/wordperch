@@ -1009,7 +1009,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A ZIP of notes.md, reading.csv and ask.json",
+            "description": "The reader's export: a ZIP, or wordperch.json alone (application/json) when the link chose json",
             "content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
@@ -1053,8 +1053,12 @@
             "description": "A one-use link to the reader's export",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExportLink"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -1579,6 +1583,7 @@
             "description": "Linked",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LibraryAccounts"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -5205,6 +5210,7 @@
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -6632,6 +6638,7 @@
             "description": "The libraries, the new one last",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminLibraries"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
@@ -6654,12 +6661,14 @@
             "description": "The libraries in their new order",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminLibraries"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"}
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -6677,12 +6686,15 @@
             "description": "The libraries",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminLibraries"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
           "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"}
+          "422": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       },
       "delete": {
@@ -6696,7 +6708,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"}
+          "409": {"$ref": "#/components/responses/Error"},
+          "503": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -6850,6 +6863,7 @@
         },
         "responses": {
           "204": {"description": "Recorded"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},

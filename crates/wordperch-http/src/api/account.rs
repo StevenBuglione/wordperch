@@ -21,7 +21,7 @@ use wordperch_accounts::reader::{self, Grant};
 use wordperch_accounts::{Error, token_shaped};
 use wordperch_domain::kotlin;
 use wordperch_library::{fonts, shelves};
-use wordperch_reading::{account, feedback, marks, stats};
+use wordperch_reading::{account, feedback, marks, remote, stats};
 
 use super::Api;
 use super::support::{cookie, error, failure, failure_after_private, is_json, private, private_json};
@@ -32,33 +32,71 @@ const READER_COOKIE: &str = "wordperch-reader";
 /// One account route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    Preferences { display: bool },
-    ChangePreferences { display: bool },
-    Data { display: bool },
-    Stats { display: bool },
+    Preferences {
+        display: bool,
+    },
+    ChangePreferences {
+        display: bool,
+    },
+    Data {
+        display: bool,
+    },
+    Stats {
+        display: bool,
+    },
     SetGoals,
-    Fonts { display: bool },
-    FontFile { display: bool, id: String },
+    Fonts {
+        display: bool,
+    },
+    FontFile {
+        display: bool,
+        id: String,
+    },
     RenameFont(String),
     RemoveFont(String),
-    Shelf { display: bool, id: String },
+    Shelf {
+        display: bool,
+        id: String,
+    },
     CreateShelf,
     OrderShelves,
     UpdateShelf(String),
     RemoveShelf(String),
     ChangeShelfBooks(String),
     OrderShelfBooks(String),
-    Marks { display: bool, id: String },
-    UpNext { display: bool },
-    InboxSeen { display: bool },
-    AiLog { display: bool },
+    Marks {
+        display: bool,
+        id: String,
+    },
+    UpNext {
+        display: bool,
+    },
+    InboxSeen {
+        display: bool,
+    },
+    AiLog {
+        display: bool,
+    },
     Feedback,
     MarkFeedback(String),
     ReplyFeedback(String),
+    ExportLink,
+    Export,
+    DeviceNow(String),
+    Libraries,
+    /// No library takes readers' accounts in production, so the ID decides nothing.
+    LinkLibrary,
+    UnlinkLibrary(String),
 }
 
 /// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(id) = local
+        .strip_prefix("devices/")
+        .and_then(|rest| rest.strip_suffix("/now"))
+    {
+        return (method == Method::GET).then(|| super::segment(id).map(Route::DeviceNow))?;
+    }
     if let Some(id) = local.strip_prefix("admin/feedback/") {
         return match (method, id.strip_suffix("/reply")) {
             (&Method::PATCH, None) => Some(Route::MarkFeedback(super::segment(id)?)),
@@ -86,6 +124,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         (&Method::PUT, "up-next") => Route::UpNext { display },
         (&Method::POST, "inbox/seen") => Route::InboxSeen { display },
         (&Method::GET, "ai-log") => Route::AiLog { display },
+        (&Method::POST, "export-link") if reader => Route::ExportLink,
+        (&Method::GET, "export") if reader => Route::Export,
+        (&Method::GET, "libraries") if reader => Route::Libraries,
         (method, rest) => return with_id(method, rest, display),
     })
 }
@@ -93,6 +134,14 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 /// The routes with an ID in their path.
 fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     let reader = !display;
+    if let Some(id) = rest.strip_prefix("libraries/") {
+        let id = super::segment(id)?;
+        return match *method {
+            Method::PUT if reader => Some(Route::LinkLibrary),
+            Method::DELETE if reader => Some(Route::UnlinkLibrary(id)),
+            _ => None,
+        };
+    }
     if let Some(id) = rest.strip_prefix("fonts/") {
         let id = super::segment(id)?;
         return match *method {
@@ -294,6 +343,12 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::RemoveShelf(id) => (Private::After, remove_shelf(api, &call.parts, id).await),
         Route::ChangeShelfBooks(id) => (Private::Before, change_shelf_books(api, &mut call, id).await),
         Route::OrderShelfBooks(id) => (Private::After, order_shelf_books(api, &mut call, id).await),
+        Route::ExportLink => super::export::link(api, &mut call).await,
+        Route::Export => super::export::download(api, &mut call).await,
+        Route::DeviceNow(id) => (Private::After, device_now(api, &call.parts, id).await),
+        Route::Libraries => (Private::After, library_accounts(api, &call.parts).await),
+        Route::LinkLibrary => (Private::After, link_library(api, &mut call).await),
+        Route::UnlinkLibrary(key) => (Private::After, unlink_library(api, &call.parts, key).await),
     };
     finish(call, private, result)
 }
@@ -457,6 +512,73 @@ async fn inbox_seen(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(no_content())
 }
 
+/// What one of the reader's TVs shows, for the phone's remote. Kotlin checks the TV's ID after the library and before
+/// the reader (`displayId()` is an argument of the call), and makes the reply private only once it has it.
+async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+    let token = token(api, parts, false).await?;
+    if !remote::is_uuid(&id) {
+        return Err(Stop::Fail(Error::Failure("invalid_display_request")));
+    }
+    let now = act(api, token, false, false, move |db, g, now| {
+        remote::now(db, &g.id, &id, now)
+    })
+    .await?;
+    Ok(ok(&now))
+}
+
+/// The other libraries whose readers link their own accounts (Kotlin `libraryAccounts`): none is served in production,
+/// so the list is empty once the reader is signed in.
+async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+    let token = token(api, parts, false).await?;
+    api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now()))
+        .await?;
+    Ok(ok(&serde_json::json!({ "libraries": [] })))
+}
+
+/// Kotlin's `CredentialInput`.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Credential {
+    secret: String,
+    #[serde(default)]
+    #[expect(
+        dead_code,
+        reason = "parsed for Kotlin's refusals; no library takes a link in production"
+    )]
+    label: Option<String>,
+}
+
+/// Linking an account on another library: the secret is checked, then the reader, then the library, which is never
+/// one that takes readers' accounts in production (404).
+async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let input: Credential = call.json(8_192 + 512).await?;
+    if kotlin::utf16_len(kotlin::trim(&input.secret)) < 8 {
+        return Err(Stop::Fail(Error::Failure("invalid_credential")));
+    }
+    let token = token(api, &call.parts, false).await?;
+    api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now()))
+        .await?;
+    Err(Stop::Fail(Error::Failure("library_not_found")))
+}
+
+/// Unlinking: the reader's row and the key in their vault go, whether or not the library is still served.
+async fn unlink_library(api: &Arc<Api>, parts: &Parts, key: String) -> Result<Response, Stop> {
+    if !trusted(api, parts) {
+        return Err(untrusted());
+    }
+    let token = token(api, parts, false).await?;
+    api.db(move |store| {
+        let now = wordperch_accounts::now();
+        let grant = reader::signed_in(store, token.as_deref(), false, now)?;
+        store.write(|tx| wordperch_library::members::unlink_account(tx, &grant.id, &key, now))
+    })
+    .await?;
+    Ok(ok(&serde_json::json!({ "libraries": [] })))
+}
+
 /// A shelf's ID, checked before anything is read: a refusal here is never private twice.
 fn shelf_id(id: &str) -> Result<(), Stop> {
     early(id_in(id, 8..=64, "shelf_not_found"))
@@ -541,7 +663,7 @@ async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resul
 }
 
 /// The owner's session from the `wordperch-owner` cookie, else 403 `owner_required` (Kotlin's `owner(ctx)`).
-async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }

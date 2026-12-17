@@ -104,6 +104,18 @@ The second slice takes a reader's notes, notebook, highlights, bookmarks and loa
 - **Flashcards.** SQLite's triggers (V50) give a card its review row and renew it when the note changes; the store opens connections with foreign keys on, so a deleted note takes its review and grades with it.
 - **Caches.** No table these routes write is cached in Kotlin. Ending a loan takes back offline access, which Kotlin reads fresh.
 
+Slices 3 and 4 move the export, the phone's view of a TV, and the owner's libraries and works. The storage is in `wordperch_reading::{export, archive, remote}` and `wordperch_library::{matching, works, members}`; the owner's routes are in `crates/wordperch-http/src/api/owner.rs`.
+
+- **Routes.**
+  - `POST /me/export-link` and `GET /me/export`, together: a ticket is held by the server that issued it, so one Rust doesn't hold goes to Kotlin. The ZIP is written by hand with DEFLATE level 6, and the conformance suite compares its entries, not its bytes.
+  - `GET /devices/{id}/now`.
+  - The owner's works: `GET /admin/works/matches`, `POST /admin/works/decisions`, `DELETE /admin/works/decisions/{a}/{b}` and `POST /admin/works/{work}/copies/{copy}/split`. `wordperch_library::matching` is Kotlin's `BookMatching`, with Java's text rules: NFKC then NFD, `\p{L}`/`\p{N}`/`\p{M}` by general category, `\b` around a letter, digit or `_`, `\s` as ASCII, and IDs ordered by UTF-16 code unit.
+  - The owner's libraries: `GET` and `POST /admin/libraries`, `PUT /admin/libraries/order`, `PUT` and `DELETE /admin/libraries/{id}`.
+  - A reader's accounts on other libraries: `GET /me/libraries`, `PUT` and `DELETE /me/libraries/{id}`.
+- **Only what production builds.** `LibraryWiring.shared` is `SharedLibraries.NONE`, so no library beside the first is ever served. Rust answers as Kotlin does with no kinds: the others are `disabled` or `unavailable`, adding one is always 422 `invalid_library` after the body is read, turning on readers' accounts is 422, `kinds` is empty, a reader lists no libraries and linking one is 404. Unlinking still removes the reader's row and the key in their vault, with its audit entry.
+- **Caches.** A split sends `{"scopes":["catalog"]}`, which moves Kotlin's catalogue version as Kotlin's own split does. Ordering, changing or removing a library sends `{"scopes":["library"]}`, whose `rebuild` is the reload Kotlin's own change runs. Both are awaited before the reply. A change made while Kotlin doesn't serve the first library goes to Kotlin, and so does one Rust couldn't ask about. When the installation key won't load after the change is kept, the reply is 503 `installation_key_required` and nothing is rebuilt, as in Kotlin.
+- **Conformance data.** `serve.py` adds two libraries beside the first, a reader's account on one, and books in a Kavita library no reader sees, so the works routes have links, likely pairs and IDs to decide on. A library beside the first has no catalog in production, and Kotlin can't name one it doesn't serve, so none is seeded.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
