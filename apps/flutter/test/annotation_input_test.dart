@@ -189,9 +189,19 @@ void main() {
               expect(r.url.queryParameters, {'scope': 'book'});
               return http.Response(
                 jsonEncode({
+                  'scope': 'book',
                   'entries': [
-                    {'kind': 'person', 'name': 'Aria West'},
-                    {'kind': 'place', 'name': 'West Bay'},
+                    for (final (kind, name) in [
+                      ('person', 'Aria West'),
+                      ('place', 'West Bay'),
+                    ])
+                      {
+                        'kind': kind,
+                        'name': name,
+                        'mentions': 1,
+                        'total': 1,
+                        'firstChapter': 1,
+                      },
                   ],
                 }),
                 200,

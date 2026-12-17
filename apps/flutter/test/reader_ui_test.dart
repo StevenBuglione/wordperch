@@ -282,7 +282,7 @@ Api fixture({
         'notebook' => {'notes': entries},
         'books/test/bookmarks' => {'bookmarks': <Json>[]},
         'books/test/study' => {'mode': 'progress'},
-        'books/test/xray' => {'entries': <Json>[]},
+        'books/test/xray' => {'scope': 'book', 'entries': <Json>[]},
         'books/test/notes' => {'notes': entries},
         'notes/n/revisions' => {
           'revisions': [...entries],

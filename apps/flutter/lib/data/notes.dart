@@ -4,6 +4,8 @@ import 'offline/notes.dart';
 import 'offline/note_overlay.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show XrayEntry, XrayEntryKind;
 
 class Annotation {
   Annotation.fromJson(Json note)
@@ -32,17 +34,10 @@ class Annotations {
   final String reader;
   Future<List<String>> people(String bookId) async {
     if (api.isDisplay) return const [];
-    final data = await api.get(
-      Operation.readerXray,
-      path: {'id': bookId},
-      query: {'scope': 'book'},
-    );
-    final entries = data['entries'];
-    if (entries is! List) return const [];
+    final data = await ApiCalls(api).readerXray(id: bookId, scope: 'book');
     return [
-      for (final item in entries.whereType<Json>())
-        if (item['kind'] == 'person' && item['name'] is String)
-          item['name'] as String,
+      for (final item in data.entries ?? const <XrayEntry>[])
+        if (item.kind == XrayEntryKind.person) item.name_,
     ];
   }
 
