@@ -207,6 +207,25 @@ Slice 7a moves the per-book access check and the routes for a reader's place, ch
   - `chapter.completed` carries `{"href","edition"}` in that order.
 - **Conformance data.** The Kavita stand-in takes `POST /stand-in/down` (`true` or `false`). While it is down, every Kavita call is answered 503, so a scenario can read a book offline. The scenarios ask each refusal in the server's order: preconditions, replays and conflicts, a stale save, a TV's saves, recovery codes, chapters, the reach and ranges.
 
+Slice 7b moves the reads of an edition's stored text, and slice 7e the word a phone puts on its paired TV and the TV's reports. The storage is in `wordperch_reading::{edition, display, remote}`; the routes are in `crates/wordperch-http/src/api/edition.rs` and `tv.rs`.
+
+- **Routes.**
+  - An edition's text: `GET /editions/{edition}/manifest`, `GET …/blocks/{id}`, `GET …/publication` and `GET …/publication/export`, and the TV's `GET /display/editions/{edition}/section?href=`.
+  - The display word: `POST` and `PUT /editions/{edition}/display`, and the TV's `GET /display/reading`.
+  - The TV's reports and the phone as its remote: `PUT /display/now` and `POST /devices/{id}/commands`.
+- **Stored text only.** These routes read the rows preparing wrote in one transaction (`reading_edition`, `reading_block`, `reading_resource`, `edition_metadata`), never a book's file, so they answer even after the original was evicted. Preparing, markup, images, pages and the original's download stay in Kotlin until M6.
+- **No state in memory.** The attachment, its lease and its command receipts (`display_reader_session`, `display_command_receipt`), what a TV last reported (`display_now`) and the phone's waiting requests (`display_remote_command`) are rows. Whether a lease holds, a TV is live (20 seconds) or a request has lapsed (30 seconds) is read from their times on the next request, and none of them is tied to a boot. Kotlin's `DisplayReader.kt` and `DisplayRemote.kt` keep nothing between requests, so Rust can take every route here while Kotlin still serves shared reading, which ends an attachment by deleting its row.
+- **A book's check without an edition.** A TV's report naming another book than its last, and the phone's `open:<book>`, check the book as Kotlin's plain `withBook` does (`book::with_book`): the copy, its series and the reader's libraries and age rating, but no download check, no offline confirmation and no reading on while Kavita is down. A borrowed book goes to Kotlin.
+- **What still goes to Kotlin.** A stored block whose range isn't a whole run of its section, and stored metadata Kotlin's `Json` wouldn't read as `PublicationMetadata`: Kotlin's own reply stays the reference, and the access check runs again there. An API key in the reader cookie, before the export's permission check. A body Rust can't read as Kotlin's `Json` does.
+- **Kotlin's behaviour, kept.**
+  - The manifest, a block and a TV's section make the reply private before the reader is read, so their later refusals carry the private headers twice. So does a TV's report. The publication, its export, the word routes and the phone's requests make it private only once they have their answer.
+  - Exporting the metadata checks the download permission before anything else (Kotlin's `enforceReaderPermissions`): the reader a session cookie names, else the TV's.
+  - A block is cut in UTF-16 units and its digest checked; a mismatch is a 500 with Kotlin's message.
+  - `GET /display/reading` reads the word through the session of the phone that put it there, renewing it as Kotlin's `grantForDigest` does, and checks the attachment again inside the transaction.
+  - A TV's report checks the book it names before the report itself, and nothing after the report checks the TV is still paired the same way. Its title and chapter are trimmed, ASCII whitespace runs become one space, and they are cut at 200 UTF-16 units, a split surrogate pair stored as `?`.
+  - The phone's request checks the TV's ID before the reader, and the reader again after the book.
+- **Conformance data.** The scenarios pair a TV, read every route's refusals in the server's order, let a shared reading take the TV from the word, turn the reader's downloads off for the export and back on, and send the TV requests before it reports, on Home and while reading.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

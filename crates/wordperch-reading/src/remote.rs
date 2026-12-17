@@ -1,5 +1,9 @@
-//! The phone as the TV's remote (Kotlin `display/DisplayRemote.kt` `now` and `passage`): what one of the reader's
-//! TVs shows, with the passage on its screen.
+//! The phone as the TV's remote (Kotlin `display/DisplayRemote.kt`): what one of the reader's TVs shows, with the
+//! passage on its screen; the TV's reports of what it shows; and the phone's requests (pause, play, a page turn, a
+//! book to open), which the TV takes with its next report.
+//!
+//! The TV's report and the waiting requests are rows (`display_now`, `display_remote_command`); whether a TV is live
+//! and whether a request has lapsed are read from their times. Neither server keeps any of it in memory.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
@@ -61,8 +65,8 @@ pub fn device_label(name: Option<&str>) -> Option<String> {
     fits.then(|| name.to_owned())
 }
 
-/// What TV `device` of `principal` shows now; 404 `display_not_found` when it isn't theirs or has expired.
-pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<Now> {
+/// `device`: the name of TV `device` of `principal`; 404 `display_not_found` when it isn't theirs or has expired.
+fn device_name(db: &Connection, principal: &str, device: &str, now: i64) -> Result<Option<String>> {
     if !is_uuid(device) {
         return Err(Error::Failure("display_not_found"));
     }
@@ -73,9 +77,12 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
             |row| row.get(0),
         )
         .optional()?;
-    let Some(name) = name else {
-        return Err(Error::Failure("display_not_found"));
-    };
+    name.ok_or(Error::Failure("display_not_found"))
+}
+
+/// What TV `device` of `principal` shows now; 404 `display_not_found` when it isn't theirs or has expired.
+pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<Now> {
+    let name = device_name(db, principal, device, now)?;
     let name = device_label(name.as_deref()).unwrap_or_else(|| "TV".to_owned());
     let row: Option<Row> = db
         .query_row(
@@ -138,6 +145,186 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
         passage_end: passage.as_ref().map(|p| p.2),
         updated_at: Some(at),
     })
+}
+
+/// A request the TV hasn't taken in this long is dropped, so a TV turned on later doesn't jump.
+const COMMAND_SECONDS: i64 = 30;
+/// What a TV may be showing: Home, the page, Focus or Listen.
+const MODES: [&str; 4] = ["home", "pages", "focus", "listen"];
+/// What the phone may ask of a TV that is reading.
+const ACTIONS: [&str; 4] = ["pause", "play", "next", "previous"];
+
+/// What the TV says it shows (`DisplayNowInput`).
+#[derive(Debug, Default, Clone)]
+pub struct Report {
+    pub mode: String,
+    pub book_id: Option<String>,
+    pub edition_id: Option<String>,
+    pub title: Option<String>,
+    pub chapter: Option<String>,
+    pub href: Option<String>,
+    pub offset: Option<i32>,
+    pub playing: Option<bool>,
+}
+
+/// A request of the phone's (`RemoteCommand`).
+#[derive(Debug, Serialize)]
+pub struct Request {
+    pub id: String,
+    pub action: String,
+}
+
+/// `bookOf`: the book the TV last said it shows.
+pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row("SELECT book_id FROM display_now WHERE device_id=?", [device], |r| {
+            r.get::<_, Option<String>>(0)
+        })
+        .optional()?
+        .flatten())
+}
+
+/// `deviceLabelOrTitle`: a title or chapter as the TV sends it, trimmed, its ASCII whitespace runs made one space
+/// (Java's `\s`), and at most 200 UTF-16 units.
+fn label(text: &str) -> String {
+    let mut out = String::new();
+    let mut space = false;
+    for c in kotlin::trim(text).chars() {
+        if matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r') {
+            space = true;
+            continue;
+        }
+        if space {
+            out.push(' ');
+            space = false;
+        }
+        out.push(c);
+    }
+    if space {
+        out.push(' ');
+    }
+    kotlin::take(&out, 200).into_owned()
+}
+
+/// Whether a report holds together (`report`'s first check): a known mode, and while reading, the book, edition,
+/// section and place.
+fn valid(report: &Report) -> bool {
+    let reading = report.mode != "home";
+    let long = |id: &Option<String>| id.as_deref().is_some_and(|i| kotlin::utf16_len(i) > 64);
+    MODES.contains(&report.mode.as_str())
+        && !(reading
+            && (report.book_id.is_none()
+                || report.edition_id.is_none()
+                || report.href.is_none()
+                || report.offset.is_none()))
+        && report.offset.is_none_or(|o| o >= 0)
+        && report.href.as_deref().map_or(0, kotlin::utf16_len) <= 1024
+        && !long(&report.book_id)
+        && !long(&report.edition_id)
+}
+
+/// `report`: keeps what TV `device` shows and hands it the phone's requests it hasn't taken, oldest first, each once.
+/// 422 `invalid_display_request` for a report that doesn't hold together, `invalid_anchor` for a place the edition
+/// lacks.
+pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, now: i64) -> Result<Vec<Request>> {
+    if !valid(report) {
+        return Err(Error::Failure("invalid_display_request"));
+    }
+    let reading = report.mode != "home";
+    if reading {
+        // The place must be in the book the TV names, as the reader's own places are.
+        let known = db
+            .query_row(
+                "SELECT 1 FROM reading_resource WHERE edition_id=? AND href=?",
+                params![report.edition_id, report.href],
+                |_| Ok(()),
+            )
+            .optional()?;
+        if known.is_none() {
+            return Err(Error::Failure("invalid_anchor"));
+        }
+    }
+    db.execute(
+        "INSERT INTO display_now(device_id, principal_id, book_id, edition_id, title, chapter, href, utf16_offset, mode, playing, updated_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?)
+         ON CONFLICT(device_id) DO UPDATE SET principal_id=excluded.principal_id, book_id=excluded.book_id, edition_id=excluded.edition_id,
+           title=excluded.title, chapter=excluded.chapter, href=excluded.href, utf16_offset=excluded.utf16_offset, mode=excluded.mode,
+           playing=excluded.playing, updated_at=excluded.updated_at",
+        params![
+            device,
+            principal,
+            report.book_id.as_deref().filter(|_| reading),
+            report.edition_id.as_deref().filter(|_| reading),
+            report.title.as_deref().filter(|_| reading).map(label),
+            report.chapter.as_deref().filter(|_| reading).map(label),
+            report.href.as_deref().filter(|_| reading),
+            report.offset.filter(|_| reading),
+            report.mode,
+            report.playing.filter(|_| reading).map(i64::from),
+            now
+        ],
+    )?;
+    db.execute(
+        "DELETE FROM display_remote_command WHERE device_id=? AND (taken_at IS NOT NULL OR created_at<?)",
+        params![device, now - COMMAND_SECONDS],
+    )?;
+    let waiting: Vec<Request> = db
+        .prepare(
+            "SELECT id, action FROM display_remote_command WHERE device_id=? AND principal_id=? ORDER BY created_at, rowid",
+        )?
+        .query_map(params![device, principal], |r| {
+            Ok(Request {
+                id: r.get(0)?,
+                action: r.get(1)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    if !waiting.is_empty() {
+        db.execute(
+            "UPDATE display_remote_command SET taken_at=? WHERE device_id=? AND taken_at IS NULL",
+            params![now, device],
+        )?;
+    }
+    Ok(waiting)
+}
+
+/// `opens`: the book an `open:<book>` request names; the caller checks the reader may open it.
+pub fn opens(action: &str) -> Option<&str> {
+    action.strip_prefix("open:").filter(|book| is_uuid(book))
+}
+
+/// `command`: the phone asks TV `device` to pause, play, turn a page or open a book, under the new request `id`.
+/// 422 `invalid_display_request` for another action, 404 `display_not_found`, and 409 `display_not_on` (a book for a
+/// TV that hasn't reported lately) or `display_not_reading` (the rest, for a TV that isn't reading).
+pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id: &str, now: i64) -> Result<()> {
+    let open = opens(action);
+    if !ACTIONS.contains(&action) && open.is_none() {
+        return Err(Error::Failure("invalid_display_request"));
+    }
+    device_name(db, principal, device, now)?;
+    // A book can be opened on a TV that is on, Home included; pausing needs one that is reading.
+    let reading = if open.is_some() { "" } else { " AND mode<>'home'" };
+    let reported: Option<i64> = db
+        .query_row(
+            &format!("SELECT updated_at FROM display_now WHERE device_id=? AND principal_id=?{reading}"),
+            params![device, principal],
+            |r| r.get::<_, Option<i64>>(0),
+        )
+        .optional()?
+        .map(|at| at.unwrap_or(0));
+    if reported.is_none_or(|at| now - at > LIVE_SECONDS) {
+        // Nothing to pause on a TV that is off or on Home: say so rather than leave a request to fire later.
+        return Err(Error::Failure(if open.is_some() {
+            "display_not_on"
+        } else {
+            "display_not_reading"
+        }));
+    }
+    db.execute(
+        "INSERT INTO display_remote_command(id, device_id, principal_id, action, created_at) VALUES(?,?,?,?,?)",
+        params![id, device, principal, action, now],
+    )?;
+    Ok(())
 }
 
 /// The paragraph on the TV's screen from its place: up to about 400 characters, ending at a word. Offsets are
@@ -255,6 +442,61 @@ mod tests {
         let text = format!("{}😀{}", "a".repeat(399), "b".repeat(10));
         let (shown, _, end) = passage_in(&units(&text), 0).unwrap();
         assert_eq!((kotlin::utf16_len(&shown), end), (399, 399));
+    }
+
+    #[test]
+    fn a_report_s_titles_are_tidied_as_kotlin_tidies_them() {
+        assert_eq!(label("  The \t\n Lantern  "), "The Lantern");
+        assert_eq!(label("A\u{A0}\u{A0}B"), "A\u{A0}\u{A0}B");
+        assert_eq!(label(&"x".repeat(250)), "x".repeat(200));
+        assert_eq!(
+            label(&format!("{}😀", "x".repeat(199))),
+            format!("{}?", "x".repeat(199))
+        );
+    }
+
+    #[test]
+    fn a_report_holds_together_or_is_refused() {
+        let home = Report {
+            mode: "home".into(),
+            ..Report::default()
+        };
+        assert!(valid(&home));
+        let reading = Report {
+            mode: "pages".into(),
+            book_id: Some("b".into()),
+            edition_id: Some("e".into()),
+            href: Some("c.xhtml".into()),
+            offset: Some(0),
+            ..Report::default()
+        };
+        assert!(valid(&reading));
+        assert!(!valid(&Report {
+            offset: None,
+            ..reading.clone()
+        }));
+        assert!(!valid(&Report {
+            offset: Some(-1),
+            ..reading.clone()
+        }));
+        assert!(!valid(&Report {
+            mode: "skim".into(),
+            ..reading.clone()
+        }));
+        assert!(!valid(&Report {
+            book_id: Some("b".repeat(65)),
+            ..reading.clone()
+        }));
+        assert!(!valid(&Report {
+            href: Some("h".repeat(1025)),
+            ..reading.clone()
+        }));
+        assert_eq!(
+            opens("open:0a1b2c3d-0000-4000-8000-00000000000f"),
+            Some("0a1b2c3d-0000-4000-8000-00000000000f")
+        );
+        assert_eq!(opens("open:nope"), None);
+        assert_eq!(opens("pause"), None);
     }
 
     #[test]

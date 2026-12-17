@@ -9,6 +9,9 @@
 //! the last 30 days stays readable ([`offline_title`]). The route's own work then runs in one transaction once the
 //! reader is still signed in the same way ([`in_edition`]).
 //!
+//! Without an edition, [`with_book`] is Kotlin's plain `withBook`: the reader may open the book through the active
+//! library, with no download check, no offline confirmation and no reading on while Kavita is down.
+//!
 //! A book another reader lent this one goes to Kotlin before anything is written for it: its access is the lender's
 //! (`withLoan`). Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
 //! (`LibraryWiring.shared` is `NONE`), so only the active library's copy is read here.
@@ -35,10 +38,6 @@ const REMEMBER_SECONDS: i64 = 600;
 /// What a route may use once the reader may read the edition's book.
 pub(super) struct Opened {
     /// The book's title: its own in the catalogue, else its Kavita series' name, or the one kept for offline reading.
-    #[expect(
-        dead_code,
-        reason = "a named edition's routes use it (`withNamedEdition`); none of slice 7a's does"
-    )]
     pub(super) title: String,
     /// Kavita's own reader's place in the book, read in the same check, when asked for and Kavita has one.
     pub(super) live: Option<ProgressLocator>,
@@ -116,9 +115,28 @@ pub(super) async fn in_edition<T: Send + 'static>(
         .await?)
 }
 
+/// What a check of the reader's access to a book is for.
+#[derive(Clone, Copy)]
+enum Access {
+    /// `withReadableBook`: reading it, which needs downloads and confirms offline access; with `live`, Kavita's own
+    /// reader's place is read too.
+    Read { live: bool },
+    /// `withBook`'s own check: opening it, as a TV or the phone's remote asks to.
+    Open,
+}
+
+/// Kotlin's plain `withBook(grant, book) {}`: whether the reader may open `book` through the active library now.
+pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
+        return Err(Stop::Forward);
+    }
+    own_book(api, reader, book, Access::Open).await.map(|_| ())
+}
+
 /// `withReadableBook`: [`own_book`], then the reader's offline access to the book follows the library's answer.
 async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
-    let opened = own_book(api, reader, book, live).await;
+    let opened = own_book(api, reader, book, Access::Read { live }).await;
     if let Err(Stop::Fail(Error::Failure(code))) = &opened
         && offline::REFUSALS.contains(code)
     {
@@ -127,9 +145,9 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
     opened
 }
 
-/// `withBook` and `ownBook` for the active library's copy, then `ownCopy`'s checks, `withReadableBook`'s action and
-/// `ownCopy`'s closing `stillCurrent`.
-async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
+/// `withBook` and `ownBook` for the active library's copy, then `ownCopy`'s checks, `withReadableBook`'s action when
+/// reading, and `ownCopy`'s closing `stillCurrent`.
+async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -> Result<Opened, Stop> {
     let (p, b, c) = (reader.grant.id.clone(), book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
@@ -174,14 +192,19 @@ async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Re
         return Err(hidden());
     }
     let title = listed.map_or(detail.name, |l| l.title);
-    if !upstream.can_download {
-        return Err(refused("download_denied"));
-    }
-    remember(api, &reader.grant.id, book, &title).await?;
-    let live = if live {
-        live_place(api, &upstream, &reader.connection, book).await
-    } else {
-        None
+    let live = match access {
+        Access::Open => None,
+        Access::Read { live } => {
+            if !upstream.can_download {
+                return Err(refused("download_denied"));
+            }
+            remember(api, &reader.grant.id, book, &title).await?;
+            if live {
+                live_place(api, &upstream, &reader.connection, book).await
+            } else {
+                None
+            }
+        }
     };
     current(api, reader).await?;
     Ok(Opened { title, live })

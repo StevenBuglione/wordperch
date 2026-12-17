@@ -23,6 +23,8 @@ mod principals;
 mod reading;
 mod recovery;
 mod settings;
+mod stored;
+mod tv;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -208,6 +210,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(settings::scenarios());
     all.extend(annotations::scenarios());
     all.extend(reading::scenarios());
+    all.extend(stored::scenarios());
+    all.extend(tv::scenarios());
     all.extend(catalog::scenarios());
     all.extend(inbox::scenarios());
     all.extend(export::scenarios());

@@ -90,6 +90,8 @@ Sessions, owner sessions, TVs, API keys, agent tokens, app passwords and permiss
 - `study` (S23), when `DELETE /api/v2/me/books/{id}` moves;
 - the shared boot ID (S10).
 
+A phone's word on its TV, the TV's reports of what it shows and the phone's requests as its remote need nothing: the attachment, its lease and command receipts, the TV's last report and the waiting requests are rows (`display_reader_session`, `display_command_receipt`, `display_now`, `display_remote_command`), whose lapses are read from their times. None is tied to a boot, and shared reading ends an attachment by deleting its row, so these routes move on their own (slice 7e). An edition's stored text (manifest, blocks, publication metadata and a TV's section) is read from the rows preparing wrote and needs nothing either (slice 7b).
+
 ### Book formats (M6)
 
 **Move together:**

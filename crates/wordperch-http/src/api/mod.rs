@@ -16,6 +16,7 @@ mod browse;
 mod catalog;
 mod catalog_sync;
 mod display;
+mod edition;
 mod export;
 mod failure;
 mod keys;
@@ -29,6 +30,7 @@ mod sessions;
 mod setup;
 mod sign_in;
 pub(crate) mod support;
+mod tv;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

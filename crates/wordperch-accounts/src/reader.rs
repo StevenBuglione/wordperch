@@ -46,7 +46,15 @@ pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -
     let Some(token) = token.filter(|t| token_shaped(t)) else {
         return Err(Error::Failure("sign_in_required"));
     };
-    let digest = verifier(token);
+    for_digest(db, &verifier(token), connection, now)
+}
+
+/// The reader whose session has the verifier `digest` (Kotlin `grantForDigest`): a TV reads its word through the
+/// session of the phone that put it there.
+pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) -> Result<Grant> {
+    let Ok(digest) = <[u8; 32]>::try_from(digest) else {
+        return Err(Error::Failure("sign_in_required"));
+    };
     db.query_row(
         "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
          FROM library_reader r JOIN reader_session s ON s.reader_id=r.id

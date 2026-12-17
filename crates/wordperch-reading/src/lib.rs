@@ -10,6 +10,8 @@ use workspace_hack as _;
 
 pub mod account;
 pub mod archive;
+pub mod display;
+pub mod edition;
 pub mod evidence;
 pub mod export;
 pub mod feedback;

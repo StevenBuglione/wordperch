@@ -28,14 +28,33 @@ use super::support::{error, private, private_json};
 /// One route, by method and path, with its edition. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    Progress { display: bool, edition: String },
+    Progress {
+        display: bool,
+        edition: String,
+    },
     SaveProgress(String),
     SaveDisplayProgress(String),
-    Recovery { step: Step, edition: String },
-    Chapters { display: bool, edition: String },
-    CompleteChapter { display: bool, edition: String },
-    Reach { display: bool, edition: String },
+    Recovery {
+        step: Step,
+        edition: String,
+    },
+    Chapters {
+        display: bool,
+        edition: String,
+    },
+    CompleteChapter {
+        display: bool,
+        edition: String,
+    },
+    Reach {
+        display: bool,
+        edition: String,
+    },
     Ranges(String),
+    /// An edition's stored text (slice 7b).
+    Stored(super::edition::Route),
+    /// The phone and its TV (slice 7e).
+    Tv(super::tv::Route),
 }
 
 /// A recovery code's step.
@@ -48,12 +67,18 @@ pub(super) enum Step {
 
 /// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(route) = super::tv::route(method, local) {
+        return Some(Route::Tv(route));
+    }
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
         None => (false, local),
     };
     let (edition, action) = rest.strip_prefix("editions/")?.split_once('/')?;
     let edition = super::segment(edition)?;
+    if let Some(route) = super::edition::route(method, display, &edition, action) {
+        return Some(Route::Stored(route));
+    }
     Some(match (method, action) {
         (&Method::GET, "progress") => Route::Progress { display, edition },
         (&Method::PUT, "progress") if display => Route::SaveDisplayProgress(edition),
@@ -77,6 +102,11 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 /// Answers a route, or gives the request back for Kotlin.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+    let route = match route {
+        Route::Stored(route) => return super::edition::serve(api, request, route).await,
+        Route::Tv(route) => return super::tv::serve(api, request, route).await,
+        route => route,
+    };
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -94,6 +124,8 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         }
         Route::Reach { display, edition } => (Private::Before, reach(api, &call.parts, display, edition).await),
         Route::Ranges(edition) => (Private::Before, ranges(api, &call.parts, edition).await),
+        // Served above.
+        Route::Stored(_) | Route::Tv(_) => return Err(call.back()),
     };
     finish(call, private, result)
 }
@@ -127,14 +159,14 @@ fn etag(revision: i32) -> HeaderValue {
 }
 
 /// A private reply with no body.
-fn private_no_content() -> Response {
+pub(super) fn private_no_content() -> Response {
     let mut reply = StatusCode::NO_CONTENT.into_response();
     private(reply.headers_mut());
     reply
 }
 
 /// The reader (or a TV's) a request signs in, as `grant(token)` or `displayGrant(token)` find them.
-async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool, early_token: bool) -> Result<Reader, Stop> {
+pub(super) async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool, early_token: bool) -> Result<Reader, Stop> {
     let token = token(api, parts, display).await;
     let token = if early_token { early(token)? } else { token? };
     reader(api, token, display).await
@@ -469,7 +501,7 @@ async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
 }
 
 /// The `href` query parameter as Ktor reads it; a query it would read in its own way goes to Kotlin.
-fn href(parts: &Parts) -> Result<Option<String>, Stop> {
+pub(super) fn href(parts: &Parts) -> Result<Option<String>, Stop> {
     let mut found = None;
     for pair in parts
         .uri
