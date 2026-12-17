@@ -1,6 +1,6 @@
-# Flutter client port
+# Flutter client verification
 
-Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
+Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. The [deployment checks](https://github.com/StevenBuglione/wordperch/issues/253) remain separate from merging source changes. Verify signing identities, continuity and rollback before replacing an installed client.
 
 ## Development container
 

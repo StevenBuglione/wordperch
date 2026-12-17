@@ -1,10 +1,12 @@
 # Flutter clients
 
-The [server-backed reader](../../docs/contributing/flutter-client.md) builds from `lib/reader_main.dart` with `tools/dev/flutter-reader`. Run it only against disposable test data during migration. For Android, TV and Apple development, see the [native build and upgrade checks](../../docs/contributing/flutter-client.md#native-checks). The reader and the Playground share UI components, typography and the AppFlowy editor. The Playground has its own entry point and synthetic state.
+The [server-backed reader](../../docs/contributing/flutter-client.md) builds from `lib/reader_main.dart` with `tools/dev/flutter-reader`. Run development and upgrade checks against disposable data. For Android, TV and Apple development, see the [native build and upgrade checks](../../docs/contributing/flutter-client.md#native-checks). The reader and the Playground share UI components, typography and the AppFlowy editor. The Playground has its own entry point and synthetic state.
 
 ## Flutter Playground
 
-[Migration plan](../../docs/contributing/flutter-migration.md) · [Active port #251](https://github.com/StevenBuglione/wordperch/issues/251) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
+Run `tools/dev/flutter-review check` from the repository root for a locked restore, analysis, formatting and widget tests. For the full tap-label audit, run `flutter test --no-pub tool/playground_semantics_test.dart` from `apps/flutter` after the restore. This audit checks visible tap targets at each direct entry point. Keyboard navigation, reading order and screen-reader behavior need separate checks.
+
+[Migration plan](../../docs/contributing/flutter-migration.md) · [Playground parity #251](https://github.com/StevenBuglione/wordperch/issues/251) · [Review #250](https://github.com/StevenBuglione/wordperch/issues/250)
 
 This is a synthetic, in-memory design comparison. The left pane uses catalog renders from Kotlin commit `0fc2f152`. The right pane runs actual Dart widgets using the same fonts and cover fixtures. The shell scales the selected viewport so both panes fit. Switch to **Flutter** to interact at a larger size, or **Kotlin** to inspect the reference alone. Narrow screens default to Flutter.
 

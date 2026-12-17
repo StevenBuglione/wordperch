@@ -8,7 +8,7 @@ Start with the [sample app](#run-a-sample-library) to work on a feature, or the 
 
 ### Find the code
 
-The [Flutter port](../../apps/flutter) preserves the existing reader and Playground. Follow the [migration plan](flutter-migration.md) and [qualification record](flutter-client.md) for scope, platform checks and rollback. During the transition, the [Kotlin web client](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00/apps/web-kmp) is the shipping reference. The [frozen Playground](https://github.com/StevenBuglione/wordperch/tree/0fc2f152278143116a1e92fa8a91528ee333a847/ui/catalog) is the prototype reference.
+Develop the reader and Playground in [apps/flutter](../../apps/flutter). Follow the [migration plan](flutter-migration.md) and [qualification record](flutter-client.md) for scope, platform checks and rollback. The archived [Kotlin web client](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00/apps/web-kmp) is the pre-cutover behavior and rollback reference. The [frozen Playground](https://github.com/StevenBuglione/wordperch/tree/0fc2f152278143116a1e92fa8a91528ee333a847/ui/catalog) is the prototype reference.
 
 Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Kotlin reading routes](../../services/server/src/main/kotlin/wordperch/server/reading/ReadingRoutes.kt).
 
