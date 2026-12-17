@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
+import 'api/models.g.dart' show WordLocation, WordRequest;
 
 const wordLanguages = {
   'es': 'Spanish',
@@ -74,17 +75,18 @@ class WordLookup {
       Operation.readerWord,
       path: {'id': book},
       reader: reader,
-      body: {
-        'word': word.text,
-        'location': {
-          'edition': edition,
-          'href': href,
-          'start': word.range.start,
-          'end': word.range.end,
-        },
-        'operationId': const Uuid().v4(),
-        if (language != null) ...{'translateTo': language, 'define': false},
-      },
+      body: WordRequest(
+        word: word.text,
+        location: WordLocation(
+          edition: edition,
+          href: href,
+          start: word.range.start,
+          end: word.range.end,
+        ),
+        operationId: const Uuid().v4(),
+        translateTo: language,
+        define: language == null ? null : false,
+      ).toJson(),
     );
   }
 }
