@@ -48,6 +48,36 @@
         sqlite
       ];
 
+      # The agent runtime's static Go helpers (#154, #157, #175, #268): the egress proxy, the volume helper, Claude's
+      # launcher, OpenCode's key relay and WordPerch's tools, for each Linux architecture an engine runs, as the
+      # Gradle build makes them for the Kotlin server (services/server/build.gradle.kts). They have no dependencies
+      # and nothing is downloaded. The server package carries them in libexec/wordperch/agent/<program>-linux-<arch>.
+      agentHelpers = pkgs: pkgs.buildGoModule {
+        pname = "wordperch-agent-helpers";
+        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        src = pkgs.lib.fileset.toSource {
+          root = ./tools/dev/opencode;
+          fileset = pkgs.lib.fileset.unions (map (p: ./tools/dev/opencode + "/${p}")
+            [ "go.mod" "egress" "prepare" "claudelaunch" "relay" "tools" ]);
+        };
+        vendorHash = null;
+        env.CGO_ENABLED = "0";
+        buildPhase = ''
+          runHook preBuild
+          for arch in amd64 arm64; do
+            for program in egress prepare claudelaunch relay tools; do
+              GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false -ldflags="-s -w -buildid=" \
+                -o "$out/libexec/wordperch/agent/$program-linux-$arch" "./$program"
+            done
+          done
+          runHook postBuild
+        '';
+        # Their tests run with the Go toolchain in tools/dev/opencode; the build only makes the programs.
+        doCheck = false;
+        installPhase = "runHook preInstall; runHook postInstall";
+        meta.description = "WordPerch's agent runtime helpers";
+      };
+
       server = pkgs:
         let
           craneLib = (crane.mkLib pkgs).overrideToolchain (_: shipToolchain pkgs);
@@ -81,12 +111,18 @@
           # The content helper ships beside `wordperch`, which starts it for each native book-format job.
           cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
           doCheck = false; # The gate runs the tests with cargo-nextest in the ci shell.
+          # The agent runtime's helpers beside the server, where it and a Preview build find them without Gradle.
+          postInstall = ''
+            mkdir -p $out/libexec/wordperch
+            ln -s ${agentHelpers pkgs}/libexec/wordperch/agent $out/libexec/wordperch/agent
+          '';
           meta.mainProgram = "wordperch";
         });
     in
     {
       packages = forAllSystems (pkgs: rec {
         wordperch-server = server pkgs;
+        wordperch-agent-helpers = agentHelpers pkgs;
         default = wordperch-server;
       });
 
