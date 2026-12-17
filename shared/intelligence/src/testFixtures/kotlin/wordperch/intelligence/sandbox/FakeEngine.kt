@@ -44,7 +44,8 @@ class FakeEngine(
 ) : EngineTransport {
     data class Call(val method: String, val path: String, val body: JsonElement?)
 
-    val calls: MutableList<Call> = java.util.Collections.synchronizedList(mutableListOf())
+    // Asynchronous cleanup can append calls while a test is iterating the log.
+    val calls: MutableList<Call> = java.util.concurrent.CopyOnWriteArrayList()
     val images = mutableMapOf("localhost/agent:1" to "sha256:" + "a".repeat(64), "alpine:3.22" to "b".repeat(64))
     val imageLabels = mutableMapOf<String, Map<String, String>>()
     /** Each image build: its tag and the Containerfile it was given. */
@@ -78,7 +79,7 @@ class FakeEngine(
     val staged: MutableMap<String, Map<String, ByteArray>> = java.util.concurrent.ConcurrentHashMap()
     private var next = 0
 
-    val paths get() = synchronized(calls) { calls.map { "${it.method} ${it.path.removePrefix("/v1.41").substringBefore('?')}" } }
+    val paths get() = calls.map { "${it.method} ${it.path.removePrefix("/v1.41").substringBefore('?')}" }
 
     private fun reply(status: Int, body: JsonElement? = null) =
         EngineReply(status, body?.let { Json.encodeToString(JsonElement.serializer(), it).encodeToByteArray() } ?: ByteArray(0))
